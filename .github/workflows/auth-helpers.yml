@@ -1,0 +1,33 @@
+# ينزّل ملفات دخول Google المساعدة من Firebase ويحطها على نفس نطاق الموقع
+# (يحل مشكلة الدخول بآيفون/Safari: "missing initial state")
+name: auth-helpers
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/auth-helpers.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download helper files
+        run: |
+          set -e
+          mkdir -p __/auth __/firebase
+          B=https://mucom50.firebaseapp.com
+          for f in handler handler.js experiments.js iframe iframe.js; do
+            curl -fsSL "$B/__/auth/$f" -o "__/auth/$f"
+          done
+          curl -fsSL "$B/__/firebase/init.json" -o "__/firebase/init.json"
+          ls -la __/auth __/firebase
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add __
+          git diff --cached --quiet || (git commit -m "تحديث ملفات دخول Google المساعدة" && git push)
