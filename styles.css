@@ -956,3 +956,10 @@ body:has(.lx){background:#0D0B08}
 .gr-hist i{width:100%;background:var(--general-soft);border-radius:4px 4px 0 0;min-height:2px;transition:height .6s}
 .gr-hist .me i{background:var(--accent)}.gr-hist small{font-size:.58rem;color:var(--muted)}.gr-hist .me small{color:var(--accent);font-weight:700}
 .gr-x{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 0}.gr-x div{background:var(--paper);border-radius:var(--r-sm);padding:8px 10px}.gr-x dt{font-size:.7rem;color:var(--muted)}.gr-x dd{margin:0;font-weight:700}
+.gr-oh{display:flex;align-items:baseline;gap:8px;font-size:.95rem;margin:18px 0 8px}.gr-oh small{font-weight:500;color:var(--muted);font-size:.72rem}
+.gr-files{display:flex;flex-direction:column;gap:10px}
+.gr-fg{background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px}
+.gr-fg>span{display:block;font-size:.72rem;font-weight:700;color:var(--accent);padding:4px 0;text-align:right}
+.gr-file{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.gr-fg>span+.gr-file{border-top:0}
+.gr-file b{font-weight:600;font-size:.9rem}.gr-file small{color:var(--muted);font-size:.72rem}.gr-file em{margin-inline-start:auto;font-style:normal;color:var(--accent)}

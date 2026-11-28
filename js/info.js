@@ -22,7 +22,7 @@ export async function renderInfo(v) {
     <div id="tt-today"><div class="skel"></div></div>
     <div class="sec-head"><h2>الامتحانات الفصلية</h2></div>
     <div id="exams"><div class="skel sm"></div></div>
-    <div class="sec-head" id="grades-h"><h2>درجاتي</h2></div>
+    <div class="sec-head" id="grades-h"><h2>الدرجات</h2></div>
     <div id="grades"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>غياباتي (المختبرات)</h2></div>
     <div id="absence"><div class="skel sm"></div></div>
