@@ -14,7 +14,7 @@ export async function scopeStatus(x) {
   const done = await doneSet(), subs = await getSubjects().catch(() => []);
   const groups = [];
   for (const g of sc.secs) {
-    const lecs = (await getLecturesOf(g.s).catch(() => [])).filter((l) => l.kind === g.k && ((l.section || "").trim() || "عام") === g.c && (isStaff() || targetsMe(l.target)))
+    const lecs = (await getLecturesOf(g.s).catch(() => [])).filter((l) => l.kind === g.k && ((l.section || "").trim() || "عام") === g.c && (!g.ids || g.ids.includes(l.id)) && (isStaff() || targetsMe(l.target)))
       .sort((a, b) => (a.number || 999) - (b.number || 999));
     groups.push({ ...g, name: (subs.find((s) => s.id === g.s) || {}).name || "", lecs, done: lecs.filter((l) => done.has(l.id)).length });
   }
@@ -58,21 +58,34 @@ async function editScope(x, fmtWhen) {
   const kindGuess = /practical|lab/i.test(x.title) ? "practical" : "";
   const b = openSheet(`<div class="form"><h2>مادة الامتحان: <span dir="ltr">${esc(x.title)}</span></h2>
     <label class="field"><span>المادة</span><select id="ess">${subs.map((s) => `<option value="${esc(s.id)}" ${guess && s.id === guess.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
-    <div class="field"><span>الأقسام الداخلة بالامتحان</span><div id="esc" class="chips"></div></div>
+    <div class="field"><span>الأقسام الداخلة بالامتحان</span><small class="muted">اختار القسم، وإذا الامتحان على محاضرات معيّنة منه بس، شيل الصح عن الباقي.</small><div id="esc" class="es-pick"></div></div>
     <label class="field"><span>ملاحظة للطلاب <em>(اختياري)</em></span><input id="esn" maxlength="300" value="${esc(cur.note || "")}" placeholder="مثلاً: من Lec 1 لحد Lec 3 بس"></label>
     <button class="btn primary block" id="esgo">حفظ</button></div>`);
   let picked = (cur.secs || []).map((g) => `${g.s}|${g.k}|${g.c}`);
+  const only = {}; (cur.secs || []).forEach((g) => { if (g.ids) only[`${g.s}|${g.k}|${g.c}`] = new Set(g.ids); });
+  let byKey = {};
   const draw = async () => {
     const s = $("#ess", b).value, lecs = await getLecturesOf(s).catch(() => []);
     const ord = (l) => l.order ?? l.createdAt ?? 0, keys = [];
     [...lecs].sort((a, c) => ord(a) - ord(c)).forEach((l) => { const k = `${s}|${l.kind}|${(l.section || "").trim() || "عام"}`; if (!keys.includes(k)) keys.push(k); });
     const list = kindGuess ? [...keys.filter((k) => k.split("|")[1] === kindGuess), ...keys.filter((k) => k.split("|")[1] !== kindGuess)] : keys;
-    $("#esc", b).innerHTML = list.map((k) => { const [, kd, c] = k.split("|"); return `<label class="chip-check"><input type="checkbox" value="${esc(k)}" ${picked.includes(k) ? "checked" : ""}><span dir="auto">${esc(c)} · ${KN[kd]}</span></label>`; }).join("") || `<p class="muted small">ماكو أقسام بهالمادة بعد — ضيف المحاضرات أول</p>`;
-    $$("#esc input", b).forEach((i) => (i.onchange = () => { picked = picked.filter((p) => p !== i.value); if (i.checked) picked.push(i.value); }));
+    byKey = {}; [...lecs].sort((a, c) => (a.number || 999) - (c.number || 999) || ord(a) - ord(c)).forEach((l) => { const k = `${s}|${l.kind}|${(l.section || "").trim() || "عام"}`; (byKey[k] = byKey[k] || []).push(l); });
+    const paint = () => {
+      $("#esc", b).innerHTML = list.map((k) => { const [, kd, c] = k.split("|"), on = picked.includes(k), L = byKey[k] || [], set = only[k];
+        return `<div class="es-sec ${on ? "on" : ""}"><label class="es-sh"><input type="checkbox" data-sec="${esc(k)}" ${on ? "checked" : ""}><span dir="auto">${esc(c)} · ${KN[kd]}</span><small>${on ? `${set ? set.size : L.length}/${L.length}` : L.length}</small></label>
+          ${on ? `<div class="es-lecs">${L.map((l) => `<label class="chip-check"><input type="checkbox" data-lec="${esc(l.id)}" data-k="${esc(k)}" ${!set || set.has(l.id) ? "checked" : ""}><span dir="auto">${esc(l.title)}</span></label>`).join("")}</div>` : ""}</div>`; }).join("") || `<p class="muted small">ماكو أقسام بهالمادة بعد — ضيف المحاضرات أول</p>`;
+      $$("[data-sec]", b).forEach((i) => (i.onchange = () => { const k = i.dataset.sec; picked = picked.filter((p) => p !== k); delete only[k]; if (i.checked) picked.push(k); paint(); }));
+      $$("[data-lec]", b).forEach((i) => (i.onchange = () => { const k = i.dataset.k, L = byKey[k] || [];
+        const set = only[k] || new Set(L.map((l) => l.id)); i.checked ? set.add(i.dataset.lec) : set.delete(i.dataset.lec);
+        if (set.size === L.length) delete only[k]; else only[k] = set;
+        if (!set.size) { picked = picked.filter((p) => p !== k); delete only[k]; }
+        paint(); }));
+    };
+    paint();
   };
   $("#ess", b).onchange = draw; draw();
   $("#esgo", b).onclick = async () => {
-    const secs = picked.map((p) => { const [s, k, ...c] = p.split("|"); return { s, k, c: c.join("|") }; });
+    const secs = picked.map((p) => { const [s, k, ...c] = p.split("|"); return { s, k, c: c.join("|"), ...(only[p] ? { ids: [...only[p]] } : {}) }; });
     try {
       const all = await getScopes();
       all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), by: S.profile.name };
