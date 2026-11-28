@@ -552,7 +552,7 @@ body{line-height:1.75}
 .lec-tags span{padding:2px 8px;border-radius:999px;background:var(--general-soft)}
 .lec-tags .open{background:none;color:var(--notice,#A8803A);font-weight:700;margin-inline-start:auto}
 
-/* ===================== مساحتي ===================== */
+/* ===================== دراستي ===================== */
 .space{display:flex;flex-direction:column}
 .idc{display:flex;align-items:center;gap:14px;padding:16px;border-radius:20px;color:#F6F0E4;background:linear-gradient(135deg,#3A3129 0%,#2B241E 60%,#4A3B26 100%);position:relative;overflow:hidden;animation:rise .45s ease both}
 .idc::after{content:"";position:absolute;inset:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,236,190,.16),transparent);animation:shine 6s 1s ease-in-out infinite}

@@ -79,7 +79,7 @@ export async function openLecturePage(l, ctx = {}) {
       if (saved) await S.api.del(`users/${S.user.uid}/saved/${l.id}`);
       else await S.api.set(`users/${S.user.uid}/saved/${l.id}`, { at: NOW, title: String(l.title).slice(0, 140), subject: ctx.subjName || "" });
       saved = !saved; x.className = "btn sm " + (saved ? "primary-soft" : ""); x.textContent = saved ? "★ محفوظة" : "☆ حفظ";
-      toast(saved ? "انحفظت — تلگاها بـ«مساحتي»" : "انشالت من المحفوظات"); ctx.onChange && ctx.onChange();
+      toast(saved ? "انحفظت — تلگاها بـ«دراستي»" : "انشالت من المحفوظات"); ctx.onChange && ctx.onChange();
     } catch (e) { console.error(e); toast("تعذر", "err"); } finally { x.disabled = false; }
   };
   const ed = $("#lp-edit", b); if (ed) ed.onclick = () => ctx.onEdit(l);
@@ -178,7 +178,7 @@ export async function openLecturePage(l, ctx = {}) {
   // ملاحظتي الخاصة: وحدة لكل محاضرة، محد يشوفها غيري، وتنحفظ وحدها
   const drawMine = async (el) => {
     if (mine === null) { try { mine = (await S.api.get(`users/${S.user.uid}/notes/${l.id}`)) || { text: "" }; } catch { mine = { text: "" }; } }
-    el.innerHTML = `<p class="sec-hint">ملاحظة خاصة بيك — محد يشوفها غيرك، وتطلعلك بـ«مساحتي».</p>
+    el.innerHTML = `<p class="sec-hint">ملاحظة خاصة بيك — محد يشوفها غيرك، وتطلعلك بـ«دراستي».</p>
       <textarea id="myn" class="mynote" rows="9" maxlength="5000" dir="auto" placeholder="اكتب شنو تريد تتذكر من هالمحاضرة…">${esc(mine.text || "")}</textarea>
       <p class="muted small" id="mys">${mine.updatedAt ? "آخر حفظ " + ago(mine.updatedAt) : "تنحفظ تلقائياً وانت تكتب"}</p>`;
     const ta = $("#myn", el), st = $("#mys", el); let t;

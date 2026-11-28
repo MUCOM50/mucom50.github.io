@@ -1,4 +1,4 @@
-// تبويب «مساحتي»: لوحة الطالب الشخصية
+// تبويب «دراستي»: لوحة الطالب الشخصية
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
 import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, currentStage, visibleAnn, isExpired } from "./state.js";

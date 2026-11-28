@@ -51,7 +51,7 @@ function item(x, state = "") {
       <span class="tt-tags"><i>${KIND[x.k]}</i><i>${x.k === "lec" ? `نظري ${esc(x.tgt)}` : `كروب ${esc(x.tgt)}`}</i>${x.k !== "lec" ? "<i>ساعتين</i>" : ""}${x.optional ? `<i class="o">اختياري — ما ينحسب حضور</i>` : ""}${state === "now" ? `<i class="n">هسه</i>` : state === "next" ? `<i class="n">الجاية</i>` : ""}</span></div></li>`;
 }
 
-/* ---------- بطاقة «جدولك اليوم» بـ«مساحتي» ---------- */
+/* ---------- بطاقة «جدولك اليوم» بـ«دراستي» ---------- */
 export async function renderToday(el) {
   if (!el) return;
   await loadTT();
