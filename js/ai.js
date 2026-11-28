@@ -97,12 +97,13 @@ export async function tryModels(key, model, contents, extra = {}) {
   }
   throw last;
 }
-async function gemini(contents, system, { json = false } = {}) {
+export async function geminiRaw(contents, system, opts = {}) { return gemini(contents, system, opts); }
+async function gemini(contents, system, { json = false, max = 1400 } = {}) {
   const c = await aiCfg();
   if (!c.key) throw new Error("nokey");
   const out = await tryModels(c.key, c.model || "gemini-flash-latest", contents, {
     systemInstruction: { parts: [{ text: system }] },
-    generationConfig: { temperature: 0.4, maxOutputTokens: 1400, ...(json ? { responseMimeType: "application/json" } : {}) }
+    generationConfig: { temperature: 0.4, maxOutputTokens: max, ...(json ? { responseMimeType: "application/json" } : {}) }
   });
   return out.text;
 }

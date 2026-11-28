@@ -1,6 +1,6 @@
 // صفحة المحاضرة الواحدة: ملف المحاضرة + ملاحظات الطلبة + فيديوات الشرح + ملاحظتي الخاصة
 import { NOW } from "./data.js";
-import { S, isStaff, audit } from "./state.js";
+import { S, isStaff, audit, getLecturesOf } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, ago, icon, linkify } from "./ui.js";
 
 const KINDS = { theory: "نظري", practical: "عملي" };
@@ -54,6 +54,7 @@ export async function openLecturePage(l, ctx = {}) {
       <div class="lp-actions">
         <button class="btn sm ${done() ? "primary" : ""}" id="lp-done">${icon.check}<span>${done() ? "خلصتها" : "علّمها خلصتها"}</span></button>
         <button class="btn sm ${saved ? "primary-soft" : ""}" id="lp-save">${saved ? "★ محفوظة" : "☆ حفظ"}</button>
+        <button class="btn sm" id="lp-q">🧠 أسئلة الموضوع <b id="lp-qn"></b></button>
         ${isStaff() && ctx.onEdit ? `<button class="btn sm ghost" id="lp-edit">تعديل</button>` : ""}
       </div>
     </header>
@@ -83,6 +84,14 @@ export async function openLecturePage(l, ctx = {}) {
     } catch (e) { console.error(e); toast("تعذر", "err"); } finally { x.disabled = false; }
   };
   const ed = $("#lp-edit", b); if (ed) ed.onclick = () => ctx.onEdit(l);
+  import("./qbank.js").then(async ({ openTopic, lectureQCount }) => {
+    const n = await lectureQCount(l).catch(() => 0); const el = $("#lp-qn", b); if (el && n) el.textContent = `(${n})`;
+    $("#lp-q", b).onclick = async () => {
+      const sec = (l.section || "").trim() || "عام";
+      const lecs = (await getLecturesOf(l.subject).catch(() => [l])).filter((x) => x.kind === l.kind && ((x.section || "").trim() || "عام") === sec);
+      openTopic(sec, lecs, l.subject, l.kind, l.id);
+    };
+  });
   $$("[data-t]", b).forEach((x) => (x.onclick = () => { tab = x.dataset.t; $$("[data-t]", b).forEach((y) => y.classList.toggle("on", y === x)); draw(); }));
 
   const load = async () => {
