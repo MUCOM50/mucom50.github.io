@@ -201,9 +201,9 @@ function openMenuPaste() {
     const total = parsed.reduce((a, x) => a + x.lecs.length, 0), skip = parsed.reduce((a, x) => a + x.lecs.filter((e) => ex.has(`${x.name}|${e.t}`)).length, 0);
     const upd = parsed.reduce((a, x) => a + x.lecs.filter((e) => e.url && ex.has(`${x.name}|${e.t}`) && !hasFile(ex.get(`${x.name}|${e.t}`))).length, 0);
     const withUrl = parsed.reduce((a, x) => a + x.lecs.filter((e) => e.url).length, 0);
-    $("#mp", b).innerHTML = parsed.length ? `<div class="preview"><p><strong>${parsed.length}</strong> قسم · <strong>${total - skip}</strong> محاضرة جديدة${skip ? ` · ${skip} موجودة أصلاً (ما تتكرر)` : ""}${withUrl ? ` · ${withUrl} وياها رابط` : ""}${upd ? ` · ينضاف رابط لـ ${upd} محاضرة موجودة` : ""}</p>
+    $("#mp", b).innerHTML = parsed.length ? `<div class="preview"><p><strong>${parsed.length}</strong> قسم · <strong>${total - skip}</strong> محاضرة جديدة${skip ? ` · ${skip} موجودة أصلاً (ما تتكرر)` : ""}${withUrl ? ` · ${withUrl} وياها رابط` : ""}${upd ? ` · ينضاف رابط لـ ${upd} محاضرة موجودة` : ""}${skip ? `<br><small class="muted">الأقسام الموجودة تترتب حسب هالقائمة</small>` : ""}</p>
       <div class="mp-list">${parsed.map((x, i) => `<span><b>${i + 1}</b> ${esc(x.name || "بدون اسم")} <em>${x.lecs.length}</em></span>`).join("")}</div></div>` : "";
-    $("#mgo", b).disabled = !(total - skip + upd);
+    $("#mgo", b).disabled = !total;
   };
   $("#mt", b).oninput = prev;
   $("#mgo", b).onclick = async () => {
@@ -213,7 +213,14 @@ function openMenuPaste() {
     parsed.forEach((x) => x.lecs.forEach((e, i) => {
       k++; const old = ex.get(`${x.name}|${e.t}`);
       const link = e.url ? [{ label: linkKind(e.url) === "yt" ? "فيديو" : "ملف المحاضرة", url: e.url }] : [];
-      if (old) { if (e.url && !hasFile(old)) ops.push({ op: "update", path: `lectures/${old.id}`, data: { links: [...link, ...(old.links || [])].slice(0, 8), updatedAt: NOW } }); return; }
+      if (old) {
+        // القائمة الملصوقة هي المرجع للترتيب: الأقسام الموجودة تترتب حسبها
+        const data = {};
+        if (e.url && !hasFile(old)) data.links = [...link, ...(old.links || [])].slice(0, 8);
+        if (old.order !== base + k) data.order = base + k;
+        if (Object.keys(data).length) ops.push({ op: "update", path: `lectures/${old.id}`, data: { ...data, updatedAt: NOW } });
+        return;
+      }
       ops.push({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind: mk, section: x.name, title: e.t, number: lecNo(e.t, i + 1), order: base + k, date: null, lecturer: "", links: link, target: "all", createdBy: S.user.uid, createdAt: NOW } });
     }));
     try {
