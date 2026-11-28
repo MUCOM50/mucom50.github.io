@@ -12,7 +12,7 @@ let stage = null, subj = null, kind = null;
 let q = "", todo = false, cache = {}, done = new Set(), checked = new Set(), totals = {};
 let SUBJ = []; // مواد المرحلة المختارة
 let V = null, openSecs = new Set();
-// يستخدمها «مساحتي» حتى يفتح المحاضرات على مادة معينة
+// يستخدمها «دراستي» حتى يفتح المحاضرات على مادة معينة
 export function setSubject(id) { subj = id; kind = null; }
 let focusSec = "";
 export function openPath(s, k, sec) { subj = s; kind = k; q = ""; todo = false; focusSec = sec || ""; if (k && sec) openSecs.add(s + k + sec); }
