@@ -980,3 +980,5 @@ body:has(.lx){background:#0D0B08}
 .sy-ph{display:flex;justify-content:space-between;align-items:baseline}.sy-ph b{font-size:1.1rem}.sy-ph small{color:var(--muted)}
 .sy-p ul{list-style:none;padding:0;margin:6px 0 0}.sy-p li{display:flex;justify-content:space-between;font-size:.84rem;padding:4px 0;border-top:1px dashed var(--line)}
 .sy-p li.out{opacity:.55}
+.fun-sep{display:flex;align-items:center;gap:10px;margin:28px 0 12px;color:var(--muted);font-size:.78rem}
+.fun-sep::before,.fun-sep::after{content:"";flex:1;height:1px;background:var(--line)}
