@@ -109,7 +109,7 @@ async function gemini(contents, system, { json = false } = {}) {
 // شوية Markdown آمن: **غامق**، قوائم، أسطر، وروابط المحاضرات [[lec:ID]]
 function md(t) {
   let h = esc(t);
-  h = h.replace(/\[\[\s*(?:lec\s*:\s*)?([\w-]{6,})\s*\]\]/gi, (_, id) => { const l = (IDX?.lecs || []).find((x) => x.id === id); return l ? `<button class="ai-lec" data-lec="${id}">📄 ${esc(l.subjName)} · ${esc(l.section ? l.section + " · " : "")}${esc(l.title)}</button>` : ""; });
+  h = h.replace(/\[\[\s*(?:lec\s*:\s*)?([\w-]{2,60})\s*\]\]/gi, (_, id) => { const l = (IDX?.lecs || []).find((x) => x.id === id); return l ? `<button class="ai-lec" data-lec="${id}">📄 ${esc(l.subjName)} · ${esc(l.section ? l.section + " · " : "")}${esc(l.title)}</button>` : ""; });
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m.replace(/\n/g, "")}</ul>`);
   return h.replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
 }
