@@ -752,3 +752,22 @@ html, body{overflow-x:hidden;max-width:100%}
 .ex-w{flex:none;width:38px;text-align:center;font-weight:700;font-size:.75rem;padding:4px 0;border-radius:8px;background:var(--general-soft);color:var(--ink-2)}
 .ex em{font-style:normal;font-size:.72rem;font-weight:700;color:var(--notice,#A8803A)}
 .ex.done{opacity:.45}.ex.next{border-color:var(--notice,#A8803A);box-shadow:0 0 0 1px var(--notice,#A8803A)}.ex.live{background:color-mix(in srgb,var(--notice,#A8803A) 10%,var(--card))}
+
+/* ===================== الدردشة ===================== */
+.chat{display:flex;flex-direction:column;height:calc(100dvh - 300px - var(--safe-b));min-height:340px}
+.chat .ai-f{background:var(--paper)}
+.chat-rules{font-size:.76rem;color:var(--muted);padding:8px 12px;border-radius:12px;background:var(--card);border:1px dashed var(--line);margin-bottom:8px;line-height:1.6}
+.lnk{color:var(--notice,#A8803A);font-weight:700;font-size:inherit;padding:0 2px}
+.ch-log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 10px}
+.ch-day{align-self:center;font-size:.72rem;color:var(--muted);padding:3px 10px;border-radius:999px;background:var(--general-soft);margin:6px 0}
+.cm{max-width:84%;align-self:flex-end;padding:8px 12px;border-radius:16px;border-end-end-radius:4px;background:var(--card);border:1px solid var(--line);animation:rise .25s ease both}
+.cm.me{align-self:flex-start;background:linear-gradient(135deg,#3A3129,#2B241E);color:#F6F0E4;border:0;border-end-end-radius:16px;border-end-start-radius:4px}
+.cm-who{display:flex;align-items:center;gap:6px;font-size:.78rem;margin-bottom:2px}.cm-who b{color:var(--notice,#A8803A)}.cm-who small{color:var(--muted);font-size:.68rem}
+.cm-who .role{font-style:normal;font-size:.62rem;padding:1px 6px;border-radius:6px}
+.cm-t{font-size:.94rem;line-height:1.65;word-break:break-word}
+.cm.me .cm-t a{color:#E2C27E}
+.cm-rep{font-size:.74rem;padding:4px 8px;border-inline-start:3px solid var(--notice,#A8803A);background:rgba(0,0,0,.04);border-radius:6px;margin-bottom:4px;opacity:.85}
+.cm-f{display:flex;gap:10px;align-items:center;margin-top:3px;font-size:.68rem;opacity:.7}
+.cm.me .cm-f .lnk{color:#E2C27E}
+.ch-replying{font-size:.78rem;padding:6px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+button.top-code{display:inline-flex;align-items:center;gap:4px;cursor:pointer}

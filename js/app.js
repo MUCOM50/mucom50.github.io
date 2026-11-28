@@ -9,6 +9,7 @@ import { renderAdmin } from "./admin.js";
 import { renderLectures, openPath, openLectureById } from "./lectures.js";
 import { renderLanding } from "./site.js";
 import { openSearch, openAssistant } from "./ai.js";
+import { renderChat, stopChat } from "./chat.js";
 
 /* ---------- الإقلاع ---------- */
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; });
@@ -205,12 +206,12 @@ function bindGate() {
 function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); renderWizard($("#wzroot", b), true); }
 
 /* ---------- الهيكل ---------- */
-const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
+const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "دراستي", icon.info], ["chat", "الدردشة", icon.chat], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
     <header class="top top2">
-      <span class="code ${p.code ? "" : "none"} top-code">${esc(p.code || p.subgroup)}</span>
+      <button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="44" height="44"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <div class="top-tools">
         <button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
@@ -231,6 +232,7 @@ function bindShell() {
   }));
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
   $("#t-search").onclick = () => openSearch(openAnn);
+  $("#t-me").onclick = () => { S.tab = "me"; $$(".tabs [data-tab]").forEach((x) => x.classList.remove("on")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
   const view = $("#view");
@@ -249,13 +251,16 @@ function bindShell() {
   };
 }
 function renderTab() {
-  if (!TABS().some((t) => t[0] === S.tab)) S.tab = "feed";
+  stopChat();
+  const fab = $("#fab"); if (fab) fab.style.display = S.tab === "chat" ? "none" : "";
+  if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
   const v = $("#view");
   enter(v);
   if (S.tab === "feed") renderFeed();
   else if (S.tab === "lectures") renderLectures(v);
   else if (S.tab === "info") renderInfo(v);
   else if (S.tab === "tickets") renderTickets(v);
+  else if (S.tab === "chat") renderChat(v);
   else if (S.tab === "admin") renderAdmin(v);
   else renderMe();
   updateBadge();
