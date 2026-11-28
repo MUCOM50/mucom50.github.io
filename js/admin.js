@@ -244,14 +244,35 @@ async function secRoster() {
     const q = $("#rq").value.trim(), g = $("#rg").value, only = $("#ronly").checked;
     let L = R.filter((r) => (!g || r.subgroup === g) && (!only || !liveClaim(r)) && (!q || normName(r.name).includes(normName(q)) || (r.code || "").toUpperCase().includes(q.toUpperCase())));
     L = sortR(L);
-    $("#rlist").innerHTML = `<p class="muted small count">${L.length}</p>` + L.slice(0, 300).map((r) => `<div class="urow static"><div class="u-main"><strong>${esc(r.name)}</strong></div>
+    $("#rlist").innerHTML = `<p class="muted small count">${L.length}</p>` + L.slice(0, 300).map((r) => `<div class="urow ${isStaff() ? "" : "static"}" data-redit="${esc(r.id)}"><div class="u-main"><strong>${esc(r.name)}</strong></div>
       <div class="u-side"><span class="code ${r.code ? "" : "none"}">${esc(r.code || "—")}</span><span class="grp">${esc(r.subgroup)}</span>${r.role && r.role !== "student" ? `<span class="role ${r.role}">${ROLE_AR[r.role]}</span>` : ""}${liveClaim(r) ? `<span class="st ok">سجّل</span>` : `<span class="st open">ما سجّل</span>`}</div></div>`).join("") + (L.length > 300 ? `<p class="muted small">… استخدم البحث لعرض الباقي</p>` : "");
   };
   ["rq", "rg", "ronly"].forEach((id) => ($("#" + id).oninput = draw)); draw();
+  $("#rlist").onclick = (e) => { const x = e.target.closest("[data-redit]"); if (x && isStaff()) editRosterRow(R.find((r) => r.id === x.dataset.redit), draw); };
   confirmClick($("#rclear"), async () => {
     await S.api.batch(R.map((r) => ({ op: "delete", path: `roster/${r.id}` })));
     audit("roster_clear", "", `${R.length} سجل`); S.roster = []; toast("انمسحت القائمة"); secRoster();
   }, "يمسح كل القائمة! اضغط للتأكيد");
+}
+// تصحيح سطر بالقائمة الرسمية (الاسم أو الكروب). الكود يبقى نفسه لأن الدرجات والمعلومات مربوطة بيه
+function editRosterRow(r, redraw) {
+  if (!r) return;
+  const u = S.users.find((x) => x.uid === r.claimedBy && x.code === r.code);
+  const b = openSheet(`<div class="form"><h2>تصحيح بالقائمة الرسمية</h2><p class="muted small">الكود <b dir="ltr">${esc(r.code)}</b> يبقى نفسه، لأن الدرجات والمعلومات الخاصة مربوطة بيه.</p>
+    <label class="field"><span>الاسم الرسمي</span><input id="rn" value="${esc(r.name)}"></label>
+    <label class="field"><span>الكروب</span><select id="rsg">${GROUPS.map((g) => `<option ${g === r.subgroup ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+    ${u ? `<p class="muted small">مسجّل بحساب: ${esc(u.name)} — التعديل ينطبق على حسابه هم.</p>` : ""}
+    <button class="btn primary block" id="rsv">حفظ التصحيح</button></div>`);
+  $("#rsv", b).onclick = async () => {
+    const name = cleanName($("#rn", b).value), subgroup = $("#rsg", b).value;
+    if (name.length < 6) return toast("الاسم قصير", "err");
+    const ops = [{ op: "update", path: `roster/${r.id}`, data: { name, subgroup, k3: nameKey(name) } }];
+    if (u) ops.push({ op: "update", path: `users/${u.uid}`, data: { officialName: name, subgroup, mainGroup: subgroup[0], k3: nameKey(name) } });
+    try { await S.api.batch(ops); } catch (e) { console.error(e); return toast("تعذر الحفظ", "err"); }
+    audit("roster_edit", r.code, `${r.subgroup}→${subgroup} · ${name}`);
+    Object.assign(r, { name, subgroup, k3: nameKey(name) }); if (u) Object.assign(u, { officialName: name, subgroup, mainGroup: subgroup[0] });
+    closeSheet(); toast("انصحّح ✓"); redraw();
+  };
 }
 const sortR = (L) => [...L].sort((a, b) => a.subgroup.localeCompare(b.subgroup) || (a.code || "~").localeCompare(b.code || "~") || a.name.localeCompare(b.name, "ar"));
 
