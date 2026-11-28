@@ -2,7 +2,7 @@
 import { GROUPS, TARGETS, CATEGORIES, NOW, ts } from "./data.js";
 import { S, isStaff, audit } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, targetLabel, toLocalInput, parseLink, isInternal } from "./ui.js";
-import { getSubjects } from "./state.js";
+import { getSubjects, getLecturesOf } from "./state.js";
 
 // mode: new | edit (ann) | draft (draft doc) | template (template doc → new)
 export function openCompose({ ann = null, draft = null } = {}) {
@@ -178,7 +178,7 @@ async function lecturePicker(box, onPick) {
     const name = (list.find((x) => x.id === sS.value) || {}).name || "";
     sT.placeholder = name ? `📚 ${name}${sC.value ? " — " + sC.value : ""}` : "اضغط هنا لعرض مادة الامتحان";
   };
-  sS.onchange = async () => { lecs = sS.value ? await S.api.query("lectures", { where: [["subject", "==", sS.value]] }).catch(() => []) : []; fill(); };
+  sS.onchange = async () => { lecs = sS.value ? await getLecturesOf(sS.value).catch(() => []) : []; fill(); };
   sK.onchange = fill; sC.onchange = fill;
   $("#pk-go", box).onclick = () => {
     if (!sS.value) return toast("اختار المادة", "err");

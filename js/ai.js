@@ -1,6 +1,6 @@
 // البحث الذكي + مساعد «اسأل المنصة» (Gemini) + مساعد صياغة التبليغات للكادر
 import { EVENT_TYPES, CATEGORIES } from "./data.js";
-import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, currentStage } from "./state.js";
+import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesIn, currentStage } from "./state.js";
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
@@ -15,7 +15,7 @@ async function buildIndex(force = false) {
   const subs = await getSubjects().catch(() => []);
   const cur = subs.filter((x) => x.stage === currentStage());
   const ids = cur.map((x) => x.id), lecs = [];
-  for (let i = 0; i < ids.length; i += 30) lecs.push(...(await S.api.query("lectures", { where: [["subject", "in", ids.slice(i, i + 30)]] }).catch(() => [])));
+  lecs.push(...(await getLecturesIn(ids)));
   const sName = (id) => (subs.find((x) => x.id === id) || {}).name || "";
   const events = (await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - 864e5 }]], orderBy: [["date", "asc"]], limit: 40 }).catch(() => []))
     .filter((e) => isStaff() || targetsMe(e.target));

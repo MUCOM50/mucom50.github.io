@@ -1,6 +1,6 @@
 // تبويب «المحاضرات»: مكتبة المحاضرات حسب المادة + تقدّم الطالب
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
-import { S, isStaff, targetsMe, audit, currentStage, getSubjects } from "./state.js";
+import { S, isStaff, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today } from "./ui.js";
 import { publish } from "./compose.js";
 import { openLecturePage, linkKind } from "./lecture.js";
@@ -32,7 +32,10 @@ addEventListener("popstate", () => {
   renderLectures(V);
 });
 export async function openLectureById(id) {
-  const l = await S.api.get(`lectures/${id}`).catch(() => null);
+  const all0 = await getSubjects().catch(() => []);
+  let l = null;
+  for (const s0 of all0) { const c = cachedLectures(s0.id); if (c) { l = c.find((x) => x.id === id); if (l) break; } }
+  if (!l) l = await S.api.get(`lectures/${id}`).catch(() => null);
   if (!l) return toast("هالمحاضرة انحذفت أو ما متاحة", "err");
   const all = await getSubjects().catch(() => []);
   const sn = (all.find((x) => x.id === l.subject) || {}).name || "";
@@ -75,7 +78,8 @@ function drawSubjects(v, stages) {
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goTo(b.dataset.s, null)));
   SUBJ.forEach(async (s) => {
     try {
-      const n = await S.api.count("lectures", { where: [["subject", "==", s.id]] }); totals[s.id] = n;
+      const c = cachedLectures(s.id);
+      const n = c ? c.filter((l) => isStaff() || targetsMe(l.target)).length : await S.api.count("lectures", { where: [["subject", "==", s.id]] }); totals[s.id] = n;
       const el = $(`[data-c="${CSS.escape(s.id)}"]`, v); if (el) el.textContent = n ? `${n} محاضرة` : "ماكو بعد";
     } catch {}
   });
@@ -85,7 +89,7 @@ const abbr = (name) => { const w = String(name).replace(/[^\p{L}\s]/gu, " ").tri
 /* ---------- تحميل محاضرات المادة + اللي خلصها الطالب ---------- */
 async function load(force = false) {
   if (cache[subj] && !force) return;
-  try { cache[subj] = await S.api.query("lectures", { where: [["subject", "==", subj]] }); }
+  try { cache[subj] = await getLecturesOf(subj, force); }
   catch (e) { console.error(e); cache[subj] = []; toast("تعذر تحميل المحاضرات", "err"); }
   const ids = cache[subj].map((l) => l.id).filter((id) => !checked.has(id));
   for (let i = 0; i < ids.length; i += 30) {
