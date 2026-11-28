@@ -5,7 +5,7 @@ import { S, audit } from "./state.js";
 import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet } from "./ui.js";
 
 export const DEFAULT_SITE = {
-  tagline: "المنصة الرسمية لدفعة MUCOM 50 — من المرحلة الأولى لحد التخرج",
+  tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50",
   about: "منصة تديرها ممثلية الدفعة لإيصال التبليغات والمحاضرات والمعلومات الشخصية لكل طالب بمكان واحد.",
   notice: "",
   team: [],
