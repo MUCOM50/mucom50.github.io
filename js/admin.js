@@ -193,6 +193,7 @@ function openUser(uid) {
     ${isAdmin() ? `<div class="two">
       <label class="field"><span>الدور</span><select name="role" ${self ? "disabled" : ""}>${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="field"><span>قائد على كروب</span><select name="leaderOf"><option value="">—</option>${GROUPS.map((g) => `<option ${g === u.leaderOf ? "selected" : ""}>${g}</option>`).join("")}</select></label></div>` : ""}
+    ${!self ? `<label class="switch"><input type="checkbox" name="muted" ${u.chatMuted ? "checked" : ""}><i></i><span>مكتوم من الدردشة</span></label>` : ""}
     <input type="hidden" name="status" value="${u.status}">
     <button class="btn primary block" type="submit">حفظ</button>
     ${isAdmin() && !self ? `<button class="btn danger block" type="button" id="udel">حذف الحساب</button>` : ""}</form>`);
@@ -205,6 +206,7 @@ function openUser(uid) {
     if (code && S.users.some((x) => x.uid !== uid && (x.code || "").toUpperCase() === code)) return toast(`الكود ${code} مستخدم لحساب ثاني`, "err");
     const patch = { code, status: f.status.value, name: cleanName(f.name.value), subgroup: f.subgroup.value, mainGroup: f.subgroup.value[0] };
     patch.k3 = nameKey(patch.name);
+    if (f.muted && isStaff()) patch.chatMuted = f.muted.checked;
     if (isAdmin() && f.role && !self) { patch.role = f.role.value; patch.leaderOf = patch.role === "leader" ? f.leaderOf.value || f.subgroup.value : ""; }
     const changes = Object.keys(patch).filter((k) => patch[k] !== u[k]);
     if (!changes.length) return closeSheet();
