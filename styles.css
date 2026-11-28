@@ -657,3 +657,8 @@ html.dark .note, [data-theme=dark] .note{background:#2A2419;border-color:#3A3122
 .mp-list span{font-size:.78rem;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
 .mp-list b{color:var(--notice,#A8803A);margin-inline-end:2px}.mp-list em{font-style:normal;color:var(--muted);margin-inline-start:4px}
 .sl-rows{display:grid;gap:6px}
+.lmap{display:grid;gap:4px;margin-top:8px;max-height:300px;overflow:auto}
+.lmap div{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:.82rem}
+.lmap small{grid-column:1;color:var(--muted);font-size:.7rem}
+.lmap b{grid-row:1/3;grid-column:2;font-size:.75rem;color:var(--notice,#A8803A)}
+.lmap .same{opacity:.55}.lmap .repl b{color:#B4561F}

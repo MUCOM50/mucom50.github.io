@@ -95,8 +95,77 @@ const visible = () => (cache[subj] || []).filter((l) => isStaff() || targetsMe(l
 const crumbs = () => `<nav class="crumbs">
   <button data-up="0">المواد</button>${kind ? `<i>‹</i><button data-up="1" dir="auto">${esc(subjName(subj))}</button><i>‹</i><span>${KINDS[kind]}</span>` : `<i>‹</i><span dir="auto">${esc(subjName(subj))}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") { subj = null; kind = null; } else kind = null; renderLectures(v); }));
-const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm" id="lec-import">استيراد</button><button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
-const bindStaff = (v) => { const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; const mp = $("#menu-paste", v); if (mp) mp.onclick = openMenuPaste; };
+const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm" id="lec-import">استيراد</button><button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
+const bindStaff = (v) => { const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; const mp = $("#menu-paste", v); if (mp) mp.onclick = openMenuPaste; const lp = $("#links-paste", v); if (lp) lp.onclick = openLinksPaste; };
+
+/* ---------- لصق كل الروابط مرة وحدة ---------- */
+// يفهم ثلاث أشكال (وتكدر تخلطها):
+//  1) روابط بس، رابط بكل سطر → تتوزع على المحاضرات بالترتيب (القسم الأول Lec 1، Lec 2…)
+//  2) اسم قسم بسطر، وتحته روابطه → تتوزع على محاضرات هالقسم بالترتيب
+//  3) «Hematology Lec 3 | الرابط» أو «Lec 3 | الرابط» تحت اسم القسم → يروح للمحاضرة بالضبط
+function orderedLectures() {
+  const ord = (l) => l.order ?? l.createdAt ?? 0;
+  const L = visible().filter((l) => l.kind === kind);
+  const secOrder = new Map();
+  [...L].sort((a, b) => ord(a) - ord(b)).forEach((l) => { const k = (l.section || "").trim(); if (!secOrder.has(k)) secOrder.set(k, secOrder.size + (k ? 0 : 1000)); });
+  return L.sort((a, b) => secOrder.get((a.section || "").trim()) - secOrder.get((b.section || "").trim()) || (a.number || 999) - (b.number || 999) || ord(a) - ord(b));
+}
+function mapLinks(txt, lecs) {
+  const norm = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const secs = [...new Set(lecs.map((l) => (l.section || "").trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const findSec = (t) => secs.find((x) => norm(t).startsWith(norm(x)) || norm(t) === norm(x));
+  const out = [], bad = [], used = new Set();
+  let cur = null, ptr = 0;
+  const pool = () => (cur ? lecs.filter((l) => (l.section || "").trim() === cur) : lecs);
+  const nextFree = () => { const P = pool(); while (ptr < P.length && used.has(P[ptr].id)) ptr++; return P[ptr++]; };
+  txt.split("\n").map((x) => x.replace(/[\u200e\u200f]/g, "").trim()).filter(Boolean).forEach((line) => {
+    const um = line.match(/https:\/\/\S+/); const url = um ? um[0].replace(/[),.]+$/, "") : "";
+    const label = line.replace(/https:\/\/\S+/, "").replace(/[|•●▪\-–*:]+/g, " ").trim();
+    if (!url) { const sc = findSec(label); if (sc) { cur = sc; ptr = 0; } else if (label) bad.push(`ما لگيت قسم باسم «${label}»`); return; }
+    let target = null;
+    if (label) {
+      const sc = findSec(label) || cur, m = label.match(/(?:lec(?:ture)?|محاضرة|l)\s*(\d+)/i) || (findSec(label) ? null : label.match(/^(\d+)$/));
+      if (sc && sc !== cur) { cur = sc; ptr = 0; }
+      if (m) target = pool().find((l) => (l.number || 0) === +m[1] && !used.has(l.id)) || null;
+      if (!target && m) { bad.push(`ما لگيت ${label}`); return; }
+    }
+    if (!target) target = nextFree();
+    if (!target) { bad.push(`رابط زايد: ${url.slice(0, 40)}…`); return; }
+    used.add(target.id); out.push({ l: target, url });
+  });
+  return { out, bad };
+}
+function openLinksPaste() {
+  const lecs = orderedLectures();
+  if (!lecs.length) return toast("ضيف المحاضرات أول (📋 لصق قائمة المادة)", "err");
+  const b = openSheet(`<div class="form"><h2>🔗 لصق روابط ${esc(subjName(subj))} · ${KINDS[kind]}</h2>
+    <p class="muted small">الصق كل الروابط مرة وحدة. تكدر تكتب اسم القسم بسطر وتحته روابطه، أو «Lec 3 | الرابط»، أو بس روابط ورا بعض وتتوزع بالترتيب. تشوف المعاينة قبل الحفظ.</p>
+    <textarea id="lt" rows="10" dir="ltr" class="mynote" placeholder="Hematology&#10;https://drive.google.com/...  (Lec 1)&#10;https://drive.google.com/...  (Lec 2)&#10;&#10;Heart&#10;Lec 3 | https://t.me/..."></textarea>
+    <div id="lprev"></div>
+    <button class="btn primary block" id="lgo" disabled>حفظ الروابط</button></div>`);
+  let res = { out: [], bad: [] };
+  const cur = (l) => ((l.links || []).find((x) => linkKind(x.url) !== "yt") || {}).url || "";
+  const prev = () => {
+    res = mapLinks($("#lt", b).value, lecs);
+    const ch = res.out.filter((x) => x.url !== cur(x.l));
+    $("#lprev", b).innerHTML = res.out.length || res.bad.length ? `<div class="preview">
+      <p><strong>${ch.length}</strong> رابط راح ينحفظ${res.out.length - ch.length ? ` · ${res.out.length - ch.length} نفس الموجود` : ""}</p>
+      <div class="lmap">${res.out.map((x) => `<div class="${x.url === cur(x.l) ? "same" : cur(x.l) ? "repl" : "new"}"><span dir="auto">${esc(x.l.section ? x.l.section + " · " : "")}${esc(x.l.title)}</span><small dir="ltr">${esc(x.url.replace(/^https:\/\//, "").slice(0, 38))}…</small><b>${x.url === cur(x.l) ? "=" : cur(x.l) ? "↻ يبدّل" : "＋"}</b></div>`).join("")}</div>
+      ${res.bad.length ? `<p class="bad">${res.bad.slice(0, 5).map(esc).join("<br>")}</p>` : ""}</div>` : "";
+    $("#lgo", b).disabled = !ch.length;
+  };
+  $("#lt", b).oninput = prev;
+  $("#lgo", b).onclick = async () => {
+    const btn = $("#lgo", b); btn.disabled = true; btn.textContent = "جاري الحفظ…";
+    const ops = res.out.filter((x) => x.url !== cur(x.l)).map(({ l, url }) => {
+      const k = linkKind(url), keep = (l.links || []).filter((x) => k === "yt" ? x.url !== url : linkKind(x.url) === "yt");
+      const links = k === "yt" ? [...(l.links || []).filter((x) => x.url !== url), { label: "فيديو", url }] : [{ label: "ملف المحاضرة", url }, ...keep];
+      return { op: "update", path: `lectures/${l.id}`, data: { links: links.slice(0, 8), updatedAt: NOW } };
+    });
+    try { await S.api.batch(ops); audit("links_paste", subj, `${ops.length} رابط`); cache = {}; closeSheet(); toast(`انحفظت ${ops.length} رابط ✓`); renderLectures($("#view")); }
+    catch (err) { console.error(err); toast("تعذر الحفظ", "err"); btn.disabled = false; btn.textContent = "حفظ الروابط"; }
+  };
+}
 
 /* ---------- لصق قائمة المادة (نفس شكل منشور القناة) ---------- */
 // السطر اللي يبدي بـ • أو - أو رقم = محاضرة، وغيره = اسم قسم. الأقسام الفارغة (مثل References) تنشال.
