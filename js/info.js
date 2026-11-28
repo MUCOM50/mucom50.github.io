@@ -4,6 +4,7 @@ import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
 import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, currentStage, visibleAnn, isExpired } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
+import { renderToday } from "./timetable.js";
 
 const DAY = 864e5;
 const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); if (t) t.click(); };
@@ -14,6 +15,8 @@ export async function renderInfo(v) {
   v.innerHTML = `<section class="info space">
     <div id="idcard">${idCard()}</div>
     <div id="count"></div>
+    <div class="sec-head"><h2>جدولي</h2></div>
+    <div id="tt-today"><div class="skel"></div></div>
     <div class="sec-head"><h2>يحتاج انتباهك</h2></div>
     <div id="attn"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>تقدّمي بالمواد</h2><span id="streak"></span></div>
@@ -53,6 +56,7 @@ export async function renderInfo(v) {
   drawAttn();
   loadReplies().then((r) => { att.replies = r; drawAttn(); });
   loadPolls().then((n) => { att.polls = n || 0; drawAttn(); });
+  renderToday($("#tt-today"));
   loadEvents(); loadCards(); loadProgress(); loadSaved(); loadNotes();
 }
 
