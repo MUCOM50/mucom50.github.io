@@ -82,6 +82,19 @@ export async function renderToday(el) {
   $$("[data-abs]", el).forEach((b) => (b.onclick = async () => (await import("./absence.js")).quickAbsent(b.dataset.abs)));
 }
 
+// المحاضرة الجاية (أو الحالية) للطالب — لبطاقة «يومي»
+export async function nextSlot() {
+  await loadTT(); const sub = S.profile && S.profile.subgroup; if (!T || !sub) return null;
+  const now = new Date(), h = now.getHours() + now.getMinutes() / 60;
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(ymd(now).getTime() + i * DAY); if (d.getDay() > 4) continue;
+    const w = weekOf(d); if (!w || !w.inWeek) continue;
+    const x = slotsFor(sub, w.type, d.getDay()).filter((y) => !y.optional).find((y) => i > 0 || h < y.e);
+    if (x) return { name: nameOf(x), en: enOf(x), kind: KIND[x.k], tgt: x.tgt, time: `${hh(x.s)}–${hh(x.e)}`, now: i === 0 && h >= x.s, when: i === 0 ? "اليوم" : i === 1 ? "باجر" : DAYS[d.getDay()] };
+  }
+  return null;
+}
+
 /* ---------- الجدول الأسبوعي الكامل ---------- */
 export async function openWeek(start = null) {
   await loadTT(); if (!T) return;

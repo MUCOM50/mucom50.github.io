@@ -14,40 +14,53 @@ const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); i
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 let ticker = null;
 
+// أقسام «دراستي» — تنطوي، والطالب يكدر يخفيها أو يغيّر ترتيبها (تنحفظ بتلفونه)
+const SECS = [
+  { k: "attn", t: "يحتاج انتباهك", open: 1, body: `<div id="attn"><div class="skel sm"></div></div>` },
+  { k: "tt", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div>` },
+  { k: "exams", t: "الامتحانات الفصلية", open: 1, body: `<div id="exams"><div class="skel sm"></div></div>` },
+  { k: "grades", t: "الدرجات", open: 1, body: `<div id="grades"><div class="skel sm"></div></div>` },
+  { k: "absence", t: "غياباتي (المختبرات)", open: 1, body: `<div id="absence"><div class="skel sm"></div></div>` },
+  { k: "progress", t: "تقدّمي بالمواد", extra: `<span id="streak"></span>`, body: `<div id="progress"><div class="skel"></div></div>` },
+  { k: "saved", t: "المحاضرات المحفوظة", body: `<div id="saved"><div class="skel sm"></div></div>` },
+  { k: "notes", t: "ملاحظاتي الخاصة", extra: () => `<button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة</button>`, body: `<p class="sec-hint">محد يشوفها غيرك.</p><div id="notes"><div class="skel sm"></div></div>` },
+  { k: "events", t: "المواعيد القادمة", extra: () => (isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""), body: `<div id="events"><div class="skel sm"></div></div>` },
+  { k: "cards", t: "معلومات تخصّك", body: `<p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p><div id="cards"><div class="skel"></div></div>` },
+  { k: "polls", t: "الاستبيانات", extra: () => (isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""), body: `<div id="polls"><div class="skel sm"></div></div>` }
+];
+const JUMP = { tt: "🗓 جدولي", exams: "📝 الامتحانات", grades: "📊 الدرجات", absence: "⚠️ غياباتي", progress: "📈 تقدّمي", notes: "🗒 ملاحظاتي", cards: "📌 معلوماتي", polls: "🗳 الاستبيانات" };
+const layout = () => { try { return JSON.parse(LS("mucom50.dlay") || "null") || {}; } catch { return {}; } };
+const saveLayout = (x) => LS("mucom50.dlay", JSON.stringify(x));
+function orderedSecs() {
+  const L = layout(), ord = L.order || [];
+  return [...SECS].sort((a, b) => ((ord.indexOf(a.k) + 1) || 99 + SECS.indexOf(a)) - ((ord.indexOf(b.k) + 1) || 99 + SECS.indexOf(b)));
+}
+export function openSec(k, block = "start") {
+  const d = document.getElementById("ds-" + k); if (!d) return;
+  d.open = true; const L = layout(); (L.open = L.open || {})[k] = 1; saveLayout(L);
+  const y = d.getBoundingClientRect().top + scrollY - 110; scrollTo({ top: y, behavior: "smooth" });
+}
+
 export async function renderInfo(v) {
+  const L = layout(), hidden = new Set(L.hidden || []), op = L.open || {};
+  const secs = orderedSecs().filter((x) => !hidden.has(x.k));
   v.innerHTML = `<section class="info space">
     <div id="idcard">${idCard()}</div>
     <div id="count"></div>
-    <nav class="jump">${[["tt-today", "🗓 جدولي"], ["exams", "📝 الامتحانات"], ["grades-h", "📊 الدرجات"], ["absence", "⚠️ غياباتي"], ["progress", "📈 تقدّمي"], ["notes", "🗒 ملاحظاتي"], ["cards", "📌 معلوماتي"]].map(([k, t]) => `<button data-jump="${k}">${t}</button>`).join("")}</nav>
-    <div class="sec-head"><h2>جدولي</h2></div>
-    <div id="tt-today"><div class="skel"></div></div>
-    <div class="sec-head"><h2>الامتحانات الفصلية</h2></div>
-    <div id="exams"><div class="skel sm"></div></div>
-    <div class="sec-head" id="grades-h"><h2>الدرجات</h2></div>
-    <div id="grades"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>غياباتي (المختبرات)</h2></div>
-    <div id="absence"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>يحتاج انتباهك</h2></div>
-    <div id="attn"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>تقدّمي بالمواد</h2><span id="streak"></span></div>
-    <div id="progress"><div class="skel"></div></div>
-    <div class="sec-head"><h2>المحاضرات المحفوظة</h2></div>
-    <div id="saved"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>ملاحظاتي الخاصة</h2><button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة</button></div>
-    <p class="sec-hint">محد يشوفها غيرك.</p>
-    <div id="notes"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>المواعيد القادمة</h2>${isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""}</div>
-    <div id="events"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>معلومات تخصّك</h2></div>
-    <p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p>
-    <div id="cards"><div class="skel"></div></div>
-    <div class="sec-head" id="polls-h"><h2>الاستبيانات</h2>${isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""}</div>
-    <div id="polls"><div class="skel sm"></div></div>
+    <div id="myday"></div>
+    <nav class="jump">${secs.filter((x) => JUMP[x.k]).map((x) => `<button data-jump="${x.k}">${JUMP[x.k]}</button>`).join("")}<button data-custom>⚙️ ترتيب</button></nav>
+    ${secs.map((x) => `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
+    ${[...hidden].length ? `<p class="muted small" style="text-align:center">${[...hidden].length} قسم مخفي — <button class="lnk" data-custom>إظهار</button></p>` : ""}
   </section>`;
+  // تذكّر الفتح والطي، والأزرار داخل العنوان ما تطوي القسم
+  $$("details.ds", v).forEach((d) => d.addEventListener("toggle", () => { const L2 = layout(); (L2.open = L2.open || {})[d.id.slice(3)] = d.open ? 1 : 0; saveLayout(L2); }));
+  $$("summary .ds-x button", v).forEach((b) => b.addEventListener("click", (e) => e.preventDefault()));
+  $$("[data-jump]", v).forEach((b) => (b.onclick = () => openSec(b.dataset.jump)));
+  $$("[data-custom]", v).forEach((b) => (b.onclick = () => customize(v)));
+  import("./study.js").then((m) => m.renderMyDay($("#myday"))).catch((e) => console.error(e));
   const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
   const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
-  $("#add-note").onclick = () => openNote();
-  $$("[data-jump]", v).forEach((b) => (b.onclick = () => { const t = document.getElementById(b.dataset.jump); if (!t) return; const y = t.getBoundingClientRect().top + scrollY - 120; scrollTo({ top: y, behavior: "smooth" }); }));
+  const an = $("#add-note"); if (an) an.onclick = () => openNote();
   const att = { ack: 0, polls: 0, replies: [], abs: [] };
   const drawAttn = () => {
     const el = $("#attn"); if (!el) return;
@@ -61,9 +74,9 @@ export async function renderInfo(v) {
     $$("[data-go]", el).forEach((x) => (x.onclick = () => {
       const g = x.dataset.go;
       if (g === "ack") { S.cat = "ack"; go("feed"); }
-      else if (g === "polls") $("#polls-h").scrollIntoView({ behavior: "smooth", block: "start" });
-      else if (g === "grades") $("#grades-h").scrollIntoView({ behavior: "smooth", block: "start" });
-      else if (g === "abs") $("#absence").scrollIntoView({ behavior: "smooth", block: "center" });
+      else if (g === "polls") openSec("polls");
+      else if (g === "grades") openSec("grades");
+      else if (g === "abs") openSec("absence");
       else { if (x.dataset.tk) { const seen = JSON.parse(LS("mucom50.seenReplies") || "{}"); seen[x.dataset.tk] = Date.now(); LS("mucom50.seenReplies", JSON.stringify(seen)); } go("tickets"); }
     }));
   };
@@ -217,11 +230,12 @@ function openNote(n = null) {
 
 /* ---------- المواعيد ---------- */
 async function loadEvents() {
-  const el = $("#events"); if (!el) return;
+  const el = $("#events");
   try {
     const list = (await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 }))
       .filter((e) => isStaff() || targetsMe(e.target));
     drawCountdown(list);
+    if (!el) return;
     if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو مواعيد قادمة.</p>`; return; }
     el.innerHTML = `<ol class="events">${list.map((e) => {
       const days = Math.ceil((new Date(e.date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY);
@@ -232,7 +246,7 @@ async function loadEvents() {
       </li>`;
     }).join("")}</ol>`;
     if (isStaff()) $$("[data-ev]", el).forEach((li) => (li.onclick = () => openEvent(list.find((x) => x.id === li.dataset.ev))));
-  } catch (e) { console.error(e); el.innerHTML = `<p class="muted small pad">تعذر تحميل المواعيد</p>`; }
+  } catch (e) { console.error(e); if (el) el.innerHTML = `<p class="muted small pad">تعذر تحميل المواعيد</p>`; }
 }
 function openEvent(ev = null) {
   const b = openSheet(`<form id="evf" class="form"><h2>${ev ? "تعديل موعد" : "موعد جديد"}</h2>
@@ -361,4 +375,20 @@ async function openPollAdmin(p) {
   const c = $("#pclose", b); if (c) c.onclick = async () => { await S.api.update(`polls/${p.id}`, { closesAt: NOW }); toast("انسد الاستبيان"); closeSheet(); loadPolls(); };
   $("#pcsv", b).onclick = () => downloadCSV(`poll-${p.id}.csv`, [["الخيار", "الكل", ...groups], ...p.options.map((o, i) => [o, cnt(null, i), ...groups.map((g) => cnt(g, i))])]);
   confirmClick($("#pdel", b), async () => { await S.api.del(`polls/${p.id}`); audit("poll_delete", p.id, p.question); closeSheet(); loadPolls(); });
+}
+
+/* ---------- ترتيب وإخفاء الأقسام ---------- */
+function customize(v) {
+  const L = layout(); let ord = orderedSecs().map((x) => x.k); const hid = new Set(L.hidden || []);
+  const b = openSheet(`<div class="form"><h2>ترتيب «دراستي»</h2><p class="muted small">رتّب الأقسام حسب ما يناسبك، وخفي اللي ما تحتاجه. التغيير بتلفونك بس.</p><ul class="cz"></ul>
+    <div class="two"><button class="btn" id="cz-r">رجّع الترتيب الأصلي</button><button class="btn primary" id="cz-s">حفظ</button></div></div>`);
+  const draw = () => { $(".cz", b).innerHTML = ord.map((k, i) => { const x = SECS.find((y) => y.k === k);
+    return `<li class="${hid.has(k) ? "off" : ""}"><label class="switch sm"><input type="checkbox" data-v="${k}" ${hid.has(k) ? "" : "checked"}><i></i></label><span>${x.t}</span>
+      <button class="btn sm" data-up="${i}" ${i ? "" : "disabled"}>↑</button><button class="btn sm" data-dn="${i}" ${i < ord.length - 1 ? "" : "disabled"}>↓</button></li>`; }).join("");
+    $$("[data-v]", b).forEach((c) => (c.onchange = () => { c.checked ? hid.delete(c.dataset.v) : hid.add(c.dataset.v); draw(); }));
+    $$("[data-up]", b).forEach((c) => (c.onclick = () => { const i = +c.dataset.up; [ord[i - 1], ord[i]] = [ord[i], ord[i - 1]]; draw(); }));
+    $$("[data-dn]", b).forEach((c) => (c.onclick = () => { const i = +c.dataset.dn; [ord[i + 1], ord[i]] = [ord[i], ord[i + 1]]; draw(); })); };
+  draw();
+  $("#cz-r", b).onclick = () => { saveLayout({ open: L.open || {} }); closeSheet(); renderInfo(v); };
+  $("#cz-s", b).onclick = () => { saveLayout({ ...layout(), order: ord, hidden: [...hid] }); closeSheet(); renderInfo(v); toast("انحفظ الترتيب"); };
 }

@@ -28,6 +28,7 @@ async function getBundle(id, force = false) {
 const dropCache = (id) => { try { localStorage.removeItem("mucom50.qb." + id); localStorage.removeItem("mucom50.qidx"); } catch {} };
 
 /* ---------- تقدّم الطالب (بالتلفون بس، بدون قراءات) ---------- */
+export const wrongCount = () => Object.values(prog().q).filter((x) => x.wrong).length;
 const prog = () => LS("mucom50.qprog") || { q: {}, days: {} };
 function record(qid, bid, ok) {
   const p = prog(), x = p.q[qid] || { n: 0, ok: 0, wrong: false, b: bid };
@@ -197,7 +198,7 @@ async function daily(cur, idx) {
   const meta = Object.values(idx.subjects).flatMap((s) => Object.entries(s.b || {})).find(([k]) => k === id);
   quiz(qs, { title: `تحدي اليوم 🔥 · ${meta ? meta[1].section : ""}`, bid: id, practice: true });
 }
-async function reviewWrong() {
+export async function reviewWrong() {
   const p = prog(), w = Object.entries(p.q).filter(([, x]) => x.wrong), byB = {};
   w.forEach(([qid, x]) => (byB[x.b] = byB[x.b] || []).push(qid));
   const list = [];
