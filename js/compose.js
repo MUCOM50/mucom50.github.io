@@ -15,6 +15,7 @@ export function openCompose({ ann = null, draft = null } = {}) {
     ${!editing && isStaff() ? `<button type="button" class="btn sm ghost tpl-btn" id="tpls">من قالب…</button>` : ""}
     <label class="field"><span>العنوان</span><input name="title" required maxlength="120" value="${esc(src.title || "")}"></label>
     <label class="field"><span>النص</span><textarea name="body" required rows="6" maxlength="4000">${esc(src.body || "")}</textarea></label>
+    ${isStaff() ? `<button type="button" class="btn sm ghost" id="polish">✨ رتّب النص بالذكاء الاصطناعي</button>` : ""}
     <div class="field"><span>التصنيف</span><div class="chips">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" class="chip ${k} ${(src.category || "general") === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div></div>
     <label class="field"><span>موجّه إلى</span><select name="target" ${editing ? "disabled" : ""}>${targets.map((t) => `<option value="${t}" ${src.target === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
     <div class="field"><span>أزرار بالتبليغ <em>(سطر لكل زر: النص | الرابط)</em></span>
@@ -56,6 +57,20 @@ export function openCompose({ ann = null, draft = null } = {}) {
   };
 
   const tp = $("#tpls", f); if (tp) tp.onclick = () => pickTemplate();
+  const po = $("#polish", f); if (po) po.onclick = async () => {
+    if (!f.body.value.trim()) return toast("اكتب النص أول، حتى لو مختصر", "err");
+    po.disabled = true; const old = po.textContent; po.textContent = "جاري الترتيب…";
+    try {
+      const { polishAnnouncement, aiReady } = await import("./ai.js");
+      if (!(await aiReady())) throw new Error("فعّل الذكاء الاصطناعي من الإعدادات أول");
+      const prevT = f.title.value, prevB = f.body.value;
+      const r = await polishAnnouncement(prevT, prevB);
+      f.title.value = r.title; f.body.value = r.body;
+      po.textContent = "↩︎ رجّع النص الأصلي"; po.disabled = false;
+      po.onclick = () => { f.title.value = prevT; f.body.value = prevB; po.textContent = old; po.onclick = null; po.remove(); };
+      toast("راجع النص قبل النشر ✓");
+    } catch (e) { toast(e.message || "تعذر", "err"); po.textContent = old; po.disabled = false; }
+  };
   $("#add-lec-btn", f).onclick = () => lecturePicker($("#lecpick", f), (line) => { f.links.value = (f.links.value.trim() ? f.links.value.trim() + "\n" : "") + line; });
   const saveDraft = async (isTemplate) => {
     const d = read(); if (!d) return;
