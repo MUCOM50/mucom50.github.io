@@ -9,6 +9,7 @@ import { renderAdmin } from "./admin.js";
 import { renderLectures, openPath, openLectureById } from "./lectures.js";
 import { renderLanding } from "./site.js";
 import { openSearch, openAssistant } from "./ai.js";
+import { renderBank, bankHome } from "./qbank.js";
 
 /* ---------- الإقلاع ---------- */
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; });
@@ -206,7 +207,7 @@ function bindGate() {
 function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); renderWizard($("#wzroot", b), true); }
 
 /* ---------- الهيكل ---------- */
-const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
+const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
@@ -227,6 +228,7 @@ function viewShell() {
 }
 function bindShell() {
   $$(".tabs [data-tab]").forEach((b) => (b.onclick = () => {
+    if (S.tab === b.dataset.tab && b.dataset.tab === "qbank") bankHome(); // ضغطة ثانية على التبويب ترجع لأوله
     S.tab = b.dataset.tab; $$(".tabs [data-tab]").forEach((x) => x.classList.toggle("on", x === b));
     renderTab(); scrollTo(0, 0);
   }));
@@ -251,13 +253,14 @@ function bindShell() {
   };
 }
 function renderTab() {
-  if (!TABS().some((t) => t[0] === S.tab)) S.tab = "feed";
+  if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
   const v = $("#view");
   enter(v);
   if (S.tab === "feed") renderFeed();
   else if (S.tab === "lectures") renderLectures(v);
   else if (S.tab === "info") renderInfo(v);
   else if (S.tab === "tickets") renderTickets(v);
+  else if (S.tab === "qbank") renderBank(v);
   else if (S.tab === "admin") renderAdmin(v);
   else renderMe();
   updateBadge();

@@ -1,0 +1,404 @@
+// بنك الأسئلة (MCQ فقط): مادة ← نظري/عملي ← موضوع ← ملزمة
+// الأسئلة المعتمدة تنخزن «حزمة» وحدة لكل موضوع (قراءة وحدة مهما كثرت الأسئلة)، وفهرس واحد لكل البنك
+import { NOW } from "./data.js";
+import { S, isStaff, isLeader, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, icon, ago } from "./ui.js";
+
+const KN = { theory: "نظري", practical: "عملي" };
+const SRC = { past: "من امتحان سابق", handout: "من الملزمة", student: "من طالب", ai: "مولّد بالمساعد الذكي", staff: "من الكادر" };
+const L = ["A", "B", "C", "D", "E", "F"];
+const canReview = () => isStaff() || isLeader();
+const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
+const TTL = 3 * 36e5; // الحزم تنحفظ بالتلفون 3 ساعات
+
+/* ---------- مفاتيح وتخزين ---------- */
+export const bundleId = (subj, kind, sec) => `${subj}__${kind}__${String(sec || "عام").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 60)}`;
+async function getIndex(force = false) {
+  const c = LS("mucom50.qidx");
+  if (!force && c && Date.now() - c.t < TTL / 3) return c.d;
+  const d = (await S.api.get("qbank/_index").catch(() => null)) || { subjects: {} };
+  LS("mucom50.qidx", { t: Date.now(), d }); return d;
+}
+async function getBundle(id, force = false) {
+  const c = LS("mucom50.qb." + id);
+  if (!force && c && Date.now() - c.t < TTL) return c.d;
+  const d = (await S.api.get(`qbank/${id}`).catch(() => null)) || { qs: [] };
+  LS("mucom50.qb." + id, { t: Date.now(), d }); return d;
+}
+const dropCache = (id) => { try { localStorage.removeItem("mucom50.qb." + id); localStorage.removeItem("mucom50.qidx"); } catch {} };
+
+/* ---------- تقدّم الطالب (بالتلفون بس، بدون قراءات) ---------- */
+const prog = () => LS("mucom50.qprog") || { q: {}, days: {} };
+function record(qid, bid, ok) {
+  const p = prog(), x = p.q[qid] || { n: 0, ok: 0, wrong: false, b: bid };
+  x.n++; if (ok) x.ok++; x.wrong = !ok; x.b = bid; x.t = Date.now(); p.q[qid] = x;
+  const d = new Date().toDateString(); p.days[d] = (p.days[d] || 0) + 1;
+  const keys = Object.keys(p.days); if (keys.length > 60) delete p.days[keys[0]];
+  LS("mucom50.qprog", p);
+}
+const mastery = (qs) => { const p = prog().q; const seen = qs.filter((q) => p[q.id]); return { seen: seen.length, ok: seen.filter((q) => !p[q.id].wrong).length }; };
+
+/* ---------- الشاشة الرئيسية ---------- */
+let V = null, nav = { subj: null, kind: null };
+export function bankHome() { nav = { subj: null, kind: null }; }
+export async function renderBank(v) {
+  V = v;
+  v.innerHTML = `<div class="skel"></div>`;
+  const [subs, idx] = await Promise.all([getSubjects().catch(() => []), getIndex()]);
+  const cur = subs.filter((x) => x.stage === currentStage());
+  if (!nav.subj) return drawHome(v, cur, idx);
+  if (!nav.kind) return drawKinds(v, cur, idx);
+  return drawTopics(v, cur, idx);
+}
+const total = (idx, subj, kind) => Object.values((idx.subjects[subj] || {}).b || {}).filter((b) => !kind || b.kind === kind).reduce((a, b) => a + b.n, 0);
+
+function drawHome(v, cur, idx) {
+  const p = prog(), wrong = Object.values(p.q).filter((x) => x.wrong).length;
+  const today = p.days[new Date().toDateString()] || 0;
+  let streak = 0; const d = new Date(); if (!p.days[d.toDateString()]) d.setDate(d.getDate() - 1);
+  while (p.days[d.toDateString()]) { streak++; d.setDate(d.getDate() - 1); }
+  const all = cur.reduce((a, s) => a + total(idx, s.id), 0);
+  v.innerHTML = `<section class="qb">
+    <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${all} سؤال MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
+      ${canReview() ? `<button class="btn sm primary-soft" id="q-review">المراجعة</button>` : ""}</header>
+    <div class="qb-cards">
+      <button class="qb-card daily" id="q-daily"><i>🔥</i><strong>تحدي اليوم</strong><small>5 أسئلة جديدة كل يوم${streak >= 2 ? ` · ${streak} أيام ورا بعض` : ""}</small></button>
+      <button class="qb-card" id="q-mock"><i>⏱️</i><strong>امتحان تجريبي</strong><small>اختار المواضيع والوقت، والنتيجة بالآخر</small></button>
+      <button class="qb-card" id="q-wrong" ${wrong ? "" : "disabled"}><i>🎯</i><strong>أخطائي</strong><small>${wrong ? `${wrong} سؤال غلطت بيه — عيدهن` : "ماكو أخطاء بعد"}</small></button>
+      <div class="qb-card stat"><i>📊</i><strong>${today} اليوم</strong><small>${Object.keys(p.q).length} سؤال حليته بالمجموع</small></div>
+    </div>
+    <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${total(idx, s.id)} سؤال` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
+  </section>`;
+  $$("[data-s]", v).forEach((b) => (b.onclick = () => { nav = { subj: b.dataset.s, kind: null }; renderBank(v); }));
+  $("#q-daily", v).onclick = () => daily(cur, idx);
+  $("#q-mock", v).onclick = () => mockSetup(cur, idx);
+  const w = $("#q-wrong", v); if (w) w.onclick = () => reviewWrong();
+  const r = $("#q-review", v); if (r) r.onclick = () => openReview();
+}
+const crumbs = (cur) => `<nav class="crumbs"><button data-up="0">بنك الأسئلة</button><i>‹</i>${nav.kind ? `<button data-up="1" dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</button><i>‹</i><span>${KN[nav.kind]}</span>` : `<span dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</span>`}</nav>`;
+const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") nav = { subj: null, kind: null }; else nav.kind = null; renderBank(v); }));
+
+function drawKinds(v, cur, idx) {
+  v.innerHTML = `<section class="qb">${crumbs(cur)}<header class="lv-head"><h2 dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</h2></header>
+    <div class="kinds">${["theory", "practical"].map((k) => `<button class="kind-card ${k}" data-k="${k}"><span class="kc-ic">${k === "theory" ? "📖" : "🔬"}</span><span class="kc-main"><strong>${KN[k]}</strong><small>${total(idx, nav.subj, k)} سؤال</small></span><b>←</b></button>`).join("")}</div></section>`;
+  bindCrumbs(v);
+  $$("[data-k]", v).forEach((b) => (b.onclick = () => { nav.kind = b.dataset.k; renderBank(v); }));
+}
+
+async function drawTopics(v, cur, idx) {
+  const lecs = (await getLecturesOf(nav.subj).catch(() => [])).filter((l) => l.kind === nav.kind);
+  const ord = (l) => l.order ?? l.createdAt ?? 0;
+  const secs = []; [...lecs].sort((a, b) => ord(a) - ord(b)).forEach((l) => { const s = (l.section || "").trim() || "عام"; if (!secs.includes(s)) secs.push(s); });
+  const info = (idx.subjects[nav.subj] || {}).b || {};
+  Object.values(info).filter((b) => b.kind === nav.kind && !secs.includes(b.section)).forEach((b) => secs.push(b.section));
+  v.innerHTML = `<section class="qb">${crumbs(cur)}<header class="lv-head"><h2><span dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</span> · ${KN[nav.kind]}</h2></header>
+    ${secs.length ? "" : `<div class="empty"><p>ماكو مواضيع بعد. أول ما تنضاف المحاضرات تطلع مواضيعها هنا.</p></div>`}
+    <div class="qb-topics">${secs.map((s, i) => { const id = bundleId(nav.subj, nav.kind, s), n = (info[id] || {}).n || 0;
+      return `<button class="qb-topic" data-b="${esc(id)}" data-sec="${esc(s)}"><span class="lsec-n">${i + 1}</span><span class="lsec-t"><strong dir="auto">${esc(s)}</strong><small>${n ? `${n} سؤال` : "ماكو أسئلة بعد — كون أول واحد يضيف"}</small></span><span class="qb-m" data-m="${esc(id)}"></span><b>←</b></button>`; }).join("")}</div></section>`;
+  bindCrumbs(v);
+  $$("[data-b]", v).forEach((b) => (b.onclick = () => openTopic(b.dataset.sec, lecs.filter((l) => ((l.section || "").trim() || "عام") === b.dataset.sec))));
+  // نسبة الإتقان من الحزم المحفوظة بالتلفون بس (ما نقرا شي جديد)
+  $$("[data-m]", v).forEach((el) => { const c = LS("mucom50.qb." + el.dataset.m); if (c && c.d.qs.length) { const m = mastery(c.d.qs); if (m.seen) el.textContent = `${Math.round((m.ok / c.d.qs.length) * 100)}%`; } });
+}
+
+/* ---------- صفحة الموضوع: الملازم + تدرّب + أضف سؤال ---------- */
+export async function openTopic(sec, lecs, subj = nav.subj, kind = nav.kind, onlyLec = null) {
+  const id = bundleId(subj, kind, sec);
+  const b = openSheet(`<div class="qt"><div class="skel"></div></div>`, "full");
+  const bundle = await getBundle(id);
+  const qs = bundle.qs || [];
+  lecs = lecs.slice().sort((a, c) => (a.number || 999) - (c.number || 999));
+  let pick = onlyLec || "all";
+  const draw = () => {
+    const pool = pick === "all" ? qs : qs.filter((q) => q.lecId === pick);
+    const m = mastery(pool);
+    $(".qt", b).innerHTML = `<p class="muted small" dir="auto">${esc(KN[kind])} · بنك الأسئلة</p><h2 dir="auto">${esc(sec)}</h2>
+      <div class="chips qt-lecs"><button class="chip ${pick === "all" ? "on" : ""}" data-l="all">كل الموضوع (${qs.length})</button>
+        ${lecs.map((l) => `<button class="chip ${pick === l.id ? "on" : ""}" data-l="${esc(l.id)}">${esc(l.title)} (${qs.filter((q) => q.lecId === l.id).length})</button>`).join("")}</div>
+      ${pool.length ? `<div class="qt-stat"><div><b>${pool.length}</b><small>سؤال</small></div><div><b>${m.seen}</b><small>حليت</small></div><div><b>${m.seen ? Math.round((m.ok / m.seen) * 100) : 0}%</b><small>صح</small></div></div>
+        <div class="row-actions"><button class="btn primary" id="qt-go">▶ تدرّب (${Math.min(pool.length, 10)} سؤال)</button><button class="btn" id="qt-all">كل الأسئلة (${pool.length})</button><button class="btn" id="qt-new" ${pool.some((q) => !prog().q[q.id]) ? "" : "disabled"}>بس الجديدة</button></div>`
+        : `<div class="empty"><p>ماكو أسئلة هنا بعد.</p></div>`}
+      <button class="btn primary-soft block mt" id="qt-add">${icon.plus.replace(/24/g, "16")} أضف سؤال MCQ</button>
+      ${canReview() ? `<div class="row-actions"><button class="btn sm" id="qt-ai">✨ ولّد أسئلة بالمساعد الذكي</button><button class="btn sm" id="qt-paste">📋 لصق أسئلة</button>${qs.length ? `<button class="btn sm ghost" id="qt-manage">إدارة الأسئلة</button>` : ""}</div>` : ""}`;
+    $$("[data-l]", b).forEach((x) => (x.onclick = () => { pick = x.dataset.l; draw(); }));
+    const go = (list, n) => quiz(shuffle(list).slice(0, n), { title: sec, bid: id, practice: true });
+    const g = $("#qt-go", b); if (g) g.onclick = () => go(pool, 10);
+    const a = $("#qt-all", b); if (a) a.onclick = () => go(pool, pool.length);
+    const nw = $("#qt-new", b); if (nw) nw.onclick = () => go(pool.filter((q) => !prog().q[q.id]), 10);
+    $("#qt-add", b).onclick = () => addQuestion({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
+    const ai = $("#qt-ai", b); if (ai) ai.onclick = () => aiGenerate({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
+    const ps = $("#qt-paste", b); if (ps) ps.onclick = () => pasteQuestions({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
+    const mg = $("#qt-manage", b); if (mg) mg.onclick = () => manage(id, sec);
+  };
+  draw();
+}
+const shuffle = (a) => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+
+/* ---------- مشغّل الاختبار ---------- */
+// practice: يبين الجواب بعد كل سؤال. exam: بدون تصحيح لحد النهاية، ويه وقت
+function quiz(list, { title, bid = "", practice = true, minutes = 0 }) {
+  if (!list.length) return toast("ماكو أسئلة", "err");
+  const items = list.map((q) => { const order = shuffle(q.o.map((_, i) => i)); return { q, order, pick: null }; });
+  let i = 0, t0 = Date.now(), timer = null;
+  const b = openSheet(`<div class="qz"></div>`, "full");
+  const end = minutes ? t0 + minutes * 6e4 : 0;
+  const finish = () => {
+    clearInterval(timer);
+    const ok = items.filter((x) => x.pick === x.q.a).length;
+    items.forEach((x) => x.pick !== null && record(x.q.id, x.q.b || bid, x.pick === x.q.a));
+    const pct = Math.round((ok / items.length) * 100);
+    $(".qz", b).innerHTML = `<div class="qz-end"><div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
+      <h2>${pct >= 85 ? "ممتاز! 🔥" : pct >= 60 ? "زين 👏 كمّل" : "راجع الموضوع وعيد 💪"}</h2>
+      <p class="muted">${ok} صح من ${items.length}${items.some((x) => x.pick === null) ? ` · ${items.filter((x) => x.pick === null).length} بدون جواب` : ""} · ${Math.round((Date.now() - t0) / 60000)} دقيقة</p>
+      <div class="row-actions"><button class="btn primary" id="qz-rev">مراجعة الأجوبة</button>${items.some((x) => x.pick !== x.q.a) ? `<button class="btn" id="qz-again">عيد الغلط بس</button>` : ""}</div></div>`;
+    $("#qz-rev", b).onclick = () => review(items, title);
+    const ag = $("#qz-again", b); if (ag) ag.onclick = () => quiz(items.filter((x) => x.pick !== x.q.a).map((x) => x.q), { title, bid, practice: true });
+  };
+  const draw = () => {
+    const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
+    $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
+      <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
+      ${q.lecTitle ? `<p class="muted small" dir="auto">${esc(q.lecTitle)}${q.src === "past" ? " · من امتحان سابق" : ""}</p>` : ""}
+      <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
+      <div class="qz-opts">${it.order.map((oi, k) => {
+        const cls = show ? (oi === q.a ? "ok" : oi === it.pick ? "bad" : "") : oi === it.pick ? "sel" : "";
+        return `<button class="qz-o ${cls}" data-o="${oi}" ${show ? "disabled" : ""}><i>${L[k]}</i><span dir="auto">${esc(q.o[oi])}</span></button>`;
+      }).join("")}</div>
+      ${show && q.x ? `<div class="qz-x" dir="auto"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
+      <div class="qz-nav"><button class="btn" id="qz-prev" ${i ? "" : "disabled"}>→ السابق</button>
+        <button class="lnk" id="qz-rep">بلّغ عن خطأ بالسؤال</button>
+        ${i < items.length - 1 ? `<button class="btn primary" id="qz-next" ${practice && !answered ? "disabled" : ""}>التالي ←</button>` : `<button class="btn primary" id="qz-fin">إنهاء</button>`}</div>`;
+    $$("[data-o]", b).forEach((x) => (x.onclick = () => { it.pick = +x.dataset.o; draw(); }));
+    $("#qz-prev", b).onclick = () => { i--; draw(); };
+    const n = $("#qz-next", b); if (n) n.onclick = () => { i++; draw(); };
+    const f = $("#qz-fin", b); if (f) f.onclick = () => { if (!practice && items.some((x) => x.pick === null) && f.dataset.c !== "1") { f.dataset.c = "1"; f.textContent = "بعدك ما جاوبت على كلشي — اضغط للتأكيد"; return; } finish(); };
+    $("#qz-rep", b).onclick = () => reportQ(q, bid);
+  };
+  if (end) timer = setInterval(() => { const el = $("#qz-t", b); const ms = end - Date.now(); if (ms <= 0) { toast("خلص الوقت ⏱️"); return finish(); } if (el) el.textContent = `${Math.floor(ms / 6e4)}:${String(Math.floor((ms % 6e4) / 1000)).padStart(2, "0")}`; }, 1000);
+  draw();
+}
+function review(items, title) {
+  const b = openSheet(`<div class="qz-revw"><h2>مراجعة: <span dir="auto">${esc(title)}</span></h2>${items.map((x, n) => `<article class="qr ${x.pick === x.q.a ? "ok" : "bad"}">
+    <p class="muted small">${n + 1}. ${x.pick === x.q.a ? "✓ صح" : x.pick === null ? "بدون جواب" : "✗ غلط"}</p><h4 dir="auto">${esc(x.q.q)}</h4>
+    <ul>${x.q.o.map((o, i) => `<li class="${i === x.q.a ? "ok" : i === x.pick ? "bad" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ul>
+    ${x.q.x ? `<p class="qz-x" dir="auto">${esc(x.q.x)}</p>` : ""}</article>`).join("")}</div>`, "full");
+}
+
+/* ---------- تحدي اليوم + أخطائي + امتحان تجريبي ---------- */
+// تحدي اليوم: نفس الموضوع لكل الدفعة باليوم (حسب التاريخ) — قراءة وحدة بس
+async function daily(cur, idx) {
+  const ids = [];
+  cur.forEach((s) => Object.entries((idx.subjects[s.id] || {}).b || {}).forEach(([id, x]) => x.n >= 5 && ids.push(id)));
+  if (!ids.length) return toast("ماكو أسئلة كافية بعد — أول ما يصير بالبنك أسئلة يبدي التحدي");
+  const day = Math.floor((Date.now() + 3 * 36e5) / 864e5), id = ids.sort()[day % ids.length];
+  const bd = await getBundle(id);
+  let seed = day; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const qs = bd.qs.slice().sort(() => rnd() - 0.5).slice(0, 5);
+  const meta = Object.values(idx.subjects).flatMap((s) => Object.entries(s.b || {})).find(([k]) => k === id);
+  quiz(qs, { title: `تحدي اليوم 🔥 · ${meta ? meta[1].section : ""}`, bid: id, practice: true });
+}
+async function reviewWrong() {
+  const p = prog(), w = Object.entries(p.q).filter(([, x]) => x.wrong), byB = {};
+  w.forEach(([qid, x]) => (byB[x.b] = byB[x.b] || []).push(qid));
+  const list = [];
+  for (const [bid, qids] of Object.entries(byB)) { const bd = await getBundle(bid); bd.qs.filter((q) => qids.includes(q.id)).forEach((q) => list.push({ ...q, b: bid })); }
+  if (!list.length) return toast("ماكو أخطاء محفوظة");
+  quiz(shuffle(list).slice(0, 20), { title: "أخطائي 🎯", practice: true });
+}
+async function mockSetup(cur, idx) {
+  const b = openSheet(`<form id="mk" class="form"><h2>امتحان تجريبي ⏱️</h2>
+    <label class="field"><span>المادة</span><select name="s">${cur.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${total(idx, s.id)})</option>`).join("")}</select></label>
+    <div class="field"><span>المواضيع</span><div id="mk-secs" class="chips"></div></div>
+    <div class="two"><label class="field"><span>عدد الأسئلة</span><select name="n">${[10, 20, 30, 50].map((n) => `<option>${n}</option>`).join("")}</select></label>
+    <label class="field"><span>الوقت</span><select name="m"><option value="1">دقيقة لكل سؤال</option><option value="0.75">45 ثانية لكل سؤال</option><option value="0">بدون وقت</option></select></label></div>
+    <p class="muted small">مثل الامتحان الحقيقي: ما يبين الصح والغلط إلا بالآخر.</p>
+    <button class="btn primary block" type="submit">ابدأ</button></form>`);
+  const f = $("#mk", b);
+  const secs = () => { const bs = (idx.subjects[f.s.value] || {}).b || {}; $("#mk-secs", b).innerHTML = Object.entries(bs).filter(([, x]) => x.n).map(([id, x]) => `<label class="chip-check"><input type="checkbox" value="${esc(id)}" checked><span dir="auto">${esc(x.section)} · ${KN[x.kind]} (${x.n})</span></label>`).join("") || `<p class="muted small">ماكو أسئلة بهالمادة بعد</p>`; };
+  f.s.onchange = secs; secs();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const ids = $$("#mk-secs input:checked", b).map((x) => x.value); if (!ids.length) return toast("اختار موضوع واحد على الأقل", "err");
+    const pool = []; for (const id of ids) (await getBundle(id)).qs.forEach((q) => pool.push({ ...q, b: id }));
+    const n = Math.min(+f.n.value, pool.length);
+    quiz(shuffle(pool).slice(0, n), { title: "امتحان تجريبي", practice: false, minutes: Math.ceil(n * +f.m.value) });
+  };
+}
+
+/* ---------- إضافة سؤال (طالب ← مراجعة، كادر ← مباشرة) ---------- */
+function qForm(ctx, q = {}) {
+  return `<label class="field"><span>الملزمة</span><select name="lec"><option value="">— الموضوع كله —</option>${ctx.lecs.map((l) => `<option value="${esc(l.id)}" ${(q.lecId || ctx.lec) === l.id ? "selected" : ""}>${esc(l.title)}</option>`).join("")}</select></label>
+    <label class="field"><span>السؤال</span><textarea name="q" rows="3" maxlength="1000" dir="auto" required>${esc(q.q || "")}</textarea></label>
+    ${[0, 1, 2, 3, 4].map((i) => `<label class="opt-in"><input type="radio" name="a" value="${i}" ${(q.a ?? 0) === i ? "checked" : ""}><i>${L[i]}</i><input name="o${i}" maxlength="300" dir="auto" placeholder="${i < 4 ? "خيار " + L[i] : "خيار E (اختياري)"}" value="${esc((q.o || [])[i] || "")}"></label>`).join("")}
+    <p class="muted small">أشّر الدائرة يم الجواب الصحيح.</p>
+    <label class="field"><span>الشرح <em>(اختياري بس مفيد كلش)</em></span><textarea name="x" rows="2" maxlength="1500" dir="auto">${esc(q.x || "")}</textarea></label>
+    <label class="field"><span>المصدر</span><select name="src">${Object.entries(SRC).filter(([k]) => k !== "ai" && (k !== "staff" || isStaff())).map(([k, t]) => `<option value="${k}" ${(q.src || "student") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+}
+function readQ(f, ctx) {
+  const o = [0, 1, 2, 3, 4].map((i) => f["o" + i].value.trim()), a = +((f.querySelector("[name=a]:checked") || {}).value || 0);
+  const opts = o.filter(Boolean);
+  if (!f.q.value.trim()) throw new Error("اكتب السؤال");
+  if (opts.length < 3) throw new Error("لازم 3 خيارات على الأقل");
+  if (!o[a]) throw new Error("الجواب الصحيح لازم يكون خيار مكتوب");
+  const lec = ctx.lecs.find((l) => l.id === f.lec.value);
+  return { q: f.q.value.trim(), o: opts, a: opts.indexOf(o[a]), x: f.x.value.trim(), src: f.src.value, lecId: lec ? lec.id : "", lecTitle: lec ? lec.title : "" };
+}
+function addQuestion(ctx) {
+  const b = openSheet(`<form id="qf" class="form"><h2>سؤال جديد · <span dir="auto">${esc(ctx.sec)}</span></h2>${qForm(ctx)}
+    <p class="muted small">${canReview() ? "بما إنك من الكادر، السؤال ينضاف مباشرة." : "سؤالك راح يراجعه الكادر قبل ما يطلع للدفعة، وينكتب اسمك عليه 🙏"}</p>
+    <button class="btn primary block" type="submit">${canReview() ? "إضافة للبنك" : "إرسال للمراجعة"}</button></form>`);
+  $("#qf", b).onsubmit = async (e) => {
+    e.preventDefault();
+    let q; try { q = readQ(e.target, ctx); } catch (err) { return toast(err.message, "err"); }
+    const btn = e.target.querySelector("[type=submit]"); btn.disabled = true;
+    try {
+      if (canReview()) { await addToBundle(ctx, [{ ...q, by: S.profile.officialName || S.profile.name }]); toast("انضاف ✓"); }
+      else { await S.api.add("questions", { ...q, subject: ctx.subj, kind: ctx.kind, section: ctx.sec, uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, status: "pending", createdAt: NOW }); toast("انرسل للمراجعة ✓ شكراً"); }
+      closeSheet();
+    } catch (err) { console.error(err); toast("تعذر الإرسال", "err"); btn.disabled = false; }
+  };
+}
+
+/* ---------- الحزمة والفهرس (الكادر والليدرية) ---------- */
+async function addToBundle(ctx, list) {
+  const id = bundleId(ctx.subj, ctx.kind, ctx.sec);
+  const bd = await getBundle(id, true);
+  const qs = [...(bd.qs || []), ...list.map((q) => ({ id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q: q.q, o: q.o, a: q.a, x: q.x || "", src: q.src || "staff", lecId: q.lecId || "", lecTitle: q.lecTitle || "", by: q.by || "" }))];
+  await saveBundle(id, ctx, qs);
+  return id;
+}
+async function saveBundle(id, ctx, qs) {
+  if (JSON.stringify(qs).length > 900000) throw new Error("الموضوع وصل الحد الأعلى للأسئلة");
+  const idx = await getIndex(true);
+  const subj = idx.subjects[ctx.subj] || { b: {} }; subj.b = subj.b || {};
+  subj.b[id] = { kind: ctx.kind, section: ctx.sec, n: qs.length };
+  idx.subjects[ctx.subj] = subj;
+  await S.api.batch([
+    { op: "set", path: `qbank/${id}`, data: { subject: ctx.subj, kind: ctx.kind, section: ctx.sec, qs, updatedAt: NOW } },
+    { op: "set", path: "qbank/_index", data: { subjects: idx.subjects, updatedAt: NOW } }
+  ]);
+  dropCache(id);
+  audit("qbank_save", id, `${ctx.sec}: ${qs.length}`);
+}
+async function manage(id, sec) {
+  const bd = await getBundle(id, true);
+  const ctx = { subj: bd.subject, kind: bd.kind, sec: bd.section || sec };
+  const b = openSheet(`<div><h2>إدارة أسئلة <span dir="auto">${esc(sec)}</span></h2><p class="muted small">${bd.qs.length} سؤال</p>
+    <div class="clist">${bd.qs.map((q, i) => `<div class="crow"><div><strong dir="auto">${i + 1}. ${esc(q.q.slice(0, 120))}</strong><small dir="auto">${esc(q.o[q.a] || "")} · ${esc(SRC[q.src] || "")}${q.by ? " · " + esc(q.by) : ""}</small></div>
+      <div class="u-side"><button class="btn sm danger" data-del="${esc(q.id)}">حذف</button></div></div>`).join("")}</div></div>`, "full");
+  $$("[data-del]", b).forEach((x) => confirmClick(x, async () => {
+    try { await saveBundle(id, ctx, bd.qs.filter((q) => q.id !== x.dataset.del)); bd.qs = bd.qs.filter((q) => q.id !== x.dataset.del); x.closest(".crow").remove(); toast("انحذف"); }
+    catch (e) { toast(e.message || "تعذر", "err"); }
+  }, "متأكد؟"));
+}
+
+/* ---------- لصق أسئلة جاهزة ---------- */
+// الشكل: السؤال بسطر، وتحته الخيارات A) B) C) D)، وبعدها Answer: B (و Explanation: اختياري)
+function parseQs(txt) {
+  const out = []; let cur = null;
+  const push = () => { if (cur && cur.q && cur.o.length >= 3 && cur.a >= 0 && cur.a < cur.o.length) out.push(cur); };
+  txt.split("\n").map((x) => x.trim()).forEach((line) => {
+    if (!line) return;
+    let m;
+    if ((m = line.match(/^(?:answer|ans|الجواب|الاجابة|الإجابة)\s*[:：-]\s*\(?([A-Fa-f])\)?/i))) { if (cur) cur.a = "abcdef".indexOf(m[1].toLowerCase()); return; }
+    if ((m = line.match(/^(?:explanation|exp|الشرح)\s*[:：-]\s*(.+)$/i))) { if (cur) cur.x = m[1]; return; }
+    if ((m = line.match(/^\(?([A-Fa-f])[).:-]\s*(.+)$/)) && cur) { let t = m[2].trim(); if (/\*\s*$|✓\s*$/.test(t)) { cur.a = cur.o.length; t = t.replace(/\s*[*✓]\s*$/, ""); } cur.o.push(t); return; }
+    push(); cur = { q: line.replace(/^\d+\s*[).:-]\s*/, ""), o: [], a: -1, x: "" };
+  });
+  push(); return out;
+}
+function pasteQuestions(ctx) {
+  const b = openSheet(`<div class="form"><h2>📋 لصق أسئلة · <span dir="auto">${esc(ctx.sec)}</span></h2>
+    <label class="field"><span>الملزمة</span><select id="pl"><option value="">— الموضوع كله —</option>${ctx.lecs.map((l) => `<option value="${esc(l.id)}" ${ctx.lec === l.id ? "selected" : ""}>${esc(l.title)}</option>`).join("")}</select></label>
+    <textarea id="pt" rows="10" dir="ltr" class="mynote" placeholder="1. Which cell is the hallmark of acute inflammation?&#10;A) Lymphocyte&#10;B) Neutrophil&#10;C) Plasma cell&#10;D) Macrophage&#10;Answer: B&#10;Explanation: Neutrophils dominate the first 6–24 h."></textarea>
+    <div id="pp"></div><button class="btn primary block" id="pgo" disabled>إضافة</button></div>`);
+  let qs = [];
+  $("#pt", b).oninput = () => { qs = parseQs($("#pt", b).value); $("#pp", b).innerHTML = `<p class="muted small">${qs.length} سؤال جاهز${qs.length ? ` · مثال: ${esc(qs[0].q.slice(0, 60))} ← ${esc(qs[0].o[qs[0].a])}` : ""}</p>`; $("#pgo", b).disabled = !qs.length; };
+  $("#pgo", b).onclick = async () => {
+    const lec = ctx.lecs.find((l) => l.id === $("#pl", b).value);
+    try { await addToBundle(ctx, qs.map((q) => ({ ...q, src: "staff", lecId: lec ? lec.id : "", lecTitle: lec ? lec.title : "", by: S.profile.name }))); closeSheet(); toast(`انضافت ${qs.length} ✓`); }
+    catch (e) { toast(e.message || "تعذر", "err"); }
+  };
+}
+
+/* ---------- ✨ توليد أسئلة من ملف المحاضرة بالمساعد الذكي ---------- */
+function aiGenerate(ctx) {
+  const b = openSheet(`<div class="form"><h2>✨ ولّد أسئلة · <span dir="auto">${esc(ctx.sec)}</span></h2>
+    <p class="muted small">اختار ملف المحاضرة (PDF) من تلفونك، أو الصق نصها. المساعد يكتب أسئلة MCQ، وإنت تراجعها وتختار اللي تعتمده.</p>
+    <label class="field"><span>الملزمة</span><select id="gl"><option value="">— الموضوع كله —</option>${ctx.lecs.map((l) => `<option value="${esc(l.id)}" ${ctx.lec === l.id ? "selected" : ""}>${esc(l.title)}</option>`).join("")}</select></label>
+    <label class="btn file-btn block">📄 اختار ملف PDF<input type="file" id="gf" accept="application/pdf" hidden></label><p class="muted small" id="gfn"></p>
+    <textarea id="gt" rows="4" dir="ltr" class="mynote" placeholder="…أو الصق نص المحاضرة هنا"></textarea>
+    <div class="two"><label class="field"><span>العدد</span><select id="gn">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+    <label class="field"><span>المستوى</span><select id="gd"><option value="mixed">مخلوط</option><option value="easy">سهل</option><option value="hard">صعب (clinical vignettes)</option></select></label></div>
+    <button class="btn primary block" id="ggo">ولّد</button><div id="gres"></div></div>`, "full");
+  let file = null;
+  $("#gf", b).onchange = (e) => { file = e.target.files[0] || null; $("#gfn", b).textContent = file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : ""; if (file && file.size > 15 * 1048576) { toast("الملف كبير — لازم أقل من 15 MB", "err"); file = null; } };
+  $("#ggo", b).onclick = async () => {
+    const text = $("#gt", b).value.trim(); if (!file && text.length < 200) return toast("اختار ملف أو الصق نص أطول", "err");
+    const btn = $("#ggo", b); btn.disabled = true; btn.textContent = "جاري التوليد… (ممكن ياخذ دقيقة)";
+    try {
+      const { geminiRaw, aiReady } = await import("./ai.js");
+      if (!(await aiReady())) throw new Error("فعّل المساعد الذكي من الإعدادات أول");
+      const parts = [];
+      if (file) { const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(file); }); parts.push({ inlineData: { mimeType: "application/pdf", data: b64 } }); }
+      if (text) parts.push({ text: text.slice(0, 60000) });
+      parts.push({ text: `Write ${$("#gn", b).value} high-quality single-best-answer MCQs for 3rd-year medical students from this lecture (topic: ${ctx.sec}). Difficulty: ${$("#gd", b).value}. Use ONLY facts stated in the material. 4 options each, one correct, plausible distractors, no "all of the above". Short explanation (1–2 sentences) of why the answer is correct.` });
+      const out = await geminiRaw([{ role: "user", parts }], `You are a medical exam writer. Reply with JSON only: {"questions":[{"q":"...","o":["...","...","...","..."],"a":0,"x":"..."}]} where a is the 0-based index of the correct option.`, { json: true, max: 8000 });
+      const j = JSON.parse(out.replace(/^```json|```$/g, "").trim());
+      const qs = (j.questions || []).filter((q) => q.q && Array.isArray(q.o) && q.o.length >= 3 && q.a >= 0 && q.a < q.o.length).slice(0, 25);
+      if (!qs.length) throw new Error("ما طلعت أسئلة صالحة، جرّب مرة ثانية");
+      $("#gres", b).innerHTML = `<h3 class="mt">راجع واختار (${qs.length})</h3><p class="muted small">⚠️ المساعد ممكن يغلط — اقرا كل سؤال وجوابه قبل الاعتماد.</p>
+        ${qs.map((q, i) => `<label class="gq"><input type="checkbox" data-g="${i}" checked><div><strong dir="auto">${i + 1}. ${esc(q.q)}</strong>
+          <ol type="A">${q.o.map((o, k) => `<li class="${k === q.a ? "ok" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ol>${q.x ? `<small dir="auto">${esc(q.x)}</small>` : ""}</div></label>`).join("")}
+        <button class="btn primary block" id="gsave">اعتماد المحدد</button>`;
+      $("#gsave", b).onclick = async () => {
+        const lec = ctx.lecs.find((l) => l.id === $("#gl", b).value);
+        const pick = $$("[data-g]:checked", b).map((x) => qs[+x.dataset.g]);
+        if (!pick.length) return toast("اختار سؤال واحد على الأقل", "err");
+        try { await addToBundle(ctx, pick.map((q) => ({ ...q, src: "ai", lecId: lec ? lec.id : "", lecTitle: lec ? lec.title : "", by: S.profile.name }))); closeSheet(); toast(`انعتمدت ${pick.length} ✓`); }
+        catch (e) { toast(e.message || "تعذر", "err"); }
+      };
+    } catch (e) { console.error(e); toast(String(e.message || "تعذر").slice(0, 120), "err"); }
+    finally { btn.disabled = false; btn.textContent = "ولّد مرة ثانية"; }
+  };
+}
+
+/* ---------- البلاغات والمراجعة ---------- */
+async function reportQ(q, bid) {
+  const b = openSheet(`<form id="rq" class="form"><h2>بلّغ عن خطأ</h2><p class="muted small" dir="auto">${esc(q.q.slice(0, 160))}</p>
+    <label class="field"><span>شنو المشكلة؟</span><textarea name="t" rows="3" maxlength="500" required placeholder="الجواب الصحيح هو C لأن…"></textarea></label>
+    <button class="btn primary block" type="submit">إرسال</button></form>`);
+  $("#rq", b).onsubmit = async (e) => {
+    e.preventDefault();
+    try { await S.api.add("questions", { kind: "report", report: e.target.t.value.trim().slice(0, 500), qid: q.id, bid: bid || q.b || "", q: q.q.slice(0, 300), uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, status: "pending", createdAt: NOW }); closeSheet(); toast("وصل البلاغ ✓ شكراً"); }
+    catch (err) { console.error(err); toast("تعذر", "err"); }
+  };
+}
+async function openReview() {
+  const b = openSheet(`<div><h2>مراجعة الأسئلة</h2><div id="rv"><div class="skel"></div></div></div>`, "full");
+  const list = (await S.api.query("questions", { where: [["status", "==", "pending"]], limit: 60 }).catch(() => [])).sort((a, c) => (a.createdAt || 0) - (c.createdAt || 0));
+  const draw = () => {
+    $("#rv", b).innerHTML = list.length ? list.map((q) => q.kind === "report"
+      ? `<article class="rvq rep"><p class="muted small">🚩 بلاغ من ${esc(q.authorName)} · ${q.createdAt ? ago(q.createdAt) : ""}</p><strong dir="auto">${esc(q.q)}</strong><p dir="auto">${esc(q.report)}</p>
+          <div class="row-actions"><button class="btn sm" data-fix="${esc(q.id)}">فتح السؤال</button><button class="btn sm ghost" data-done="${esc(q.id)}">تم</button></div></article>`
+      : `<article class="rvq"><p class="muted small">${esc(q.authorName)} · <span dir="auto">${esc(q.section)}</span>${q.lecTitle ? " · " + esc(q.lecTitle) : ""} · ${esc(SRC[q.src] || "")}</p>
+          <strong dir="auto">${esc(q.q)}</strong><ol type="A">${q.o.map((o, k) => `<li class="${k === q.a ? "ok" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ol>${q.x ? `<small dir="auto">${esc(q.x)}</small>` : ""}
+          <div class="row-actions"><button class="btn sm primary" data-ok="${esc(q.id)}">اعتماد</button><button class="btn sm danger" data-no="${esc(q.id)}">رفض</button></div></article>`).join("")
+      : `<div class="empty"><p>ماكو شي ينتظر مراجعة 👌</p></div>`;
+    $$("[data-ok]", b).forEach((x) => (x.onclick = async () => {
+      const q = list.find((y) => y.id === x.dataset.ok); x.disabled = true;
+      try { await addToBundle({ subj: q.subject, kind: q.kind, sec: q.section }, [{ ...q, by: q.authorName }]); await S.api.del(`questions/${q.id}`); list.splice(list.indexOf(q), 1); draw(); toast("انعتمد ✓"); }
+      catch (e) { toast(e.message || "تعذر", "err"); x.disabled = false; }
+    }));
+    $$("[data-no], [data-done]", b).forEach((x) => (x.onclick = async () => { const id = x.dataset.no || x.dataset.done; try { await S.api.del(`questions/${id}`); list.splice(list.findIndex((y) => y.id === id), 1); draw(); } catch { toast("تعذر", "err"); } }));
+    $$("[data-fix]", b).forEach((x) => (x.onclick = async () => { const q = list.find((y) => y.id === x.dataset.fix); if (q && q.bid) { const bd = await getBundle(q.bid, true); manage(q.bid, bd.section || ""); } }));
+  };
+  draw();
+}
+
+/* ---------- للصفحات الثانية: كم سؤال للمحاضرة ---------- */
+export async function lectureQCount(l) {
+  const idx = await getIndex().catch(() => null); if (!idx) return 0;
+  const b = ((idx.subjects[l.subject] || {}).b || {})[bundleId(l.subject, l.kind, (l.section || "").trim() || "عام")];
+  return b ? b.n : 0;
+}
