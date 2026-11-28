@@ -46,8 +46,41 @@ export async function getUsers(force = false) {
 
 // المرحلة الحالية للدفعة (من الإعدادات)، وإلا مرحلة الطالب
 export const currentStage = () => +(S.pub && S.pub.currentStage) || +(S.profile && S.profile.stage) || 1;
-// المواد: مجموعة صغيرة تنحمّل مرة وحدة
+/* ---------- كاش المحتوى على تلفون الطالب ----------
+   المواد والمحاضرات تنقرا من السيرفر مرة وحدة، وتنحفظ بالتلفون.
+   بعدها ما تنعاد قراءتها إلا إذا الكادر غيّر شي (رقم contentVer بالإعدادات العامة يتغيّر وحده). */
+const cver = () => +(S.pub && S.pub.contentVer) || 0;
+const CK = "mucom50.c.";
+function cacheGet(k) { try { const x = JSON.parse(localStorage.getItem(CK + k) || "null"); return x && x.v === cver() ? x.d : null; } catch { return null; } }
+function cacheSet(k, d) { try { localStorage.setItem(CK + k, JSON.stringify({ v: cver(), d })); } catch {} }
 export async function getSubjects(force = false) {
-  if (!S.subjects || force) S.subjects = (await S.api.query("subjects")).sort((a, b) => a.stage - b.stage || (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
+  if (!S.subjects || force) {
+    let list = !force && cacheGet("subs");
+    if (!list) { list = await S.api.query("subjects"); cacheSet("subs", list); }
+    S.subjects = list.sort((a, b) => a.stage - b.stage || (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
+  }
   return S.subjects;
+}
+export const cachedLectures = (subj) => cacheGet("lec." + subj);
+export async function getLecturesOf(subj, force = false) {
+  let list = !force && cacheGet("lec." + subj);
+  if (!list) { list = await S.api.query("lectures", { where: [["subject", "==", subj]] }); cacheSet("lec." + subj, list); }
+  return list;
+}
+export async function getLecturesIn(ids) { return (await Promise.all(ids.map((id) => getLecturesOf(id).catch(() => [])))).flat(); }
+// أي كتابة على المحاضرات أو المواد (من الكادر) تغيّر رقم النسخة، فكل التلفونات تحدّث كاشها
+let bumpT = null;
+export function watchContentWrites(api) {
+  const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects)$/.test(p);
+  const bump = () => {
+    // نمسح كاش هالجهاز فوراً حتى الكادر يشوف تعديله مباشرة
+    try { Object.keys(localStorage).filter((k) => k.startsWith(CK)).forEach((k) => localStorage.removeItem(k)); } catch {}
+    S.subjects = null;
+    clearTimeout(bumpT); bumpT = setTimeout(async () => {
+    const v = Date.now();
+    try { await api.set("config/public", { contentVer: v }, true); S.pub.contentVer = v; } catch (e) { console.warn("contentVer", e); }
+  }, 400); };
+  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { const r = await f(p, ...a); if (hit(p)) bump(); return r; }; });
+  const fb = api.batch.bind(api);
+  api.batch = async (ops) => { const r = await fb(ops); if (ops.some((o) => hit(o.path))) bump(); return r; };
 }

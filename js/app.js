@@ -1,6 +1,6 @@
 import { createApi, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
 import { APP, vapidKey, STAGES } from "./config.js";
-import { S, isStaff, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
+import { S, watchContentWrites, isStaff, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
 import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
 import { openCompose, mirrorToTelegram } from "./compose.js";
 import { renderInfo } from "./info.js";
@@ -9,7 +9,6 @@ import { renderAdmin } from "./admin.js";
 import { renderLectures, openPath, openLectureById } from "./lectures.js";
 import { renderLanding } from "./site.js";
 import { openSearch, openAssistant } from "./ai.js";
-import { renderChat, stopChat } from "./chat.js";
 
 /* ---------- الإقلاع ---------- */
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; });
@@ -27,6 +26,7 @@ function registerSW() {
   try { S.api = await createApi(); }
   catch (e) { console.error(e); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
   registerSW();
+  watchContentWrites(S.api);
   S.api.onAuth(async (u) => {
     S.unsubs.forEach((f) => f()); S.unsubs = [];
     Object.assign(S, { user: u, profile: undefined, anns: [], live: [], older: [], annsLoaded: false, known: null, users: null, roster: null, reads: new Map(), checked: new Set() });
@@ -206,7 +206,7 @@ function bindGate() {
 function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); renderWizard($("#wzroot", b), true); }
 
 /* ---------- الهيكل ---------- */
-const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "دراستي", icon.info], ["chat", "الدردشة", icon.chat], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
+const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
@@ -232,7 +232,7 @@ function bindShell() {
   }));
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
   $("#t-search").onclick = () => openSearch(openAnn);
-  $("#t-me").onclick = () => { S.tab = "me"; $$(".tabs [data-tab]").forEach((x) => x.classList.remove("on")); renderTab(); scrollTo(0, 0); };
+  $("#t-me").onclick = () => { S.tab = "me"; $$(".tabs [data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
   const view = $("#view");
@@ -251,16 +251,13 @@ function bindShell() {
   };
 }
 function renderTab() {
-  stopChat();
-  const fab = $("#fab"); if (fab) fab.style.display = S.tab === "chat" ? "none" : "";
-  if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
+  if (!TABS().some((t) => t[0] === S.tab)) S.tab = "feed";
   const v = $("#view");
   enter(v);
   if (S.tab === "feed") renderFeed();
   else if (S.tab === "lectures") renderLectures(v);
   else if (S.tab === "info") renderInfo(v);
   else if (S.tab === "tickets") renderTickets(v);
-  else if (S.tab === "chat") renderChat(v);
   else if (S.tab === "admin") renderAdmin(v);
   else renderMe();
   updateBadge();

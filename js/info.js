@@ -1,7 +1,7 @@
 // تبويب «دراستي»: لوحة الطالب الشخصية
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
-import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, currentStage, visibleAnn, isExpired } from "./state.js";
+import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, currentStage, visibleAnn, isExpired } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
@@ -131,7 +131,7 @@ async function loadProgress() {
     const subs = (await getSubjects()).filter((x) => x.stage === currentStage());
     if (!subs.length) { el.innerHTML = `<p class="muted small pad">ماكو مواد منشورة بعد.</p>`; return; }
     const ids = subs.map((x) => x.id), lecs = [];
-    for (let i = 0; i < ids.length; i += 30) lecs.push(...(await S.api.query("lectures", { where: [["subject", "in", ids.slice(i, i + 30)]] })));
+    lecs.push(...(await getLecturesIn(ids)));
     const doneDocs = await S.api.query(`users/${S.user.uid}/done`).catch(() => []);
     const done = new Set(doneDocs.map((d) => d.id));
     const vis = lecs.filter((l) => isStaff() || targetsMe(l.target));
