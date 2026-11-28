@@ -1,0 +1,95 @@
+# يجمع آخر الأخبار الطبية من مصادر رسمية (RSS) مرتين باليوم ويحفظها بـ __/news.json
+# الموقع يقرا الملف مباشرة — ما يستهلك أي قراءة من Firebase
+name: medical-news
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/news.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3,15 * * *"
+permissions:
+  contents: write
+concurrency: { group: news, cancel-in-progress: false }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch feeds
+        run: |
+          mkdir -p __
+          python3 - <<'PY'
+          import json, re, html, time, urllib.request, email.utils, datetime as dt
+          import xml.etree.ElementTree as ET
+          FEEDS = [
+            ("WHO", "https://www.who.int/rss-feeds/news-english.xml"),
+            ("NIH", "https://www.nih.gov/news-releases/feed.xml"),
+            ("FDA", "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml"),
+            ("ScienceDaily", "https://www.sciencedaily.com/rss/health_medicine.xml"),
+            ("Medical Xpress", "https://medicalxpress.com/rss-feed/"),
+            ("STAT", "https://www.statnews.com/feed/"),
+            ("BMJ", "https://www.bmj.com/news/rss.xml"),
+          ]
+          TAGS = [
+            ("micro", r"bacteri|antibiotic|antimicrobial|resistan|virus|viral|infection|vaccin|tuberculosis|\bTB\b|sepsis|fung"),
+            ("pharma", r"\bdrug|FDA|approv|trial|dose|medication|therap|pharma"),
+            ("patho", r"cancer|tumou?r|leuk|lymphoma|anemi|anaemi|blood|clot|thromb|inflamm|biopsy"),
+            ("para", r"malaria|parasit|worm|leishman|schisto|plasmodium|helminth"),
+            ("community", r"outbreak|epidem|pandemic|public health|mortality|WHO|cholera|measles|polio|smok|obesity|nutrition"),
+            ("internal", r"heart|cardi|diabet|kidney|renal|liver|hepat|lung|asthma|stroke|hypertens"),
+          ]
+          def T(e, *names):
+              for n in names:
+                  x = e.find(n)
+                  if x is not None and (x.text or x.get("href")): return (x.text or x.get("href") or "").strip()
+              return ""
+          def clean(s, n=None):
+              s = html.unescape(re.sub(r"<[^>]+>", " ", s or "")); s = re.sub(r"\s+", " ", s).strip()
+              if n and len(s) > n: s = s[:n].rsplit(" ", 1)[0] + "…"
+              return s
+          def when(s):
+              if not s: return 0
+              try: return int(email.utils.parsedate_to_datetime(s).timestamp())
+              except Exception: pass
+              try: return int(dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+              except Exception: return 0
+          A = "{http://www.w3.org/2005/Atom}"
+          out, ok = [], []
+          now = time.time()
+          for src, url in FEEDS:
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (MUCOM50 news bot)"})
+                  root = ET.fromstring(urllib.request.urlopen(req, timeout=25).read())
+                  items = root.findall(".//item") or root.findall(f".//{A}entry")
+                  n = 0
+                  for it in items:
+                      title = clean(T(it, "title", f"{A}title"))
+                      link = T(it, "link", f"{A}link")
+                      if not link:
+                          l = it.find(f"{A}link"); link = l.get("href") if l is not None else ""
+                      ts = when(T(it, "pubDate", "{http://purl.org/dc/elements/1.1/}date", f"{A}updated", f"{A}published"))
+                      if not title or not link.startswith("http") or (ts and now - ts > 10 * 86400): continue
+                      snip = clean(T(it, "description", f"{A}summary"), 220)
+                      tags = [k for k, rx in TAGS if re.search(rx, title + " " + snip, re.I)]
+                      out.append({"t": title, "u": link, "s": src, "d": ts or int(now), "x": snip, "g": tags[:2]})
+                      n += 1
+                      if n >= 8: break
+                  ok.append(f"{src}:{n}")
+              except Exception as e:
+                  ok.append(f"{src}:ERR {type(e).__name__}")
+          seen, uniq = set(), []
+          for x in sorted(out, key=lambda x: -x["d"]):
+              k = re.sub(r"\W+", "", x["t"].lower())[:60]
+              if k in seen: continue
+              seen.add(k); uniq.append(x)
+          print(" | ".join(ok), "→", len(uniq))
+          if uniq:
+              json.dump({"at": int(now), "src": ok, "items": uniq[:40]}, open("__/news.json", "w"), ensure_ascii=False)
+          PY
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add __/news.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "تحديث الأخبار الطبية" && git pull --rebase -q && git push)
