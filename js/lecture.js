@@ -48,7 +48,7 @@ export async function openLecturePage(l, ctx = {}) {
   const b = openSheet(`<article class="lpage">
     <header class="lp-head">
       <div class="card-meta"><span class="tag ${l.kind === "practical" ? "exams" : "lectures"}">${KINDS[l.kind] || ""}</span>
-        ${ctx.subjName ? `<span class="tgt" dir="auto">${esc(ctx.subjName)}</span>` : ""}${l.number ? `<span class="tgt">محاضرة ${esc(l.number)}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
+        ${ctx.subjName ? `<span class="tgt" dir="auto">${esc(ctx.subjName)}</span>` : ""}${l.section ? `<span class="tgt" dir="auto">${esc(l.section)}</span>` : ""}${l.number ? `<span class="tgt">محاضرة ${esc(l.number)}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
       <h2 dir="auto">${esc(l.title)}</h2>
       ${l.lecturer ? `<p class="muted">${esc(l.lecturer)}</p>` : ""}
       <div class="lp-actions">

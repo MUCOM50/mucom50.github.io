@@ -638,3 +638,18 @@ html.dark .note, [data-theme=dark] .note{background:#2A2419;border-color:#3A3122
 .lnum{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:1.1rem;background:var(--general-soft);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .lec.done .lnum{background:color-mix(in srgb,var(--notice,#A8803A) 18%,transparent);color:var(--notice,#A8803A)}
 .lec .lec-main{flex:1;min-width:0}
+
+/* ===================== أقسام المادة (Cell Injury، Inflammation…) ===================== */
+.lsec{margin-bottom:10px;border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:hidden;animation:rise .4s var(--d,0s) ease both}
+.lsec-h{width:100%;display:flex;align-items:center;gap:12px;padding:14px;text-align:start;color:var(--ink)}
+.lsec-n{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:700;background:color-mix(in srgb,var(--notice,#A8803A) 15%,transparent);color:var(--notice,#A8803A)}
+.lsec-t{flex:1;display:flex;flex-direction:column;min-width:0}.lsec-t strong{font-size:1.02rem}.lsec-t small{color:var(--muted);font-size:.76rem}
+.lsec-p{flex:none;width:46px;height:5px;border-radius:5px;background:var(--line);overflow:hidden}.lsec-p i{display:block;height:100%;background:var(--notice,#A8803A)}
+.lsec-h b{color:var(--muted);transition:transform .25s}
+.lsec.open .lsec-h b{transform:rotate(180deg)}
+.lsec-b{display:none;padding:0 10px 10px;gap:8px;flex-direction:column}
+.lsec.open .lsec-b{display:flex}
+.lsec.open .lsec-b .lec{animation:rise .3s ease both}
+.lsec-b .lec{margin:0;background:var(--paper)}
+.lsec-staff{display:none;gap:6px;padding:0 12px 8px;flex-wrap:wrap}
+.lsec.open .lsec-staff{display:flex}

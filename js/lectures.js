@@ -11,7 +11,7 @@ const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k)
 let stage = null, subj = null, kind = null;
 let q = "", todo = false, cache = {}, done = new Set(), checked = new Set(), totals = {};
 let SUBJ = []; // مواد المرحلة المختارة
-let V = null;
+let V = null, openSecs = new Set();
 // يستخدمها «مساحتي» حتى يفتح المحاضرات على مادة معينة
 export function setSubject(id) { subj = id; kind = null; }
 const subjName = (id) => (SUBJ.find((x) => x.id === id) || {}).name || "";
@@ -95,8 +95,49 @@ const visible = () => (cache[subj] || []).filter((l) => isStaff() || targetsMe(l
 const crumbs = () => `<nav class="crumbs">
   <button data-up="0">المواد</button>${kind ? `<i>‹</i><button data-up="1" dir="auto">${esc(subjName(subj))}</button><i>‹</i><span>${KINDS[kind]}</span>` : `<i>‹</i><span dir="auto">${esc(subjName(subj))}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") { subj = null; kind = null; } else kind = null; renderLectures(v); }));
-const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm" id="lec-import">استيراد</button><button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
-const bindStaff = (v) => { const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; };
+const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm" id="lec-import">استيراد</button>${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
+const bindStaff = (v) => { const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; };
+const sectionsOf = () => [...new Set((cache[subj] || []).filter((l) => !kind || l.kind === kind).map((l) => (l.section || "").trim()).filter(Boolean))];
+
+/* ---------- قسم جديد بضغطة: اسم القسم + سطر لكل محاضرة ---------- */
+function openSectionAdd() {
+  const b = openSheet(`<form id="saf" class="form"><h2>قسم جديد · ${esc(subjName(subj))} ${KINDS[kind]}</h2>
+    <label class="field"><span>اسم القسم</span><input name="name" required maxlength="80" placeholder="Cell Injury" dir="auto"></label>
+    <label class="field"><span>المحاضرات <em>(سطر لكل محاضرة: العنوان | الرابط — الرابط اختياري)</em></span>
+      <textarea name="rows" rows="6" dir="ltr" placeholder="Lec 1 | https://t.me/mucom50/123&#10;Lec 2 | https://t.me/mucom50/124&#10;Lec 3&#10;Lec 4"></textarea></label>
+    <p class="muted small">تترقّم تلقائياً 1، 2، 3… حسب الترتيب. تكدر بعدين تفتح كل محاضرة وتعدّلها.</p>
+    <button class="btn primary block" type="submit">إضافة القسم</button></form>`);
+  const f = $("#saf", b);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const name = f.name.value.trim(); if (!name) return toast("اكتب اسم القسم", "err");
+    const lines = f.rows.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) return toast("اكتب محاضرة وحدة على الأقل", "err");
+    const recs = lines.map((line, i) => {
+      const parts = line.split("|").map((x) => x.trim()); const url = parts.length > 1 ? parts.at(-1) : (/^https:\/\//.test(parts[0]) ? parts[0] : "");
+      const title = parts.length > 1 ? parts.slice(0, -1).join(" ") : (url ? `Lec ${i + 1}` : parts[0]);
+      return { title: title.slice(0, 140), url };
+    });
+    if (recs.some((r) => r.url && !/^https:\/\/\S+$/.test(r.url))) return toast("كل رابط لازم يبدأ بـ https://", "err");
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+    const base = Date.now();
+    try {
+      await S.api.batch(recs.map((r, i) => ({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind, section: name, title: r.title, number: i + 1, order: base + i, date: null, lecturer: "", links: r.url ? [{ label: linkKind(r.url) === "yt" ? "فيديو" : "ملف المحاضرة", url: r.url }] : [], target: "all", createdBy: S.user.uid, createdAt: NOW } })));
+      audit("section_create", subj, `${name} · ${recs.length}`); cache = {}; totals = {}; openSecs.add(subj + kind + name); closeSheet(); toast(`انضاف القسم (${recs.length} محاضرة)`); renderLectures($("#view"));
+    } catch (err) { console.error(err); toast("تعذر الإضافة", "err"); btn.disabled = false; }
+  };
+}
+async function renameSection(old) {
+  const b = openSheet(`<form id="rsf" class="form"><h2>تغيير اسم القسم</h2>
+    <label class="field"><span>الاسم الجديد</span><input name="n" maxlength="80" dir="auto" value="${esc(old)}"></label>
+    <button class="btn primary block" type="submit">حفظ</button></form>`);
+  $("#rsf", b).onsubmit = async (e) => {
+    e.preventDefault(); const n = e.target.n.value.trim(); if (!n || n === old) return closeSheet();
+    const L = (cache[subj] || []).filter((l) => l.kind === kind && (l.section || "").trim() === old);
+    try { await S.api.batch(L.map((l) => ({ op: "update", path: `lectures/${l.id}`, data: { section: n, updatedAt: NOW } }))); audit("section_rename", subj, `${old} → ${n}`); cache = {}; closeSheet(); toast("تم"); renderLectures($("#view")); }
+    catch (err) { console.error(err); toast("تعذر", "err"); }
+  };
+}
 
 /* ---------- المستوى 2: نظري / عملي ---------- */
 function drawKinds(v) {
@@ -137,18 +178,39 @@ function draw() {
   let list = all;
   if (todo) list = list.filter((l) => !done.has(l.id));
   if (q) list = list.filter((l) => `${l.title} ${l.lecturer || ""} ${l.number || ""}`.toLowerCase().includes(q.toLowerCase()));
-  list.sort((a, b) => (a.number || 999) - (b.number || 999) || (a.date || 0) - (b.date || 0) || a.title.localeCompare(b.title));
   if (!list.length) { el.innerHTML = `<div class="empty"><p>${n ? "ماكو نتائج" : `ماكو محاضرات ${KINDS[kind]} بهالمادة بعد`}</p></div>`; return; }
-  el.innerHTML = list.map((l) => `<article class="lec ${done.has(l.id) ? "done" : ""}" data-l="${esc(l.id)}">
+  // الأقسام (Cell Injury، Inflammation…): ترتيبها حسب أول محاضرة انضافت بيها
+  const ord = (l) => l.order ?? l.createdAt ?? 0;
+  const groups = new Map();
+  [...list].sort((x, y) => ord(x) - ord(y)).forEach((l) => { const k = (l.section || "").trim(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l); });
+  const keys = [...groups.keys()].sort((x, y) => (x === "" ? 1 : y === "" ? -1 : 0));
+  const open = q || todo || keys.length === 1;
+  const card = (l) => `<article class="lec ${done.has(l.id) ? "done" : ""}" data-l="${esc(l.id)}">
     <span class="lnum">${l.number ? esc(l.number) : "•"}</span>
     <div class="lec-main">
-      <div class="card-meta">${l.number ? `<span class="tgt">محاضرة ${esc(l.number)}</span>` : ""}${l.target !== "all" ? `<span class="tgt">${esc(targetLabel(l.target))}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
+      <div class="card-meta">${l.target !== "all" ? `<span class="tgt">${esc(targetLabel(l.target))}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
       <h3 dir="auto">${esc(l.title)}</h3>
       ${l.lecturer ? `<p class="muted small">${esc(l.lecturer)}</p>` : ""}
       <div class="lec-tags">${(l.links || []).some((x) => linkKind(x.url) !== "yt") ? `<span>📄 ملف</span>` : ""}${(l.links || []).some((x) => linkKind(x.url) === "yt") ? `<span>▶ فيديو</span>` : ""}<span class="open">افتح ←</span></div>
     </div>
     <button class="chk" data-done="${esc(l.id)}" aria-label="${done.has(l.id) ? "إلغاء" : "خلصتها"}">${done.has(l.id) ? icon.check : ""}</button>
-  </article>`).join("");
+  </article>`;
+  el.innerHTML = keys.map((k, gi) => {
+    const L = groups.get(k).sort((x, y) => (x.number || 999) - (y.number || 999) || ord(x) - ord(y) || x.title.localeCompare(y.title));
+    const dn = L.filter((l) => done.has(l.id)).length;
+    const isOpen = open || openSecs.has(subj + kind + k);
+    return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
+      <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || "محاضرات أخرى")}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""}</small></span>
+        <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
+      ${isStaff() && k ? `<div class="lsec-staff"><button class="btn sm ghost" data-ren="${esc(k)}">تغيير اسم القسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      <div class="lsec-b">${L.map(card).join("")}</div></section>`;
+  }).join("");
+  $$("[data-sec]", el).forEach((h) => (h.onclick = () => {
+    const key = subj + kind + h.dataset.sec, sec = h.parentElement;
+    sec.classList.toggle("open"); sec.classList.contains("open") ? openSecs.add(key) : openSecs.delete(key);
+  }));
+  $$("[data-addto]", el).forEach((x) => (x.onclick = () => openLecture(null, x.dataset.addto)));
+  $$("[data-ren]", el).forEach((x) => (x.onclick = () => renameSection(x.dataset.ren)));
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
   $$("[data-l]", el).forEach((card) => (card.onclick = (e) => {
     if (e.target.closest("a,button")) return;
@@ -173,13 +235,14 @@ const parseLinks = (txt) => txt.split("\n").map((s) => s.trim()).filter(Boolean)
   const label = m.length > 1 ? m.slice(0, -1).join(" ") : /\.pdf($|\?)/i.test(url) ? "PDF" : /youtu|drive\.google\.com\/file/i.test(url) ? "فتح" : "رابط";
   return { label, url };
 });
-function openLecture(l = null) {
+function openLecture(l = null, presetSection = "") {
   const b = openSheet(`<form id="lf" class="form"><h2>${l ? "تعديل محاضرة" : "محاضرة جديدة"}</h2>
     <div class="two">
       <label class="field"><span>المادة</span><select name="subject">${SUBJ.map((s) => `<option value="${esc(s.id)}" ${(l?.subject || subj) === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label class="field"><span>النوع</span><select name="kind">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${(l?.kind || kind) === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
     </div>
-    <label class="field"><span>العنوان</span><input name="title" required maxlength="140" value="${esc(l?.title || "")}" placeholder="Acute inflammation"></label>
+    <label class="field"><span>القسم <em>(مثل Cell Injury، Inflammation)</em></span><input name="section" list="secs" maxlength="80" dir="auto" value="${esc(l?.section ?? presetSection)}" placeholder="اختار قسم موجود أو اكتب جديد"><datalist id="secs">${sectionsOf().map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>
+    <label class="field"><span>العنوان</span><input name="title" required maxlength="140" value="${esc(l?.title || "")}" placeholder="Lec 1 — Acute inflammation"></label>
     <div class="two">
       <label class="field"><span>رقم المحاضرة <em>(اختياري)</em></span><input name="number" type="number" min="1" max="200" inputmode="numeric" value="${esc(l?.number || "")}"></label>
       <label class="field"><span>التاريخ <em>(اختياري)</em></span><input name="date" type="date" value="${toLocalInput(l?.date)}"></label>
@@ -196,8 +259,10 @@ function openLecture(l = null) {
     const links = parseLinks(f.links.value);
     if (links.some((x) => !/^https:\/\/\S+$/.test(x.url))) return toast("كل رابط لازم يبدأ بـ https://", "err");
     const data = { subject: f.subject.value, kind: f.kind.value, title: f.title.value.trim(), number: f.number.value ? +f.number.value : null,
-      date: ts(f.date.value ? new Date(f.date.value + "T09:00:00").getTime() : null), lecturer: f.lecturer.value.trim(), links: links.slice(0, 8), target: f.target.value };
+      date: ts(f.date.value ? new Date(f.date.value + "T09:00:00").getTime() : null), lecturer: f.lecturer.value.trim(), links: links.slice(0, 8), target: f.target.value, section: f.section.value.trim() };
+    if (!l) data.order = Date.now();
     if (!data.title) return toast("اكتب العنوان", "err");
+    if (!l && !data.number && data.section) { const same = (cache[data.subject] || []).filter((x) => x.kind === data.kind && (x.section || "") === data.section); data.number = Math.max(0, ...same.map((x) => x.number || 0)) + 1; }
     try {
       if (l) { await S.api.update(`lectures/${l.id}`, { ...data, updatedAt: NOW }); audit("lecture_edit", l.id, data.title); }
       else {
@@ -217,7 +282,7 @@ function openLecture(l = null) {
 /* ---------- استيراد جماعي من Excel / CSV ---------- */
 function openImport() {
   const b = openSheet(`<div class="form"><h2>استيراد محاضرات</h2>
-    <p class="muted small">ملف بيه أعمدة: العنوان (مطلوب)، والرقم، والمحاضِر، والتاريخ (YYYY-MM-DD)، والنوع (نظري/عملي)، والرابط. كلها لنفس المادة.</p>
+    <p class="muted small">ملف بيه أعمدة: العنوان (مطلوب)، والقسم (مثل Cell Injury)، والرقم، والمحاضِر، والتاريخ (YYYY-MM-DD)، والنوع (نظري/عملي)، والرابط. كلها لنفس المادة.</p>
     <label class="field"><span>المادة</span><select id="isub">${SUBJ.map((s) => `<option value="${esc(s.id)}" ${s.id === subj ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
     <label class="btn file-btn block">اختر الملف<input type="file" id="ifile" accept=".csv,.xlsx,.xls,text/csv" hidden></label>
     <div id="iprev"></div></div>`);
@@ -226,12 +291,12 @@ function openImport() {
     let t; try { t = await readTable(file); } catch { return toast("تعذر قراءة الملف", "err"); }
     if (t.length < 2) return toast("الملف فارغ", "err");
     const h = t[0], rows = t.slice(1);
-    const c = { title: guessCol(h, ["العنوان", "عنوان", "الموضوع", "title", "topic"]), number: guessCol(h, ["الرقم", "رقم", "no", "number", "#"]), lecturer: guessCol(h, ["المحاضر", "الاستاذ", "الدكتور", "lecturer", "dr"]), date: guessCol(h, ["التاريخ", "date"]), kind: guessCol(h, ["النوع", "type", "kind"]), link: guessCol(h, ["الرابط", "رابط", "link", "url"]) };
+    const c = { title: guessCol(h, ["العنوان", "عنوان", "الموضوع", "title", "topic"]), number: guessCol(h, ["الرقم", "رقم", "no", "number", "#"]), lecturer: guessCol(h, ["المحاضر", "الاستاذ", "الدكتور", "lecturer", "dr"]), date: guessCol(h, ["التاريخ", "date"]), kind: guessCol(h, ["النوع", "type", "kind"]), link: guessCol(h, ["الرابط", "رابط", "link", "url"]), section: guessCol(h, ["القسم", "الفصل", "الباب", "section", "chapter", "unit"]) };
     if (c.title < 0) return toast("ما لكيت عمود العنوان", "err");
     const recs = rows.map((r) => {
       const g = (k) => (c[k] >= 0 ? String(r[c[k]] || "").trim() : "");
       const d = g("date"), url = g("link"), k = g("kind");
-      return { title: g("title"), number: parseInt(g("number"), 10) || null, lecturer: g("lecturer"),
+      return { section: g("section"), order: Date.now() + rows.indexOf(r), title: g("title"), number: parseInt(g("number"), 10) || null, lecturer: g("lecturer"),
         date: /^\d{4}-\d{2}-\d{2}/.test(d) ? new Date(d.slice(0, 10) + "T09:00:00").getTime() : null,
         kind: /عمل|prac|lab/i.test(k) ? "practical" : "theory", links: /^https:\/\//.test(url) ? [{ label: /\.pdf/i.test(url) ? "PDF" : "رابط", url }] : [] };
     }).filter((r) => r.title);
