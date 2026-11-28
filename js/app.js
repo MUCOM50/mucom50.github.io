@@ -185,7 +185,7 @@ function bindGate() {
 function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); renderWizard($("#wzroot", b), true); }
 
 /* ---------- الهيكل ---------- */
-const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "معلوماتي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(isStaff() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
+const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "مساحتي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(isStaff() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">

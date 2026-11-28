@@ -1,4 +1,4 @@
-// تبويب «الإدارة»: الطلاب، المطابقة، القائمة الرسمية، بطاقات معلوماتي، المسودات، السجل، الإعدادات
+// تبويب «الإدارة»: الطلاب، المطابقة، القائمة الرسمية، البطاقات الشخصية، المسودات، السجل، الإعدادات
 import { GROUPS, SERIES, ROLES, NOW, STAGE_NAMES } from "./data.js";
 import { STAGES, DEFAULT_SUBJECTS } from "./config.js";
 import { S, isAdmin, audit, getUsers, currentStage, getSubjects } from "./state.js";
@@ -6,7 +6,7 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDat
 import { openCompose, publish, mirrorToTelegram } from "./compose.js";
 import { secSite } from "./site.js";
 
-const SECS = () => [["users", "الطلاب"], ["match", "المطابقة"], ["roster", "القائمة الرسمية"], ["cards", "بطاقات معلوماتي"], ["subjects", "المواد"], ["drafts", "المسودات"], ...(isAdmin() ? [["site", "الموقع"], ["audit", "السجل"], ["settings", "الإعدادات"]] : [])];
+const SECS = () => [["users", "الطلاب"], ["match", "المطابقة"], ["roster", "القائمة الرسمية"], ["cards", "البطاقات الشخصية"], ["subjects", "المواد"], ["drafts", "المسودات"], ...(isAdmin() ? [["site", "الموقع"], ["audit", "السجل"], ["settings", "الإعدادات"]] : [])];
 let V;
 export async function renderAdmin(v) {
   V = v;
@@ -316,10 +316,10 @@ async function importRoster(file) {
   };
 }
 
-/* =================== بطاقات معلوماتي =================== */
+/* =================== البطاقات الشخصية =================== */
 async function secCards() {
   const sets = (await S.api.query("personalInfo").catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
-  sec().innerHTML = `<div class="note-card">كل بطاقة = ملف (مثل توزيع القاعات أو مجاميع السمنار). كل طالب يشوف صفّه فقط حسب كوده بتبويب «معلوماتي».</div>
+  sec().innerHTML = `<div class="note-card">كل بطاقة = ملف (مثل توزيع القاعات أو مجاميع السمنار). كل طالب يشوف صفّه فقط حسب كوده بتبويب «مساحتي».</div>
     <div class="row-actions"><button class="btn primary" id="newc">${icon.plus.replace(/24/g, "16")} بطاقة جديدة</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${(s.columns || []).map(esc).join("، ")}${s.rowCount != null ? ` · ${s.rowCount} صف` : ""}</small></div>
       <div class="u-side"><label class="switch sm"><input type="checkbox" data-act="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm danger" data-del="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ماكو بطاقات بعد</p></div>`}</div>`;

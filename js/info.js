@@ -1,4 +1,4 @@
-// تبويب «معلوماتي»: المواعيد القادمة + بطاقاتي الشخصية + الاستبيانات
+// تبويب «مساحتي»: المواعيد القادمة + بطاقاتي الشخصية + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts } from "./data.js";
 import { S, isStaff, targetsMe, audienceOf, audit, getUsers } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today } from "./ui.js";
@@ -8,7 +8,7 @@ export async function renderInfo(v) {
   v.innerHTML = `<section class="info">
     <div class="sec-head"><h2>المواعيد القادمة</h2>${isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""}</div>
     <div id="events"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>معلوماتي الشخصية</h2></div>
+    <div class="sec-head"><h2>بطاقاتي</h2></div>
     <div id="cards"><div class="skel"></div></div>
     <div class="sec-head"><h2>الاستبيانات</h2>${isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""}</div>
     <div id="polls"><div class="skel sm"></div></div>

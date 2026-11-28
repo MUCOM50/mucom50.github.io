@@ -430,3 +430,26 @@ details.more .field{margin-top:12px}
 .wsteps li.done::before{background:var(--gold)}
 @media (prefers-color-scheme:dark){.hero-logo{filter:drop-shadow(0 10px 30px rgba(216,165,74,.15))}}
 .l-hero .btn-google{width:100%;max-width:420px}
+
+/* ===== ألوان مريحة للعين: تباين أهدأ، أبيض أقل لمعان، أسود دافئ بدل الأسود الصريح ===== */
+:root{
+  --ink:#2E2822; --ink-2:#4E463D; --muted:#8A8073; --line:#E4DDD0;
+  --paper:#F1ECE3; --card:#F8F4EC; --general-soft:#EAE3D6;
+  --accent:#8C6A2E; --accent-soft:#EDE2CC; --gold:#A8803A;
+  --urgent:#A9483B; --urgent-soft:#F3E1DB; --exams:#8A6A2A; --exams-soft:#F1E6CE;
+  --lectures:#4A6488; --lectures-soft:#E3E8EF; --general:#5E574E;
+  --shadow:0 1px 2px rgba(60,45,20,.04),0 6px 20px rgba(60,45,20,.05);
+}
+@media (prefers-color-scheme:dark){:root{
+  --ink:#E4DCCF; --ink-2:#C2B8A8; --muted:#968C7E; --line:#3A342C;
+  --paper:#1E1B17; --card:#26221D; --general-soft:#2E2923;
+  --accent:#CFA35A; --accent-soft:#3A3020; --gold:#C9A061; --accent-ink:#1E1B17;
+  --urgent:#E08E80; --urgent-soft:#3D2723; --exams:#D9B36E; --exams-soft:#3A3020;
+  --lectures:#9DB3D6; --lectures-soft:#25303F; --general:#B5AC9F;
+}}
+body{line-height:1.75}
+.card p,.detail .body,.l-about{color:var(--ink-2)}
+.btn.primary,.fab,.chip.on,.cat.on{background:#3A3129;border-color:#3A3129;color:#F6F1E8}
+@media (prefers-color-scheme:dark){.btn.primary,.fab,.chip.on,.cat.on{background:#CFA35A;border-color:#CFA35A;color:#1E1B17}}
+.l-notice{background:#A8803A}
+.tabs{background:color-mix(in srgb,var(--card) 94%,transparent)}

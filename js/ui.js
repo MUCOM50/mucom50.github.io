@@ -17,7 +17,7 @@ export const fmtDate = (ms) => new Date(ms).toLocaleDateString("ar-IQ-u-nu-latn"
 export const fmtDay = (ms) => new Date(ms).toLocaleDateString("ar-IQ-u-nu-latn", { weekday: "long", month: "long", day: "numeric" });
 export const fmtDateTime = (ms) => new Date(ms).toLocaleString("ar-IQ-u-nu-latn", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
 export const toLocalInput = (ms, withTime) => { if (!ms) return ""; const s = new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString(); return withTime ? s.slice(0, 16) : s.slice(0, 10); };
-export const targetLabel = (t) => (t === "all" ? "كل المرحلة" : t.length === 1 ? `مجموعة ${t}` : `كروب ${t}`);
+export const targetLabel = (t) => (t === "all" ? "كل الدفعة" : t.length === 1 ? `مجموعة ${t}` : `كروب ${t}`);
 
 export function toast(msg, kind = "") {
   const t = $("#toast"); t.textContent = msg; t.className = "show " + kind;
