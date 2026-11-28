@@ -1,12 +1,12 @@
 import { createApi, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
 import { APP, vapidKey, STAGES } from "./config.js";
 import { S, isStaff, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
-import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey } from "./ui.js";
+import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
 import { openCompose, mirrorToTelegram } from "./compose.js";
 import { renderInfo } from "./info.js";
 import { renderTickets, openNew as openTicketForm } from "./tickets.js";
 import { renderAdmin } from "./admin.js";
-import { renderLectures } from "./lectures.js";
+import { renderLectures, openPath, openLectureById } from "./lectures.js";
 import { renderLanding } from "./site.js";
 
 /* ---------- الإقلاع ---------- */
@@ -94,6 +94,7 @@ export function render() {
     return (app.innerHTML = viewGate("طلبك قيد المراجعة", "سجّلت بنجاح. المنصة خاصة بطلبة الدفعة، فحسابك ما يتفعّل إلا بعد ما الممثل أو المساعدين يتحققون من معلوماتك ويوافقون عليها.", true), bindGate());
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
+  if (/^#(lec|lecture)\//.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
 }
 
@@ -258,6 +259,20 @@ export function enter(el) {
   el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter");
   clearTimeout(el._enterT); el._enterT = setTimeout(() => el.classList.remove("enter"), 1600);
 }
+// الروابط الداخلية: #lec/مادة/نظري/قسم  أو  #lecture/رقم-المحاضرة
+async function routeHash() {
+  const h = decodeURIComponent(location.hash || "");
+  if (!S.profile || !$(".tabs")) return;
+  let m;
+  if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname); return openLectureById(m[1]); }
+  if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
+    history.replaceState(null, "", location.pathname);
+    closeSheet();
+    S.tab = "lectures"; $$(".tabs [data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
+    openPath(m[1], m[2] || null, m[3] || ""); renderTab(); scrollTo(0, 0);
+  }
+}
+addEventListener("hashchange", routeHash);
 function updateBadge() {
   const b = $("#badge"); if (!b) return;
   const n = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length;
@@ -361,7 +376,7 @@ async function openAnn(id) {
     <h2>${esc(a.title)}</h2>
     <p class="byline">${esc(a.authorName || "")} · ${fmtDate(a.createdAt)}${a.updatedAt ? " · معدّل" : ""}${a.expiresAt ? ` · ينتهي ${fmtDate(a.expiresAt)}` : ""}</p>
     <div class="body">${linkify(a.body)}</div>
-    ${(a.links || []).length ? `<div class="links">${a.links.filter((l) => /^https:\/\//.test(l)).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener">${icon.link}<span>${esc(l.replace(/^https:\/\//, ""))}</span></a>`).join("")}</div>` : ""}
+    ${linkButtons(a.links)}
     ${a.requireAck ? (r.ack ? `<p class="acked">${icon.check} أكدت الاطلاع</p>` : `<button class="btn primary block ack-btn" id="ack">${icon.check} تأكدت من الاطلاع</button>`) : ""}
     ${isStaff() ? `<div id="stats" class="stats"><div class="skel sm"></div></div>` : ""}
     ${canEdit ? `<div class="row-actions">

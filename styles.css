@@ -670,3 +670,14 @@ html, body{overflow-x:hidden;max-width:100%}
 .lv-head .row-actions.tight .btn{flex:none;white-space:nowrap}
 .lectures, .lv, #llist, .lsec, .lec-main{min-width:0;max-width:100%}
 .lsec-t strong{overflow-wrap:anywhere}
+
+/* ===================== أزرار التبليغ ===================== */
+.lbtns{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.lbtn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:14px;font-weight:700;text-decoration:none;background:var(--card);border:1px solid var(--line);color:var(--ink);transition:transform .15s}
+.lbtn:active{transform:scale(.97)}
+.lbtn.inner{background:linear-gradient(135deg,#3A3129,#2B241E);color:#F6F0E4;border:0}
+.lbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lpick{margin-top:10px;padding:12px;border-radius:14px;border:1px dashed var(--line);background:var(--paper);animation:rise .3s ease both}
+#add-lec-btn{margin-top:8px}
+@keyframes flash{0%,100%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 0 4px color-mix(in srgb,var(--notice,#A8803A) 45%,transparent)}}
+.lsec.flash{animation:flash 1.6s .3s ease 2}

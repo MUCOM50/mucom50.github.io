@@ -14,6 +14,8 @@ let SUBJ = []; // مواد المرحلة المختارة
 let V = null, openSecs = new Set();
 // يستخدمها «مساحتي» حتى يفتح المحاضرات على مادة معينة
 export function setSubject(id) { subj = id; kind = null; }
+let focusSec = "";
+export function openPath(s, k, sec) { subj = s; kind = k; q = ""; todo = false; focusSec = sec || ""; if (k && sec) openSecs.add(s + k + sec); }
 const subjName = (id) => (SUBJ.find((x) => x.id === id) || {}).name || "";
 const level = () => (!subj ? 0 : !kind ? 1 : 2);
 // زر الرجوع بالتلفون يرجع مستوى وحد بدل ما يطلع من الموقع
@@ -361,6 +363,7 @@ function draw() {
       ${isStaff() && k ? `<div class="lsec-staff"><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
+  if (focusSec) { const t = [...$$(".lsec-h", el)].find((x) => x.dataset.sec === focusSec); focusSec = ""; if (t) { t.parentElement.classList.add("open", "flash"); setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 120); } }
   $$("[data-sec]", el).forEach((h) => (h.onclick = () => {
     const key = subj + kind + h.dataset.sec, sec = h.parentElement;
     sec.classList.toggle("open"); sec.classList.contains("open") ? openSecs.add(key) : openSecs.delete(key);

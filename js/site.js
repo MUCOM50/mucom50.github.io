@@ -2,7 +2,7 @@
 import { CATEGORIES, NOW, DEMO } from "./data.js";
 import { APP } from "./config.js";
 import { S, audit } from "./state.js";
-import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet } from "./ui.js";
+import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons } from "./ui.js";
 
 export const DEFAULT_SITE = {
   tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50",
@@ -46,7 +46,7 @@ export function landingHtml(site, anns, preview = false) {
       ${anns.length ? `<div class="l-anns">${anns.map((a) => `<details class="l-ann ${esc(a.category)}">
         <summary><span class="tag ${esc(a.category)}">${CATEGORIES[a.category] || "عام"}</span><strong>${esc(a.title)}</strong><time>${fmtDate(a.createdAt)}</time></summary>
         <div class="body">${linkify(a.body)}</div>
-        ${(a.links || []).filter((l) => /^https:\/\//.test(l)).map((l) => `<a class="l-link" href="${esc(l)}" target="_blank" rel="noopener">${icon.link}<span>${esc(l.replace(/^https:\/\//, ""))}</span></a>`).join("")}
+        ${linkButtons(a.links)}
       </details>`).join("")}</div>` : `<p class="muted small">ماكو تبليغات عامة حالياً. التبليغات الخاصة بكل مجموعة وكروب تظهر بعد تسجيل الدخول.</p>`}
     </section>
     <section class="l-sec">
