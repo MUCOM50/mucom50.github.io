@@ -71,7 +71,14 @@ export async function renderLanding(app, onLogin) {
   const anns = await loadPublicAnns();
   if (!S.user && anns.length) { app.innerHTML = landingHtml(await loadSite().catch(() => DEFAULT_SITE), anns); bind(app, onLogin); }
 }
-function bind(app, onLogin) { ["#g", "#g-top", "#g-new"].forEach((id) => { const b = $(id, app); if (b) b.onclick = onLogin; }); }
+function bind(app, onLogin) {
+  ["#g", "#g-top", "#g-new"].forEach((id) => { const b = $(id, app); if (b) b.onclick = onLogin; });
+  // الأقسام تطلع بهدوء وانت تنزل بالصفحة
+  const secs = app.querySelectorAll(".l-sec");
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+  secs.forEach((x) => { x.classList.add("reveal"); io.observe(x); });
+}
 
 /* ---------- محرر المحتوى (الممثل) ---------- */
 const lines = (arr, a, b) => (arr || []).map((x) => (x[b] ? `${x[a]} | ${x[b]}` : x[a])).join("\n");

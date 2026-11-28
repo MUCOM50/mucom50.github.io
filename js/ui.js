@@ -62,6 +62,8 @@ export function nameTokens(s) {
   }
   return out;
 }
+// مفتاح البحث التلقائي عن الكود: أول ثلاث كلمات من الاسم بعد التوحيد
+export const nameKey = (s) => nameTokens(s).slice(0, 3).join(" ");
 // التشابه = عدد الكلمات المتطابقة من البداية بالترتيب ÷ طول الاسم الأطول
 // (الاسم الثلاثي مقابل الرباعي الرسمي = 0.75)
 export function nameScore(a, b) {

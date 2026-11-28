@@ -1,4 +1,4 @@
-// تبويب «مساحتي»: المواعيد القادمة + بطاقاتي الشخصية + الاستبيانات
+// تبويب «مساحتي»: المواعيد القادمة + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts } from "./data.js";
 import { S, isStaff, targetsMe, audienceOf, audit, getUsers } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today } from "./ui.js";
@@ -8,7 +8,8 @@ export async function renderInfo(v) {
   v.innerHTML = `<section class="info">
     <div class="sec-head"><h2>المواعيد القادمة</h2>${isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""}</div>
     <div id="events"><div class="skel sm"></div></div>
-    <div class="sec-head"><h2>بطاقاتي</h2></div>
+    <div class="sec-head"><h2>معلومات تخصّك</h2></div>
+    <p class="sec-hint">قاعتك، مجموعتك، درجاتك… كل واحد يشوف معلوماته بس.</p>
     <div id="cards"><div class="skel"></div></div>
     <div class="sec-head"><h2>الاستبيانات</h2>${isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""}</div>
     <div id="polls"><div class="skel sm"></div></div>
@@ -67,7 +68,7 @@ async function loadCards() {
   const code = S.profile.code;
   try {
     const sets = (await S.api.query("personalInfo", { where: [["active", "==", true]] })).sort((a, b) => b.createdAt - a.createdAt);
-    if (!sets.length) { el.innerHTML = `<p class="muted small pad">ماكو معلومات منشورة حالياً.</p>`; return; }
+    if (!sets.length) { el.innerHTML = `<p class="muted small pad">ماكو شي منشور إلك حالياً.</p>`; return; }
     if (!code) { el.innerHTML = `<div class="note-card">معلوماتك الشخصية (القاعة، السمنار، الدوام…) تطلع بعد ما ياخذ حسابك الكود من الممثلية.</div>`; return; }
     const rows = await Promise.all(sets.map((s) => S.api.get(`personalInfo/${s.id}/rows/${code}`).catch(() => null)));
     el.innerHTML = sets.map((s, i) => {
