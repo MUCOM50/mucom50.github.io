@@ -7,6 +7,7 @@ import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
 import { openExamScope, scopeStatus } from "./examscope.js";
 import { renderAbsence, absenceAlerts } from "./absence.js";
+import { renderGrades, gradeAlerts, activeSets, myRow } from "./grades.js";
 
 const DAY = 864e5;
 const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); if (t) t.click(); };
@@ -21,6 +22,8 @@ export async function renderInfo(v) {
     <div id="tt-today"><div class="skel"></div></div>
     <div class="sec-head"><h2>الامتحانات الفصلية</h2></div>
     <div id="exams"><div class="skel sm"></div></div>
+    <div class="sec-head" id="grades-h"><h2>درجاتي</h2></div>
+    <div id="grades"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>غياباتي (المختبرات)</h2></div>
     <div id="absence"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>يحتاج انتباهك</h2></div>
@@ -35,7 +38,7 @@ export async function renderInfo(v) {
     <div class="sec-head"><h2>المواعيد القادمة</h2>${isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""}</div>
     <div id="events"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>معلومات تخصّك</h2></div>
-    <p class="sec-hint">قاعتك، مجموعتك، درجاتك… كل واحد يشوف معلوماته بس.</p>
+    <p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p>
     <div id="cards"><div class="skel"></div></div>
     <div class="sec-head" id="polls-h"><h2>الاستبيانات</h2>${isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""}</div>
     <div id="polls"><div class="skel sm"></div></div>
@@ -49,6 +52,7 @@ export async function renderInfo(v) {
     const rows = [];
     if (att.ack) rows.push(`<button class="attn-row" data-go="ack"><i>✋</i><span><strong>${att.ack} تبليغ يحتاج تأكيدك</strong><small>اضغط وأكّد إنك اطّلعت</small></span><b>←</b></button>`);
     if (att.polls) rows.push(`<button class="attn-row" data-go="polls"><i>🗳</i><span><strong>${att.polls} استبيان ينتظر صوتك</strong><small>تحت بهالصفحة</small></span><b>←</b></button>`);
+    (att.grades || []).forEach(({ s }) => rows.push(`<button class="attn-row" data-go="grades"><i>📊</i><span><strong>نزلت نتيجة: ${esc(s.subject || "")} · ${esc(s.title)}</strong><small>اضغط وشوف درجتك</small></span><b>←</b></button>`));
     (att.abs || []).forEach(({ s, n, st }) => rows.push(`<button class="attn-row" data-go="abs"><i>${st.cur && st.cur.fail ? "⛔" : "⚠️"}</i><span><strong>${esc(s.name)}: ${n} غياب${st.cur ? " — " + esc(st.cur.t) : ""}</strong><small>${st.next ? `باقي ${st.left} لـ${esc(st.next.t)}` : "وصلت الحد"}</small></span><b>←</b></button>`));
     att.replies.forEach((t) => rows.push(`<button class="attn-row" data-go="tickets" data-tk="${esc(t.id)}"><i>💬</i><span><strong>وصلك رد على: ${esc(t.subject)}</strong><small>${t.repliedAt ? ago(t.repliedAt) : ""}</small></span><b>←</b></button>`));
     el.innerHTML = rows.length ? `<div class="attn">${rows.join("")}</div>` : `<div class="attn-ok">كلشي تمام ✓ ماكو شي ينتظرك</div>`;
@@ -56,6 +60,7 @@ export async function renderInfo(v) {
       const g = x.dataset.go;
       if (g === "ack") { S.cat = "ack"; go("feed"); }
       else if (g === "polls") $("#polls-h").scrollIntoView({ behavior: "smooth", block: "start" });
+      else if (g === "grades") $("#grades-h").scrollIntoView({ behavior: "smooth", block: "start" });
       else if (g === "abs") $("#absence").scrollIntoView({ behavior: "smooth", block: "center" });
       else { if (x.dataset.tk) { const seen = JSON.parse(LS("mucom50.seenReplies") || "{}"); seen[x.dataset.tk] = Date.now(); LS("mucom50.seenReplies", JSON.stringify(seen)); } go("tickets"); }
     }));
@@ -64,7 +69,8 @@ export async function renderInfo(v) {
   drawAttn();
   loadReplies().then((r) => { att.replies = r; drawAttn(); });
   loadPolls().then((n) => { att.polls = n || 0; drawAttn(); });
-  renderToday($("#tt-today")); loadExamsList(); renderAbsence($("#absence"));
+  renderToday($("#tt-today")); loadExamsList(); renderAbsence($("#absence")); renderGrades($("#grades"));
+  gradeAlerts().then((L) => { att.grades = L; drawAttn(); }).catch(() => {});
   absenceAlerts().then((L) => { att.abs = L; drawAttn(); }).catch(() => {});
   loadEvents(); loadCards(); loadProgress(); loadSaved(); loadNotes();
 }
@@ -256,10 +262,10 @@ async function loadCards() {
   const el = $("#cards"); if (!el) return;
   const code = S.profile.code;
   try {
-    const sets = (await S.api.query("personalInfo", { where: [["active", "==", true]] })).sort((a, b) => b.createdAt - a.createdAt);
+    const sets = (await activeSets()).filter((s) => s.kind !== "grade");
     if (!sets.length) { el.innerHTML = `<p class="muted small pad">ماكو شي منشور إلك حالياً.</p>`; return; }
     if (!code) { el.innerHTML = `<div class="note-card">معلوماتك الشخصية (القاعة، السمنار، الدوام…) تطلع بعد ما ياخذ حسابك الكود من الممثلية.</div>`; return; }
-    const rows = await Promise.all(sets.map((s) => S.api.get(`personalInfo/${s.id}/rows/${code}`).catch(() => null)));
+    const rows = await Promise.all(sets.map((s) => myRow(s.id).catch(() => null)));
     el.innerHTML = sets.map((s, i) => {
       const r = rows[i];
       return `<article class="pcard">

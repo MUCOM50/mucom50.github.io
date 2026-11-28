@@ -6,9 +6,9 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDat
 import { openCompose, publish, mirrorToTelegram } from "./compose.js";
 import { secSite } from "./site.js";
 
-const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
+const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
 // سطر يشرح كل قسم بكلام واضح
-const HINT = { match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، درجات، غيابات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
+const HINT = { grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
 let V;
 export async function renderAdmin(v) {
   V = v;
@@ -24,7 +24,7 @@ const sec = () => $("#sec", V);
 function renderSec() {
   const el = sec(); el.innerHTML = `<div class="skel"></div>`;
   el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("enter"), 1600);
-  ({ users: secUsers, match: secMatch, roster: secRoster, cards: secCards, drafts: secDrafts, subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
+  ({ users: secUsers, match: secMatch, roster: secRoster, cards: secCards, grades: async () => (await import("./grades.js")).secGrades(sec(), ensure), drafts: secDrafts, subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
 }
 async function ensure(force = false) {
   if (force) { S.users = null; S.roster = null; }
@@ -324,8 +324,8 @@ async function importRoster(file) {
 
 /* =================== البطاقات الشخصية =================== */
 async function secCards() {
-  const sets = (await S.api.query("personalInfo").catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
-  sec().innerHTML = `<div class="note-card"><strong>شنو هذا القسم؟</strong> ترفع ملف Excel فيه معلومة تختلف من طالب لطالب — مثل <b>قاعة الامتحان</b>، <b>مجموعة السمنار</b>، <b>الدرجات</b>، أو <b>الغيابات</b>. كل طالب يشوف السطر الخاص بيه بس (حسب كوده) بتبويب «دراستي» تحت «معلومات تخصّك»، ومحد يشوف معلومات غيره.</div>
+  const sets = (await S.api.query("personalInfo").catch(() => [])).filter((s) => s.kind !== "grade").sort((a, b) => b.createdAt - a.createdAt);
+  sec().innerHTML = `<div class="note-card"><strong>شنو هذا القسم؟</strong> ترفع ملف Excel فيه معلومة تختلف من طالب لطالب — مثل <b>قاعة الامتحان</b> أو <b>مجموعة السمنار</b>. (للدرجات استعمل قسم «الدرجات والنتائج».) كل طالب يشوف السطر الخاص بيه بس (حسب كوده) بتبويب «دراستي» تحت «معلومات تخصّك»، ومحد يشوف معلومات غيره.</div>
     <div class="row-actions"><button class="btn primary" id="newc">${icon.plus.replace(/24/g, "16")} رفع ملف جديد</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${(s.columns || []).map(esc).join("، ")}${s.rowCount != null ? ` · ${s.rowCount} صف` : ""}</small></div>
       <div class="u-side"><label class="switch sm"><input type="checkbox" data-act="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm danger" data-del="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي ملف بعد</p></div>`}</div>`;

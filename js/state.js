@@ -71,7 +71,7 @@ export async function getLecturesIn(ids) { return (await Promise.all(ids.map((id
 // أي كتابة على المحاضرات أو المواد (من الكادر) تغيّر رقم النسخة، فكل التلفونات تحدّث كاشها
 let bumpT = null;
 export function watchContentWrites(api) {
-  const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects|site\/examScope)$/.test(p);
+  const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects|site\/examScope|personalInfo(?:\/.*)?)$/.test(p);
   const bump = () => {
     // نمسح كاش هالجهاز فوراً حتى الكادر يشوف تعديله مباشرة
     try { Object.keys(localStorage).filter((k) => k.startsWith(CK)).forEach((k) => localStorage.removeItem(k)); } catch {}
@@ -112,6 +112,7 @@ export async function setDone(id, on) {
 }
 
 // وثيقة صغيرة تنحفظ بالتلفون لحد ما الكادر يغيّر المحتوى
+export const cGet = cacheGet, cSet = cacheSet;
 export async function cachedDoc(path) {
   const k = "doc." + path.replace(/\//g, "_");
   let d = cacheGet(k);
