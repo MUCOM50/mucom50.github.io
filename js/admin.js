@@ -450,12 +450,18 @@ async function secAudit() {
 
 /* =================== الإعدادات =================== */
 async function secSettings() {
-  const [pub, priv] = await Promise.all([S.api.get("config/public"), S.api.get("config/private")]);
+  const [pub, priv, ai] = await Promise.all([S.api.get("config/public"), S.api.get("config/private"), S.api.get("config/ai").catch(() => null)]);
   sec().innerHTML = `<form id="sf" class="form card-pad">
     <label class="field"><span>المرحلة الحالية للدفعة</span><select name="stage">${STAGES.map((st) => `<option value="${st}" ${st === currentStage() ? "selected" : ""}>${STAGE_NAMES[st]}</option>`).join("")}</select></label>
     <p class="muted small">لما تنتقل الدفعة لمرحلة جديدة غيّرها هنا: التسجيل ياخذها تلقائياً، وتبويب المحاضرات يفتح على موادها، والمراحل القديمة تبقى أرشيف.</p>
     <label class="switch"><input type="checkbox" name="req" ${pub?.requireApproval !== false ? "checked" : ""}><i></i><span>المنصة خاصة: ما أحد يدخل إلا بعد موافقة الكادر (موصى به)</span></label>
     <p class="muted small">مشغّل (الافتراضي): أي أحد يكدر يدخل بحساب Google، بس ما يشوف التبليغات والمحاضرات إلا بعد ما يتطابق ويا القائمة الرسمية. إذا طفيته، أي حساب Google يشوف المحتوى مباشرة.</p>
+    <h3 class="mt">🤖 الذكاء الاصطناعي (Gemini)</h3>
+    <p class="muted small">يشغّل «اسأل المنصة» للطلاب، وزر «رتّب النص» بالتبليغات. المفتاح من aistudio.google.com.</p>
+    <label class="field"><span>مفتاح Gemini API</span><input name="aik" dir="ltr" autocomplete="off" value="${esc(ai?.key || "")}" placeholder="AIza..."></label>
+    <div class="two"><label class="field"><span>النموذج</span><input name="aim" dir="ltr" value="${esc(ai?.model || "gemini-flash-latest")}"></label>
+    <label class="switch"><input type="checkbox" name="aie" ${ai?.enabled !== false ? "checked" : ""}><i></i><span>مفعّل للطلاب</span></label></div>
+    <div class="row-actions"><button class="btn" type="button" id="tai">تجربة المفتاح</button></div>
     <h3 class="mt">ربط قناة التلگرام</h3>
     <p class="muted small">كل تبليغ تنشره ينرسل تلقائياً لقناة الدفعة، والتلگرام يوصّل الإشعار للطلاب حتى والمنصة مسكّرة.</p>
     <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
@@ -476,8 +482,21 @@ async function secSettings() {
       if (tgt && !/^\d+:[\w-]{20,}$/.test(tgt)) return toast("التوكن شكله مو صحيح", "err");
       if (tgc && !/^(@\w{4,}|-?\d{5,})$/.test(tgc)) return toast("معرّف القناة لازم يبدأ بـ @", "err");
       await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc }, true);
+      const aik = f.aik.value.trim();
+      if (aik && !/^[\w-]{30,60}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
+      await S.api.set("config/ai", { key: aik, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked }, true);
+      (await import("./ai.js")).resetAI();
       S.pub.requireApproval = f.req.checked; audit("settings", "", `approval=${f.req.checked}`); toast("تم الحفظ");
     } catch { toast("تعذر الحفظ", "err"); }
+  };
+  $("#tai").onclick = async () => {
+    const key = f.aik.value.trim(), model = f.aim.value.trim() || "gemini-flash-latest";
+    if (!key) return toast("الصق المفتاح أول", "err");
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "قل: يشتغل ✓" }] }] }) });
+      const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || r.status);
+      toast("المفتاح يشتغل ✓ — لا تنسى تضغط حفظ");
+    } catch (e) { toast("ما اشتغل: " + String(e.message).slice(0, 90), "err"); }
   };
   $("#twh").onclick = () => mirrorToTelegram({ title: "تجربة ربط", body: "هذي رسالة تجريبية من منصة MUCOM 50.", category: "general", target: "all", links: [] }, true);
 }

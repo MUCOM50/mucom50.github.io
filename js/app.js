@@ -8,6 +8,7 @@ import { renderTickets, openNew as openTicketForm } from "./tickets.js";
 import { renderAdmin } from "./admin.js";
 import { renderLectures, openPath, openLectureById } from "./lectures.js";
 import { renderLanding } from "./site.js";
+import { openSearch, openAssistant } from "./ai.js";
 
 /* ---------- الإقلاع ---------- */
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; });
@@ -210,7 +211,8 @@ function viewShell() {
   return `<div class="shell">
     <header class="top">
       <div class="top-brand"><span class="mini-mark"><img class="logo-img" src="icons/logo-160.webp" alt="" width="160" height="160"></span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
-      <span class="code ${p.code ? "" : "none"}">${esc(p.code || p.subgroup)}</span>
+      <div class="top-act"><button class="ic-btn" id="t-search" aria-label="بحث">${icon.search}</button><button class="ic-btn ai" id="t-ai" aria-label="اسأل المنصة">🤖</button>
+      <span class="code ${p.code ? "" : "none"}">${esc(p.code || p.subgroup)}</span></div>
     </header>
     ${DEMO ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
     ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}
@@ -225,6 +227,8 @@ function bindShell() {
     renderTab(); scrollTo(0, 0);
   }));
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
+  $("#t-search").onclick = () => openSearch(openAnn);
+  $("#t-ai").onclick = () => openAssistant();
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
   const view = $("#view");
   if (view && "MutationObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {

@@ -1,0 +1,180 @@
+// البحث الذكي + مساعد «اسأل المنصة» (Gemini) + مساعد صياغة التبليغات للكادر
+import { EVENT_TYPES, CATEGORIES } from "./data.js";
+import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, currentStage } from "./state.js";
+import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName } from "./ui.js";
+import { openLectureById } from "./lectures.js";
+
+const KN = { theory: "نظري", practical: "عملي" };
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+
+/* ---------- فهرس المنصة (ينبني مرة وحدة بالجلسة) ---------- */
+let IDX = null;
+async function buildIndex(force = false) {
+  if (IDX && !force) return IDX;
+  const subs = await getSubjects().catch(() => []);
+  const cur = subs.filter((x) => x.stage === currentStage());
+  const ids = cur.map((x) => x.id), lecs = [];
+  for (let i = 0; i < ids.length; i += 30) lecs.push(...(await S.api.query("lectures", { where: [["subject", "in", ids.slice(i, i + 30)]] }).catch(() => [])));
+  const sName = (id) => (subs.find((x) => x.id === id) || {}).name || "";
+  const events = (await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - 864e5 }]], orderBy: [["date", "asc"]], limit: 40 }).catch(() => []))
+    .filter((e) => isStaff() || targetsMe(e.target));
+  IDX = {
+    subs: cur,
+    lecs: lecs.filter((l) => isStaff() || targetsMe(l.target)).map((l) => ({ ...l, subjName: sName(l.subject) })),
+    events,
+    anns: S.anns.filter((a) => visibleAnn(a) && !isExpired(a)).slice(0, 40)
+  };
+  return IDX;
+}
+
+/* ---------- البحث ---------- */
+// يطابق كل كلمة لوحدها (عربي/إنكليزي)، ويرتب حسب عدد الكلمات المطابقة
+const tokens = (q) => String(q).toLowerCase().split(/\s+/).map((w) => normName(w).toLowerCase()).filter((w) => w.length > 1);
+const score = (text, ws) => { const t = normName(text).toLowerCase(); return ws.reduce((a, w) => a + (t.includes(w) ? 1 : 0), 0); };
+export async function openSearch(openAnn) {
+  const b = openSheet(`<div class="srch">
+    <div class="search big">🔎<input id="sq" type="search" placeholder="ابحث: محاضرة، قسم، امتحان، تبليغ…" autocomplete="off"></div>
+    <div id="sres"><p class="muted small pad">اكتب كلمة، مثل <b>hemolytic</b> أو <b>امتحان</b> أو <b>Inflammation 3</b>.</p></div>
+    <button class="btn primary-soft block" id="toai">🤖 ما لگيت اللي تريده؟ اسأل المساعد</button></div>`);
+  const inp = $("#sq", b); inp.focus();
+  $("#toai", b).onclick = () => openAssistant(inp.value.trim());
+  let t;
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 180); };
+  await buildIndex();
+  async function run() {
+    const q = inp.value.trim(), el = $("#sres", b); if (!el) return;
+    if (q.length < 2) { el.innerHTML = ""; return; }
+    const ws = tokens(q), num = (q.match(/\d+/) || [])[0];
+    const L = IDX.lecs.map((l) => ({ l, s: score(`${l.subjName} ${l.section || ""} ${l.title} ${l.lecturer || ""} ${KN[l.kind]}`, ws) + (num && +num === l.number ? 0.5 : 0) }))
+      .filter((x) => x.s >= Math.max(1, ws.length * 0.6)).sort((a, b) => b.s - a.s).slice(0, 12);
+    const secs = new Map();
+    IDX.lecs.forEach((l) => { if (l.section && score(`${l.subjName} ${l.section}`, ws) >= Math.max(1, ws.length * 0.6)) secs.set(l.subject + "|" + l.kind + "|" + l.section, l); });
+    const E = IDX.events.filter((e) => score(`${e.title} ${e.note || ""} ${EVENT_TYPES[e.type] || ""}`, ws) >= Math.max(1, ws.length * 0.6)).slice(0, 6);
+    const A = IDX.anns.map((a) => ({ a, s: score(`${a.title} ${a.body}`, ws) })).filter((x) => x.s >= Math.max(1, ws.length * 0.6)).sort((x, y) => y.s - x.s).slice(0, 6);
+    const S2 = [...secs.values()].slice(0, 6);
+    if (!L.length && !E.length && !A.length && !S2.length) { el.innerHTML = `<p class="muted small pad">ماكو نتائج لـ «${esc(q)}»</p>`; return; }
+    el.innerHTML = `
+      ${S2.length ? `<h4>الأقسام</h4>${S2.map((l) => `<button class="sr" data-path="${esc(l.subject)}|${esc(l.kind)}|${esc(l.section)}"><i>📂</i><span><strong dir="auto">${esc(l.section)}</strong><small dir="auto">${esc(l.subjName)} · ${KN[l.kind]}</small></span></button>`).join("")}` : ""}
+      ${L.length ? `<h4>المحاضرات</h4>${L.map(({ l }) => `<button class="sr" data-lec="${esc(l.id)}"><i>📄</i><span><strong dir="auto">${esc(l.title)}</strong><small dir="auto">${esc(l.subjName)} · ${KN[l.kind]}${l.section ? " · " + esc(l.section) : ""}</small></span></button>`).join("")}` : ""}
+      ${E.length ? `<h4>المواعيد</h4>${E.map((e) => `<div class="sr"><i>📅</i><span><strong dir="auto">${esc(e.title)}</strong><small>${EVENT_TYPES[e.type] || ""} · ${fmtDay(e.date)}</small></span></div>`).join("")}` : ""}
+      ${A.length ? `<h4>التبليغات</h4>${A.map(({ a }) => `<button class="sr" data-ann="${esc(a.id)}"><i>📢</i><span><strong dir="auto">${esc(a.title)}</strong><small>${esc(CATEGORIES[a.category] || "")} · ${fmtDate(a.createdAt)}</small></span></button>`).join("")}` : ""}`;
+    $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
+    $$("[data-ann]", el).forEach((x) => (x.onclick = () => openAnn(x.dataset.ann)));
+    $$("[data-path]", el).forEach((x) => (x.onclick = () => { const [s, k, c] = x.dataset.path.split("|"); location.hash = `#lec/${s}/${k}/${encodeURIComponent(c)}`; }));
+  }
+}
+
+/* ---------- Gemini ---------- */
+let CFG = null;
+async function aiCfg() {
+  if (CFG) return CFG;
+  CFG = (await S.api.get("config/ai").catch(() => null)) || {};
+  return CFG;
+}
+export async function aiReady() { const c = await aiCfg(); return !!(c.key && c.enabled !== false); }
+const DAILY = 40;
+function quota() {
+  const d = new Date().toDateString(), k = "mucom50.aiq";
+  let q = {}; try { q = JSON.parse(LS(k) || "{}"); } catch {}
+  if (q.d !== d) q = { d, n: 0 };
+  return { left: DAILY - q.n, use: () => { q.n++; LS(k, JSON.stringify(q)); } };
+}
+async function gemini(contents, system, { json = false } = {}) {
+  const c = await aiCfg();
+  if (!c.key) throw new Error("nokey");
+  const model = c.model || "gemini-flash-latest";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(c.key)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.4, maxOutputTokens: 1400, ...(json ? { responseMimeType: "application/json" } : {}) } })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const m = (j.error && j.error.message) || r.status; throw new Error(String(m)); }
+  return ((j.candidates || [])[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+}
+
+// شوية Markdown آمن: **غامق**، قوائم، أسطر، وروابط المحاضرات [[lec:ID]]
+function md(t) {
+  let h = esc(t);
+  h = h.replace(/\[\[lec:([\w-]+)\]\]/g, (_, id) => { const l = (IDX?.lecs || []).find((x) => x.id === id); return l ? `<button class="ai-lec" data-lec="${id}">📄 ${esc(l.subjName)} · ${esc(l.section ? l.section + " · " : "")}${esc(l.title)}</button>` : ""; });
+  h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m.replace(/\n/g, "")}</ul>`);
+  return h.replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
+}
+
+function contextText() {
+  const p = S.profile || {};
+  const lec = IDX.lecs.slice().sort((a, b) => (a.subjName + a.kind + (a.section || "")).localeCompare(b.subjName + b.kind + (b.section || "")) || (a.number || 0) - (b.number || 0))
+    .map((l) => `${l.id} | ${l.subjName} | ${KN[l.kind]} | ${l.section || "-"} | ${l.title}${(l.links || []).length ? " | فيه ملف" : ""}`).join("\n");
+  const ev = IDX.events.map((e) => `${fmtDay(e.date)} | ${EVENT_TYPES[e.type] || ""} | ${e.title}${e.note ? " | " + e.note : ""}`).join("\n");
+  const an = IDX.anns.slice(0, 25).map((a) => `${fmtDate(a.createdAt)} | ${a.title} | ${String(a.body).replace(/\s+/g, " ").slice(0, 280)}`).join("\n");
+  return `اليوم: ${new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+الطالب: ${p.officialName || p.name} · الكروب ${p.subgroup} · المرحلة ${currentStage()}
+المواد: ${IDX.subs.map((s) => s.name).join("، ")}
+
+[المحاضرات: id | المادة | النوع | القسم | العنوان]
+${lec || "ماكو"}
+
+[المواعيد القادمة]
+${ev || "ماكو"}
+
+[آخر التبليغات]
+${an || "ماكو"}`;
+}
+const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة المرحلة الثالثة بكلية الطب — الجامعة المستنصرية.
+- احچي باللهجة العراقية بشكل طبيعي ومختصر، والمصطلحات الطبية خليها بالإنكليزي.
+- أي سؤال عن مواعيد أو امتحانات أو تبليغات أو محاضرات: جاوب بس من «معلومات المنصة» اللي تحت. إذا المعلومة مو موجودة قول بصراحة إنها مو موجودة بالمنصة وانصحه يسأل الممثلية من تبويب «الطلبات». لا تألّف تواريخ أو أرقام أبداً.
+- لما تذكر محاضرة موجودة بالمنصة، حط وراها رمزها بالشكل [[lec:ID]] بالضبط (ID من القائمة) حتى يطلعله زر يفتحها.
+- بأسئلة الدراسة (شرح مفهوم، mechanism، مقارنة، أسئلة MCQ): ساعده بشرح واضح ومنظم، وبالآخر نبّه بسطر قصير إن المرجع هو محاضرة الأستاذ.
+- لا تعطي نصائح علاجية لحالات شخصية حقيقية.`;
+
+let chat = [];
+export async function openAssistant(prefill = "") {
+  const b = openSheet(`<div class="ai">
+    <header class="ai-h"><span class="ai-ic">🤖</span><div><strong>اسأل المنصة</strong><small id="aiq"></small></div></header>
+    <div id="ai-log" class="ai-log"></div>
+    <div class="ai-sug" id="ai-sug">${["شنو عدنا امتحانات الشهر هذا؟", "وين محاضرات Hematology؟", "اشرحلي mechanism of inflammation ببساطة", "سويلي 5 أسئلة MCQ عن hemolytic anemia"].map((x) => `<button class="chip">${esc(x)}</button>`).join("")}</div>
+    <form id="ai-f" class="ai-f"><textarea name="q" rows="1" maxlength="1500" placeholder="اكتب سؤالك…" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form>
+  </div>`, "full");
+  const log = $("#ai-log", b), f = $("#ai-f", b), qq = $("#aiq", b);
+  const draw = () => {
+    log.innerHTML = chat.length ? chat.map((m) => `<div class="msg ${m.role}">${m.role === "user" ? esc(m.text) : md(m.text)}</div>`).join("")
+      : `<div class="msg model">هلا 👋 اسألني عن محاضرة، امتحان، تبليغ… أو خلّيني أشرحلك شي من المنهج.</div>`;
+    $$("[data-lec]", log).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
+    log.scrollTop = log.scrollHeight; qq.textContent = `باقيلك اليوم ${Math.max(0, quota().left)} سؤال`;
+  };
+  if (!(await aiReady())) {
+    log.innerHTML = `<div class="msg model">المساعد بعده ما مفعّل. ${isStaff() ? "فعّله من الإدارة ← الإعدادات ← الذكاء الاصطناعي." : "الكادر راح يفعّله قريباً 🤍"}</div>`;
+    f.querySelector("button").disabled = true; return;
+  }
+  draw();
+  $$(".ai-sug .chip", b).forEach((x) => (x.onclick = () => { f.q.value = x.textContent; f.requestSubmit(); }));
+  f.q.oninput = () => { f.q.style.height = "auto"; f.q.style.height = Math.min(140, f.q.scrollHeight) + "px"; };
+  f.q.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(hover:hover)").matches) { e.preventDefault(); f.requestSubmit(); } };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const q = f.q.value.trim(); if (!q) return;
+    const qt = quota(); if (qt.left <= 0) return toast("خلصت أسئلة اليوم — ارجع باجر 🌙", "err");
+    $("#ai-sug", b).remove?.();
+    chat.push({ role: "user", text: q }); f.q.value = ""; draw();
+    log.insertAdjacentHTML("beforeend", `<div class="msg model typing"><i></i><i></i><i></i></div>`); log.scrollTop = log.scrollHeight;
+    const btn = f.querySelector("button"); btn.disabled = true;
+    try {
+      await buildIndex();
+      const hist = chat.slice(-8).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
+      const ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${contextText()}`);
+      qt.use(); chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية." });
+    } catch (err) {
+      console.error(err);
+      chat.push({ role: "model", text: /quota|exhaust|429/i.test(err.message) ? "المساعد وصل حده اليومي من Google، جرّب بعد شوية 🙏" : /API key|referer|permission|403|nokey/i.test(err.message) ? "اكو مشكلة بإعداد المساعد — بلّغ الممثلية." : "صار خطأ بالاتصال، جرّب مرة ثانية." });
+    } finally { btn.disabled = false; draw(); }
+  };
+  if (prefill) { f.q.value = prefill; f.requestSubmit(); }
+}
+
+/* ---------- مساعد الكادر: يرتّب نص التبليغ ---------- */
+export async function polishAnnouncement(title, body) {
+  const out = await gemini([{ role: "user", parts: [{ text: `العنوان الحالي: ${title || "(فارغ)"}\nالنص الحالي:\n${body}` }] }],
+    `انت تكتب تبليغات رسمية لممثلية طلبة المرحلة الثالثة/طب المستنصرية. رتّب التبليغ: عنوان قصير وواضح (أقل من 80 حرف)، ونص مرتب ومختصر بالعربية الفصحى البسيطة، بدون مبالغة ولا إيموجي كثير. لا تضيف أي معلومة (تاريخ، مكان، رقم) مو موجودة بالنص الأصلي. رجّع JSON بس: {"title":"...","body":"..."}`, { json: true });
+  const j = JSON.parse(out.replace(/^```json|```$/g, "").trim());
+  return { title: String(j.title || title).slice(0, 120), body: String(j.body || body).slice(0, 4000) };
+}
+export function resetAI() { CFG = null; IDX = null; }

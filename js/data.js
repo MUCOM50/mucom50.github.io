@@ -294,6 +294,7 @@ function seed(store) {
   put("site/home", { tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50", about: "منصة تديرها ممثلية الدفعة لإيصال التبليغات والمحاضرات والمعلومات الشخصية لكل طالب بمكان واحد.", notice: "التسجيل مفتوح — سجّل باسمك الرباعي ومجموعتك", team: [{ name: "حسن رائد سعدون جمعة", role: "ممثل الدفعة · V1" }, { name: "احمد جاسم محمد مهنا", role: "مساعد الممثل A · V1A" }, { name: "عبد الله داود سامي سجاد", role: "مساعد الممثل B · V1B" }], contacts: [{ label: "بوت الدفعة", url: "https://t.me/mucom50_bot" }] });
   ["a2", "a1"].forEach((id) => { store.get(`announcements/${id}`).public = true; });
   put("config/public", { requireApproval: true, currentStage: 3 });
+  put("config/ai", { key: new URLSearchParams(location.search).get("aikey") || "", model: "gemini-flash-latest", enabled: true }); // بالتجريبي: يشتغل إذا ?aikey= بالرابط
   put("config/private", { webhookUrl: "" });
   put("audit/x1", { actor: "me", actorName: "حسن رائد سعدون", action: "approve", target: "u2", detail: "قبول + كود A01", at: now - 6 * D });
 }
