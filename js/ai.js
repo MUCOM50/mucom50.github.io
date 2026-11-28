@@ -177,7 +177,7 @@ export async function openAssistant(prefill = "") {
     try {
       await buildIndex();
       const hist = chat.slice(-8).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
-      const tt = (await ttContext().catch(() => "")) + "\n\n" + (await examsContext().catch(() => ""));
+      const tt = (await ttContext().catch(() => "")) + "\n\n" + (await examsContext().catch(() => "")) + "\n\n" + (await (await import("./absence.js")).absenceContext().catch(() => ""));
       const ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${contextText()}\n\n${tt}`);
       qt.use(); chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية." });
     } catch (err) {
