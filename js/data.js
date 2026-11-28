@@ -242,11 +242,11 @@ function seed(store) {
     put(`roster/${uniId || code}`, { uniId, name: name || "علي سعد كاظم", subgroup: sg, code, role: role || "student", claimedBy: claimed >= 0 ? (claimed === 0 ? "me" : "u" + claimed) : "" });
   });
   const anns = [
-    ["a1", "تأجيل امتحان الباثولوجي العملي", "تقرر تأجيل امتحان الباثولوجي العملي إلى يوم الأحد القادم بنفس القاعات والتوقيت.\nيرجى مراجعة توزيع القاعات من تبويب «معلوماتي».", "urgent", "all", true, true, 2 * H, 5 * D],
+    ["a1", "تأجيل امتحان الباثولوجي العملي", "تقرر تأجيل امتحان الباثولوجي العملي إلى يوم الأحد القادم بنفس القاعات والتوقيت.\nيرجى مراجعة توزيع القاعات من تبويب «مساحتي».", "urgent", "all", true, true, 2 * H, 5 * D],
     ["a2", "جدول امتحانات نصف السنة", "تم إصدار جدول امتحانات نصف السنة للمرحلة الثالثة. الامتحانات تبدأ الساعة التاسعة صباحاً.\nالحضور قبل الموعد بـ 20 دقيقة.", "exams", "all", false, false, 1 * D, null],
     ["a3", "محاضرة تعويضية — Pharmacology", "محاضرة تعويضية لمادة الأدوية يوم الثلاثاء الساعة 12 ظهراً في القاعة الكبرى.", "lectures", "A", false, false, 1.5 * D, null],
     ["a4", "تبديل دوام Skill Lab لكروب A3", "كروب A3: دوام Skill Lab هذا الأسبوع يكون يوم الأربعاء بدل الخميس.", "general", "A3", false, false, 3 * D, null],
-    ["a5", "توزيع مجاميع السمنار", "تم نشر توزيع مجاميع سمنار الباثولوجي مع عناوين المواضيع — تجده بتبويب «معلوماتي».", "general", "B", false, false, 5 * D, null]
+    ["a5", "توزيع مجاميع السمنار", "تم نشر توزيع مجاميع سمنار الباثولوجي مع عناوين المواضيع — تجده بتبويب «مساحتي».", "general", "B", false, false, 5 * D, null]
   ];
   anns.forEach(([id, title, body, category, target, pinned, requireAck, age, exp]) =>
     put(`announcements/${id}`, { title, body, category, target, pinned, requireAck, links: id === "a2" ? ["https://example.com/exam-schedule.pdf"] : [], expiresAt: exp ? now + exp : null, createdBy: id === "a4" ? "u4" : "me", authorName: id === "a4" ? "نور الهدى سامي" : "حسن رائد سعدون", createdAt: now - age }));
@@ -255,7 +255,7 @@ function seed(store) {
     put(`announcements/${a}/reads/${u}`, { at: now - H, ack: a === "a1" && i < 2 });
     put(`users/${u}/reads/${a}`, { at: now - H, ack: a === "a1" && i < 2 });
   }));
-  // معلوماتي: قاعات الامتحان
+  // مساحتي: قاعات الامتحان
   put("personalInfo/halls", { title: "قاعات امتحان نصف السنة", columns: ["القاعة", "رقم المقعد", "الطابق"], active: true, createdAt: now - D, note: "احضر قبل الموعد بـ 20 دقيقة ومعك الهوية." });
   ["V1", "A01", "B01", "C02", "C05", "F01", "G01", "H01", "K01", "L01", "LC01"].forEach((c, i) =>
     put(`personalInfo/halls/rows/${c}`, { values: { "القاعة": i % 2 ? "قاعة ابن سينا" : "القاعة الكبرى", "رقم المقعد": String(10 + i * 7), "الطابق": i % 2 ? "الثاني" : "الأرضي" } }));
@@ -272,7 +272,7 @@ function seed(store) {
   put("tickets/t2", { uid: "u8", name: "", subgroup: "B1", code: "", type: "complaint", subject: "ازدحام القاعة بمحاضرة الأدوية", body: "القاعة ما تكفي والطلاب واكفين.", anonymous: true, status: "progress", reply: "تم إبلاغ القسم، وننتظر الرد.", createdAt: now - 2 * D });
   // مسودة
   put("drafts/dr1", { title: "تذكير: آخر موعد لتسليم استمارة التدريب", body: "آخر موعد لتسليم استمارة التدريب السريري يوم الخميس.", category: "general", target: "all", pinned: false, requireAck: false, links: [], expiresAt: null, publishAt: now + 20 * H, isTemplate: false, createdBy: "me", authorName: "حسن رائد سعدون", createdAt: now - H });
-  put("drafts/tp1", { title: "توزيع قاعات امتحان …", body: "تم نشر توزيع القاعات لامتحان … .\nتشوف قاعتك ومقعدك من تبويب «معلوماتي».\nالحضور قبل الموعد بـ 20 دقيقة.", category: "exams", target: "all", pinned: true, requireAck: true, links: [], expiresAt: null, publishAt: null, isTemplate: true, createdBy: "me", authorName: "حسن رائد سعدون", createdAt: now - 4 * D });
+  put("drafts/tp1", { title: "توزيع قاعات امتحان …", body: "تم نشر توزيع القاعات لامتحان … .\nتشوف قاعتك ومقعدك من تبويب «مساحتي».\nالحضور قبل الموعد بـ 20 دقيقة.", category: "exams", target: "all", pinned: true, requireAck: true, links: [], expiresAt: null, publishAt: null, isTemplate: true, createdBy: "me", authorName: "حسن رائد سعدون", createdAt: now - 4 * D });
   // المواد: المرحلة الثالثة (الحالية) + أرشيف الثانية
   ["Pathology", "Pharmacology", "Microbiology", "Parasitology", "Community Medicine", "Internal Medicine", "Clinical Skills", "اللغة العربية"].forEach((n, i) =>
     put(`subjects/${["patho", "pharma", "micro", "para", "community", "medicine", "skills", "arabic"][i]}`, { name: n, stage: 3, order: i, createdAt: now }));
@@ -291,7 +291,7 @@ function seed(store) {
   L("l8", "pharma", 2, "Cardiac glycosides — Digoxin", "د. حيدر", "theory", 12, [{ label: "PDF", url: "https://example.com/ph2.pdf" }]);
   L("l9", "micro", 1, "Staphylococci", "د. نور", "theory", 20, [{ label: "PDF", url: "https://example.com/mi1.pdf" }]);
   put("users/me/done/l1", { at: now - 30 * D }); put("users/me/done/l2", { at: now - 20 * D }); put("users/me/done/l5", { at: now - 20 * D });
-  put("site/home", { tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50", about: "منصة تديرها ممثلية الدفعة لإيصال التبليغات والمحاضرات والمعلومات الشخصية لكل طالب بمكان واحد.", notice: "التسجيل مفتوح — سجّل باسمك الرباعي ومرحلتك ومجموعتك", team: [{ name: "حسن رائد سعدون جمعة", role: "ممثل الدفعة · V1" }, { name: "احمد جاسم محمد مهنا", role: "مساعد الممثل A · V1A" }, { name: "عبد الله داود سامي سجاد", role: "مساعد الممثل B · V1B" }], contacts: [{ label: "بوت الدفعة", url: "https://t.me/mucom50_bot" }] });
+  put("site/home", { tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50", about: "منصة تديرها ممثلية الدفعة لإيصال التبليغات والمحاضرات والمعلومات الشخصية لكل طالب بمكان واحد.", notice: "التسجيل مفتوح — سجّل باسمك الرباعي ومجموعتك", team: [{ name: "حسن رائد سعدون جمعة", role: "ممثل الدفعة · V1" }, { name: "احمد جاسم محمد مهنا", role: "مساعد الممثل A · V1A" }, { name: "عبد الله داود سامي سجاد", role: "مساعد الممثل B · V1B" }], contacts: [{ label: "بوت الدفعة", url: "https://t.me/mucom50_bot" }] });
   ["a2", "a1"].forEach((id) => { store.get(`announcements/${id}`).public = true; });
   put("config/public", { requireApproval: true, currentStage: 3 });
   put("config/private", { webhookUrl: "" });
