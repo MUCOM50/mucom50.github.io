@@ -24,11 +24,12 @@ export function landingHtml(site, anns, preview = false) {
   const contacts = (site.contacts || []).filter((c) => /^https:\/\//.test(c.url || ""));
   return `<div class="landing">
     <header class="l-top">
-      <div class="top-brand"><span class="mini-mark">Φ</span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.college)}</small></div></div>
+      <div class="top-brand"><span class="mini-mark"><img class="logo-img" src="icons/logo-160.webp" alt="" width="160" height="160"></span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.college)}</small></div></div>
       ${preview ? "" : `<button class="btn sm" id="g-top">دخول</button>`}
     </header>
     ${site.notice ? `<div class="l-notice">${esc(site.notice)}</div>` : ""}
     <section class="l-hero">
+      <img class="hero-logo" src="icons/logo-320.webp" alt="شعار الدفعة 50 — كلية الطب، الجامعة المستنصرية" width="320" height="320">
       <p class="eyebrow">${esc(APP.college)}</p>
       <h1>${esc(APP.name)}</h1>
       <p class="lead">${esc(site.tagline)}</p>

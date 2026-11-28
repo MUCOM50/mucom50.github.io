@@ -84,7 +84,7 @@ function notifyNew(a) {
 export function render() {
   const app = $("#app");
   if (!S.user) return renderLanding(app, doLogin);
-  if (S.profile === undefined) return (app.innerHTML = `<div class="boot"><div class="mark">Φ</div></div>`);
+  if (S.profile === undefined) return (app.innerHTML = `<div class="boot"><img class="boot-logo" src="icons/logo-320.webp" alt="" width="120" height="120"></div>`);
   if (S.profile === null) { app.innerHTML = `<main class="page narrow" id="wzroot"></main>`; return renderWizard($("#wzroot")); }
   if (S.profile.status === "rejected") return (app.innerHTML = viewGate("تم رفض طلب التسجيل", "إذا تعتقد إن هذا خطأ، قدّم طلب عن طريق ممثل المرحلة أو راجعه مباشرة."), bindGate());
   if (S.pub.requireApproval !== false && S.profile.status !== "approved" && !isStaff())
@@ -193,7 +193,7 @@ function viewShell() {
   const p = S.profile;
   return `<div class="shell">
     <header class="top">
-      <div class="top-brand"><span class="mini-mark">Φ</span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
+      <div class="top-brand"><span class="mini-mark"><img class="logo-img" src="icons/logo-160.webp" alt="" width="160" height="160"></span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <span class="code ${p.code ? "" : "none"}">${esc(p.code || p.subgroup)}</span>
     </header>
     ${DEMO ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
