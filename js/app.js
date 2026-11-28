@@ -270,14 +270,45 @@ function updateBadge() {
 function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
     ${greeting()}
+    ${notifBanner()}
     <div class="search">${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
     <div class="cats" role="tablist">
       ${[["all", "الكل"], ["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"], ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
     <div id="list"></div></section>`;
+  bindNotifBanner();
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
+}
+// شريط تفعيل الإشعارات — يطلع بالصفحة الرئيسية لحد ما الطالب يفعّلها
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function notifBanner() {
+  let snooze = 0; try { snooze = +localStorage.getItem("mucom50.nbSnooze") || 0; } catch {}
+  const later = `<button class="btn sm ghost" id="nb-later">لاحقاً</button>`;
+  if (isIOS() && !isStandalone()) {
+    if (Date.now() < snooze) return "";
+    return `<div class="nb ios" id="nb"><i>📲</i><div><strong>حتى توصلك الإشعارات بالآيفون</strong><small>لازم تضيف المنصة للشاشة الرئيسية أول (تاخذ 10 ثواني).</small></div>
+      <div class="nb-act"><button class="btn sm primary" id="nb-ios">شلون؟</button>${later}</div></div>`;
+  }
+  if (!("Notification" in window)) return "";
+  const perm = Notification.permission;
+  if (perm === "granted") return "";
+  if (perm === "denied") {
+    if (Date.now() < snooze) return "";
+    return `<div class="nb off" id="nb"><i>🔕</i><div><strong>الإشعارات مسدودة من المتصفح</strong><small>اضغط 🔒 يم الرابط ← الأذونات ← الإشعارات ← سماح.</small></div><div class="nb-act">${later}</div></div>`;
+  }
+  return `<div class="nb" id="nb"><i class="bell">🔔</i><div><strong>فعّل الإشعارات</strong><small>حتى يوصلك كل تبليغ وامتحان أول بأول وما يفوتك شي.</small></div>
+    <div class="nb-act"><button class="btn sm primary" id="nb-on">تفعيل</button>${Date.now() < snooze ? "" : later}</div></div>`;
+}
+function bindNotifBanner() {
+  const on = $("#nb-on"); if (on) on.onclick = enableNotifications;
+  const lt = $("#nb-later"); if (lt) lt.onclick = () => { try { localStorage.setItem("mucom50.nbSnooze", Date.now() + 3 * 864e5); } catch {} const nb = $("#nb"); if (nb) nb.remove(); };
+  const ios = $("#nb-ios"); if (ios) ios.onclick = () => openSheet(`<div class="detail"><h2>إضافة المنصة للشاشة الرئيسية</h2>
+    <ol class="steps"><li>افتح <b>mucom50.github.io</b> من <b>Safari</b> (مو من التلگرام ولا Chrome).</li>
+    <li>اضغط زر المشاركة <b>⬆︎</b> اللي جوّا الشاشة.</li><li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>إضافة</b>.</li>
+    <li>افتح المنصة من الأيقونة الجديدة، وراح يطلعلك زر <b>«تفعيل الإشعارات»</b>.</li></ol></div>`);
 }
 // ترحيب حسب الوقت — يخلي الصفحة حيّة
 function greeting() {
@@ -421,8 +452,9 @@ function renderMe() {
   }, "يحذف بياناتك نهائياً — اضغط للتأكيد");
 }
 async function enableNotifications() {
+  if (!("Notification" in window)) return toast("هالمتصفح ما يدعم الإشعارات", "err");
   const r = await Notification.requestPermission();
-  if (r !== "granted") { toast("ما تفعّلت الإشعارات"); return renderMe(); }
+  if (r !== "granted") { toast("ما تفعّلت الإشعارات"); return renderTab(); }
   // الإشعارات الكاملة (حتى والتطبيق مسدود) — إذا مفعّلة الإعدادات المتقدمة
   if (!DEMO && vapidKey) {
     try {
@@ -431,6 +463,6 @@ async function enableNotifications() {
       await S.api.set(`users/${S.user.uid}/tokens/${token}`, { at: NOW, ua: navigator.userAgent.slice(0, 120) });
       toast("تم تفعيل الإشعارات");
     } catch (e) { console.warn(e); toast("الإشعارات تشتغل والتطبيق مفتوح فقط على هذا الجهاز"); }
-  } else toast("تم تفعيل الإشعارات");
-  renderMe();
+  } else toast("تم تفعيل الإشعارات 🔔");
+  renderTab();
 }

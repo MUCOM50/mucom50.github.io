@@ -596,3 +596,45 @@ html.dark .note, [data-theme=dark] .note{background:#2A2419;border-color:#3A3122
 @media (prefers-color-scheme:dark){.note{background:#2A2419;border-color:#3A3122}}
 .note-lec{font-size:.74rem;font-weight:700;color:var(--notice,#A8803A)}
 .note p{margin:0;font-size:.9rem;color:var(--ink-2);white-space:pre-line}.note small{color:var(--muted);font-size:.72rem}
+
+/* ===================== شريط الإشعارات ===================== */
+@keyframes ring{0%,100%{transform:rotate(0)}10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-14deg)}50%{transform:rotate(0)}}
+.nb{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px;margin:0 0 14px;border-radius:18px;background:linear-gradient(135deg,#3A3129,#2B241E);color:#F6F0E4;animation:rise .45s .1s ease both}
+.nb > i{font-style:normal;font-size:1.6rem;flex:none}
+.nb .bell{display:inline-block;animation:ring 2.4s 1s ease-in-out infinite;transform-origin:50% 10%}
+.nb > div:not(.nb-act){flex:1;min-width:170px;display:flex;flex-direction:column}
+.nb small{opacity:.8;font-size:.8rem;line-height:1.5}
+.nb-act{display:flex;gap:6px;margin-inline-start:auto}
+.nb .btn.primary{background:#E2C27E;color:#2B241E}
+.nb .btn.ghost{color:#F6F0E4;opacity:.8}
+.nb.off{background:var(--card);color:var(--ink);border:1px solid var(--line)}.nb.off .btn.ghost{color:var(--ink-2)}
+.steps{padding-inline-start:20px;display:grid;gap:10px;line-height:1.7}
+
+/* ===================== المحاضرات: المواد ← نظري/عملي ← القائمة ===================== */
+.lv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
+.lv-head h2{font-size:1.3rem;margin:0}
+.crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.85rem;margin-bottom:6px}
+.crumbs button{color:var(--notice,#A8803A);font-weight:700;padding:4px 2px}
+.crumbs i{font-style:normal;color:var(--muted)}.crumbs span{color:var(--ink-2)}
+.subj-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:640px){.subj-grid{grid-template-columns:repeat(3,1fr)}}
+.subj-card{--c:#A8803A;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 14px;min-height:128px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:start;color:var(--ink);position:relative;overflow:hidden;transition:transform .15s, box-shadow .2s;animation:rise .4s ease both}
+.subj-card:nth-child(2){animation-delay:.04s}.subj-card:nth-child(3){animation-delay:.08s}.subj-card:nth-child(4){animation-delay:.12s}.subj-card:nth-child(n+5){animation-delay:.16s}
+.subj-card:active{transform:scale(.97)}
+.subj-card::after{content:"";position:absolute;inset-inline-end:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:var(--c);opacity:.1}
+.subj-card strong{font-size:.98rem;line-height:1.35}.subj-card small{color:var(--muted);font-size:.78rem;margin-top:auto}
+.sc-ab{font-family:"Cinzel",serif;font-weight:700;font-size:.85rem;letter-spacing:.06em;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.subj-card.c0{--c:#A8803A}.subj-card.c1{--c:#2B6CB0}.subj-card.c2{--c:#2F855A}.subj-card.c3{--c:#B7472A}.subj-card.c4{--c:#6B46C1}.subj-card.c5{--c:#2C7A7B}.subj-card.c6{--c:#B7791F}.subj-card.c7{--c:#97266D}
+.kinds{display:grid;gap:12px}
+.kind-card{display:flex;align-items:center;gap:14px;padding:20px 16px;border-radius:20px;background:var(--card);border:1px solid var(--line);text-align:start;color:var(--ink);transition:transform .15s;animation:rise .4s ease both}
+.kind-card.practical{animation-delay:.06s}
+.kind-card:active{transform:scale(.98)}
+.kc-ic{flex:none;width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:1.6rem;background:var(--lectures-soft)}
+.kind-card.practical .kc-ic{background:color-mix(in srgb,#2F855A 14%,transparent)}
+.kc-main{flex:1;display:flex;flex-direction:column;gap:4px}.kc-main strong{font-size:1.2rem}.kc-main small{color:var(--muted);font-size:.82rem}
+.kc-main .bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden}.kc-main .bar i{display:block;height:100%;background:var(--notice,#A8803A);border-radius:6px}
+.kind-card > b{color:var(--notice,#A8803A);font-size:1.2rem}
+.lec{display:flex;align-items:flex-start;gap:12px}
+.lnum{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:1.1rem;background:var(--general-soft);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.lec.done .lnum{background:color-mix(in srgb,var(--notice,#A8803A) 18%,transparent);color:var(--notice,#A8803A)}
+.lec .lec-main{flex:1;min-width:0}
