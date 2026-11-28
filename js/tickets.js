@@ -29,7 +29,7 @@ async function load() {
     $$("[data-t]", el).forEach((c) => (c.onclick = () => openTicket(list.find((t) => t.id === c.dataset.t))));
   } catch (e) { console.error(e); el.innerHTML = `<p class="muted small pad">تعذر تحميل الطلبات</p>`; }
 }
-export function openNew() {
+export function openNew(pre = {}) {
   const b = openSheet(`<form id="tf" class="form"><h2>طلب جديد</h2>
     <div class="field"><span>النوع</span><div class="chips">${Object.entries(TICKET_TYPES).map(([k, t], i) => `<button type="button" class="chip ${i === 0 ? "on" : ""}" data-k="${k}">${t}</button>`).join("")}</div></div>
     <label class="field"><span>الموضوع</span><input name="subject" required maxlength="120" placeholder="مثلاً: اعتراض على درجة Microbiology العملي"></label>
@@ -40,6 +40,8 @@ export function openNew() {
     <button class="btn primary block" type="submit">إرسال</button></form>`);
   const f = $("#tf", b);
   $$("[data-k]", f).forEach((x) => (x.onclick = () => { $$("[data-k]", f).forEach((y) => y.classList.toggle("on", y === x)); f.type.value = x.dataset.k; }));
+  if (pre.type) { const k = $(`[data-k="${pre.type}"]`, f); if (k) k.click(); }
+  if (pre.subject) f.subject.value = pre.subject;
   f.onsubmit = async (e) => {
     e.preventDefault();
     const subject = f.subject.value.trim(), body = f.body.value.trim();
