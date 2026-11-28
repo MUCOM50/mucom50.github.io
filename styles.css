@@ -399,3 +399,34 @@ details.more .field{margin-top:12px}
 .check-row input{width:20px;height:20px;margin-top:3px;accent-color:var(--accent);flex:none}
 .stage-seg{margin-bottom:6px}
 .btn-google+.btn-google{margin-top:8px}
+
+/* ===== هوية الدفعة: كريمي + ذهبي (مأخوذة من الشعار) ===== */
+:root{
+  --ink:#1A1510; --ink-2:#3D352C; --muted:#857A6C; --line:#E6DFD2; --paper:#F6F2EA; --card:#FFFDF9;
+  --accent:#94650F; --accent-ink:#FFFFFF; --accent-soft:#F2E7D0; --gold:#B27B1F;
+  --general-soft:#EFE9DE; --shadow:0 1px 2px rgba(60,40,10,.05),0 8px 28px rgba(60,40,10,.07);
+  --display:"Cinzel","Times New Roman",serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ink:#F1EBE0; --ink-2:#CFC6B8; --muted:#9A8F80; --line:#2E2820; --paper:#14110D; --card:#1D1915;
+  --accent:#D8A54A; --accent-ink:#14110D; --accent-soft:#3A2C12; --gold:#D8A54A; --general-soft:#26211A;
+}}
+.mini-mark{background:none;width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none}
+.mini-mark img,.logo-img{width:100%;height:100%;object-fit:contain;display:block}
+.top-brand strong,.l-top .top-brand strong{font-family:var(--display);letter-spacing:.04em}
+.boot-logo{width:112px;height:112px;animation:pulse 1.6s ease-in-out infinite}
+.l-hero{align-items:flex-start}
+.hero-logo{width:clamp(112px,32vw,150px);height:auto;aspect-ratio:1;margin-bottom:10px;filter:drop-shadow(0 10px 24px rgba(120,80,10,.18))}
+.l-hero h1{font-family:var(--display);font-weight:700;letter-spacing:.03em;color:var(--ink)}
+.l-hero .eyebrow{color:var(--gold);font-weight:600}
+.l-notice{background:var(--gold);color:#fff}
+.btn.primary,.fab,.chip.on,.cat.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.code{background:var(--accent-soft);color:var(--accent)}
+.dot,.bar i,.switch input:checked+i{background:var(--gold)}
+.l-sec h2,.sec-head h2{position:relative;padding-inline-start:14px}
+.l-sec h2::before,.sec-head h2::before{content:"";position:absolute;inset-inline-start:0;top:.35em;width:4px;height:.9em;border-radius:2px;background:var(--gold)}
+.page-head .eyebrow{color:var(--gold)}
+.wsteps li.done i{border-color:var(--gold);background:var(--gold)}
+.wsteps li.done::before{background:var(--gold)}
+@media (prefers-color-scheme:dark){.hero-logo{filter:drop-shadow(0 10px 30px rgba(216,165,74,.15))}}
+.l-hero .btn-google{width:100%;max-width:420px}
