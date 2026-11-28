@@ -483,7 +483,7 @@ async function secSettings() {
       if (tgc && !/^(@\w{4,}|-?\d{5,})$/.test(tgc)) return toast("معرّف القناة لازم يبدأ بـ @", "err");
       await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc }, true);
       const aik = f.aik.value.trim();
-      if (aik && !/^[\w-]{30,60}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
+      if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
       await S.api.set("config/ai", { key: aik, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked }, true);
       (await import("./ai.js")).resetAI();
       S.pub.requireApproval = f.req.checked; audit("settings", "", `approval=${f.req.checked}`); toast("تم الحفظ");
@@ -492,10 +492,11 @@ async function secSettings() {
   $("#tai").onclick = async () => {
     const key = f.aik.value.trim(), model = f.aim.value.trim() || "gemini-flash-latest";
     if (!key) return toast("الصق المفتاح أول", "err");
+    const { tryModels } = await import("./ai.js");
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "قل: يشتغل ✓" }] }] }) });
-      const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || r.status);
-      toast("المفتاح يشتغل ✓ — لا تنسى تضغط حفظ");
+      const used = await tryModels(key, model, [{ role: "user", parts: [{ text: "قل: يشتغل" }] }]);
+      if (used.model !== model) f.aim.value = used.model;
+      toast(`المفتاح يشتغل ✓ (${used.model}) — اضغط حفظ`);
     } catch (e) { toast("ما اشتغل: " + String(e.message).slice(0, 90), "err"); }
   };
   $("#twh").onclick = () => mirrorToTelegram({ title: "تجربة ربط", body: "هذي رسالة تجريبية من منصة MUCOM 50.", category: "general", target: "all", links: [] }, true);
