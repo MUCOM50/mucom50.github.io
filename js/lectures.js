@@ -319,7 +319,7 @@ function drawList(v) {
     <header class="lv-head"><h2><span dir="auto">${esc(subjName(subj))}</span> · ${KINDS[kind]}</h2>${staffBtns()}</header>
     <div id="prog"></div>
     <div class="admin-tools">
-      <div class="search">${icon.search}<input id="lq" type="search" placeholder="ابحث بالعنوان أو الرقم أو المحاضِر" value="${esc(q)}"></div>
+      <div class="search">${icon.search}<input id="lq" type="search" placeholder="ابحث بالقسم أو العنوان أو الرقم (مثل: WBC 2)" value="${esc(q)}"></div>
       <label class="switch"><input type="checkbox" id="todo" ${todo ? "checked" : ""}><i></i><span>بس اللي ما خلصتها</span></label>
     </div>
     <div id="llist"></div></section>`;
@@ -335,7 +335,12 @@ function draw() {
   const pr = $("#prog"); if (pr) pr.innerHTML = n ? `<div class="prog"><strong>تقدّمك</strong><span>خلصت ${d} من ${n}</span><div class="bar"><i style="width:${pct}%"></i></div></div>` : "";
   let list = all;
   if (todo) list = list.filter((l) => !done.has(l.id));
-  if (q) list = list.filter((l) => `${l.title} ${l.lecturer || ""} ${l.number || ""}`.toLowerCase().includes(q.toLowerCase()));
+  // البحث يشمل اسم القسم، وكل كلمة لوحدها (wbc disorder ← WBC Disorders)
+  if (q) {
+    const nz = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const ws = nz(q).split(" ").filter(Boolean);
+    list = list.filter((l) => { const hay = nz(`${l.section || ""} ${l.title} ${l.lecturer || ""} lec ${l.number || ""}`); return ws.every((w) => hay.includes(w)); });
+  }
   if (!list.length) { el.innerHTML = `<div class="empty"><p>${n ? "ماكو نتائج" : `ماكو محاضرات ${KINDS[kind]} بهالمادة بعد`}</p></div>`; return; }
   // الأقسام (Cell Injury، Inflammation…): ترتيبها حسب أول محاضرة انضافت بيها
   const ord = (l) => l.order ?? l.createdAt ?? 0;
