@@ -706,3 +706,19 @@ html, body{overflow-x:hidden;max-width:100%}
 .ai-f{display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--line)}
 .ai-f textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;background:var(--paper);color:var(--ink);max-height:140px}
 #polish{margin-top:-4px;align-self:flex-start}
+
+/* ===================== الشريط العلوي الجديد: الشعار بالنص + أزرار واضحة ===================== */
+.top.top2{display:grid;grid-template-columns:1fr;justify-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 14px 10px;position:sticky}
+.top-center{display:flex;align-items:center;gap:10px;text-align:center}
+.top-center .logo-img{width:44px;height:44px;border-radius:50%}
+.top-center div{display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.top-center strong{font-family:"Cinzel",serif;font-size:1.15rem;letter-spacing:.04em;direction:ltr}
+.top-center small{color:var(--muted);font-size:.74rem}
+.top-code{position:absolute;top:calc(14px + var(--safe-t));inset-inline-end:14px}
+.top-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:520px}
+.tool{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border-radius:14px;font-weight:700;font-size:.9rem;background:var(--card);border:1px solid var(--line);color:var(--ink);transition:transform .15s}
+.tool:active{transform:scale(.96)}
+.tool svg{flex:none}
+.tool.ai-tool{background:linear-gradient(135deg,#3A3129,#2B241E);color:#F6F0E4;border:0}
+.tool.ai-tool svg{color:#E2C27E}
+.ai-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#3A3129,#2B241E);color:#E2C27E}

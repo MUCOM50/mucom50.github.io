@@ -209,10 +209,13 @@ const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "ا�
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
-    <header class="top">
-      <div class="top-brand"><span class="mini-mark"><img class="logo-img" src="icons/logo-160.webp" alt="" width="160" height="160"></span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
-      <div class="top-act"><button class="ic-btn" id="t-search" aria-label="بحث">${icon.search}</button><button class="ic-btn ai-btn" id="t-ai" aria-label="اسأل المنصة">🤖</button>
-      <span class="code ${p.code ? "" : "none"}">${esc(p.code || p.subgroup)}</span></div>
+    <header class="top top2">
+      <span class="code ${p.code ? "" : "none"} top-code">${esc(p.code || p.subgroup)}</span>
+      <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="44" height="44"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
+      <div class="top-tools">
+        <button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
+        <button class="tool ai-tool" id="t-ai">${icon.spark}<span>المساعد الذكي</span></button>
+      </div>
     </header>
     ${DEMO ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
     ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}

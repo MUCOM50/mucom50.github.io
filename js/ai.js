@@ -1,7 +1,7 @@
 // البحث الذكي + مساعد «اسأل المنصة» (Gemini) + مساعد صياغة التبليغات للكادر
 import { EVENT_TYPES, CATEGORIES } from "./data.js";
 import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, currentStage } from "./state.js";
-import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName } from "./ui.js";
+import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
@@ -35,7 +35,7 @@ export async function openSearch(openAnn) {
   const b = openSheet(`<div class="srch">
     <div class="search big">🔎<input id="sq" type="search" placeholder="ابحث: محاضرة، قسم، امتحان، تبليغ…" autocomplete="off"></div>
     <div id="sres"><p class="muted small pad">اكتب كلمة، مثل <b>hemolytic</b> أو <b>امتحان</b> أو <b>Inflammation 3</b>.</p></div>
-    <button class="btn primary-soft block" id="toai">🤖 ما لگيت اللي تريده؟ اسأل المساعد</button></div>`);
+    <button class="btn primary-soft block" id="toai">✨ ما لگيت اللي تريده؟ اسأل المساعد الذكي</button></div>`);
   const inp = $("#sq", b); inp.focus();
   $("#toai", b).onclick = () => openAssistant(inp.value.trim());
   let t;
@@ -144,7 +144,7 @@ const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة ا
 let chat = [];
 export async function openAssistant(prefill = "") {
   const b = openSheet(`<div class="ai-chat">
-    <header class="ai-h"><span class="ai-ic">🤖</span><div><strong>اسأل المنصة</strong><small id="aiq"></small></div></header>
+    <header class="ai-h"><span class="ai-ic">${icon.spark}</span><div><strong>المساعد الذكي</strong><small id="aiq"></small></div></header>
     <div id="ai-log" class="ai-log"></div>
     <div class="ai-sug" id="ai-sug">${["شنو عدنا امتحانات الشهر هذا؟", "وين محاضرات Hematology؟", "اشرحلي mechanism of inflammation ببساطة", "سويلي 5 أسئلة MCQ عن hemolytic anemia"].map((x) => `<button class="chip">${esc(x)}</button>`).join("")}</div>
     <form id="ai-f" class="ai-f"><textarea name="q" rows="1" maxlength="1500" placeholder="اكتب سؤالك…" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form>
@@ -157,7 +157,7 @@ export async function openAssistant(prefill = "") {
     log.scrollTop = log.scrollHeight; qq.textContent = `باقيلك اليوم ${Math.max(0, quota().left)} سؤال`;
   };
   if (!(await aiReady())) {
-    log.innerHTML = `<div class="msg model">المساعد بعده ما مفعّل. ${isStaff() ? "فعّله من الإدارة ← الإعدادات ← الذكاء الاصطناعي." : "الكادر راح يفعّله قريباً 🤍"}</div>`;
+    log.innerHTML = `<div class="msg model">المساعد بعده ما مفعّل. ${isStaff() ? "فعّله من الإدارة ← الإعدادات ← المساعد الذكي." : "الكادر راح يفعّله قريباً 🤍"}</div>`;
     f.querySelector("button").disabled = true; return;
   }
   draw();
