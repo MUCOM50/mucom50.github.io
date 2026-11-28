@@ -453,3 +453,63 @@ body{line-height:1.75}
 @media (prefers-color-scheme:dark){.btn.primary,.fab,.chip.on,.cat.on{background:#CFA35A;border-color:#CFA35A;color:#1E1B17}}
 .l-notice{background:#A8803A}
 .tabs{background:color-mix(in srgb,var(--card) 94%,transparent)}
+
+/* ===================== حيوية: حركات خفيفة ومريحة ===================== */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes shine{0%{transform:translateX(-120%) skewX(-18deg)}60%,100%{transform:translateX(220%) skewX(-18deg)}}
+@keyframes wave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(14deg)}20%{transform:rotate(-8deg)}40%{transform:rotate(-4deg)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--notice,#A8803A) 40%,transparent)}50%{box-shadow:0 0 0 6px transparent}}
+
+/* دخول المحتوى بالتتابع */
+.enter > *, .enter .card, .enter .urow, .enter .mrow, .enter .crow, .enter .pcard, .enter .poll, .enter .lec, .enter .tk, .enter .kpi, .enter .events > li, .enter .cat{animation:rise .42s cubic-bezier(.2,.8,.2,1) both}
+.enter .card:nth-child(2), .enter .urow:nth-child(2), .enter .mrow:nth-child(2), .enter .kpi:nth-child(2), .enter .lec:nth-child(2), .enter .events > li:nth-child(2){animation-delay:.04s}
+.enter .card:nth-child(3), .enter .urow:nth-child(3), .enter .mrow:nth-child(3), .enter .kpi:nth-child(3), .enter .lec:nth-child(3), .enter .events > li:nth-child(3){animation-delay:.08s}
+.enter .card:nth-child(4), .enter .urow:nth-child(4), .enter .mrow:nth-child(4), .enter .kpi:nth-child(4), .enter .lec:nth-child(4), .enter .events > li:nth-child(4){animation-delay:.12s}
+.enter .card:nth-child(5), .enter .urow:nth-child(5), .enter .mrow:nth-child(5), .enter .lec:nth-child(5){animation-delay:.16s}
+.enter .card:nth-child(n+6), .enter .urow:nth-child(n+6), .enter .mrow:nth-child(n+6), .enter .lec:nth-child(n+6){animation-delay:.2s}
+
+/* لمسة الضغط */
+.btn, .cat, .chip, .seg-b, .tabs button, .card, .urow, .mrow, .crow, .lec, .tk, .pick-row, .opt, .btn-google{transition:transform .15s ease, background-color .2s, box-shadow .2s, color .2s, border-color .2s}
+.btn:active, .cat:active, .chip:active, .seg-b:active, .btn-google:active, .pick-row:active, .opt:active{transform:scale(.96)}
+.card:active, .urow:active, .mrow:active, .lec:active, .tk:active{transform:scale(.985)}
+@media (hover:hover){.card:hover, .lec:hover, .tk:hover, .pcard:hover{transform:translateY(-2px);box-shadow:0 10px 28px -12px rgba(46,40,34,.25)}}
+
+/* شريط التبويبات: مؤشر ذهبي يتحرك */
+.tabs button::before{content:"";position:absolute;top:2px;left:50%;width:22px;height:3px;margin-left:-11px;border-radius:3px;background:var(--notice,#A8803A);transform:scaleX(0);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.tabs button.on::before{transform:scaleX(1)}
+.tabs button.on svg{animation:pop .35s ease both}
+.badge:not(:empty){animation:pop .4s ease both, glow 2.4s 1s ease-in-out infinite}
+
+/* الترحيب */
+.hello{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 2px 14px;animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.hello h2{font-size:1.25rem;margin:0}
+.hello-day{margin:0 0 2px;font-size:.8rem;color:var(--muted)}
+.wave{display:inline-block;transform-origin:70% 70%;animation:wave 2.2s .4s ease-in-out 1}
+.hello-badge{flex:none;font-size:.78rem;font-weight:700;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--notice,#A8803A) 16%,transparent);color:var(--notice,#A8803A);animation:pop .4s .2s ease both}
+.hello-badge.ok{background:color-mix(in srgb,var(--muted) 12%,transparent);color:var(--muted)}
+
+/* شرح الأقسام */
+.sec-hint{margin:6px 2px 12px;font-size:.82rem;color:var(--muted);line-height:1.6}
+
+/* الصفحة الرئيسية */
+.hero-logo{animation:floaty 5s ease-in-out infinite}
+.l-hero{position:relative;overflow:hidden}
+.l-hero > *{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.l-hero > *:nth-child(2){animation-delay:.08s}.l-hero > *:nth-child(3){animation-delay:.16s}.l-hero > *:nth-child(4){animation-delay:.24s}.l-hero > *:nth-child(5){animation-delay:.32s}
+.btn-google{position:relative;overflow:hidden}
+.btn-google::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-120%) skewX(-18deg);animation:shine 4.5s 1.2s ease-in-out infinite;pointer-events:none}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* بوابة الانتظار */
+.gate-mark.pending{animation:floaty 3s ease-in-out infinite}
+.center-msg > *{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.center-msg > *:nth-child(2){animation-delay:.06s}.center-msg > *:nth-child(3){animation-delay:.12s}.center-msg > *:nth-child(4){animation-delay:.18s}
+
+/* خطوات التسجيل */
+.wsteps li.on i{animation:pop .4s ease both}
+#wz{animation:rise .35s ease both}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}

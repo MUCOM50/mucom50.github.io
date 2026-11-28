@@ -1,7 +1,7 @@
 import { createApi, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
 import { APP, vapidKey, STAGES } from "./config.js";
-import { S, isStaff, isAdmin, canPost, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
-import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName } from "./ui.js";
+import { S, isStaff, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
+import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey } from "./ui.js";
 import { openCompose, mirrorToTelegram } from "./compose.js";
 import { renderInfo } from "./info.js";
 import { renderTickets, openNew as openTicketForm } from "./tickets.js";
@@ -114,15 +114,13 @@ function renderWizard(root, inSheet = false) {
     <form id="wz" class="form" novalidate>
       ${key === "name" ? `
         <label class="field"><span>الاسم الرباعي</span><input name="name" required minlength="6" maxlength="80" autocomplete="name" value="${esc(st.name)}" placeholder="مثل ما مكتوب بالقوائم الرسمية"></label>
-        <label class="field"><span>الرقم الجامعي <em>(اختياري)</em></span><input name="uniId" maxlength="20" inputmode="numeric" dir="ltr" value="${esc(st.uniId)}"></label>
-        <p class="muted small">المطابقة ويا القائمة الرسمية تصير على الاسم والمجموعة الفرعية، فاكتب اسمك كامل وبدون اختصار.</p>` : ""}
+        <p class="muted small">نقارن اسمك ويا قائمة الدفعة الرسمية حتى ينضافلك كودك تلقائياً، فاكتب اسمك كامل وبدون اختصار.</p>` : ""}
       ${key === "group" ? `<div class="seg big">${MAIN_GROUPS.map((g) => `<button type="button" class="seg-b ${g === st.main ? "on" : ""}" data-v="${g}">${g}</button>`).join("")}</div>` : ""}
       ${key === "sub" ? `<div class="chips big">${GROUPS.filter((g) => g[0] === st.main).map((g) => `<button type="button" class="chip ${g === st.sub ? "on" : ""}" data-v="${g}">${g}</button>`).join("")}</div>` : ""}
       ${key === "review" ? `<dl class="facts">
           <div class="wide"><dt>الاسم</dt><dd>${esc(st.name)}</dd></div>
           <div><dt>المجموعة</dt><dd dir="ltr">${esc(st.main)}</dd></div>
           <div><dt>المجموعة الفرعية</dt><dd dir="ltr">${esc(st.sub)}</dd></div>
-          ${st.uniId ? `<div class="wide"><dt>الرقم الجامعي</dt><dd dir="ltr">${esc(st.uniId)}</dd></div>` : ""}
         </dl>
         <label class="check-row"><input type="checkbox" name="agree" ${inSheet ? "checked" : ""}><span>أتعهد إن المعلومات صحيحة، وقرأت <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>` : ""}
       <div class="wnav">
@@ -142,25 +140,24 @@ function renderWizard(root, inSheet = false) {
     f.onsubmit = async (e) => {
       e.preventDefault();
       if (key === "name") {
-        const name = cleanName(f.name.value), uniId = f.uniId.value.trim().replace(/[^\w-]/g, "");
+        const name = cleanName(f.name.value);
         if (name.split(" ").length < 3) return toast("اكتب الاسم الثلاثي على الأقل", "err");
         if (/[0-9a-z<>{}]/i.test(name)) return toast("الاسم بالحروف العربية فقط", "err");
-        if (uniId && uniId.length < 4) return toast("الرقم الجامعي قصير", "err");
-        Object.assign(st, { name, uniId }); st.step++; return draw();
+        Object.assign(st, { name }); st.step++; return draw();
       }
       if (key === "group" && !st.main) return toast("اختر المجموعة", "err");
       if (key === "sub" && !st.sub) return toast("اختر المجموعة الفرعية", "err");
       if (key !== "review") { st.step++; return draw(); }
       if (!f.agree.checked) return toast("أكّد صحة المعلومات أولاً", "err");
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
-      const data = { name: st.name, stage: st.stage, mainGroup: st.sub[0], subgroup: st.sub, uniId: st.uniId };
+      const data = { name: st.name, stage: st.stage, mainGroup: st.sub[0], subgroup: st.sub, uniId: st.uniId, k3: nameKey(st.name) };
       try {
-        if (inSheet) { await S.api.update(`users/${S.user.uid}`, { ...data, updatedAt: NOW }); closeSheet(); toast("تم الحفظ"); }
+        if (inSheet) { await S.api.update(`users/${S.user.uid}`, { ...data, code: "", officialName: "", match: "", updatedAt: NOW }); closeSheet(); toast("تم الحفظ"); autoCode(); }
         else {
           const base = { ...data, email: S.user.email || "", leaderOf: "", officialName: "", match: "", createdAt: NOW };
           // بريد الممثل (المكتوب بقواعد الأمان) ينشئ حساب ممثل مباشرة؛ غيره يرفضه السيرفر فيصير طالب
           try { await S.api.set(`users/${S.user.uid}`, { ...base, role: "admin", status: "approved", code: "V1", officialName: data.name }, false, true); }
-          catch { await S.api.set(`users/${S.user.uid}`, { ...base, role: "student", status: "pending", code: "" }); }
+          catch { await S.api.set(`users/${S.user.uid}`, { ...base, role: "student", status: "pending", code: "" }); autoCode(); }
         }
       } catch (err) { console.error(err); toast("تعذر الحفظ — تأكد من الاتصال", "err"); btn.disabled = false; }
     };
@@ -171,12 +168,30 @@ function viewGate(title, msg, pending) {
   return `<main class="center-msg">
     <div class="gate-mark ${pending ? "pending" : "rej"}">${pending ? "…" : "!"}</div>
     <h2>${esc(title)}</h2><p>${esc(msg)}</p>
-    <div class="who"><strong>${esc(S.profile.name)}</strong><span>${esc(S.profile.subgroup)}</span></div>
-    ${pending ? `<button class="btn" id="edit">تعديل بياناتي</button><button class="btn ghost" id="ask">مشكلة بالمطابقة؟ راسل الممثلية</button>` : ""}
+    <div class="who"><strong>${esc(S.profile.name)}</strong><span>${esc(S.profile.subgroup)}</span>${S.profile.code ? `<span dir="ltr">${esc(S.profile.code)}</span>` : ""}</div>
+    ${pending ? (S.profile.code ? `<p class="muted small">انطابق اسمك ويا القائمة الرسمية وانضافلك كودك تلقائياً ✓ باقي بس موافقة الكادر.</p>` : `<p class="muted small">ما لگينا اسمك بالضبط بالقائمة الرسمية، فالكادر راح يطابقه يدوياً ويعطيك كودك.</p>`) : ""}
+    ${pending ? `<button class="btn" id="edit">تعديل بياناتي</button><button class="btn ghost" id="ask">عندك مشكلة؟ راسل الممثلية</button>` : ""}
     ${pending && DEMO ? `<button class="btn primary" id="demo-approve">(تجريبي) محاكاة قبول الممثل</button>` : ""}
     <button class="btn ghost" id="out">تسجيل الخروج</button></main>`;
 }
+// الكود التلقائي: يدوّر على اسم الطالب (أول ثلاث كلمات) بنفس كروبه بالقائمة الرسمية
+let autoTried = "";
+async function autoCode() {
+  try {
+    const p = await S.api.get(`users/${S.user.uid}`);
+    if (!p || p.status !== "pending") return;
+    const k3 = nameKey(p.name);
+    if (autoTried === k3 + p.subgroup + (p.code || "")) return;
+    autoTried = k3 + p.subgroup + (p.code || "");
+    if (p.k3 !== k3) { await S.api.update(`users/${S.user.uid}`, { k3, code: "", officialName: "", match: "", updatedAt: NOW }); p.code = ""; }
+    const hits = await S.api.query("roster", { where: [["k3", "==", k3], ["subgroup", "==", p.subgroup]], limit: 2 });
+    const r = hits.length === 1 && hits[0].code && hits[0].role !== "admin" ? hits[0] : null;
+    const code = r ? r.code : "";
+    if (code !== (p.code || "")) await S.api.update(`users/${S.user.uid}`, { k3, code, officialName: r ? r.name : "", match: r ? "auto" : "", updatedAt: NOW });
+  } catch (e) { console.warn("autoCode", e); }
+}
 function bindGate() {
+  if (S.profile && S.profile.status === "pending" && !S.profile.code) autoCode();
   $("#out").onclick = () => S.api.signOut();
   const ed = $("#edit"); if (ed) ed.onclick = openEditProfile;
   const ask = $("#ask"); if (ask) ask.onclick = openTicketForm;
@@ -185,7 +200,7 @@ function bindGate() {
 function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); renderWizard($("#wzroot", b), true); }
 
 /* ---------- الهيكل ---------- */
-const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "مساحتي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(isStaff() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
+const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "مساحتي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
@@ -194,7 +209,7 @@ function viewShell() {
       <span class="code ${p.code ? "" : "none"}">${esc(p.code || p.subgroup)}</span>
     </header>
     ${DEMO ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
-    ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك قيد المطابقة ويا القائمة الرسمية — بعدها ياخذ كودك وتطلع معلوماتك الشخصية.</div>` : ""}
+    ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}
     <main id="view"></main>
     ${canPost() ? `<button class="fab" id="fab" aria-label="تبليغ جديد">${icon.plus}</button>` : ""}
     <nav class="tabs">${TABS().map(([k, t, ic]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${ic}<span>${t}</span>${k === "feed" ? `<i class="badge" id="badge"></i>` : ""}</button>`).join("")}</nav>
@@ -206,6 +221,16 @@ function bindShell() {
     renderTab(); scrollTo(0, 0);
   }));
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
+  // الأرقام بالإحصائيات تعدّ لفوق من تطلع
+  const view = $("#view");
+  if (view && "MutationObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    new MutationObserver(() => view.querySelectorAll(".kpi strong:not([data-c])").forEach((el) => {
+      el.dataset.c = 1; const to = +el.textContent; if (!Number.isFinite(to) || to < 2) return;
+      const t0 = performance.now(), d = Math.min(900, 300 + to * 3);
+      const step = (t) => { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    })).observe(view, { childList: true, subtree: true });
+  }
   const dr = $("#demo-role");
   if (dr) dr.onclick = () => {
     const order = ["admin", "assistant", "leader", "student"];
@@ -215,6 +240,7 @@ function bindShell() {
 function renderTab() {
   if (!TABS().some((t) => t[0] === S.tab)) S.tab = "feed";
   const v = $("#view");
+  enter(v);
   if (S.tab === "feed") renderFeed();
   else if (S.tab === "lectures") renderLectures(v);
   else if (S.tab === "info") renderInfo(v);
@@ -223,15 +249,24 @@ function renderTab() {
   else renderMe();
   updateBadge();
 }
+// حركة دخول للمحتوى الجديد (تنطفي بعد شوية حتى التحديثات الحية ما ترمش)
+export function enter(el) {
+  if (!el) return;
+  el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter");
+  clearTimeout(el._enterT); el._enterT = setTimeout(() => el.classList.remove("enter"), 1600);
+}
 function updateBadge() {
   const b = $("#badge"); if (!b) return;
   const n = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length;
   b.textContent = n > 99 ? "99+" : n || "";
+  const hb = $("#hb");
+  if (hb && S.annsLoaded) { hb.hidden = false; hb.className = "hello-badge" + (n ? "" : " ok"); hb.textContent = n ? `${n > 99 ? "99+" : n} جديد` : "كلشي مقروء ✓"; }
 }
 
 /* ---------- التبليغات ---------- */
 function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
+    ${greeting()}
     <div class="search">${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
     <div class="cats" role="tablist">
       ${[["all", "الكل"], ["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"], ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
@@ -240,6 +275,15 @@ function renderFeed() {
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
+}
+// ترحيب حسب الوقت — يخلي الصفحة حيّة
+function greeting() {
+  const h = new Date().getHours();
+  const g = h < 5 ? "تصبح على خير" : h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
+  const first = esc(String((S.profile && (S.profile.officialName || S.profile.name)) || "").trim().split(/\s+/)[0] || "");
+  const day = new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long" });
+  return `<div class="hello"><div><p class="hello-day">${esc(day)}</p><h2>${g}${first ? "، " + first : ""} <span class="wave">👋</span></h2></div>
+    <span class="hello-badge" id="hb" hidden></span></div>`;
 }
 const needsAck = (a) => a.requireAck && !(S.reads.get(a.id) || {}).ack;
 function renderFeedList() {
@@ -348,12 +392,11 @@ function renderMe() {
     <dl class="facts">
       <div><dt>الكود</dt><dd dir="ltr">${esc(p.code || "لم يُحدد بعد")}</dd></div>
       <div><dt>المجموعة الفرعية</dt><dd dir="ltr">${esc(p.subgroup)}</dd></div>
-      <div><dt>الرقم الجامعي</dt><dd dir="ltr">${esc(p.uniId || "—")}</dd></div>
       <div><dt>الصفة</dt><dd>${ROLES[p.role]}${p.role === "leader" && p.leaderOf ? " — " + esc(p.leaderOf) : ""}</dd></div>
-      <div class="wide"><dt>الحالة</dt><dd>${p.status === "approved" ? "مطابق ويا القائمة الرسمية" : "قيد المطابقة"}</dd></div>
+      <div class="wide"><dt>الحالة</dt><dd>${p.status === "approved" ? "مقبول ✓" : "بانتظار موافقة الكادر"}</dd></div>
     </dl>
     <div class="list-actions">
-      ${p.status === "pending" ? `<button class="btn block" id="edit">تعديل بياناتي</button>` : `<p class="muted small">لتعديل الاسم أو الكروب بعد المطابقة، قدّم طلب من تبويب «الطلبات».</p>`}
+      ${p.status === "pending" ? `<button class="btn block" id="edit">تعديل بياناتي</button>` : `<p class="muted small">لتعديل الاسم أو الكروب بعد القبول، قدّم طلب من تبويب «الطلبات».</p>`}
       ${notif === "unsupported" ? "" : notif === "granted" ? `<p class="muted small">${icon.check} الإشعارات مفعّلة.</p>` : notif === "denied" ? `<p class="muted small">الإشعارات مرفوضة من إعدادات المتصفح.</p>` : `<button class="btn block" id="notif">تفعيل الإشعارات</button>`}
       ${!standalone ? `<button class="btn block" id="install">إضافة التطبيق للشاشة الرئيسية</button>` : ""}
       <button class="btn ghost block" id="out">تسجيل الخروج</button>
