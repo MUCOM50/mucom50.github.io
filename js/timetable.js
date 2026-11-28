@@ -74,7 +74,7 @@ export async function renderToday(el) {
     return item(x, st);
   }).join("");
   el.innerHTML = `<div class="tt-card">
-    <header><div><strong>جدولك ${label}</strong><small>${DAYS[day]} ${fmt(d)} · الأسبوع ${w.n} (${w.type === "odd" ? "فردي" : "زوجي"})</small></div>
+    <header><div><strong>جدولك ${label}</strong><small>${DAYS[day]} ${fmt(d)} · الأسبوع ${semWeek(w)} (${w.type === "odd" ? "فردي" : "زوجي"})</small></div>
       <span class="tt-me">نظري ${esc(theoryOf(sub))} · كروب ${esc(sub)}</span></header>
     ${list.length ? `<ol class="tt-list">${items}</ol>` : `<p class="muted small pad">ماكو دوام إلك ${label} 🎉</p>`}
     <button class="btn block" id="tt-open">📅 الجدول الأسبوعي الكامل</button></div>`;
@@ -94,7 +94,7 @@ export async function openWeek(start = null) {
     const list = slotsFor(sub, w.type, day, other);
     $("#ttw", b).innerHTML = `
       <div class="tt-nav"><button class="btn sm" id="wp" ${wi ? "" : "disabled"}>→ السابق</button>
-        <div><strong>الأسبوع ${w.n} · ${w.type === "odd" ? "فردي" : "زوجي"}</strong><small>${fmt(st)} – ${fmt(en)}${w.n === cur.n ? " · هذا الأسبوع" : ""}</small></div>
+        <div><strong>الأسبوع ${semWeek(w)} · ${w.type === "odd" ? "فردي" : "زوجي"}</strong><small>${fmt(st)} – ${fmt(en)}${w.n === cur.n ? " · هذا الأسبوع" : ""}</small></div>
         <button class="btn sm" id="wn" ${wi < T.weeks.length - 1 ? "" : "disabled"}>اللاحق ←</button></div>
       <div class="two"><label class="field"><span>الكروب العملي</span><select id="tsub">${GROUPS.map((g) => `<option ${g === sub ? "selected" : ""}>${g}</option>`).join("")}</select></label>
         <div class="tt-gr"><small>مجموعتك النظرية</small><b>${esc(theoryOf(sub))}</b><small>(${esc(theoryMembers(theoryOf(sub)))} عملي)</small></div></div>
@@ -117,5 +117,37 @@ export async function ttContext() {
   const w = weekOf(new Date()); if (!w) return "";
   const idx = T.weeks.findIndex((x) => x.n === w.n), nxt = T.weeks[idx + 1];
   const wk = (ww) => DAYS.map((n, i) => `${n}: ${slotsFor(sub, ww.type, i).map((x) => `${hh(x.s)}-${hh(x.e)} ${nameOf(x)}`).join("، ") || "ماكو"}`).join("\n");
-  return `[جدول الطالب — نظري ${theoryOf(sub)}، كروب ${sub}]\nالأسبوع ${w.n} (${w.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${w.start}:\n${wk(w)}${nxt ? `\nالأسبوع ${nxt.n} (${nxt.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${nxt.start}:\n${wk(nxt)}` : ""}`;
+  return `[جدول الطالب — نظري ${theoryOf(sub)}، كروب ${sub}]\nالأسبوع ${semWeek(w)} (${w.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${w.start}:\n${wk(w)}${nxt ? `\nالأسبوع ${semWeek(nxt)} (${nxt.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${nxt.start}:\n${wk(nxt)}` : ""}`;
+}
+
+/* ---------- الامتحانات الفصلية ---------- */
+// امتحانات الأسبوع الكامل تصير بوقت مختبر الطالب: نحسب يومه وساعته من الجدول
+let X = null;
+export async function loadExams() {
+  if (X) return X;
+  try { X = await (await fetch("data/exams.json", { cache: "no-cache" })).json(); } catch { X = null; }
+  return X;
+}
+export const semWeek = (w) => (w ? w.n + ((T && T.semWeekOffset) || 0) : 0);
+export async function examsFor(sub = S.profile && S.profile.subgroup) {
+  await Promise.all([loadTT(), loadExams()]);
+  if (!X) return [];
+  return X.exams.map((e) => {
+    const st = parse(e.start), en = parse(e.end), x = { ...e, st, en, multi: e.start !== e.end };
+    if (e.lab && T && sub) {
+      const sl = T.slots.find((s) => s.k !== "lec" && s.subj === e.lab && s.tgt === sub && s.g === sub[0]);
+      if (sl) { const sun = new Date(st.getTime() - st.getDay() * DAY); x.my = { date: new Date(sun.getTime() + sl.day * DAY), s: sl.s, e: sl.e, lab: LAB_NAME[sl.subj] }; }
+    }
+    // وقت العد التنازلي: موعد الطالب بالمختبر إذا معروف، وإلا بداية يوم الامتحان
+    x.at = x.my ? new Date(x.my.date).setHours(x.my.s, 0, 0, 0) : st.getTime();
+    x.endAt = (x.my ? new Date(x.my.date).setHours(x.my.e, 0, 0, 0) : new Date(en).setHours(23, 59, 59, 999));
+    return x;
+  }).sort((a, b) => a.at - b.at);
+}
+export const fmtExamWhen = (x) => x.my
+  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} بوقت ${x.my.lab} مالتك`
+  : x.multi ? `${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}`;
+export async function examsContext() {
+  const L = await examsFor().catch(() => []);
+  return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحانات الأسبوع الكامل تصير بوقت مختبر الطالب)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : ""}`).join("\n")}` : "";
 }

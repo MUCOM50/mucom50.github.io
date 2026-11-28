@@ -3,7 +3,7 @@ import { EVENT_TYPES, CATEGORIES } from "./data.js";
 import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, currentStage } from "./state.js";
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon } from "./ui.js";
 import { openLectureById } from "./lectures.js";
-import { ttContext } from "./timetable.js";
+import { ttContext, examsContext } from "./timetable.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -147,7 +147,7 @@ export async function openAssistant(prefill = "") {
   const b = openSheet(`<div class="ai-chat">
     <header class="ai-h"><span class="ai-ic">${icon.spark}</span><div><strong>المساعد الذكي</strong><small id="aiq"></small></div></header>
     <div id="ai-log" class="ai-log"></div>
-    <div class="ai-sug" id="ai-sug">${["شنو عندي باجر؟", "وين محاضرات Hematology؟", "اشرحلي mechanism of inflammation ببساطة", "سويلي 5 أسئلة MCQ عن hemolytic anemia"].map((x) => `<button class="chip">${esc(x)}</button>`).join("")}</div>
+    <div class="ai-sug" id="ai-sug">${["شوكت امتحاني الجاي؟", "وين محاضرات Hematology؟", "اشرحلي mechanism of inflammation ببساطة", "سويلي 5 أسئلة MCQ عن hemolytic anemia"].map((x) => `<button class="chip">${esc(x)}</button>`).join("")}</div>
     <form id="ai-f" class="ai-f"><textarea name="q" rows="1" maxlength="1500" placeholder="اكتب سؤالك…" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form>
   </div>`, "full");
   const log = $("#ai-log", b), f = $("#ai-f", b), qq = $("#aiq", b);
@@ -176,7 +176,7 @@ export async function openAssistant(prefill = "") {
     try {
       await buildIndex();
       const hist = chat.slice(-8).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
-      const tt = await ttContext().catch(() => "");
+      const tt = (await ttContext().catch(() => "")) + "\n\n" + (await examsContext().catch(() => ""));
       const ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${contextText()}\n\n${tt}`);
       qt.use(); chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية." });
     } catch (err) {
