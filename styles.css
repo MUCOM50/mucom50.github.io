@@ -686,13 +686,13 @@ html, body{overflow-x:hidden;max-width:100%}
 .top-act{display:flex;align-items:center;gap:6px}
 .ic-btn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--ink-2);transition:transform .15s}
 .ic-btn:active{transform:scale(.92)}
-.ic-btn.ai{font-size:1.05rem;background:linear-gradient(135deg,#3A3129,#2B241E);border:0}
+.ic-btn.ai-btn{font-size:1.05rem;background:linear-gradient(135deg,#3A3129,#2B241E);border:0}
 .search.big input{font-size:1.05rem}
 .srch h4{margin:16px 2px 6px;font-size:.8rem;color:var(--muted)}
 .sr{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:6px;text-align:start;color:var(--ink);animation:rise .25s ease both}
 .sr i{font-style:normal}.sr span{display:flex;flex-direction:column;min-width:0}.sr small{color:var(--muted);font-size:.76rem}
 #toai{margin-top:14px}
-.ai{display:flex;flex-direction:column;height:calc(100dvh - 60px)}
+.ai-chat{display:flex;flex-direction:column;height:calc(100dvh - 60px)}
 .ai-h{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .ai-ic{font-size:1.6rem}.ai-h div{display:flex;flex-direction:column}.ai-h small{color:var(--muted);font-size:.75rem}
 .ai-log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px 0}
