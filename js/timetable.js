@@ -1,0 +1,121 @@
+// جدول الدروس الأسبوعي: المجموعة النظرية (A1/A2/B1/B2) + الكروب العملي (A1–B6) + تناوب الأسابيع الفردية والزوجية
+import { S } from "./state.js";
+import { $, $$, esc, openSheet } from "./ui.js";
+import { GROUPS } from "./data.js";
+
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+const KIND = { lec: "محاضرة نظري", lab: "مختبر", clin: "تدريب سريري" };
+const LAB_NAME = { ادوية: "مختبر الأدوية", امراض: "مختبر الأمراض", جراثيم: "مختبر الجراثيم", طفيليات: "مختبر الطفيليات", مجتمع: "مختبر طب المجتمع", سريري: "تدريب سريري — طب باطني" };
+const LEC_NAME = { ادوية: "أدوية", امراض: "أمراض", طفيليات: "طفيليات", "احياء مجهرية": "أحياء مجهرية", "طب مجتمع": "طب مجتمع", الجراحة: "الجراحة", "الطب الباطني": "الطب الباطني", "اللغة العربية": "اللغة العربية" };
+const DAY = 864e5;
+
+let T = null;
+export async function loadTT() {
+  if (T) return T;
+  try { T = await (await fetch("data/timetable.json", { cache: "no-cache" })).json(); } catch { T = null; }
+  return T;
+}
+// المجموعة النظرية من الكروب العملي: A1–A3 ← A1 نظري، A4–A6 ← A2 نظري (ونفسها لـ B)
+export const theoryOf = (sub) => (sub ? sub[0] + (+sub.slice(1) <= 3 ? "1" : "2") : "");
+const theoryMembers = (th) => { const n = th[1] === "1" ? [1, 2, 3] : [4, 5, 6]; return n.map((x) => th[0] + x).join("+"); };
+const ymd = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmt = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
+const hh = (h) => `${h > 12 ? h - 12 : h}:00`;
+
+// الأسبوع اللي يشمل التاريخ (الأحد–الخميس). الجمعة والسبت يحسبون على الأسبوع الجاي
+export function weekOf(date = new Date()) {
+  if (!T) return null;
+  const d = ymd(date);
+  for (const w of T.weeks) {
+    const st = parse(w.start), en = new Date(st.getTime() + 4 * DAY);
+    // من الجمعة اللي قبله لحد الخميس
+    if (d >= new Date(st.getTime() - 2 * DAY) && d < new Date(st.getTime() + 5 * DAY)) return { ...w, st, en, inWeek: d >= st && d <= en };
+  }
+  return null;
+}
+function slotsFor(sub, wk, day, other = false) {
+  const g = sub[0], th = theoryOf(sub), oth = th[0] + (th[1] === "1" ? "2" : "1");
+  return T.slots.filter((x) => x.g === g && x.day === day && (x.wk === wk || x.wk === "both")
+    && ((x.k === "lec" && (x.tgt === th || (other && x.tgt === oth))) || (x.k !== "lec" && x.tgt === sub)))
+    .map((x) => ({ ...x, optional: x.k === "lec" && x.tgt !== th }))
+    .sort((a, b) => a.s - b.s);
+}
+const nameOf = (x) => (x.k === "lec" ? LEC_NAME[x.subj] || x.subj : LAB_NAME[x.subj] || x.subj);
+const enOf = (x) => (T.names || {})[x.subj] || "";
+
+function item(x, state = "") {
+  return `<li class="tt-it ${x.k} ${x.optional ? "opt" : ""} ${state}">
+    <div class="tt-time"><b>${hh(x.s)}</b><small>${hh(x.e)}</small></div>
+    <div class="tt-body"><strong>${esc(nameOf(x))}</strong><small dir="ltr">${esc(enOf(x))}</small>
+      <span class="tt-tags"><i>${KIND[x.k]}</i><i>${x.k === "lec" ? `نظري ${esc(x.tgt)}` : `كروب ${esc(x.tgt)}`}</i>${x.k !== "lec" ? "<i>ساعتين</i>" : ""}${x.optional ? `<i class="o">اختياري — ما ينحسب حضور</i>` : ""}${state === "now" ? `<i class="n">هسه</i>` : state === "next" ? `<i class="n">الجاية</i>` : ""}</span></div></li>`;
+}
+
+/* ---------- بطاقة «جدولك اليوم» بـ«مساحتي» ---------- */
+export async function renderToday(el) {
+  if (!el) return;
+  await loadTT();
+  const sub = S.profile && S.profile.subgroup;
+  if (!T || !sub) { el.innerHTML = ""; return; }
+  const now = new Date();
+  // بعد الساعة 2 الظهر، أو بالجمعة والسبت: نعرض أول يوم دوام جاي
+  let d = ymd(now), dow = d.getDay();
+  if (dow > 4 || now.getHours() >= 14) { do { d = new Date(d.getTime() + DAY); } while (d.getDay() > 4); }
+  const w = weekOf(d);
+  if (!w) { el.innerHTML = `<div class="attn-ok">انتهت أسابيع الجدول الحالي (العشرة). الجدول الجديد ينضاف هنا أول ما ينزل.</div>`; return; }
+  const day = d.getDay(), list = slotsFor(sub, w.type, day);
+  const isToday = ymd(now).getTime() === d.getTime();
+  const label = isToday ? "اليوم" : ymd(new Date(now.getTime() + DAY)).getTime() === d.getTime() ? "باجر" : DAYS[day];
+  const h = now.getHours() + now.getMinutes() / 60;
+  let nextMarked = false;
+  const items = list.map((x) => {
+    let st = "";
+    if (isToday) { if (h >= x.s && h < x.e) st = "now"; else if (h >= x.e) st = "past"; else if (!nextMarked) { st = "next"; nextMarked = true; } }
+    return item(x, st);
+  }).join("");
+  el.innerHTML = `<div class="tt-card">
+    <header><div><strong>جدولك ${label}</strong><small>${DAYS[day]} ${fmt(d)} · الأسبوع ${w.n} (${w.type === "odd" ? "فردي" : "زوجي"})</small></div>
+      <span class="tt-me">نظري ${esc(theoryOf(sub))} · كروب ${esc(sub)}</span></header>
+    ${list.length ? `<ol class="tt-list">${items}</ol>` : `<p class="muted small pad">ماكو دوام إلك ${label} 🎉</p>`}
+    <button class="btn block" id="tt-open">📅 الجدول الأسبوعي الكامل</button></div>`;
+  $("#tt-open", el).onclick = () => openWeek();
+}
+
+/* ---------- الجدول الأسبوعي الكامل ---------- */
+export async function openWeek(start = null) {
+  await loadTT(); if (!T) return;
+  let sub = (S.profile && S.profile.subgroup) || "A1", other = false;
+  const cur = weekOf(new Date()) || { n: 1 };
+  let wi = Math.max(0, T.weeks.findIndex((w) => w.n === (start || cur.n)));
+  let day = new Date().getDay(); if (day > 4) day = 0;
+  const b = openSheet(`<div class="tt-week"><h2>الجدول الأسبوعي</h2><div id="ttw"></div></div>`, "full");
+  const draw = () => {
+    const w = T.weeks[wi], st = parse(w.start), en = new Date(st.getTime() + 4 * DAY);
+    const list = slotsFor(sub, w.type, day, other);
+    $("#ttw", b).innerHTML = `
+      <div class="tt-nav"><button class="btn sm" id="wp" ${wi ? "" : "disabled"}>→ السابق</button>
+        <div><strong>الأسبوع ${w.n} · ${w.type === "odd" ? "فردي" : "زوجي"}</strong><small>${fmt(st)} – ${fmt(en)}${w.n === cur.n ? " · هذا الأسبوع" : ""}</small></div>
+        <button class="btn sm" id="wn" ${wi < T.weeks.length - 1 ? "" : "disabled"}>اللاحق ←</button></div>
+      <div class="two"><label class="field"><span>الكروب العملي</span><select id="tsub">${GROUPS.map((g) => `<option ${g === sub ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+        <div class="tt-gr"><small>مجموعتك النظرية</small><b>${esc(theoryOf(sub))}</b><small>(${esc(theoryMembers(theoryOf(sub)))} عملي)</small></div></div>
+      <div class="seg tt-days">${DAYS.map((n, i) => `<button class="seg-b ${i === day ? "on" : ""}" data-d="${i}">${n}<small>${fmt(new Date(st.getTime() + i * DAY))}</small></button>`).join("")}</div>
+      ${list.length ? `<ol class="tt-list">${list.map((x) => item(x)).join("")}</ol>` : `<p class="muted small pad">ماكو دوام بهاليوم.</p>`}
+      <label class="switch mt"><input type="checkbox" id="toth" ${other ? "checked" : ""}><i></i><span>اعرض محاضرات المجموعة النظرية الثانية (حضورها اختياري)</span></label>
+      <p class="muted small mt">${esc(T.place)}. المحاضرة ساعة، والمختبر والتدريب السريري ساعتين. الحضور والغياب والكوزات تنحسب على المجموعة المعنية بالمحاضرة بس.</p>`;
+    $("#wp", b).onclick = () => { wi--; draw(); }; $("#wn", b).onclick = () => { wi++; draw(); };
+    $("#tsub", b).onchange = (e) => { sub = e.target.value; draw(); };
+    $("#toth", b).onchange = (e) => { other = e.target.checked; draw(); };
+    $$("[data-d]", b).forEach((x) => (x.onclick = () => { day = +x.dataset.d; draw(); }));
+  };
+  draw();
+}
+
+/* ---------- للمساعد الذكي: جدول الطالب كنص ---------- */
+export async function ttContext() {
+  await loadTT();
+  const sub = S.profile && S.profile.subgroup; if (!T || !sub) return "";
+  const w = weekOf(new Date()); if (!w) return "";
+  const idx = T.weeks.findIndex((x) => x.n === w.n), nxt = T.weeks[idx + 1];
+  const wk = (ww) => DAYS.map((n, i) => `${n}: ${slotsFor(sub, ww.type, i).map((x) => `${hh(x.s)}-${hh(x.e)} ${nameOf(x)}`).join("، ") || "ماكو"}`).join("\n");
+  return `[جدول الطالب — نظري ${theoryOf(sub)}، كروب ${sub}]\nالأسبوع ${w.n} (${w.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${w.start}:\n${wk(w)}${nxt ? `\nالأسبوع ${nxt.n} (${nxt.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${nxt.start}:\n${wk(nxt)}` : ""}`;
+}
