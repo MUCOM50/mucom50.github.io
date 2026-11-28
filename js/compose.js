@@ -1,7 +1,8 @@
 // كتابة / تعديل تبليغ، مسودات، قوالب، جدولة
 import { GROUPS, TARGETS, CATEGORIES, NOW, ts } from "./data.js";
 import { S, isStaff, audit } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, targetLabel, toLocalInput } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, targetLabel, toLocalInput, parseLink, isInternal } from "./ui.js";
+import { getSubjects } from "./state.js";
 
 // mode: new | edit (ann) | draft (draft doc) | template (template doc → new)
 export function openCompose({ ann = null, draft = null } = {}) {
@@ -16,7 +17,10 @@ export function openCompose({ ann = null, draft = null } = {}) {
     <label class="field"><span>النص</span><textarea name="body" required rows="6" maxlength="4000">${esc(src.body || "")}</textarea></label>
     <div class="field"><span>التصنيف</span><div class="chips">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" class="chip ${k} ${(src.category || "general") === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div></div>
     <label class="field"><span>موجّه إلى</span><select name="target" ${editing ? "disabled" : ""}>${targets.map((t) => `<option value="${t}" ${src.target === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
-    <label class="field"><span>روابط مرفقة <em>(رابط بكل سطر، يبدأ بـ https)</em></span><textarea name="links" rows="2" dir="ltr" placeholder="https://drive.google.com/...">${esc((src.links || []).join("\n"))}</textarea></label>
+    <div class="field"><span>أزرار بالتبليغ <em>(سطر لكل زر: النص | الرابط)</em></span>
+      <textarea name="links" rows="3" dir="auto" placeholder="اضغط هنا لعرض مادة الامتحان | https://...">${esc((src.links || []).join("\n"))}</textarea>
+      <button type="button" class="btn sm primary-soft" id="add-lec-btn">📚 زر يودي للمحاضرات</button>
+      <div id="lecpick"></div></div>
     <div class="two">
       <label class="field"><span>ينتهي بتاريخ <em>(اختياري)</em></span><input type="date" name="exp" value="${toLocalInput(src.expiresAt)}"></label>
       <div class="stack-sw">
@@ -44,7 +48,7 @@ export function openCompose({ ann = null, draft = null } = {}) {
     const title = f.title.value.trim(), text = f.body.value.trim();
     if (!title || !text) { toast("العنوان والنص مطلوبين", "err"); return null; }
     const links = f.links.value.split("\n").map((s) => s.trim()).filter(Boolean);
-    if (links.some((l) => !/^https:\/\/\S+$/.test(l))) { toast("كل رابط لازم يبدأ بـ https://", "err"); return null; }
+    if (links.some((l) => !parseLink(l))) { toast("كل زر لازم ينتهي برابط يبدأ بـ https://  (مثال: النص | https://...)", "err"); return null; }
     return {
       title, body: text, category: f.category.value, target: f.target.value, pinned: f.pinned.checked, requireAck: f.ack.checked, public: !!(f.pub && f.pub.checked),
       links: links.slice(0, 10), expiresAt: f.exp.value ? new Date(f.exp.value + "T23:59:59").getTime() : null
@@ -52,6 +56,7 @@ export function openCompose({ ann = null, draft = null } = {}) {
   };
 
   const tp = $("#tpls", f); if (tp) tp.onclick = () => pickTemplate();
+  $("#add-lec-btn", f).onclick = () => lecturePicker($("#lecpick", f), (line) => { f.links.value = (f.links.value.trim() ? f.links.value.trim() + "\n" : "") + line; });
   const saveDraft = async (isTemplate) => {
     const d = read(); if (!d) return;
     const publishAt = !isTemplate && f.at && f.at.value ? new Date(f.at.value).getTime() : null;
@@ -112,9 +117,12 @@ export async function mirrorToTelegram(a, loud = false) {
       // إرسال مباشر لقناة التلگرام عن طريق البوت (بدون سيرفر)
       const h = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const icon = { urgent: "🔴", exams: "📝", lectures: "📚", general: "📢" }[a.category] || "📢";
-      const links = (a.links || []).filter((x) => /^https:\/\//.test(x)).map((x) => `🔗 ${h(x)}`).join("\n");
-      const text = `${icon} <b>${h(a.title)}</b>\n<i>${h(CATEGORIES[a.category] || "")} · ${h(targetLabel(a.target))}</i>\n\n${h(a.body)}${links ? "\n\n" + links : ""}${a.requireAck ? "\n\n✋ <b>هذا التبليغ يحتاج تأكيد اطّلاع بالمنصة</b>" : ""}\n\n🌐 ${h(site)}`;
+      const L = (a.links || []).map(parseLink).filter(Boolean);
+      const links = "";
+      const keyboard = L.slice(0, 8).map((x) => [{ text: (x.label || (isInternal(x.url) ? "📚 افتح بالمنصة" : "🔗 فتح الرابط")).slice(0, 60), url: x.url }]);
+      const text = `${icon} <b>${h(a.title)}</b>\n<i>${h(CATEGORIES[a.category] || "")} · ${h(targetLabel(a.target))}</i>\n\n${h(a.body)}${links ? "\n\n" + links : ""}${a.requireAck ? "\n\n✋ <b>هذا التبليغ يحتاج تأكيد اطّلاع بالمنصة</b>" : ""}`;
       const body = new URLSearchParams({ chat_id: chat, text: text.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: "true" });
+      body.set("reply_markup", JSON.stringify({ inline_keyboard: [...keyboard, [{ text: "🌐 فتح المنصة", url: site }]] }));
       const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(tok).replace(/%3A/g, ":")}/sendMessage`, { method: "POST", body });
       const j = await r.json().catch(() => ({}));
       if (!j.ok) throw new Error(j.description || "telegram");
@@ -127,4 +135,43 @@ export async function mirrorToTelegram(a, loud = false) {
     if (loud) toast("انرسل للتلگرام ✓");
     return true;
   } catch (e) { console.warn(e); if (loud) toast("فشل الإرسال: " + (e.message || "").slice(0, 80), "err"); return false; }
+}
+
+/* ---------- اختيار مكان بالمحاضرات حتى نسويله زر ---------- */
+const KN = { theory: "نظري", practical: "عملي" };
+async function lecturePicker(box, onPick) {
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="skel sm"></div>`;
+  const subs = await getSubjects().catch(() => []);
+  const cur = +(S.pub && S.pub.currentStage) || 3;
+  const list = subs.filter((x) => x.stage === cur).length ? subs.filter((x) => x.stage === cur) : subs;
+  let lecs = [];
+  box.innerHTML = `<div class="lpick">
+    <label class="field"><span>المادة</span><select id="pk-s"><option value="">—</option>${list.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>
+    <div class="two"><label class="field"><span>النوع</span><select id="pk-k"><option value="">الاثنين</option><option value="theory">نظري</option><option value="practical">عملي</option></select></label>
+    <label class="field"><span>القسم <em>(اختياري)</em></span><select id="pk-c"><option value="">كل الأقسام</option></select></label></div>
+    <label class="field"><span>محاضرة معيّنة <em>(اختياري)</em></span><select id="pk-l"><option value="">—</option></select></label>
+    <label class="field"><span>نص الزر</span><input id="pk-t" maxlength="60" placeholder="اضغط هنا لعرض مادة الامتحان"></label>
+    <button type="button" class="btn primary block" id="pk-go">إضافة الزر</button></div>`;
+  const [sS, sK, sC, sL, sT] = ["#pk-s", "#pk-k", "#pk-c", "#pk-l", "#pk-t"].map((q) => $(q, box));
+  const fill = () => {
+    const L = lecs.filter((l) => !sK.value || l.kind === sK.value);
+    const secs = [...new Set(L.map((l) => (l.section || "").trim()).filter(Boolean))];
+    const keepC = sC.value; sC.innerHTML = `<option value="">كل الأقسام</option>` + secs.map((x) => `<option ${x === keepC ? "selected" : ""}>${esc(x)}</option>`).join("");
+    const L2 = L.filter((l) => !sC.value || (l.section || "").trim() === sC.value).sort((a, b) => (a.number || 999) - (b.number || 999));
+    sL.innerHTML = `<option value="">—</option>` + L2.map((l) => `<option value="${esc(l.id)}">${esc((l.section ? l.section + " · " : "") + l.title)}</option>`).join("");
+    const name = (list.find((x) => x.id === sS.value) || {}).name || "";
+    sT.placeholder = name ? `📚 ${name}${sC.value ? " — " + sC.value : ""}` : "اضغط هنا لعرض مادة الامتحان";
+  };
+  sS.onchange = async () => { lecs = sS.value ? await S.api.query("lectures", { where: [["subject", "==", sS.value]] }).catch(() => []) : []; fill(); };
+  sK.onchange = fill; sC.onchange = fill;
+  $("#pk-go", box).onclick = () => {
+    if (!sS.value) return toast("اختار المادة", "err");
+    const base = location.origin + location.pathname;
+    let url;
+    if (sL.value) url = `${base}#lecture/${sL.value}`;
+    else { const k = sK.value || (sC.value ? (lecs.find((l) => (l.section || "").trim() === sC.value) || {}).kind : ""); url = `${base}#lec/${sS.value}${k ? "/" + k : ""}${k && sC.value ? "/" + encodeURIComponent(sC.value) : ""}`; }
+    const label = (sT.value.trim() || sT.placeholder).replace(/\|/g, "／");
+    onPick(`${label} | ${url}`); box.innerHTML = ""; toast("انضاف الزر ✓");
+  };
 }

@@ -141,3 +141,20 @@ export const icon = {
   cal: sv(`<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>`, 18),
   clock: sv(`<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`, 16)
 };
+
+/* ---------- أزرار الروابط بالتبليغات: «النص | الرابط» ---------- */
+// تنخزن كنص واحد حتى تبقى متوافقة ويا التبليغات القديمة
+export function parseLink(x) {
+  const t = String(x || "").trim(), i = t.lastIndexOf("|");
+  const url = (i >= 0 ? t.slice(i + 1) : t).trim(), label = i >= 0 ? t.slice(0, i).trim() : "";
+  return /^https:\/\/\S+$/.test(url) || (url.startsWith(location.origin + "/") && !/\s/.test(url)) ? { label, url } : null;
+}
+export const isInternal = (url) => { try { const u = new URL(url); return u.origin === location.origin && /^#(lec|lecture)\//.test(u.hash); } catch { return false; } };
+export function linkButtons(links) {
+  const L = (links || []).map(parseLink).filter(Boolean);
+  if (!L.length) return "";
+  return `<div class="lbtns">${L.map((x) => {
+    const inn = isInternal(x.url);
+    return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? "📚" : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
+  }).join("")}</div>`;
+}
