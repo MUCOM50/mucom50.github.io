@@ -79,17 +79,31 @@ function quota() {
   if (q.d !== d) q = { d, n: 0 };
   return { left: DAILY - q.n, use: () => { q.n++; LS(k, JSON.stringify(q)); } };
 }
+// إذا النموذج مضغوط (high demand) نجرب اللي بعده تلقائياً
+const FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+export async function tryModels(key, model, contents, extra = {}) {
+  const list = [model, ...FALLBACK.filter((m) => m !== model)];
+  let last;
+  for (const m of list) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents, ...extra })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return { model: m, text: ((j.candidates || [])[0]?.content?.parts || []).map((p) => p.text || "").join("").trim() };
+    last = new Error(String((j.error && j.error.message) || r.status));
+    // نكمل بس إذا المشكلة ضغط أو النموذج مو موجود؛ غيرها (مفتاح غلط) نوقف
+    if (!(r.status === 503 || r.status === 429 || r.status === 404 || /demand|overload|unavailable|not found|quota/i.test(last.message))) throw last;
+  }
+  throw last;
+}
 async function gemini(contents, system, { json = false } = {}) {
   const c = await aiCfg();
   if (!c.key) throw new Error("nokey");
-  const model = c.model || "gemini-flash-latest";
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(c.key)}`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.4, maxOutputTokens: 1400, ...(json ? { responseMimeType: "application/json" } : {}) } })
+  const out = await tryModels(c.key, c.model || "gemini-flash-latest", contents, {
+    systemInstruction: { parts: [{ text: system }] },
+    generationConfig: { temperature: 0.4, maxOutputTokens: 1400, ...(json ? { responseMimeType: "application/json" } : {}) }
   });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const m = (j.error && j.error.message) || r.status; throw new Error(String(m)); }
-  return ((j.candidates || [])[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+  return out.text;
 }
 
 // شوية Markdown آمن: **غامق**، قوائم، أسطر، وروابط المحاضرات [[lec:ID]]
