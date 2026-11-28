@@ -259,8 +259,9 @@ function seed(store) {
   put("personalInfo/halls", { title: "قاعات امتحان نصف السنة", columns: ["القاعة", "رقم المقعد", "الطابق"], active: true, createdAt: now - D, note: "احضر قبل الموعد بـ 20 دقيقة ومعك الهوية." });
   ["V1", "A01", "B01", "C02", "C05", "F01", "G01", "H01", "K01", "L01", "LC01"].forEach((c, i) =>
     put(`personalInfo/halls/rows/${c}`, { values: { "القاعة": i % 2 ? "قاعة ابن سينا" : "القاعة الكبرى", "رقم المقعد": String(10 + i * 7), "الطابق": i % 2 ? "الثاني" : "الأرضي" } }));
-  put("personalInfo/g1", { kind: "grade", title: "Midterm — نظري", subject: "Pathology", max: 100, pass: 50, note: "الاعتراضات لحد يوم الخميس.", active: true, showRank: true, rowCount: 540, createdAt: now - 6 * H,
+  put("personalInfo/g1", { kind: "grade", url: "https://example.com/patho.pdf", title: "Midterm — نظري", subject: "Pathology", max: 100, pass: 50, note: "الاعتراضات لحد يوم الخميس.", active: true, showRank: true, rowCount: 540, createdAt: now - 6 * H,
     stats: { n: 540, avg: 64.3, med: 66, hi: 97, lo: 12, passN: 431, hist: [2, 6, 14, 31, 56, 98, 121, 112, 74, 26] } });
+  put("personalInfo/g3", { kind: "grade", url: "https://example.com/micro.pdf", title: "Midterm — عملي", subject: "Microbiology", max: 50, pass: 25, note: "", active: true, rowCount: 0, stats: null, createdAt: now - 2 * D });
   put("personalInfo/g2", { kind: "grade", title: "Quiz 2", subject: "Pharmacology", max: 20, pass: 10, note: "", active: true, showRank: false, rowCount: 538, createdAt: now - 4 * D,
     stats: { n: 538, avg: 13.1, med: 13.5, hi: 20, lo: 2, passN: 470, hist: [1, 4, 9, 20, 34, 70, 110, 150, 98, 42] } });
   ["V1", "C02", "C05", "A01"].forEach((c, i) => { put(`personalInfo/g1/rows/${c}`, { mark: [82, 47, 71, 90][i], markText: "", values: { "السعي": String([18, 11, 15, 19][i]) }, rank: [61, 420, 190, 20][i], of: 540, ties: 3 });

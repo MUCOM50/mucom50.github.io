@@ -23,24 +23,26 @@ export async function myRow(setId) {
   if (!r) { r = (await S.api.get(`personalInfo/${setId}/rows/${code}`).catch(() => null)) || { _none: 1 }; cSet(k, r); }
   return r._none ? null : r;
 }
-async function myGrades() {
+// كل النتائج المنشورة: r = سطر الطالب (إذا موجود)، و s.url = القائمة الرسمية PDF (متاحة للكل)
+async function allGrades() {
   const sets = (await activeSets()).filter((s) => s.kind === "grade");
-  const rows = await Promise.all(sets.map((s) => myRow(s.id)));
-  return sets.map((s, i) => ({ s, r: rows[i] })).filter((x) => x.r);
+  const rows = await Promise.all(sets.map((s) => (s.rowCount ? myRow(s.id) : null)));
+  return sets.map((s, i) => ({ s, r: rows[i] }));
 }
+async function myGrades() { return (await allGrades()).filter((x) => x.r); }
 const seen = () => { try { return JSON.parse(LS("mucom50.gseen") || "{}"); } catch { return {}; } };
 const markSeen = (id) => { const x = seen(); x[id] = 1; LS("mucom50.gseen", JSON.stringify(x)); };
 
 /* ---------- قسم «درجاتي» بدراستي ---------- */
 export async function renderGrades(el) {
   if (!el) return;
-  if (!S.profile.code) { el.innerHTML = `<div class="note-card">درجاتك تطلع هنا بعد ما ياخذ حسابك الكود من الممثلية.</div>`; return; }
-  let L; try { L = await myGrades(); } catch (e) { console.error(e); el.innerHTML = `<p class="muted small pad">تعذر تحميل الدرجات</p>`; return; }
-  if (!L.length) { el.innerHTML = `<p class="muted small pad">ماكو نتائج منشورة بعد. أول ما تنزل نتيجة تطلعلك هنا.</p>`; return; }
+  let A; try { A = await allGrades(); } catch (e) { console.error(e); el.innerHTML = `<p class="muted small pad">تعذر تحميل الدرجات</p>`; return; }
+  if (!A.length) { el.innerHTML = `<p class="muted small pad">ماكو نتائج منشورة بعد. أول ما تنزل نتيجة تطلعلك هنا.</p>`; return; }
+  const L = A.filter((x) => x.r), files = A.filter((x) => x.s.url);
   const ps = L.map(({ s, r }) => pctOf(s, r.mark)).filter((x) => x != null);
   const avg = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
   const sn = seen();
-  el.innerHTML = `${avg != null ? `<div class="gr-sum"><div><b>${fmt(avg)}%</b><span>معدّلك بكل الامتحانات</span></div><div><b>${ps.length}</b><span>نتيجة</span></div><div><b class="${band(avg)[1]}">${band(avg)[0]}</b><span>التقدير العام</span></div></div>` : ""}
+  const mine = !L.length ? (S.profile.code ? "" : `<div class="note-card">درجتك الشخصية تطلع هنا بعد ما ياخذ حسابك الكود. القوائم الرسمية تحت متاحة إلك هسه.</div>`) : `${avg != null ? `<div class="gr-sum"><div><b>${fmt(avg)}%</b><span>معدّلك بكل الامتحانات</span></div><div><b>${ps.length}</b><span>نتيجة</span></div><div><b class="${band(avg)[1]}">${band(avg)[0]}</b><span>التقدير العام</span></div></div>` : ""}
     <div class="gr-list">${L.map(({ s, r }, i) => {
       const p = pctOf(s, r.mark), [bt, bc] = p == null ? ["—", ""] : band(p), fail = p != null && r.mark < (s.pass ?? s.max / 2);
       const ap = s.stats && s.stats.avg != null ? (s.stats.avg / s.max) * 100 : null;
@@ -51,7 +53,12 @@ export async function renderGrades(el) {
         <div class="gr-f"><span class="${bc}">${fail ? "راسب" : bt}</span>${ap != null ? `<span>معدّل الدفعة ${fmt(s.stats.avg)}</span>` : ""}</div>` : ""}
       </button>`;
     }).join("")}</div>`;
+  // القوائم الرسمية مجمّعة حسب المادة
+  const bySub = {}; files.forEach(({ s }) => (bySub[s.subject || "أخرى"] = bySub[s.subject || "أخرى"] || []).push(s));
+  el.innerHTML = mine + (files.length ? `<h3 class="gr-oh">📄 القوائم الرسمية <small>متاحة لكل الدفعة</small></h3>
+    <div class="gr-files">${Object.entries(bySub).map(([sub, l]) => `<div class="gr-fg"><span dir="ltr">${esc(sub)}</span>${l.map((s) => `<a class="gr-file" href="${esc(s.url)}" target="_blank" rel="noopener" data-seen="${esc(s.id)}"><b>${esc(s.title)}</b><small>${fmtDate(s.createdAt)}</small>${!sn[s.id] ? `<i class="gr-new">جديد</i>` : ""}<em>↗</em></a>`).join("")}</div>`).join("")}</div>` : "");
   $$("[data-g]", el).forEach((b) => (b.onclick = () => { const x = L[+b.dataset.g]; markSeen(x.s.id); openGrade(x.s, x.r); renderGrades(el); }));
+  $$("[data-seen]", el).forEach((a) => a.addEventListener("click", () => { markSeen(a.dataset.seen); setTimeout(() => renderGrades(el), 300); }));
 }
 
 function openGrade(s, r) {
@@ -70,6 +77,7 @@ function openGrade(s, r) {
       ${st.hist ? `<h3 class="mt">توزيع درجات الدفعة</h3><div class="gr-hist">${st.hist.map((n, i) => `<div class="${i === bin ? "me" : ""}"><i style="height:${(n / hmax) * 100}%"></i><small>${i * 10}</small></div>`).join("")}</div><p class="muted small">العمود المميّز هو مكانك. محد يشوف درجة غيره.</p>` : ""}` : ""}
     ${extra.length ? `<dl class="gr-x">${extra.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
     ${s.note ? `<p class="pnote">${esc(s.note)}</p>` : ""}
+    ${s.url ? `<a class="btn primary block mt" href="${esc(s.url)}" target="_blank" rel="noopener">📄 القائمة الرسمية (PDF)</a>` : ""}
     <button class="btn block mt" id="gr-obj">اعتراض على الدرجة</button></div>`);
   $("#gr-obj", b).onclick = async () => {
     closeSheet(); const t = document.querySelector('[data-tab="tickets"]'); if (t) t.click();
@@ -79,8 +87,8 @@ function openGrade(s, r) {
 
 /* ---------- للتنبيهات والمساعد ---------- */
 export async function gradeAlerts() {
-  if (!S.profile || !S.profile.code) return [];
-  const sn = seen(); return (await myGrades().catch(() => [])).filter(({ s }) => !sn[s.id]);
+  if (!S.profile) return [];
+  const sn = seen(); return (await allGrades().catch(() => [])).filter(({ s, r }) => (r || s.url) && !sn[s.id]);
 }
 export async function gradesContext() {
   const L = await myGrades().catch(() => []); if (!L.length) return "";
@@ -100,10 +108,18 @@ export async function secGrades(el, ensure) {
   const sets = (await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
   el.innerHTML = `<div class="note-card"><strong>شلون تشتغل؟</strong> ترفع نتيجة امتحان (ملف Excel أو تلصق الجدول)، والمنصة تطابق كل سطر ويا الطالب بالكود أو بالاسم. كل طالب يشوف درجته بس بـ«دراستي ← درجاتي»، ويا معدل الدفعة والتوزيع بدون أسماء.</div>
     <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button></div>
-    <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.subject || "")} · ${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${s.rowCount || 0} طالب${s.stats ? ` · المعدل ${fmt(s.stats.avg)}/${fmt(s.max)}` : ""}</small></div>
-      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
+    <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.subject || "")} · ${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${s.url ? "📄 PDF · " : ""}${s.rowCount ? `${s.rowCount} طالب` : "ملف بس"}${s.stats ? ` · المعدل ${fmt(s.stats.avg)}/${fmt(s.max)}` : ""}</small></div>
+      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
   $("#newg", el).onclick = () => newGrade(() => secGrades(el, ensure));
   $$("[data-gact]", el).forEach((x) => (x.onchange = async () => { await S.api.update(`personalInfo/${x.dataset.gact}`, { active: x.checked }); toast(x.checked ? "صارت ظاهرة للطلاب" : "انخفت عن الطلاب"); }));
+  $$("[data-gurl]", el).forEach((x) => (x.onclick = () => {
+    const s = sets.find((y) => y.id === x.dataset.gurl);
+    const b = openSheet(`<div class="form"><h2>رابط القائمة الرسمية</h2><p class="muted small">${esc(s.subject || "")} · ${esc(s.title)}</p>
+      <label class="field"><span>رابط الـ PDF (Drive أو تلگرام)</span><input id="gu" dir="ltr" value="${esc(s.url || "")}" placeholder="https://drive.google.com/..."></label>
+      <button class="btn primary block" id="gus">حفظ</button></div>`);
+    $("#gus", b).onclick = async () => { const u = $("#gu", b).value.trim(); if (u && !/^https:\/\//.test(u)) return toast("الرابط لازم يبدأ بـ https://", "err");
+      await S.api.update(`personalInfo/${s.id}`, { url: u }); closeSheet(); toast("انحفظ"); secGrades(el, ensure); };
+  }));
   $$("[data-gdel]", el).forEach((x) => confirmClick(x, async () => {
     const id = x.dataset.gdel, rows = await S.api.query(`personalInfo/${id}/rows`);
     await S.api.batch([...rows.map((r) => ({ op: "delete", path: `personalInfo/${id}/rows/${r.id}` })), { op: "delete", path: `personalInfo/${id}` }]);
@@ -118,11 +134,21 @@ async function newGrade(done) {
       <label class="field"><span>الامتحان</span><input id="gt" maxlength="80" placeholder="Midterm — نظري"></label></div>
     <div class="two"><label class="field"><span>الدرجة الكاملة</span><input id="gm" type="number" inputmode="decimal" value="100" min="1"></label>
       <label class="field"><span>درجة النجاح</span><input id="gp" type="number" inputmode="decimal" value="50" min="0"></label></div>
+    <label class="field"><span>رابط القائمة الرسمية PDF <em>(يشوفه كل الطلاب)</em></span><input id="gu" dir="ltr" placeholder="https://drive.google.com/..."></label>
     <label class="field"><span>ملاحظة للطلاب <em>(اختياري)</em></span><input id="gn" maxlength="200" placeholder="الاعتراضات لحد يوم الخميس"></label>
+    <p class="muted small">تكدر تنشر الرابط بس، أو ترفع الجدول هم حتى كل طالب يشوف درجته ويا معدل الدفعة.</p>
+    <button class="btn primary block" type="button" id="gonly">نشر الملف بس (بدون جدول)</button>
     <div class="two"><label class="btn file-btn block">📄 اختر ملف Excel / CSV<input type="file" id="gf" accept=".csv,.xlsx,.xls,text/csv" hidden></label>
       <button class="btn block" type="button" id="gpaste">📋 لصق الجدول</button></div>
     <div id="gpa" hidden><textarea id="gtxt" rows="6" dir="auto" placeholder="انسخ الأعمدة من Excel أو Google Sheets والصقها هنا (أول سطر = العناوين)&#10;مثال:&#10;الاسم	الدرجة&#10;علي حسين كاظم جبار	78"></textarea><button class="btn primary-soft block mt" id="gread">قراءة الجدول</button></div>
     <div id="gmap"></div></div>`);
+  $("#gonly", b).onclick = async () => {
+    const subject = $("#gs", b).value.trim(), title = $("#gt", b).value.trim(), url = $("#gu", b).value.trim();
+    if (!subject || !title) return toast("اكتب المادة واسم الامتحان", "err");
+    if (!/^https:\/\//.test(url)) return toast("حط رابط الـ PDF (يبدأ بـ https://)", "err");
+    try { await S.api.add("personalInfo", { kind: "grade", title, subject, url, max: +$("#gm", b).value || 100, pass: +$("#gp", b).value || 50, note: $("#gn", b).value.trim(), stats: null, showRank: false, columns: [], active: true, rowCount: 0, createdAt: NOW });
+      audit("grade_create", "", `${subject} · ${title} · PDF`); closeSheet(); toast("انتشرت القائمة ✓"); done && done(); } catch (e) { console.error(e); toast("تعذر النشر", "err"); }
+  };
   $("#gm", b).oninput = () => { const m = +$("#gm", b).value; if (m > 0) $("#gp", b).value = +(m / 2).toFixed(2); };
   $("#gpaste", b).onclick = () => { $("#gpa", b).hidden = false; $("#gtxt", b).focus(); };
   $("#gread", b).onclick = () => { const t = parseCSV($("#gtxt", b).value); if (t.length < 2) return toast("ما لكيت جدول — تأكد أول سطر بيه العناوين", "err"); mapTable(b, t, "لصق", done); };
@@ -186,6 +212,7 @@ function mapTable(b, table, src, done) {
   $("#gsave", b).onclick = async () => {
     const subject = $("#gs", b).value.trim(), title = $("#gt", b).value.trim();
     if (!subject || !title) return toast("اكتب المادة واسم الامتحان", "err");
+    const url = $("#gu", b).value.trim(); if (url && !/^https:\/\//.test(url)) return toast("رابط الـ PDF لازم يبدأ بـ https://", "err");
     const { st, over, max } = run();
     if (!R.length) return toast("ماكو طلاب انطابقوا", "err");
     if (over.length) return toast("اكو درجات أكبر من الكاملة — صحّحها أول", "err");
@@ -196,7 +223,7 @@ function mapTable(b, table, src, done) {
     try {
       const id = S.api.newId("personalInfo");
       await S.api.batch(R.map((x) => ({ op: "set", path: `personalInfo/${id}/rows/${x.code}`, data: { mark: x.mark, markText: x.markText, values: x.values, ...(x.rank ? { rank: x.rank, of: x.of, ties: x.ties } : {}) } })));
-      await S.api.set(`personalInfo/${id}`, { kind: "grade", title, subject, max, pass, note: $("#gn", b).value.trim(), stats: $("#gst", b).checked ? st : null, showRank: rank, columns: [], active: true, rowCount: R.length, createdAt: NOW });
+      await S.api.set(`personalInfo/${id}`, { kind: "grade", title, subject, url, max, pass, note: $("#gn", b).value.trim(), stats: $("#gst", b).checked ? st : null, showRank: rank, columns: [], active: true, rowCount: R.length, createdAt: NOW });
       audit("grade_create", id, `${subject} · ${title} · ${R.length}`); closeSheet(); toast("انتشرت ✓ كل طالب يشوف درجته بس"); done && done();
     } catch (e) { console.error(e); toast("تعذر النشر", "err"); btn.disabled = false; btn.textContent = "نشر النتيجة"; }
   };
