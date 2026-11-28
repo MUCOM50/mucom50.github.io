@@ -21,47 +21,55 @@ async function loadPublicAnns() {
     .then((l) => l.sort((a, b) => b.createdAt - a.createdAt).slice(0, 8)).catch((e) => { console.warn(e); return []; });
 }
 
+const FEATS = [
+  ["التبليغات", "كل تبليغ يوصلك حسب مجموعتك وكروبك، ويا إشعار فوري."],
+  ["المحاضرات", "كل مادة نظري وعملي، مقسّمة أقسام، ويا ملاحظات الطلبة وفيديوات الشرح."],
+  ["بنك الأسئلة", "MCQ لكل موضوع، وامتحان تجريبي، وتحدّي يومي، ومراجعة أغلاطك."],
+  ["دراستي", "جدولك الأسبوعي، والامتحانات الفصلية ومادتها، وتقدّمك، وغياباتك."],
+  ["المساعد الذكي", "اسأله عن أي محاضرة أو موعد أو مفهوم، ويجاوبك باللهجة العراقية."],
+  ["الطلبات", "اعتراض أو سؤال أو اقتراح يوصل للممثلية، وتوصلك الإجابة."]
+];
 export function landingHtml(site, anns, preview = false) {
   const team = (site.team || []).filter((t) => t.name);
   const contacts = (site.contacts || []).filter((c) => /^https:\/\//.test(c.url || ""));
-  return `<div class="landing">
-    <header class="l-top">
-      <div class="top-brand"><span class="mini-mark"><img class="logo-img" src="icons/logo-160.webp" alt="" width="160" height="160"></span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.college)}</small></div></div>
-      ${preview ? "" : `<button class="btn sm" id="g-top">دخول</button>`}
+  const cta = preview ? "" : DEMO ? `<button class="lx-cta" id="g">${icon.google}<span>دخول تجريبي كممثل</span></button>
+      <button class="lx-cta ghost" id="g-new">${icon.me}<span>تجربة التسجيل كطالب جديد</span></button>
+      <p class="lx-fine">نسخة تجريبية ببيانات وهمية — ما ينحفظ شي.</p>`
+    : `<button class="lx-cta" id="g">${icon.google}<span>الدخول بحساب Google</span></button>
+      <p class="lx-fine">خاصة بطلبة الدفعة 50 · حسابك يتفعّل بعد موافقة الممثلية</p>`;
+  return `<div class="landing lx">
+    <header class="lx-top">
+      <div class="lx-brand"><img src="icons/logo-160.webp" alt="" width="34" height="34"><span>MUCOM 50</span></div>
+      ${preview ? "" : `<button class="lx-in" id="g-top">دخول</button>`}
     </header>
-    ${site.notice ? `<div class="l-notice">${esc(site.notice)}</div>` : ""}
-    <section class="l-hero">
-      <img class="hero-logo" src="icons/logo-320.webp" alt="شعار الدفعة 50 — كلية الطب، الجامعة المستنصرية" width="320" height="320">
-      <p class="eyebrow">${esc(APP.college)}</p>
-      <h1>${esc(APP.name)}</h1>
-      <p class="lead">${esc(site.tagline)}</p>
-      ${preview ? "" : DEMO ? `<button class="btn-google" id="g">${icon.google}<span>دخول تجريبي كممثل</span></button>
-      <button class="btn-google" id="g-new" data-mode="new">${icon.me}<span>تجربة التسجيل كطالب جديد</span></button>
-      <p class="demo-note">نسخة تجريبية ببيانات وهمية — جرّب براحتك، ما ينحفظ شي. التبديل بين الأدوار من الشريط الأصفر بعد الدخول.</p>`
-      : `<button class="btn-google" id="g">${icon.google}<span>الدخول بحساب Google</span></button>
-      <p class="fine">المنصة خاصة بطلبة الدفعة 50. سجّل باسمك الرباعي ومجموعتك، وحسابك يتفعّل بعد موافقة الممثلية.</p>`}
+    ${site.notice ? `<div class="lx-notice">${esc(site.notice)}</div>` : ""}
+    <section class="lx-hero">
+      <div class="lx-pat" aria-hidden="true"></div>
+      <div class="lx-crest"><span class="lx-ring"></span><img src="icons/logo-320.webp" alt="شعار الدفعة 50 — كلية الطب، الجامعة المستنصرية" width="320" height="320"></div>
+      <p class="lx-eyebrow" dir="ltr">AL-MUSTANSIRIYAH UNIVERSITY · COLLEGE OF MEDICINE</p>
+      <h1 dir="ltr">MUCOM <em>50</em></h1>
+      <div class="lx-rule"><i></i><b>✦</b><i></i></div>
+      <p class="lx-lead">${esc(site.tagline)}</p>
+      <div class="lx-act">${cta}</div>
+      <div class="lx-facts"><div><b dir="ltr">EST. 1975</b><span>كلية الطب</span></div><div><b>50</b><span>الدفعة</span></div><div><b>A–D</b><span>المجموعات</span></div></div>
     </section>
-    <section class="l-sec">
-      <h2>آخر التبليغات العامة</h2>
-      ${anns.length ? `<div class="l-anns">${anns.map((a) => `<details class="l-ann ${esc(a.category)}">
+    <section class="lx-sec l-sec">
+      <p class="lx-k">المنصة</p>
+      <h2>كل شي يخص دراستك، بمكان واحد.</h2>
+      <p class="lx-about">${linkify(site.about)}</p>
+      <ol class="lx-feats">${FEATS.map(([t, d], i) => `<li><span class="n" dir="ltr">${String(i + 1).padStart(2, "0")}</span><div><strong>${t}</strong><p>${d}</p></div></li>`).join("")}</ol>
+    </section>
+    <section class="lx-sec l-sec">
+      <p class="lx-k">التبليغات العامة</p>
+      ${anns.length ? `<div class="l-anns lx-anns">${anns.map((a) => `<details class="l-ann ${esc(a.category)}">
         <summary><span class="tag ${esc(a.category)}">${CATEGORIES[a.category] || "عام"}</span><strong>${esc(a.title)}</strong><time>${fmtDate(a.createdAt)}</time></summary>
         <div class="body">${linkify(a.body)}</div>
         ${linkButtons(a.links)}
-      </details>`).join("")}</div>` : `<p class="muted small">ماكو تبليغات عامة حالياً. التبليغات الخاصة بكل مجموعة وكروب تظهر بعد تسجيل الدخول.</p>`}
+      </details>`).join("")}</div>` : `<p class="lx-empty">ماكو تبليغات عامة هسه. تبليغات مجموعتك وكروبك تطلعلك بعد الدخول.</p>`}
     </section>
-    <section class="l-sec">
-      <h2>عن المنصة</h2>
-      <p class="l-about">${linkify(site.about)}</p>
-      <ul class="l-feats">
-        <li>${icon.feed}<span>تبليغات حسب مجموعتك وكروبك</span></li>
-        <li>${icon.lec}<span>المحاضرات مرتبة حسب المادة</span></li>
-        <li>${icon.info}<span>قاعتك وسمنارك ودوامك الشخصي</span></li>
-        <li>${icon.ticket}<span>طلبات واعتراضات توصلك إجابتها</span></li>
-      </ul>
-    </section>
-    ${team.length ? `<section class="l-sec"><h2>الممثلية</h2><div class="l-team">${team.map((t) => `<div class="l-person"><div class="avatar sm">${esc(t.name.trim()[0])}</div><div><strong>${esc(t.name)}</strong><small>${esc(t.role || "")}</small></div></div>`).join("")}</div></section>` : ""}
-    ${contacts.length ? `<section class="l-sec"><h2>التواصل</h2><div class="l-contacts">${contacts.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${icon.link}<span>${esc(c.label || c.url)}</span></a>`).join("")}</div></section>` : ""}
-    <footer class="l-foot"><span>${esc(APP.name)} · ${esc(APP.college)}</span><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></footer>
+    ${team.length ? `<section class="lx-sec l-sec"><p class="lx-k">الممثلية</p><div class="lx-team">${team.map((t) => `<div class="lx-person"><span>${esc(t.name.trim()[0])}</span><div><strong>${esc(t.name)}</strong><small>${esc(t.role || "")}</small></div></div>`).join("")}</div></section>` : ""}
+    ${contacts.length ? `<section class="lx-sec l-sec"><p class="lx-k">التواصل</p><div class="lx-contacts">${contacts.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${icon.link}<span>${esc(c.label || c.url)}</span></a>`).join("")}</div></section>` : ""}
+    <footer class="lx-foot"><img src="icons/logo-160.webp" alt="" width="44" height="44"><span dir="ltr">MUCOM 50 · Batch of Al-Mustansiriyah College of Medicine</span><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></footer>
   </div>`;
 }
 
