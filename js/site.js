@@ -39,7 +39,7 @@ export function landingHtml(site, anns, preview = false) {
       <button class="btn-google" id="g-new" data-mode="new">${icon.me}<span>تجربة التسجيل كطالب جديد</span></button>
       <p class="demo-note">نسخة تجريبية ببيانات وهمية — جرّب براحتك، ما ينحفظ شي. التبديل بين الأدوار من الشريط الأصفر بعد الدخول.</p>`
       : `<button class="btn-google" id="g">${icon.google}<span>الدخول بحساب Google</span></button>
-      <p class="fine">للطلبة: سجّل باسمك الرباعي ومرحلتك ومجموعتك حتى توصلك تبليغاتك ومحاضراتك ومعلوماتك الشخصية.</p>`}
+      <p class="fine">المنصة خاصة بطلبة الدفعة 50. سجّل باسمك الرباعي ومجموعتك، وحسابك يتفعّل بعد موافقة الممثلية.</p>`}
     </section>
     <section class="l-sec">
       <h2>آخر التبليغات العامة</h2>
