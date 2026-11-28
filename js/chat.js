@@ -4,7 +4,8 @@ import { S, isStaff, audit } from "./state.js";
 import { $, $$, esc, toast, confirmClick, linkify, ago } from "./ui.js";
 
 const LIMIT = 60, GAP = 15; // آخر 60 رسالة، وفاصل 15 ثانية بين رسائل نفس الشخص
-let unsub = null, msgs = [], lastSent = 0, replyTo = null, atBottom = true;
+let unsub = null, msgs = [], lastSent = 0, replyTo = null, atBottom = true, editing = null;
+const EDIT_MIN = 15; // دقائق يكدر بيها يعدّل رسالته
 
 export function stopChat() { if (unsub) { unsub(); unsub = null; } }
 
@@ -33,6 +34,13 @@ export function renderChat(v) {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const text = f.t.value.trim(); if (!text) return;
+    if (editing) {
+      const id = editing.id;
+      if (text === editing.text) { cancelEdit(f); return; }
+      try { await S.api.update(`chat/${id}`, { text, editedAt: NOW }); cancelEdit(f); toast("انعدلت ✓"); }
+      catch (err) { console.error(err); toast("ما تكدر تعدّل بعد 15 دقيقة من الإرسال", "err"); }
+      return;
+    }
     const wait = Math.ceil(GAP - (Date.now() - lastSent) / 1000);
     if (wait > 0) return toast(`انتظر ${wait} ثانية قبل الرسالة الجاية`);
     const btn = f.querySelector("button"); btn.disabled = true;
@@ -47,6 +55,10 @@ export function renderChat(v) {
   };
 }
 
+function cancelEdit(f) {
+  editing = null; if (f) { f.t.value = ""; f.t.style.height = "auto"; f.querySelector("button").textContent = "إرسال"; }
+  const box = $("#ch-reply"); if (box) box.innerHTML = "";
+}
 function draw(log) {
   if (!log || !document.body.contains(log)) return stopChat();
   const me = S.user.uid;
@@ -61,7 +73,8 @@ function draw(log) {
       ${mine ? "" : `<div class="cm-who"><b>${esc(m.name || "")}</b>${staff ? `<i class="role ${m.role}">${ROLES[m.role] || ""}</i>` : ""}<small dir="ltr">${esc(m.code || m.subgroup || "")}</small></div>`}
       ${m.replyTo ? `<div class="cm-rep">↩︎ ${esc(m.replyTo.name)}: ${esc(m.replyTo.text)}</div>` : ""}
       <div class="cm-t" dir="auto">${linkify(m.text || "")}</div>
-      <div class="cm-f"><time>${d.toLocaleTimeString("ar-IQ", { hour: "numeric", minute: "2-digit" })}</time>
+      <div class="cm-f"><time>${d.toLocaleTimeString("ar-IQ", { hour: "numeric", minute: "2-digit" })}${m.editedAt ? " · معدّلة" : ""}</time>
+        ${mine && Date.now() - d.getTime() < EDIT_MIN * 6e4 ? `<button class="lnk" data-edit="${esc(m.id)}">تعديل</button>` : ""}
         <button class="lnk" data-rep="${esc(m.id)}">رد</button>
         ${mine || isStaff() ? `<button class="lnk danger-t" data-del="${esc(m.id)}">حذف</button>` : ""}
         ${isStaff() && !mine ? `<button class="lnk" data-mute="${esc(m.uid)}">كتم</button>` : ""}</div></div>`;
@@ -73,6 +86,12 @@ function draw(log) {
     box.innerHTML = `<div class="ch-replying">↩︎ رد على ${esc(replyTo.name)}: ${esc(String(replyTo.text).slice(0, 60))}<button class="lnk" id="ch-x">إلغاء</button></div>`;
     $("#ch-x").onclick = () => { replyTo = null; box.innerHTML = ""; };
     const t = document.querySelector("#ch-f textarea"); if (t) t.focus();
+  }));
+  $$("[data-edit]", log).forEach((b) => (b.onclick = () => {
+    const m = msgs.find((x) => x.id === b.dataset.edit), f = $("#ch-f"); if (!m || !f) return;
+    editing = m; replyTo = null; f.t.value = m.text; f.t.dispatchEvent(new Event("input")); f.t.focus();
+    f.querySelector("button").textContent = "حفظ";
+    const box = $("#ch-reply"); if (box) { box.innerHTML = `<div class="ch-replying">✏️ تعديل رسالتك<button class="lnk" id="ch-x">إلغاء</button></div>`; $("#ch-x").onclick = () => cancelEdit(f); }
   }));
   $$("[data-del]", log).forEach((b) => confirmClick(b, async () => {
     const m = msgs.find((x) => x.id === b.dataset.del);
