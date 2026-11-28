@@ -17,14 +17,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download helper files
         run: |
-          set -e
           mkdir -p __/auth __/firebase
-          B=https://mucom50.firebaseapp.com
-          for f in handler handler.js experiments.js iframe iframe.js; do
-            curl -fsSL "$B/__/auth/$f" -o "__/auth/$f"
+          ok=1
+          for B in https://mucom50.firebaseapp.com https://mucom50.web.app; do
+            for f in __/auth/handler __/auth/handler.js __/auth/experiments.js __/auth/iframe __/auth/iframe.js __/firebase/init.json; do
+              code=$(curl -sSL -o /tmp/x -w "%{http_code}" "$B/$f?apiKey=AIzaSyATyfYp0bm_N6vk9ABLNijUCqkQkFluUfw")
+              echo "$B/$f -> $code ($(wc -c </tmp/x) bytes)"
+            done
           done
-          curl -fsSL "$B/__/firebase/init.json" -o "__/firebase/init.json"
+          for f in __/auth/handler __/auth/handler.js __/auth/experiments.js __/auth/iframe __/auth/iframe.js __/firebase/init.json; do
+            curl -fsSL "https://mucom50.firebaseapp.com/$f" -o "$f" || { echo "MISSING $f"; ok=0; }
+          done
           ls -la __/auth __/firebase
+          [ $ok = 1 ]
       - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
