@@ -1,0 +1,299 @@
+// طبقة البيانات: Firebase الحقيقي أو الوضع التجريبي — نفس الواجهة للاثنين
+import { firebaseConfig, GROUP_LAYOUT } from "./config.js";
+
+export const MAIN_GROUPS = Object.keys(GROUP_LAYOUT);
+export const GROUPS = MAIN_GROUPS.flatMap((m) => Array.from({ length: GROUP_LAYOUT[m] }, (_, i) => m + (i + 1)));
+export const SERIES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0, GROUPS.length); // A1=A ... B6=L
+export const TARGETS = ["all", ...MAIN_GROUPS, ...GROUPS];
+export const STAGE_NAMES = { 1: "الأولى", 2: "الثانية", 3: "الثالثة", 4: "الرابعة", 5: "الخامسة", 6: "السادسة" };
+export const CATEGORIES = { urgent: "عاجل", exams: "امتحانات", lectures: "محاضرات", general: "عام" };
+export const ROLES = { admin: "ممثل", assistant: "مساعد", leader: "قائد كروب", student: "طالب" };
+export const TICKET_TYPES = { question: "سؤال", grade: "اعتراض درجة", complaint: "شكوى", suggestion: "اقتراح", other: "أخرى" };
+export const TICKET_STATUS = { open: "جديد", progress: "قيد المتابعة", closed: "منتهي" };
+export const EVENT_TYPES = { exam: "امتحان", deadline: "موعد تسليم", event: "فعالية", holiday: "عطلة" };
+export const PAGE = 30;
+
+const FB_VER = "10.12.2";
+// يتحدد عند الإقلاع: إعدادات config.js، أو تلقائياً من Firebase Hosting، وإلا وضع تجريبي
+export let DEMO = true;
+export let CONFIG = null;
+
+async function resolveConfig() {
+  if (new URLSearchParams(location.search).has("demo")) return null;
+  let cfg = firebaseConfig.apiKey && firebaseConfig.projectId ? { ...firebaseConfig } : null;
+  if (!cfg) {
+    // Firebase Hosting يوفّر الإعدادات تلقائياً بهذا الرابط
+    try { const r = await fetch("/__/firebase/init.json", { cache: "no-store" }); if (r.ok) { const j = await r.json(); if (j.apiKey) cfg = j; } } catch {}
+  }
+  // على نطاق Firebase نفسه نخلي الدخول من نفس النطاق (يحل مشاكل Safari/iPhone)
+  if (cfg && /\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) cfg.authDomain = location.hostname;
+  return cfg;
+}
+
+// قيم خاصة تُحوَّل عند الكتابة
+export const NOW = Object.freeze({ __now: true });          // وقت السيرفر
+export const ts = (ms) => (ms == null ? null : { __ts: ms }); // وقت محدد
+
+export async function createApi() {
+  CONFIG = await resolveConfig();
+  DEMO = !CONFIG;
+  return DEMO ? demoApi() : firebaseApi(CONFIG);
+}
+
+/* =================================================================
+   Firebase
+   ================================================================= */
+async function firebaseApi(firebaseConfig) {
+  const base = `https://www.gstatic.com/firebasejs/${FB_VER}`;
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)
+  ]);
+  const app = initializeApp(firebaseConfig);
+  const auth = A.getAuth(app);
+  const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+  const provider = new A.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  A.getRedirectResult(auth).catch(() => {});
+
+  const isDoc = (p) => p.split("/").length % 2 === 0;
+  const ref = (p) => (isDoc(p) ? F.doc(db, p) : F.collection(db, p));
+  const out = (v) => {
+    if (v == null) return v;
+    if (typeof v.toMillis === "function") return v.toMillis();
+    if (Array.isArray(v)) return v.map(out);
+    if (typeof v === "object") { const o = {}; for (const k in v) o[k] = out(v[k]); return o; }
+    return v;
+  };
+  const inn = (v) => {
+    if (v == null) return v;
+    if (v === NOW || v.__now) return F.serverTimestamp();
+    if (typeof v === "object" && "__ts" in v) return F.Timestamp.fromMillis(v.__ts);
+    if (Array.isArray(v)) return v.map(inn);
+    if (typeof v === "object") { const o = {}; for (const k in v) o[k] = inn(v[k]); return o; }
+    return v;
+  };
+  const snapDoc = (d) => ({ id: d.id, ...out(d.data({ serverTimestamps: "estimate" })) });
+  const buildQ = (p, spec = {}) => {
+    const parts = [];
+    (spec.where || []).forEach(([f, op, v]) => parts.push(F.where(f === "__id__" ? F.documentId() : f, op, inn(v))));
+    (spec.orderBy || []).forEach(([f, dir]) => parts.push(F.orderBy(f, dir || "asc")));
+    if (spec.limit) parts.push(F.limit(spec.limit));
+    return F.query(F.collection(db, p), ...parts);
+  };
+
+  return {
+    demo: false,
+    onAuth(cb) { return A.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email, displayName: u.displayName } : null)); },
+    async signIn() {
+      try { await A.signInWithPopup(auth, provider); }
+      catch (e) {
+        const c = (e && e.code) || "";
+        if (/popup-blocked|operation-not-supported|web-storage/.test(c)) await A.signInWithRedirect(auth, provider);
+        else if (!/popup-closed|cancelled-popup/.test(c)) throw e;
+      }
+    },
+    signOut() { return A.signOut(auth); },
+    async get(p) { try { const d = await F.getDoc(F.doc(db, p)); return d.exists() ? snapDoc(d) : null; } catch (e) { if (e.code === "permission-denied") return null; throw e; } },
+    async query(p, spec) { const s = await F.getDocs(buildQ(p, spec)); return s.docs.map(snapDoc); },
+    // عدّ بدون تحميل الوثائق (قراءة وحدة لكل 1000)
+    async count(p, spec) { const s = await F.getCountFromServer(buildQ(p, spec)); return s.data().count; },
+    watch(p, spec, cb, err) { return F.onSnapshot(buildQ(p, spec), (s) => cb(s.docs.map(snapDoc)), (e) => err && err(e)); },
+    watchDoc(p, cb, err) { return F.onSnapshot(F.doc(db, p), (d) => cb(d.exists() ? snapDoc(d) : null), (e) => (err ? err(e) : cb(null))); },
+    set(p, data, merge = false) { return F.setDoc(F.doc(db, p), inn(data), { merge }); },
+    async add(p, data) { const r = await F.addDoc(F.collection(db, p), inn(data)); return r.id; },
+    update(p, data) { return F.updateDoc(F.doc(db, p), inn(data)); },
+    del(p) { return F.deleteDoc(F.doc(db, p)); },
+    newId(p) { return F.doc(F.collection(db, p)).id; },
+    // ops: [{op:'set'|'update'|'delete', path, data, merge}] — تتقسم تلقائياً كل 450 عملية
+    async batch(ops) {
+      for (let i = 0; i < ops.length; i += 450) {
+        const b = F.writeBatch(db);
+        ops.slice(i, i + 450).forEach((o) => {
+          const r = F.doc(db, o.path);
+          if (o.op === "delete") b.delete(r);
+          else if (o.op === "update") b.update(r, inn(o.data));
+          else b.set(r, inn(o.data), { merge: !!o.merge });
+        });
+        await b.commit();
+      }
+    },
+    // الإشعارات الحقيقية (تحتاج vapidKey + Cloud Functions)
+    async enablePush(vapidKey, swReg) {
+      const M = await import(`${base}/firebase-messaging.js`);
+      if (!(await M.isSupported())) throw new Error("unsupported");
+      const messaging = M.getMessaging(app);
+      const token = await M.getToken(messaging, { vapidKey, serviceWorkerRegistration: swReg });
+      return token;
+    }
+  };
+}
+
+/* =================================================================
+   الوضع التجريبي — مخزن بالذاكرة يحاكي Firestore
+   ================================================================= */
+function demoApi() {
+  const store = new Map(); // path -> data
+  const watchers = new Set();
+  let authCb = null, signedIn = false, seq = 0;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const conv = (v) => {
+    if (v == null) return v;
+    if (v === NOW || v.__now) return Date.now();
+    if (typeof v === "object" && "__ts" in v) return v.__ts;
+    if (Array.isArray(v)) return v.map(conv);
+    if (typeof v === "object") { const o = {}; for (const k in v) o[k] = conv(v[k]); return o; }
+    return v;
+  };
+  const docsOf = (p) => {
+    const pre = p + "/", out = [];
+    for (const [k, v] of store) if (k.startsWith(pre) && !k.slice(pre.length).includes("/")) out.push({ id: k.slice(pre.length), ...clone(v) });
+    return out;
+  };
+  const cmp = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<": (a, b) => a < b, "<=": (a, b) => a <= b, ">": (a, b) => a > b, ">=": (a, b) => a >= b, in: (a, b) => b.includes(a), "array-contains": (a, b) => Array.isArray(a) && a.includes(b) };
+  const runQ = (p, spec = {}) => {
+    let r = docsOf(p);
+    (spec.where || []).forEach(([f, op, v]) => { const val = conv(v); r = r.filter((d) => cmp[op](f === "__id__" ? d.id : d[f], val)); });
+    (spec.orderBy || []).slice().reverse().forEach(([f, dir]) => r.sort((a, b) => ((a[f] ?? 0) > (b[f] ?? 0) ? 1 : (a[f] ?? 0) < (b[f] ?? 0) ? -1 : 0) * (dir === "desc" ? -1 : 1)));
+    if (spec.limit) r = r.slice(0, spec.limit);
+    return r;
+  };
+  let pending = false;
+  const notify = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; watchers.forEach((w) => w()); }, 30); };
+  const write = (p, data, merge) => { const prev = merge ? store.get(p) || {} : {}; store.set(p, { ...prev, ...conv(data) }); };
+
+  seed(store);
+
+  let UID = "me", EMAIL = "me@example.com", newN = 0;
+  const me = () => store.get(`users/${UID}`);
+  return {
+    demo: true,
+    onAuth(cb) { authCb = cb; setTimeout(() => cb(signedIn ? { uid: UID, email: EMAIL } : null), 100); return () => {}; },
+    // mode "new" = تجربة التسجيل كطالب جديد
+    async signIn(mode) {
+      if (mode === "new") { newN++; UID = "new" + newN; EMAIL = `student${newN}@example.com`; } else { UID = "me"; EMAIL = "me@example.com"; }
+      signedIn = true; setTimeout(() => authCb && authCb({ uid: UID, email: EMAIL }), 100);
+    },
+    async signOut() { signedIn = false; setTimeout(() => authCb && authCb(null), 100); },
+    async get(p) { const v = store.get(p); return v ? { id: p.split("/").pop(), ...clone(v) } : null; },
+    async query(p, spec) { return runQ(p, spec); },
+    async count(p, spec) { return runQ(p, spec).length; },
+    watch(p, spec, cb) { const w = () => cb(runQ(p, spec)); watchers.add(w); setTimeout(w, 80); return () => watchers.delete(w); },
+    watchDoc(p, cb) { const w = () => { const v = store.get(p); cb(v ? { id: p.split("/").pop(), ...clone(v) } : null); }; watchers.add(w); setTimeout(w, 80); return () => watchers.delete(w); },
+    async set(p, d, merge, ownerTry) { if (ownerTry) throw new Error("permission-denied"); write(p, d, merge); notify(); },
+    async add(p, d) { const id = "d" + Date.now().toString(36) + (seq++); write(`${p}/${id}`, d); notify(); return id; },
+    async update(p, d) { if (!store.has(p)) throw new Error("not-found"); write(p, d, true); notify(); },
+    async del(p) { store.delete(p); for (const k of [...store.keys()]) if (k.startsWith(p + "/")) store.delete(k); notify(); },
+    newId() { return "d" + Date.now().toString(36) + (seq++); },
+    async batch(ops) { ops.forEach((o) => (o.op === "delete" ? store.delete(o.path) : write(o.path, o.data, o.op === "update" || o.merge))); notify(); },
+    async enablePush() { throw new Error("demo"); },
+    // خاص بالتجربة: تبديل دورك لمعاينة الواجهات
+    // خاص بالتجربة: محاكاة قبول الممثل (مطابقة بالاسم والكروب)
+    async demoApproveMe() {
+      const u = me(); if (!u) return;
+      const norm = (x) => String(x || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").split(/\s+/).filter(Boolean);
+      const A = norm(u.name);
+      const hit = [...store.entries()].filter(([k, r]) => k.startsWith("roster/") && !k.slice(7).includes("/") && r.subgroup === u.subgroup && !r.claimedBy)
+        .find(([, r]) => { const B = norm(r.name); return A.slice(0, 3).every((w, i) => B[i] === w); });
+      if (hit) { const [k, r] = hit; Object.assign(u, { status: "approved", code: r.code, officialName: r.name, name: r.name, match: "demo" }); if (r.role === "assistant" || r.role === "leader") { u.role = r.role; u.leaderOf = r.role === "leader" ? r.subgroup : ""; } r.claimedBy = UID; }
+      else Object.assign(u, { status: "approved", code: "C99", officialName: u.name, match: "demo" });
+      notify();
+    },
+    async demoSetRole(role) {
+      const u = me(); u.role = role; u.leaderOf = role === "leader" ? u.subgroup : "";
+      u.code = role === "admin" ? "V1" : "C05"; notify();
+    }
+  };
+}
+
+function seed(store) {
+  const now = Date.now(), H = 3600e3, D = 24 * H;
+  const put = (p, d) => store.set(p, d);
+  const people = [
+    ["حسن رائد سعدون جمعة", "A3", "admin", "V1", "approved", ""],
+    ["احمد جاسم محمد مهنا", "A2", "assistant", "V1A", "approved", ""],
+    ["زينب علي حسين", "A1", "student", "A01", "approved", "20230101"],
+    ["مصطفى كريم جواد", "A2", "student", "B01", "approved", "20230102"],
+    ["نور الهدى سامي", "A3", "leader", "LC01", "approved", "20230103"],
+    ["علي حيدر عباس", "A3", "student", "C02", "approved", "20230104"],
+    ["مريم فاضل محمد", "A5", "student", "", "pending", "20230105"],
+    ["حسين أحمد ناصر", "A6", "student", "F01", "approved", "20230106"],
+    ["سارة عادل كاظم", "B1", "student", "G01", "approved", "20230107"],
+    ["يوسف رعد مهدي", "B2", "student", "H01", "approved", "20230108"],
+    ["فاطمة جاسم حمزة", "B3", "student", "", "pending", "20230109"],
+    ["عبدالله محمود سلمان", "B4", "student", "", "pending", "99999999"],
+    ["رقية صباح هادي", "B5", "student", "K01", "approved", "20230111"],
+    ["محمد باقر عدنان", "B6", "student", "L01", "approved", "20230112"]
+  ];
+  people.forEach(([name, sg, role, code, status, uniId], i) => {
+    const uid = i === 0 ? "me" : "u" + i;
+    put(`users/${uid}`, { name, stage: 3, mainGroup: sg[0], subgroup: sg, uniId, email: `${uid}@example.com`, role, leaderOf: role === "leader" ? sg : "", status, code, officialName: status === "approved" ? name : "", match: status === "approved" ? "exact" : "", createdAt: now - (20 - i) * D });
+  });
+  // القائمة الرسمية (فيها طلاب ما سجلوا بعد، وواحد كروبه مختلف)
+  const roster = [
+    ["", "حسن رائد سعدون جمعة", "A3", "V1", "admin"], ["", "احمد جاسم محمد مهنا", "A2", "V1A", "assistant"], ["", "عبد الله داود سامي سجاد", "B6", "V1B", "assistant"], ["", "روان محمد باسل ياسين", "A3", "LC01", "leader"],
+    ["20230101", "زينب علي حسين", "A1", "A01"], ["20230102", "مصطفى كريم جواد", "A2", "B01"], ["20230103", "نور الهدى سامي", "A3", "LC01"],
+    ["20230104", "علي حيدر عباس", "A3", "C02"], ["20230105", "مريم فاضل محمد", "A5", "E01"], ["20230106", "حسين أحمد ناصر", "A6", "F01"],
+    ["20230107", "سارة عادل كاظم", "B1", "G01"], ["20230108", "يوسف رعد مهدي", "B2", "H01"], ["20230109", "فاطمة جاسم حمزة", "B4", "J01"],
+    ["20230110", "عبد الله محمود سلمان", "B4", "J02"], ["20230111", "رقية صباح هادي", "B5", "K01"], ["20230112", "محمد باقر عدنان", "B6", "L01"],
+    ["20230113", "حوراء نبيل قاسم", "A2", "B02"], ["20230114", "كرار حسن فليح", "B3", "I01"], ["20230115", "آيات منذر عزيز", "A4", "D01"], ["20230116", "", "A3", "C05"]
+  ];
+  roster.forEach(([uniId, name, sg, code, role]) => {
+    const claimed = people.findIndex((p) => ((uniId && p[5] === uniId) || p[3] === code) && p[4] === "approved");
+    put(`roster/${uniId || code}`, { uniId, name: name || "علي سعد كاظم", subgroup: sg, code, role: role || "student", claimedBy: claimed >= 0 ? (claimed === 0 ? "me" : "u" + claimed) : "" });
+  });
+  const anns = [
+    ["a1", "تأجيل امتحان الباثولوجي العملي", "تقرر تأجيل امتحان الباثولوجي العملي إلى يوم الأحد القادم بنفس القاعات والتوقيت.\nيرجى مراجعة توزيع القاعات من تبويب «معلوماتي».", "urgent", "all", true, true, 2 * H, 5 * D],
+    ["a2", "جدول امتحانات نصف السنة", "تم إصدار جدول امتحانات نصف السنة للمرحلة الثالثة. الامتحانات تبدأ الساعة التاسعة صباحاً.\nالحضور قبل الموعد بـ 20 دقيقة.", "exams", "all", false, false, 1 * D, null],
+    ["a3", "محاضرة تعويضية — Pharmacology", "محاضرة تعويضية لمادة الأدوية يوم الثلاثاء الساعة 12 ظهراً في القاعة الكبرى.", "lectures", "A", false, false, 1.5 * D, null],
+    ["a4", "تبديل دوام Skill Lab لكروب A3", "كروب A3: دوام Skill Lab هذا الأسبوع يكون يوم الأربعاء بدل الخميس.", "general", "A3", false, false, 3 * D, null],
+    ["a5", "توزيع مجاميع السمنار", "تم نشر توزيع مجاميع سمنار الباثولوجي مع عناوين المواضيع — تجده بتبويب «معلوماتي».", "general", "B", false, false, 5 * D, null]
+  ];
+  anns.forEach(([id, title, body, category, target, pinned, requireAck, age, exp]) =>
+    put(`announcements/${id}`, { title, body, category, target, pinned, requireAck, links: id === "a2" ? ["https://example.com/exam-schedule.pdf"] : [], expiresAt: exp ? now + exp : null, createdBy: id === "a4" ? "u4" : "me", authorName: id === "a4" ? "نور الهدى سامي" : "حسن رائد سعدون", createdAt: now - age }));
+  const reads = { a1: ["u2", "u3", "u5", "u7"], a2: ["me", "u2", "u3", "u4", "u5", "u8", "u9", "u12"], a3: ["u3", "u4"], a4: ["u4", "u5"], a5: ["u8", "u9"] };
+  Object.entries(reads).forEach(([a, us]) => us.forEach((u, i) => {
+    put(`announcements/${a}/reads/${u}`, { at: now - H, ack: a === "a1" && i < 2 });
+    put(`users/${u}/reads/${a}`, { at: now - H, ack: a === "a1" && i < 2 });
+  }));
+  // معلوماتي: قاعات الامتحان
+  put("personalInfo/halls", { title: "قاعات امتحان نصف السنة", columns: ["القاعة", "رقم المقعد", "الطابق"], active: true, createdAt: now - D, note: "احضر قبل الموعد بـ 20 دقيقة ومعك الهوية." });
+  ["V1", "A01", "B01", "C02", "C05", "F01", "G01", "H01", "K01", "L01", "LC01"].forEach((c, i) =>
+    put(`personalInfo/halls/rows/${c}`, { values: { "القاعة": i % 2 ? "قاعة ابن سينا" : "القاعة الكبرى", "رقم المقعد": String(10 + i * 7), "الطابق": i % 2 ? "الثاني" : "الأرضي" } }));
+  put("personalInfo/seminar", { title: "سمنار الباثولوجي", columns: ["المجموعة", "الموضوع", "الموعد"], active: true, createdAt: now - 3 * D, note: "" });
+  ["C02", "C05", "A01", "V1"].forEach((c, i) => put(`personalInfo/seminar/rows/${c}`, { values: { "المجموعة": "S" + (40 + i), "الموضوع": ["Acute inflammation", "Neoplasia — grading & staging", "Thrombosis", "Amyloidosis"][i], "الموعد": "الأسبوع " + (i + 3) } }));
+  // التقويم
+  [["امتحان Pathology النظري", 4, "exam"], ["تسليم تقرير Community Medicine", 9, "deadline"], ["امتحان Pharmacology", 12, "exam"], ["مهرجان جرعة وعي", 2, "event"]].forEach(([t, d, type], i) =>
+    put(`events/e${i}`, { title: t, date: now + d * D, type, target: "all", note: "", createdBy: "me", createdAt: now - D }));
+  // استبيان
+  put("polls/p1", { question: "شنو أنسب موعد لمحاضرة التعويض؟", options: ["الأحد 12 ظهراً", "الثلاثاء 2 الظهر", "الخميس 10 صباحاً"], target: "all", closesAt: now + 2 * D, showResults: true, createdBy: "me", createdAt: now - 6 * H });
+  [["u2", 0, "A1"], ["u3", 1, "A2"], ["u5", 0, "A3"], ["u7", 0, "A6"], ["u8", 2, "B1"], ["u9", 1, "B2"]].forEach(([u, c, g]) => put(`polls/p1/votes/${u}`, { choice: c, subgroup: g, at: now - H }));
+  // الطلبات
+  put("tickets/t1", { uid: "u3", name: "مصطفى كريم جواد", subgroup: "A2", code: "B01", type: "grade", subject: "اعتراض على درجة Microbiology العملي", body: "درجتي بالقائمة 12 بينما ورقتي مصححة 16.", anonymous: false, status: "open", reply: "", createdAt: now - 5 * H });
+  put("tickets/t2", { uid: "u8", name: "", subgroup: "B1", code: "", type: "complaint", subject: "ازدحام القاعة بمحاضرة الأدوية", body: "القاعة ما تكفي والطلاب واكفين.", anonymous: true, status: "progress", reply: "تم إبلاغ القسم، وننتظر الرد.", createdAt: now - 2 * D });
+  // مسودة
+  put("drafts/dr1", { title: "تذكير: آخر موعد لتسليم استمارة التدريب", body: "آخر موعد لتسليم استمارة التدريب السريري يوم الخميس.", category: "general", target: "all", pinned: false, requireAck: false, links: [], expiresAt: null, publishAt: now + 20 * H, isTemplate: false, createdBy: "me", authorName: "حسن رائد سعدون", createdAt: now - H });
+  put("drafts/tp1", { title: "توزيع قاعات امتحان …", body: "تم نشر توزيع القاعات لامتحان … .\nتشوف قاعتك ومقعدك من تبويب «معلوماتي».\nالحضور قبل الموعد بـ 20 دقيقة.", category: "exams", target: "all", pinned: true, requireAck: true, links: [], expiresAt: null, publishAt: null, isTemplate: true, createdBy: "me", authorName: "حسن رائد سعدون", createdAt: now - 4 * D });
+  // المواد: المرحلة الثالثة (الحالية) + أرشيف الثانية
+  ["Pathology", "Pharmacology", "Microbiology", "Parasitology", "Community Medicine", "Internal Medicine", "Clinical Skills", "اللغة العربية"].forEach((n, i) =>
+    put(`subjects/${["patho", "pharma", "micro", "para", "community", "medicine", "skills", "arabic"][i]}`, { name: n, stage: 3, order: i, createdAt: now }));
+  ["Anatomy", "Physiology", "Biochemistry"].forEach((n, i) => put(`subjects/s2-${i}`, { name: n, stage: 2, order: i, createdAt: now }));
+  put("lectures/old1", { subject: "s2-1", number: 1, title: "Cardiac cycle", lecturer: "د. ليث", kind: "theory", date: now - 300 * D, links: [], target: "all", createdBy: "me", createdAt: now - 300 * D });
+  // المحاضرات
+  const L = (id, subject, number, title, lecturer, kind, daysAgo, links, target = "all") =>
+    put(`lectures/${id}`, { subject, number, title, lecturer, kind, date: now - daysAgo * D, links, target, createdBy: "me", createdAt: now - daysAgo * D });
+  L("l1", "patho", 1, "Cell injury & adaptation", "د. سارة", "theory", 40, [{ label: "PDF", url: "https://example.com/patho1.pdf" }, { label: "تسجيل", url: "https://example.com/rec1" }]);
+  L("l2", "patho", 2, "Acute inflammation", "د. سارة", "theory", 33, [{ label: "PDF", url: "https://example.com/patho2.pdf" }]);
+  L("l3", "patho", 3, "Chronic inflammation & repair", "د. سارة", "theory", 26, [{ label: "PDF", url: "https://example.com/patho3.pdf" }]);
+  L("l4", "patho", 4, "Hemodynamic disorders — thrombosis", "د. علي", "theory", 19, [{ label: "PDF", url: "https://example.com/patho4.pdf" }]);
+  L("l5", "patho", 1, "Lab 1: Cell injury slides", "د. مها", "practical", 38, [{ label: "سلايدات", url: "https://example.com/lab1" }]);
+  L("l6", "patho", 2, "Lab 2: Inflammation slides", "د. مها", "practical", 31, []);
+  L("l7", "pharma", 1, "Pharmacokinetics", "د. حيدر", "theory", 35, [{ label: "PDF", url: "https://example.com/ph1.pdf" }]);
+  L("l8", "pharma", 2, "Cardiac glycosides — Digoxin", "د. حيدر", "theory", 12, [{ label: "PDF", url: "https://example.com/ph2.pdf" }]);
+  L("l9", "micro", 1, "Staphylococci", "د. نور", "theory", 20, [{ label: "PDF", url: "https://example.com/mi1.pdf" }]);
+  put("users/me/done/l1", { at: now - 30 * D }); put("users/me/done/l2", { at: now - 20 * D }); put("users/me/done/l5", { at: now - 20 * D });
+  put("site/home", { tagline: "المنصة الرسمية لدفعة MUCOM 50 — من المرحلة الأولى لحد التخرج", about: "منصة تديرها ممثلية الدفعة لإيصال التبليغات والمحاضرات والمعلومات الشخصية لكل طالب بمكان واحد.", notice: "التسجيل مفتوح — سجّل باسمك ورقمك الجامعي", team: [{ name: "حسن رائد سعدون جمعة", role: "ممثل الدفعة · V1" }, { name: "احمد جاسم محمد مهنا", role: "مساعد الممثل A · V1A" }, { name: "عبد الله داود سامي سجاد", role: "مساعد الممثل B · V1B" }], contacts: [{ label: "بوت الدفعة", url: "https://t.me/mucom50_bot" }] });
+  ["a2", "a1"].forEach((id) => { store.get(`announcements/${id}`).public = true; });
+  put("config/public", { requireApproval: true, currentStage: 3 });
+  put("config/private", { webhookUrl: "" });
+  put("audit/x1", { actor: "me", actorName: "حسن رائد سعدون", action: "approve", target: "u2", detail: "قبول + كود A01", at: now - 6 * D });
+}

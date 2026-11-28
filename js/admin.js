@@ -1,0 +1,473 @@
+// تبويب «الإدارة»: الطلاب، المطابقة، القائمة الرسمية، بطاقات معلوماتي، المسودات، السجل، الإعدادات
+import { GROUPS, SERIES, ROLES, NOW, STAGE_NAMES } from "./data.js";
+import { STAGES, DEFAULT_SUBJECTS } from "./config.js";
+import { S, isAdmin, audit, getUsers, currentStage, getSubjects } from "./state.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDateTime, ago, icon, normName, nameScore, cleanName, readTable, guessCol, downloadCSV, today, targetLabel } from "./ui.js";
+import { openCompose, publish, mirrorToTelegram } from "./compose.js";
+import { secSite } from "./site.js";
+
+const SECS = () => [["users", "الطلاب"], ["match", "المطابقة"], ["roster", "القائمة الرسمية"], ["cards", "بطاقات معلوماتي"], ["subjects", "المواد"], ["drafts", "المسودات"], ...(isAdmin() ? [["site", "الموقع"], ["audit", "السجل"], ["settings", "الإعدادات"]] : [])];
+let V;
+export async function renderAdmin(v) {
+  V = v;
+  if (!SECS().some((s) => s[0] === S.adminSec)) S.adminSec = "users";
+  v.innerHTML = `<section class="admin">
+    <div class="cats">${SECS().map(([k, t]) => `<button class="cat ${S.adminSec === k ? "on" : ""}" data-sec="${k}">${t}</button>`).join("")}</div>
+    <div id="sec"></div></section>`;
+  $$("[data-sec]", v).forEach((b) => (b.onclick = () => { S.adminSec = b.dataset.sec; $$("[data-sec]", v).forEach((x) => x.classList.toggle("on", x === b)); renderSec(); }));
+  renderSec();
+}
+const sec = () => $("#sec", V);
+function renderSec() {
+  const el = sec(); el.innerHTML = `<div class="skel"></div>`;
+  ({ users: secUsers, match: secMatch, roster: secRoster, cards: secCards, drafts: secDrafts, subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
+}
+async function ensure(force = false) {
+  if (force) { S.users = null; S.roster = null; }
+  const [, r] = await Promise.all([getUsers(), S.roster || S.api.query("roster")]);
+  S.roster = r;
+}
+const normGroup = (g) => { const s = String(g || "").toUpperCase().replace(/\s+/g, "").replace(/^([A-Z])0?([1-9])$/, "$1$2"); return GROUPS.includes(s) ? s : ""; };
+
+/* =================== المطابقة =================== */
+// الحجز يعتبر ملغي إذا صاحبه حذف حسابه؛ والسجل محجوز إذا حساب مقبول ياخذ نفس الكود (مثل حساب الممثل)
+const liveClaim = (r) => (r.claimedBy && (!S.users || S.users.some((x) => x.uid === r.claimedBy)))
+  || (!!r.code && !!S.users && S.users.some((x) => x.status === "approved" && x.code === r.code));
+const claimer = (r) => (S.users || []).find((x) => x.uid === r.claimedBy || (r.code && x.status === "approved" && x.code === r.code));
+// المطابقة: بالرقم الجامعي إذا موجود بالقائمة، وإلا بالاسم داخل نفس الكروب
+export function matchFor(u, roster = S.roster) {
+  const byId = u.uniId ? roster.find((r) => r.uniId && r.uniId === u.uniId) : null;
+  if (byId) {
+    const c = claimer(byId);
+    if (liveClaim(byId) && c && c.uid !== u.uid) return { kind: "claimed", r: byId };
+    if (c && c.uid === u.uid) return { kind: "done", r: byId };
+    const sc = nameScore(u.name, byId.name), sameG = byId.subgroup === u.subgroup;
+    if (sc >= 0.75 && sameG) return { kind: "exact", r: byId };
+    return { kind: "diff", r: byId, nameOk: sc >= 0.75, groupOk: sameG };
+  }
+  const scored = roster.map((r) => ({ r, sc: nameScore(u.name, r.name) })).filter((x) => x.sc >= 0.75).sort((a, b) => b.sc - a.sc);
+  const free = scored.filter((x) => !liveClaim(x.r));
+  const inGroup = free.filter((x) => x.r.subgroup === u.subgroup);
+  // مطابق: اسم واحد بس يشبهه بكل القائمة، وبنفس كروبه
+  if (inGroup.length === 1 && free.length === 1) return { kind: "exact", r: inGroup[0].r };
+  if (inGroup.length > 1) return { kind: "name", r: inGroup[0].r, many: inGroup.length };
+  if (free.length >= 1) return { kind: "diff", r: free[0].r, nameOk: true, groupOk: false };
+  if (scored.length) return { kind: "claimed", r: scored[0].r };
+  return { kind: "none", cands: [] };
+}
+const ROLE_AR = { admin: "ممثل", assistant: "مساعد", leader: "ليدر", student: "طالب" };
+const roleFrom = (t) => { const x = String(t || ""); return /ممثل الدفعة|ممثل المرحلة|^ممثل$/.test(x) ? "admin" : /مساعد/.test(x) ? "assistant" : /ليدر|قائد/.test(x) ? "leader" : "student"; };
+const KIND = { exact: ["مطابق", "ok"], name: ["أكثر من اسم مشابه", "warn"], diff: ["اختلاف", "warn"], claimed: ["محجوز لحساب ثاني", "bad"], none: ["غير موجود بالقائمة", "bad"], done: ["تمت المطابقة", "ok"] };
+
+async function approveWith(u, r, kind) {
+  const code = r.code || u.code || "";
+  if (code && S.users.some((x) => x.uid !== u.uid && (x.code || "").toUpperCase() === code.toUpperCase())) throw new Error(`الكود ${code} مستخدم لحساب ثاني`);
+  const patch = { status: "approved", code, officialName: r.name, name: r.name, subgroup: r.subgroup, mainGroup: r.subgroup[0], uniId: r.uniId || u.uniId || "", match: kind };
+  // الصفة من القائمة الرسمية: المساعد والليدر ياخذون دورهم تلقائياً (الممثل فقط يقدر يمنح الأدوار)
+  if (isAdmin() && (r.role === "assistant" || r.role === "leader") && u.role === "student") {
+    patch.role = r.role; patch.leaderOf = r.role === "leader" ? r.subgroup : "";
+  }
+  await S.api.batch([{ op: "update", path: `users/${u.uid}`, data: patch }, { op: "update", path: `roster/${r.id}`, data: { claimedBy: u.uid } }]);
+  Object.assign(u, patch); r.claimedBy = u.uid;
+  audit("approve", u.uid, `${r.name} · ${code} · ${kind}${patch.role ? " · " + ROLES[patch.role] : ""}`);
+}
+async function secMatch() {
+  await ensure();
+  const el = sec();
+  if (!S.roster.length) { el.innerHTML = `<div class="note-card">ارفع القائمة الرسمية أولاً من قسم «القائمة الرسمية» حتى تشتغل المطابقة.</div>`; return; }
+  const pend = S.users.filter((u) => u.status === "pending").map((u) => ({ u, m: matchFor(u) }));
+  const exact = pend.filter((x) => x.m.kind === "exact");
+  const order = { exact: 0, name: 1, diff: 2, claimed: 3, none: 4 };
+  pend.sort((a, b) => order[a.m.kind] - order[b.m.kind]);
+  el.innerHTML = `<div class="kpis">${[["قيد المراجعة", pend.length], ["مطابق", exact.length], ["يحتاج نظر", pend.length - exact.length], ["ما سجلوا", S.roster.filter((r) => !r.claimedBy).length]].map(([k, v]) => `<div class="kpi"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
+    ${exact.length ? `<button class="btn primary block mt" id="bulk">${icon.check} قبول كل المطابقين (${exact.length})</button>` : ""}
+    <p class="muted small mt">المطابق = الاسم يطابق اسم واحد بالقائمة الرسمية وبنفس الكروب (أو الرقم الجامعي إذا موجود بالقائمة). عند القبول ياخذ الاسم والكود من القائمة، والمساعد والليدر ياخذون دورهم تلقائياً. الباقي راجعه يدوياً.</p>
+    <div class="mlist">${pend.map(({ u, m }) => `<div class="mrow" data-u="${esc(u.uid)}">
+      <div><strong>${esc(u.name)}</strong><small dir="ltr">${esc(u.uniId || "—")} · ${esc(u.subgroup)}</small>
+        ${m.r && m.kind !== "exact" ? `<small class="official">بالقائمة: ${esc(m.r.name)} · ${esc(m.r.subgroup)} · ${esc(m.r.uniId)}</small>` : ""}</div>
+      <span class="mk ${KIND[m.kind][1]}">${KIND[m.kind][0]}</span></div>`).join("") || `<div class="empty"><p>ماكو طلبات معلّقة 👌</p></div>`}</div>`;
+  const bulk = $("#bulk", el);
+  if (bulk) confirmClick(bulk, async () => {
+    let ok = 0, fail = 0;
+    for (const { u, m } of exact) { try { await approveWith(u, m.r, "exact"); ok++; } catch (e) { console.warn(e); fail++; } }
+    toast(`انقبل ${ok}${fail ? ` · فشل ${fail}` : ""}`); secMatch();
+  }, `قبول ${exact.length} طالب؟ اضغط للتأكيد`);
+  $$("[data-u]", el).forEach((row) => (row.onclick = () => { const x = pend.find((p) => p.u.uid === row.dataset.u); openMatch(x.u, x.m); }));
+}
+function openMatch(u, m) {
+  const r = m.r;
+  const b = openSheet(`<div class="form"><h2>${esc(u.name)}</h2>
+    <span class="mk ${KIND[m.kind][1]}">${KIND[m.kind][0]}</span>
+    <div class="scroll"><table class="tbl cmp"><thead><tr><th></th><th>سجّل</th><th>القائمة الرسمية</th></tr></thead><tbody>
+      <tr><td>الاسم</td><td>${esc(u.name)}</td><td>${r ? esc(r.name) : "—"}</td></tr>
+      <tr><td>الرقم الجامعي</td><td dir="ltr">${esc(u.uniId || "—")}</td><td dir="ltr">${r ? esc(r.uniId) : "—"}</td></tr>
+      <tr><td>الكروب</td><td>${esc(u.subgroup)}</td><td>${r ? esc(r.subgroup) : "—"}</td></tr>
+      <tr><td>الكود</td><td>—</td><td dir="ltr">${r ? esc(r.code || "—") : "—"}</td></tr>
+      ${r && r.role && r.role !== "student" ? `<tr><td>الصفة</td><td>—</td><td>${esc(ROLE_AR[r.role] || "")}</td></tr>` : ""}
+    </tbody></table></div>
+    <p class="muted small" dir="ltr">${esc(u.email || "")} · ${u.createdAt ? ago(u.createdAt) : ""}</p>
+    ${m.kind === "claimed" ? `<div class="note-card bad">هذا السجل مربوط بحساب ثاني. ممكن شخص سجّل باسم غيره، أو نفس الطالب سجّل بحسابين — راجعهم قبل أي إجراء.</div>` : ""}
+    ${m.kind === "name" ? `<div class="note-card">بنفس الكروب ${m.many} أسماء تشبه هذا الاسم. تأكد إنه المقصود، أو ابحث يدوياً تحت.</div>` : ""}
+    ${m.kind !== "exact" ? `<label class="field"><span>ابحث بالقائمة يدوياً</span><input id="rs" placeholder="اسم أو رقم جامعي"></label><div id="rsr" class="pick"></div>` : ""}
+    <div class="row-actions">
+      ${r && m.kind !== "claimed" ? `<button class="btn primary" id="ap">قبول واعتماد بيانات القائمة</button>` : ""}
+      <button class="btn danger" id="rej">رفض</button>
+    </div></div>`);
+  const ap = $("#ap", b);
+  if (ap) ap.onclick = async () => { try { await approveWith(u, r, m.kind); closeSheet(); toast("انقبل وتطابق"); secMatch(); } catch (e) { toast(e.message || "تعذر", "err"); } };
+  confirmClick($("#rej", b), async () => { await S.api.update(`users/${u.uid}`, { status: "rejected" }); u.status = "rejected"; audit("reject", u.uid, u.name); closeSheet(); secMatch(); });
+  const rs = $("#rs", b);
+  if (rs) rs.oninput = () => {
+    const q = rs.value.trim(); const box = $("#rsr", b);
+    if (q.length < 2) { box.innerHTML = ""; return; }
+    const hits = S.roster.filter((x) => !liveClaim(x) && (normName(x.name).includes(normName(q)) || (x.uniId || "").includes(q) || (x.code || "").toUpperCase() === q.toUpperCase())).slice(0, 8);
+    box.innerHTML = hits.map((x) => `<button class="pick-row" data-r="${esc(x.id)}"><strong>${esc(x.name)}</strong><small dir="ltr">${esc(x.uniId)} · ${esc(x.subgroup)} · ${esc(x.code || "")}</small></button>`).join("") || `<p class="muted small">ماكو نتائج</p>`;
+    $$("[data-r]", box).forEach((x) => (x.onclick = async () => { try { await approveWith(u, S.roster.find((y) => y.id === x.dataset.r), "manual"); closeSheet(); toast("انقبل"); secMatch(); } catch (e) { toast(e.message || "تعذر", "err"); } }));
+  };
+}
+
+/* =================== الطلاب =================== */
+async function secUsers() {
+  try { await ensure(); } catch { sec().innerHTML = `<p class="muted">تعذر تحميل الطلاب</p>`; return; }
+  const u = S.users, c = (f) => u.filter(f).length;
+  sec().innerHTML = `<div class="kpis">${[["المسجلين", u.length], ["مقبول", c((x) => x.status === "approved")], ["قيد المراجعة", c((x) => x.status === "pending")], ["A / B", `${c((x) => x.mainGroup === "A")} / ${c((x) => x.mainGroup === "B")}`]].map(([k, v]) => `<div class="kpi"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
+    <div class="admin-tools">
+      <div class="seg small">${[["pending", "قيد المراجعة"], ["approved", "مقبول"], ["staff", "الكادر"], ["rejected", "مرفوض"], ["all", "الكل"]].map(([k, t]) => `<button class="seg-b ${S.userFilter === k ? "on" : ""}" data-uf="${k}">${t}</button>`).join("")}</div>
+      <div class="search">${icon.search}<input id="uq" type="search" placeholder="اسم، كود، رقم جامعي، بريد، كروب" value="${esc(S.userQ)}"></div>
+    </div>
+    <div id="ulist"></div>
+    <div class="admin-foot"><button class="btn" id="csv">تصدير CSV</button><button class="btn ghost" id="reload">تحديث</button></div>`;
+  $$("[data-uf]").forEach((b) => (b.onclick = () => { S.userFilter = b.dataset.uf; $$("[data-uf]").forEach((x) => x.classList.toggle("on", x === b)); listUsers(); }));
+  $("#uq").oninput = (e) => { S.userQ = e.target.value; listUsers(); };
+  $("#csv").onclick = () => downloadCSV(`mucom50-students-${today()}.csv`, [["الكود", "الاسم", "الاسم الرسمي", "الرقم الجامعي", "المجموعة", "الكروب", "الدور", "الحالة", "البريد"],
+    ...[...S.users].sort((a, b) => (a.subgroup + (a.code || "")).localeCompare(b.subgroup + (b.code || ""))).map((x) => [x.code, x.name, x.officialName, x.uniId, x.mainGroup, x.subgroup, ROLES[x.role], x.status, x.email])]);
+  $("#reload").onclick = async () => { await ensure(true); secUsers(); };
+  listUsers();
+}
+function listUsers() {
+  const el = $("#ulist"); if (!el) return;
+  const q = S.userQ.trim().toLowerCase();
+  let list = S.users.filter((u) => S.userFilter === "all" ? true : S.userFilter === "staff" ? u.role !== "student" : u.status === S.userFilter);
+  if (q) list = list.filter((u) => [u.name, u.officialName, u.code, u.email, u.subgroup, u.uniId].join(" ").toLowerCase().includes(q));
+  list.sort((a, b) => (a.subgroup || "").localeCompare(b.subgroup || "") || (a.code || "~").localeCompare(b.code || "~") || a.name.localeCompare(b.name, "ar"));
+  const counts = {}; S.users.forEach((u) => { const k = normName(u.name); counts[k] = (counts[k] || 0) + 1; });
+  if (!list.length) { el.innerHTML = `<div class="empty"><p>ماكو أحد هنا</p></div>`; return; }
+  el.innerHTML = `<p class="muted small count">${list.length} حساب</p>` + list.map((u) => `<div class="urow" data-u="${esc(u.uid)}">
+    <div class="u-main"><strong>${esc(u.name)}</strong>${counts[normName(u.name)] > 1 ? `<span class="warn">مكرر؟</span>` : ""}<small>${esc(u.email || "")}</small></div>
+    <div class="u-side"><span class="code ${u.code ? "" : "none"}">${esc(u.code || "—")}</span><span class="grp">${esc(u.subgroup)}</span>
+      ${u.role !== "student" ? `<span class="role ${u.role}">${ROLES[u.role]}</span>` : ""}
+      ${u.status === "pending" ? `<span class="st open">جديد</span>` : u.status === "rejected" ? `<span class="st rej">مرفوض</span>` : ""}</div></div>`).join("");
+  $$("[data-u]", el).forEach((r) => (r.onclick = () => openUser(r.dataset.u)));
+}
+function suggestCode(subgroup, uid) {
+  const letter = SERIES[GROUPS.indexOf(subgroup)]; if (!letter) return "";
+  const used = new Set([...S.users.filter((x) => x.uid !== uid).map((x) => x.code), ...S.roster.map((r) => r.code)].filter((c) => c && c[0] === letter).map((c) => parseInt(c.slice(1), 10)));
+  let n = 1; while (used.has(n)) n++;
+  return letter + String(n).padStart(2, "0");
+}
+function openUser(uid) {
+  const u = S.users.find((x) => x.uid === uid); if (!u) return;
+  const self = uid === S.user.uid;
+  const b = openSheet(`<form id="uf" class="form">
+    <h2>${esc(u.name)}</h2>
+    <p class="muted small" dir="ltr">${esc(u.email || "")}${u.createdAt ? " · " + fmtDate(u.createdAt) : ""}</p>
+    ${u.officialName && u.officialName !== u.name ? `<p class="muted small">الاسم الرسمي: ${esc(u.officialName)}</p>` : ""}
+    <div class="two">
+      <label class="field"><span>الكود</span><div class="inline"><input name="code" maxlength="8" dir="ltr" value="${esc(u.code || "")}" placeholder="C15"><button type="button" class="btn sm" id="sug">اقتراح</button></div></label>
+      <label class="field"><span>الكروب</span><select name="subgroup">${GROUPS.map((g) => `<option ${g === u.subgroup ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+    </div>
+    <div class="two">
+      <label class="field"><span>الاسم</span><input name="name" value="${esc(u.name)}" maxlength="80"></label>
+      <label class="field"><span>الرقم الجامعي</span><input name="uniId" dir="ltr" value="${esc(u.uniId || "")}" maxlength="20"></label>
+    </div>
+    <div class="field"><span>الحالة</span><div class="seg">${[["approved", "مقبول"], ["pending", "قيد المراجعة"], ["rejected", "مرفوض"]].map(([k, t]) => `<button type="button" class="seg-b ${u.status === k ? "on" : ""}" data-st="${k}" ${self ? "disabled" : ""}>${t}</button>`).join("")}</div></div>
+    ${isAdmin() ? `<div class="two">
+      <label class="field"><span>الدور</span><select name="role" ${self ? "disabled" : ""}>${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="field"><span>قائد على كروب</span><select name="leaderOf"><option value="">—</option>${GROUPS.map((g) => `<option ${g === u.leaderOf ? "selected" : ""}>${g}</option>`).join("")}</select></label></div>` : ""}
+    <input type="hidden" name="status" value="${u.status}">
+    <button class="btn primary block" type="submit">حفظ</button>
+    ${isAdmin() && !self ? `<button class="btn danger block" type="button" id="udel">حذف الحساب</button>` : ""}</form>`);
+  const f = $("#uf", b);
+  $("#sug", f).onclick = () => { f.code.value = suggestCode(f.subgroup.value, uid); };
+  $$("[data-st]", f).forEach((x) => (x.onclick = () => { $$("[data-st]", f).forEach((y) => y.classList.toggle("on", y === x)); f.status.value = x.dataset.st; }));
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const code = f.code.value.trim().toUpperCase();
+    if (code && S.users.some((x) => x.uid !== uid && (x.code || "").toUpperCase() === code)) return toast(`الكود ${code} مستخدم لحساب ثاني`, "err");
+    const patch = { code, status: f.status.value, name: cleanName(f.name.value), uniId: f.uniId.value.trim(), subgroup: f.subgroup.value, mainGroup: f.subgroup.value[0] };
+    if (isAdmin() && f.role && !self) { patch.role = f.role.value; patch.leaderOf = patch.role === "leader" ? f.leaderOf.value || f.subgroup.value : ""; }
+    const changes = Object.keys(patch).filter((k) => patch[k] !== u[k]);
+    if (!changes.length) return closeSheet();
+    try {
+      await S.api.update(`users/${uid}`, patch);
+      audit("user_edit", uid, `${patch.name}: ${changes.map((k) => `${k}=${patch[k]}`).join(", ")}`);
+      Object.assign(u, patch); closeSheet(); listUsers(); toast("تم الحفظ");
+    } catch (err) { console.error(err); toast("تعذر الحفظ — صلاحيات غير كافية", "err"); }
+  };
+  confirmClick($("#udel", b), async () => {
+    const r = S.roster.find((x) => x.claimedBy === uid);
+    await S.api.batch([{ op: "delete", path: `users/${uid}` }, ...(r ? [{ op: "update", path: `roster/${r.id}`, data: { claimedBy: "" } }] : [])]);
+    if (r) r.claimedBy = "";
+    S.users = S.users.filter((x) => x.uid !== uid); audit("user_delete", uid, u.name); closeSheet(); listUsers(); toast("تم الحذف");
+  });
+}
+
+/* =================== القائمة الرسمية =================== */
+async function secRoster() {
+  await ensure();
+  const R = S.roster, claimed = R.filter(liveClaim).length;
+  sec().innerHTML = `<div class="kpis">${[["بالقائمة", R.length], ["سجّلوا", claimed], ["ما سجّلوا", R.length - claimed], ["النسبة", R.length ? Math.round((claimed / R.length) * 100) + "%" : "—"]].map(([k, v]) => `<div class="kpi"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
+    <div class="note-card mt">القائمة الرسمية هي المرجع: عند القبول، الاسم والكروب والكود والصفة ينأخذون منها. ارفع ملف Excel أو CSV فيه الأعمدة: الكود، الاسم، الكروب، والصفة (والرقم الجامعي إذا متوفر).</div>
+    <div class="row-actions"><label class="btn primary file-btn">${R.length ? "تحديث القائمة" : "رفع القائمة"}<input type="file" id="rf" accept=".csv,.xlsx,.xls,text/csv" hidden></label>
+      ${R.length ? `<button class="btn" id="rcsv">تصدير مع الحالة</button><button class="btn" id="miss">تصدير اللي ما سجلوا</button>` : ""}</div>
+    ${R.length ? `<div class="admin-tools"><div class="search">${icon.search}<input id="rq" type="search" placeholder="بحث بالقائمة"></div>
+      <select id="rg"><option value="">كل الكروبات</option>${GROUPS.map((g) => `<option>${g}</option>`).join("")}</select>
+      <label class="switch"><input type="checkbox" id="ronly"><i></i><span>بس اللي ما سجلوا</span></label></div><div id="rlist"></div>
+      ${isAdmin() ? `<button class="btn danger sm mt" id="rclear">مسح القائمة كاملة</button>` : ""}` : ""}`;
+  $("#rf").onchange = (e) => e.target.files[0] && importRoster(e.target.files[0]);
+  if (!R.length) return;
+  const rows = (rs) => rs.map((r) => [r.code, r.name, r.subgroup, ROLE_AR[r.role] || "طالب", r.uniId, liveClaim(r) ? "سجّل" : "ما سجّل"]);
+  const head = ["الكود", "الاسم", "الكروب", "الصفة", "الرقم الجامعي", "الحالة"];
+  $("#rcsv").onclick = () => downloadCSV(`roster-status-${today()}.csv`, [head, ...rows(sortR(R))]);
+  $("#miss").onclick = () => downloadCSV(`not-registered-${today()}.csv`, [head, ...rows(sortR(R.filter((r) => !liveClaim(r))))]);
+  const draw = () => {
+    const q = $("#rq").value.trim(), g = $("#rg").value, only = $("#ronly").checked;
+    let L = R.filter((r) => (!g || r.subgroup === g) && (!only || !liveClaim(r)) && (!q || normName(r.name).includes(normName(q)) || (r.uniId || "").includes(q) || (r.code || "").toUpperCase().includes(q.toUpperCase())));
+    L = sortR(L);
+    $("#rlist").innerHTML = `<p class="muted small count">${L.length}</p>` + L.slice(0, 300).map((r) => `<div class="urow static"><div class="u-main"><strong>${esc(r.name)}</strong>${r.uniId ? `<small dir="ltr">${esc(r.uniId)}</small>` : ""}</div>
+      <div class="u-side"><span class="code ${r.code ? "" : "none"}">${esc(r.code || "—")}</span><span class="grp">${esc(r.subgroup)}</span>${r.role && r.role !== "student" ? `<span class="role ${r.role}">${ROLE_AR[r.role]}</span>` : ""}${liveClaim(r) ? `<span class="st ok">سجّل</span>` : `<span class="st open">ما سجّل</span>`}</div></div>`).join("") + (L.length > 300 ? `<p class="muted small">… استخدم البحث لعرض الباقي</p>` : "");
+  };
+  ["rq", "rg", "ronly"].forEach((id) => ($("#" + id).oninput = draw)); draw();
+  confirmClick($("#rclear"), async () => {
+    await S.api.batch(R.map((r) => ({ op: "delete", path: `roster/${r.id}` })));
+    audit("roster_clear", "", `${R.length} سجل`); S.roster = []; toast("انمسحت القائمة"); secRoster();
+  }, "يمسح كل القائمة! اضغط للتأكيد");
+}
+const sortR = (L) => [...L].sort((a, b) => a.subgroup.localeCompare(b.subgroup) || (a.code || "~").localeCompare(b.code || "~") || a.name.localeCompare(b.name, "ar"));
+
+async function importRoster(file) {
+  let table;
+  try { table = await readTable(file); } catch (e) { return toast("تعذر قراءة الملف", "err"); }
+  if (table.length < 2) return toast("الملف فارغ أو ما بيه عناوين", "err");
+  const head = table[0], body = table.slice(1);
+  const g = { name: guessCol(head, ["الاسم", "اسم", "name"]), uniId: guessCol(head, ["الرقم الجامعي", "جامعي", "uni", "student id"]), subgroup: guessCol(head, ["الكروب", "كروب", "المجموعة العملية", "group", "مجموعة"]), code: guessCol(head, ["الكود", "كود", "code", "رمز"]), role: guessCol(head, ["الصفة", "صفة", "الدور", "role"]) };
+  const opts = (sel, opt) => `${opt ? `<option value="-1">— بدون —</option>` : ""}${head.map((h, i) => `<option value="${i}" ${i === sel ? "selected" : ""}>${esc(h || "عمود " + (i + 1))}</option>`).join("")}`;
+  const b = openSheet(`<div class="form"><h2>استيراد القائمة الرسمية</h2>
+    <p class="muted small">${esc(file.name)} · ${body.length} صف</p>
+    <div class="two"><label class="field"><span>عمود الاسم</span><select id="c-name">${opts(g.name)}</select></label><label class="field"><span>الكروب (A1–B6)</span><select id="c-sg">${opts(g.subgroup)}</select></label></div>
+    <div class="two"><label class="field"><span>الكود</span><select id="c-code">${opts(g.code, true)}</select></label><label class="field"><span>الصفة</span><select id="c-role">${opts(g.role, true)}</select></label></div>
+    <label class="field"><span>الرقم الجامعي <em>(إذا موجود)</em></span><select id="c-uni">${opts(g.uniId, true)}</select></label>
+    <label class="switch"><input type="checkbox" id="gen" checked><i></i><span>توليد كود للي ما عنده (حسب نظام السلاسل A–L)</span></label>
+    <div id="prev"></div>
+    <button class="btn primary block" id="go" disabled>استيراد</button></div>`);
+  let parsed = [];
+  const run = () => {
+    const ci = (id) => +$(id, b).value;
+    const [n, u, s, c, ro] = ["#c-name", "#c-uni", "#c-sg", "#c-code", "#c-role"].map(ci);
+    const seen = new Map(), bad = [], dup = [], noId = [];
+    parsed = [];
+    body.forEach((row, i) => {
+      const rec = { name: cleanName(row[n]), uniId: u >= 0 ? String(row[u] || "").trim().replace(/[^\w-]/g, "") : "", subgroup: normGroup(row[s]), code: c >= 0 ? String(row[c] || "").trim().toUpperCase().replace(/\//g, "") : "", role: ro >= 0 ? roleFrom(row[ro]) : "student" };
+      if (!rec.name) return;
+      if (!rec.subgroup) { bad.push(`${i + 2}: ${row[s] || "فارغ"}`); return; }
+      if (u >= 0 && !rec.uniId) noId.push(i + 2);
+      const key = rec.uniId || rec.code || "";
+      if (key && seen.has(key)) { dup.push(key); return; }
+      if (key) seen.set(key, 1);
+      parsed.push(rec);
+    });
+    if ($("#gen", b).checked) {
+      const used = new Set([...parsed.map((r) => r.code), ...S.roster.map((r) => r.code), ...S.users.map((x) => x.code)].filter(Boolean));
+      const next = {};
+      parsed.forEach((r) => {
+        if (r.code) return;
+        const old = r.uniId && S.roster.find((x) => x.uniId === r.uniId); if (old && old.code) { r.code = old.code; return; }
+        const old2 = !old && S.roster.find((x) => x.code && normName(x.name) === normName(r.name) && x.subgroup === r.subgroup); if (old2) { r.code = old2.code; return; }
+        const L = SERIES[GROUPS.indexOf(r.subgroup)]; let k = next[L] || 1, code;
+        do { code = L + String(k++).padStart(2, "0"); } while (used.has(code));
+        next[L] = k; used.add(code); r.code = code;
+      });
+    }
+    const codeDup = parsed.map((r) => r.code).filter((x, i, a) => x && a.indexOf(x) !== i);
+    const byG = {}; parsed.forEach((r) => (byG[r.subgroup] = (byG[r.subgroup] || 0) + 1));
+    $("#prev", b).innerHTML = `<div class="preview">
+      <p><strong>${parsed.length}</strong> طالب جاهز للاستيراد</p>
+      <div class="gcount" style="grid-template-columns:repeat(${Math.min(6, GROUPS.length)},1fr)">${GROUPS.map((x) => `<span><b dir="ltr">${x}</b>${byG[x] || 0}</span>`).join("")}</div>
+      ${bad.length ? `<p class="bad">كروب غير صالح (${bad.length}) — الصف: ${esc(bad.slice(0, 6).join("، "))}${bad.length > 6 ? "…" : ""}</p>` : ""}
+      ${noId.length ? `<p class="warn-t">بدون رقم جامعي (${noId.length}) — ينطابقون بالاسم والكروب</p>` : ""}
+      ${dup.length ? `<p class="bad">مكرر — ما ينستورد (${dup.length}): ${esc(dup.slice(0, 5).join("، "))}</p>` : ""}
+      <p class="muted small">الصفات: ${["admin", "assistant", "leader"].map((k) => `${ROLE_AR[k]} ${parsed.filter((r) => r.role === k).length}`).join(" · ")}</p>
+      ${codeDup.length ? `<p class="bad">كود مكرر: ${esc([...new Set(codeDup)].slice(0, 6).join("، "))} — صلّحه بالملف</p>` : ""}
+      <p class="muted small">الصفوف اللي بيها مشكلة ما تنستورد. السجلات الموجودة تتحدث وتبقى مطابقتها.</p></div>`;
+    const noKey = parsed.filter((r) => !r.uniId && !r.code).length;
+    if (noKey) $("#prev", b).querySelector(".preview").insertAdjacentHTML("beforeend", `<p class="bad">${noKey} صف بدون كود ولا رقم جامعي — شغّل «توليد كود»</p>`);
+    $("#go", b).disabled = !parsed.length || codeDup.length > 0 || noKey > 0;
+  };
+  $$("select, #gen", b).forEach((x) => (x.onchange = run)); run();
+  $("#go", b).onclick = async () => {
+    const btn = $("#go", b); btn.disabled = true; btn.textContent = "جاري الاستيراد…";
+    const existing = new Map(S.roster.map((r) => [r.id, r]));
+    // رقم الوثيقة = الرقم الجامعي إذا موجود، وإلا الكود
+    try {
+      await S.api.batch(parsed.map((r) => { const id = r.uniId || r.code; return { op: "set", path: `roster/${id}`, data: existing.has(id) ? r : { ...r, claimedBy: "" }, merge: true }; }));
+      audit("roster_import", "", `${parsed.length} طالب من ${file.name}`);
+      S.roster = null; closeSheet(); toast(`انستورد ${parsed.length}`); secRoster();
+    } catch (e) { console.error(e); toast("تعذر الاستيراد", "err"); btn.disabled = false; btn.textContent = "استيراد"; }
+  };
+}
+
+/* =================== بطاقات معلوماتي =================== */
+async function secCards() {
+  const sets = (await S.api.query("personalInfo").catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
+  sec().innerHTML = `<div class="note-card">كل بطاقة = ملف (مثل توزيع القاعات أو مجاميع السمنار). كل طالب يشوف صفّه فقط حسب كوده بتبويب «معلوماتي».</div>
+    <div class="row-actions"><button class="btn primary" id="newc">${icon.plus.replace(/24/g, "16")} بطاقة جديدة</button></div>
+    <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${(s.columns || []).map(esc).join("، ")}${s.rowCount != null ? ` · ${s.rowCount} صف` : ""}</small></div>
+      <div class="u-side"><label class="switch sm"><input type="checkbox" data-act="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm danger" data-del="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ماكو بطاقات بعد</p></div>`}</div>`;
+  $("#newc").onclick = newCard;
+  $$("[data-act]").forEach((x) => (x.onchange = async () => { await S.api.update(`personalInfo/${x.dataset.act}`, { active: x.checked }); toast(x.checked ? "صارت ظاهرة للطلاب" : "انخفت عن الطلاب"); }));
+  $$("[data-del]").forEach((x) => confirmClick(x, async () => {
+    const id = x.dataset.del, rows = await S.api.query(`personalInfo/${id}/rows`);
+    await S.api.batch([...rows.map((r) => ({ op: "delete", path: `personalInfo/${id}/rows/${r.id}` })), { op: "delete", path: `personalInfo/${id}` }]);
+    audit("card_delete", id, ""); toast("انحذفت"); secCards();
+  }, "متأكد؟"));
+}
+async function newCard() {
+  await ensure();
+  const b = openSheet(`<div class="form"><h2>بطاقة جديدة</h2>
+    <label class="field"><span>العنوان</span><input id="ct" maxlength="80" placeholder="قاعات امتحان نصف السنة"></label>
+    <label class="field"><span>ملاحظة للطلاب <em>(اختياري)</em></span><input id="cn" maxlength="200" placeholder="احضر قبل الموعد بـ 20 دقيقة"></label>
+    <label class="btn file-btn block">اختر ملف Excel / CSV<input type="file" id="cf" accept=".csv,.xlsx,.xls,text/csv" hidden></label>
+    <div id="cmap"></div></div>`);
+  $("#cf", b).onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    let table; try { table = await readTable(file); } catch { return toast("تعذر قراءة الملف", "err"); }
+    if (table.length < 2) return toast("الملف فارغ", "err");
+    const head = table[0], body = table.slice(1);
+    const kc = guessCol(head, ["الكود", "كود", "code"]), ku = guessCol(head, ["الرقم الجامعي", "جامعي", "uni"]);
+    $("#cmap", b).innerHTML = `<p class="muted small">${esc(file.name)} · ${body.length} صف</p>
+      <div class="two"><label class="field"><span>عمود التعريف</span><select id="kcol">${head.map((h, i) => `<option value="${i}" ${i === (kc >= 0 ? kc : ku) ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>
+      <label class="field"><span>نوعه</span><select id="ktype"><option value="code" ${kc >= 0 ? "selected" : ""}>كود الطالب</option><option value="uni" ${kc < 0 && ku >= 0 ? "selected" : ""}>الرقم الجامعي</option></select></label></div>
+      <div class="field"><span>الأعمدة اللي يشوفها الطالب</span><div class="chips">${head.map((h, i) => `<label class="chip-check"><input type="checkbox" data-col="${i}" ${i !== kc && i !== ku ? "checked" : ""}><span>${esc(h)}</span></label>`).join("")}</div></div>
+      <div id="cprev"></div><button class="btn primary block" id="csave">نشر البطاقة</button>`;
+    let rows = [];
+    const prev = () => {
+      const k = +$("#kcol", b).value, type = $("#ktype", b).value;
+      const cols = $$("[data-col]", b).filter((x) => x.checked).map((x) => +x.dataset.col);
+      const byUni = new Map(S.roster.map((r) => [r.uniId, r.code]));
+      const unmatched = []; rows = [];
+      body.forEach((r) => {
+        let key = String(r[k] || "").trim(); if (!key) return;
+        if (type === "uni") { const c = byUni.get(key.replace(/[^\w-]/g, "")); if (!c) { unmatched.push(key); return; } key = c; }
+        key = key.toUpperCase().replace(/\//g, "");
+        rows.push({ key, values: Object.fromEntries(cols.map((c) => [head[c], String(r[c] ?? "")])) });
+      });
+      const known = new Set([...S.roster.map((r) => r.code), ...S.users.map((u) => u.code)].filter(Boolean));
+      const unknown = rows.filter((r) => !known.has(r.key)).map((r) => r.key);
+      $("#cprev", b).innerHTML = `<div class="preview"><p><strong>${rows.length}</strong> صف جاهز · ${cols.length} عمود</p>
+        ${unmatched.length ? `<p class="bad">أرقام جامعية مو موجودة بالقائمة (${unmatched.length}): ${esc(unmatched.slice(0, 5).join("، "))}</p>` : ""}
+        ${unknown.length ? `<p class="warn-t">أكواد ما تعود لأي طالب معروف (${unknown.length}): ${esc(unknown.slice(0, 6).join("، "))}</p>` : ""}
+        ${rows[0] ? `<p class="muted small">مثال (${esc(rows[0].key)}): ${esc(Object.entries(rows[0].values).map(([a, v]) => `${a}: ${v}`).join(" · "))}</p>` : ""}</div>`;
+      return cols;
+    };
+    $$("#kcol, #ktype, [data-col]", b).forEach((x) => (x.onchange = prev)); prev();
+    $("#csave", b).onclick = async () => {
+      const title = $("#ct", b).value.trim(); if (!title) return toast("اكتب عنوان البطاقة", "err");
+      const cols = prev(); if (!rows.length || !cols.length) return toast("ماكو بيانات", "err");
+      const btn = $("#csave", b); btn.disabled = true; btn.textContent = "جاري النشر…";
+      try {
+        const id = S.api.newId("personalInfo");
+        await S.api.batch(rows.map((r) => ({ op: "set", path: `personalInfo/${id}/rows/${r.key}`, data: { values: r.values } })));
+        await S.api.set(`personalInfo/${id}`, { title, note: $("#cn", b).value.trim(), columns: cols.map((c) => head[c]), active: true, rowCount: rows.length, createdAt: NOW });
+        audit("card_create", id, `${title} · ${rows.length} صف`); closeSheet(); toast("انتشرت البطاقة"); secCards();
+      } catch (e) { console.error(e); toast("تعذر النشر", "err"); btn.disabled = false; btn.textContent = "نشر البطاقة"; }
+    };
+  };
+}
+
+/* =================== المواد (حسب المرحلة) =================== */
+let subjStage = null;
+async function secSubjects() {
+  const all = await getSubjects(true).catch(() => []);
+  if (subjStage == null) subjStage = currentStage();
+  const list = all.filter((x) => x.stage === subjStage);
+  const defs = DEFAULT_SUBJECTS[subjStage] || [];
+  sec().innerHTML = `<p class="muted small">مواد كل مرحلة تظهر بتبويب «المحاضرات». مواد المراحل السابقة تبقى كأرشيف للطلاب.</p>
+    <div class="seg small mt">${STAGES.map((st) => `<button class="seg-b ${st === subjStage ? "on" : ""}" data-sst="${st}">${STAGE_NAMES[st]}</button>`).join("")}</div>
+    <div class="clist">${list.map((x, i) => `<div class="crow static"><div><strong dir="auto">${esc(x.name)}</strong></div>
+      <div class="u-side"><button class="btn sm ghost" data-up="${esc(x.id)}" ${i ? "" : "disabled"} aria-label="لفوق">↑</button><button class="btn sm" data-ren="${esc(x.id)}">تعديل</button><button class="btn sm danger" data-sdel="${esc(x.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ماكو مواد لهالمرحلة</p></div>`}</div>
+    <form id="addsub" class="inline mt"><input name="n" maxlength="60" placeholder="اسم مادة جديدة"><button class="btn primary-soft" type="submit">إضافة</button></form>
+    ${!list.length && defs.length ? `<button class="btn block mt" id="defs">إضافة مواد المرحلة ${STAGE_NAMES[subjStage]} الافتراضية (${defs.length})</button>` : ""}`;
+  $$("[data-sst]").forEach((b) => (b.onclick = () => { subjStage = +b.dataset.sst; secSubjects(); }));
+  $("#addsub").onsubmit = async (e) => {
+    e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return;
+    await S.api.add("subjects", { name: n, stage: subjStage, order: list.length, createdAt: NOW }); audit("subject_create", "", `${n} · ${subjStage}`); S.subjects = null; secSubjects();
+  };
+  const d = $("#defs"); if (d) d.onclick = async () => {
+    await S.api.batch(defs.map((n, i) => ({ op: "set", path: `subjects/${S.api.newId("subjects")}`, data: { name: n, stage: subjStage, order: i, createdAt: NOW } })));
+    audit("subject_create", "", `${defs.length} مادة · ${subjStage}`); S.subjects = null; toast("انضافت المواد"); secSubjects();
+  };
+  $$("[data-ren]").forEach((b) => (b.onclick = async () => {
+    const x = list.find((y) => y.id === b.dataset.ren);
+    const bd = openSheet(`<form id="rn" class="form"><h2>تعديل المادة</h2><label class="field"><span>الاسم</span><input name="n" maxlength="60" value="${esc(x.name)}"></label>
+      <label class="field"><span>المرحلة</span><select name="st">${STAGES.map((st) => `<option value="${st}" ${st === x.stage ? "selected" : ""}>${STAGE_NAMES[st]}</option>`).join("")}</select></label>
+      <button class="btn primary block" type="submit">حفظ</button></form>`);
+    $("#rn", bd).onsubmit = async (e) => { e.preventDefault(); await S.api.update(`subjects/${x.id}`, { name: e.target.n.value.trim() || x.name, stage: +e.target.st.value }); S.subjects = null; closeSheet(); secSubjects(); };
+  }));
+  $$("[data-up]").forEach((b) => (b.onclick = async () => {
+    const i = list.findIndex((y) => y.id === b.dataset.up); if (i < 1) return;
+    const order = list.map((y) => y.id); [order[i - 1], order[i]] = [order[i], order[i - 1]];
+    await S.api.batch(order.map((id, k) => ({ op: "update", path: `subjects/${id}`, data: { order: k } }))); S.subjects = null; secSubjects();
+  }));
+  $$("[data-sdel]").forEach((b) => confirmClick(b, async () => {
+    const id = b.dataset.sdel, n = await S.api.count("lectures", { where: [["subject", "==", id]] });
+    if (n) return toast(`بهالمادة ${n} محاضرة — احذفها أو انقلها أولاً`, "err");
+    await S.api.del(`subjects/${id}`); audit("subject_delete", id, ""); S.subjects = null; secSubjects();
+  }, "متأكد؟"));
+}
+
+/* =================== المسودات =================== */
+async function secDrafts() {
+  const list = (await S.api.query("drafts").catch(() => [])).sort((a, b) => (a.isTemplate - b.isTemplate) || ((a.publishAt || 9e15) - (b.publishAt || 9e15)));
+  sec().innerHTML = `<p class="muted small">المجدولة تنتشر تلقائياً بموعدها إذا مفعّلة الإعدادات المتقدمة (Cloud Functions). بدونها، انشرها من هنا بضغطة.</p>
+    <div class="clist">${list.map((d) => `<div class="crow" data-d="${esc(d.id)}"><div><strong>${esc(d.title)}</strong>
+      <small>${d.isTemplate ? "قالب" : d.publishAt ? `${icon.clock} ${fmtDateTime(d.publishAt)}${d.publishAt < Date.now() ? " · فات الموعد" : ""}` : "مسودة"} · ${esc(targetLabel(d.target))}</small></div>
+      <div class="u-side">${d.isTemplate ? "" : `<button class="btn sm" data-pub="${esc(d.id)}">نشر الآن</button>`}<button class="btn sm danger" data-del="${esc(d.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ماكو مسودات أو قوالب. من نافذة التبليغ الجديد افتح «جدولة / حفظ».</p></div>`}</div>`;
+  $$("[data-d]").forEach((r) => (r.onclick = (e) => { if (e.target.closest("button")) return; openCompose({ draft: list.find((d) => d.id === r.dataset.d) }); }));
+  $$("[data-pub]").forEach((x) => confirmClick(x, async () => { const d = list.find((y) => y.id === x.dataset.pub); await publish(d, d.id, true); secDrafts(); }, "تأكيد النشر"));
+  $$("[data-del]").forEach((x) => confirmClick(x, async () => { await S.api.del(`drafts/${x.dataset.del}`); secDrafts(); }, "متأكد؟"));
+}
+
+/* =================== السجل =================== */
+const ACT = { approve: "قبول", reject: "رفض", user_edit: "تعديل حساب", user_delete: "حذف حساب", ann_create: "نشر تبليغ", ann_edit: "تعديل تبليغ", ann_delete: "حذف تبليغ", ann_pin: "تثبيت", roster_import: "استيراد القائمة", roster_clear: "مسح القائمة", card_create: "بطاقة جديدة", card_delete: "حذف بطاقة", poll_create: "استبيان", poll_delete: "حذف استبيان", event_create: "موعد", event_edit: "تعديل موعد", event_delete: "حذف موعد", ticket_update: "رد على طلب", lecture_create: "محاضرة جديدة", lecture_edit: "تعديل محاضرة", lecture_delete: "حذف محاضرة", lecture_import: "استيراد محاضرات", site_edit: "تعديل الصفحة الرئيسية", subject_create: "إضافة مادة", subject_delete: "حذف مادة", settings: "الإعدادات" };
+async function secAudit() {
+  const list = await S.api.query("audit", { orderBy: [["at", "desc"]], limit: 150 }).catch(() => []);
+  sec().innerHTML = `<p class="muted small">آخر ${list.length} عملية للكادر.</p><ol class="audit">${list.map((a) => `<li><div><strong>${esc(ACT[a.action] || a.action)}</strong> · ${esc(a.actorName || "")}<small>${esc(a.detail || "")}</small></div><time>${fmtDateTime(a.at)}</time></li>`).join("") || `<div class="empty"><p>فارغ</p></div>`}</ol>
+    ${list.length ? `<button class="btn mt" id="acsv">تصدير CSV</button>` : ""}`;
+  const c = $("#acsv"); if (c) c.onclick = () => downloadCSV(`audit-${today()}.csv`, [["الوقت", "المنفّذ", "العملية", "التفاصيل"], ...list.map((a) => [new Date(a.at).toLocaleString("en-GB"), a.actorName, ACT[a.action] || a.action, a.detail])]);
+}
+
+/* =================== الإعدادات =================== */
+async function secSettings() {
+  const [pub, priv] = await Promise.all([S.api.get("config/public"), S.api.get("config/private")]);
+  sec().innerHTML = `<form id="sf" class="form card-pad">
+    <label class="field"><span>المرحلة الحالية للدفعة</span><select name="stage">${STAGES.map((st) => `<option value="${st}" ${st === currentStage() ? "selected" : ""}>${STAGE_NAMES[st]}</option>`).join("")}</select></label>
+    <p class="muted small">لما تنتقل الدفعة لمرحلة جديدة غيّرها هنا: التسجيل ياخذها تلقائياً، وتبويب المحاضرات يفتح على موادها، والمراحل القديمة تبقى أرشيف.</p>
+    <label class="switch"><input type="checkbox" name="req" ${pub?.requireApproval !== false ? "checked" : ""}><i></i><span>اشتراط المطابقة قبل رؤية المحتوى (موصى به)</span></label>
+    <p class="muted small">مشغّل (الافتراضي): أي أحد يكدر يدخل بحساب Google، بس ما يشوف التبليغات والمحاضرات إلا بعد ما يتطابق ويا القائمة الرسمية. إذا طفيته، أي حساب Google يشوف المحتوى مباشرة.</p>
+    <label class="field"><span>رابط Webhook للتلگرام (n8n)</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label>
+    <p class="muted small">يشوفه الممثل والمساعدين فقط.</p>
+    <div class="row-actions"><button class="btn primary" type="submit">حفظ</button><button class="btn" type="button" id="twh">إرسال تجربة</button></div></form>`;
+  const f = $("#sf");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const wh = f.wh.value.trim();
+    if (wh && !/^https:\/\//.test(wh)) return toast("الرابط لازم يبدأ بـ https://", "err");
+    try {
+      await S.api.set("config/public", { requireApproval: f.req.checked, currentStage: +f.stage.value }, true);
+      S.pub.currentStage = +f.stage.value;
+      await S.api.set("config/private", { webhookUrl: wh }, true);
+      S.pub.requireApproval = f.req.checked; audit("settings", "", `approval=${f.req.checked}`); toast("تم الحفظ");
+    } catch { toast("تعذر الحفظ", "err"); }
+  };
+  $("#twh").onclick = () => mirrorToTelegram({ title: "تجربة ربط", body: "هذي رسالة تجريبية من منصة MUCOM 50.", category: "general", target: "all", links: [] }, true);
+}
