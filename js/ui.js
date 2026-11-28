@@ -1,0 +1,141 @@
+// أدوات الواجهة المشتركة
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const linkify = (t) => esc(t).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, "<br>");
+
+const rtf = new Intl.RelativeTimeFormat("ar-u-nu-latn", { numeric: "auto" });
+export function ago(ms) {
+  const s = (ms - Date.now()) / 1000, a = Math.abs(s);
+  if (a < 60) return "الآن";
+  if (a < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (a < 86400) return rtf.format(Math.round(s / 3600), "hour");
+  if (a < 86400 * 14) return rtf.format(Math.round(s / 86400), "day");
+  return fmtDate(ms);
+}
+export const fmtDate = (ms) => new Date(ms).toLocaleDateString("ar-IQ-u-nu-latn", { year: "numeric", month: "long", day: "numeric" });
+export const fmtDay = (ms) => new Date(ms).toLocaleDateString("ar-IQ-u-nu-latn", { weekday: "long", month: "long", day: "numeric" });
+export const fmtDateTime = (ms) => new Date(ms).toLocaleString("ar-IQ-u-nu-latn", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+export const toLocalInput = (ms, withTime) => { if (!ms) return ""; const s = new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString(); return withTime ? s.slice(0, 16) : s.slice(0, 10); };
+export const targetLabel = (t) => (t === "all" ? "كل المرحلة" : t.length === 1 ? `مجموعة ${t}` : `كروب ${t}`);
+
+export function toast(msg, kind = "") {
+  const t = $("#toast"); t.textContent = msg; t.className = "show " + kind;
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = ""), 3000);
+}
+
+// زر يحتاج ضغطتين للتأكيد
+export function confirmClick(btn, fn, label = "متأكد؟ اضغط مرة ثانية") {
+  if (!btn) return;
+  btn.onclick = async () => {
+    if (btn.dataset.c !== "1") { btn.dataset.c = "1"; btn.dataset.l = btn.textContent; btn.textContent = label; setTimeout(() => { btn.dataset.c = ""; btn.textContent = btn.dataset.l; }, 4000); return; }
+    btn.disabled = true; try { await fn(); } finally { btn.disabled = false; }
+  };
+}
+
+/* ---------- الورقة المنبثقة ---------- */
+export function openSheet(html, cls = "") {
+  const r = $("#sheet-root");
+  r.innerHTML = `<div class="scrim"></div><div class="sheet ${cls}" role="dialog" aria-modal="true"><button class="sheet-x" aria-label="إغلاق">${icon.close}</button><div class="sheet-body">${html}</div></div>`;
+  document.body.classList.add("locked");
+  requestAnimationFrame(() => r.classList.add("open"));
+  r.querySelector(".scrim").onclick = closeSheet; r.querySelector(".sheet-x").onclick = closeSheet;
+  return r.querySelector(".sheet-body");
+}
+export function closeSheet() {
+  const r = $("#sheet-root"); r.classList.remove("open"); document.body.classList.remove("locked");
+  setTimeout(() => { if (!r.classList.contains("open")) r.innerHTML = ""; }, 220);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+/* ---------- الأسماء ---------- */
+// توحيد الكتابة للمقارنة: الهمزات، التاء المربوطة، الياء، التشكيل، المسافات
+export function normName(s) {
+  return String(s || "").replace(/[ً-ٰٟـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\s+/g, "").trim();
+}
+export const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim();
+// كلمات الاسم بالترتيب، و«عبد الله» = «عبدالله»، و«أبو بكر» = «ابوبكر»
+export function nameTokens(s) {
+  const t = String(s || "").trim().split(/\s+/).map(normName).filter(Boolean), out = [];
+  for (let i = 0; i < t.length; i++) {
+    if ((t[i] === "عبد" || t[i] === "ابو") && t[i + 1]) { out.push(t[i] + t[i + 1]); i++; } else out.push(t[i]);
+  }
+  return out;
+}
+// التشابه = عدد الكلمات المتطابقة من البداية بالترتيب ÷ طول الاسم الأطول
+// (الاسم الثلاثي مقابل الرباعي الرسمي = 0.75)
+export function nameScore(a, b) {
+  const A = nameTokens(a), B = nameTokens(b);
+  if (!A.length || !B.length) return 0;
+  let k = 0; while (k < A.length && k < B.length && A[k] === B[k]) k++;
+  return k === A.length && k === B.length ? 1 : k / Math.max(A.length, B.length);
+}
+
+/* ---------- CSV / Excel ---------- */
+export function parseCSV(text) {
+  text = text.replace(/^﻿/, "");
+  const first = text.split(/\r?\n/)[0] || "";
+  const delim = [",", ";", "\t"].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some((x) => x !== ""));
+}
+// يقرأ ملف CSV (UTF-8 أو Windows-1256 من Excel العربي) أو xlsx
+export async function readTable(file) {
+  const name = file.name.toLowerCase();
+  if (/\.xlsx?$/.test(name)) {
+    if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    const wb = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    return window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" }).map((r) => r.map((x) => String(x).trim())).filter((r) => r.some((x) => x));
+  }
+  const buf = await file.arrayBuffer();
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { text = new TextDecoder("windows-1256").decode(buf); }
+  return parseCSV(text);
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load")); document.head.appendChild(s); });
+}
+// يخمّن العمود حسب كلمات العنوان
+export function guessCol(headers, words) {
+  const h = headers.map((x) => normName(x).toLowerCase());
+  for (const w of words) { const i = h.findIndex((x) => x.includes(normName(w).toLowerCase())); if (i >= 0) return i; }
+  return -1;
+}
+export function downloadCSV(filename, rows) {
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const blob = new Blob(["﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+export const today = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- أيقونات ---------- */
+const sv = (d, w = 22) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const icon = {
+  google: `<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`,
+  feed: sv(`<path d="M4 5h16M4 12h16M4 19h10"/>`),
+  lec: sv(`<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5v13c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>`),
+  info: sv(`<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>`),
+  ticket: sv(`<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>`),
+  admin: sv(`<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.6c1.3.6 2.2 2 2.6 3.9"/>`),
+  me: sv(`<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.6 3.8-5.4 7-5.4s6 1.8 7 5.4"/>`),
+  plus: sv(`<path d="M12 5v14M5 12h14"/>`, 24),
+  pin: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M15 3l6 6-3 1-4 4 .5 4.5L13 20l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L10 10l4-4z"/></svg>`,
+  search: sv(`<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>`, 18),
+  close: sv(`<path d="M6 6l12 12M18 6L6 18"/>`),
+  link: sv(`<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`, 16),
+  check: sv(`<path d="M5 12.5l4.5 4.5L19 7.5"/>`, 18),
+  cal: sv(`<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>`, 18),
+  clock: sv(`<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`, 16)
+};

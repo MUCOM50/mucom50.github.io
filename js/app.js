@@ -1,0 +1,394 @@
+import { createApi, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
+import { APP, vapidKey, STAGES } from "./config.js";
+import { S, isStaff, isAdmin, canPost, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
+import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName } from "./ui.js";
+import { openCompose, mirrorToTelegram } from "./compose.js";
+import { renderInfo } from "./info.js";
+import { renderTickets, openNew as openTicketForm } from "./tickets.js";
+import { renderAdmin } from "./admin.js";
+import { renderLectures } from "./lectures.js";
+import { renderLanding } from "./site.js";
+
+/* ---------- الإقلاع ---------- */
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; });
+function registerSW() {
+  if (!("serviceWorker" in navigator) || DEMO) return;
+  // نمرر إعدادات Firebase للـ service worker حتى يستقبل الإشعارات والتطبيق مسدود
+  const q = new URLSearchParams({ apiKey: CONFIG.apiKey, projectId: CONFIG.projectId, messagingSenderId: CONFIG.messagingSenderId || "", appId: CONFIG.appId });
+  navigator.serviceWorker.register("sw.js?" + q.toString()).then((r) => (S.swReg = r)).catch(() => {});
+}
+
+(async function boot() {
+  try { S.api = await createApi(); }
+  catch (e) { console.error(e); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
+  registerSW();
+  S.api.onAuth(async (u) => {
+    S.unsubs.forEach((f) => f()); S.unsubs = [];
+    Object.assign(S, { user: u, profile: undefined, anns: [], live: [], older: [], annsLoaded: false, known: null, users: null, roster: null, reads: new Map(), checked: new Set() });
+    if (!u) return render();
+    render();
+    S.pub = (await S.api.get("config/public")) || {};
+    S.unsubs.push(S.api.watchDoc(`users/${u.uid}`, (p) => {
+      const prev = S.profile;
+      S.profile = p;
+      if (p && (!prev || prev.role !== p.role || prev.status !== p.status || prev.code !== p.code)) startFeed();
+      render();
+    }));
+  });
+})();
+
+function startFeed() {
+  if (S._feedUnsub) S._feedUnsub();
+  S.reads = new Map(); S.checked = new Set(); S.older = []; S.moreOlder = true; S.known = null;
+  S._feedUnsub = S.api.watch("announcements", { orderBy: [["createdAt", "desc"]], limit: PAGE }, async (list) => {
+    if (S.known) list.filter((a) => !S.known.has(a.id) && a.createdBy !== S.user.uid && visibleAnn(a)).forEach(notifyNew);
+    S.known = new Set(list.map((a) => a.id));
+    S.live = list; if (list.length < PAGE) S.moreOlder = false;
+    mergeAnns(); await checkReads(); S.annsLoaded = true;
+    if (S.tab === "feed") renderFeedList(); else updateBadge();
+  }, (e) => { console.error(e); S.annsLoaded = true; renderFeedList(); });
+  S.unsubs.push(() => S._feedUnsub && S._feedUnsub());
+}
+function mergeAnns() {
+  const seen = new Set(S.live.map((a) => a.id));
+  S.anns = S.live.concat(S.older.filter((a) => !seen.has(a.id)));
+}
+async function checkReads() {
+  const ids = S.anns.map((a) => a.id).filter((id) => !S.checked.has(id));
+  for (let i = 0; i < ids.length; i += 30) {
+    const chunk = ids.slice(i, i + 30);
+    try {
+      (await S.api.query(`users/${S.user.uid}/reads`, { where: [["__id__", "in", chunk]] })).forEach((r) => S.reads.set(r.id, r));
+      chunk.forEach((id) => S.checked.add(id));
+    } catch (e) { console.warn(e); }
+  }
+}
+async function loadOlder(btn) {
+  const last = S.anns[S.anns.length - 1]; if (!last) return;
+  btn.disabled = true; btn.textContent = "جاري التحميل…";
+  try {
+    const more = await S.api.query("announcements", { where: [["createdAt", "<", { __ts: last.createdAt }]], orderBy: [["createdAt", "desc"]], limit: PAGE });
+    if (more.length < PAGE) S.moreOlder = false;
+    S.older = S.older.concat(more); mergeAnns(); await checkReads(); renderFeedList();
+  } catch { toast("تعذر التحميل", "err"); btn.disabled = false; btn.textContent = "عرض الأقدم"; }
+}
+function notifyNew(a) {
+  toast(`تبليغ جديد: ${a.title}`);
+  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+    const opts = { body: a.body.slice(0, 140), icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: a.id, dir: "rtl", lang: "ar" };
+    if (S.swReg) S.swReg.showNotification(a.title, opts); else try { new Notification(a.title, opts); } catch {}
+  }
+}
+
+/* ---------- التوجيه ---------- */
+export function render() {
+  const app = $("#app");
+  if (!S.user) return renderLanding(app, doLogin);
+  if (S.profile === undefined) return (app.innerHTML = `<div class="boot"><div class="mark">Φ</div></div>`);
+  if (S.profile === null) { app.innerHTML = `<main class="page narrow" id="wzroot"></main>`; return renderWizard($("#wzroot")); }
+  if (S.profile.status === "rejected") return (app.innerHTML = viewGate("تم رفض طلب التسجيل", "إذا تعتقد إن هذا خطأ، قدّم طلب عن طريق ممثل المرحلة أو راجعه مباشرة."), bindGate());
+  if (S.pub.requireApproval !== false && S.profile.status !== "approved" && !isStaff())
+    return (app.innerHTML = viewGate("طلبك قيد المراجعة", "سجّلت بنجاح. حسابك يتفعّل بعد ما يتطابق اسمك ويا القائمة الرسمية للدفعة — عادةً خلال ساعات.", true), bindGate());
+  const keepScroll = $(".shell") ? scrollY : 0;
+  app.innerHTML = viewShell(); bindShell(); renderTab();
+  if (keepScroll) scrollTo(0, keepScroll);
+}
+
+/* ---------- الدخول ---------- */
+async function doLogin(e) {
+  const b = e.currentTarget; b.disabled = true;
+  try { await S.api.signIn(b.dataset.mode); } catch (err) { toast("فشل تسجيل الدخول، حاول مرة ثانية", "err"); console.error(err); }
+  finally { b.disabled = false; }
+}
+
+/* ---------- التسجيل: معالج بخطوات ---------- */
+const STEPS = [["name", "الاسم"], ["stage", "المرحلة"], ["group", "المجموعة"], ["sub", "المجموعة الفرعية"], ["review", "التأكيد"]];
+function renderWizard(root, inSheet = false) {
+  const p = S.profile || {};
+  const st = { step: 0, name: p.name || "", uniId: p.uniId || "", stage: +p.stage || currentStage(), main: p.mainGroup || "", sub: p.subgroup || "" };
+  const draw = () => {
+    const [key] = STEPS[st.step];
+    root.innerHTML = `${inSheet ? "" : `<header class="page-head"><p class="eyebrow">${esc(APP.name)} · التسجيل</p><h1>${STEPS[st.step][1]}</h1><p class="muted" dir="ltr">${esc(S.user.email || "")}</p></header>`}
+    ${inSheet ? `<h2>${STEPS[st.step][1]}</h2>` : ""}
+    <ol class="wsteps" aria-label="خطوات التسجيل">${STEPS.map(([, t], i) => `<li class="${i < st.step ? "done" : i === st.step ? "on" : ""}"><i>${i < st.step ? icon.check : i + 1}</i><span>${t}</span></li>`).join("")}</ol>
+    <form id="wz" class="form" novalidate>
+      ${key === "name" ? `
+        <label class="field"><span>الاسم الرباعي</span><input name="name" required minlength="6" maxlength="80" autocomplete="name" value="${esc(st.name)}" placeholder="مثل ما مكتوب بالقوائم الرسمية"></label>
+        <label class="field"><span>الرقم الجامعي <em>(اختياري)</em></span><input name="uniId" maxlength="20" inputmode="numeric" dir="ltr" value="${esc(st.uniId)}"></label>
+        <p class="muted small">المطابقة ويا القائمة الرسمية تصير على الاسم والمجموعة الفرعية، فاكتب اسمك كامل وبدون اختصار.</p>` : ""}
+      ${key === "stage" ? `<div class="chips big">${STAGES.map((x) => `<button type="button" class="chip ${x === st.stage ? "on" : ""}" data-v="${x}">المرحلة ${STAGE_NAMES[x]}</button>`).join("")}</div>
+        <p class="muted small">الدفعة حالياً بالمرحلة ${STAGE_NAMES[currentStage()]}.</p>` : ""}
+      ${key === "group" ? `<div class="seg big">${MAIN_GROUPS.map((g) => `<button type="button" class="seg-b ${g === st.main ? "on" : ""}" data-v="${g}">${g}</button>`).join("")}</div>` : ""}
+      ${key === "sub" ? `<div class="chips big">${GROUPS.filter((g) => g[0] === st.main).map((g) => `<button type="button" class="chip ${g === st.sub ? "on" : ""}" data-v="${g}">${g}</button>`).join("")}</div>` : ""}
+      ${key === "review" ? `<dl class="facts">
+          <div class="wide"><dt>الاسم</dt><dd>${esc(st.name)}</dd></div>
+          <div><dt>المرحلة</dt><dd>${STAGE_NAMES[st.stage]}</dd></div>
+          <div><dt>المجموعة الفرعية</dt><dd dir="ltr">${esc(st.sub)}</dd></div>
+          ${st.uniId ? `<div class="wide"><dt>الرقم الجامعي</dt><dd dir="ltr">${esc(st.uniId)}</dd></div>` : ""}
+        </dl>
+        <label class="check-row"><input type="checkbox" name="agree" ${inSheet ? "checked" : ""}><span>أتعهد إن المعلومات صحيحة، وقرأت <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</span></label>` : ""}
+      <div class="wnav">
+        ${st.step ? `<button type="button" class="btn" id="back">رجوع</button>` : inSheet ? "" : `<button type="button" class="btn ghost" id="out">خروج</button>`}
+        <button type="submit" class="btn primary">${key === "review" ? (inSheet ? "حفظ" : "تسجيل") : "التالي"}</button>
+      </div>
+    </form>`;
+    const f = $("#wz", root);
+    $$("[data-v]", f).forEach((x) => (x.onclick = () => {
+      if (key === "stage") st.stage = +x.dataset.v;
+      if (key === "group") { if (st.main !== x.dataset.v) st.sub = ""; st.main = x.dataset.v; }
+      if (key === "sub") st.sub = x.dataset.v;
+      st.step++; draw();
+    }));
+    const back = $("#back", f); if (back) back.onclick = () => { st.step--; draw(); };
+    const out = $("#out", f); if (out) out.onclick = () => S.api.signOut();
+    const first = f.querySelector("input:not([type=checkbox])"); if (first) first.focus();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      if (key === "name") {
+        const name = cleanName(f.name.value), uniId = f.uniId.value.trim().replace(/[^\w-]/g, "");
+        if (name.split(" ").length < 3) return toast("اكتب الاسم الثلاثي على الأقل", "err");
+        if (/[0-9a-z<>{}]/i.test(name)) return toast("الاسم بالحروف العربية فقط", "err");
+        if (uniId && uniId.length < 4) return toast("الرقم الجامعي قصير", "err");
+        Object.assign(st, { name, uniId }); st.step++; return draw();
+      }
+      if (key === "group" && !st.main) return toast("اختر المجموعة", "err");
+      if (key === "sub" && !st.sub) return toast("اختر المجموعة الفرعية", "err");
+      if (key !== "review") { st.step++; return draw(); }
+      if (!f.agree.checked) return toast("أكّد صحة المعلومات أولاً", "err");
+      const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+      const data = { name: st.name, stage: st.stage, mainGroup: st.sub[0], subgroup: st.sub, uniId: st.uniId };
+      try {
+        if (inSheet) { await S.api.update(`users/${S.user.uid}`, { ...data, updatedAt: NOW }); closeSheet(); toast("تم الحفظ"); }
+        else {
+          const base = { ...data, email: S.user.email || "", leaderOf: "", officialName: "", match: "", createdAt: NOW };
+          // بريد الممثل (المكتوب بقواعد الأمان) ينشئ حساب ممثل مباشرة؛ غيره يرفضه السيرفر فيصير طالب
+          try { await S.api.set(`users/${S.user.uid}`, { ...base, role: "admin", status: "approved", code: "V1", officialName: data.name }, false, true); }
+          catch { await S.api.set(`users/${S.user.uid}`, { ...base, role: "student", status: "pending", code: "" }); }
+        }
+      } catch (err) { console.error(err); toast("تعذر الحفظ — تأكد من الاتصال", "err"); btn.disabled = false; }
+    };
+  };
+  draw();
+}
+function viewGate(title, msg, pending) {
+  return `<main class="center-msg">
+    <div class="gate-mark ${pending ? "pending" : "rej"}">${pending ? "…" : "!"}</div>
+    <h2>${esc(title)}</h2><p>${esc(msg)}</p>
+    <div class="who"><strong>${esc(S.profile.name)}</strong><span>${esc(S.profile.subgroup)}</span></div>
+    ${pending ? `<button class="btn" id="edit">تعديل بياناتي</button><button class="btn ghost" id="ask">مشكلة بالمطابقة؟ راسل الممثلية</button>` : ""}
+    ${pending && DEMO ? `<button class="btn primary" id="demo-approve">(تجريبي) محاكاة قبول الممثل</button>` : ""}
+    <button class="btn ghost" id="out">تسجيل الخروج</button></main>`;
+}
+function bindGate() {
+  $("#out").onclick = () => S.api.signOut();
+  const ed = $("#edit"); if (ed) ed.onclick = openEditProfile;
+  const ask = $("#ask"); if (ask) ask.onclick = openTicketForm;
+  const da = $("#demo-approve"); if (da) da.onclick = () => S.api.demoApproveMe();
+}
+function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); renderWizard($("#wzroot", b), true); }
+
+/* ---------- الهيكل ---------- */
+const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["info", "معلوماتي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(isStaff() ? [["admin", "الإدارة", icon.admin]] : []), ["me", "حسابي", icon.me]];
+function viewShell() {
+  const p = S.profile;
+  return `<div class="shell">
+    <header class="top">
+      <div class="top-brand"><span class="mini-mark">Φ</span><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
+      <span class="code ${p.code ? "" : "none"}">${esc(p.code || p.subgroup)}</span>
+    </header>
+    ${DEMO ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
+    ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك قيد المطابقة ويا القائمة الرسمية — بعدها ياخذ كودك وتطلع معلوماتك الشخصية.</div>` : ""}
+    <main id="view"></main>
+    ${canPost() ? `<button class="fab" id="fab" aria-label="تبليغ جديد">${icon.plus}</button>` : ""}
+    <nav class="tabs">${TABS().map(([k, t, ic]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${ic}<span>${t}</span>${k === "feed" ? `<i class="badge" id="badge"></i>` : ""}</button>`).join("")}</nav>
+  </div>`;
+}
+function bindShell() {
+  $$(".tabs [data-tab]").forEach((b) => (b.onclick = () => {
+    S.tab = b.dataset.tab; $$(".tabs [data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+    renderTab(); scrollTo(0, 0);
+  }));
+  const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
+  const dr = $("#demo-role");
+  if (dr) dr.onclick = () => {
+    const order = ["admin", "assistant", "leader", "student"];
+    S.api.demoSetRole(order[(order.indexOf(S.profile.role) + 1) % order.length]);
+  };
+}
+function renderTab() {
+  if (!TABS().some((t) => t[0] === S.tab)) S.tab = "feed";
+  const v = $("#view");
+  if (S.tab === "feed") renderFeed();
+  else if (S.tab === "lectures") renderLectures(v);
+  else if (S.tab === "info") renderInfo(v);
+  else if (S.tab === "tickets") renderTickets(v);
+  else if (S.tab === "admin") renderAdmin(v);
+  else renderMe();
+  updateBadge();
+}
+function updateBadge() {
+  const b = $("#badge"); if (!b) return;
+  const n = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length;
+  b.textContent = n > 99 ? "99+" : n || "";
+}
+
+/* ---------- التبليغات ---------- */
+function renderFeed() {
+  $("#view").innerHTML = `<section class="feed">
+    <div class="search">${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
+    <div class="cats" role="tablist">
+      ${[["all", "الكل"], ["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"], ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
+    </div>
+    <div id="list"></div></section>`;
+  $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
+  $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
+  renderFeedList();
+}
+const needsAck = (a) => a.requireAck && !(S.reads.get(a.id) || {}).ack;
+function renderFeedList() {
+  updateBadge();
+  const el = $("#list"); if (!el) return;
+  if (!S.annsLoaded) { el.innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`; return; }
+  const q = S.q.trim();
+  let list = S.anns.filter(visibleAnn);
+  if (S.cat === "unread") list = list.filter((a) => !S.reads.has(a.id));
+  else if (S.cat === "ack") list = list.filter(needsAck);
+  else if (S.cat !== "all") list = list.filter((a) => a.category === S.cat);
+  if (q) list = list.filter((a) => (a.title + " " + a.body).includes(q));
+  list.sort((a, b) => (b.pinned && !isExpired(b)) - (a.pinned && !isExpired(a)) || b.createdAt - a.createdAt);
+  const more = S.moreOlder && !q ? `<button class="btn ghost block" id="older">عرض الأقدم</button>` : "";
+  el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
+  $$("[data-ann]", el).forEach((c) => (c.onclick = () => openAnn(c.dataset.ann)));
+  const ob = $("#older"); if (ob) ob.onclick = () => loadOlder(ob);
+}
+function cardHtml(a) {
+  const unread = !S.reads.has(a.id), exp = isExpired(a);
+  return `<article class="card ${a.category} ${unread ? "unread" : ""} ${exp ? "expired" : ""}" data-ann="${esc(a.id)}" tabindex="0">
+    <div class="card-meta">
+      <span class="tag ${a.category}">${CATEGORIES[a.category] || "عام"}</span>
+      <span class="tgt">${esc(targetLabel(a.target))}</span>
+      ${a.pinned && !exp ? `<span class="pinned">${icon.pin}مثبّت</span>` : ""}
+      ${needsAck(a) ? `<span class="needack">يحتاج تأكيد</span>` : ""}
+      ${exp ? `<span class="exp">منتهي</span>` : ""}
+      <time>${ago(a.createdAt)}</time>
+    </div>
+    <h3>${unread ? `<i class="dot"></i>` : ""}${esc(a.title)}</h3>
+    <p>${esc(a.body.length > 150 ? a.body.slice(0, 150) + "…" : a.body)}</p>
+  </article>`;
+}
+
+async function openAnn(id) {
+  const a = S.anns.find((x) => x.id === id); if (!a) return;
+  const canEdit = isAdmin() || (canPost() && a.createdBy === S.user.uid);
+  const r = S.reads.get(id) || {};
+  const b = openSheet(`<article class="detail">
+    <div class="card-meta"><span class="tag ${a.category}">${CATEGORIES[a.category] || "عام"}</span><span class="tgt">${esc(targetLabel(a.target))}</span>${a.pinned ? `<span class="pinned">${icon.pin}مثبّت</span>` : ""}</div>
+    <h2>${esc(a.title)}</h2>
+    <p class="byline">${esc(a.authorName || "")} · ${fmtDate(a.createdAt)}${a.updatedAt ? " · معدّل" : ""}${a.expiresAt ? ` · ينتهي ${fmtDate(a.expiresAt)}` : ""}</p>
+    <div class="body">${linkify(a.body)}</div>
+    ${(a.links || []).length ? `<div class="links">${a.links.filter((l) => /^https:\/\//.test(l)).map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener">${icon.link}<span>${esc(l.replace(/^https:\/\//, ""))}</span></a>`).join("")}</div>` : ""}
+    ${a.requireAck ? (r.ack ? `<p class="acked">${icon.check} أكدت الاطلاع</p>` : `<button class="btn primary block ack-btn" id="ack">${icon.check} تأكدت من الاطلاع</button>`) : ""}
+    ${isStaff() ? `<div id="stats" class="stats"><div class="skel sm"></div></div>` : ""}
+    ${canEdit ? `<div class="row-actions">
+      <button class="btn" id="ed">تعديل</button>
+      <button class="btn" id="pin">${a.pinned ? "إلغاء التثبيت" : "تثبيت"}</button>
+      ${isStaff() ? `<button class="btn" id="tg">إرسال للتلگرام</button>` : ""}
+      <button class="btn danger" id="del">حذف</button></div>` : ""}
+  </article>`);
+  const mark = (ack) => {
+    const data = ack ? { at: NOW, ack: true } : { at: NOW };
+    S.reads.set(id, { ...(S.reads.get(id) || {}), ...data, ack: ack || (S.reads.get(id) || {}).ack });
+    return S.api.batch([{ op: "set", path: `announcements/${id}/reads/${S.user.uid}`, data, merge: true }, { op: "set", path: `users/${S.user.uid}/reads/${id}`, data, merge: true }]);
+  };
+  if (!S.reads.has(id)) { mark(false).catch(() => {}); renderFeedList(); }
+  const ak = $("#ack", b);
+  if (ak) ak.onclick = async () => { ak.disabled = true; try { await mark(true); ak.outerHTML = `<p class="acked">${icon.check} أكدت الاطلاع</p>`; renderFeedList(); } catch { toast("تعذر التأكيد", "err"); ak.disabled = false; } };
+  if (canEdit) {
+    $("#ed", b).onclick = () => openCompose({ ann: a });
+    $("#pin", b).onclick = async () => { await S.api.update(`announcements/${id}`, { pinned: !a.pinned, updatedAt: NOW }); audit("ann_pin", id, a.title); closeSheet(); toast(a.pinned ? "تم إلغاء التثبيت" : "تم التثبيت"); };
+    confirmClick($("#del", b), async () => { await S.api.del(`announcements/${id}`); audit("ann_delete", id, a.title); closeSheet(); toast("تم الحذف"); });
+    const tg = $("#tg", b); if (tg) tg.onclick = () => mirrorToTelegram(a, true);
+  }
+  if (isStaff()) loadStats(a, b);
+}
+async function loadStats(a, root) {
+  const box = $("#stats", root); if (!box) return;
+  try {
+    await getUsers();
+    const aud = audienceOf(a.target, S.users);
+    const [read, acked] = await Promise.all([
+      S.api.count(`announcements/${a.id}/reads`),
+      a.requireAck ? S.api.count(`announcements/${a.id}/reads`, { where: [["ack", "==", true]] }) : 0
+    ]);
+    const pct = (n) => (aud.length ? Math.min(100, Math.round((n / aud.length) * 100)) : 0);
+    box.innerHTML = `<div class="stat-head"><span>الاطلاع</span><strong>${read} / ${aud.length}</strong><em>${pct(read)}%</em></div>
+      <div class="bar"><i style="width:${pct(read)}%"></i></div>
+      ${a.requireAck ? `<div class="stat-head mt"><span>أكدوا</span><strong>${acked} / ${aud.length}</strong><em>${pct(acked)}%</em></div><div class="bar ack"><i style="width:${pct(acked)}%"></i></div>` : ""}
+      <button class="btn sm ghost" id="who">عرض الأسماء</button><div id="whobox"></div>`;
+    $("#who", box).onclick = async (e) => {
+      e.target.remove();
+      const readers = await S.api.query(`announcements/${a.id}/reads`);
+      const m = new Map(readers.map((r) => [r.id, r]));
+      const by = (x, y) => (x.subgroup + x.name).localeCompare(y.subgroup + y.name, "ar");
+      const unread = aud.filter((u) => !m.has(u.uid)).sort(by);
+      const unacked = a.requireAck ? aud.filter((u) => m.has(u.uid) && !m.get(u.uid).ack).sort(by) : [];
+      const li = (u) => `<li><span>${esc(u.name)}</span><small>${esc(u.code || u.subgroup)}</small></li>`;
+      $("#whobox", box).innerHTML =
+        `<details open><summary>غير المطّلعين (${unread.length})</summary><ul class="mini-list">${unread.map(li).join("") || "<li>ماكو</li>"}</ul></details>` +
+        (a.requireAck ? `<details><summary>قرأ وما أكد (${unacked.length})</summary><ul class="mini-list">${unacked.map(li).join("") || "<li>ماكو</li>"}</ul></details>` : "");
+    };
+  } catch (e) { console.error(e); box.innerHTML = `<p class="muted small">تعذر تحميل الإحصائيات</p>`; }
+}
+
+/* ---------- حسابي ---------- */
+function renderMe() {
+  const p = S.profile;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const notif = "Notification" in window ? Notification.permission : "unsupported";
+  $("#view").innerHTML = `<section class="me">
+    <div class="me-card"><div class="avatar">${esc((p.name || "?").trim()[0])}</div>
+      <div><h2>${esc(p.officialName || p.name)}</h2><p class="muted" dir="ltr">${esc(S.user.email || "")}</p></div></div>
+    <dl class="facts">
+      <div><dt>الكود</dt><dd dir="ltr">${esc(p.code || "لم يُحدد بعد")}</dd></div>
+      <div><dt>المرحلة</dt><dd>${STAGE_NAMES[p.stage] || "—"}</dd></div>
+      <div><dt>المجموعة الفرعية</dt><dd dir="ltr">${esc(p.subgroup)}</dd></div>
+      <div><dt>الرقم الجامعي</dt><dd dir="ltr">${esc(p.uniId || "—")}</dd></div>
+      <div><dt>الصفة</dt><dd>${ROLES[p.role]}${p.role === "leader" && p.leaderOf ? " — " + esc(p.leaderOf) : ""}</dd></div>
+      <div class="wide"><dt>الحالة</dt><dd>${p.status === "approved" ? "مطابق ويا القائمة الرسمية" : "قيد المطابقة"}</dd></div>
+    </dl>
+    <div class="list-actions">
+      ${p.status === "pending" ? `<button class="btn block" id="edit">تعديل بياناتي</button>` : `<p class="muted small">لتعديل الاسم أو الكروب بعد المطابقة، قدّم طلب من تبويب «الطلبات».</p>`}
+      ${notif === "unsupported" ? "" : notif === "granted" ? `<p class="muted small">${icon.check} الإشعارات مفعّلة.</p>` : notif === "denied" ? `<p class="muted small">الإشعارات مرفوضة من إعدادات المتصفح.</p>` : `<button class="btn block" id="notif">تفعيل الإشعارات</button>`}
+      ${!standalone ? `<button class="btn block" id="install">إضافة التطبيق للشاشة الرئيسية</button>` : ""}
+      <button class="btn ghost block" id="out">تسجيل الخروج</button>
+      ${isAdmin() ? "" : `<button class="btn ghost block danger-t" id="delme">حذف حسابي</button>`}
+    </div>
+    <p class="fine about">${esc(APP.name)} · ${esc(APP.college)} · <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></p></section>`;
+  const ed = $("#edit"); if (ed) ed.onclick = openEditProfile;
+  const n = $("#notif"); if (n) n.onclick = enableNotifications;
+  const ins = $("#install"); if (ins) ins.onclick = async () => {
+    if (S.installEvt) { S.installEvt.prompt(); S.installEvt = null; return; }
+    openSheet(`<div class="detail"><h2>إضافة للشاشة الرئيسية</h2>
+      <p><strong>آيفون (Safari):</strong> زر المشاركة ⬆︎ ← «إضافة إلى الشاشة الرئيسية». لازم Safari، مو Chrome.</p>
+      <p><strong>أندرويد (Chrome):</strong> القائمة ⋮ ← «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية».</p></div>`);
+  };
+  $("#out").onclick = () => S.api.signOut();
+  confirmClick($("#delme"), async () => {
+    try { await S.api.del(`users/${S.user.uid}`); toast("انحذف حسابك"); await S.api.signOut(); }
+    catch (e) { console.error(e); toast("تعذر الحذف", "err"); }
+  }, "يحذف بياناتك نهائياً — اضغط للتأكيد");
+}
+async function enableNotifications() {
+  const r = await Notification.requestPermission();
+  if (r !== "granted") { toast("ما تفعّلت الإشعارات"); return renderMe(); }
+  // الإشعارات الكاملة (حتى والتطبيق مسدود) — إذا مفعّلة الإعدادات المتقدمة
+  if (!DEMO && vapidKey) {
+    try {
+      const reg = S.swReg || (await navigator.serviceWorker.ready);
+      const token = await S.api.enablePush(vapidKey, reg);
+      await S.api.set(`users/${S.user.uid}/tokens/${token}`, { at: NOW, ua: navigator.userAgent.slice(0, 120) });
+      toast("تم تفعيل الإشعارات");
+    } catch (e) { console.warn(e); toast("الإشعارات تشتغل والتطبيق مفتوح فقط على هذا الجهاز"); }
+  } else toast("تم تفعيل الإشعارات");
+  renderMe();
+}
