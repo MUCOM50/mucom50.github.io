@@ -71,7 +71,7 @@ export async function getLecturesIn(ids) { return (await Promise.all(ids.map((id
 // أي كتابة على المحاضرات أو المواد (من الكادر) تغيّر رقم النسخة، فكل التلفونات تحدّث كاشها
 let bumpT = null;
 export function watchContentWrites(api) {
-  const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects)$/.test(p);
+  const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects|site\/examScope)$/.test(p);
   const bump = () => {
     // نمسح كاش هالجهاز فوراً حتى الكادر يشوف تعديله مباشرة
     try { Object.keys(localStorage).filter((k) => k.startsWith(CK)).forEach((k) => localStorage.removeItem(k)); } catch {}
@@ -83,4 +83,38 @@ export function watchContentWrites(api) {
   ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { const r = await f(p, ...a); if (hit(p)) bump(); return r; }; });
   const fb = api.batch.bind(api);
   api.batch = async (ops) => { const r = await fb(ops); if (ops.some((o) => hit(o.path))) bump(); return r; };
+}
+
+/* ---------- المحاضرات اللي خلصها الطالب (كاش بالتلفون) ----------
+   أول مرة نقرا الكل، وبعدها بس الجديد (at > آخر مزامنة) — يعني قراءة وحدة تقريباً بكل فتحة */
+let DONE = null;
+const dk = () => "mucom50.done." + (S.user && S.user.uid);
+const dsave = () => { try { localStorage.setItem(dk(), JSON.stringify(DONE)); } catch {} };
+export async function getDone(force = false) {
+  if (DONE && !force && DONE._fresh) return DONE;
+  try { DONE = JSON.parse(localStorage.getItem(dk()) || "null"); } catch { DONE = null; }
+  if (!DONE || !DONE.m) DONE = { t: 0, m: {} };
+  try {
+    const fresh = await S.api.query(`users/${S.user.uid}/done`, DONE.t ? { where: [["at", ">", { __ts: DONE.t }]] } : {});
+    fresh.forEach((d) => { DONE.m[d.id] = d.at || Date.now(); DONE.t = Math.max(DONE.t, d.at || 0); });
+    if (!DONE.t) DONE.t = Date.now() - 60e3;
+    dsave();
+  } catch (e) { console.warn("done", e); }
+  DONE._fresh = true;
+  return DONE;
+}
+export const doneSet = async () => new Set(Object.keys((await getDone()).m));
+export async function setDone(id, on) {
+  const D = await getDone();
+  if (on) { await S.api.set(`users/${S.user.uid}/done/${id}`, { at: NOW }); D.m[id] = Date.now(); }
+  else { await S.api.del(`users/${S.user.uid}/done/${id}`); delete D.m[id]; }
+  dsave();
+}
+
+// وثيقة صغيرة تنحفظ بالتلفون لحد ما الكادر يغيّر المحتوى
+export async function cachedDoc(path) {
+  const k = "doc." + path.replace(/\//g, "_");
+  let d = cacheGet(k);
+  if (!d) { d = (await S.api.get(path).catch(() => null)) || {}; cacheSet(k, d); }
+  return d;
 }

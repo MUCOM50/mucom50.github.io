@@ -808,3 +808,13 @@ button.top-code{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .rvq{padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin-bottom:8px}.rvq.rep{border-color:#B4432F}
 .gq{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:6px}.gq small{color:var(--muted)}
 .tabs button span{white-space:nowrap}
+
+/* ===================== مادة الامتحان ===================== */
+.ex{cursor:pointer}.ex-left{color:var(--notice,#A8803A)}
+.cd-scope{margin-top:2px}
+.es-g{padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;animation:rise .35s ease both}
+.es-g header{display:flex;justify-content:space-between;align-items:center;gap:8px}.es-g header div:first-child{display:flex;flex-direction:column}.es-g header small{color:var(--muted);font-size:.76rem}
+.es-g ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.es-g li{font-size:.78rem;padding:4px 10px;border-radius:999px;background:var(--paper);border:1px solid var(--line);cursor:pointer}
+.es-g li.done{background:color-mix(in srgb,#2F855A 14%,var(--paper));border-color:#2F855A;color:#2F855A}
+.es-g li.done::before{content:"✓ "}

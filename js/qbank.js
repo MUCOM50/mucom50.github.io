@@ -402,3 +402,12 @@ export async function lectureQCount(l) {
   const b = ((idx.subjects[l.subject] || {}).b || {})[bundleId(l.subject, l.kind, (l.section || "").trim() || "عام")];
   return b ? b.n : 0;
 }
+
+// امتحان تجريبي على «مادة الامتحان» كلها (من صفحة الامتحان)
+export async function mockFor(groups, title) {
+  const pool = [];
+  for (const g of groups) { const id = bundleId(g.s, g.k, g.c); (await getBundle(id)).qs.forEach((q) => pool.push({ ...q, b: id })); }
+  if (!pool.length) return toast("ماكو أسئلة لمواضيع هالامتحان بعد — ضيفوا أسئلة من بنك الأسئلة");
+  const n = Math.min(30, pool.length);
+  quiz(shuffle(pool).slice(0, n), { title: `امتحان تجريبي · ${title}`, practice: false, minutes: n });
+}
