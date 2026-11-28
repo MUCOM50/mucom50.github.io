@@ -1,7 +1,7 @@
 // درجاتي: نتائج الامتحانات — كل طالب يشوف درجته بس، ويا إحصائيات الدفعة (بدون أسماء)
 // البيانات: personalInfo/{id} بنوع kind:"grade"، والصفوف personalInfo/{id}/rows/{code}
 import { NOW } from "./data.js";
-import { S, audit, cGet, cSet, getSubjects, currentStage } from "./state.js";
+import { S, audit, cGet, cSet, getSubjects, currentStage, cachedDoc, isStaff } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, parseCSV } from "./ui.js";
 
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -9,6 +9,34 @@ const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k)
 export const band = (p) => p >= 90 ? ["امتياز", "b5"] : p >= 80 ? ["جيد جداً", "b4"] : p >= 70 ? ["جيد", "b3"] : p >= 60 ? ["متوسط", "b2"] : p >= 50 ? ["مقبول", "b1"] : ["ضعيف", "b0"];
 const fmt = (n) => (n == null || isNaN(n) ? "—" : Number.isInteger(+n) ? String(+n) : (+n).toFixed(1));
 const pctOf = (s, m) => (m == null || !s.max ? null : (m / s.max) * 100);
+
+/* ---------- تقسيم السعي الفصلي ----------
+   كل مادة: أجزاء {id, label, w (درجته من السعي), count (كم امتحان بهالجزء), best (كم واحد ينحسب — الأعلى)} */
+export const DEFAULT_ASSESS = {
+  pharmacology: { name: "Pharmacology", total: 10, parts: [
+    { id: "mid1", label: "امتحان فصلي أول", w: 3, count: 1 },
+    { id: "mid2", label: "امتحان فصلي ثاني", w: 3, count: 1 },
+    { id: "pq", label: "كوزات عملي", w: 2, count: 3, best: 2 },
+    { id: "tq", label: "كوزات نظري", w: 2 }] }
+};
+const skey = (x) => String(x || "").trim().toLowerCase();
+export async function assessCfg() {
+  const d = await cachedDoc("site/assess").catch(() => ({}));
+  return { ...DEFAULT_ASSESS, ...((d && d.subjects) || {}) };
+}
+export function calcSaay(cfg, items) {
+  let got = 0, decided = 0;
+  const parts = cfg.parts.map((p) => {
+    const its = items.filter((x) => x.s.part === p.id && x.r && x.r.mark != null).map((x) => ({ ...x, f: Math.max(0, Math.min(1, x.r.mark / x.s.max)) })).sort((a, b) => b.f - a.f);
+    const slots = p.best || p.count || Math.max(1, its.length);
+    const chosen = its.slice(0, slots);
+    const score = its.length ? chosen.reduce((a, c) => a + c.f, 0) * (p.w / slots) : 0;
+    const dec = Math.min(its.length, slots) * (p.w / slots);
+    got += score; decided += its.length ? dec : 0;
+    return { p, its, chosen: new Set(chosen.map((c) => c.s.id)), score, slots };
+  });
+  return { parts, got, decided, total: cfg.total || cfg.parts.reduce((a, p) => a + p.w, 0) };
+}
 
 /* ---------- تحميل مع كاش (ما يعيد القراءة إلا إذا الكادر غيّر شي) ---------- */
 export async function activeSets() {
@@ -42,6 +70,12 @@ export async function renderGrades(el) {
   const ps = L.map(({ s, r }) => pctOf(s, r.mark)).filter((x) => x != null);
   const avg = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
   const sn = seen();
+  const cfg = await assessCfg();
+  const subjOf = {}; L.forEach((x) => { const k = skey(x.s.subject); if (cfg[k] && x.s.part) (subjOf[k] = subjOf[k] || []).push(x); });
+  const saay = Object.entries(subjOf).map(([k, items]) => ({ k, c: cfg[k], R: calcSaay(cfg[k], items) }));
+  const saayHtml = saay.length ? `<div class="sy-list">${saay.map(({ k, c, R }) => `<button class="sy" data-sy="${esc(k)}"><span class="sy-n" dir="ltr">${esc(c.name || k)}</span><span class="sy-t">السعي لحد هسه</span>
+    <b>${fmt(R.got)}<small> / ${fmt(R.total)}</small></b><div class="sy-bar"><i style="width:${(R.got / R.total) * 100}%"></i><u style="width:${(R.decided / R.total) * 100}%"></u></div>
+    <small class="muted">انحسب من ${fmt(R.decided)} درجة لحد هسه</small></button>`).join("")}</div>` : "";
   const mine = !L.length ? (S.profile.code ? "" : `<div class="note-card">درجتك الشخصية تطلع هنا بعد ما ياخذ حسابك الكود. القوائم الرسمية تحت متاحة إلك هسه.</div>`) : `${avg != null ? `<div class="gr-sum"><div><b>${fmt(avg)}%</b><span>معدّلك بكل الامتحانات</span></div><div><b>${ps.length}</b><span>نتيجة</span></div><div><b class="${band(avg)[1]}">${band(avg)[0]}</b><span>التقدير العام</span></div></div>` : ""}
     <div class="gr-list">${L.map(({ s, r }, i) => {
       const p = pctOf(s, r.mark), [bt, bc] = p == null ? ["—", ""] : band(p), fail = p != null && r.mark < (s.pass ?? s.max / 2);
@@ -55,10 +89,21 @@ export async function renderGrades(el) {
     }).join("")}</div>`;
   // القوائم الرسمية مجمّعة حسب المادة
   const bySub = {}; files.forEach(({ s }) => (bySub[s.subject || "أخرى"] = bySub[s.subject || "أخرى"] || []).push(s));
-  el.innerHTML = mine + (files.length ? `<h3 class="gr-oh">📄 القوائم الرسمية <small>متاحة لكل الدفعة</small></h3>
+  el.innerHTML = saayHtml + mine + (files.length ? `<h3 class="gr-oh">📄 القوائم الرسمية <small>متاحة لكل الدفعة</small></h3>
     <div class="gr-files">${Object.entries(bySub).map(([sub, l]) => `<div class="gr-fg"><span dir="ltr">${esc(sub)}</span>${l.map((s) => `<a class="gr-file" href="${esc(s.url)}" target="_blank" rel="noopener" data-seen="${esc(s.id)}"><b>${esc(s.title)}</b><small>${fmtDate(s.createdAt)}</small>${!sn[s.id] ? `<i class="gr-new">جديد</i>` : ""}<em>↗</em></a>`).join("")}</div>`).join("")}</div>` : "");
   $$("[data-g]", el).forEach((b) => (b.onclick = () => { const x = L[+b.dataset.g]; markSeen(x.s.id); openGrade(x.s, x.r); renderGrades(el); }));
+  $$("[data-sy]", el).forEach((b) => (b.onclick = () => { const x = saay.find((y) => y.k === b.dataset.sy); if (x) openSaay(x.c, x.R); }));
   $$("[data-seen]", el).forEach((a) => a.addEventListener("click", () => { markSeen(a.dataset.seen); setTimeout(() => renderGrades(el), 300); }));
+}
+
+function openSaay(c, R) {
+  openSheet(`<div class="detail"><p class="muted small" dir="ltr" style="text-align:right">${esc(c.name)}</p><h2>السعي الفصلي</h2>
+    <div class="gr-ring" style="--p:${(R.got / R.total) * 100}"><div><b>${fmt(R.got)}</b><small>من ${fmt(R.total)}</small></div></div>
+    <p class="muted small" style="text-align:center">محسوب من الامتحانات اللي نزلت نتيجتها (${fmt(R.decided)} من ${fmt(R.total)}). الباقي لسه ما نزل.</p>
+    <div class="sy-parts">${R.parts.map(({ p, its, chosen, score, slots }) => `<div class="sy-p"><div class="sy-ph"><strong>${esc(p.label)}</strong><b>${its.length ? fmt(score) : "—"} <small>/ ${fmt(p.w)}</small></b></div>
+      <small class="muted">${p.best ? `ينحسب أعلى ${p.best} من ${p.count || "?"}` : p.count > 1 ? `${p.count} امتحانات، ينحسب معدّلهن` : p.count === 1 ? "امتحان واحد" : "ينحسب معدّل كلهن"}</small>
+      ${its.length ? `<ul>${its.map((x) => `<li class="${chosen.has(x.s.id) ? "in" : "out"}"><span>${esc(x.s.title)}</span><span>${fmt(x.r.mark)} / ${fmt(x.s.max)}${chosen.has(x.s.id) ? " ✓" : " · ما انحسب"}</span></li>`).join("")}</ul>` : `<p class="muted small">ما نزلت نتيجة بعد</p>`}</div>`).join("")}</div>
+    <p class="pnote">هذا حساب تقديري حسب التقسيم المعلن. السعي الرسمي يصدر من الفرع.</p></div>`);
 }
 
 function openGrade(s, r) {
@@ -107,10 +152,19 @@ export async function secGrades(el, ensure) {
   await ensure();
   const sets = (await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
   el.innerHTML = `<div class="note-card"><strong>شلون تشتغل؟</strong> ترفع نتيجة امتحان (ملف Excel أو تلصق الجدول)، والمنصة تطابق كل سطر ويا الطالب بالكود أو بالاسم. كل طالب يشوف درجته بس بـ«دراستي ← درجاتي»، ويا معدل الدفعة والتوزيع بدون أسماء.</div>
-    <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button></div>
+    <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button><button class="btn" id="saayc">⚙️ تقسيم السعي</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.subject || "")} · ${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${s.url ? "📄 PDF · " : ""}${s.rowCount ? `${s.rowCount} طالب` : "ملف بس"}${s.stats ? ` · المعدل ${fmt(s.stats.avg)}/${fmt(s.max)}` : ""}</small></div>
-      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
+      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gpart="${esc(s.id)}">السعي</button><button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
   $("#newg", el).onclick = () => newGrade(() => secGrades(el, ensure));
+  $("#saayc", el).onclick = () => editAssess();
+  $$("[data-gpart]", el).forEach((x) => (x.onclick = async () => {
+    const s = sets.find((y) => y.id === x.dataset.gpart), cfg = (await assessCfg())[skey(s.subject)];
+    if (!cfg) return toast(`ماكو تقسيم سعي لمادة ${s.subject} — سوّيه من «⚙️ تقسيم السعي»`, "err");
+    const b = openSheet(`<div class="form"><h2>ينحسب ضمن</h2><p class="muted small">${esc(s.subject)} · ${esc(s.title)}</p>
+      <select id="gpp"><option value="">— ما ينحسب بالسعي —</option>${cfg.parts.map((p) => `<option value="${esc(p.id)}" ${s.part === p.id ? "selected" : ""}>${esc(p.label)} (${fmt(p.w)})</option>`).join("")}</select>
+      <button class="btn primary block mt" id="gps">حفظ</button></div>`);
+    $("#gps", b).onclick = async () => { await S.api.update(`personalInfo/${s.id}`, { part: $("#gpp", b).value }); closeSheet(); toast("انحفظ"); secGrades(el, ensure); };
+  }));
   $$("[data-gact]", el).forEach((x) => (x.onchange = async () => { await S.api.update(`personalInfo/${x.dataset.gact}`, { active: x.checked }); toast(x.checked ? "صارت ظاهرة للطلاب" : "انخفت عن الطلاب"); }));
   $$("[data-gurl]", el).forEach((x) => (x.onclick = () => {
     const s = sets.find((y) => y.id === x.dataset.gurl);
@@ -134,6 +188,7 @@ async function newGrade(done) {
       <label class="field"><span>الامتحان</span><input id="gt" maxlength="80" placeholder="Midterm — نظري"></label></div>
     <div class="two"><label class="field"><span>الدرجة الكاملة</span><input id="gm" type="number" inputmode="decimal" value="100" min="1"></label>
       <label class="field"><span>درجة النجاح</span><input id="gp" type="number" inputmode="decimal" value="50" min="0"></label></div>
+    <label class="field"><span>ينحسب ضمن السعي <em>(اختياري)</em></span><select id="gpart"><option value="">— اكتب المادة أول —</option></select></label>
     <label class="field"><span>رابط القائمة الرسمية PDF <em>(يشوفه كل الطلاب)</em></span><input id="gu" dir="ltr" placeholder="https://drive.google.com/..."></label>
     <label class="field"><span>ملاحظة للطلاب <em>(اختياري)</em></span><input id="gn" maxlength="200" placeholder="الاعتراضات لحد يوم الخميس"></label>
     <p class="muted small">تكدر تنشر الرابط بس، أو ترفع الجدول هم حتى كل طالب يشوف درجته ويا معدل الدفعة.</p>
@@ -142,11 +197,15 @@ async function newGrade(done) {
       <button class="btn block" type="button" id="gpaste">📋 لصق الجدول</button></div>
     <div id="gpa" hidden><textarea id="gtxt" rows="6" dir="auto" placeholder="انسخ الأعمدة من Excel أو Google Sheets والصقها هنا (أول سطر = العناوين)&#10;مثال:&#10;الاسم	الدرجة&#10;علي حسين كاظم جبار	78"></textarea><button class="btn primary-soft block mt" id="gread">قراءة الجدول</button></div>
     <div id="gmap"></div></div>`);
+  const cfgAll = await assessCfg();
+  const fillParts = () => { const c = cfgAll[skey($("#gs", b).value)];
+    $("#gpart", b).innerHTML = c ? `<option value="">— ما ينحسب بالسعي —</option>${c.parts.map((p) => `<option value="${esc(p.id)}">${esc(p.label)} (${fmt(p.w)} من ${fmt(c.total)})</option>`).join("")}` : `<option value="">ماكو تقسيم سعي لهالمادة</option>`; };
+  $("#gs", b).addEventListener("input", fillParts); fillParts();
   $("#gonly", b).onclick = async () => {
     const subject = $("#gs", b).value.trim(), title = $("#gt", b).value.trim(), url = $("#gu", b).value.trim();
     if (!subject || !title) return toast("اكتب المادة واسم الامتحان", "err");
     if (!/^https:\/\//.test(url)) return toast("حط رابط الـ PDF (يبدأ بـ https://)", "err");
-    try { await S.api.add("personalInfo", { kind: "grade", title, subject, url, max: +$("#gm", b).value || 100, pass: +$("#gp", b).value || 50, note: $("#gn", b).value.trim(), stats: null, showRank: false, columns: [], active: true, rowCount: 0, createdAt: NOW });
+    try { await S.api.add("personalInfo", { kind: "grade", title, subject, url, part: $("#gpart", b).value, max: +$("#gm", b).value || 100, pass: +$("#gp", b).value || 50, note: $("#gn", b).value.trim(), stats: null, showRank: false, columns: [], active: true, rowCount: 0, createdAt: NOW });
       audit("grade_create", "", `${subject} · ${title} · PDF`); closeSheet(); toast("انتشرت القائمة ✓"); done && done(); } catch (e) { console.error(e); toast("تعذر النشر", "err"); }
   };
   $("#gm", b).oninput = () => { const m = +$("#gm", b).value; if (m > 0) $("#gp", b).value = +(m / 2).toFixed(2); };
@@ -223,8 +282,36 @@ function mapTable(b, table, src, done) {
     try {
       const id = S.api.newId("personalInfo");
       await S.api.batch(R.map((x) => ({ op: "set", path: `personalInfo/${id}/rows/${x.code}`, data: { mark: x.mark, markText: x.markText, values: x.values, ...(x.rank ? { rank: x.rank, of: x.of, ties: x.ties } : {}) } })));
-      await S.api.set(`personalInfo/${id}`, { kind: "grade", title, subject, url, max, pass, note: $("#gn", b).value.trim(), stats: $("#gst", b).checked ? st : null, showRank: rank, columns: [], active: true, rowCount: R.length, createdAt: NOW });
+      await S.api.set(`personalInfo/${id}`, { kind: "grade", title, subject, url, part: $("#gpart", b).value, max, pass, note: $("#gn", b).value.trim(), stats: $("#gst", b).checked ? st : null, showRank: rank, columns: [], active: true, rowCount: R.length, createdAt: NOW });
       audit("grade_create", id, `${subject} · ${title} · ${R.length}`); closeSheet(); toast("انتشرت ✓ كل طالب يشوف درجته بس"); done && done();
     } catch (e) { console.error(e); toast("تعذر النشر", "err"); btn.disabled = false; btn.textContent = "نشر النتيجة"; }
+  };
+}
+
+async function editAssess() {
+  const cfg = await assessCfg();
+  const subs = Object.values(cfg).map((c) => c.name);
+  const b = openSheet(`<div class="form"><h2>تقسيم السعي الفصلي</h2>
+    <p class="muted small">لكل مادة: سطر لكل جزء بالشكل <b>الاسم | درجته | كم امتحان | ينحسب الأعلى</b> (آخر رقمين اختياريين).</p>
+    <label class="field"><span>المادة</span><input id="as" list="asl" dir="ltr" value="${esc(subs[0] || "")}"><datalist id="asl">${subs.map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>
+    <label class="field"><span>السعي الكلي</span><input id="at" type="number" inputmode="decimal" value="10"></label>
+    <label class="field"><span>الأجزاء</span><textarea id="ap" rows="6" placeholder="امتحان فصلي أول | 3&#10;امتحان فصلي ثاني | 3&#10;كوزات عملي | 2 | 3 | 2&#10;كوزات نظري | 2"></textarea></label>
+    <p class="muted small">مثال: «كوزات عملي | 2 | 3 | 2» = الكوزات العملية إلها درجتين، 3 كوزات وينحسب أعلى 2.</p>
+    <button class="btn primary block" id="asv">حفظ</button></div>`);
+  const load = () => { const c = cfg[skey($("#as", b).value)]; if (!c) { $("#ap", b).value = ""; return; }
+    $("#at", b).value = c.total; $("#ap", b).value = c.parts.map((p) => [p.label, p.w, p.count || "", p.best || ""].join(" | ").replace(/( \| )+$/, "")).join("\n"); };
+  $("#as", b).addEventListener("change", load); load();
+  $("#asv", b).onclick = async () => {
+    const name = $("#as", b).value.trim(), total = +$("#at", b).value; if (!name || !(total > 0)) return toast("اكتب المادة والسعي الكلي", "err");
+    const old = cfg[skey(name)];
+    const parts = $("#ap", b).value.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([label, w, count, best], i) => {
+      const prev = old && old.parts.find((p) => p.label === label);
+      return { id: prev ? prev.id : "p" + Date.now().toString(36) + i, label, w: +w || 0, ...(+count ? { count: +count } : {}), ...(+best ? { best: +best } : {}) };
+    });
+    if (!parts.length || parts.some((p) => !p.w)) return toast("كل جزء لازم يكون إله درجة", "err");
+    const sum = parts.reduce((a, p) => a + p.w, 0); if (Math.abs(sum - total) > 0.01) return toast(`مجموع الأجزاء ${sum} مو ${total}`, "err");
+    const d = (await S.api.get("site/assess").catch(() => null)) || {};
+    await S.api.set("site/assess", { subjects: { ...(d.subjects || {}), [skey(name)]: { name, total, parts } }, updatedAt: NOW });
+    audit("assess_edit", skey(name), `${name} · ${parts.length} أجزاء`); closeSheet(); toast("انحفظ تقسيم السعي");
   };
 }
