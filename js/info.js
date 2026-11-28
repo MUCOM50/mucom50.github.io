@@ -1,22 +1,169 @@
-// تبويب «مساحتي»: المواعيد القادمة + معلومات تخصّك + الاستبيانات
-import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts } from "./data.js";
-import { S, isStaff, targetsMe, audienceOf, audit, getUsers } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today } from "./ui.js";
+// تبويب «مساحتي»: لوحة الطالب الشخصية
+// بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
+import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
+import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, currentStage, visibleAnn, isExpired } from "./state.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
+import { setSubject, openLectureById } from "./lectures.js";
 
 const DAY = 864e5;
+const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); if (t) t.click(); };
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+let ticker = null;
+
 export async function renderInfo(v) {
-  v.innerHTML = `<section class="info">
+  v.innerHTML = `<section class="info space">
+    <div id="idcard">${idCard()}</div>
+    <div id="count"></div>
+    <div class="sec-head"><h2>يحتاج انتباهك</h2></div>
+    <div id="attn"><div class="skel sm"></div></div>
+    <div class="sec-head"><h2>تقدّمي بالمواد</h2><span id="streak"></span></div>
+    <div id="progress"><div class="skel"></div></div>
+    <div class="sec-head"><h2>المحاضرات المحفوظة</h2></div>
+    <div id="saved"><div class="skel sm"></div></div>
+    <div class="sec-head"><h2>ملاحظاتي الخاصة</h2><button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة</button></div>
+    <p class="sec-hint">محد يشوفها غيرك.</p>
+    <div id="notes"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>المواعيد القادمة</h2>${isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""}</div>
     <div id="events"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>معلومات تخصّك</h2></div>
     <p class="sec-hint">قاعتك، مجموعتك، درجاتك… كل واحد يشوف معلوماته بس.</p>
     <div id="cards"><div class="skel"></div></div>
-    <div class="sec-head"><h2>الاستبيانات</h2>${isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""}</div>
+    <div class="sec-head" id="polls-h"><h2>الاستبيانات</h2>${isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""}</div>
     <div id="polls"><div class="skel sm"></div></div>
   </section>`;
   const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
   const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
-  loadEvents(); loadCards(); loadPolls();
+  $("#add-note").onclick = () => openNote();
+  const att = { ack: 0, polls: 0, replies: [] };
+  const drawAttn = () => {
+    const el = $("#attn"); if (!el) return;
+    const rows = [];
+    if (att.ack) rows.push(`<button class="attn-row" data-go="ack"><i>✋</i><span><strong>${att.ack} تبليغ يحتاج تأكيدك</strong><small>اضغط وأكّد إنك اطّلعت</small></span><b>←</b></button>`);
+    if (att.polls) rows.push(`<button class="attn-row" data-go="polls"><i>🗳</i><span><strong>${att.polls} استبيان ينتظر صوتك</strong><small>تحت بهالصفحة</small></span><b>←</b></button>`);
+    att.replies.forEach((t) => rows.push(`<button class="attn-row" data-go="tickets" data-tk="${esc(t.id)}"><i>💬</i><span><strong>وصلك رد على: ${esc(t.subject)}</strong><small>${t.repliedAt ? ago(t.repliedAt) : ""}</small></span><b>←</b></button>`));
+    el.innerHTML = rows.length ? `<div class="attn">${rows.join("")}</div>` : `<div class="attn-ok">كلشي تمام ✓ ماكو شي ينتظرك</div>`;
+    $$("[data-go]", el).forEach((x) => (x.onclick = () => {
+      const g = x.dataset.go;
+      if (g === "ack") { S.cat = "ack"; go("feed"); }
+      else if (g === "polls") $("#polls-h").scrollIntoView({ behavior: "smooth", block: "start" });
+      else { if (x.dataset.tk) { const seen = JSON.parse(LS("mucom50.seenReplies") || "{}"); seen[x.dataset.tk] = Date.now(); LS("mucom50.seenReplies", JSON.stringify(seen)); } go("tickets"); }
+    }));
+  };
+  att.ack = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && a.requireAck && !(S.reads.get(a.id) || {}).ack).length;
+  drawAttn();
+  loadReplies().then((r) => { att.replies = r; drawAttn(); });
+  loadPolls().then((n) => { att.polls = n || 0; drawAttn(); });
+  loadEvents(); loadCards(); loadProgress(); loadSaved(); loadNotes();
+}
+
+/* ---------- بطاقة الطالب ---------- */
+function idCard() {
+  const p = S.profile || {};
+  return `<div class="idc">
+    <img src="icons/logo-160.webp" alt="" width="56" height="56">
+    <div class="idc-main"><small>MUCOM 50 · ${esc(p.subgroup || "")}</small><strong dir="auto">${esc(p.officialName || p.name || "")}</strong>
+      <span>${ROLES[p.role] || ""}${p.role === "leader" && p.leaderOf ? " — " + esc(p.leaderOf) : ""}</span></div>
+    <div class="idc-code"><small>الكود</small><b dir="ltr">${esc(p.code || "—")}</b></div>
+  </div>`;
+}
+
+/* ---------- العد التنازلي لأقرب موعد (الامتحان أولاً) ---------- */
+function drawCountdown(list) {
+  const el = $("#count"); if (!el) return;
+  clearInterval(ticker);
+  const now = Date.now();
+  const up = list.filter((e) => new Date(e.date).setHours(23, 59, 59, 999) >= now);
+  const ev = up.find((e) => e.type === "exam") || up[0];
+  if (!ev) { el.innerHTML = ""; return; }
+  const target = new Date(ev.date).setHours(8, 0, 0, 0); // الامتحانات غالباً الصبح
+  const paint = () => {
+    const box = $("#count"); if (!box) return clearInterval(ticker);
+    const ms = Math.max(0, target - Date.now());
+    const d = Math.floor(ms / DAY), h = Math.floor((ms % DAY) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
+    box.innerHTML = `<div class="cd ${ev.type}">
+      <div class="cd-what"><small>أقرب ${EVENT_TYPES[ev.type] || "موعد"}</small><strong dir="auto">${esc(ev.title)}</strong><span>${fmtDay(ev.date)}${ev.note ? " · " + esc(ev.note) : ""}</span></div>
+      ${ms ? `<div class="cd-num"><div><b>${d}</b><small>يوم</small></div><div><b>${h}</b><small>ساعة</small></div><div><b>${m}</b><small>دقيقة</small></div></div>` : `<div class="cd-today">اليوم! بالتوفيق 🤍</div>`}
+    </div>`;
+  };
+  paint(); ticker = setInterval(paint, 30000);
+}
+
+/* ---------- الردود الجديدة على طلباتي ---------- */
+async function loadReplies() {
+  try {
+    const seen = JSON.parse(LS("mucom50.seenReplies") || "{}");
+    const mine = await S.api.query("tickets", { where: [["uid", "==", S.user.uid]] });
+    return mine.filter((t) => t.reply && t.repliedAt && (!seen[t.id] || seen[t.id] < t.repliedAt)).slice(0, 3);
+  } catch { return []; }
+}
+
+/* ---------- تقدّمي بالمواد + سلسلة الأيام ---------- */
+async function loadProgress() {
+  const el = $("#progress"); if (!el) return;
+  try {
+    const subs = (await getSubjects()).filter((x) => x.stage === currentStage());
+    if (!subs.length) { el.innerHTML = `<p class="muted small pad">ماكو مواد منشورة بعد.</p>`; return; }
+    const ids = subs.map((x) => x.id), lecs = [];
+    for (let i = 0; i < ids.length; i += 30) lecs.push(...(await S.api.query("lectures", { where: [["subject", "in", ids.slice(i, i + 30)]] })));
+    const doneDocs = await S.api.query(`users/${S.user.uid}/done`).catch(() => []);
+    const done = new Set(doneDocs.map((d) => d.id));
+    const vis = lecs.filter((l) => isStaff() || targetsMe(l.target));
+    const total = vis.length, fin = vis.filter((l) => done.has(l.id)).length;
+    el.innerHTML = `${total ? `<div class="ring-row"><div class="ring" style="--p:${Math.round((fin / total) * 100)}"><b>${Math.round((fin / total) * 100)}%</b></div>
+        <div><strong>خلصت ${fin} من ${total} محاضرة</strong><small class="muted">${fin === total ? "خلصت الكل! 👏" : `باقي ${total - fin}`}</small></div></div>` : ""}
+      <div class="sprog">${subs.map((s) => {
+        const L = vis.filter((l) => l.subject === s.id), d = L.filter((l) => done.has(l.id)).length, pc = L.length ? Math.round((d / L.length) * 100) : 0;
+        return `<button class="sp" data-sub="${esc(s.id)}"><span dir="auto">${esc(s.name)}</span><small>${L.length ? `${d}/${L.length}` : "—"}</small><div class="bar"><i style="width:${pc}%"></i></div></button>`;
+      }).join("")}</div>`;
+    $$("[data-sub]", el).forEach((x) => (x.onclick = () => { setSubject(x.dataset.sub); go("lectures"); }));
+    // سلسلة الأيام: كم يوم ورا بعض خلصت بيهن محاضرة
+    const days = new Set(doneDocs.map((d) => d.at && new Date(d.at).toDateString()).filter(Boolean));
+    let streak = 0; const c = new Date();
+    if (!days.has(c.toDateString())) c.setDate(c.getDate() - 1);
+    while (days.has(c.toDateString())) { streak++; c.setDate(c.getDate() - 1); }
+    const week = doneDocs.filter((d) => d.at && Date.now() - d.at < 7 * DAY).length;
+    const st = $("#streak");
+    if (st) st.innerHTML = streak >= 2 ? `<span class="chip-fire">🔥 ${streak} أيام ورا بعض</span>` : week ? `<span class="chip-fire soft">هالأسبوع: ${week}</span>` : "";
+  } catch (e) { console.error(e); el.innerHTML = `<p class="muted small pad">تعذر تحميل التقدّم</p>`; }
+}
+
+/* ---------- المحاضرات المحفوظة ---------- */
+async function loadSaved() {
+  const el = $("#saved"); if (!el) return;
+  try {
+    const list = (await S.api.query(`users/${S.user.uid}/saved`)).sort((a, b) => (b.at || 0) - (a.at || 0));
+    el.innerHTML = list.length ? `<div class="mini-list">${list.map((x) => `<button class="mini" data-lec="${esc(x.id)}"><span>★</span><strong dir="auto">${esc(x.title || "")}</strong><small dir="auto">${esc(x.subject || "")}</small></button>`).join("")}</div>`
+      : `<p class="muted small pad">احفظ أي محاضرة (☆) من صفحتها حتى تطلع هنا وترجعلها بسرعة.</p>`;
+    $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
+  } catch (e) { console.error(e); el.innerHTML = ""; }
+}
+
+/* ---------- ملاحظاتي الخاصة ---------- */
+async function loadNotes() {
+  const el = $("#notes"); if (!el) return;
+  try {
+    const list = (await S.api.query(`users/${S.user.uid}/notes`)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    el.innerHTML = list.length ? `<div class="notes">${list.map((n) => `<button class="note" data-n="${esc(n.id)}">
+        ${n.lecTitle ? `<span class="note-lec" dir="auto">${esc(n.subject ? n.subject + " · " : "")}${esc(n.lecTitle)}</span>` : ""}
+        <p dir="auto">${esc(String(n.text || "").slice(0, 180))}${String(n.text || "").length > 180 ? "…" : ""}</p><small>${n.updatedAt ? ago(n.updatedAt) : ""}</small></button>`).join("")}</div>`
+      : `<p class="muted small pad">اكتب ملاحظة عامة من الزر فوك، أو افتح أي محاضرة واكتب بتبويب «ملاحظتي».</p>`;
+    $$("[data-n]", el).forEach((x) => (x.onclick = () => { const n = list.find((y) => y.id === x.dataset.n); n && n.lecId ? openLectureById(n.lecId) : openNote(n); }));
+  } catch (e) { console.error(e); el.innerHTML = ""; }
+}
+function openNote(n = null) {
+  const b = openSheet(`<form id="nf" class="form"><h2>${n ? "ملاحظتي" : "ملاحظة جديدة"}</h2>
+    <textarea name="t" class="mynote" rows="10" maxlength="5000" dir="auto" placeholder="اكتب أي شي تريد تتذكره…">${esc(n?.text || "")}</textarea>
+    <button class="btn primary block" type="submit">حفظ</button>
+    ${n ? `<button class="btn danger block" type="button" id="ndel">حذف</button>` : ""}</form>`);
+  const f = $("#nf", b);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const text = f.t.value.trim(); if (!text) return toast("اكتب شي", "err");
+    const id = n ? n.id : S.api.newId(`users/${S.user.uid}/notes`);
+    try { await S.api.set(`users/${S.user.uid}/notes/${id}`, { text, lecId: "", lecTitle: "", subject: "", updatedAt: NOW }); closeSheet(); toast("انحفظت"); loadNotes(); }
+    catch (err) { console.error(err); toast("تعذر الحفظ", "err"); }
+  };
+  confirmClick($("#ndel", b), async () => { await S.api.del(`users/${S.user.uid}/notes/${n.id}`); closeSheet(); loadNotes(); });
 }
 
 /* ---------- المواعيد ---------- */
@@ -25,6 +172,7 @@ async function loadEvents() {
   try {
     const list = (await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 }))
       .filter((e) => isStaff() || targetsMe(e.target));
+    drawCountdown(list);
     if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو مواعيد قادمة.</p>`; return; }
     el.innerHTML = `<ol class="events">${list.map((e) => {
       const days = Math.ceil((new Date(e.date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY);
@@ -88,10 +236,11 @@ async function loadPolls() {
   const el = $("#polls"); if (!el) return;
   try {
     const list = (await S.api.query("polls", { orderBy: [["createdAt", "desc"]], limit: 10 })).filter((p) => isStaff() || targetsMe(p.target));
-    if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو استبيانات.</p>`; return; }
+    if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو استبيانات.</p>`; return 0; }
     const mine = await Promise.all(list.map((p) => S.api.get(`polls/${p.id}/votes/${S.user.uid}`).catch(() => null)));
     el.innerHTML = list.map((p, i) => pollCard(p, mine[i])).join("");
     list.forEach((p, i) => bindPoll(p, mine[i]));
+    return list.filter((p, i) => isOpen(p) && !mine[i] && targetsMe(p.target)).length;
   } catch (e) { console.error(e); el.innerHTML = `<p class="muted small pad">تعذر تحميل الاستبيانات</p>`; }
 }
 const isOpen = (p) => !p.closesAt || p.closesAt > Date.now();
