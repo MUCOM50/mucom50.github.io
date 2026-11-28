@@ -456,9 +456,14 @@ async function secSettings() {
     <p class="muted small">لما تنتقل الدفعة لمرحلة جديدة غيّرها هنا: التسجيل ياخذها تلقائياً، وتبويب المحاضرات يفتح على موادها، والمراحل القديمة تبقى أرشيف.</p>
     <label class="switch"><input type="checkbox" name="req" ${pub?.requireApproval !== false ? "checked" : ""}><i></i><span>المنصة خاصة: ما أحد يدخل إلا بعد موافقة الكادر (موصى به)</span></label>
     <p class="muted small">مشغّل (الافتراضي): أي أحد يكدر يدخل بحساب Google، بس ما يشوف التبليغات والمحاضرات إلا بعد ما يتطابق ويا القائمة الرسمية. إذا طفيته، أي حساب Google يشوف المحتوى مباشرة.</p>
-    <label class="field"><span>رابط Webhook للتلگرام (n8n)</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label>
-    <p class="muted small">يشوفه الممثل والمساعدين فقط.</p>
-    <div class="row-actions"><button class="btn primary" type="submit">حفظ</button><button class="btn" type="button" id="twh">إرسال تجربة</button></div></form>`;
+    <h3 class="mt">ربط قناة التلگرام</h3>
+    <p class="muted small">كل تبليغ تنشره ينرسل تلقائياً لقناة الدفعة، والتلگرام يوصّل الإشعار للطلاب حتى والمنصة مسكّرة.</p>
+    <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
+    <label class="field"><span>معرّف القناة</span><input name="tgc" dir="ltr" value="${esc(priv?.tgChat || "")}" placeholder="@mucom50_channel"></label>
+    <p class="muted small">التوكن يشوفه الممثل والمساعدين فقط. لازم البوت يكون مشرف (Admin) بالقناة وعنده صلاحية نشر الرسائل.</p>
+    <details class="mt"><summary class="muted small">متقدم: Webhook (n8n)</summary>
+    <label class="field"><span>رابط Webhook</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label></details>
+    <div class="row-actions"><button class="btn primary" type="submit">حفظ</button><button class="btn" type="button" id="twh">إرسال رسالة تجربة للقناة</button></div></form>`;
   const f = $("#sf");
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -467,7 +472,10 @@ async function secSettings() {
     try {
       await S.api.set("config/public", { requireApproval: f.req.checked, currentStage: +f.stage.value }, true);
       S.pub.currentStage = +f.stage.value;
-      await S.api.set("config/private", { webhookUrl: wh }, true);
+      const tgt = f.tgt.value.trim(), tgc = f.tgc.value.trim();
+      if (tgt && !/^\d+:[\w-]{20,}$/.test(tgt)) return toast("التوكن شكله مو صحيح", "err");
+      if (tgc && !/^(@\w{4,}|-?\d{5,})$/.test(tgc)) return toast("معرّف القناة لازم يبدأ بـ @", "err");
+      await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc }, true);
       S.pub.requireApproval = f.req.checked; audit("settings", "", `approval=${f.req.checked}`); toast("تم الحفظ");
     } catch { toast("تعذر الحفظ", "err"); }
   };

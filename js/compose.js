@@ -103,19 +103,28 @@ async function pickTemplate() {
 
 export async function mirrorToTelegram(a, loud = false) {
   try {
-    const cfg = await S.api.get("config/private");
-    const url = cfg && cfg.webhookUrl;
-    if (!url) { if (loud) toast("رابط التلگرام غير مضبوط بالإعدادات", "err"); return false; }
+    const cfg = (await S.api.get("config/private")) || {};
+    const tok = (cfg.tgToken || "").trim(), chat = (cfg.tgChat || "").trim(), url = cfg.webhookUrl;
+    if (!(tok && chat) && !url) { if (loud) toast("التلگرام مو مربوط — اضبطه من الإدارة ← الإعدادات", "err"); return false; }
     if (S.api.demo) { if (loud) toast("(تجريبي) انرسل للتلگرام"); return true; }
-    await fetch(url, {
-      method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        id: a.id || "", title: a.title, body: a.body, category: CATEGORIES[a.category], categoryKey: a.category,
-        target: targetLabel(a.target), targetCode: a.target, requireAck: !!a.requireAck,
-        links: a.links || [], author: a.authorName || S.profile.name, url: location.origin + location.pathname
-      })
-    });
-    if (loud) toast("انرسل للتلگرام");
+    const site = location.origin + location.pathname;
+    if (tok && chat) {
+      // إرسال مباشر لقناة التلگرام عن طريق البوت (بدون سيرفر)
+      const h = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const icon = { urgent: "🔴", exams: "📝", lectures: "📚", general: "📢" }[a.category] || "📢";
+      const links = (a.links || []).filter((x) => /^https:\/\//.test(x)).map((x) => `🔗 ${h(x)}`).join("\n");
+      const text = `${icon} <b>${h(a.title)}</b>\n<i>${h(CATEGORIES[a.category] || "")} · ${h(targetLabel(a.target))}</i>\n\n${h(a.body)}${links ? "\n\n" + links : ""}${a.requireAck ? "\n\n✋ <b>هذا التبليغ يحتاج تأكيد اطّلاع بالمنصة</b>" : ""}\n\n🌐 ${h(site)}`;
+      const body = new URLSearchParams({ chat_id: chat, text: text.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: "true" });
+      const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(tok).replace(/%3A/g, ":")}/sendMessage`, { method: "POST", body });
+      const j = await r.json().catch(() => ({}));
+      if (!j.ok) throw new Error(j.description || "telegram");
+    } else {
+      await fetch(url, {
+        method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ id: a.id || "", title: a.title, body: a.body, category: CATEGORIES[a.category], categoryKey: a.category, target: targetLabel(a.target), targetCode: a.target, requireAck: !!a.requireAck, links: a.links || [], author: a.authorName || S.profile.name, url: site })
+      });
+    }
+    if (loud) toast("انرسل للتلگرام ✓");
     return true;
-  } catch { if (loud) toast("فشل الإرسال للتلگرام", "err"); return false; }
+  } catch (e) { console.warn(e); if (loud) toast("فشل الإرسال: " + (e.message || "").slice(0, 80), "err"); return false; }
 }
