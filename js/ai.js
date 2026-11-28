@@ -128,7 +128,7 @@ const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة ا
 
 let chat = [];
 export async function openAssistant(prefill = "") {
-  const b = openSheet(`<div class="ai">
+  const b = openSheet(`<div class="ai-chat">
     <header class="ai-h"><span class="ai-ic">🤖</span><div><strong>اسأل المنصة</strong><small id="aiq"></small></div></header>
     <div id="ai-log" class="ai-log"></div>
     <div class="ai-sug" id="ai-sug">${["شنو عدنا امتحانات الشهر هذا؟", "وين محاضرات Hematology؟", "اشرحلي mechanism of inflammation ببساطة", "سويلي 5 أسئلة MCQ عن hemolytic anemia"].map((x) => `<button class="chip">${esc(x)}</button>`).join("")}</div>
