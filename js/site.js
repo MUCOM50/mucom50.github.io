@@ -16,7 +16,9 @@ export async function loadSite() {
   return { ...DEFAULT_SITE, ...(s || {}) };
 }
 async function loadPublicAnns() {
-  return S.api.query("announcements", { where: [["public", "==", true]], orderBy: [["createdAt", "desc"]], limit: 8 }).catch((e) => { console.warn(e); return []; });
+  // بدون ترتيب بالسيرفر حتى ما نحتاج فهرس مركّب — نرتّب هنا
+  return S.api.query("announcements", { where: [["public", "==", true]], limit: 40 })
+    .then((l) => l.sort((a, b) => b.createdAt - a.createdAt).slice(0, 8)).catch((e) => { console.warn(e); return []; });
 }
 
 export function landingHtml(site, anns, preview = false) {

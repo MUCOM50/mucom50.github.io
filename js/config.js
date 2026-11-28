@@ -5,12 +5,12 @@
 //  فارغة ومو على Firebase Hosting = وضع تجريبي ببيانات وهمية.
 // =====================================================================
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyATyfYp0bm_N6vk9ABLNijUCqkQkFluUfw",
+  authDomain: "mucom50.firebaseapp.com",
+  projectId: "mucom50",
+  storageBucket: "mucom50.firebasestorage.app",
+  messagingSenderId: "938382863552",
+  appId: "1:938382863552:web:74023b94e5d5711eb75125"
 };
 
 // (اختياري — المرحلة المتقدمة) مفتاح الإشعارات الكاملة
