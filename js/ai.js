@@ -195,4 +195,15 @@ export async function polishAnnouncement(title, body) {
   const j = JSON.parse(out.replace(/^```json|```$/g, "").trim());
   return { title: String(j.title || title).slice(0, 120), body: String(j.body || body).slice(0, 4000) };
 }
+// شرح خبر طبي باللهجة العراقية — من العنوان والمقتطف بس
+export async function explainNews(it) {
+  const qt = quota(); if (qt.left <= 0) throw new Error("daily");
+  if (!(await aiReady())) throw new Error("nokey");
+  const txt = await gemini([{ role: "user", parts: [{ text: `المصدر: ${it.s}\nالعنوان: ${it.t}\nالمقتطف: ${it.x || "-"}` }] }],
+    `انت تشرح خبر طبي لطلاب مرحلة ثالثة طب باللهجة العراقية، والمصطلحات الطبية بالإنكليزي.
+- اعتمد بس على العنوان والمقتطف اللي انطوك. لا تألّف أرقام أو نتائج أو أسماء مو مذكورة.
+- اكتب: سطرين شنو الخبر، وبعدين **ليش يهمك كطالب** وربطه بمادة (Patho/Pharma/Micro/Para/Community/Internal) بشرح علمي قصير للمفهوم الأساسي.
+- إذا المقتطف ناقص، گول إن التفاصيل بالخبر الأصلي. أقل من 130 كلمة.`, { max: 600 });
+  qt.use(); return md(txt);
+}
 export function resetAI() { CFG = null; IDX = null; }
