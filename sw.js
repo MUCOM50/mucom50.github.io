@@ -1,5 +1,5 @@
 // Service worker: يخزن واجهة التطبيق، ويستقبل الإشعارات (FCM) إذا مفعّلة
-const CACHE = "mucom50-v12";
+const CACHE = "mucom50-v13";
 const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/favicon.png"];
 
 // إعدادات Firebase تجي من رابط التسجيل (sw.js?apiKey=...)
@@ -21,9 +21,10 @@ self.addEventListener("activate", (e) => {
 // الشبكة أولاً لملفات التطبيق، والمخزن احتياطاً بدون إنترنت
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== location.origin) return;
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/__/")) return;
+  // no-cache: يتأكد من السيرفر كل مرة حتى التحديثات توصل فوراً
   e.respondWith(
-    fetch(e.request).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; })
+    fetch(u.href, { cache: "no-cache", credentials: "same-origin" }).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
   );
 });

@@ -15,7 +15,10 @@ function registerSW() {
   if (!("serviceWorker" in navigator) || DEMO) return;
   // نمرر إعدادات Firebase للـ service worker حتى يستقبل الإشعارات والتطبيق مسدود
   const q = new URLSearchParams({ apiKey: CONFIG.apiKey, projectId: CONFIG.projectId, messagingSenderId: CONFIG.messagingSenderId || "", appId: CONFIG.appId });
-  navigator.serviceWorker.register("sw.js?" + q.toString()).then((r) => (S.swReg = r)).catch(() => {});
+  navigator.serviceWorker.register("sw.js?" + q.toString(), { updateViaCache: "none" }).then((r) => { S.swReg = r; r.update().catch(() => {}); }).catch(() => {});
+  // من تنزل نسخة جديدة: الصفحة تتحدث وحدها مرة وحدة
+  const had = !!navigator.serviceWorker.controller; let done = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !done) { done = true; location.reload(); } });
 }
 
 (async function boot() {
