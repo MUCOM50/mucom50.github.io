@@ -48,7 +48,7 @@ function item(x, state = "") {
   return `<li class="tt-it ${x.k} ${x.optional ? "opt" : ""} ${state}">
     <div class="tt-time"><b>${hh(x.s)}</b><small>${hh(x.e)}</small></div>
     <div class="tt-body"><strong>${esc(nameOf(x))}</strong><small dir="ltr">${esc(enOf(x))}</small>
-      <span class="tt-tags"><i>${KIND[x.k]}</i><i>${x.k === "lec" ? `نظري ${esc(x.tgt)}` : `كروب ${esc(x.tgt)}`}</i>${x.k !== "lec" ? "<i>ساعتين</i>" : ""}${x.optional ? `<i class="o">اختياري — ما ينحسب حضور</i>` : ""}${state === "now" ? `<i class="n">هسه</i>` : state === "next" ? `<i class="n">الجاية</i>` : ""}</span></div></li>`;
+      <span class="tt-tags"><i>${KIND[x.k]}</i><i>${x.k === "lec" ? `نظري ${esc(x.tgt)}` : `كروب ${esc(x.tgt)}`}</i>${x.k !== "lec" ? "<i>ساعتين</i>" : ""}${x.optional ? `<i class="o">اختياري — ما ينحسب حضور</i>` : ""}${state === "now" ? `<i class="n">هسه</i>` : state === "next" ? `<i class="n">الجاية</i>` : ""}</span></div>${x.k !== "lec" && (state === "now" || state === "past") ? `<button class="lnk ab-q" data-abs="${esc(x.subj)}">غبت؟</button>` : ""}</li>`;
 }
 
 /* ---------- بطاقة «جدولك اليوم» بـ«دراستي» ---------- */
@@ -79,6 +79,7 @@ export async function renderToday(el) {
     ${list.length ? `<ol class="tt-list">${items}</ol>` : `<p class="muted small pad">ماكو دوام إلك ${label} 🎉</p>`}
     <button class="btn block" id="tt-open">📅 الجدول الأسبوعي الكامل</button></div>`;
   $("#tt-open", el).onclick = () => openWeek();
+  $$("[data-abs]", el).forEach((b) => (b.onclick = async () => (await import("./absence.js")).quickAbsent(b.dataset.abs)));
 }
 
 /* ---------- الجدول الأسبوعي الكامل ---------- */

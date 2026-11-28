@@ -6,6 +6,7 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDate
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
 import { openExamScope, scopeStatus } from "./examscope.js";
+import { renderAbsence, absenceAlerts } from "./absence.js";
 
 const DAY = 864e5;
 const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); if (t) t.click(); };
@@ -20,6 +21,8 @@ export async function renderInfo(v) {
     <div id="tt-today"><div class="skel"></div></div>
     <div class="sec-head"><h2>الامتحانات الفصلية</h2></div>
     <div id="exams"><div class="skel sm"></div></div>
+    <div class="sec-head"><h2>غياباتي (المختبرات)</h2></div>
+    <div id="absence"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>يحتاج انتباهك</h2></div>
     <div id="attn"><div class="skel sm"></div></div>
     <div class="sec-head"><h2>تقدّمي بالمواد</h2><span id="streak"></span></div>
@@ -40,18 +43,20 @@ export async function renderInfo(v) {
   const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
   const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
   $("#add-note").onclick = () => openNote();
-  const att = { ack: 0, polls: 0, replies: [] };
+  const att = { ack: 0, polls: 0, replies: [], abs: [] };
   const drawAttn = () => {
     const el = $("#attn"); if (!el) return;
     const rows = [];
     if (att.ack) rows.push(`<button class="attn-row" data-go="ack"><i>✋</i><span><strong>${att.ack} تبليغ يحتاج تأكيدك</strong><small>اضغط وأكّد إنك اطّلعت</small></span><b>←</b></button>`);
     if (att.polls) rows.push(`<button class="attn-row" data-go="polls"><i>🗳</i><span><strong>${att.polls} استبيان ينتظر صوتك</strong><small>تحت بهالصفحة</small></span><b>←</b></button>`);
+    (att.abs || []).forEach(({ s, n, st }) => rows.push(`<button class="attn-row" data-go="abs"><i>${st.cur && st.cur.fail ? "⛔" : "⚠️"}</i><span><strong>${esc(s.name)}: ${n} غياب${st.cur ? " — " + esc(st.cur.t) : ""}</strong><small>${st.next ? `باقي ${st.left} لـ${esc(st.next.t)}` : "وصلت الحد"}</small></span><b>←</b></button>`));
     att.replies.forEach((t) => rows.push(`<button class="attn-row" data-go="tickets" data-tk="${esc(t.id)}"><i>💬</i><span><strong>وصلك رد على: ${esc(t.subject)}</strong><small>${t.repliedAt ? ago(t.repliedAt) : ""}</small></span><b>←</b></button>`));
     el.innerHTML = rows.length ? `<div class="attn">${rows.join("")}</div>` : `<div class="attn-ok">كلشي تمام ✓ ماكو شي ينتظرك</div>`;
     $$("[data-go]", el).forEach((x) => (x.onclick = () => {
       const g = x.dataset.go;
       if (g === "ack") { S.cat = "ack"; go("feed"); }
       else if (g === "polls") $("#polls-h").scrollIntoView({ behavior: "smooth", block: "start" });
+      else if (g === "abs") $("#absence").scrollIntoView({ behavior: "smooth", block: "center" });
       else { if (x.dataset.tk) { const seen = JSON.parse(LS("mucom50.seenReplies") || "{}"); seen[x.dataset.tk] = Date.now(); LS("mucom50.seenReplies", JSON.stringify(seen)); } go("tickets"); }
     }));
   };
@@ -59,7 +64,8 @@ export async function renderInfo(v) {
   drawAttn();
   loadReplies().then((r) => { att.replies = r; drawAttn(); });
   loadPolls().then((n) => { att.polls = n || 0; drawAttn(); });
-  renderToday($("#tt-today")); loadExamsList();
+  renderToday($("#tt-today")); loadExamsList(); renderAbsence($("#absence"));
+  absenceAlerts().then((L) => { att.abs = L; drawAttn(); }).catch(() => {});
   loadEvents(); loadCards(); loadProgress(); loadSaved(); loadNotes();
 }
 
