@@ -95,8 +95,79 @@ const visible = () => (cache[subj] || []).filter((l) => isStaff() || targetsMe(l
 const crumbs = () => `<nav class="crumbs">
   <button data-up="0">المواد</button>${kind ? `<i>‹</i><button data-up="1" dir="auto">${esc(subjName(subj))}</button><i>‹</i><span>${KINDS[kind]}</span>` : `<i>‹</i><span dir="auto">${esc(subjName(subj))}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") { subj = null; kind = null; } else kind = null; renderLectures(v); }));
-const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm" id="lec-import">استيراد</button>${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
-const bindStaff = (v) => { const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; };
+const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm" id="lec-import">استيراد</button><button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
+const bindStaff = (v) => { const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; const mp = $("#menu-paste", v); if (mp) mp.onclick = openMenuPaste; };
+
+/* ---------- لصق قائمة المادة (نفس شكل منشور القناة) ---------- */
+// السطر اللي يبدي بـ • أو - أو رقم = محاضرة، وغيره = اسم قسم. الأقسام الفارغة (مثل References) تنشال.
+// رقم المحاضرة من عنوانها («Lec 4 -molecular-» = 4)، وإلا حسب الترتيب
+const lecNo = (t, d) => { const m = String(t).match(/(?:lec(?:ture)?|محاضرة)\s*(\d+)/i); return m ? +m[1] : d; };
+function parseMenu(txt) {
+  const out = []; let cur = null;
+  txt.split("\n").map((x) => x.replace(/\u200f|\u200e/g, "").trim()).filter(Boolean).forEach((line) => {
+    const m = line.match(/^(?:[•●▪◦·\-–*]|\d+[.)-])\s*(.+)$/);
+    if (m) { if (!cur) { cur = { name: "", lecs: [] }; out.push(cur); } cur.lecs.push(m[1].trim().slice(0, 140)); }
+    else { cur = { name: line.slice(0, 80), lecs: [] }; out.push(cur); }
+  });
+  return out.filter((x) => x.lecs.length);
+}
+function openMenuPaste() {
+  const b = openSheet(`<div class="form"><h2>لصق قائمة ${esc(subjName(subj))}</h2>
+    <p class="muted small">انسخ منشور القائمة من القناة والصقه هنا. كل اسم قسم يصير قسم، وكل سطر يبدي بـ • يصير محاضرة بيه بالترتيب.</p>
+    <label class="field"><span>النوع</span><div class="seg" id="mk">${Object.entries(KINDS).map(([k, t]) => `<button type="button" class="seg-b ${(kind || "theory") === k ? "on" : ""}" data-mk="${k}">${t}</button>`).join("")}</div></label>
+    <textarea id="mt" rows="10" dir="ltr" class="mynote" placeholder="Cell Injury&#10;• Lec 1&#10;• Lec 2&#10;&#10;Inflammation&#10;• Lec 1"></textarea>
+    <div id="mp"></div>
+    <button class="btn primary block" id="mgo" disabled>إضافة</button></div>`);
+  let mk = kind || "theory", parsed = [];
+  $$("[data-mk]", b).forEach((x) => (x.onclick = () => { mk = x.dataset.mk; $$("[data-mk]", b).forEach((y) => y.classList.toggle("on", y === x)); prev(); }));
+  const existing = () => new Set((cache[subj] || []).filter((l) => l.kind === mk).map((l) => `${(l.section || "").trim()}|${l.title.trim()}`));
+  const prev = () => {
+    parsed = parseMenu($("#mt", b).value);
+    const ex = existing();
+    const total = parsed.reduce((a, x) => a + x.lecs.length, 0), skip = parsed.reduce((a, x) => a + x.lecs.filter((t) => ex.has(`${x.name}|${t}`)).length, 0);
+    $("#mp", b).innerHTML = parsed.length ? `<div class="preview"><p><strong>${parsed.length}</strong> قسم · <strong>${total - skip}</strong> محاضرة جديدة${skip ? ` · ${skip} موجودة أصلاً (ما تتكرر)` : ""}</p>
+      <div class="mp-list">${parsed.map((x, i) => `<span><b>${i + 1}</b> ${esc(x.name || "بدون اسم")} <em>${x.lecs.length}</em></span>`).join("")}</div></div>` : "";
+    $("#mgo", b).disabled = !(total - skip);
+  };
+  $("#mt", b).oninput = prev;
+  $("#mgo", b).onclick = async () => {
+    const btn = $("#mgo", b); btn.disabled = true; btn.textContent = "جاري الإضافة…";
+    const ex = existing(), base = Date.now(), ops = [];
+    let k = 0;
+    parsed.forEach((x) => x.lecs.forEach((t, i) => {
+      k++; if (ex.has(`${x.name}|${t}`)) return;
+      ops.push({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind: mk, section: x.name, title: t, number: lecNo(t, i + 1), order: base + k, date: null, lecturer: "", links: [], target: "all", createdBy: S.user.uid, createdAt: NOW } });
+    }));
+    try {
+      await S.api.batch(ops);
+      audit("menu_import", subj, `${parsed.length} قسم · ${ops.length} محاضرة`); cache = {}; totals = {}; kind = mk; closeSheet(); toast(`انضافت ${ops.length} محاضرة ✓`); renderLectures($("#view"));
+    } catch (err) { console.error(err); toast("تعذر الإضافة", "err"); btn.disabled = false; btn.textContent = "إضافة"; }
+  };
+}
+
+/* ---------- روابط القسم دفعة وحدة: رابط بكل سطر حسب ترتيب المحاضرات ---------- */
+function openSectionLinks(sec) {
+  const L = (cache[subj] || []).filter((l) => l.kind === kind && (l.section || "").trim() === sec).sort((a, b) => (a.number || 999) - (b.number || 999));
+  const cur = (l) => ((l.links || []).find((x) => linkKind(x.url) !== "yt") || {}).url || "";
+  const b = openSheet(`<form id="slf" class="form"><h2>روابط ${esc(sec)}</h2>
+    <p class="muted small">الصق رابط كل محاضرة بسطر، بنفس الترتيب. (بالقناة: ضغطة طويلة على الملف ← Copy Link)</p>
+    <div class="sl-rows">${L.map((l, i) => `<label class="field"><span dir="ltr">${esc(l.title)}</span><input data-i="${i}" dir="ltr" inputmode="url" value="${esc(cur(l))}" placeholder="https://t.me/..."></label>`).join("")}</div>
+    <button class="btn primary block" type="submit">حفظ الروابط</button></form>`);
+  $("#slf", b).onsubmit = async (e) => {
+    e.preventDefault();
+    const ops = [];
+    for (const inp of $$("[data-i]", b)) {
+      const l = L[+inp.dataset.i], url = inp.value.trim();
+      if (url && !/^https:\/\/\S+$/.test(url)) return toast(`رابط ${l.title} لازم يبدأ بـ https://`, "err");
+      if (url === cur(l)) continue;
+      const others = (l.links || []).filter((x) => linkKind(x.url) === "yt");
+      ops.push({ op: "update", path: `lectures/${l.id}`, data: { links: url ? [{ label: "ملف المحاضرة", url }, ...others] : others, updatedAt: NOW } });
+    }
+    if (!ops.length) return closeSheet();
+    try { await S.api.batch(ops); audit("section_links", subj, `${sec} · ${ops.length}`); cache = {}; closeSheet(); toast(`انحفظت ${ops.length} رابط`); renderLectures($("#view")); }
+    catch (err) { console.error(err); toast("تعذر الحفظ", "err"); }
+  };
+}
 const sectionsOf = () => [...new Set((cache[subj] || []).filter((l) => !kind || l.kind === kind).map((l) => (l.section || "").trim()).filter(Boolean))];
 
 /* ---------- قسم جديد بضغطة: اسم القسم + سطر لكل محاضرة ---------- */
@@ -122,7 +193,7 @@ function openSectionAdd() {
     const btn = f.querySelector("[type=submit]"); btn.disabled = true;
     const base = Date.now();
     try {
-      await S.api.batch(recs.map((r, i) => ({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind, section: name, title: r.title, number: i + 1, order: base + i, date: null, lecturer: "", links: r.url ? [{ label: linkKind(r.url) === "yt" ? "فيديو" : "ملف المحاضرة", url: r.url }] : [], target: "all", createdBy: S.user.uid, createdAt: NOW } })));
+      await S.api.batch(recs.map((r, i) => ({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind, section: name, title: r.title, number: lecNo(r.title, i + 1), order: base + i, date: null, lecturer: "", links: r.url ? [{ label: linkKind(r.url) === "yt" ? "فيديو" : "ملف المحاضرة", url: r.url }] : [], target: "all", createdBy: S.user.uid, createdAt: NOW } })));
       audit("section_create", subj, `${name} · ${recs.length}`); cache = {}; totals = {}; openSecs.add(subj + kind + name); closeSheet(); toast(`انضاف القسم (${recs.length} محاضرة)`); renderLectures($("#view"));
     } catch (err) { console.error(err); toast("تعذر الإضافة", "err"); btn.disabled = false; }
   };
@@ -202,7 +273,7 @@ function draw() {
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
       <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || "محاضرات أخرى")}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
-      ${isStaff() && k ? `<div class="lsec-staff"><button class="btn sm ghost" data-ren="${esc(k)}">تغيير اسم القسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      ${isStaff() && k ? `<div class="lsec-staff"><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
   $$("[data-sec]", el).forEach((h) => (h.onclick = () => {
@@ -211,6 +282,7 @@ function draw() {
   }));
   $$("[data-addto]", el).forEach((x) => (x.onclick = () => openLecture(null, x.dataset.addto)));
   $$("[data-ren]", el).forEach((x) => (x.onclick = () => renameSection(x.dataset.ren)));
+  $$("[data-links]", el).forEach((x) => (x.onclick = () => openSectionLinks(x.dataset.links)));
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
   $$("[data-l]", el).forEach((card) => (card.onclick = (e) => {
     if (e.target.closest("a,button")) return;
