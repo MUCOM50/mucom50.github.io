@@ -1,6 +1,6 @@
 // تبويب «المحاضرات»: مكتبة المحاضرات حسب المادة + تقدّم الطالب
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
-import { S, isStaff, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures } from "./state.js";
+import { S, isStaff, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, doneSet, setDone } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today } from "./ui.js";
 import { publish } from "./compose.js";
 import { openLecturePage, linkKind } from "./lecture.js";
@@ -39,8 +39,8 @@ export async function openLectureById(id) {
   if (!l) return toast("هالمحاضرة انحذفت أو ما متاحة", "err");
   const all = await getSubjects().catch(() => []);
   const sn = (all.find((x) => x.id === l.subject) || {}).name || "";
-  const d = new Set(); if (await S.api.get(`users/${S.user.uid}/done/${id}`).catch(() => null)) d.add(id);
-  openLecturePage(l, { subjName: sn, done: d, onDone: async () => { const was = d.has(id); was ? d.delete(id) : d.add(id); try { was ? await S.api.del(`users/${S.user.uid}/done/${id}`) : await S.api.set(`users/${S.user.uid}/done/${id}`, { at: NOW }); done[was ? "delete" : "add"](id); } catch { toast("تعذر الحفظ", "err"); } } });
+  const d = await doneSet();
+  openLecturePage(l, { subjName: sn, done: d, onDone: async () => { const was = d.has(id); was ? d.delete(id) : d.add(id); try { await setDone(id, !was); done[was ? "delete" : "add"](id); } catch { was ? d.add(id) : d.delete(id); toast("تعذر الحفظ", "err"); } } });
 }
 
 export async function renderLectures(v) {
@@ -91,11 +91,7 @@ async function load(force = false) {
   if (cache[subj] && !force) return;
   try { cache[subj] = await getLecturesOf(subj, force); }
   catch (e) { console.error(e); cache[subj] = []; toast("تعذر تحميل المحاضرات", "err"); }
-  const ids = cache[subj].map((l) => l.id).filter((id) => !checked.has(id));
-  for (let i = 0; i < ids.length; i += 30) {
-    const chunk = ids.slice(i, i + 30);
-    try { (await S.api.query(`users/${S.user.uid}/done`, { where: [["__id__", "in", chunk]] })).forEach((d) => done.add(d.id)); chunk.forEach((id) => checked.add(id)); } catch {}
-  }
+  (await doneSet()).forEach((id) => done.add(id));
 }
 const visible = () => (cache[subj] || []).filter((l) => isStaff() || targetsMe(l.target));
 const crumbs = () => `<nav class="crumbs">
@@ -391,8 +387,7 @@ async function toggleDone(id) {
   const was = done.has(id);
   was ? done.delete(id) : done.add(id); draw();
   try {
-    if (was) await S.api.del(`users/${S.user.uid}/done/${id}`);
-    else await S.api.set(`users/${S.user.uid}/done/${id}`, { at: NOW });
+    await setDone(id, !was);
   } catch { was ? done.add(id) : done.delete(id); draw(); toast("تعذر الحفظ", "err"); }
 }
 

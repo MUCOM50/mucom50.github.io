@@ -1,10 +1,11 @@
 // تبويب «دراستي»: لوحة الطالب الشخصية
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
-import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, currentStage, visibleAnn, isExpired } from "./state.js";
+import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
+import { openExamScope, scopeStatus } from "./examscope.js";
 
 const DAY = 864e5;
 const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); if (t) t.click(); };
@@ -80,12 +81,14 @@ async function drawCountdown(list) {
   const now = Date.now();
   // نجمع امتحانات الجدول الفصلي ويا مواعيد الكادر، وناخذ أقرب امتحان ما خلص
   const ex = (await examsFor().catch(() => [])).filter((x) => x.endAt >= now)
-    .map((x) => ({ title: x.title, type: "exam", at: x.at, endAt: x.endAt, when: fmtExamWhen(x), hasTime: !!x.my }));
+    .map((x) => ({ x, title: x.title, type: "exam", at: x.at, endAt: x.endAt, when: fmtExamWhen(x), hasTime: !!x.my }));
   const evs = list.filter((e) => new Date(e.date).setHours(23, 59, 59, 999) >= now)
     .map((e) => ({ title: e.title, type: e.type, at: new Date(e.date).setHours(0, 0, 0, 0), endAt: new Date(e.date).setHours(23, 59, 59, 999), when: fmtDay(e.date) + (e.note ? " · " + e.note : ""), hasTime: false }));
   const all = [...ex, ...evs].sort((a, b) => a.at - b.at);
   const ev = all.find((e) => e.type === "exam") || all[0];
   if (!ev) { el.innerHTML = ""; return; }
+  let leftTxt = "";
+  if (ev.x) scopeStatus(ev.x).then((st) => { if (st) { leftTxt = st.left ? ` · باقيلك ${st.left} محاضرة` : " · خلصتها ✓"; const el2 = $("#cd-left"); if (el2) el2.textContent = leftTxt; } }).catch(() => {});
   const paint = () => {
     const box = $("#count"); if (!box) return clearInterval(ticker);
     const t = Date.now(), ms = Math.max(0, ev.at - t), live = t >= ev.at && t <= ev.endAt;
@@ -95,7 +98,9 @@ async function drawCountdown(list) {
       ${live ? `<div class="cd-today">${ev.hasTime ? "هسه! بالتوفيق 🤍" : "اليوم / هالأسبوع — بالتوفيق 🤍"}</div>`
         : ev.hasTime ? `<div class="cd-num"><div><b>${d}</b><small>يوم</small></div><div><b>${h}</b><small>ساعة</small></div><div><b>${m}</b><small>دقيقة</small></div></div>`
         : `<div class="cd-num one"><div><b>${Math.ceil((ev.at - t) / DAY)}</b><small>${Math.ceil((ev.at - t) / DAY) === 1 ? "يوم (باجر)" : "يوم"}</small></div></div>`}
+      ${ev.x ? `<button class="btn block cd-scope" id="cd-scope">📚 مادة الامتحان<span id="cd-left"></span></button>` : ""}
     </div>`;
+    const cs = $("#cd-scope", box); if (cs) { cs.onclick = () => openExamScope(ev.x, fmtExamWhen); if (leftTxt) $("#cd-left", box).textContent = leftTxt; }
   };
   paint(); ticker = setInterval(paint, 30000);
 }
@@ -109,10 +114,13 @@ async function loadExamsList() {
   const nextI = L.findIndex((x) => x.endAt >= now);
   el.innerHTML = `<ol class="ex-list">${L.map((x, i) => {
     const st = x.endAt < now ? "done" : now >= x.at ? "live" : i === nextI ? "next" : "";
-    return `<li class="ex ${st}"><span class="ex-w">W${x.week}</span>
+    return `<li class="ex ${st}" data-ex="${i}"><span class="ex-w">W${x.week}</span>
       <div><strong dir="ltr">${esc(x.title)}</strong><small>${esc(fmtExamWhen(x))}</small></div>
       <em>${st === "done" ? "خلص ✓" : st === "live" ? "هسه" : st === "next" ? "الجاي" : ""}</em></li>`;
-  }).join("")}</ol><p class="muted small">الجدول موحّد لـ A وB. امتحانات الأسبوع الكامل تصير بوقت مختبرك، والمنصة حسبتلك يومك وساعتك.</p>`;
+  }).join("")}</ol><p class="muted small">الجدول موحّد لـ A وB. امتحانات الأسبوع الكامل تصير بوقت مختبرك، والمنصة حسبتلك يومك وساعتك. اضغط على أي امتحان حتى تشوف مادته.</p>`;
+  $$("[data-ex]", el).forEach((li) => (li.onclick = () => openExamScope(L[+li.dataset.ex], fmtExamWhen)));
+  // شكد باقي من مادة الامتحان الجاي
+  const nx = L[nextI]; if (nx) scopeStatus(nx).then((st) => { const li = el.querySelector(`[data-ex="${nextI}"] small`); if (st && li) li.insertAdjacentHTML("beforeend", ` · <b class="ex-left">${st.left ? `باقيلك ${st.left} محاضرة` : "خلصت المادة ✓"}</b>`); }).catch(() => {});
 }
 
 /* ---------- الردود الجديدة على طلباتي ---------- */
@@ -132,7 +140,7 @@ async function loadProgress() {
     if (!subs.length) { el.innerHTML = `<p class="muted small pad">ماكو مواد منشورة بعد.</p>`; return; }
     const ids = subs.map((x) => x.id), lecs = [];
     lecs.push(...(await getLecturesIn(ids)));
-    const doneDocs = await S.api.query(`users/${S.user.uid}/done`).catch(() => []);
+    const doneDocs = Object.entries((await getDone()).m).map(([id, at]) => ({ id, at }));
     const done = new Set(doneDocs.map((d) => d.id));
     const vis = lecs.filter((l) => isStaff() || targetsMe(l.target));
     const total = vis.length, fin = vis.filter((l) => done.has(l.id)).length;
