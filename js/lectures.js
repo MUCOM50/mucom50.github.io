@@ -3,12 +3,24 @@ import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
 import { S, isStaff, targetsMe, audit, currentStage, getSubjects } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today } from "./ui.js";
 import { publish } from "./compose.js";
+import { openLecturePage, linkKind } from "./lecture.js";
 
 const KINDS = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 let stage = null, subj = LS("mucom50.subj");
 let kind = "all", q = "", cache = {}, done = new Set(), checked = new Set();
 let SUBJ = []; // مواد المرحلة المختارة
+// يستخدمها «مساحتي» حتى يفتح المحاضرات على مادة معينة
+export function setSubject(id) { subj = id; LS("mucom50.subj", id); }
+const subjName = (id) => (SUBJ.find((x) => x.id === id) || {}).name || "";
+export async function openLectureById(id) {
+  const l = await S.api.get(`lectures/${id}`).catch(() => null);
+  if (!l) return toast("هالمحاضرة انحذفت أو ما متاحة", "err");
+  const all = await getSubjects().catch(() => []);
+  const sn = (all.find((x) => x.id === l.subject) || {}).name || "";
+  const d = new Set(); if (await S.api.get(`users/${S.user.uid}/done/${id}`).catch(() => null)) d.add(id);
+  openLecturePage(l, { subjName: sn, done: d, onDone: async () => { const was = d.has(id); was ? d.delete(id) : d.add(id); try { was ? await S.api.del(`users/${S.user.uid}/done/${id}`) : await S.api.set(`users/${S.user.uid}/done/${id}`, { at: NOW }); done[was ? "delete" : "add"](id); } catch { toast("تعذر الحفظ", "err"); } } });
+}
 
 export async function renderLectures(v) {
   v.innerHTML = `<div class="skel"></div>`;
@@ -82,12 +94,17 @@ function draw() {
       <div class="card-meta"><span class="tag ${l.kind === "practical" ? "exams" : "lectures"}">${KINDS[l.kind] || ""}</span>${l.number ? `<span class="tgt">محاضرة ${esc(l.number)}</span>` : ""}${l.target !== "all" ? `<span class="tgt">${esc(targetLabel(l.target))}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
       <h3>${esc(l.title)}</h3>
       ${l.lecturer ? `<p class="muted small">${esc(l.lecturer)}</p>` : ""}
-      ${(l.links || []).length ? `<div class="lec-links">${l.links.filter((x) => /^https:\/\//.test(x.url)).map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${icon.link}<span>${esc(x.label || "رابط")}</span></a>`).join("")}</div>` : ""}
+      <div class="lec-tags">${(l.links || []).some((x) => linkKind(x.url) !== "yt") ? `<span>📄 ملف</span>` : ""}${(l.links || []).some((x) => linkKind(x.url) === "yt") ? `<span>▶ فيديو</span>` : ""}<span class="open">افتح المحاضرة ←</span></div>
     </div>
     ${isStaff() ? `<button class="btn sm ghost" data-edit="${esc(l.id)}">تعديل</button>` : ""}
   </article>`).join("");
-  $$("[data-done]", el).forEach((b) => (b.onclick = () => toggleDone(b.dataset.done)));
-  $$("[data-edit]", el).forEach((b) => (b.onclick = () => openLecture(cache[subj].find((x) => x.id === b.dataset.edit))));
+  $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
+  $$("[data-l]", el).forEach((card) => (card.onclick = (e) => {
+    if (e.target.closest("a,button")) return;
+    const l = cache[subj].find((x) => x.id === card.dataset.l); if (!l) return;
+    openLecturePage(l, { subjName: subjName(l.subject), done, onDone: (id) => toggleDone(id), onEdit: (x) => openLecture(x) });
+  }));
+  $$("[data-edit]", el).forEach((b) => (b.onclick = (e) => openLecture(cache[subj].find((x) => x.id === b.dataset.edit))));
 }
 async function toggleDone(id) {
   const was = done.has(id);

@@ -1,0 +1,198 @@
+// صفحة المحاضرة الواحدة: ملف المحاضرة + ملاحظات الطلبة + فيديوات الشرح + ملاحظتي الخاصة
+import { NOW } from "./data.js";
+import { S, isStaff, audit } from "./state.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, ago, icon, linkify } from "./ui.js";
+
+const KINDS = { theory: "نظري", practical: "عملي" };
+
+/* ---------- الروابط: نتعرف على نوعها حتى نعرضها بشكل مرتب ---------- */
+export const ytId = (u) => {
+  const m = String(u || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);
+  return m ? m[1] : "";
+};
+export function linkKind(u) {
+  if (ytId(u)) return "yt";
+  if (/\.pdf(\?|#|$)/i.test(u)) return "pdf";
+  if (/(drive|docs)\.google\.com/i.test(u)) return "drive";
+  if (/(^|\/\/)(t\.me|telegram\.me)\//i.test(u)) return "tg";
+  return "link";
+}
+const KIND_NAME = { yt: "YouTube", pdf: "PDF", drive: "Google Drive", tg: "Telegram", link: "رابط" };
+const KIND_ICON = {
+  pdf: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/></svg>`,
+  drive: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4h7l5.5 9.5-3.5 6h-11L3 13.5z"/><path d="M8.5 4l5.5 9.5M15.5 4L10 13.5M3 13.5h18"/></svg>`,
+  tg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/></svg>`,
+  yt: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>`,
+  link: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>`
+};
+const safeUrl = (u) => /^https:\/\/\S+$/.test(String(u || "").trim());
+export function fileBtn(x) {
+  if (!safeUrl(x.url)) return "";
+  const k = linkKind(x.url);
+  return `<a class="fbtn k-${k}" href="${esc(x.url)}" target="_blank" rel="noopener"><i>${KIND_ICON[k]}</i>
+    <span><strong>${esc(x.label || KIND_NAME[k])}</strong><small>${KIND_NAME[k]} · يفتح بصفحة جديدة</small></span></a>`;
+}
+
+/* ---------- المحفوظات (المحاضرات اللي حفظها الطالب) ---------- */
+export async function isSaved(id) { try { return !!(await S.api.get(`users/${S.user.uid}/saved/${id}`)); } catch { return false; } }
+
+/* ---------- فتح صفحة المحاضرة ---------- */
+// ctx: { subjName, done:Set, onDone(id), onEdit(l), onChange() }
+export async function openLecturePage(l, ctx = {}) {
+  const official = (l.links || []).filter((x) => safeUrl(x.url));
+  const files = official.filter((x) => linkKind(x.url) !== "yt");
+  const offVids = official.filter((x) => linkKind(x.url) === "yt");
+  let tab = "notes", list = [], saved = await isSaved(l.id), mine = null;
+  const done = () => !!(ctx.done && ctx.done.has(l.id));
+
+  const b = openSheet(`<article class="lpage">
+    <header class="lp-head">
+      <div class="card-meta"><span class="tag ${l.kind === "practical" ? "exams" : "lectures"}">${KINDS[l.kind] || ""}</span>
+        ${ctx.subjName ? `<span class="tgt" dir="auto">${esc(ctx.subjName)}</span>` : ""}${l.number ? `<span class="tgt">محاضرة ${esc(l.number)}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
+      <h2 dir="auto">${esc(l.title)}</h2>
+      ${l.lecturer ? `<p class="muted">${esc(l.lecturer)}</p>` : ""}
+      <div class="lp-actions">
+        <button class="btn sm ${done() ? "primary" : ""}" id="lp-done">${icon.check}<span>${done() ? "خلصتها" : "علّمها خلصتها"}</span></button>
+        <button class="btn sm ${saved ? "primary-soft" : ""}" id="lp-save">${saved ? "★ محفوظة" : "☆ حفظ"}</button>
+        ${isStaff() && ctx.onEdit ? `<button class="btn sm ghost" id="lp-edit">تعديل</button>` : ""}
+      </div>
+    </header>
+    <section class="lp-sec"><h3>ملف المحاضرة</h3>
+      ${files.length ? `<div class="fbtns">${files.map(fileBtn).join("")}</div>` : `<p class="muted small">الكادر بعدهم ما ضافوا ملف لهالمحاضرة.</p>`}
+    </section>
+    <div class="seg lp-tabs">
+      <button class="seg-b on" data-t="notes">ملاحظات الطلبة<b id="n-notes"></b></button>
+      <button class="seg-b" data-t="videos">فيديوات<b id="n-videos"></b></button>
+      <button class="seg-b" data-t="mine">ملاحظتي</button>
+    </div>
+    <div id="lp-body"><div class="skel"></div></div>
+  </article>`, "full");
+
+  $("#lp-done", b).onclick = async () => {
+    if (!ctx.onDone) return;
+    await ctx.onDone(l.id);
+    const x = $("#lp-done", b); x.classList.toggle("primary", done()); x.querySelector("span").textContent = done() ? "خلصتها" : "علّمها خلصتها";
+  };
+  $("#lp-save", b).onclick = async () => {
+    const x = $("#lp-save", b); x.disabled = true;
+    try {
+      if (saved) await S.api.del(`users/${S.user.uid}/saved/${l.id}`);
+      else await S.api.set(`users/${S.user.uid}/saved/${l.id}`, { at: NOW, title: String(l.title).slice(0, 140), subject: ctx.subjName || "" });
+      saved = !saved; x.className = "btn sm " + (saved ? "primary-soft" : ""); x.textContent = saved ? "★ محفوظة" : "☆ حفظ";
+      toast(saved ? "انحفظت — تلگاها بـ«مساحتي»" : "انشالت من المحفوظات"); ctx.onChange && ctx.onChange();
+    } catch (e) { console.error(e); toast("تعذر", "err"); } finally { x.disabled = false; }
+  };
+  const ed = $("#lp-edit", b); if (ed) ed.onclick = () => ctx.onEdit(l);
+  $$("[data-t]", b).forEach((x) => (x.onclick = () => { tab = x.dataset.t; $$("[data-t]", b).forEach((y) => y.classList.toggle("on", y === x)); draw(); }));
+
+  const load = async () => {
+    try { list = await S.api.query(`lectures/${l.id}/contribs`); } catch (e) { console.error(e); list = []; }
+    list.sort((a, c) => (c.likes || []).length - (a.likes || []).length || (c.createdAt || 0) - (a.createdAt || 0));
+    const nN = list.filter((x) => x.type === "note").length, nV = list.filter((x) => x.type === "video").length + offVids.length;
+    $("#n-notes", b).textContent = nN || ""; $("#n-videos", b).textContent = nV || "";
+  };
+  const draw = async () => {
+    const el = $("#lp-body", b); if (!el) return;
+    if (tab === "mine") return drawMine(el);
+    const items = list.filter((x) => x.type === (tab === "notes" ? "note" : "video"));
+    const intro = tab === "notes"
+      ? `<p class="sec-hint">ملخصات، نقاط مهمة، أسئلة متوقعة، أو رابط لملفك… اللي تكتبه يشوفه كل طلاب الدفعة باسمك.</p>`
+      : `<p class="sec-hint">فيديو يشرح هالمحاضرة بشكل حلو؟ ضيف رابطه هنا حتى يستفاد منه الكل.</p>`;
+    el.innerHTML = `${intro}<button class="btn primary-soft block" id="add">${icon.plus.replace(/24/g, "16")} ${tab === "notes" ? "أضف ملاحظة" : "أضف فيديو شرح"}</button>
+      <div id="addf"></div>
+      ${tab === "videos" && offVids.length ? `<div class="clist">${offVids.map((x) => vidCard({ title: x.label, url: x.url, official: true })).join("")}</div>` : ""}
+      <div class="clist">${items.map((x) => (x.type === "video" ? vidCard(x) : noteCard(x))).join("")}</div>
+      ${!items.length && !(tab === "videos" && offVids.length) ? `<div class="empty"><p>${tab === "notes" ? "ماكو ملاحظات بعد — كون أول واحد يضيف 🙌" : "ماكو فيديوات بعد"}</p></div>` : ""}`;
+    $("#add", el).onclick = () => openAdd(tab === "notes" ? "note" : "video");
+    bindCards(el);
+  };
+  const noteCard = (x) => `<article class="contrib" data-c="${esc(x.id)}">
+    <header><span class="avatar xs">${esc((x.authorName || "?").trim()[0])}</span><div><strong>${esc(x.authorName || "")}</strong><small>${esc(x.subgroup || "")} · ${x.createdAt ? ago(x.createdAt) : ""}</small></div></header>
+    ${x.title ? `<h4 dir="auto">${esc(x.title)}</h4>` : ""}
+    ${x.body ? `<div class="cbody" dir="auto">${linkify(x.body)}</div>` : ""}
+    ${x.url ? `<div class="fbtns">${fileBtn({ url: x.url, label: x.title ? "افتح المرفق" : "" })}</div>` : ""}
+    ${foot(x)}</article>`;
+  const vidCard = (x) => {
+    const id = ytId(x.url);
+    return `<article class="contrib vid" ${x.id ? `data-c="${esc(x.id)}"` : ""}>
+      ${id ? `<button class="yt" data-yt="${esc(id)}" aria-label="تشغيل"><img src="https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg" alt="" loading="lazy"><i>▶</i></button>` : `<div class="fbtns">${fileBtn({ url: x.url, label: x.title })}</div>`}
+      <h4 dir="auto">${esc(x.title || "فيديو شرح")}</h4>
+      ${x.official ? `<p class="muted small">من الكادر</p>` : `<p class="muted small">${esc(x.authorName || "")} · ${esc(x.subgroup || "")}${x.body ? " — " + esc(x.body) : ""}</p>`}
+      ${x.official ? "" : foot(x)}</article>`;
+  };
+  const foot = (x) => {
+    const L = x.likes || [], me = L.includes(S.user.uid);
+    const canDel = isStaff() || x.uid === S.user.uid;
+    return `<footer><button class="like ${me ? "on" : ""}" data-like="${esc(x.id)}">👍 <span>مفيدة</span>${L.length ? ` · ${L.length}` : ""}</button>
+      ${canDel ? `<button class="btn sm ghost danger-t" data-del="${esc(x.id)}">حذف</button>` : ""}</footer>`;
+  };
+  const bindCards = (el) => {
+    $$("[data-yt]", el).forEach((x) => (x.onclick = () => {
+      x.outerHTML = `<div class="yt-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(x.dataset.yt)}?autoplay=1&rel=0" title="فيديو" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
+    }));
+    $$("[data-like]", el).forEach((x) => (x.onclick = async () => {
+      const c = list.find((y) => y.id === x.dataset.like); if (!c) return;
+      const L = new Set(c.likes || []), had = L.has(S.user.uid);
+      had ? L.delete(S.user.uid) : L.add(S.user.uid);
+      const prev = c.likes; c.likes = [...L]; draw();
+      try { await S.api.update(`lectures/${l.id}/contribs/${c.id}`, { likes: c.likes }); }
+      catch (e) { console.error(e); c.likes = prev; draw(); toast("تعذر", "err"); }
+    }));
+    $$("[data-del]", el).forEach((x) => confirmClick(x, async () => {
+      const c = list.find((y) => y.id === x.dataset.del);
+      try {
+        await S.api.del(`lectures/${l.id}/contribs/${x.dataset.del}`);
+        if (c && c.uid !== S.user.uid) audit("contrib_delete", l.id, `${c.authorName}: ${c.title || c.body || ""}`.slice(0, 200));
+        list = list.filter((y) => y.id !== x.dataset.del); await load(); draw(); toast("انحذف");
+      } catch (e) { console.error(e); toast("تعذر الحذف", "err"); }
+    }, "متأكد؟"));
+  };
+  const openAdd = (type) => {
+    const box = $("#addf", b); if (!box) return;
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    box.innerHTML = `<form class="form addc" id="cf">
+      ${type === "note"
+        ? `<label class="field"><span>عنوان قصير <em>(اختياري)</em></span><input name="title" maxlength="120" placeholder="أهم 10 نقاط للامتحان"></label>
+           <label class="field"><span>الملاحظة</span><textarea name="body" rows="5" maxlength="3000" placeholder="اكتب ملاحظتك هنا…"></textarea></label>
+           <label class="field"><span>رابط ملف <em>(اختياري — ملخص على Drive أو تلگرام)</em></span><input name="url" dir="ltr" inputmode="url" placeholder="https://"></label>`
+        : `<label class="field"><span>رابط الفيديو</span><input name="url" dir="ltr" inputmode="url" required placeholder="https://youtu.be/..."></label>
+           <label class="field"><span>العنوان</span><input name="title" maxlength="120" required placeholder="شرح Acute inflammation — Dr. Najeeb"></label>
+           <label class="field"><span>ليش تنصح بيه؟ <em>(اختياري)</em></span><input name="body" maxlength="300" placeholder="يشرح الآلية بشكل واضح"></label>`}
+      <p class="muted small">يطلع باسمك (${esc(S.profile.officialName || S.profile.name)}) لكل الدفعة. الكادر يحذف أي شي مو مناسب.</p>
+      <button class="btn primary block" type="submit">نشر</button></form>`;
+    const f = $("#cf", box);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const title = (f.title.value || "").trim(), body = (f.body ? f.body.value : "").trim(), url = (f.url.value || "").trim();
+      if (url && !safeUrl(url)) return toast("الرابط لازم يبدأ بـ https://", "err");
+      if (type === "note" && !body && !url) return toast("اكتب الملاحظة أو حط رابط", "err");
+      if (type === "video" && (!url || !title)) return toast("حط الرابط والعنوان", "err");
+      const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+      try {
+        await S.api.add(`lectures/${l.id}/contribs`, { type, title: title || "", body, url, uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, subgroup: S.profile.subgroup, likes: [], createdAt: NOW });
+        box.innerHTML = ""; await load(); draw(); toast("انتشرت — شكراً 🙏");
+      } catch (err) { console.error(err); toast("تعذر النشر", "err"); btn.disabled = false; }
+    };
+    f.querySelector("input,textarea").focus();
+  };
+  // ملاحظتي الخاصة: وحدة لكل محاضرة، محد يشوفها غيري، وتنحفظ وحدها
+  const drawMine = async (el) => {
+    if (mine === null) { try { mine = (await S.api.get(`users/${S.user.uid}/notes/${l.id}`)) || { text: "" }; } catch { mine = { text: "" }; } }
+    el.innerHTML = `<p class="sec-hint">ملاحظة خاصة بيك — محد يشوفها غيرك، وتطلعلك بـ«مساحتي».</p>
+      <textarea id="myn" class="mynote" rows="9" maxlength="5000" dir="auto" placeholder="اكتب شنو تريد تتذكر من هالمحاضرة…">${esc(mine.text || "")}</textarea>
+      <p class="muted small" id="mys">${mine.updatedAt ? "آخر حفظ " + ago(mine.updatedAt) : "تنحفظ تلقائياً وانت تكتب"}</p>`;
+    const ta = $("#myn", el), st = $("#mys", el); let t;
+    const save = async () => {
+      const text = ta.value.trim();
+      try {
+        if (!text) { if (mine.text) await S.api.del(`users/${S.user.uid}/notes/${l.id}`); mine = { text: "" }; st.textContent = "فارغة"; return; }
+        await S.api.set(`users/${S.user.uid}/notes/${l.id}`, { text, lecId: l.id, lecTitle: String(l.title).slice(0, 140), subject: ctx.subjName || "", updatedAt: NOW });
+        mine = { text, updatedAt: Date.now() }; st.textContent = "انحفظت ✓"; ctx.onChange && ctx.onChange();
+      } catch (e) { console.error(e); st.textContent = "تعذر الحفظ"; }
+    };
+    ta.oninput = () => { st.textContent = "…"; clearTimeout(t); t = setTimeout(save, 900); };
+    ta.onblur = () => { clearTimeout(t); save(); };
+  };
+
+  await load(); draw();
+}
