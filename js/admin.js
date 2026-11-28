@@ -456,7 +456,7 @@ async function secSettings() {
     <p class="muted small">لما تنتقل الدفعة لمرحلة جديدة غيّرها هنا: التسجيل ياخذها تلقائياً، وتبويب المحاضرات يفتح على موادها، والمراحل القديمة تبقى أرشيف.</p>
     <label class="switch"><input type="checkbox" name="req" ${pub?.requireApproval !== false ? "checked" : ""}><i></i><span>المنصة خاصة: ما أحد يدخل إلا بعد موافقة الكادر (موصى به)</span></label>
     <p class="muted small">مشغّل (الافتراضي): أي أحد يكدر يدخل بحساب Google، بس ما يشوف التبليغات والمحاضرات إلا بعد ما يتطابق ويا القائمة الرسمية. إذا طفيته، أي حساب Google يشوف المحتوى مباشرة.</p>
-    <h3 class="mt">🤖 الذكاء الاصطناعي (Gemini)</h3>
+    <h3 class="mt">✨ المساعد الذكي (Gemini)</h3>
     <p class="muted small">يشغّل «اسأل المنصة» للطلاب، وزر «رتّب النص» بالتبليغات. المفتاح من aistudio.google.com.</p>
     <label class="field"><span>مفتاح Gemini API</span><input name="aik" dir="ltr" autocomplete="off" value="${esc(ai?.key || "")}" placeholder="AIza..."></label>
     <div class="two"><label class="field"><span>النموذج</span><input name="aim" dir="ltr" value="${esc(ai?.model || "gemini-flash-latest")}"></label>
