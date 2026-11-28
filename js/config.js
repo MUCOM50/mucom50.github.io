@@ -6,7 +6,7 @@
 // =====================================================================
 export const firebaseConfig = {
   apiKey: "AIzaSyATyfYp0bm_N6vk9ABLNijUCqkQkFluUfw",
-  authDomain: "mucom50.firebaseapp.com",
+  authDomain: "mucom50.github.io",
   projectId: "mucom50",
   storageBucket: "mucom50.firebasestorage.app",
   messagingSenderId: "938382863552",
