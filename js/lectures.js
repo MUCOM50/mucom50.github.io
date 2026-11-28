@@ -106,7 +106,11 @@ function parseMenu(txt) {
   const out = []; let cur = null;
   txt.split("\n").map((x) => x.replace(/\u200f|\u200e/g, "").trim()).filter(Boolean).forEach((line) => {
     const m = line.match(/^(?:[•●▪◦·\-–*]|\d+[.)-])\s*(.+)$/);
-    if (m) { if (!cur) { cur = { name: "", lecs: [] }; out.push(cur); } cur.lecs.push(m[1].trim().slice(0, 140)); }
+    if (m) {
+      if (!cur) { cur = { name: "", lecs: [] }; out.push(cur); }
+      const parts = m[1].split("|").map((x) => x.trim()), url = parts.length > 1 && /^https:\/\/\S+$/.test(parts.at(-1)) ? parts.pop() : "";
+      cur.lecs.push({ t: parts.join(" | ").slice(0, 140), url });
+    }
     else { cur = { name: line.slice(0, 80), lecs: [] }; out.push(cur); }
   });
   return out.filter((x) => x.lecs.length);
@@ -120,27 +124,32 @@ function openMenuPaste() {
     <button class="btn primary block" id="mgo" disabled>إضافة</button></div>`);
   let mk = kind || "theory", parsed = [];
   $$("[data-mk]", b).forEach((x) => (x.onclick = () => { mk = x.dataset.mk; $$("[data-mk]", b).forEach((y) => y.classList.toggle("on", y === x)); prev(); }));
-  const existing = () => new Set((cache[subj] || []).filter((l) => l.kind === mk).map((l) => `${(l.section || "").trim()}|${l.title.trim()}`));
+  const existing = () => new Map((cache[subj] || []).filter((l) => l.kind === mk).map((l) => [`${(l.section || "").trim()}|${l.title.trim()}`, l]));
+  const hasFile = (l) => (l.links || []).some((x) => linkKind(x.url) !== "yt");
   const prev = () => {
     parsed = parseMenu($("#mt", b).value);
     const ex = existing();
-    const total = parsed.reduce((a, x) => a + x.lecs.length, 0), skip = parsed.reduce((a, x) => a + x.lecs.filter((t) => ex.has(`${x.name}|${t}`)).length, 0);
-    $("#mp", b).innerHTML = parsed.length ? `<div class="preview"><p><strong>${parsed.length}</strong> قسم · <strong>${total - skip}</strong> محاضرة جديدة${skip ? ` · ${skip} موجودة أصلاً (ما تتكرر)` : ""}</p>
+    const total = parsed.reduce((a, x) => a + x.lecs.length, 0), skip = parsed.reduce((a, x) => a + x.lecs.filter((e) => ex.has(`${x.name}|${e.t}`)).length, 0);
+    const upd = parsed.reduce((a, x) => a + x.lecs.filter((e) => e.url && ex.has(`${x.name}|${e.t}`) && !hasFile(ex.get(`${x.name}|${e.t}`))).length, 0);
+    const withUrl = parsed.reduce((a, x) => a + x.lecs.filter((e) => e.url).length, 0);
+    $("#mp", b).innerHTML = parsed.length ? `<div class="preview"><p><strong>${parsed.length}</strong> قسم · <strong>${total - skip}</strong> محاضرة جديدة${skip ? ` · ${skip} موجودة أصلاً (ما تتكرر)` : ""}${withUrl ? ` · ${withUrl} وياها رابط` : ""}${upd ? ` · ينضاف رابط لـ ${upd} محاضرة موجودة` : ""}</p>
       <div class="mp-list">${parsed.map((x, i) => `<span><b>${i + 1}</b> ${esc(x.name || "بدون اسم")} <em>${x.lecs.length}</em></span>`).join("")}</div></div>` : "";
-    $("#mgo", b).disabled = !(total - skip);
+    $("#mgo", b).disabled = !(total - skip + upd);
   };
   $("#mt", b).oninput = prev;
   $("#mgo", b).onclick = async () => {
     const btn = $("#mgo", b); btn.disabled = true; btn.textContent = "جاري الإضافة…";
     const ex = existing(), base = Date.now(), ops = [];
     let k = 0;
-    parsed.forEach((x) => x.lecs.forEach((t, i) => {
-      k++; if (ex.has(`${x.name}|${t}`)) return;
-      ops.push({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind: mk, section: x.name, title: t, number: lecNo(t, i + 1), order: base + k, date: null, lecturer: "", links: [], target: "all", createdBy: S.user.uid, createdAt: NOW } });
+    parsed.forEach((x) => x.lecs.forEach((e, i) => {
+      k++; const old = ex.get(`${x.name}|${e.t}`);
+      const link = e.url ? [{ label: linkKind(e.url) === "yt" ? "فيديو" : "ملف المحاضرة", url: e.url }] : [];
+      if (old) { if (e.url && !hasFile(old)) ops.push({ op: "update", path: `lectures/${old.id}`, data: { links: [...link, ...(old.links || [])].slice(0, 8), updatedAt: NOW } }); return; }
+      ops.push({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind: mk, section: x.name, title: e.t, number: lecNo(e.t, i + 1), order: base + k, date: null, lecturer: "", links: link, target: "all", createdBy: S.user.uid, createdAt: NOW } });
     }));
     try {
       await S.api.batch(ops);
-      audit("menu_import", subj, `${parsed.length} قسم · ${ops.length} محاضرة`); cache = {}; totals = {}; kind = mk; closeSheet(); toast(`انضافت ${ops.length} محاضرة ✓`); renderLectures($("#view"));
+      audit("menu_import", subj, `${parsed.length} قسم · ${ops.length} محاضرة`); cache = {}; totals = {}; kind = mk; closeSheet(); toast(`تم ✓ (${ops.length} عملية)`); renderLectures($("#view"));
     } catch (err) { console.error(err); toast("تعذر الإضافة", "err"); btn.disabled = false; btn.textContent = "إضافة"; }
   };
 }
