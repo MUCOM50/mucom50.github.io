@@ -299,13 +299,13 @@ function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
     ${greeting()}
     ${notifBanner()}
-    ${funShell()}
-    <div class="sec-head feed-h"><h2>التبليغات</h2></div>
     <div class="search">${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
     <div class="cats" role="tablist">
       ${[["all", "الكل"], ["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"], ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
-    <div id="list"></div></section>`;
+    <div id="list"></div>
+    <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
+    ${funShell()}</section>`;
   bindNotifBanner(); renderFun();
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
