@@ -963,3 +963,7 @@ body:has(.lx){background:#0D0B08}
 .gr-file{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
 .gr-fg>span+.gr-file{border-top:0}
 .gr-file b{font-weight:600;font-size:.9rem}.gr-file small{color:var(--muted);font-size:.72rem}.gr-file em{margin-inline-start:auto;font-style:normal;color:var(--accent)}
+.jump{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 2px;margin:4px -2px 0}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;font:inherit;font-size:.8rem;font-weight:600;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.jump button:active{transform:scale(.96)}

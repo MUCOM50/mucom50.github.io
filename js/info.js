@@ -18,6 +18,7 @@ export async function renderInfo(v) {
   v.innerHTML = `<section class="info space">
     <div id="idcard">${idCard()}</div>
     <div id="count"></div>
+    <nav class="jump">${[["tt-today", "🗓 جدولي"], ["exams", "📝 الامتحانات"], ["grades-h", "📊 الدرجات"], ["absence", "⚠️ غياباتي"], ["progress", "📈 تقدّمي"], ["notes", "🗒 ملاحظاتي"], ["cards", "📌 معلوماتي"]].map(([k, t]) => `<button data-jump="${k}">${t}</button>`).join("")}</nav>
     <div class="sec-head"><h2>جدولي</h2></div>
     <div id="tt-today"><div class="skel"></div></div>
     <div class="sec-head"><h2>الامتحانات الفصلية</h2></div>
@@ -46,6 +47,7 @@ export async function renderInfo(v) {
   const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
   const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
   $("#add-note").onclick = () => openNote();
+  $$("[data-jump]", v).forEach((b) => (b.onclick = () => { const t = document.getElementById(b.dataset.jump); if (!t) return; const y = t.getBoundingClientRect().top + scrollY - 120; scrollTo({ top: y, behavior: "smooth" }); }));
   const att = { ack: 0, polls: 0, replies: [], abs: [] };
   const drawAttn = () => {
     const el = $("#attn"); if (!el) return;
