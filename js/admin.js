@@ -452,7 +452,7 @@ async function secSettings() {
   sec().innerHTML = `<form id="sf" class="form card-pad">
     <label class="field"><span>المرحلة الحالية للدفعة</span><select name="stage">${STAGES.map((st) => `<option value="${st}" ${st === currentStage() ? "selected" : ""}>${STAGE_NAMES[st]}</option>`).join("")}</select></label>
     <p class="muted small">لما تنتقل الدفعة لمرحلة جديدة غيّرها هنا: التسجيل ياخذها تلقائياً، وتبويب المحاضرات يفتح على موادها، والمراحل القديمة تبقى أرشيف.</p>
-    <label class="switch"><input type="checkbox" name="req" ${pub?.requireApproval !== false ? "checked" : ""}><i></i><span>اشتراط المطابقة قبل رؤية المحتوى (موصى به)</span></label>
+    <label class="switch"><input type="checkbox" name="req" ${pub?.requireApproval !== false ? "checked" : ""}><i></i><span>المنصة خاصة: ما أحد يدخل إلا بعد موافقة الكادر (موصى به)</span></label>
     <p class="muted small">مشغّل (الافتراضي): أي أحد يكدر يدخل بحساب Google، بس ما يشوف التبليغات والمحاضرات إلا بعد ما يتطابق ويا القائمة الرسمية. إذا طفيته، أي حساب Google يشوف المحتوى مباشرة.</p>
     <label class="field"><span>رابط Webhook للتلگرام (n8n)</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label>
     <p class="muted small">يشوفه الممثل والمساعدين فقط.</p>

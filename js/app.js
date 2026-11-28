@@ -88,7 +88,7 @@ export function render() {
   if (S.profile === null) { app.innerHTML = `<main class="page narrow" id="wzroot"></main>`; return renderWizard($("#wzroot")); }
   if (S.profile.status === "rejected") return (app.innerHTML = viewGate("تم رفض طلب التسجيل", "إذا تعتقد إن هذا خطأ، قدّم طلب عن طريق ممثل المرحلة أو راجعه مباشرة."), bindGate());
   if (S.pub.requireApproval !== false && S.profile.status !== "approved" && !isStaff())
-    return (app.innerHTML = viewGate("طلبك قيد المراجعة", "سجّلت بنجاح. حسابك يتفعّل بعد ما يتطابق اسمك ويا القائمة الرسمية للدفعة — عادةً خلال ساعات.", true), bindGate());
+    return (app.innerHTML = viewGate("طلبك قيد المراجعة", "سجّلت بنجاح. المنصة خاصة بطلبة الدفعة، فحسابك ما يتفعّل إلا بعد ما الممثل أو المساعدين يتحققون من معلوماتك ويوافقون عليها.", true), bindGate());
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
   if (keepScroll) scrollTo(0, keepScroll);
@@ -102,10 +102,10 @@ async function doLogin(e) {
 }
 
 /* ---------- التسجيل: معالج بخطوات ---------- */
-const STEPS = [["name", "الاسم"], ["stage", "المرحلة"], ["group", "المجموعة"], ["sub", "المجموعة الفرعية"], ["review", "التأكيد"]];
+const STEPS = [["name", "الاسم"], ["group", "المجموعة"], ["sub", "المجموعة الفرعية"], ["review", "التأكيد"]];
 function renderWizard(root, inSheet = false) {
   const p = S.profile || {};
-  const st = { step: 0, name: p.name || "", uniId: p.uniId || "", stage: +p.stage || currentStage(), main: p.mainGroup || "", sub: p.subgroup || "" };
+  const st = { step: 0, name: p.name || "", uniId: p.uniId || "", stage: currentStage(), main: p.mainGroup || "", sub: p.subgroup || "" };
   const draw = () => {
     const [key] = STEPS[st.step];
     root.innerHTML = `${inSheet ? "" : `<header class="page-head"><p class="eyebrow">${esc(APP.name)} · التسجيل</p><h1>${STEPS[st.step][1]}</h1><p class="muted" dir="ltr">${esc(S.user.email || "")}</p></header>`}
@@ -116,13 +116,11 @@ function renderWizard(root, inSheet = false) {
         <label class="field"><span>الاسم الرباعي</span><input name="name" required minlength="6" maxlength="80" autocomplete="name" value="${esc(st.name)}" placeholder="مثل ما مكتوب بالقوائم الرسمية"></label>
         <label class="field"><span>الرقم الجامعي <em>(اختياري)</em></span><input name="uniId" maxlength="20" inputmode="numeric" dir="ltr" value="${esc(st.uniId)}"></label>
         <p class="muted small">المطابقة ويا القائمة الرسمية تصير على الاسم والمجموعة الفرعية، فاكتب اسمك كامل وبدون اختصار.</p>` : ""}
-      ${key === "stage" ? `<div class="chips big">${STAGES.map((x) => `<button type="button" class="chip ${x === st.stage ? "on" : ""}" data-v="${x}">المرحلة ${STAGE_NAMES[x]}</button>`).join("")}</div>
-        <p class="muted small">الدفعة حالياً بالمرحلة ${STAGE_NAMES[currentStage()]}.</p>` : ""}
       ${key === "group" ? `<div class="seg big">${MAIN_GROUPS.map((g) => `<button type="button" class="seg-b ${g === st.main ? "on" : ""}" data-v="${g}">${g}</button>`).join("")}</div>` : ""}
       ${key === "sub" ? `<div class="chips big">${GROUPS.filter((g) => g[0] === st.main).map((g) => `<button type="button" class="chip ${g === st.sub ? "on" : ""}" data-v="${g}">${g}</button>`).join("")}</div>` : ""}
       ${key === "review" ? `<dl class="facts">
           <div class="wide"><dt>الاسم</dt><dd>${esc(st.name)}</dd></div>
-          <div><dt>المرحلة</dt><dd>${STAGE_NAMES[st.stage]}</dd></div>
+          <div><dt>المجموعة</dt><dd dir="ltr">${esc(st.main)}</dd></div>
           <div><dt>المجموعة الفرعية</dt><dd dir="ltr">${esc(st.sub)}</dd></div>
           ${st.uniId ? `<div class="wide"><dt>الرقم الجامعي</dt><dd dir="ltr">${esc(st.uniId)}</dd></div>` : ""}
         </dl>
@@ -134,7 +132,6 @@ function renderWizard(root, inSheet = false) {
     </form>`;
     const f = $("#wz", root);
     $$("[data-v]", f).forEach((x) => (x.onclick = () => {
-      if (key === "stage") st.stage = +x.dataset.v;
       if (key === "group") { if (st.main !== x.dataset.v) st.sub = ""; st.main = x.dataset.v; }
       if (key === "sub") st.sub = x.dataset.v;
       st.step++; draw();
@@ -350,7 +347,6 @@ function renderMe() {
       <div><h2>${esc(p.officialName || p.name)}</h2><p class="muted" dir="ltr">${esc(S.user.email || "")}</p></div></div>
     <dl class="facts">
       <div><dt>الكود</dt><dd dir="ltr">${esc(p.code || "لم يُحدد بعد")}</dd></div>
-      <div><dt>المرحلة</dt><dd>${STAGE_NAMES[p.stage] || "—"}</dd></div>
       <div><dt>المجموعة الفرعية</dt><dd dir="ltr">${esc(p.subgroup)}</dd></div>
       <div><dt>الرقم الجامعي</dt><dd dir="ltr">${esc(p.uniId || "—")}</dd></div>
       <div><dt>الصفة</dt><dd>${ROLES[p.role]}${p.role === "leader" && p.leaderOf ? " — " + esc(p.leaderOf) : ""}</dd></div>
