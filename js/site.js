@@ -1,5 +1,5 @@
 // الصفحة الرئيسية العامة (بدون تسجيل دخول) + محرر محتواها للممثل
-import { CATEGORIES, NOW, DEMO } from "./data.js";
+import { CATEGORIES, NOW, DEMO, MAIN_GROUPS } from "./data.js";
 import { APP } from "./config.js";
 import { S, audit } from "./state.js";
 import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons } from "./ui.js";
@@ -51,7 +51,7 @@ export function landingHtml(site, anns, preview = false) {
       <div class="lx-rule"><i></i><b>✦</b><i></i></div>
       <p class="lx-lead">${esc(site.tagline)}</p>
       <div class="lx-act">${cta}</div>
-      <div class="lx-facts"><div><b dir="ltr">EST. 1975</b><span>كلية الطب</span></div><div><b>50</b><span>الدفعة</span></div><div><b>A–D</b><span>المجموعات</span></div></div>
+      <div class="lx-facts"><div><b dir="ltr">EST. 1975</b><span>كلية الطب</span></div><div><b>50</b><span>الدفعة</span></div><div><b dir="ltr">${MAIN_GROUPS.length > 1 ? MAIN_GROUPS[0] + " · " + MAIN_GROUPS[MAIN_GROUPS.length - 1] : MAIN_GROUPS[0]}</b><span>المجموعات</span></div></div>
     </section>
     <section class="lx-sec l-sec">
       <p class="lx-k">المنصة</p>
