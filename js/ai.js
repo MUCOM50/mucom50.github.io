@@ -175,7 +175,7 @@ export async function openAssistant(prefill = "") {
     e.preventDefault();
     const q = f.q.value.trim(); if (!q) return;
     const qt = quota(); if (qt.left <= 0) return toast("خلصت أسئلة اليوم — ارجع باجر 🌙", "err");
-    $("#ai-sug", b).remove?.();
+    $("#ai-sug", b)?.remove(); // بعد أول سؤال ما يبقى شريط الاقتراحات (كان يسبب خطأ ويوكف الإرسال)
     chat.push({ role: "user", text: q }); f.q.value = ""; draw();
     log.insertAdjacentHTML("beforeend", `<div class="msg model typing"><i></i><i></i><i></i></div>`); log.scrollTop = log.scrollHeight;
     const btn = f.querySelector("button"); btn.disabled = true;
