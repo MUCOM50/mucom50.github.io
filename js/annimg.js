@@ -21,6 +21,7 @@ export async function compressImage(file) {
 const mem = new Map();
 export async function getImg(id) {
   if (mem.has(id)) return mem.get(id);
+  if (S.staticImg && S.staticImg.has(id)) { const u = Promise.resolve(`__/ai/${id}.jpg`); mem.set(id, u); return u; } // من النسخة الثابتة: بدون قراءة
   const p = S.api.get(`annimg/${id}`).then((x) => (x && x.d) || "").catch(() => "");
   mem.set(id, p); return p;
 }
