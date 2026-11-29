@@ -11,11 +11,17 @@ export const DEFAULT_SITE = {
   team: [],
   contacts: []
 };
-export async function loadSite() {
+// الواجهة والتبليغات العامة من النسخة الثابتة (__/) أول — الزائر واللي يفتح الرابط من الإنستا ما يصرف قراءات
+const stat = (f) => fetch(`__/${f}?v=${Math.floor(Date.now() / 60000)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+export async function loadSite(fresh = false) {
+  const st = fresh ? null : await stat("site.json");
+  if (st && Object.keys(st).length) return { ...DEFAULT_SITE, ...st };
   const s = await S.api.get("site/home").catch(() => null);
   return { ...DEFAULT_SITE, ...(s || {}) };
 }
 async function loadPublicAnns() {
+  const st = await stat("anns.json");
+  if (st && Array.isArray(st.list)) return st.list.filter((a) => a.public && !(a.expiresAt && a.expiresAt < Date.now())).slice(0, 8);
   // بدون ترتيب بالسيرفر حتى ما نحتاج فهرس مركّب — نرتّب هنا
   return S.api.query("announcements", { where: [["public", "==", true]], limit: 40 })
     .then((l) => l.sort((a, b) => b.createdAt - a.createdAt).slice(0, 8)).catch((e) => { console.warn(e); return []; });
@@ -98,7 +104,7 @@ const lines = (arr, a, b) => (arr || []).map((x) => (x[b] ? `${x[a]} | ${x[b]}` 
 const parse = (txt, a, b) => txt.split("\n").map((s) => s.trim()).filter(Boolean).map((l) => { const p = l.split("|").map((x) => x.trim()); return { [a]: p[0], [b]: p.slice(1).join(" | ") }; });
 
 export async function secSite(el) {
-  const site = await loadSite();
+  const site = await loadSite(true); // المحرر يقرا الأصل من Firestore (مو النسخة الثابتة)
   el.innerHTML = `<form id="sitef" class="form card-pad">
     <p class="muted small">هذا محتوى الصفحة الرئيسية اللي يشوفها أي أحد يفتح الرابط بدون تسجيل دخول.</p>
     <label class="field"><span>الوصف تحت الاسم</span><input name="tagline" maxlength="120" value="${esc(site.tagline)}"></label>

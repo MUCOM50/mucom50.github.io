@@ -65,7 +65,11 @@ jobs:
               else: a["img"] = False
           for f in os.listdir("__/ai"):
               if f"__/ai/{f}" not in keep: os.remove(f"__/ai/{f}")
-          json.dump({"ver": ver, "at": ms(now), "list": out}, open("__/anns.json", "w"), ensure_ascii=False)
+          json.dump({"ver": ver, "at": ms(now), "stage": pub.get("currentStage") or 3, "list": out}, open("__/anns.json", "w"), ensure_ascii=False)
+          # الواجهة العامة (site/home) هم ثابتة: الزائر ما يصرف ولا قراءة
+          home = db.document("site/home").get().to_dict() or {}
+          home = {k: v for k, v in home.items() if isinstance(v, (str, int, float, bool, list, dict)) or v is None}
+          json.dump(home, open("__/site.json", "w"), ensure_ascii=False, default=str)
           print("built", len(out), "ver", ver)
           PY
       - if: steps.chk.outputs.ok == '1'
@@ -73,5 +77,5 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A __/anns.json __/ai 2>/dev/null || true
+          git add -A __/anns.json __/site.json __/ai 2>/dev/null || true
           git diff --cached --quiet || (git commit -qm "تحديث نسخة التبليغات" && git pull --rebase -q && git push -q)
