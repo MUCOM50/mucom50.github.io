@@ -12,7 +12,7 @@ const mine = () => { try { return JSON.parse(localStorage.getItem(mineKey()) || 
 const setMine = (m) => { try { localStorage.setItem(mineKey(), JSON.stringify(m)); } catch {} };
 
 export async function loadRx(force = false) {
-  if (!force && ST && Date.now() - stT < 60e3) return ST;
+  if (!force && ST && Date.now() - stT < 5 * 60e3) return ST; // كل 5 دقايق بدل كل دقيقة
   if (loading) return loading;
   loading = (async () => {
     let d = await S.api.get("stats/rx").catch(() => null);

@@ -69,7 +69,10 @@ export async function openSearch(openAnn) {
 let CFG = null;
 async function aiCfg() {
   if (CFG) return CFG;
+  // ينحفظ بالتلفون 6 ساعات (قراءة وحدة بدل وحدة بكل فتحة للمساعد)
+  try { const c = JSON.parse(localStorage.getItem("mucom50.aicfg") || "null"); if (c && Date.now() - c.t < 6 * 36e5 && !isStaff()) { CFG = c.d; return CFG; } } catch {}
   CFG = (await S.api.get("config/ai").catch(() => null)) || {};
+  try { if (CFG.key) localStorage.setItem("mucom50.aicfg", JSON.stringify({ t: Date.now(), d: CFG })); } catch {}
   return CFG;
 }
 export async function aiReady() { const c = await aiCfg(); return !!(c.key && c.enabled !== false); }

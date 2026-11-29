@@ -66,7 +66,7 @@ function cacheSet(k, d) { try { localStorage.setItem(CK + k, JSON.stringify({ v:
 export async function getSubjects(force = false) {
   if (!S.subjects || force) {
     let list = !force && cacheGet("subs");
-    if (!list) { list = await S.api.query("subjects"); cacheSet("subs", list); }
+    if (!list) { list = (await import("./static.js").then((m) => m.staticSubjects()).catch(() => null)) || (await S.api.query("subjects")); cacheSet("subs", list); }
     S.subjects = list.sort((a, b) => a.stage - b.stage || (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
   }
   return S.subjects;
@@ -74,7 +74,7 @@ export async function getSubjects(force = false) {
 export const cachedLectures = (subj) => cacheGet("lec." + subj);
 export async function getLecturesOf(subj, force = false) {
   let list = !force && cacheGet("lec." + subj);
-  if (!list) { list = await S.api.query("lectures", { where: [["subject", "==", subj]] }); cacheSet("lec." + subj, list); }
+  if (!list) { list = (!force && (await import("./static.js").then((m) => m.staticLectures(subj)).catch(() => null))) || (await S.api.query("lectures", { where: [["subject", "==", subj]] })); cacheSet("lec." + subj, list); }
   return list;
 }
 export async function getLecturesIn(ids) { return (await Promise.all(ids.map((id) => getLecturesOf(id).catch(() => [])))).flat(); }
@@ -109,10 +109,20 @@ export function watchContentWrites(api) {
   // أي نشر/تعديل/حذف تبليغ: نغيّر annVer حتى نسخة التبليغات الثابتة (__/anns.json) تتحدث
   let annT = null;
   const annHit = (p) => /^(announcements(\/[^/]+)?|annimg\/[^/]+|site\/home)$/.test(p);
+  // بنك الأسئلة: رقم نسخة لكل حزمة (qv) + رقم عام (qVer) — حتى النسخة الثابتة تعرف شنو تغيّر
+  let qT = null, qPend = new Set();
+  const qHit = (p) => /^qbank\/[^/]+$/.test(p) && !/^qbank\/lx__/.test(p);
+  const qBump = (p) => {
+    const id = p.split("/")[1]; if (id !== "_index") qPend.add(id);
+    clearTimeout(qT); qT = setTimeout(() => {
+      const v = Date.now(), data = { qVer: v }; if (qPend.size) { data.qv = {}; qPend.forEach((x) => (data.qv[x] = v)); } qPend = new Set();
+      api.set("config/public", data, true).then(() => { S.pub.qVer = v; if (data.qv) S.pub.qv = { ...(S.pub.qv || {}), ...data.qv }; }).catch((e) => console.warn("qVer", e));
+    }, 400);
+  };
   const annBump = () => { clearTimeout(annT); annT = setTimeout(() => api.set("config/public", { annVer: Date.now() }, true).catch((e) => console.warn("annVer", e)), 600); };
-  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
+  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } if (qHit(p)) { const r = await f(p, ...a); qBump(p); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
   const fb = api.batch.bind(api);
-  api.batch = async (ops) => { if (ops.some((o) => annHit(o.path))) annBump(); const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
+  api.batch = async (ops) => { if (ops.some((o) => annHit(o.path))) annBump(); const qo = ops.filter((o) => qHit(o.path)); if (qo.length) { const r = await fb(ops); qo.forEach((o) => qBump(o.path)); return r; } const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
 }
 
 /* ---------- المحاضرات اللي خلصها الطالب (كاش بالتلفون) ----------
