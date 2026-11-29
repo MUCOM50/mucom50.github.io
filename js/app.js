@@ -335,10 +335,11 @@ async function routeHash() {
   const h = decodeURIComponent(location.hash || "");
   if (!S.profile || !$(".tabs")) return;
   let m;
-  if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname); return openLectureById(m[1]); }
+  if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return openLectureById(m[1]); }
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
-    history.replaceState(null, "", location.pathname);
-    closeSheet();
+    history.replaceState(null, "", location.pathname + location.search);
+    closeSheet(true); // بدون history.back حتى ما يلغي التنقّل
+    if (S.tab !== "lectures") NAV.push(S.tab);
     S.tab = "lectures"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
     openPath(m[1], m[2] || null, m[3] || ""); renderTab(); scrollTo(0, 0);
   }
