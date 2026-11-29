@@ -102,6 +102,7 @@ const upOpts = (section = "") => ({ SUBJ, subj, kind, section, KINDS,
   sections: (sb, k) => [...new Set((cache[sb] || []).filter((l) => l.kind === k).map((l) => (l.section || "").trim()).filter(Boolean))],
   existing: (sb, k, sec) => (cache[sb] || []).filter((l) => l.kind === k && (l.section || "").trim() === sec),
   done: (sb, k) => { cache = {}; totals = {}; subj = sb; kind = k; renderLectures($("#view")); } });
+export async function openUploadAt(s, k, section) { subj = s; kind = k || "theory"; await openUp(section || ""); }
 const openUp = async (section) => { if (!cache[subj]) await load(); (await import("./upload.js")).openUpload(upOpts(section)); };
 const bindStaff = (v) => { const up = $("#lec-up", v); if (up) up.onclick = () => openUp(""); const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; const mp = $("#menu-paste", v); if (mp) mp.onclick = openMenuPaste; const lp = $("#links-paste", v); if (lp) lp.onclick = openLinksPaste; };
 
