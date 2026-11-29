@@ -24,6 +24,17 @@ function registerSW() {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !done) { done = true; location.reload(); } });
 }
 
+// رجوع من صفحة Google (ربط حساب رفع الملازم): نحفظ الإذن ونرجع لشاشة الرفع
+(function catchGoogleToken() {
+  const h = location.hash || ""; if (!/(access_token|error)=/.test(h)) return;
+  const p = new URLSearchParams(h.slice(1)), st = p.get("state") || "";
+  if (!st.startsWith("up:")) return;
+  try {
+    if (p.get("access_token")) sessionStorage.setItem("mucom50.gtok", JSON.stringify({ t: p.get("access_token"), exp: Date.now() + (+p.get("expires_in") || 3600) * 1000 }));
+    sessionStorage.setItem("mucom50.upresume", JSON.stringify({ ...JSON.parse(st.slice(3) || "{}"), err: p.get("error") || "" }));
+  } catch {}
+  history.replaceState(null, "", location.pathname + location.search);
+})();
 (async function boot() {
   try { S.api = await createApi(); }
   catch (e) { console.error(e); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
@@ -100,6 +111,7 @@ export function render() {
   app.innerHTML = viewShell(); bindShell(); renderTab();
   if (/^#(lec|lecture)\//.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
+  resumeUpload();
 }
 
 /* ---------- الدخول ---------- */
@@ -278,6 +290,14 @@ export function enter(el) {
   clearTimeout(el._enterT); el._enterT = setTimeout(() => el.classList.remove("enter"), 1600);
 }
 // الروابط الداخلية: #lec/مادة/نظري/قسم  أو  #lecture/رقم-المحاضرة
+async function resumeUpload() {
+  let r; try { r = JSON.parse(sessionStorage.getItem("mucom50.upresume") || "null"); sessionStorage.removeItem("mucom50.upresume"); } catch {}
+  if (!r || !isStaff()) return;
+  if (r.err) toast(r.err === "access_denied" ? "ما انطيت الإذن لحساب الرفع" : "Google رفض: " + r.err, "err");
+  S.tab = "lectures"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
+  if (r.s) openPath(r.s, r.k || "theory", ""); renderTab();
+  if (!r.err) setTimeout(async () => { (await import("./lectures.js")).openUploadAt(r.s, r.k, r.c); toast("انربط حساب الرفع ✓ هسه اختار الملفات"); }, 600);
+}
 async function routeHash() {
   const h = decodeURIComponent(location.hash || "");
   if (!S.profile || !$(".tabs")) return;
