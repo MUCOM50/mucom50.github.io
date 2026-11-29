@@ -234,6 +234,7 @@ function viewShell() {
         <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
         <button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
         <button class="tool ai-tool" id="t-ai">${icon.spark}<span>المساعد الذكي</span></button>
+        <button class="tool top-help" id="t-help" aria-label="تعليمات">؟</button>
         <button class="tool top-ref" id="t-ref" aria-label="تحديث"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
       </div>
     </header>
@@ -252,6 +253,7 @@ function bindShell() {
     renderTab(); scrollTo(0, 0);
   }));
   $("#t-back").onclick = () => goBack();
+  $("#t-help").onclick = () => import("./help.js").then((m) => m.openHelp(S.tab));
   $("#t-ref").onclick = async () => {
     const b = $("#t-ref"); b.classList.add("spin");
     // نمسح كاش المحتوى ونتأكد من آخر نسخة للمنصة، بعدين نعيد التحميل
@@ -326,6 +328,7 @@ function renderTab() {
   else if (S.tab === "admin") renderAdmin(v);
   else renderMe();
   updateBadge();
+  import("./help.js").then((m) => m.firstTip(S.tab)).catch(() => {});
 }
 // حركة دخول للمحتوى الجديد (تنطفي بعد شوية حتى التحديثات الحية ما ترمش)
 export function enter(el) {
