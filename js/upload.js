@@ -159,3 +159,13 @@ export async function openUpload(o) {
     else { btn.disabled = false; btn.textContent = `أعد رفع الفاشلة (${failed})`; toast(`${made.length} انرفعت، ${failed} فشلت`, "err"); o.done && o.done(subj, kind, true); }
   };
 }
+
+/* ---------- لزر «تعديل» بالمحاضرة: رفع ملف واحد (إضافة أو استبدال) ---------- */
+export const driveReady = () => demo() || valid();
+export async function uploadFileTo(file, subjName, section, onP = () => {}) {
+  if (demo()) { onP(1); return { label: kindOf(file), url: "https://drive.google.com/file/d/demo" + Date.now() + "/view" }; }
+  await checkAccount(await token());
+  const parent = await folder(section || "عام", await folder(subjName || "مواد", await folder(ROOT, null)));
+  const id = await uploadOne(file, parent, onP);
+  return { label: kindOf(file), url: `https://drive.google.com/file/d/${id}/view` };
+}

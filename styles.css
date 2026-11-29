@@ -1112,3 +1112,10 @@ details.ds>summary h2{font-size:1rem}
 .top-tools .top-back span{display:inline}
 .top-tools .top-back span{display:none}.top-tools .top-back{padding:0 14px}.top-tools .top-back svg{width:20px;height:20px}
 .top-tools .tool span{white-space:nowrap}
+.lnk-list{display:flex;flex-direction:column;gap:8px;margin:6px 0}
+.lnk-row{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px;display:grid;grid-template-columns:1fr;gap:6px;background:var(--card)}
+.lnk-row.up{opacity:.6}
+.lnk-row input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:.85rem;background:var(--paper);color:var(--ink);min-width:0}
+.lnk-row input[data-u]{font-size:.72rem;color:var(--muted)}
+.lnk-b{display:flex;gap:6px;justify-content:flex-end}.lnk-b .btn{min-width:42px;justify-content:center}
+.lnk-act{display:flex;gap:8px;margin-top:4px}
