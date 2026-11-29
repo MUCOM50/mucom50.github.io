@@ -1288,3 +1288,10 @@ details.ds>summary h2{font-size:1rem}
 .top-center .logo-img{width:58px;height:58px}.top-center strong{font-size:1.45rem}
 @media (max-width:430px){.top2 .top-admin span{display:none}.top2 .top-admin{padding:0 10px}}
 @media (max-width:380px){.top-center .logo-img{width:50px;height:50px}.top-center strong{font-size:1.28rem}.top-center{gap:8px}}
+/* الشعار بالنص تماماً: الشعار فوك والاسم تحته (متناظر ويه الأزرار الجانبية) */
+.top-center{flex-direction:column;gap:4px}
+.top-center .logo-img{width:56px;height:56px}
+.top-center strong{font-size:1.38rem;letter-spacing:.07em}
+.top-center small{font-size:.76rem;margin-top:0}
+@media (max-width:380px){.top-center .logo-img{width:50px;height:50px}.top-center strong{font-size:1.25rem}.top-center{gap:3px}}
+.top2 .top-side,.top2 .top-admin{top:calc(24px + var(--safe-t))}
