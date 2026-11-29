@@ -58,7 +58,15 @@ async function react(id, e, root) {
       ]);
     }
   } catch (err) {
-    console.error(err); toast("ما انحفظ التفاعل — جرّب مرة ثانية", "err");
+    console.error(err);
+    // الكادر يشوف السبب الحقيقي حتى نعرف وين المشكلة
+    let why = "";
+    if (isStaff()) {
+      const st = await S.api.get("stats/rx").catch((e) => ({ __err: e.code || e.message }));
+      why = !st ? " · وثيقة العداد مو موجودة (القواعد الجديدة منشورة؟)" : st.__err ? " · ما گدرت أقرا العداد: " + st.__err : " · " + (err.code || err.message || "").slice(0, 60);
+      if (!st) { try { await S.api.set("stats/rx", { a: {}, last: "" }); why += " — سويتها هسة، جرّب مرة ثانية"; } catch (e2) { why += " — وما گدرت أسويها: " + (e2.code || e2.message || "").slice(0, 40); } }
+    }
+    toast("ما انحفظ التفاعل" + (why || " — جرّب مرة ثانية"), "err");
     const mm = mine(); delete mm[id]; setMine(mm); ST = null; await loadRx(true).catch(() => {}); redraw(id, root);
   } finally { busy = false; }
 }
