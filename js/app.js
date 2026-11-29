@@ -85,7 +85,9 @@ async function startFeedLight() {
     S.live = out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   };
   const done = async () => { combine(); mergeAnns(); await checkReads(); S.annsLoaded = true; if (S.tab === "feed") renderFeedList(); else updateBadge(); };
-  try { grp = await S.api.query("announcements", { where: [["target", "in", [p.mainGroup, p.subgroup].filter(Boolean)]] }); } catch (e) { console.warn("grp", e); }
+  const tg = [p.mainGroup, p.subgroup].filter(Boolean);
+  grp = await import("./static.js").then((m) => m.staticGroupAnns(tg, st.at)).catch(() => null);
+  if (!grp) { grp = []; try { if (tg.length) grp = await S.api.query("announcements", { where: [["target", "in", tg]] }); } catch (e) { console.warn("grp", e); } }
   S._feedUnsub = S.api.watch("announcements", { where: [["createdAt", ">", { __ts: st.at }]], orderBy: [["createdAt", "desc"]], limit: PAGE }, async (list) => {
     if (S.known) list.filter((a) => !S.known.has(a.id) && a.createdBy !== S.user.uid && visibleAnn(a)).forEach(notifyNew);
     S.known = new Set(list.map((a) => a.id));
@@ -326,7 +328,7 @@ function bindShell() {
   $("#t-ref").onclick = async () => {
     const b = $("#t-ref"); b.classList.add("spin");
     // نمسح كاش المحتوى ونتأكد من آخر نسخة للمنصة، بعدين نعيد التحميل
-    try { Object.keys(localStorage).filter((k) => k.startsWith("mucom50.c.")).forEach((k) => localStorage.removeItem(k)); } catch {}
+    try { Object.keys(localStorage).filter((k) => /^mucom50\.(c|uc|rc|my)\./.test(k)).forEach((k) => localStorage.removeItem(k)); } catch {}
     try { const r = S.swReg || (await navigator.serviceWorker.getRegistration()); if (r) await r.update(); } catch {}
     setTimeout(() => location.reload(), 250);
   };
@@ -652,12 +654,17 @@ async function registerPush(force = false) {
   const vk = (S.pub && S.pub.vapidKey) || vapidKey;
   if (S.guest || DEMO || !vk || !("Notification" in window) || Notification.permission !== "granted") return false;
   const k = `mucom50.push.${S.user.uid}`;
-  try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (!force && o && Date.now() - o.at < 7 * 864e5) return true; } catch {}
+  const sig = `${S.profile.status}|${S.profile.mainGroup}|${S.profile.subgroup}`; // إذا تغيّر الكروب أو القبول نعيد الاشتراك
+  let o = null; try { o = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
+  if (!force && o && o.v === 2 && o.sig === sig && Date.now() - o.at < 7 * 864e5) return true;
   try {
     const reg = S.swReg || (await navigator.serviceWorker.ready);
     const token = await S.api.enablePush(vk, reg);
-    await S.api.set(`users/${S.user.uid}/tokens/${token.slice(0, 1400)}`, { at: NOW, ua: navigator.userAgent.slice(0, 120) });
-    localStorage.setItem(k, JSON.stringify({ at: Date.now() }));
+    // الإشعارات صارت بـ «مواضيع» FCM: الجهاز يدخل طابور الاشتراك مرة وحدة، والمرسل يرسل للموضوع بدون ما يقرا كل الأجهزة
+    if (S.profile.status !== "approved" && !isStaff()) return true; // يشترك بعد القبول (sig يتغيّر وقتها)
+    if (!o || o.v !== 2 || o.sig !== sig || o.t !== token.slice(-24) || Date.now() - o.at > 30 * 864e5)
+      await S.api.set(`subq/${token.slice(0, 1400)}`, { uid: S.user.uid, at: NOW, ua: navigator.userAgent.slice(0, 120) });
+    localStorage.setItem(k, JSON.stringify({ at: Date.now(), v: 2, sig, t: token.slice(-24) }));
     return true;
   } catch (e) { console.warn("push", e); return false; }
 }

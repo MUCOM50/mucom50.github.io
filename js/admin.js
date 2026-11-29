@@ -29,7 +29,10 @@ function renderSec() {
 async function ensure(force = false) {
   if (force) { S.users = null; S.roster = null; }
   const lead = !isStaff() && isLeader();
-  const [, r] = await Promise.all([getUsers(), S.roster || S.api.query("roster", lead ? { where: [["subgroup", "==", S.profile.leaderOf]] } : {})]);
+  const rk = "mucom50.rc." + S.user.uid;
+  if (!S.roster && !force) { try { const c = JSON.parse(localStorage.getItem(rk) || "null"); if (c && Date.now() - c.t < 20 * 6e4) S.roster = c.d; } catch {} }
+  const [, r] = await Promise.all([getUsers(force), S.roster || S.api.query("roster", lead ? { where: [["subgroup", "==", S.profile.leaderOf]] } : {})]);
+  if (r !== S.roster) try { localStorage.setItem(rk, JSON.stringify({ t: Date.now(), d: r })); } catch {}
   S.roster = r;
   if (isStaff()) backfillKeys(r);
 }

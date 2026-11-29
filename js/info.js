@@ -1,7 +1,7 @@
 // تبويب «دراستي»: لوحة الطالب الشخصية
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
-import { S, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
+import { S, myList, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
@@ -195,7 +195,7 @@ async function loadProgress() {
 async function loadSaved() {
   const el = $("#saved"); if (!el) return;
   try {
-    const list = (await S.api.query(`users/${S.user.uid}/saved`)).sort((a, b) => (b.at || 0) - (a.at || 0));
+    const list = (await myList("saved")).sort((a, b) => (b.at || 0) - (a.at || 0));
     el.innerHTML = list.length ? `<div class="mini-list">${list.map((x) => `<button class="mini" data-lec="${esc(x.id)}"><span>★</span><strong dir="auto">${esc(x.title || "")}</strong><small dir="auto">${esc(x.subject || "")}</small></button>`).join("")}</div>`
       : `<p class="muted small pad">احفظ أي محاضرة (☆) من صفحتها حتى تطلع هنا وترجعلها بسرعة.</p>`;
     $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
@@ -206,7 +206,7 @@ async function loadSaved() {
 async function loadNotes() {
   const el = $("#notes"); if (!el) return;
   try {
-    const list = (await S.api.query(`users/${S.user.uid}/notes`)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const list = (await myList("notes")).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     el.innerHTML = list.length ? `<div class="notes">${list.map((n) => `<button class="note" data-n="${esc(n.id)}">
         ${n.lecTitle ? `<span class="note-lec" dir="auto">${esc(n.subject ? n.subject + " · " : "")}${esc(n.lecTitle)}</span>` : ""}
         <p dir="auto">${esc(String(n.text || "").slice(0, 180))}${String(n.text || "").length > 180 ? "…" : ""}</p><small>${n.updatedAt ? ago(n.updatedAt) : ""}</small></button>`).join("")}</div>`

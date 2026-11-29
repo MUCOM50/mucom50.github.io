@@ -23,10 +23,10 @@ async function key(retry) {
 const mem = new Map();
 async function sget(path, retry = false) {
   const m = await smeta(); if (!m) return null;
-  const ck = path + "@" + m.at; if (mem.has(ck)) return mem.get(ck);
+  const fvv = (m.fv && m.fv[path]) || m.at, ck = path + "@" + fvv; if (mem.has(ck)) return mem.get(ck);
   try {
     const k = await key(retry); if (!k) return null;
-    const r = await fetch(`__/c/${path}.enc?v=${m.at}`); if (!r.ok) return null;
+    const r = await fetch(`__/c/${path}.enc?v=${fvv}`); if (!r.ok) return null;
     const raw = b64((await r.text()).trim());
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, k, raw.slice(12));
     const v = JSON.parse(new TextDecoder().decode(pt)); mem.set(ck, v); return v;
@@ -37,6 +37,14 @@ async function sget(path, retry = false) {
 }
 const pv = () => S.pub || {};
 const fid = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, "_");
+// تبليغات الكروبات: لازم تكون من نفس البناء مال __/anns.json (at) حتى ما يضيع شي بالنص
+export async function staticGroupAnns(targets, at) {
+  const m = await smeta(); if (!m || !m.agAt || m.agAt !== at) return null;
+  const out = [];
+  for (const t of targets) { if (!(m.ag || []).includes(t)) continue; const L = await sget("ag/" + fid(t)); if (!L) return null; out.push(...L); }
+  return out;
+}
+export async function staticRx() { const m = await smeta(); return m && m.fv && m.fv.rx ? sget("rx") : null; }
 export async function staticSubjects() { const m = await smeta(); return m && m.cver === (+pv().contentVer || 0) ? sget("subs") : null; }
 export async function staticLectures(subj) { const m = await smeta(); return m && m.lv && m.lv[subj] === (+((pv().lv || {})[subj]) || 0) ? sget("lec/" + fid(subj)) : null; }
 export async function staticQIndex() { const m = await smeta(); return m && m.qVer === (+pv().qVer || 0) ? sget("qidx") : null; }

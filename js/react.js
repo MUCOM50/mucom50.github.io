@@ -15,7 +15,8 @@ export async function loadRx(force = false) {
   if (!force && ST && Date.now() - stT < 5 * 60e3) return ST; // كل 5 دقايق بدل كل دقيقة
   if (loading) return loading;
   loading = (async () => {
-    let d = await S.api.get("stats/rx").catch(() => null);
+    let d = isStaff() ? null : await import("./static.js").then((m) => m.staticRx()).catch(() => null); // النسخة الثابتة (تتحدث كل ~ساعة)
+    if (!d) d = await S.api.get("stats/rx").catch(() => null);
     if (!d && isStaff()) { try { await S.api.set("stats/rx", { a: {}, last: "" }); d = { a: {}, last: "" }; } catch (e) { console.warn(e); } }
     ST = d || { a: {} }; stT = Date.now(); loading = null; return ST;
   })();
