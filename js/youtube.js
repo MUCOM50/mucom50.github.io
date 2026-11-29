@@ -33,19 +33,50 @@ const checkVid = (id) => new Promise((res) => {
   im.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 });
 
+// البحث: (1) YouTube Data API إذا اكو مفتاح — نتائج حقيقية 100% ويرتبها المساعد  (2) بحث Google داخل Gemini  (3) إذا ما زبط: نبين السبب
+async function ytApi(key, q) {
+  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&videoEmbeddable=true&relevanceLanguage=en&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
+  const r = await fetch(u); const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("yt:" + ((j.error && j.error.message) || r.status));
+  return (j.items || []).map((x) => ({ id: x.id && x.id.videoId, t: (x.snippet.title || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").slice(0, 140), ch: (x.snippet.channelTitle || "").slice(0, 60) })).filter((v) => v.id);
+}
 async function aiFind(l, subjName) {
-  const { geminiRaw, aiReady, useQuota } = await import("./ai.js");
-  if (!(await aiReady())) throw new Error("المساعد الذكي مو مفعّل بعد");
-  if (!isStaff()) useQuota();
+  const m = await import("./ai.js");
+  if (!(await m.aiReady())) throw new Error("المساعد الذكي مو مفعّل بعد");
+  if (!isStaff()) m.useQuota();
   const topic = [l.title, l.section, subjName].filter(Boolean).join(" — ");
-  const prompt = `Find the best English YouTube videos that explain this medical school lecture for 3rd-year medical students (pathology, pharmacology, microbiology, etc.).
+  const key = await m.ytKey();
+  if (key) {
+    const qs = queriesFor(l, subjName).slice(0, 2);
+    const lists = await Promise.all(qs.map((q) => ytApi(key, q).catch((e) => { console.error(e); return null; })));
+    if (lists.every((x) => x === null)) throw new Error("مفتاح YouTube ما اشتغل — تأكد إن YouTube Data API v3 مفعّل وإن المفتاح مقيّد على موقع المنصة");
+    const seen = new Set(), all = [];
+    lists.flat().filter(Boolean).forEach((v) => { if (!seen.has(v.id)) { seen.add(v.id); all.push(v); } });
+    if (!all.length) return [];
+    // المساعد يختار الأنسب للموضوع (بدون ما يخترع — يختار من القائمة بس)
+    try {
+      const out = await m.geminiRaw([{ role: "user", parts: [{ text: `Lecture for 3rd-year medical students: ${topic}${(l.topics || []).length ? "\nTopics: " + l.topics.join("; ") : ""}
+Candidate YouTube videos:\n${all.map((v, i) => `${i}. ${v.t} — ${v.ch}`).join("\n")}
+Pick the 3-6 best that explain exactly this lecture (prefer reputable medical educators, skip unrelated/short/clickbait). JSON: {"pick":[{"i":0,"why":"سبب قصير بالعراقي"}]}` }] }], "Reply with JSON only.", { json: true, max: 600 });
+      const p = JSON.parse(out.replace(/^```json|```$/g, "").trim()).pick || [];
+      const res = p.filter((x) => all[x.i]).map((x) => ({ ...all[x.i], why: String(x.why || "").slice(0, 80) }));
+      if (res.length) return res.slice(0, 6);
+    } catch (e) { console.error(e); }
+    return all.slice(0, 6);
+  }
+  let out;
+  try {
+    out = await m.geminiRaw([{ role: "user", parts: [{ text: `Find the best English YouTube videos that explain this medical school lecture for 3rd-year medical students.
 Lecture: ${topic}
 ${(l.topics || []).length ? "Main topics inside the lecture file: " + l.topics.join("; ") : ""}
-Search YouTube now. Prefer well-known medical educators (Ninja Nerd, Osmosis, Armando Hasudungan, Dr. Najeeb, Dirty Medicine, Pathoma-style, MedCram, Khan Academy Medicine, Lecturio) and videos that match the exact topic, not just the general subject.
-Return 4 to 6 videos, one per line, exactly in this format:
+Search YouTube now. Prefer well-known medical educators (Ninja Nerd, Osmosis, Armando Hasudungan, Dr. Najeeb, Dirty Medicine, MedCram, Khan Academy Medicine, Lecturio) and videos that match the exact topic.
+Return 4 to 6 videos, one per line, exactly:
 https://www.youtube.com/watch?v=VIDEO_ID | video title | channel | why it fits (Arabic, max 8 words)
-Only real URLs you found in search results. No other text.`;
-  const out = await geminiRaw([{ role: "user", parts: [{ text: prompt }] }], "You are a careful research assistant. Never invent YouTube links.", { search: true, max: 1500 });
+Only real URLs you found in search results. No other text.` }] }], "You are a careful research assistant. Never invent YouTube links.", { search: true, max: 1500 });
+  } catch (e) {
+    console.error(e);
+    const err = new Error("nosearch"); err.detail = e.message; throw err;
+  }
   const seen = new Set(), vids = [];
   out.split("\n").forEach((line) => {
     const id = ytId(line); if (!id || seen.has(id)) return; seen.add(id);
@@ -91,7 +122,13 @@ export async function openYouTube(l, ctx = {}) {
     $("#yt-ai", b).onclick = async (e) => {
       const btn = e.currentTarget; btn.disabled = true; btn.textContent = "يدوّر… (ثواني)";
       try { found = await aiFind(l, subjName); LS(KEY(l.id), { t: Date.now(), v: found }); draw(); if (!found.length) toast("ما لگيت فيديوات مضمونة", "err"); }
-      catch (err) { console.error(err); toast(err.message === "daily" ? "خلصت حصة المساعد اليوم 🌙" : String(err.message || "تعذر").slice(0, 100), "err"); btn.disabled = false; btn.textContent = "دوّر"; }
+      catch (err) {
+        console.error(err);
+        if (err.message === "nosearch") {
+          $("#yt-found", b).innerHTML = `<div class="yt-note"><b>البحث التلقائي بعده مو متاح</b><p class="small">${isStaff() ? "مفتاح Gemini المجاني ما يسمح بالبحث بـ Google. الحل: ضيف «مفتاح YouTube Data API» بالإدارة ← الإعدادات ← المساعد الذكي (مجاني، ~100 بحث باليوم، والنتائج تنحفظ). لحد ذاك استخدم البحث المباشر تحت، وثبّت الفيديو الحلو بـ «🔗 ثبّت رابط»." : "الكادر راح يفعّله قريباً. هسة استخدم البحث المباشر تحت 👇"}</p>${isStaff() ? `<small dir="ltr">${esc(String(err.detail || "").slice(0, 140))}</small>` : ""}</div>`;
+        } else toast(err.message === "daily" ? "خلصت حصة المساعد اليوم 🌙" : String(err.message || "تعذر").slice(0, 140), "err");
+        btn.disabled = false; btn.textContent = "دوّر";
+      }
     };
     $$("[data-pin]", b).forEach((x) => (x.onclick = async () => {
       const v = (found || []).find((y) => y.id === x.dataset.pin); if (!v) return;

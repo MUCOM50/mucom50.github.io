@@ -482,6 +482,7 @@ async function secSettings() {
     <label class="field"><span>مفتاح Gemini API</span><input name="aik" dir="ltr" autocomplete="off" value="${esc(ai?.key || "")}" placeholder="AIza..."></label>
     <div class="two"><label class="field"><span>النموذج</span><input name="aim" dir="ltr" value="${esc(ai?.model || "gemini-flash-latest")}"></label>
     <label class="switch"><input type="checkbox" name="aie" ${ai?.enabled !== false ? "checked" : ""}><i></i><span>مفعّل للطلاب</span></label></div>
+    <label class="field"><span>مفتاح YouTube Data API <em>(اختياري — لبحث فيديوات الشرح بدقة؛ مفعّل بمشروع Google Cloud ومقيّد على موقع المنصة)</em></span><input name="ytk" dir="ltr" autocomplete="off" value="${esc(ai?.ytKey || "")}" placeholder="AIza..."></label>
     <div class="row-actions"><button class="btn" type="button" id="tai">تجربة المفتاح</button></div>
     <h3 class="mt">🔔 الإشعارات</h3>
     <p class="muted small">حتى توصل الإشعارات للطلاب حتى والمنصة مسدودة. المفتاح من Firebase ← Project settings ← Cloud Messaging ← Web Push certificates.</p>
@@ -519,7 +520,9 @@ async function secSettings() {
       await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
-      await S.api.set("config/ai", { key: aik, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked }, true);
+      const ytk = f.ytk.value.trim();
+      if (ytk && !/^[\w.\-]{30,300}$/.test(ytk)) return toast("مفتاح YouTube شكله مو صحيح", "err");
+      await S.api.set("config/ai", { key: aik, ytKey: ytk, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked }, true);
       (await import("./ai.js")).resetAI();
       S.pub.requireApproval = f.req.checked; audit("settings", "", `approval=${f.req.checked}`); toast("تم الحفظ");
     } catch { toast("تعذر الحفظ", "err"); }

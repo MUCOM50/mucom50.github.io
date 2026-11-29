@@ -81,21 +81,22 @@ function quota() {
   return { left: DAILY - q.n, use: () => { q.n++; LS(k, JSON.stringify(q)); } };
 }
 // إذا النموذج مضغوط (high demand) نجرب اللي بعده تلقائياً
-const FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
 export async function tryModels(key, model, contents, extra = {}) {
   const list = [model, ...FALLBACK.filter((m) => m !== model)];
-  let last;
+  let last, first;
   for (const m of list) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents, ...extra })
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok) return { model: m, text: ((j.candidates || [])[0]?.content?.parts || []).map((p) => p.text || "").join("").trim() };
-    last = new Error(String((j.error && j.error.message) || r.status));
+    last = new Error(String((j.error && j.error.message) || r.status)); last.status = r.status;
+    if (!first || (first.status === 404 && r.status !== 404)) first = last;
     // نكمل بس إذا المشكلة ضغط أو النموذج مو موجود؛ غيرها (مفتاح غلط) نوقف
     if (!(r.status === 503 || r.status === 429 || r.status === 404 || /demand|overload|unavailable|not found|quota/i.test(last.message))) throw last;
   }
-  throw last;
+  throw first || last; // نرجع أوضح خطأ (مو «النموذج مو موجود» مال آخر بديل)
 }
 export async function geminiRaw(contents, system, opts = {}) { return gemini(contents, system, opts); }
 async function gemini(contents, system, { json = false, max = 1400, search = false } = {}) {
@@ -210,3 +211,4 @@ export async function explainNews(it) {
 export function resetAI() { CFG = null; IDX = null; }
 // حصة الطالب اليومية من المساعد (نفس العداد)
 export function useQuota() { const q = quota(); if (q.left <= 0) throw new Error("daily"); q.use(); }
+export async function ytKey() { return (await aiCfg()).ytKey || ""; }
