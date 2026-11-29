@@ -1267,3 +1267,13 @@ details.ds>summary h2{font-size:1rem}
 .rx.on{background:color-mix(in srgb,var(--notice,#A8803A) 16%,var(--card));border-color:var(--notice,#A8803A);color:var(--notice,#A8803A)}
 .rx.on i{animation:rxPop .35s ease}@keyframes rxPop{40%{transform:scale(1.45)}}
 .rxb.big{margin:14px 0 6px}.rxb.big .rx{height:38px;padding:0 14px}.rxb.big .rx i{font-size:1.15rem}
+/* ===== وضع الزائر ===== */
+.gh-hero{padding:20px;border-radius:22px;background:radial-gradient(120% 140% at 100% 0,#4A3C28 0,#2B241E 65%);color:#F6F0E4;margin:6px 0 12px}
+.gh-hero span{font-size:.78rem;color:#E2C27E}.gh-hero h2{margin:8px 0 6px;color:#fff}.gh-hero p{margin:0 0 14px;opacity:.85;line-height:1.8;font-size:.9rem}
+.gh-hero .btn{display:inline-flex;gap:8px;align-items:center;background:#E2C27E;color:#2B241E;border:0}
+.gh-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gh-c{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:start;color:var(--ink)}
+.gh-c i{font-style:normal;font-size:1.4rem}.gh-c small{color:var(--muted);font-size:.74rem;line-height:1.5}
+.gh-lock{display:flex;flex-direction:column;gap:4px;margin:12px 0;padding:12px 14px;border-radius:14px;border:1px dashed var(--line);background:var(--general-soft)}.gh-lock small{color:var(--muted);line-height:1.7;font-size:.78rem}
+.guest-in{font-weight:800}
+.tabs5:has(> :nth-child(3):last-child) button{max-width:140px}

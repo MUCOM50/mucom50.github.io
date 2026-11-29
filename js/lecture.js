@@ -1,6 +1,6 @@
 // صفحة المحاضرة الواحدة: ملف المحاضرة + ملاحظات الطلبة + فيديوات الشرح + ملاحظتي الخاصة
 import { NOW } from "./data.js";
-import { S, isStaff, audit, getLecturesOf } from "./state.js";
+import { S, isStaff, audit, getLecturesOf, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, ago, icon, linkify , numLabel } from "./ui.js";
 
 const KINDS = { theory: "نظري", practical: "عملي" };
@@ -63,12 +63,12 @@ export async function openLecturePage(l, ctx = {}) {
     <section class="lp-sec"><h3>ملف المحاضرة</h3>
       ${files.length ? `<div class="fbtns">${files.map(fileBtn).join("")}</div>` : `<p class="muted small">الكادر بعدهم ما ضافوا ملف لهالمحاضرة.</p>`}
     </section>
-    <div class="seg lp-tabs">
+    ${S.guest ? `<div class="gh-lock"><b>🔒 ملاحظات الطلبة، الفيديوات المضافة، وملاحظتي</b><small>خاصة بطلبة الدفعة — سجّل دخول حتى تشوفها وتضيف.</small></div>` : `<div class="seg lp-tabs">
       <button class="seg-b on" data-t="notes">ملاحظات الطلبة<b id="n-notes"></b></button>
       <button class="seg-b" data-t="videos">فيديوات<b id="n-videos"></b></button>
       <button class="seg-b" data-t="mine">ملاحظتي</button>
     </div>
-    <div id="lp-body"><div class="skel"></div></div>
+    <div id="lp-body"><div class="skel"></div></div>`}
   </article>`, "full");
 
   $("#lp-done", b).onclick = async () => {
@@ -77,6 +77,7 @@ export async function openLecturePage(l, ctx = {}) {
     const x = $("#lp-done", b); x.classList.toggle("primary", done()); x.querySelector("span").textContent = done() ? "خلصتها" : "علّمها خلصتها";
   };
   $("#lp-save", b).onclick = async () => {
+    if (needMember()) return;
     const x = $("#lp-save", b); x.disabled = true;
     try {
       if (saved) await S.api.del(`users/${S.user.uid}/saved/${l.id}`);
@@ -207,5 +208,6 @@ export async function openLecturePage(l, ctx = {}) {
     ta.onblur = () => { clearTimeout(t); save(); };
   };
 
+  if (S.guest) return;
   await load(); draw();
 }

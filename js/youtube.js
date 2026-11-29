@@ -1,7 +1,7 @@
 // ▶️ شرح يوتيوب لكل محاضرة: المساعد يبحث فعلياً بيوتيوب (Google Search) عن شرح للموضوع، ونتأكد من كل فيديو قبل ما نعرضه
 // الكادر يقدر «يقرا الملف» (المساعد يطلع مواضيع الملزمة) و«يثبّت» أحسن الفيديوات حتى تطلع للكل بدون ما يصرف أحد من حصته
 import { NOW } from "./data.js";
-import { S, isStaff, audit } from "./state.js";
+import { S, isStaff, audit, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, numLabel } from "./ui.js";
 import { ytId } from "./lecture.js";
 
@@ -120,6 +120,7 @@ export async function openYouTube(l, ctx = {}) {
   const bind = () => {
     $$("[data-play]", b).forEach((x) => (x.onclick = () => { x.outerHTML = `<div class="yt-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(x.dataset.play)}?autoplay=1&rel=0" title="فيديو" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`; }));
     $("#yt-ai", b).onclick = async (e) => {
+      if (needMember()) return;
       const btn = e.currentTarget; btn.disabled = true; btn.textContent = "يدوّر… (ثواني)";
       try { found = await aiFind(l, subjName); LS(KEY(l.id), { t: Date.now(), v: found }); draw(); if (!found.length) toast("ما لگيت فيديوات مضمونة", "err"); }
       catch (err) {

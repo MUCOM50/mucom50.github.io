@@ -12,6 +12,13 @@ export const S = {
 
 export const role = () => (S.profile ? S.profile.role : "");
 // المساعدين صلاحياتهم كاملة مثل الممثل
+// 👀 وضع الزائر: يتصفح المحاضرات وبنك الأسئلة بس، وأي ميزة تحتاج حساب تطلب منه يسجل
+export const isGuest = () => !!S.guest;
+export function needMember() {
+  if (!S.guest) return false;
+  import("./ui.js").then((m) => m.toast("هاي الميزة لطلاب الدفعة بس 🔒 — سجّل دخول بحسابك", "err"));
+  return true;
+}
 export const isStaff = () => role() === "admin" || role() === "assistant";
 export const isAdmin = isStaff;
 export const isOwner = () => !!S.profile && S.profile.role === "admin" && S.profile.code === "V1";
@@ -106,6 +113,7 @@ export async function getDone(force = false) {
 export const doneSet = async () => new Set(Object.keys((await getDone()).m));
 export async function setDone(id, on) {
   const D = await getDone();
+  if (S.guest) { if (on) D.m[id] = Date.now(); else delete D.m[id]; dsave(); return; } // الزائر: تقدّمه بتلفونه بس
   if (on) { await S.api.set(`users/${S.user.uid}/done/${id}`, { at: NOW }); D.m[id] = Date.now(); }
   else { await S.api.del(`users/${S.user.uid}/done/${id}`); delete D.m[id]; }
   dsave();
