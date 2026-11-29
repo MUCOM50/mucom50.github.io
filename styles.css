@@ -1279,3 +1279,12 @@ details.ds>summary h2{font-size:1rem}
 .tabs5:has(> :nth-child(3):last-child) button{max-width:140px}
 .gh-hero.sm{padding:16px 18px}.gh-hero.sm h2{font-size:1.2rem}
 .tabs5:has(> :only-child){display:none}
+/* شعار واسم أكبر بالأعلى */
+.top-center{gap:12px}
+.top-center .logo-img{width:62px;height:62px;filter:drop-shadow(0 3px 8px rgba(120,90,40,.25))}
+.top-center strong{font-size:1.55rem;letter-spacing:.06em}
+.top-center small{font-size:.82rem;margin-top:2px}
+@media (max-width:380px){.top-center .logo-img{width:54px;height:54px}.top-center strong{font-size:1.35rem}}
+.top-center .logo-img{width:58px;height:58px}.top-center strong{font-size:1.45rem}
+@media (max-width:430px){.top2 .top-admin span{display:none}.top2 .top-admin{padding:0 10px}}
+@media (max-width:380px){.top-center .logo-img{width:50px;height:50px}.top-center strong{font-size:1.28rem}.top-center{gap:8px}}
