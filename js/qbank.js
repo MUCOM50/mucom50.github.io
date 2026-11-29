@@ -82,8 +82,8 @@ function drawHome(v, cur, idx) {
     <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${total(idx, s.id)} سؤال` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
   </section>`;
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
-  $("#q-daily", v).onclick = () => daily(cur, idx);
-  $("#q-mock", v).onclick = () => mockSetup(cur, idx);
+  $("#q-daily", v).onclick = () => needMember() || daily(cur, idx);
+  $("#q-mock", v).onclick = () => needMember() || mockSetup(cur, idx);
   $("#q-arch", v).onclick = () => import("./papers.js").then((m) => m.openArchiveAll(cur, idx, (s) => goQ({ subj: s, kind: null })));
   const w = $("#q-wrong", v); if (w) w.onclick = () => reviewWrong();
   const r = $("#q-review", v); if (r) r.onclick = () => openReview();
@@ -154,6 +154,7 @@ export const shuffle = (a) => { const x = a.slice(); for (let i = x.length - 1; 
 /* ---------- مشغّل الاختبار ---------- */
 // practice: يبين الجواب بعد كل سؤال. exam: بدون تصحيح لحد النهاية، ويه وقت
 export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDone = null }) {
+  if (needMember()) return;
   if (!list.length) return toast("ماكو أسئلة", "err");
   const items = list.map((q) => { const order = shuffle(q.o.map((_, i) => i)); return { q, order, pick: null }; });
   let i = 0, t0 = Date.now(), timer = null;

@@ -1,6 +1,7 @@
 // فقرات الصفحة الرئيسية الممتعة: «معلومة اليوم» + «آخر الأخبار الطبية»
 // كلها ملفات ثابتة — ما تستهلك ولا قراءة من Firebase
 import { $, $$, esc, toast, openSheet } from "./ui.js";
+import { S } from "./state.js";
 
 const SUBJ = { patho: "Pathology", pharma: "Pharmacology", micro: "Microbiology", para: "Parasitology", community: "Community", internal: "Internal", "عامة": "عامة" };
 let F = null, N = null, cur = -1;
@@ -16,7 +17,7 @@ export function funShell() {
     <div class="news-row" id="news-row"><div class="skel sm"></div></div></section>`;
 }
 export async function renderFun() {
-  import("./games.js").then((m) => { const sl = $("#games-slot"); if (sl) { sl.innerHTML = m.gamesShell(); m.renderGames(); } }).catch((e) => console.error(e));
+  if (!S.guest) import("./games.js").then((m) => { const sl = $("#games-slot"); if (sl) { sl.innerHTML = m.gamesShell(); m.renderGames(); } }).catch((e) => console.error(e));
   const L = await facts(); const el = $("#fact");
   if (el && L.length) { if (cur < 0) cur = dayIdx(L.length); drawFact(el, L); } else if (el) el.remove();
   const n = await news(); const row = $("#news-row"); if (!row) return;
