@@ -29,7 +29,7 @@ const label = (p) => `${p.ti || TYPES[p.t]?.one || ""}${p.y ? " " + p.y : ""}`.t
 async function getPaper(id, force = false) {
   const c = LS("mucom50.qb." + id);
   if (!force && c && Date.now() - c.t < TTL) return c.d;
-  const d = (await S.api.get(`qbank/${id}`).catch(() => null)) || { qs: [] };
+  const d = (!force && (await import("./static.js").then((m) => m.staticQDoc(id)).catch(() => null))) || (await S.api.get(`qbank/${id}`).catch(() => null)) || { qs: [] };
   LS("mucom50.qb." + id, { t: Date.now(), d }); return d;
 }
 // كم ورقة ثانية بنفس المادة بيها نفس السؤال

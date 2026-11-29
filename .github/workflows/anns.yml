@@ -1,6 +1,5 @@
-# ينسخ تبليغات «كل الدفعة» لملف ثابت __/anns.json (+ صورها بـ __/ai/) حتى الطلاب يقرونها بدون ما تنحسب قراءات Firestore
-# ما يعيد البناء إلا إذا تغيّر رقم annVer بـ config/public (المنصة تغيّره وحدها مع أي نشر/تعديل/حذف تبليغ)
-name: announcements-cache
+# نسخة ثابتة من التبليغات العامة والواجهة والمحتوى المشفّر (المحاضرات وبنك الأسئلة) — شوف .github/scripts/build_static.py
+name: static-cache
 on:
   schedule:
     - cron: "*/5 * * * *"
@@ -22,60 +21,15 @@ jobs:
       - if: steps.chk.outputs.ok == '1'
         uses: actions/checkout@v4
       - if: steps.chk.outputs.ok == '1'
-        run: pip install -q firebase-admin==6.5.0
+        run: pip install -q firebase-admin==6.5.0 cryptography
       - if: steps.chk.outputs.ok == '1'
         name: Build
         env: { SA: "${{ secrets.FIREBASE_SA }}" }
-        run: |
-          mkdir -p __/ai
-          python3 - <<'PY'
-          import json, os, base64
-          from datetime import datetime, timezone
-          import firebase_admin
-          from firebase_admin import credentials, firestore
-          firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["SA"])))
-          db = firestore.client()
-          pub = db.document("config/public").get().to_dict() or {}
-          ver = pub.get("annVer") or 0
-          if not ver:
-              ver = int(datetime.now(timezone.utc).timestamp() * 1000); db.document("config/public").set({"annVer": ver}, merge=True)
-          try: old = json.load(open("__/anns.json"))
-          except Exception: old = {}
-          if old.get("ver") == ver and old.get("list") is not None and ver and os.path.exists("__/site.json"):
-              print("unchanged", ver); raise SystemExit
-          now = datetime.now(timezone.utc)
-          ms = lambda t: int(t.timestamp() * 1000) if hasattr(t, "timestamp") else (t or 0)
-          docs = list(db.collection("announcements").where("target", "==", "all").stream())
-          out = []
-          for d in docs:
-              a = d.to_dict()
-              exp = a.get("expiresAt")
-              out.append({"id": d.id, "title": a.get("title", ""), "body": a.get("body", ""), "category": a.get("category", "general"), "target": "all",
-                          "pinned": bool(a.get("pinned")), "requireAck": bool(a.get("requireAck")), "public": bool(a.get("public")), "links": a.get("links") or [],
-                          "expiresAt": ms(exp) if exp else None, "createdAt": ms(a.get("createdAt")), "updatedAt": ms(a.get("updatedAt")) if a.get("updatedAt") else None,
-                          "authorName": a.get("authorName", ""), "createdBy": a.get("createdBy", ""), "img": bool(a.get("img"))})
-          out.sort(key=lambda x: -x["createdAt"]); out = out[:60]
-          keep = set()
-          for a in out:
-              if not a["img"]: continue
-              f = f"__/ai/{a['id']}.jpg"; keep.add(f)
-              if os.path.exists(f) and not a.get("updatedAt"): continue
-              im = (db.document(f"annimg/{a['id']}").get().to_dict() or {}).get("d", "")
-              if "," in im: open(f, "wb").write(base64.b64decode(im.split(",", 1)[1]))
-              else: a["img"] = False
-          for f in os.listdir("__/ai"):
-              if f"__/ai/{f}" not in keep: os.remove(f"__/ai/{f}")
-          json.dump({"ver": ver, "at": ms(now), "stage": pub.get("currentStage") or 3, "list": out}, open("__/anns.json", "w"), ensure_ascii=False)
-          # الواجهة العامة (site/home) هم ثابتة: الزائر ما يصرف ولا قراءة
-          home = db.document("site/home").get().to_dict() or {}
-          home = {k: v for k, v in home.items() if isinstance(v, (str, int, float, bool, list, dict)) or v is None}
-          json.dump(home, open("__/site.json", "w"), ensure_ascii=False, default=str)
-          print("built", len(out), "ver", ver)
-          PY
+        run: python3 .github/scripts/build_static.py
       - if: steps.chk.outputs.ok == '1'
         name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A __/anns.json __/site.json __/ai 2>/dev/null || true
+          git add -A __/anns.json __/site.json __/ai __/c 2>/dev/null || true
           git diff --cached --quiet || (git commit -qm "تحديث نسخة التبليغات" && git pull --rebase -q && git push -q)

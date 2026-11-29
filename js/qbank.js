@@ -16,13 +16,13 @@ export const bundleId = (subj, kind, sec) => `${subj}__${kind}__${String(sec || 
 export async function getIndex(force = false) {
   const c = LS("mucom50.qidx");
   if (!force && c && Date.now() - c.t < TTL / 3) return c.d;
-  const d = (await S.api.get("qbank/_index").catch(() => null)) || { subjects: {} };
+  const d = (!force && (await import("./static.js").then((m) => m.staticQIndex()).catch(() => null))) || (await S.api.get("qbank/_index").catch(() => null)) || { subjects: {} };
   LS("mucom50.qidx", { t: Date.now(), d }); return d;
 }
 async function getBundle(id, force = false) {
   const c = LS("mucom50.qb." + id);
   if (!force && c && Date.now() - c.t < TTL) return c.d;
-  const d = (await S.api.get(`qbank/${id}`).catch(() => null)) || { qs: [] };
+  const d = (!force && (await import("./static.js").then((m) => m.staticQDoc(id)).catch(() => null))) || (await S.api.get(`qbank/${id}`).catch(() => null)) || { qs: [] };
   LS("mucom50.qb." + id, { t: Date.now(), d }); return d;
 }
 export const dropCache = (id) => { try { localStorage.removeItem("mucom50.qb." + id); localStorage.removeItem("mucom50.qidx"); } catch {} };
