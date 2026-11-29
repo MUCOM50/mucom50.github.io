@@ -1203,3 +1203,29 @@ details.ds>summary h2{font-size:1rem}
 .rep-tag,.pp-tag,.warn-tag{display:inline-block;font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:999px;margin-inline-start:4px}
 .rep-tag{background:color-mix(in srgb,#B4432F 12%,transparent);color:#B4432F}.pp-tag{background:var(--general-soft);color:var(--ink-2)}.warn-tag{background:#FFF3D6;color:#8A5A00}
 .gq.guess{border-color:#E8C77A}.gq li{cursor:pointer}.gq-f{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.gq-f select,.crow select{max-width:100%;font-size:.8rem;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);margin-top:4px}
+
+/* ===== المساعد الدراسي للمحاضرة ===== */
+.qa.aiq{color:#5B4BB7;border-color:color-mix(in srgb,#5B4BB7 30%,transparent);background:color-mix(in srgb,#5B4BB7 7%,var(--card))}
+.lp-ai{background:linear-gradient(135deg,#2B241E,#3A3129);color:#F6F0E4;border:0}
+.lai-hero{padding:18px;border-radius:20px;background:radial-gradient(120% 140% at 100% 0,#4A3C78 0,#2B241E 60%);color:#F6F0E4;margin-bottom:12px}
+.lai-hero span{font-size:.78rem;color:#E2C27E}.lai-hero h2{margin:6px 0 2px;color:#fff;unicode-bidi:plaintext}.lai-hero p{margin:0;opacity:.75;font-size:.84rem}
+.lai-hero em{display:inline-block;margin-top:10px;font-style:normal;font-size:.74rem;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1)}
+.lai-hero em.ok{color:#9BE3B5}.lai-hero em.warn{color:#F3D28A}
+.lai-src{padding:12px;border-radius:14px;border:1px dashed var(--line);margin-bottom:12px}.lai-src p{margin:0 0 8px}
+.lai-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lai-t{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-align:start;color:var(--ink);min-height:88px;transition:transform .15s;animation:rise .35s ease both}
+.lai-t:active{transform:scale(.97)}.lai-t:disabled{opacity:.5}.lai-t i{font-style:normal;font-size:1.3rem}.lai-t strong{font-size:.92rem}.lai-t small{color:var(--muted);font-size:.72rem}
+.lai-t.has{border-color:color-mix(in srgb,#5B4BB7 35%,transparent)}.lai-t.has small{color:#5B4BB7;font-weight:700}
+.lai-t:first-child{grid-column:1/-1;background:linear-gradient(135deg,#F3E9D6,#EADBBF);border-color:#E0CDA6;color:#3A3129}
+.lai-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}.lai-top strong{flex:1}
+.lai-wait{text-align:center;padding:40px 0}.ai-dots{display:inline-flex;gap:6px}.ai-dots i{width:9px;height:9px;border-radius:50%;background:var(--notice,#A8803A);animation:pop 1s infinite alternate}.ai-dots i:nth-child(2){animation-delay:.2s}.ai-dots i:nth-child(3){animation-delay:.4s}
+.md{line-height:1.85;font-size:.95rem}.md h4{margin:16px 0 6px;font-size:1rem;color:var(--notice,#A8803A)}.md p{margin:6px 0}.md ul,.md ol{margin:6px 0;padding-inline-start:20px}.md li{margin:3px 0}
+.md code{background:var(--general-soft);padding:1px 5px;border-radius:5px;font-size:.88em}
+.lai-out{padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.mdt{overflow-x:auto;margin:8px 0}.mdt table{border-collapse:collapse;min-width:100%;font-size:.82rem}.mdt th,.mdt td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}.mdt th{background:var(--general-soft)}
+.lai-acts{margin-top:12px}.lai-log{max-height:none;min-height:200px}
+.fc{perspective:1000px;cursor:pointer;margin:6px 0 12px}.fc-in{position:relative;min-height:220px;transition:transform .5s;transform-style:preserve-3d}
+.fc.flip .fc-in{transform:rotateY(180deg)}
+.fc-f,.fc-b{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:20px;border-radius:20px;backface-visibility:hidden;text-align:center;font-size:1.02rem;line-height:1.7}
+.fc-f{background:linear-gradient(135deg,#2B241E,#3A3129);color:#F6F0E4}.fc-b{background:var(--card);border:2px solid var(--notice,#A8803A);transform:rotateY(180deg);overflow:auto}
+.fc-nav{display:flex;align-items:center;justify-content:center;gap:8px}.fc-nav span{min-width:50px;text-align:center;color:var(--muted)}.center{text-align:center}
