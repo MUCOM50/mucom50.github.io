@@ -111,6 +111,7 @@ export async function publish(d, draftId = null, mirror = true) {
   audit("ann_create", id, `${d.title} → ${d.target}`);
   toast("تم النشر");
   if (mirror && isStaff()) mirrorToTelegram({ ...d, id });
+  if (isStaff()) kickPush();
   return id;
 }
 
@@ -121,6 +122,14 @@ async function pickTemplate() {
   $$("[data-t]", b).forEach((x) => (x.onclick = () => openCompose({ draft: list.find((t) => t.id === x.dataset.t) })));
 }
 
+// يشغّل مرسل الإشعارات (GitHub Actions) فوراً بدل ما ينتظر دورته كل 5 دقايق
+export async function kickPush() {
+  try {
+    if (S.api.demo) return;
+    const cfg = (await S.api.get("config/private")) || {}, t = (cfg.ghDispatch || "").trim(); if (!t) return;
+    await fetch("https://api.github.com/repos/MUCOM50/mucom50.github.io/dispatches", { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/vnd.github+json" }, body: JSON.stringify({ event_type: "push" }) });
+  } catch (e) { console.warn("kickPush", e); }
+}
 export async function mirrorToTelegram(a, loud = false) {
   try {
     const cfg = (await S.api.get("config/private")) || {};
