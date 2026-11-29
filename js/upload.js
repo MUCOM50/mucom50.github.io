@@ -85,7 +85,7 @@ export async function openUpload(o) {
     <p class="muted small">اختار الملفات من تلفونك. كل ملف ينرفع على Google Drive حساب الرفع (المحدد بالإعدادات) وينضاف محاضرة بالقسم ويا رابطه. أول مرة يطلب منك Google إذن.</p>
     <div class="two"><label class="field"><span>المادة</span><select id="us">${o.SUBJ.map((s) => `<option value="${esc(s.id)}" ${s.id === o.subj ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label class="field"><span>النوع</span><select id="uk">${Object.entries(o.KINDS).map(([k, t]) => `<option value="${k}" ${(o.kind || "theory") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
-    <label class="field"><span>القسم</span><input id="usec" list="usecl" dir="auto" maxlength="80" value="${esc(o.section || "")}" placeholder="مثل Pharmacokinetics"><datalist id="usecl"></datalist></label>
+    <label class="field"><span>القسم <em>(اختياري — العملي غالباً بدون قسم)</em></span><input id="usec" list="usecl" dir="auto" maxlength="80" value="${esc(o.section || "")}" placeholder="مثل Pharmacokinetics"><datalist id="usecl"></datalist></label>
     ${demo() || valid() ? `<label class="btn file-btn block">📎 اختار الملفات (PDF / PPT)<input type="file" id="uf" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label>`
       : `<div class="note-card">أول شي اربط حساب الرفع (مرة كل ساعة): تروح لصفحة Google، تختار <b>${esc((CFG && CFG.driveEmail) || "حساب الرفع")}</b> وتوافق، وترجع هنا بروحك.</div><button class="btn primary block" id="ucon">🔑 ربط حساب الرفع</button>`}
     <div id="ul"></div>
@@ -94,7 +94,7 @@ export async function openUpload(o) {
   const secList = () => { $("#usecl", b).innerHTML = o.sections($("#us", b).value, $("#uk", b).value).map((x) => `<option value="${esc(x)}">`).join(""); };
   $("#us", b).onchange = secList; $("#uk", b).onchange = secList; secList();
   // ملف رقمه نفس رقم محاضرة موجودة بنفس القسم ← ينضاف إلها بدل ما يسوي محاضرة جديدة
-  const match = (f) => { const sec = $("#usec", b).value.trim(); if (!sec || !f.number) return null; return o.existing($("#us", b).value, $("#uk", b).value, sec).find((x) => +x.number === +f.number) || null; };
+  const match = (f) => { const sec = $("#usec", b).value.trim(); if (!f.number) return null; return o.existing($("#us", b).value, $("#uk", b).value, sec).find((x) => +x.number === +f.number) || null; };
   $("#usec", b).addEventListener("input", () => draw());
   const draw = () => {
     $("#ul", b).innerHTML = files.length ? `<div class="up-list">${files.map((f, i) => `<div class="up-it" data-i="${i}"><div class="up-r"><input data-t="${i}" value="${esc(f.title)}" dir="auto"><input data-n="${i}" type="number" min="1" inputmode="numeric" value="${f.number || ""}" placeholder="#"><button class="lnk danger-t" data-x="${i}">✕</button></div>
@@ -114,7 +114,6 @@ export async function openUpload(o) {
     catch (e) { con.disabled = false; con.textContent = "🔑 ربط حساب الرفع"; toast(e.message === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : "تعذر: " + e.message, "err"); } };
   $("#ugo", b).onclick = async () => {
     const subj = $("#us", b).value, kind = $("#uk", b).value, section = $("#usec", b).value.trim();
-    if (!section) return toast("اكتب اسم القسم", "err");
     if (files.some((f) => !String(f.title || "").trim())) return toast("كل ملف يحتاج عنوان", "err");
 
     const btn = $("#ugo", b); btn.disabled = true; btn.textContent = "يطلب إذن Google…";
@@ -124,7 +123,7 @@ export async function openUpload(o) {
       return toast(m === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : m.startsWith("wrongacct:") ? `اخترت ${m.slice(10)} — اختار حساب الرفع المحدد بالإعدادات` : m === "auth" ? "انتهت صلاحية الربط — اربط حساب الرفع مرة ثانية" : /popup/i.test(m) ? "انسدت نافذة Google — اسمح بالنوافذ المنبثقة وحاول مرة ثانية" : "ما انطى Google إذن: " + m, "err"); }
     const subjName = (o.SUBJ.find((s) => s.id === subj) || {}).name || subj;
     let parent = null;
-    try { if (!demo()) { const r = await folder(ROOT, null), sf = await folder(subjName, r); parent = await folder(section, sf); } }
+    try { if (!demo()) { const r = await folder(ROOT, null), sf = await folder(subjName, r); parent = await folder(section || (kind === "practical" ? "عملي" : "نظري"), sf); } }
     catch (e) { console.error(e); btn.disabled = false; btn.textContent = "رفع وإضافة"; return toast("تعذر إنشاء الفولدر: " + e.message, "err"); }
     const same = o.existing(subj, kind, section);
     let next = Math.max(0, ...same.map((x) => x.number || 0)) + 1;
@@ -151,7 +150,7 @@ export async function openUpload(o) {
     if (made.length && $("#uann", b).checked) {
       const { publish } = await import("./compose.js");
       const base = location.origin + location.pathname;
-      await publish({ title: `${subjName}: ملازم جديدة — ${section}`, body: `انرفعت ${made.length} ${made.length === 1 ? "ملزمة" : "ملازم"}:\n${made.map((t) => "• " + t).join("\n")}`, category: "lectures", target: "all",
+      await publish({ title: `${subjName}: ملازم جديدة${section ? ` — ${section}` : kind === "practical" ? " — عملي" : ""}`, body: `انرفعت ${made.length} ${made.length === 1 ? "ملزمة" : "ملازم"}:\n${made.map((t) => "• " + t).join("\n")}`, category: "lectures", target: "all",
         links: [`📚 افتح القسم | ${base}#lec/${subj}/${kind}/${encodeURIComponent(section)}`], pinned: false, requireAck: false }).catch((e) => console.error(e));
     }
     const failed = files.filter((f) => !f.done).length;
