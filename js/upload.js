@@ -2,7 +2,7 @@
 // يحتاج: Google Drive API مفعّل بمشروع Firebase + Client ID وإيميل حساب الرفع بالإعدادات. صلاحية drive.file (المنصة تشوف بس الملفات اللي هي رفعتها)
 import { S, audit } from "./state.js";
 import { NOW } from "./data.js";
-import { $, $$, esc, toast, openSheet, closeSheet } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, parseNum, numLabel } from "./ui.js";
 
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const API = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
@@ -70,9 +70,9 @@ function uploadOne(file, parent, onP) {
 // اسم الملف ← عنوان ورقم: «Pharmacokinetics_lec_3_.pdf» ← «Lec 3» + 3
 export function guessTitle(name) {
   const base = name.replace(/\.[a-z0-9]+$/i, "").replace(/\s*\(\d+\)\s*$/, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
-  const m = base.match(/(?:^|\b)(?:lec(?:ture)?|l|محاضرة|lab)\s*[-.#]?\s*(\d{1,3})\b/i) || base.match(/^(\d{1,3})\b/);
-  const n = m ? +m[1] : null;
-  return { title: base.slice(0, 140), number: n };
+  const m = base.match(/(?:^|\b)(?:lec(?:ture)?s?|l|محاضرة|lab)s?\s*[-.#]?\s*(\d{1,3}(?:\s*(?:\+|&|and|و|-|–|,)\s*\d{1,3})*)\b/i) || base.match(/^(\d{1,3}(?:\s*[+&-]\s*\d{1,3})*)\b/);
+  const p = m ? parseNum(m[1]) : { number: null, numTo: null };
+  return { title: base.slice(0, 140), ...p };
 }
 const kindOf = (f) => (/\.pptx?$/i.test(f.name) ? "PPT" : /\.pdf$/i.test(f.name) ? "PDF" : /\.docx?$/i.test(f.name) ? "Word" : "ملف");
 const mb = (n) => (n / 1048576).toFixed(1);
@@ -97,10 +97,10 @@ export async function openUpload(o) {
   const match = (f) => { const sec = $("#usec", b).value.trim(); if (!f.number) return null; return o.existing($("#us", b).value, $("#uk", b).value, sec).find((x) => +x.number === +f.number) || null; };
   $("#usec", b).addEventListener("input", () => draw());
   const draw = () => {
-    $("#ul", b).innerHTML = files.length ? `<div class="up-list">${files.map((f, i) => `<div class="up-it" data-i="${i}"><div class="up-r"><input data-t="${i}" value="${esc(f.title)}" dir="auto"><input data-n="${i}" type="number" min="1" inputmode="numeric" value="${f.number || ""}" placeholder="#"><button class="lnk danger-t" data-x="${i}">✕</button></div>
+    $("#ul", b).innerHTML = files.length ? `<div class="up-list">${files.map((f, i) => `<div class="up-it" data-i="${i}"><div class="up-r"><input data-t="${i}" value="${esc(f.title)}" dir="auto"><input data-n="${i}" type="text" maxlength="9" dir="ltr" value="${esc(numLabel(f) || "")}" placeholder="# أو 2+3"><button class="lnk danger-t" data-x="${i}">✕</button></div>
       <small class="muted">${esc(f.file.name)} · ${mb(f.file.size)} MB · ${kindOf(f.file)}</small>${(() => { const ex = match(f); return ex ? `<small class="up-m">↪ ينضاف للمحاضرة الموجودة «${esc(ex.title)}» (رقم ${ex.number})</small>` : ""; })()}<div class="up-bar"><i style="width:${(f.p || 0) * 100}%"></i></div>${f.err ? `<small class="danger-t">${esc(f.err)}</small>` : ""}</div>`).join("")}</div>` : "";
     $$("[data-t]", b).forEach((x) => (x.oninput = () => (files[+x.dataset.t].title = x.value)));
-    $$("[data-n]", b).forEach((x) => (x.oninput = () => (files[+x.dataset.n].number = +x.value || null)));
+    $$("[data-n]", b).forEach((x) => (x.oninput = () => Object.assign(files[+x.dataset.n], parseNum(x.value))));
     $$("[data-x]", b).forEach((x) => (x.onclick = () => { files.splice(+x.dataset.x, 1); draw(); }));
     $("#ugo", b).disabled = !files.length;
   };
@@ -142,7 +142,8 @@ export async function openUpload(o) {
           ex.links = links; audit("lecture_upload", ex.id, f.title); f.done = true; f.p = 1; f.err = ""; made.push(ex.title); draw(); continue;
         }
         const number = f.number || next++;
-        const lid = await S.api.add("lectures", { subject: subj, kind, section, title: f.title.trim().slice(0, 140), number, date: null, lecturer: "", links: [{ label: kindOf(f.file), url }], target: "all", order: Date.now() + i, createdBy: S.user.uid, createdAt: NOW });
+        if (f.numTo) next = Math.max(next, f.numTo + 1);
+        const lid = await S.api.add("lectures", { numTo: f.numTo || null, subject: subj, kind, section, title: f.title.trim().slice(0, 140), number, date: null, lecturer: "", links: [{ label: kindOf(f.file), url }], target: "all", order: Date.now() + i, createdBy: S.user.uid, createdAt: NOW });
         audit("lecture_upload", lid, f.title); f.done = true; f.p = 1; f.err = ""; made.push(f.title);
       } catch (e) { console.error(e); f.err = "فشل: " + (e.message || e); }
       draw();

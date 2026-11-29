@@ -1134,3 +1134,4 @@ details.ds>summary h2{font-size:1rem}
   .top-tools:has(.top-back:not([hidden])) #t-search span{display:none}
   .top-tools:has(.top-back:not([hidden])) #t-search{padding:0 14px}
 }
+.lnum.wide{min-width:auto;padding-inline:10px;font-size:.9em;white-space:nowrap}
