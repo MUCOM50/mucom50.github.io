@@ -132,12 +132,12 @@ function exitGuest() {
 function renderGuestHome() {
   $("#view").innerHTML = `<section class="feed guest-home">
     <div class="gh-hero"><span>👀 وضع الزائر</span><h2>أهلاً بيك بمنصة MUCOM 50</h2>
-      <p>تكدر تتصفح المحاضرات والملازم وبنك الأسئلة وأرشيف الامتحانات. التبليغات، الدرجات، المساعد الذكي والمساهمات خاصة بطلبة الدفعة.</p>
+      <p>تكدر تتفرج على المحاضرات وتفتح الملازم، وتشوف شنو موجود ببنك الأسئلة وأرشيف الامتحانات. الاستخدام (الحل، التدريب، المساعد، الحفظ والتفاعل) خاص بطلبة الدفعة.</p>
       <button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>
     <div class="gh-grid"><button class="gh-c" data-go="lectures"><i>📚</i><strong>المحاضرات</strong><small>كل الملازم مرتبة حسب المادة والقسم</small></button>
-      <button class="gh-c" data-go="qbank"><i>🧠</i><strong>بنك الأسئلة</strong><small>تدرّب، وجرّب أرشيف الامتحانات</small></button></div>
+      <button class="gh-c" data-go="qbank"><i>🧠</i><strong>بنك الأسئلة</strong><small>شوف المواد والمواضيع والامتحانات المتوفرة</small></button></div>
     <button class="ys-card" id="ys-open"><span class="yt-logo">▶</span><span><strong>شرح يوتيوب لأي موضوع بالملازم</strong><small>فيديوات مثبتة لكل محاضرة</small></span><b>🔎</b></button>
-    <div class="gh-lock"><b>🔒 لطلبة الدفعة بس</b><small>التبليغات · الدرجات والنتائج · المساعد الدراسي والذكي · ملاحظات الطلبة · إضافة الأسئلة · الطلبات · التفاعلات</small></div>
+    <div class="gh-lock"><b>🔒 لطلبة الدفعة بس</b><small>حل الأسئلة والتدريب والمحاكاة · تحدي اليوم والألعاب · تعليم المحاضرات «خلصتها» والحفظ · المساعد الدراسي والذكي · التبليغات · الدرجات · ملاحظات الطلبة · الطلبات · التفاعلات</small></div>
     <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}</section>`;
   renderFun();
