@@ -1277,3 +1277,5 @@ details.ds>summary h2{font-size:1rem}
 .gh-lock{display:flex;flex-direction:column;gap:4px;margin:12px 0;padding:12px 14px;border-radius:14px;border:1px dashed var(--line);background:var(--general-soft)}.gh-lock small{color:var(--muted);line-height:1.7;font-size:.78rem}
 .guest-in{font-weight:800}
 .tabs5:has(> :nth-child(3):last-child) button{max-width:140px}
+.gh-hero.sm{padding:16px 18px}.gh-hero.sm h2{font-size:1.2rem}
+.tabs5:has(> :only-child){display:none}
