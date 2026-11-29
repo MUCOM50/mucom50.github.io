@@ -58,8 +58,11 @@ export const currentStage = () => +(S.pub && S.pub.currentStage) || +(S.profile 
    بعدها ما تنعاد قراءتها إلا إذا الكادر غيّر شي (رقم contentVer بالإعدادات العامة يتغيّر وحده). */
 const cver = () => +(S.pub && S.pub.contentVer) || 0;
 const CK = "mucom50.c.";
-function cacheGet(k) { try { const x = JSON.parse(localStorage.getItem(CK + k) || "null"); return x && x.v === cver() ? x.d : null; } catch { return null; } }
-function cacheSet(k, d) { try { localStorage.setItem(CK + k, JSON.stringify({ v: cver(), d })); } catch {} }
+// المحاضرات إلها رقم نسخة لكل مادة (lv.{مادة})، فتعديل محاضرة بالأدوية ما يخلي كل التلفونات تعيد تحميل كل المواد
+const lver = (subj) => +(S.pub && S.pub.lv && S.pub.lv[subj]) || 0;
+const verOf = (k) => (k.startsWith("lec.") ? "L" + lver(k.slice(4)) : cver());
+function cacheGet(k) { try { const x = JSON.parse(localStorage.getItem(CK + k) || "null"); return x && x.v === verOf(k) ? x.d : null; } catch { return null; } }
+function cacheSet(k, d) { try { localStorage.setItem(CK + k, JSON.stringify({ v: verOf(k), d })); } catch {} }
 export async function getSubjects(force = false) {
   if (!S.subjects || force) {
     let list = !force && cacheGet("subs");
@@ -79,17 +82,33 @@ export async function getLecturesIn(ids) { return (await Promise.all(ids.map((id
 let bumpT = null;
 export function watchContentWrites(api) {
   const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects|site\/examScope|site\/assess|personalInfo(?:\/.*)?)$/.test(p);
-  const bump = () => {
-    // نمسح كاش هالجهاز فوراً حتى الكادر يشوف تعديله مباشرة
-    try { Object.keys(localStorage).filter((k) => k.startsWith(CK)).forEach((k) => localStorage.removeItem(k)); } catch {}
-    S.subjects = null;
+  // مادة المحاضرة: من البيانات، أو من الكاش إذا التعديل ما بيه المادة
+  const subjOf = (p, d) => {
+    if (d && d.subject) return d.subject;
+    const id = p.split("/")[1];
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith(CK + "lec.")) { const x = JSON.parse(localStorage.getItem(k)); if ((x.d || []).some((l) => l.id === id)) return k.slice((CK + "lec.").length); } } catch {}
+    return "";
+  };
+  let pend = { all: false, subs: new Set() };
+  const bump = (p, d) => {
+    const lec = /^lectures(\/[^/]+)?$/.test(p) && (p === "lectures" ? (d && d.subject) || "" : subjOf(p, d));
+    if (lec) { pend.subs.add(lec); try { localStorage.removeItem(CK + "lec." + lec); } catch {} }
+    else { pend.all = true; try { Object.keys(localStorage).filter((k) => k.startsWith(CK)).forEach((k) => localStorage.removeItem(k)); } catch {} S.subjects = null; }
     clearTimeout(bumpT); bumpT = setTimeout(async () => {
-    const v = Date.now();
-    try { await api.set("config/public", { contentVer: v }, true); S.pub.contentVer = v; } catch (e) { console.warn("contentVer", e); }
-  }, 400); };
-  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { const r = await f(p, ...a); if (hit(p)) bump(); return r; }; });
+      const v = Date.now(), data = {};
+      if (pend.all) data.contentVer = v;
+      if (pend.subs.size) { data.lv = {}; pend.subs.forEach((s) => (data.lv[s] = v)); }
+      pend = { all: false, subs: new Set() };
+      try {
+        await api.set("config/public", data, true);
+        if (data.contentVer) S.pub.contentVer = v;
+        if (data.lv) S.pub.lv = { ...(S.pub.lv || {}), ...data.lv };
+      } catch (e) { console.warn("contentVer", e); }
+    }, 400);
+  };
+  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
   const fb = api.batch.bind(api);
-  api.batch = async (ops) => { const r = await fb(ops); if (ops.some((o) => hit(o.path))) bump(); return r; };
+  api.batch = async (ops) => { const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
 }
 
 /* ---------- المحاضرات اللي خلصها الطالب (كاش بالتلفون) ----------
