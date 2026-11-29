@@ -1,4 +1,4 @@
-# مرسل الإشعارات المجاني: كل 5 دقايق (أو فوراً من المنصة) يشوف التبليغات الجديدة ويرسلها إشعار لأجهزة الطلاب (FCM)
+# مرسل مجاني كل 5 دقايق: (1) ينشر طابور التبليغات بقناة التلگرام (2) يرسل إشعارات FCM لأجهزة الطلاب
 # يحتاج سر بالمستودع: FIREBASE_SA = محتوى ملف Service Account (JSON) من Firebase
 name: push-notifications
 on:
@@ -30,6 +30,48 @@ jobs:
           from firebase_admin import credentials, firestore, messaging, exceptions
           firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["SA"])))
           db = firestore.client()
+          # ---------- 1) قناة التلگرام: نفرغ الطابور tgq ----------
+          import urllib.request, urllib.parse, html as H
+          SITE = "https://mucom50.github.io/"
+          CAT = {"urgent": "عاجل", "exams": "امتحانات", "lectures": "محاضرات", "reg": "التسجيل", "general": "عام"}
+          EMO = {"urgent": "🔴", "exams": "📝", "lectures": "📚", "reg": "🖊️", "general": "📢"}
+          def tlabel(t): return "كل الدفعة" if t == "all" else (f"مجموعة {t}" if len(t) == 1 else f"كروب {t}")
+          def plink(x):
+              t = str(x or "").strip(); i = t.rfind("|")
+              url = (t[i+1:] if i >= 0 else t).strip(); label = t[:i].strip() if i >= 0 else ""
+              if url.startswith("#"): url = SITE + url
+              return (label, url) if re.match(r"^https://\S+$", url) else None
+          q = list(db.collection("tgq").limit(20).stream())
+          if q:
+              pv = db.document("config/private").get().to_dict() or {}
+              tok, chat = (pv.get("tgToken") or "").strip(), (pv.get("tgChat") or "").strip()
+              for it in q:
+                  d = it.to_dict() or {}
+                  if not (tok and chat): print("telegram not configured"); break
+                  if d.get("test"): a = {"title": d.get("title", "تجربة"), "body": d.get("body", ""), "category": "general", "target": "all", "links": []}
+                  else:
+                      s_ = db.document(f"announcements/{it.id}").get()
+                      if not s_.exists: it.reference.delete(); continue
+                      a = s_.to_dict()
+                  L = [p for p in map(plink, a.get("links") or []) if p][:8]
+                  kb = [[{"text": (lb or ("📚 افتح بالمنصة" if "#lec" in u else "🔗 فتح الرابط"))[:60], "url": u}] for lb, u in L] + [[{"text": "🌐 فتح المنصة", "url": SITE}]]
+                  text = f"{EMO.get(a.get('category'), '📢')} <b>{H.escape(a.get('title', ''))}</b>\n<i>{H.escape(CAT.get(a.get('category'), ''))} · {H.escape(tlabel(a.get('target', 'all')))}</i>\n\n{H.escape(a.get('body', ''))}"
+                  if a.get("requireAck"): text += "\n\n✋ <b>هذا التبليغ يحتاج تأكيد اطّلاع بالمنصة</b>"
+                  body = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000], "parse_mode": "HTML", "disable_web_page_preview": "true", "reply_markup": json.dumps({"inline_keyboard": kb})}).encode()
+                  try:
+                      r = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body), timeout=20).read())
+                      ok = r.get("ok")
+                  except urllib.error.HTTPError as e:
+                      r = json.loads(e.read() or b"{}"); ok = False
+                  print("telegram", it.id, "ok" if ok else r.get("description"))
+                  if ok: it.reference.delete()
+                  else:
+                      n = (d.get("tries") or 0) + 1
+                      if n >= 5: it.reference.delete()
+                      else: it.reference.update({"tries": n, "err": str(r.get("description", ""))[:200]})
+                  db.document("config/push").set({"tgLast": datetime.now(timezone.utc), "tgLastOk": bool(ok), "tgLastErr": "" if ok else str(r.get("description", ""))[:200]}, merge=True)
+
+          # ---------- 2) إشعارات التلفون (FCM) ----------
           ref = db.document("config/push"); c = ref.get().to_dict() or {}
           last = c.get("lastAt")
           if not last:
@@ -45,7 +87,6 @@ jobs:
           def gets(u, tg):
               if not u or (u.get("status") != "approved" and u.get("role") not in ("admin", "assistant")): return False
               return tg == "all" or tg == u.get("mainGroup") or tg == u.get("subgroup")
-          EMO = {"urgent": "🔴", "exams": "📝", "lectures": "📚", "reg": "🖊️", "general": "📢"}
           dead, sent = set(), 0
           for a in anns:
               d = a.to_dict(); tg = d.get("target", "all")
