@@ -208,12 +208,15 @@ function bindGate() {
 function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); renderWizard($("#wzroot", b), true); }
 
 /* ---------- الهيكل ---------- */
-const TABS = () => [["feed", "التبليغات", icon.feed], ["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
+// الشريط السفلي: الرئيسية بالنص، ويمينها ويسارها زرّين. الإدارة صارت زر بالأعلى (للكادر والليدرية)
+const TABS = () => [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
     <header class="top top2">
-      <button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>
+      <div class="top-side"><button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>
+</div>
+      ${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.shield}<span>الإدارة</span></button>` : ""}
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="44" height="44"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <div class="top-tools">
         <button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
@@ -224,19 +227,20 @@ function viewShell() {
     ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}
     <main id="view"></main>
     ${canPost() ? `<button class="fab" id="fab" aria-label="تبليغ جديد">${icon.plus}</button>` : ""}
-    <nav class="tabs">${TABS().map(([k, t, ic]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}">${ic}<span>${t}</span>${k === "feed" ? `<i class="badge" id="badge"></i>` : ""}</button>`).join("")}</nav>
+    <nav class="tabs tabs5">${TABS().filter(([k]) => k !== "admin").map(([k, t, ic]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""} ${k === "feed" ? "home" : ""}">${k === "feed" ? `<b class="home-o">${ic}</b>` : ic}<span>${t}</span>${k === "feed" ? `<i class="badge" id="badge"></i>` : ""}</button>`).join("")}</nav>
   </div>`;
 }
 function bindShell() {
-  $$(".tabs [data-tab]").forEach((b) => (b.onclick = () => {
+  $$("[data-tab]").forEach((b) => (b.onclick = () => {
     if (S.tab === b.dataset.tab && b.dataset.tab === "qbank") bankHome(); // ضغطة ثانية على التبويب ترجع لأوله
-    S.tab = b.dataset.tab; $$(".tabs [data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+    S.tab = b.dataset.tab; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
     renderTab(); scrollTo(0, 0);
   }));
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
   $("#t-search").onclick = () => openSearch(openAnn);
-  $("#t-me").onclick = () => { S.tab = "me"; $$(".tabs [data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
+  $("#t-me").onclick = () => { S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
+  import("./focus.js").then((m) => m.initFocus()).catch(() => {});
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
   const view = $("#view");
   if (view && "MutationObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -281,7 +285,7 @@ async function routeHash() {
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
     history.replaceState(null, "", location.pathname);
     closeSheet();
-    S.tab = "lectures"; $$(".tabs [data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
+    S.tab = "lectures"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
     openPath(m[1], m[2] || null, m[3] || ""); renderTab(); scrollTo(0, 0);
   }
 }
