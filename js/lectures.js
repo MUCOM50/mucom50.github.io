@@ -397,7 +397,7 @@ function draw() {
     const dn = L.filter((l) => done.has(l.id)).length;
     const isOpen = open || openSecs.has(subj + kind + k);
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
-      <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || "محاضرات أخرى")}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
+      <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || (kind === "practical" ? (keys.length > 1 ? "مختبرات أخرى" : "المختبرات") : "محاضرات أخرى"))}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
       ${isStaff() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
