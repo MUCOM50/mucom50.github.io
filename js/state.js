@@ -47,7 +47,13 @@ export async function audit(action, target, detail = "") {
 
 // قائمة الحسابات (للكادر) — id الوثيقة = uid
 export async function getUsers(force = false) {
-  if (!S.users || force) S.users = (await S.api.query("users", isLeader() && !isStaff() ? { where: [["subgroup", "==", S.profile.leaderOf]] } : {})).map((u) => ({ ...u, uid: u.id }));
+  // قائمة الحسابات تنحفظ بتلفون الكادر 20 دقيقة (كل قراءة كاملة ≈ عدد الطلاب كله)
+  const uk = "mucom50.uc." + (S.user && S.user.uid);
+  if (!S.users && !force) { try { const c = JSON.parse(localStorage.getItem(uk) || "null"); if (c && Date.now() - c.t < 20 * 6e4) S.users = c.d; } catch {} }
+  if (!S.users || force) {
+    S.users = (await S.api.query("users", isLeader() && !isStaff() ? { where: [["subgroup", "==", S.profile.leaderOf]] } : {})).map((u) => ({ ...u, uid: u.id }));
+    try { localStorage.setItem(uk, JSON.stringify({ t: Date.now(), d: S.users })); } catch {}
+  }
   return S.users;
 }
 
@@ -120,9 +126,14 @@ export function watchContentWrites(api) {
     }, 400);
   };
   const annBump = () => { clearTimeout(annT); annT = setTimeout(() => api.set("config/public", { annVer: Date.now() }, true).catch((e) => console.warn("annVer", e)), 600); };
-  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } if (qHit(p)) { const r = await f(p, ...a); qBump(p); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
+  // كتابة على الحسابات/القائمة الرسمية أو محفوظاتي/ملاحظاتي: نمسح النسخ المحفوظة بالتلفون حتى ما تطلع قديمة
+  const dropLocal = (p) => {
+    if (/^(users\/[^/]+|roster(\/[^/]+)?)$/.test(p)) { try { Object.keys(localStorage).filter((k) => k.startsWith("mucom50.uc.") || k.startsWith("mucom50.rc.")).forEach((k) => localStorage.removeItem(k)); } catch {} }
+    const m2 = p.match(/^users\/([^/]+)\/(saved|notes)(\/|$)/); if (m2) try { localStorage.removeItem(`mucom50.my.${m2[2]}.${m2[1]}`); } catch {}
+  };
+  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { dropLocal(p); if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } if (qHit(p)) { const r = await f(p, ...a); qBump(p); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
   const fb = api.batch.bind(api);
-  api.batch = async (ops) => { if (ops.some((o) => annHit(o.path))) annBump(); const qo = ops.filter((o) => qHit(o.path)); if (qo.length) { const r = await fb(ops); qo.forEach((o) => qBump(o.path)); return r; } const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
+  api.batch = async (ops) => { ops.forEach((o) => dropLocal(o.path)); if (ops.some((o) => annHit(o.path))) annBump(); const qo = ops.filter((o) => qHit(o.path)); if (qo.length) { const r = await fb(ops); qo.forEach((o) => qBump(o.path)); return r; } const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
 }
 
 /* ---------- المحاضرات اللي خلصها الطالب (كاش بالتلفون) ----------
@@ -158,5 +169,14 @@ export async function cachedDoc(path) {
   const k = "doc." + path.replace(/\//g, "_");
   let d = cacheGet(k);
   if (!d) { d = (await S.api.get(path).catch(() => null)) || {}; cacheSet(k, d); }
+  return d;
+}
+
+// محفوظاتي وملاحظاتي: تنحفظ بالتلفون (تنمسح وحدها أول ما تضيف أو تحذف شي)
+export async function myList(kind) {
+  const k = `mucom50.my.${kind}.${S.user.uid}`;
+  try { const c = JSON.parse(localStorage.getItem(k) || "null"); if (c && Date.now() - c.t < 3 * 864e5) return c.d; } catch {}
+  const d = await S.api.query(`users/${S.user.uid}/${kind}`);
+  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch {}
   return d;
 }
