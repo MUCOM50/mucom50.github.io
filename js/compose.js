@@ -5,7 +5,7 @@ import { $, $$, esc, toast, openSheet, closeSheet, targetLabel, toLocalInput, pa
 import { getSubjects, getLecturesOf } from "./state.js";
 
 // mode: new | edit (ann) | draft (draft doc) | template (template doc → new)
-export function openCompose({ ann = null, draft = null } = {}) {
+export async function openCompose({ ann = null, draft = null } = {}) {
   const src = ann || draft || {};
   const editing = !!ann, fromDraft = draft && !draft.isTemplate;
   const targets = isStaff() ? TARGETS : [S.profile.leaderOf];
@@ -16,6 +16,10 @@ export function openCompose({ ann = null, draft = null } = {}) {
     <label class="field"><span>العنوان</span><input name="title" required maxlength="120" value="${esc(src.title || "")}"></label>
     <label class="field"><span>النص</span><textarea name="body" required rows="6" maxlength="4000">${esc(src.body || "")}</textarea></label>
     ${isStaff() ? `<button type="button" class="btn sm ghost" id="polish">✨ رتّب النص بالمساعد الذكي</button>` : ""}
+    ${isStaff() ? `<div class="field"><span>صورة <em>(اختياري — بوستر، جدول، إعلان)</em></span>
+      <div id="imgbox" class="imgbox">${src.img && editing ? `<div class="ann-img" data-aimg="${esc(ann.id)}"><div class="skel"></div></div>` : ""}</div>
+      <div class="row-actions tight"><label class="btn sm primary-soft file-btn">🖼️ ${src.img ? "تبديل الصورة" : "إرفاق صورة"}<input type="file" id="imgf" accept="image/*" hidden></label>
+      <button type="button" class="btn sm ghost danger-t" id="imgx" ${src.img ? "" : "hidden"}>شيل الصورة</button></div></div>` : ""}
     <div class="field"><span>التصنيف</span><div class="chips">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" class="chip ${k} ${(src.category || "general") === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div></div>
     <label class="field"><span>موجّه إلى</span><select name="target" ${editing ? "disabled" : ""}>${targets.map((t) => `<option value="${t}" ${src.target === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
     <div class="field"><span>أزرار بالتبليغ <em>(سطر لكل زر: النص | الرابط)</em></span>
@@ -43,6 +47,20 @@ export function openCompose({ ann = null, draft = null } = {}) {
     <button class="btn primary block" type="submit">${editing ? "حفظ التعديل" : "نشر الآن"}</button>
   </form>`);
   const f = $("#cmp", body);
+  // الصورة: null = بدون تغيير، "" = انشالت، "data:..." = جديدة
+  let imgData = null;
+  const IM = await import("./annimg.js");
+  const imgf = $("#imgf", f);
+  if (imgf) {
+    IM.hydrateImgs(f);
+    imgf.onchange = async () => {
+      const file = imgf.files[0]; if (!file) return;
+      $("#imgbox", f).innerHTML = `<div class="skel"></div>`;
+      try { imgData = await IM.compressImage(file); $("#imgbox", f).innerHTML = `<div class="ann-img"><img src="${imgData}" alt=""></div><p class="muted small">${Math.round(imgData.length * 0.75 / 1024)} KB بعد الضغط</p>`; $("#imgx", f).hidden = false; }
+      catch (e) { toast(e.message || "تعذر", "err"); $("#imgbox", f).innerHTML = ""; }
+    };
+    $("#imgx", f).onclick = () => { imgData = ""; $("#imgbox", f).innerHTML = ""; $("#imgx", f).hidden = true; imgf.value = ""; };
+  }
   $$("[data-c]", f).forEach((b) => (b.onclick = () => { $$("[data-c]", f).forEach((x) => x.classList.toggle("on", x === b)); f.category.value = b.dataset.c; }));
 
   const read = () => {
@@ -93,10 +111,12 @@ export function openCompose({ ann = null, draft = null } = {}) {
     try {
       if (editing) {
         const { target, ...patch } = d;
-        await S.api.update(`announcements/${ann.id}`, { ...patch, expiresAt: ts(patch.expiresAt), updatedAt: NOW });
+        if (imgData) { await S.api.set(`annimg/${ann.id}`, { d: imgData, at: NOW }); IM.setImgCache(ann.id, imgData); }
+        if (imgData === "") await S.api.del(`annimg/${ann.id}`).catch(() => {});
+        await S.api.update(`announcements/${ann.id}`, { ...patch, ...(imgData !== null ? { img: !!imgData } : {}), expiresAt: ts(patch.expiresAt), updatedAt: NOW });
         audit("ann_edit", ann.id, d.title); toast("تم الحفظ");
       } else {
-        await publish(d, fromDraft ? draft.id : null, f.tg && f.tg.checked);
+        await publish({ ...d, imgData }, fromDraft ? draft.id : null, f.tg && f.tg.checked);
       }
       closeSheet();
     } catch (err) { console.error(err); toast("تعذر النشر — تأكد من صلاحياتك", "err"); btn.disabled = false; }
@@ -106,7 +126,10 @@ export function openCompose({ ann = null, draft = null } = {}) {
 export async function publish(d, draftId = null, mirror = true) {
   const data = { title: d.title, body: d.body, category: d.category, target: d.target, pinned: !!d.pinned, requireAck: !!d.requireAck, public: !!d.public && isStaff(),
     links: d.links || [], expiresAt: ts(d.expiresAt), createdBy: S.user.uid, authorName: S.profile.name, createdAt: NOW };
-  const id = await S.api.add("announcements", data);
+  const id = S.api.newId("announcements");
+  // الصورة تنحفظ قبل التبليغ حتى الإشعار والتلگرام يلگونها جاهزة
+  if (d.imgData && isStaff()) { await S.api.set(`annimg/${id}`, { d: d.imgData, at: NOW }); data.img = true; (await import("./annimg.js")).setImgCache(id, d.imgData); }
+  await S.api.set(`announcements/${id}`, data);
   if (draftId) await S.api.del(`drafts/${draftId}`).catch(() => {});
   audit("ann_create", id, `${d.title} → ${d.target}`);
   toast("تم النشر");
