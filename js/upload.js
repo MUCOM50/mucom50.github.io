@@ -161,6 +161,13 @@ export async function openUpload(o) {
 }
 
 /* ---------- لزر «تعديل» بالمحاضرة: رفع ملف واحد (إضافة أو استبدال) ---------- */
+// نجيب ملف من Drive (بس الملفات اللي رفعتها المنصة، بصلاحية drive.file) حتى يقراه المساعد
+export const driveFileId = (u) => (String(u || "").match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/) || [])[1] || "";
+export async function driveFetch(fileId) {
+  const r = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media`, { headers: { Authorization: "Bearer " + (await token()) } });
+  if (!r.ok) throw new Error("drive " + r.status);
+  return r.blob();
+}
 export const driveReady = () => demo() || valid();
 export async function uploadFileTo(file, subjName, section, onP = () => {}) {
   if (demo()) { onP(1); return { label: kindOf(file), url: "https://drive.google.com/file/d/demo" + Date.now() + "/view" }; }
