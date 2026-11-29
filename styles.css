@@ -1119,3 +1119,6 @@ details.ds>summary h2{font-size:1rem}
 .lnk-row input[data-u]{font-size:.72rem;color:var(--muted)}
 .lnk-b{display:flex;gap:6px;justify-content:flex-end}.lnk-b .btn{min-width:42px;justify-content:center}
 .lnk-act{display:flex;gap:8px;margin-top:4px}
+.up-chip{display:inline-flex;align-items:center;gap:2px;font-size:.66rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--exams-soft);color:var(--exams);margin-inline-start:4px;white-space:nowrap;vertical-align:middle}
+.up-chip.full{background:color-mix(in srgb,#3E8E5B 15%,var(--card));color:#2F7A4A}.up-chip.low{background:var(--urgent-soft);color:var(--urgent)}
+.kc-main .up-chip{align-self:flex-start;margin:2px 0 4px}
