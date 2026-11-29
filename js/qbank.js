@@ -42,8 +42,18 @@ const mastery = (qs) => { const p = prog().q; const seen = qs.filter((q) => p[q.
 /* ---------- الشاشة الرئيسية ---------- */
 let V = null, nav = { subj: null, kind: null };
 export function bankHome() { nav = { subj: null, kind: null }; }
+// زر الرجوع (بالتلفون وبالمنصة) يرجع مستوى وحد ببنك الأسئلة
+const qLevel = () => (!nav.subj ? 0 : !nav.kind ? 1 : 2);
+const goQ = (n) => { const deeper = (n.subj ? (n.kind ? 2 : 1) : 0) > qLevel(); nav = n; if (deeper) try { history.pushState({ qb: qLevel() }, ""); } catch {} renderBank(V); };
+export const qbLevel = () => (V && document.body.contains(V) ? qLevel() : 0);
+export function qbBack() { if (nav.kind) nav.kind = null; else nav.subj = null; renderBank(V); }
+addEventListener("popstate", () => {
+  if (window.__navHandled || !V || !document.body.contains(V) || S.tab !== "qbank" || !qLevel()) return;
+  if (document.querySelector("#sheet-root.open")) return;
+  window.__navHandled = true; qbBack();
+});
 export async function renderBank(v) {
-  V = v;
+  V = v; setTimeout(() => dispatchEvent(new Event("navchange")), 0);
   v.innerHTML = `<div class="skel"></div>`;
   const [subs, idx] = await Promise.all([getSubjects().catch(() => []), getIndex()]);
   const cur = subs.filter((x) => x.stage === currentStage());
@@ -70,7 +80,7 @@ function drawHome(v, cur, idx) {
     </div>
     <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${total(idx, s.id)} سؤال` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
   </section>`;
-  $$("[data-s]", v).forEach((b) => (b.onclick = () => { nav = { subj: b.dataset.s, kind: null }; renderBank(v); }));
+  $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
   $("#q-daily", v).onclick = () => daily(cur, idx);
   $("#q-mock", v).onclick = () => mockSetup(cur, idx);
   const w = $("#q-wrong", v); if (w) w.onclick = () => reviewWrong();
@@ -83,7 +93,7 @@ function drawKinds(v, cur, idx) {
   v.innerHTML = `<section class="qb">${crumbs(cur)}<header class="lv-head"><h2 dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</h2></header>
     <div class="kinds">${["theory", "practical"].map((k) => `<button class="kind-card ${k}" data-k="${k}"><span class="kc-ic">${k === "theory" ? "📖" : "🔬"}</span><span class="kc-main"><strong>${KN[k]}</strong><small>${total(idx, nav.subj, k)} سؤال</small></span><b>←</b></button>`).join("")}</div></section>`;
   bindCrumbs(v);
-  $$("[data-k]", v).forEach((b) => (b.onclick = () => { nav.kind = b.dataset.k; renderBank(v); }));
+  $$("[data-k]", v).forEach((b) => (b.onclick = () => goQ({ subj: nav.subj, kind: b.dataset.k })));
 }
 
 async function drawTopics(v, cur, idx) {
