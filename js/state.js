@@ -106,9 +106,13 @@ export function watchContentWrites(api) {
       } catch (e) { console.warn("contentVer", e); }
     }, 400);
   };
-  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
+  // أي نشر/تعديل/حذف تبليغ: نغيّر annVer حتى نسخة التبليغات الثابتة (__/anns.json) تتحدث
+  let annT = null;
+  const annHit = (p) => /^(announcements(\/[^/]+)?|annimg\/[^/]+)$/.test(p);
+  const annBump = () => { clearTimeout(annT); annT = setTimeout(() => api.set("config/public", { annVer: Date.now() }, true).catch((e) => console.warn("annVer", e)), 600); };
+  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
   const fb = api.batch.bind(api);
-  api.batch = async (ops) => { const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
+  api.batch = async (ops) => { if (ops.some((o) => annHit(o.path))) annBump(); const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
 }
 
 /* ---------- المحاضرات اللي خلصها الطالب (كاش بالتلفون) ----------

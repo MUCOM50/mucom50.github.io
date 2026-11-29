@@ -56,9 +56,47 @@ function registerSW() {
   });
 })();
 
+// نسخة ثابتة من تبليغات «كل الدفعة» على GitHub (تتحدث كل ~5 دقايق) — ما تنحسب قراءات Firestore
+export async function loadStaticAnns() {
+  try {
+    const r = await fetch(`__/anns.json?v=${Math.floor(Date.now() / 60000)}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || !Array.isArray(j.list) || !j.at) return null;
+    S.staticImg = new Set(j.list.filter((a) => a.img).map((a) => a.id));
+    return j;
+  } catch { return null; }
+}
 function startFeed() {
   if (S._feedUnsub) S._feedUnsub();
   S.reads = new Map(); S.checked = new Set(); S.older = []; S.moreOlder = true; S.known = null;
+  if (!isStaff()) return startFeedLight();
+  startFeedFull();
+}
+// الطالب: الثابت + اللي انضاف بعده (مباشر، عادة 0–2 تبليغ) + تبليغات كروبه — بدل 15–30 قراءة بكل فتحة
+async function startFeedLight() {
+  const st = await loadStaticAnns();
+  if (!st) return startFeedFull();
+  const p = S.profile || {};
+  let live = [], grp = [], fixed = st.list;
+  const combine = () => {
+    const seen = new Set(), out = [];
+    [...live, ...grp, ...fixed].forEach((a) => { if (!seen.has(a.id)) { seen.add(a.id); out.push(a); } });
+    S.live = out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  };
+  const done = async () => { combine(); mergeAnns(); await checkReads(); S.annsLoaded = true; if (S.tab === "feed") renderFeedList(); else updateBadge(); };
+  try { grp = await S.api.query("announcements", { where: [["target", "in", [p.mainGroup, p.subgroup].filter(Boolean)]] }); } catch (e) { console.warn("grp", e); }
+  S._feedUnsub = S.api.watch("announcements", { where: [["createdAt", ">", { __ts: st.at }]], orderBy: [["createdAt", "desc"]], limit: PAGE }, async (list) => {
+    if (S.known) list.filter((a) => !S.known.has(a.id) && a.createdBy !== S.user.uid && visibleAnn(a)).forEach(notifyNew);
+    S.known = new Set(list.map((a) => a.id));
+    live = list; await done();
+  }, (e) => { console.error(e); done(); });
+  S.unsubs.push(() => S._feedUnsub && S._feedUnsub());
+  // كل 10 دقايق نجيب النسخة الثابتة الجديدة (تعديلات/حذف التبليغات القديمة)
+  const iv = setInterval(async () => { const n = await loadStaticAnns(); if (n && n.at !== st.at) { fixed = n.list; done(); } }, 10 * 6e4);
+  S.unsubs.push(() => clearInterval(iv));
+}
+function startFeedFull() {
   S._feedUnsub = S.api.watch("announcements", { orderBy: [["createdAt", "desc"]], limit: PAGE }, async (list) => {
     if (S.known) list.filter((a) => !S.known.has(a.id) && a.createdBy !== S.user.uid && visibleAnn(a)).forEach(notifyNew);
     S.known = new Set(list.map((a) => a.id));
@@ -133,7 +171,9 @@ export async function enterGuest() {
   S.tab = "feed"; S.anns = []; S.annsLoaded = false; S.reads = new Map(); S.checked = new Set(); S.moreOlder = false;
   render();
   // الزائر يقرا التبليغات الموجهة لكل الدفعة بس (قراءة وحدة، بدون متابعة مباشرة)
-  try {
+  const st = await loadStaticAnns();
+  if (st) S.anns = st.list.slice();
+  else try {
     const list = await S.api.query("announcements", { where: [["target", "==", "all"]] });
     S.anns = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
   } catch (e) { console.error(e); S.anns = []; }
