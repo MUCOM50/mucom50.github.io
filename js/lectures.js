@@ -81,12 +81,18 @@ function drawSubjects(v, stages) {
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goTo(b.dataset.s, null)));
   SUBJ.forEach(async (s) => {
     try {
-      const c = cachedLectures(s.id);
+      // الكادر يشوف نسبة المرفوع لكل المواد (يحمّل القائمة مرة وتنحفظ بالكاش)، والطلاب يشوفوها للمواد اللي فتحوها
+      const c = cachedLectures(s.id) || (isStaff() ? await getLecturesOf(s.id).catch(() => null) : null);
       const n = c ? c.filter((l) => isStaff() || targetsMe(l.target)).length : await S.api.count("lectures", { where: [["subject", "==", s.id]] }); totals[s.id] = n;
-      const el = $(`[data-c="${CSS.escape(s.id)}"]`, v); if (el) el.textContent = n ? `${n} محاضرة` : "ماكو بعد";
+      const el = $(`[data-c="${CSS.escape(s.id)}"]`, v);
+      if (el) el.innerHTML = n ? `${n} محاضرة${c ? " " + upChip(c.filter((l) => isStaff() || targetsMe(l.target)), true) : ""}` : "ماكو بعد";
     } catch {}
   });
 }
+// كم محاضرة بيها ملف فعلاً (مو بس عنوان من القائمة)
+const hasFile = (l) => (l.links || []).some((x) => linkKind(x.url) !== "yt");
+const upStat = (L) => { const n = L.filter(hasFile).length; return { n, t: L.length, pc: L.length ? Math.round((n / L.length) * 100) : 0 }; };
+const upChip = (L, short = false) => { const u = upStat(L); return u.t ? `<span class="up-chip ${u.pc === 100 ? "full" : u.pc < 50 ? "low" : ""}">📄 ${short ? `${u.pc}%` : `مرفوع ${u.n}/${u.t}`}</span>` : ""; };
 const abbr = (name) => { const w = String(name).replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/); return /[a-z]/i.test(name) ? (w.length > 1 ? w.map((x) => x[0]).join("").slice(0, 3) : w[0].slice(0, 3)).toUpperCase() : w[0].slice(0, 2); };
 
 /* ---------- تحميل محاضرات المادة + اللي خلصها الطالب ---------- */
@@ -331,7 +337,7 @@ function drawKinds(v) {
   const box = (k, ic) => {
     const L = all.filter((l) => l.kind === k), d = L.filter((l) => done.has(l.id)).length, pc = L.length ? Math.round((d / L.length) * 100) : 0;
     return `<button class="kind-card ${k}" data-k="${k}"><span class="kc-ic">${ic}</span>
-      <span class="kc-main"><strong>${KINDS[k]}</strong><small>${L.length ? `${L.length} محاضرة · خلصت ${d}` : "ماكو محاضرات بعد"}</small>
+      <span class="kc-main"><strong>${KINDS[k]}</strong><small>${L.length ? `${L.length} محاضرة · خلصت ${d}` : "ماكو محاضرات بعد"}</small>${L.length ? upChip(L) : ""}
       <span class="bar"><i style="width:${pc}%"></i></span></span><b>←</b></button>`;
   };
   v.innerHTML = `<section class="lectures lv">${crumbs()}
@@ -391,7 +397,7 @@ function draw() {
     const dn = L.filter((l) => done.has(l.id)).length;
     const isOpen = open || openSecs.has(subj + kind + k);
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
-      <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || "محاضرات أخرى")}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""}</small></span>
+      <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || "محاضرات أخرى")}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
       ${isStaff() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
