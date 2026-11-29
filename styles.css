@@ -1103,3 +1103,12 @@ details.ds>summary h2{font-size:1rem}
 .cs-ex.win{background:color-mix(in srgb,#3E8E5B 14%,var(--card))}.cs-ex p{margin:0;line-height:1.8}
 @media (max-width:360px){.wd-row{grid-template-columns:repeat(5,46px)}.wd-row span{height:46px}}
 .btn.danger-soft{background:var(--urgent-soft);color:var(--urgent);border-color:transparent}.up-m{color:var(--accent);font-weight:600}
+.top-back{display:flex;align-items:center;gap:2px;height:32px;padding:0 10px 0 8px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.74rem;font-weight:700;cursor:pointer;animation:rise .2s ease both}
+.top-back[hidden]{display:none}
+.top-back:active{transform:scale(.95)}
+@media (max-width:380px){.top-back span{display:none}.top-back{padding:0 8px}}
+.top-tools:has(.top-back:not([hidden])){grid-template-columns:auto 1fr 1fr}
+.top-tools .top-back{height:auto;border-radius:14px;padding:0 12px;font-size:.84rem}
+.top-tools .top-back span{display:inline}
+.top-tools .top-back span{display:none}.top-tools .top-back{padding:0 14px}.top-tools .top-back svg{width:20px;height:20px}
+.top-tools .tool span{white-space:nowrap}

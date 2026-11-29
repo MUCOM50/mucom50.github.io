@@ -38,15 +38,20 @@ export function openSheet(html, cls = "") {
   const r = $("#sheet-root");
   r.innerHTML = `<div class="scrim"></div><div class="sheet ${cls}" role="dialog" aria-modal="true"><button class="sheet-x" aria-label="إغلاق">${icon.close}</button><div class="sheet-body">${html}</div></div>`;
   document.body.classList.add("locked");
-  requestAnimationFrame(() => r.classList.add("open"));
-  r.querySelector(".scrim").onclick = closeSheet; r.querySelector(".sheet-x").onclick = closeSheet;
+  // زر الرجوع بالتلفون يسد الورقة بدل ما يطلع من الموقع
+  if (!r.dataset.hist) { try { history.pushState({ sheet: 1 }, ""); r.dataset.hist = "1"; } catch {} }
+  requestAnimationFrame(() => { r.classList.add("open"); dispatchEvent(new Event("navchange")); });
+  r.querySelector(".scrim").onclick = () => closeSheet(); r.querySelector(".sheet-x").onclick = () => closeSheet();
   return r.querySelector(".sheet-body");
 }
-export function closeSheet() {
+export function closeSheet(fromPop = false) {
   const r = $("#sheet-root"); r.classList.remove("open"); document.body.classList.remove("locked");
+  if (r.dataset.hist) { delete r.dataset.hist; if (!fromPop && history.state && history.state.sheet) try { history.back(); } catch {} }
+  setTimeout(() => dispatchEvent(new Event("navchange")), 0);
   setTimeout(() => { if (!r.classList.contains("open")) r.innerHTML = ""; }, 220);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+addEventListener("popstate", () => { const r = $("#sheet-root"); if (r && r.classList.contains("open")) { closeSheet(true); window.__navHandled = true; } });
 
 /* ---------- الأسماء ---------- */
 // توحيد الكتابة للمقارنة: الهمزات، التاء المربوطة، الياء، التشكيل، المسافات

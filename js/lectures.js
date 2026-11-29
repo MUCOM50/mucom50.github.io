@@ -25,9 +25,12 @@ function goTo(s, k) {
   if (deeper) try { history.pushState({ lec: level() }, ""); } catch {}
   renderLectures(V);
 }
-addEventListener("popstate", () => {
-  if (!V || !document.body.contains(V) || S.tab !== "lectures" || !level()) return;
+export const lecLevel = () => (V && document.body.contains(V) ? level() : 0);
+export function lecBack() { if (kind) kind = null; else subj = null; q = ""; renderLectures(V); }
+addEventListener("popstate", (e) => {
+  if (window.__navHandled || !V || !document.body.contains(V) || S.tab !== "lectures" || !level()) return;
   if (document.querySelector("#sheet-root.open")) return;
+  window.__navHandled = true;
   if (kind) kind = null; else subj = null;
   renderLectures(V);
 });
@@ -44,7 +47,7 @@ export async function openLectureById(id) {
 }
 
 export async function renderLectures(v) {
-  V = v;
+  V = v; setTimeout(() => dispatchEvent(new Event("navchange")), 0);
   v.innerHTML = `<div class="skel"></div>`;
   let all = [];
   try { all = await getSubjects(); } catch (e) { console.error(e); }
