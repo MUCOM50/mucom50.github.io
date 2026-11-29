@@ -69,7 +69,7 @@ function uploadOne(file, parent, onP) {
 
 // اسم الملف ← عنوان ورقم: «Pharmacokinetics_lec_3_.pdf» ← «Lec 3» + 3
 export function guessTitle(name) {
-  const base = name.replace(/\.[a-z0-9]+$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+  const base = name.replace(/\.[a-z0-9]+$/i, "").replace(/\s*\(\d+\)\s*$/, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
   const m = base.match(/(?:^|\b)(?:lec(?:ture)?|l|محاضرة|lab)\s*[-.#]?\s*(\d{1,3})\b/i) || base.match(/^(\d{1,3})\b/);
   const n = m ? +m[1] : null;
   return { title: base.slice(0, 140), number: n };
@@ -93,9 +93,12 @@ export async function openUpload(o) {
     <button class="btn primary block" id="ugo" disabled>رفع وإضافة</button></div>`);
   const secList = () => { $("#usecl", b).innerHTML = o.sections($("#us", b).value, $("#uk", b).value).map((x) => `<option value="${esc(x)}">`).join(""); };
   $("#us", b).onchange = secList; $("#uk", b).onchange = secList; secList();
+  // ملف رقمه نفس رقم محاضرة موجودة بنفس القسم ← ينضاف إلها بدل ما يسوي محاضرة جديدة
+  const match = (f) => { const sec = $("#usec", b).value.trim(); if (!sec || !f.number) return null; return o.existing($("#us", b).value, $("#uk", b).value, sec).find((x) => +x.number === +f.number) || null; };
+  $("#usec", b).addEventListener("input", () => draw());
   const draw = () => {
     $("#ul", b).innerHTML = files.length ? `<div class="up-list">${files.map((f, i) => `<div class="up-it" data-i="${i}"><div class="up-r"><input data-t="${i}" value="${esc(f.title)}" dir="auto"><input data-n="${i}" type="number" min="1" inputmode="numeric" value="${f.number || ""}" placeholder="#"><button class="lnk danger-t" data-x="${i}">✕</button></div>
-      <small class="muted">${esc(f.file.name)} · ${mb(f.file.size)} MB · ${kindOf(f.file)}</small><div class="up-bar"><i style="width:${(f.p || 0) * 100}%"></i></div>${f.err ? `<small class="danger-t">${esc(f.err)}</small>` : ""}</div>`).join("")}</div>` : "";
+      <small class="muted">${esc(f.file.name)} · ${mb(f.file.size)} MB · ${kindOf(f.file)}</small>${(() => { const ex = match(f); return ex ? `<small class="up-m">↪ ينضاف للمحاضرة الموجودة «${esc(ex.title)}» (رقم ${ex.number})</small>` : ""; })()}<div class="up-bar"><i style="width:${(f.p || 0) * 100}%"></i></div>${f.err ? `<small class="danger-t">${esc(f.err)}</small>` : ""}</div>`).join("")}</div>` : "";
     $$("[data-t]", b).forEach((x) => (x.oninput = () => (files[+x.dataset.t].title = x.value)));
     $$("[data-n]", b).forEach((x) => (x.oninput = () => (files[+x.dataset.n].number = +x.value || null)));
     $$("[data-x]", b).forEach((x) => (x.onclick = () => { files.splice(+x.dataset.x, 1); draw(); }));
@@ -133,6 +136,12 @@ export async function openUpload(o) {
         const id = demo() ? (await new Promise((r) => { let p = 0; const t = setInterval(() => { p += 0.25; f.p = p; draw(); if (p >= 1) { clearInterval(t); r("demo" + i); } }, 120); }))
           : await uploadOne(f.file, parent, (p) => { f.p = p; const bar = $(`[data-i="${i}"] .up-bar i`, b); if (bar) bar.style.width = p * 100 + "%"; });
         const url = `https://drive.google.com/file/d/${id}/view`;
+        const ex = match(f);
+        if (ex) {
+          const links = [...(ex.links || []).filter((x) => x.url !== url), { label: kindOf(f.file), url }].slice(-8);
+          await S.api.update(`lectures/${ex.id}`, { links, ...(/^(lec(ture)?|محاضرة)\s*\d+$/i.test((ex.title || "").trim()) && f.title.trim() && !/^(lec(ture)?|محاضرة)?\s*\d+$/i.test(f.title.trim()) ? { title: f.title.trim().slice(0, 140) } : {}) });
+          ex.links = links; audit("lecture_upload", ex.id, f.title); f.done = true; f.p = 1; f.err = ""; made.push(ex.title); draw(); continue;
+        }
         const number = f.number || next++;
         const lid = await S.api.add("lectures", { subject: subj, kind, section, title: f.title.trim().slice(0, 140), number, date: null, lecturer: "", links: [{ label: kindOf(f.file), url }], target: "all", order: Date.now() + i, createdBy: S.user.uid, createdAt: NOW });
         audit("lecture_upload", lid, f.title); f.done = true; f.p = 1; f.err = ""; made.push(f.title);

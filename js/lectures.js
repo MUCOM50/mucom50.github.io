@@ -102,6 +102,25 @@ const upOpts = (section = "") => ({ SUBJ, subj, kind, section, KINDS,
   sections: (sb, k) => [...new Set((cache[sb] || []).filter((l) => l.kind === k).map((l) => (l.section || "").trim()).filter(Boolean))],
   existing: (sb, k, sec) => (cache[sb] || []).filter((l) => l.kind === k && (l.section || "").trim() === sec),
   done: (sb, k) => { cache = {}; totals = {}; subj = sb; kind = k; renderLectures($("#view")); } });
+// محاضرات بنفس الرقم بنفس القسم (مثلاً «Lec 1» فارغة من القائمة + «Lec 1» مرفوعة)
+const dupNums = (L) => { const c = {}; L.forEach((l) => l.number && (c[l.number] = (c[l.number] || 0) + 1)); return Object.keys(c).filter((n) => c[n] > 1); };
+async function mergeDups(L) {
+  const ops = [];
+  for (const n of dupNums(L)) {
+    const o_ = (l) => l.order ?? l.createdAt ?? 0;
+    const same = L.filter((l) => String(l.number) === n).sort((a, b) => o_(a) - o_(b));
+    // نخلي الأقدم (حتى ما تضيع المساهمات وعلامات «خلصتها») وننقله روابط الباقي
+    const keep = same[0], rest = same.slice(1);
+    const links = [...(keep.links || [])]; rest.forEach((r) => (r.links || []).forEach((x) => { if (!links.some((y) => y.url === x.url)) links.push(x); }));
+    const generic = /^(lec(ture)?|محاضرة)\s*\d+$/i.test((keep.title || "").trim());
+    const better = rest.find((r) => !/^(lec(ture)?|محاضرة)\s*\d+$/i.test((r.title || "").trim()));
+    ops.push({ op: "update", path: `lectures/${keep.id}`, data: { links: links.slice(0, 8), ...(generic && better ? { title: better.title.replace(/\s*\(\d+\)\s*$/, "") } : {}) } });
+    rest.forEach((r) => ops.push({ op: "delete", path: `lectures/${r.id}` }));
+  }
+  if (!ops.length) return;
+  try { await S.api.batch(ops); audit("lecture_merge", subj, `${ops.length} ops`); toast("اندمجت ✓"); cache = {}; totals = {}; renderLectures($("#view")); }
+  catch (e) { console.error(e); toast("تعذر الدمج", "err"); }
+}
 export async function openUploadAt(s, k, section) { subj = s; kind = k || "theory"; await openUp(section || ""); }
 const openUp = async (section) => { if (!cache[subj]) await load(); (await import("./upload.js")).openUpload(upOpts(section)); };
 const bindStaff = (v) => { const up = $("#lec-up", v); if (up) up.onclick = () => openUp(""); const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; const mp = $("#menu-paste", v); if (mp) mp.onclick = openMenuPaste; const lp = $("#links-paste", v); if (lp) lp.onclick = openLinksPaste; };
@@ -371,7 +390,7 @@ function draw() {
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
       <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || "محاضرات أخرى")}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
-      ${isStaff() && k ? `<div class="lsec-staff"><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      ${isStaff() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
   if (focusSec) { const t = [...$$(".lsec-h", el)].find((x) => x.dataset.sec === focusSec); focusSec = ""; if (t) { t.parentElement.classList.add("open", "flash"); setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 120); } }
@@ -381,6 +400,7 @@ function draw() {
   }));
   $$("[data-addto]", el).forEach((x) => (x.onclick = () => openLecture(null, x.dataset.addto)));
   $$("[data-upto]", el).forEach((x) => (x.onclick = () => openUp(x.dataset.upto)));
+  $$("[data-merge]", el).forEach((x) => confirmClick(x, () => mergeDups(groups.get(x.dataset.merge) || []), "يدمج المحاضرات اللي إلها نفس الرقم — متأكد؟"));
   $$("[data-ren]", el).forEach((x) => (x.onclick = () => renameSection(x.dataset.ren)));
   $$("[data-links]", el).forEach((x) => (x.onclick = () => openSectionLinks(x.dataset.links)));
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
