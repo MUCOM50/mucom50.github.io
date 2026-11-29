@@ -35,7 +35,7 @@ const checkVid = (id) => new Promise((res) => {
 
 // البحث: (1) YouTube Data API إذا اكو مفتاح — نتائج حقيقية 100% ويرتبها المساعد  (2) بحث Google داخل Gemini  (3) إذا ما زبط: نبين السبب
 async function ytApi(key, q) {
-  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&videoEmbeddable=true&relevanceLanguage=en&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
+  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&videoEmbeddable=true&relevanceLanguage=en&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
   const r = await fetch(u); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("yt:" + ((j.error && j.error.message) || r.status));
   return (j.items || []).map((x) => ({ id: x.id && x.id.videoId, t: (x.snippet.title || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").slice(0, 140), ch: (x.snippet.channelTitle || "").slice(0, 60) })).filter((v) => v.id);
@@ -47,7 +47,7 @@ async function aiFind(l, subjName) {
   const topic = [l.title, l.section, subjName].filter(Boolean).join(" — ");
   const key = await m.ytKey();
   if (key) {
-    const qs = queriesFor(l, subjName).slice(0, 2);
+    const qs = queriesFor(l, subjName).slice(0, 1); // بحث واحد = 100 وحدة من حصة YouTube اليومية (10,000)
     const lists = await Promise.all(qs.map((q) => ytApi(key, q).catch((e) => { console.error(e); return null; })));
     if (lists.every((x) => x === null)) throw new Error("مفتاح YouTube ما اشتغل — تأكد إن YouTube Data API v3 مفعّل وإن المفتاح مقيّد على موقع المنصة");
     const seen = new Set(), all = [];
