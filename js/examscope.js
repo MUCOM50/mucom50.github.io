@@ -41,7 +41,7 @@ export async function openExamScope(x, fmtWhen) {
       ${isStaff() ? `<button class="btn ghost block" id="es-edit">✏️ تعديل مادة الامتحان</button>` : ""}`;
     const done = await doneSet();
     $$("[data-l]", box).forEach((li) => li.classList.toggle("done", done.has(li.dataset.l)));
-    $$("[data-open]", box).forEach((y) => (y.onclick = () => { const g = st.groups[+y.dataset.open]; closeSheet(); location.hash = `#lec/${g.s}/${g.k}/${encodeURIComponent(g.c)}`; }));
+    $$("[data-open]", box).forEach((y) => (y.onclick = () => { const g = st.groups[+y.dataset.open]; location.hash = `#lec/${g.s}/${g.k}/${encodeURIComponent(g.c)}`; }));
     $$("[data-q]", box).forEach((y) => (y.onclick = async () => { const g = st.groups[+y.dataset.q]; (await import("./qbank.js")).openTopic(g.c, g.lecs, g.s, g.k); }));
     $("#es-mock", box).onclick = async () => (await import("./qbank.js")).mockFor(st.groups, x.title);
     $$("[data-l]", box).forEach((li) => (li.onclick = async () => (await import("./lectures.js")).openLectureById(li.dataset.l)));
