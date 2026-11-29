@@ -283,18 +283,21 @@ function bindShell() {
 }
 /* ---------- الرجوع: يسد الورقة، أو يرجع مستوى بالمحاضرات، أو للتبويب اللي قبله ---------- */
 const NAV = [];
+let QB = null; import("./qbank.js").then((m) => (QB = m)).catch(() => {});
 function canBack() {
   if (document.querySelector("#sheet-root.open")) return true;
   if (S.tab === "lectures" && lecLevel()) return true;
+  if (S.tab === "qbank" && QB && QB.qbLevel()) return true;
   return NAV.length > 0 || (S.tab && S.tab !== "feed");
 }
 function goBack() {
   if (document.querySelector("#sheet-root.open")) return closeSheet();
-  if (history.state && (history.state.tab || history.state.lec)) return history.back();
+  if (history.state && (history.state.tab || history.state.lec || history.state.qb)) return history.back();
   backTab();
 }
 function backTab() {
   if (S.tab === "lectures" && lecLevel()) return lecBack();
+  if (S.tab === "qbank" && QB && QB.qbLevel()) return QB.qbBack();
   const t = NAV.pop() || "feed";
   S.tab = t; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === t));
   renderTab(); scrollTo(0, 0);
