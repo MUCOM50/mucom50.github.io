@@ -103,7 +103,7 @@ function notifyNew(a) {
 export function render() {
   const app = $("#app");
   if (!S.user) return renderLanding(app, doLogin, enterGuest);
-  if (S.guest) { app.innerHTML = viewShell(); bindShell(); renderTab(); if (/^#(lec|lecture)\//.test(location.hash)) setTimeout(routeHash, 50); return; }
+  if (S.guest) { app.innerHTML = viewShell(); bindShell(); renderTab(); return; }
   if (S.profile === undefined) return (app.innerHTML = `<div class="boot"><img class="boot-logo" src="icons/logo-320.webp" alt="" width="120" height="120"></div>`);
   if (S.profile === null) { app.innerHTML = `<main class="page narrow" id="wzroot"></main>`; return renderWizard($("#wzroot")); }
   if (S.profile.status === "rejected") return (app.innerHTML = viewGate("تم رفض طلب التسجيل", "إذا تعتقد إن هذا خطأ، قدّم طلب عن طريق ممثل المرحلة أو راجعه مباشرة."), bindGate());
@@ -122,28 +122,18 @@ export async function enterGuest() {
   S.guest = true; S.user = { uid: "guest", email: "", guest: true };
   S.pub = (await S.api.get("config/public").catch(() => null)) || {};
   S.profile = { name: "زائر", role: "guest", status: "guest", stage: +S.pub.currentStage || 3, subgroup: "", mainGroup: "", code: "" };
-  if (!["lectures", "qbank", "feed"].includes(S.tab)) S.tab = "feed";
+  S.tab = "feed"; S.anns = []; S.annsLoaded = false; S.reads = new Map(); S.checked = new Set(); S.moreOlder = false;
   render();
+  // الزائر يقرا التبليغات الموجهة لكل الدفعة بس (قراءة وحدة، بدون متابعة مباشرة)
+  try {
+    const list = await S.api.query("announcements", { where: [["target", "==", "all"]] });
+    S.anns = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
+  } catch (e) { console.error(e); S.anns = []; }
+  S.annsLoaded = true; if (S.tab === "feed") renderFeedList();
 }
 function exitGuest() {
   try { sessionStorage.removeItem("mucom50.guest"); } catch {}
   Object.assign(S, { guest: false, user: null, profile: undefined, tab: "feed" }); render();
-}
-function renderGuestHome() {
-  $("#view").innerHTML = `<section class="feed guest-home">
-    <div class="gh-hero"><span>👀 وضع الزائر</span><h2>أهلاً بيك بمنصة MUCOM 50</h2>
-      <p>تكدر تتفرج على المحاضرات وتفتح الملازم، وتشوف شنو موجود ببنك الأسئلة وأرشيف الامتحانات. الاستخدام (الحل، التدريب، المساعد، الحفظ والتفاعل) خاص بطلبة الدفعة.</p>
-      <button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>
-    <div class="gh-grid"><button class="gh-c" data-go="lectures"><i>📚</i><strong>المحاضرات</strong><small>كل الملازم مرتبة حسب المادة والقسم</small></button>
-      <button class="gh-c" data-go="qbank"><i>🧠</i><strong>بنك الأسئلة</strong><small>شوف المواد والمواضيع والامتحانات المتوفرة</small></button></div>
-    <button class="ys-card" id="ys-open"><span class="yt-logo">▶</span><span><strong>شرح يوتيوب لأي موضوع بالملازم</strong><small>فيديوات مثبتة لكل محاضرة</small></span><b>🔎</b></button>
-    <div class="gh-lock"><b>🔒 لطلبة الدفعة بس</b><small>حل الأسئلة والتدريب والمحاكاة · تحدي اليوم والألعاب · تعليم المحاضرات «خلصتها» والحفظ · المساعد الدراسي والذكي · التبليغات · الدرجات · ملاحظات الطلبة · الطلبات · التفاعلات</small></div>
-    <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
-    ${funShell()}</section>`;
-  renderFun();
-  $("#gh-login").onclick = exitGuest;
-  $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch());
-  $$("[data-go]").forEach((b) => (b.onclick = () => { const t = $(`.tabs [data-tab="${b.dataset.go}"]`); t && t.click(); }));
 }
 async function doLogin(e) {
   const b = e.currentTarget; b.disabled = true;
@@ -251,7 +241,7 @@ function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); ren
 
 /* ---------- الهيكل ---------- */
 // الشريط السفلي: الرئيسية بالنص، ويمينها ويسارها زرّين. الإدارة صارت زر بالأعلى (للكادر والليدرية)
-const TABS = () => S.guest ? [["lectures", "المحاضرات", icon.lec], ["feed", "الرئيسية", icon.home], ["qbank", "بنك الأسئلة", icon.qbank]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
+const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
@@ -353,7 +343,7 @@ function renderTab() {
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
   const v = $("#view");
   enter(v);
-  if (S.tab === "feed") S.guest ? renderGuestHome() : renderFeed();
+  if (S.tab === "feed") renderFeed();
   else if (S.tab === "lectures") renderLectures(v);
   else if (S.tab === "info") renderInfo(v);
   else if (S.tab === "tickets") renderTickets(v);
@@ -381,6 +371,7 @@ async function resumeUpload() {
 async function routeHash() {
   const h = decodeURIComponent(location.hash || "");
   if (!S.profile || !$(".tabs")) return;
+  if (S.guest && /^#(lec|lecture)\//.test(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return needMember(); }
   let m;
   if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return openLectureById(m[1]); }
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
@@ -403,18 +394,18 @@ function updateBadge() {
 /* ---------- التبليغات ---------- */
 function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
-    ${greeting()}
-    ${notifBanner()}
+    ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${greeting()}
+    ${notifBanner()}`}
     <div class="search">${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
     <div class="cats" role="tablist">
-      ${[["all", "الكل"], ["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"], ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
+      ${[["all", "الكل"], ...(S.guest ? [] : [["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"]]), ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
     <div id="list"></div>
-    <button class="ys-card" id="ys-open"><span class="yt-logo">▶</span><span><strong>شرح يوتيوب لأي موضوع بملازمك</strong><small>ابحث بالمنهج — فيديوات مختارة للمحاضرة نفسها</small></span><b>🔎</b></button>
+    ${S.guest ? "" : `<button class="ys-card" id="ys-open"><span class="yt-logo">▶</span><span><strong>شرح يوتيوب لأي موضوع بملازمك</strong><small>ابحث بالمنهج — فيديوات مختارة للمحاضرة نفسها</small></span><b>🔎</b></button>
     <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
-    ${funShell()}</section>`;
-  bindNotifBanner(); renderFun();
-  $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch());
+    ${funShell()}`}</section>`;
+  if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
+  else { bindNotifBanner(); renderFun(); $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch()); }
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
@@ -457,7 +448,7 @@ function greeting() {
   return `<div class="hello"><div><p class="hello-day">${esc(day)}</p><h2>${g}${first ? "، " + first : ""} <span class="wave">👋</span></h2></div>
     <span class="hello-badge" id="hb" hidden></span></div>`;
 }
-const needsAck = (a) => a.requireAck && !(S.reads.get(a.id) || {}).ack;
+const needsAck = (a) => !S.guest && a.requireAck && !(S.reads.get(a.id) || {}).ack;
 function renderFeedList() {
   updateBadge();
   const el = $("#list"); if (!el) return;
@@ -473,11 +464,11 @@ function renderFeedList() {
   el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
   $$("[data-ann]", el).forEach((c) => (c.onclick = () => openAnn(c.dataset.ann)));
   if (list.some((a) => a.img)) import("./annimg.js").then((m) => m.hydrateImgs(el));
-  if (list.length) import("./react.js").then((m) => m.hydrateRx(el));
+  if (list.length && !S.guest) import("./react.js").then((m) => m.hydrateRx(el));
   const ob = $("#older"); if (ob) ob.onclick = () => loadOlder(ob);
 }
 function cardHtml(a) {
-  const unread = !S.reads.has(a.id), exp = isExpired(a);
+  const unread = !S.guest && !S.reads.has(a.id), exp = isExpired(a);
   return `<article class="card ${a.category} ${unread ? "unread" : ""} ${exp ? "expired" : ""}" data-ann="${esc(a.id)}" tabindex="0">
     <div class="card-meta">
       <span class="tag ${a.category}">${CATEGORIES[a.category] || "عام"}</span>
@@ -490,7 +481,7 @@ function cardHtml(a) {
     <h3>${unread ? `<i class="dot"></i>` : ""}${esc(a.title)}</h3>
     ${a.img ? `<div class="ann-img" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : ""}
     <p>${esc(a.body.length > 150 ? a.body.slice(0, 150) + "…" : a.body)}</p>
-    <div class="rxb" data-rx="${esc(a.id)}"></div>
+    ${S.guest ? "" : `<div class="rxb" data-rx="${esc(a.id)}"></div>`}
   </article>`;
 }
 
@@ -505,8 +496,8 @@ async function openAnn(id) {
     ${a.img ? `<div class="ann-img full" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : ""}
     <div class="body">${linkify(a.body)}</div>
     ${linkButtons(a.links)}
-    <div class="rxb big" data-rx="${esc(a.id)}"></div>
-    ${a.requireAck ? (r.ack ? `<p class="acked">${icon.check} أكدت الاطلاع</p>` : `<button class="btn primary block ack-btn" id="ack">${icon.check} تأكدت من الاطلاع</button>`) : ""}
+    ${S.guest ? "" : `<div class="rxb big" data-rx="${esc(a.id)}"></div>`}
+    ${a.requireAck && !S.guest ? (r.ack ? `<p class="acked">${icon.check} أكدت الاطلاع</p>` : `<button class="btn primary block ack-btn" id="ack">${icon.check} تأكدت من الاطلاع</button>`) : ""}
     ${isStaff() ? `<div id="stats" class="stats"><div class="skel sm"></div></div>` : ""}
     ${canEdit ? `<div class="row-actions">
       <button class="btn" id="ed">تعديل</button>
@@ -520,6 +511,7 @@ async function openAnn(id) {
     return S.api.batch([{ op: "set", path: `announcements/${id}/reads/${S.user.uid}`, data, merge: true }, { op: "set", path: `users/${S.user.uid}/reads/${id}`, data, merge: true }]);
   };
   if (a.img) import("./annimg.js").then((m) => { m.hydrateImgs(b); setTimeout(() => m.zoomable(b), 50); const t = setInterval(() => { if (b.querySelector(".ann-img img")) { m.zoomable(b); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 8000); });
+  if (S.guest) return;
   import("./react.js").then((m) => m.hydrateRx(b));
   if (!S.reads.has(id)) { mark(false).catch(() => {}); renderFeedList(); }
   const ak = $("#ack", b);
