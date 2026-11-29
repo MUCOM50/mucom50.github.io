@@ -442,15 +442,52 @@ function openLecture(l = null, presetSection = "") {
       <label class="field"><span>التاريخ <em>(اختياري)</em></span><input name="date" type="date" value="${toLocalInput(l?.date)}"></label>
     </div>
     <label class="field"><span>المحاضِر <em>(اختياري)</em></span><input name="lecturer" maxlength="80" value="${esc(l?.lecturer || "")}"></label>
-    <label class="field"><span>الروابط <em>(سطر لكل رابط: الاسم | الرابط)</em></span><textarea name="links" rows="3" dir="ltr" placeholder="PDF | https://drive.google.com/...&#10;تسجيل | https://youtu.be/...">${esc((l?.links || []).map((x) => `${x.label} | ${x.url}`).join("\n"))}</textarea></label>
+    <div class="field"><span>الملفات والروابط</span><div id="lnk-list" class="lnk-list"></div>
+      <div class="lnk-act"><label class="btn sm file-btn">📤 رفع ملف<input type="file" id="lnk-up" accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label><button type="button" class="btn sm" id="lnk-add">🔗 رابط</button></div>
+      <small class="muted">🔄 يبدّل الملف بملف جديد · 🗑 يشيله من المحاضرة</small></div>
     <label class="field"><span>تخص</span><select name="target">${TARGETS.map((t) => `<option value="${t}" ${(l?.target || "all") === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
     ${l ? "" : `<label class="switch"><input type="checkbox" name="announce"><i></i><span>انشر تبليغ عنها بنفس الوقت</span></label>`}
     <button class="btn primary block" type="submit">حفظ</button>
     ${l ? `<button class="btn danger block" type="button" id="ldel">حذف</button>` : ""}</form>`);
   const f = $("#lf", b);
+  // محرر الملفات: كل ملف سطر — تغيير الاسم، فتح، استبدال برفع ملف جديد، أو حذف
+  let LK = (l?.links || []).map((x) => ({ ...x })), busy = false;
+  const up = async (file, i) => {
+    const U = await import("./upload.js");
+    if (!U.driveReady()) {
+      toast("لازم تربط حساب الرفع أول (مرة كل ساعة) — بعدها ارجع للتعديل", "err");
+      if (confirm("تريد تربط حساب الرفع هسه؟ (التعديلات الحالية اللي ما انحفظت تروح)")) U.connectDrive({ s: f.subject.value, k: f.kind.value, c: f.section.value.trim() });
+      return;
+    }
+    busy = true; const sName = (SUBJ.find((x) => x.id === f.subject.value) || {}).name || "";
+    const row = i == null ? null : $(`[data-row="${i}"]`, b); if (row) row.classList.add("up");
+    try {
+      const nl = await U.uploadFileTo(file, sName, f.section.value.trim(), (p) => { const bar = $("#lnk-bar", b); if (bar) bar.style.width = p * 100 + "%"; });
+      if (i == null) { if (LK.length >= 8) return toast("حد أقصى 8 ملفات", "err"); LK.push(nl); }
+      else LK[i] = { label: LK[i].label || nl.label, url: nl.url };
+      toast(i == null ? "انرفع الملف ✓ لا تنسى «حفظ»" : "انبدل الملف ✓ لا تنسى «حفظ»");
+    } catch (e) { console.error(e); toast("فشل الرفع: " + (e.message || ""), "err"); }
+    finally { busy = false; drawLK(); }
+  };
+  const drawLK = () => {
+    $("#lnk-list", b).innerHTML = (LK.length ? LK.map((x, i) => `<div class="lnk-row" data-row="${i}">
+      <input data-lb="${i}" value="${esc(x.label || "")}" placeholder="الاسم (PDF، تسجيل…)" maxlength="40">
+      <input data-u="${i}" dir="ltr" value="${esc(x.url || "")}" placeholder="https://…">
+      <div class="lnk-b"><a class="btn sm ghost" href="${esc(x.url)}" target="_blank" rel="noopener" title="فتح">↗</a>
+      <label class="btn sm ghost" title="استبدال">🔄<input type="file" data-rep="${i}" accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label>
+      <button type="button" class="btn sm ghost danger-t" data-dl="${i}" title="حذف">🗑</button></div></div>`).join("") : `<p class="muted small">ماكو ملفات — ارفع ملف أو ضيف رابط.</p>`) + `<div class="up-bar"><i id="lnk-bar" style="width:0"></i></div>`;
+    $$("[data-lb]", b).forEach((x) => (x.oninput = () => (LK[+x.dataset.lb].label = x.value)));
+    $$("[data-u]", b).forEach((x) => (x.oninput = () => (LK[+x.dataset.u].url = x.value.trim())));
+    $$("[data-dl]", b).forEach((x) => (x.onclick = () => { LK.splice(+x.dataset.dl, 1); drawLK(); }));
+    $$("[data-rep]", b).forEach((x) => (x.onchange = (e) => { const fl = e.target.files[0]; if (fl) up(fl, +x.dataset.rep); }));
+  };
+  drawLK();
+  $("#lnk-up", b).onchange = (e) => { const fl = e.target.files[0]; e.target.value = ""; if (fl) up(fl, null); };
+  $("#lnk-add", b).onclick = () => { if (LK.length >= 8) return toast("حد أقصى 8", "err"); LK.push({ label: "", url: "" }); drawLK(); const last = $$("[data-u]", b).at(-1); if (last) last.focus(); };
   f.onsubmit = async (e) => {
     e.preventDefault();
-    const links = parseLinks(f.links.value);
+    if (busy) return toast("انتظر يخلص الرفع", "err");
+    const links = LK.filter((x) => x.url).map((x) => ({ label: (x.label || "").trim() || "ملف", url: x.url.trim() }));
     if (links.some((x) => !/^https:\/\/\S+$/.test(x.url))) return toast("كل رابط لازم يبدأ بـ https://", "err");
     const data = { subject: f.subject.value, kind: f.kind.value, title: f.title.value.trim(), number: f.number.value ? +f.number.value : null,
       date: ts(f.date.value ? new Date(f.date.value + "T09:00:00").getTime() : null), lecturer: f.lecturer.value.trim(), links: links.slice(0, 8), target: f.target.value, section: f.section.value.trim() };
