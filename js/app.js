@@ -166,12 +166,13 @@ export function render() {
 export async function enterGuest() {
   try { sessionStorage.setItem("mucom50.guest", "1"); } catch {}
   S.guest = true; S.user = { uid: "guest", email: "", guest: true };
-  S.pub = (await S.api.get("config/public").catch(() => null)) || {};
+  const st0 = await loadStaticAnns();
+  S.pub = st0 ? { currentStage: st0.stage } : (await S.api.get("config/public").catch(() => null)) || {};
   S.profile = { name: "زائر", role: "guest", status: "guest", stage: +S.pub.currentStage || 3, subgroup: "", mainGroup: "", code: "" };
   S.tab = "feed"; S.anns = []; S.annsLoaded = false; S.reads = new Map(); S.checked = new Set(); S.moreOlder = false;
   render();
   // الزائر يقرا التبليغات الموجهة لكل الدفعة بس (قراءة وحدة، بدون متابعة مباشرة)
-  const st = await loadStaticAnns();
+  const st = st0;
   if (st) S.anns = st.list.slice();
   else try {
     const list = await S.api.query("announcements", { where: [["target", "==", "all"]] });
