@@ -35,7 +35,7 @@ const checkVid = (id) => new Promise((res) => {
 
 // البحث: (1) YouTube Data API إذا اكو مفتاح — نتائج حقيقية 100% ويرتبها المساعد  (2) بحث Google داخل Gemini  (3) إذا ما زبط: نبين السبب
 async function ytApi(key, q) {
-  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&videoEmbeddable=true&relevanceLanguage=en&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
+  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=27&maxResults=12&videoEmbeddable=true&relevanceLanguage=en&safeSearch=strict&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
   const r = await fetch(u); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("yt:" + ((j.error && j.error.message) || r.status));
   return (j.items || []).map((x) => ({ id: x.id && x.id.videoId, t: (x.snippet.title || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").slice(0, 140), ch: (x.snippet.channelTitle || "").slice(0, 60) })).filter((v) => v.id);
@@ -97,7 +97,7 @@ export async function openYouTube(l, ctx = {}) {
     <button class="yt" data-play="${esc(v.id)}" aria-label="تشغيل"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="" loading="lazy"><i>▶</i></button>
     <div class="ytc-m"><strong dir="auto">${esc(v.t || "فيديو شرح")}</strong><small dir="auto">${esc(v.ch || "")}${v.why ? ` · ${esc(v.why)}` : ""}</small>
       <div class="ytc-a"><a class="lnk" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">افتح بيوتيوب ↗</a>
-      ${isStaff() ? (pin ? `<button class="lnk danger-t" data-unpin="${esc(v.id)}">إلغاء التثبيت</button>` : `<button class="lnk" data-pin="${esc(v.id)}">📌 ثبّته للكل</button>`) : ""}</div></div></article>`;
+      ${isStaff() && !l.virtual ? (pin ? `<button class="lnk danger-t" data-unpin="${esc(v.id)}">إلغاء التثبيت</button>` : `<button class="lnk" data-pin="${esc(v.id)}">📌 ثبّته للكل</button>`) : ""}</div></div></article>`;
   const draw = () => {
     const qs = queriesFor(l, subjName);
     $(".yts", b).innerHTML = `<p class="muted small" dir="auto">${esc(subjName)}${l.section ? " · " + esc(l.section) : ""}${l.number ? " · محاضرة " + esc(numLabel(l)) : ""}</p>
@@ -108,7 +108,7 @@ export async function openYouTube(l, ctx = {}) {
       <div id="yt-found">${found ? (found.length ? `<div class="ytl">${found.filter((v) => !pinned.some((p) => p.id === v.id)).map((v) => card(v, false)).join("")}</div>` : `<p class="muted small">ما لگيت فيديوات مضمونة — جرّب البحث المباشر تحت.</p>`) : ""}</div>
       ${(l.topics || []).length ? `<div class="yt-topics"><small>مواضيع الملزمة:</small>${l.topics.map((t) => `<span dir="ltr">${esc(t)}</span>`).join("")}</div>` : ""}
       <h3 class="mt">🔎 بحث مباشر بيوتيوب</h3><div class="yt-q">${qs.map((q) => `<a href="${esc(ytSearch(q))}" target="_blank" rel="noopener" dir="ltr">${esc(q)} ↗</a>`).join("")}</div>
-      ${isStaff() ? `<div class="yt-staff"><h3>للكادر</h3><div class="row-actions"><button class="btn sm" id="yt-read">📄 خلي المساعد يقرا الملف</button><button class="btn sm ghost" id="yt-add">🔗 ثبّت رابط</button></div>
+      ${isStaff() && !l.virtual ? `<div class="yt-staff"><h3>للكادر</h3><div class="row-actions"><button class="btn sm" id="yt-read">📄 خلي المساعد يقرا الملف</button><button class="btn sm ghost" id="yt-add">🔗 ثبّت رابط</button></div>
         <p class="muted small">قراءة الملف تطلع مواضيع الملزمة وكلمات بحث دقيقة وتنحفظ للكل. التثبيت يخلي الفيديو يطلع لكل الطلبة بدون بحث.</p></div>` : ""}
       <p class="muted small mt">الفيديوات من يوتيوب ومو بديل عن الملزمة — المرجع هو محاضرة الدكتور.</p>`;
     bind();
@@ -165,3 +165,44 @@ const pickPdf = () => new Promise((res) => {
   const i = document.createElement("input"); i.type = "file"; i.accept = "application/pdf";
   i.onchange = () => res(i.files[0] || null); addEventListener("focus", () => setTimeout(() => !i.files.length && res(null), 800), { once: true }); i.click();
 });
+
+/* ---------- 🔎 بحث يوتيوب من الصفحة الرئيسية — بس مواضيع الملازم ---------- */
+// الطالب يكتب، ونطابق كلامه ويه عناوين المحاضرات وأقسامها ومواضيع الملف. البحث بيوتيوب ينفتح بس إذا اكو تطابق
+// (ما نبحث عن أغاني 😄) — وبيوتيوب نفسه نقيّد على فئة Education
+const nz = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export async function openYtSearch() {
+  const { getSubjects, getLecturesIn, currentStage } = await import("./state.js");
+  const b = openSheet(`<div class="yss"><h2 class="yts-h"><span class="yt-logo">▶</span> شرح يوتيوب</h2>
+    <p class="muted small">ابحث عن أي موضوع من ملازمك — Cell injury، Beta blockers، Malaria…</p>
+    <div class="search">${'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}<input id="ys-q" type="search" placeholder="اكتب موضوع من الملازم…" dir="auto" autocomplete="off"></div>
+    <div id="ys-r"><div class="skel"></div></div></div>`, "full");
+  const subs = (await getSubjects().catch(() => [])).filter((x) => x.stage === currentStage());
+  const name = (id) => (subs.find((x) => x.id === id) || {}).name || "";
+  const lecs = (await getLecturesIn(subs.map((x) => x.id)).catch(() => [])).map((l) => ({ l, hay: nz(`${l.title} ${l.section || ""} ${(l.topics || []).join(" ")} ${name(l.subject)}`) }));
+  const R = $("#ys-r", b), inp = $("#ys-q", b);
+  const draw = () => {
+    const q = nz(inp.value), ws = q.split(" ").filter((w) => w.length > 1);
+    if (!ws.length) {
+      const pinned = lecs.filter((x) => (x.l.ytv || []).length).slice(0, 8);
+      R.innerHTML = `<div class="ys-hint"><b>🎓 بس مواضيع المنهج</b><small>البحث مربوط بملازم الدفعة، حتى تطلع فيديوات شرح مضمونة للمحاضرة نفسها.</small></div>
+        ${pinned.length ? `<h3 class="mt">📌 فيديوات مثبتة من الكادر</h3>${pinned.map(row).join("")}` : ""}
+        <h3 class="mt">المواد</h3><div class="chips">${subs.map((s) => `<button class="chip" data-sub="${esc(s.name)}" dir="auto">${esc(s.name)}</button>`).join("")}</div>`;
+    } else {
+      const hits = lecs.map((x) => ({ ...x, sc: ws.filter((w) => x.hay.includes(w)).length })).filter((x) => x.sc === ws.length || (ws.length > 2 && x.sc >= ws.length - 1))
+        .sort((a, c) => c.sc - a.sc || ((c.l.ytv || []).length - (a.l.ytv || []).length)).slice(0, 25);
+      const best = hits[0];
+      R.innerHTML = hits.length ? `${best && best.sc === ws.length && !nz(best.l.title).includes(q) ? `<button class="ys-free" id="ys-free"><span class="yt-logo">▶</span><span><strong dir="auto">ابحث «${esc(inp.value.trim())}»</strong><small dir="auto">ضمن ${esc(best.l.section || best.l.title)} · ${esc(name(best.l.subject))}</small></span></button>` : ""}
+        <h3 class="mt">محاضرات بهالموضوع (${hits.length})</h3>${hits.map(row).join("")}`
+        : `<div class="empty"><p>ما لگيت هالموضوع بملازم الدفعة 🤔</p><p class="muted small">جرّب اسم الموضوع بالإنكليزي مثل اللي بالملزمة. إذا تبحث عن شي برا المنهج، هذا المكان مو إله 😄</p></div>`;
+      const fr = $("#ys-free", R); if (fr) fr.onclick = () => {
+        const l = best.l, text = inp.value.trim().slice(0, 80);
+        openYouTube({ id: "q_" + nz(text).replace(/ /g, "_").slice(0, 40), virtual: true, title: text, section: l.section || "", subject: l.subject, links: [], ytv: [] }, { subjName: name(l.subject) });
+      };
+    }
+    $$("[data-yl]", R).forEach((x) => (x.onclick = () => { const it = lecs.find((y) => y.l.id === x.dataset.yl); if (it) openYouTube(it.l, { subjName: name(it.l.subject) }); }));
+    $$("[data-sub]", R).forEach((x) => (x.onclick = () => { inp.value = x.dataset.sub; draw(); }));
+  };
+  const row = (x) => `<button class="ys-row" data-yl="${esc(x.l.id)}"><span class="yt-logo">▶</span><span class="ys-m"><strong dir="auto">${esc(x.l.title)}</strong><small dir="auto">${esc(name(x.l.subject))}${x.l.section ? " · " + esc(x.l.section) : ""}${x.l.number ? " · " + esc(numLabel(x.l)) : ""}</small></span>${(x.l.ytv || []).length ? `<em>📌 ${(x.l.ytv || []).length}</em>` : ""}</button>`;
+  let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(draw, 150); };
+  draw(); setTimeout(() => inp.focus(), 250);
+}
