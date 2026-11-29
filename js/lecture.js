@@ -54,6 +54,7 @@ export async function openLecturePage(l, ctx = {}) {
       <div class="lp-actions">
         <button class="btn sm ${done() ? "primary" : ""}" id="lp-done">${icon.check}<span>${done() ? "خلصتها" : "علّمها خلصتها"}</span></button>
         <button class="btn sm ${saved ? "primary-soft" : ""}" id="lp-save">${saved ? "★ محفوظة" : "☆ حفظ"}</button>
+        <button class="btn sm yt-btn" id="lp-yt"><span class="yt-logo">▶</span> شرح يوتيوب${(l.ytv || []).length + offVids.length ? ` <b>(${(l.ytv || []).length + offVids.length})</b>` : ""}</button>
         <button class="btn sm" id="lp-q">🧠 أسئلة الموضوع <b id="lp-qn"></b></button>
         ${isStaff() && ctx.onEdit ? `<button class="btn sm ghost" id="lp-edit">تعديل</button>` : ""}
       </div>
@@ -84,6 +85,7 @@ export async function openLecturePage(l, ctx = {}) {
     } catch (e) { console.error(e); toast("تعذر", "err"); } finally { x.disabled = false; }
   };
   const ed = $("#lp-edit", b); if (ed) ed.onclick = () => ctx.onEdit(l);
+  $("#lp-yt", b).onclick = () => import("./youtube.js").then((m) => m.openYouTube(l, ctx));
   import("./qbank.js").then(async ({ openTopic, lectureQCount }) => {
     const n = await lectureQCount(l).catch(() => 0); const el = $("#lp-qn", b); if (el && n) el.textContent = `(${n})`;
     $("#lp-q", b).onclick = async () => {

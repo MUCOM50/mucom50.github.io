@@ -98,12 +98,13 @@ export async function tryModels(key, model, contents, extra = {}) {
   throw last;
 }
 export async function geminiRaw(contents, system, opts = {}) { return gemini(contents, system, opts); }
-async function gemini(contents, system, { json = false, max = 1400 } = {}) {
+async function gemini(contents, system, { json = false, max = 1400, search = false } = {}) {
   const c = await aiCfg();
   if (!c.key) throw new Error("nokey");
   const out = await tryModels(c.key, c.model || "gemini-flash-latest", contents, {
     systemInstruction: { parts: [{ text: system }] },
-    generationConfig: { temperature: 0.4, maxOutputTokens: max, ...(json ? { responseMimeType: "application/json" } : {}) }
+    generationConfig: { temperature: 0.4, maxOutputTokens: max, ...(json && !search ? { responseMimeType: "application/json" } : {}) },
+    ...(search ? { tools: [{ google_search: {} }] } : {})
   });
   return out.text;
 }
@@ -207,3 +208,5 @@ export async function explainNews(it) {
   qt.use(); return md(txt);
 }
 export function resetAI() { CFG = null; IDX = null; }
+// حصة الطالب اليومية من المساعد (نفس العداد)
+export function useQuota() { const q = quota(); if (q.left <= 0) throw new Error("daily"); q.use(); }

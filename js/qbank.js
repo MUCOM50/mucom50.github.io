@@ -13,7 +13,7 @@ const TTL = 3 * 36e5; // الحزم تنحفظ بالتلفون 3 ساعات
 
 /* ---------- مفاتيح وتخزين ---------- */
 export const bundleId = (subj, kind, sec) => `${subj}__${kind}__${String(sec || "عام").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 60)}`;
-async function getIndex(force = false) {
+export async function getIndex(force = false) {
   const c = LS("mucom50.qidx");
   if (!force && c && Date.now() - c.t < TTL / 3) return c.d;
   const d = (await S.api.get("qbank/_index").catch(() => null)) || { subjects: {} };
@@ -25,7 +25,7 @@ async function getBundle(id, force = false) {
   const d = (await S.api.get(`qbank/${id}`).catch(() => null)) || { qs: [] };
   LS("mucom50.qb." + id, { t: Date.now(), d }); return d;
 }
-const dropCache = (id) => { try { localStorage.removeItem("mucom50.qb." + id); localStorage.removeItem("mucom50.qidx"); } catch {} };
+export const dropCache = (id) => { try { localStorage.removeItem("mucom50.qb." + id); localStorage.removeItem("mucom50.qidx"); } catch {} };
 
 /* ---------- تقدّم الطالب (بالتلفون بس، بدون قراءات) ---------- */
 export const wrongCount = () => Object.values(prog().q).filter((x) => x.wrong).length;
@@ -76,6 +76,7 @@ function drawHome(v, cur, idx) {
       <button class="qb-card daily" id="q-daily"><i>🔥</i><strong>تحدي اليوم</strong><small>5 أسئلة جديدة كل يوم${streak >= 2 ? ` · ${streak} أيام ورا بعض` : ""}</small></button>
       <button class="qb-card" id="q-mock"><i>⏱️</i><strong>امتحان تجريبي</strong><small>اختار المواضيع والوقت، والنتيجة بالآخر</small></button>
       <button class="qb-card" id="q-wrong" ${wrong ? "" : "disabled"}><i>🎯</i><strong>أخطائي</strong><small>${wrong ? `${wrong} سؤال غلطت بيه — عيدهن` : "ماكو أخطاء بعد"}</small></button>
+      <button class="qb-card arch" id="q-arch"><i>📜</i><strong>أرشيف الامتحانات</strong><small>${Object.keys(idx.papers || {}).length ? `${Object.keys(idx.papers).length} امتحان · سنوات سابقة، كوزات، فصلي` : "سنوات سابقة، كوزات، فصلي، تقييم"}</small></button>
       <div class="qb-card stat"><i>📊</i><strong>${today} اليوم</strong><small>${Object.keys(p.q).length} سؤال حليته بالمجموع</small></div>
     </div>
     <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${total(idx, s.id)} سؤال` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
@@ -83,6 +84,7 @@ function drawHome(v, cur, idx) {
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
   $("#q-daily", v).onclick = () => daily(cur, idx);
   $("#q-mock", v).onclick = () => mockSetup(cur, idx);
+  $("#q-arch", v).onclick = () => import("./papers.js").then((m) => m.openArchiveAll(cur, idx, (s) => goQ({ subj: s, kind: null })));
   const w = $("#q-wrong", v); if (w) w.onclick = () => reviewWrong();
   const r = $("#q-review", v); if (r) r.onclick = () => openReview();
 }
@@ -92,6 +94,8 @@ const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => {
 function drawKinds(v, cur, idx) {
   v.innerHTML = `<section class="qb">${crumbs(cur)}<header class="lv-head"><h2 dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</h2></header>
     <div class="kinds">${["theory", "practical"].map((k) => `<button class="kind-card ${k}" data-k="${k}"><span class="kc-ic">${k === "theory" ? "📖" : "🔬"}</span><span class="kc-main"><strong>${KN[k]}</strong><small>${total(idx, nav.subj, k)} سؤال</small></span><b>←</b></button>`).join("")}</div></section>`;
+  v.querySelector("section.qb").insertAdjacentHTML("beforeend", `<div id="q-archive"></div>`);
+  import("./papers.js").then((m) => m.drawArchive($("#q-archive", v), nav.subj, (cur.find((s) => s.id === nav.subj) || {}).name || "", idx));
   bindCrumbs(v);
   $$("[data-k]", v).forEach((b) => (b.onclick = () => goQ({ subj: nav.subj, kind: b.dataset.k })));
 }
@@ -129,6 +133,7 @@ export async function openTopic(sec, lecs, subj = nav.subj, kind = nav.kind, onl
       ${pool.length ? `<div class="qt-stat"><div><b>${pool.length}</b><small>سؤال</small></div><div><b>${m.seen}</b><small>حليت</small></div><div><b>${m.seen ? Math.round((m.ok / m.seen) * 100) : 0}%</b><small>صح</small></div></div>
         <div class="row-actions"><button class="btn primary" id="qt-go">▶ تدرّب (${Math.min(pool.length, 10)} سؤال)</button><button class="btn" id="qt-all">كل الأسئلة (${pool.length})</button><button class="btn" id="qt-new" ${pool.some((q) => !prog().q[q.id]) ? "" : "disabled"}>بس الجديدة</button></div>`
         : `<div class="empty"><p>ماكو أسئلة هنا بعد.</p></div>`}
+      <div id="qt-past"></div>
       <button class="btn primary-soft block mt" id="qt-add">${icon.plus.replace(/24/g, "16")} أضف سؤال MCQ</button>
       ${canReview() ? `<div class="row-actions"><button class="btn sm" id="qt-ai">✨ ولّد أسئلة بالمساعد الذكي</button><button class="btn sm" id="qt-paste">📋 لصق أسئلة</button>${qs.length ? `<button class="btn sm ghost" id="qt-manage">إدارة الأسئلة</button>` : ""}</div>` : ""}`;
     $$("[data-l]", b).forEach((x) => (x.onclick = () => { pick = x.dataset.l; draw(); }));
@@ -140,14 +145,15 @@ export async function openTopic(sec, lecs, subj = nav.subj, kind = nav.kind, onl
     const ai = $("#qt-ai", b); if (ai) ai.onclick = () => aiGenerate({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
     const ps = $("#qt-paste", b); if (ps) ps.onclick = () => pasteQuestions({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
     const mg = $("#qt-manage", b); if (mg) mg.onclick = () => manage(id, sec);
+    import("./papers.js").then((m) => m.topicPast($("#qt-past", b), subj, kind, sec)).catch(() => {});
   };
   draw();
 }
-const shuffle = (a) => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+export const shuffle = (a) => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 
 /* ---------- مشغّل الاختبار ---------- */
 // practice: يبين الجواب بعد كل سؤال. exam: بدون تصحيح لحد النهاية، ويه وقت
-function quiz(list, { title, bid = "", practice = true, minutes = 0 }) {
+export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDone = null }) {
   if (!list.length) return toast("ماكو أسئلة", "err");
   const items = list.map((q) => { const order = shuffle(q.o.map((_, i) => i)); return { q, order, pick: null }; });
   let i = 0, t0 = Date.now(), timer = null;
@@ -158,6 +164,7 @@ function quiz(list, { title, bid = "", practice = true, minutes = 0 }) {
     const ok = items.filter((x) => x.pick === x.q.a).length;
     items.forEach((x) => x.pick !== null && record(x.q.id, x.q.b || bid, x.pick === x.q.a));
     const pct = Math.round((ok / items.length) * 100);
+    try { onDone && onDone({ ok, n: items.length, pct, items }); } catch (e) { console.error(e); }
     $(".qz", b).innerHTML = `<div class="qz-end"><div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
       <h2>${pct >= 85 ? "ممتاز! 🔥" : pct >= 60 ? "زين 👏 كمّل" : "راجع الموضوع وعيد 💪"}</h2>
       <p class="muted">${ok} صح من ${items.length}${items.some((x) => x.pick === null) ? ` · ${items.filter((x) => x.pick === null).length} بدون جواب` : ""} · ${Math.round((Date.now() - t0) / 60000)} دقيقة</p>
@@ -169,7 +176,7 @@ function quiz(list, { title, bid = "", practice = true, minutes = 0 }) {
     const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
     $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
       <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
-      ${q.lecTitle ? `<p class="muted small" dir="auto">${esc(q.lecTitle)}${q.src === "past" ? " · من امتحان سابق" : ""}</p>` : ""}
+      ${q.lecTitle || q.paper || q.rep ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${q.rep ? ` <span class="rep-tag">🔁 تكرر ×${q.rep + 1}</span>` : ""}</p>` : ""}
       <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
       <div class="qz-opts">${it.order.map((oi, k) => {
         const cls = show ? (oi === q.a ? "ok" : oi === it.pick ? "bad" : "") : oi === it.pick ? "sel" : "";
@@ -286,7 +293,7 @@ async function saveBundle(id, ctx, qs) {
   idx.subjects[ctx.subj] = subj;
   await S.api.batch([
     { op: "set", path: `qbank/${id}`, data: { subject: ctx.subj, kind: ctx.kind, section: ctx.sec, qs, updatedAt: NOW } },
-    { op: "set", path: "qbank/_index", data: { subjects: idx.subjects, updatedAt: NOW } }
+    { op: "set", path: "qbank/_index", data: { subjects: idx.subjects, papers: idx.papers || {}, updatedAt: NOW } }
   ]);
   dropCache(id);
   audit("qbank_save", id, `${ctx.sec}: ${qs.length}`);
@@ -305,7 +312,7 @@ async function manage(id, sec) {
 
 /* ---------- لصق أسئلة جاهزة ---------- */
 // الشكل: السؤال بسطر، وتحته الخيارات A) B) C) D)، وبعدها Answer: B (و Explanation: اختياري)
-function parseQs(txt) {
+export function parseQs(txt) {
   const out = []; let cur = null;
   const push = () => { if (cur && cur.q && cur.o.length >= 3 && cur.a >= 0 && cur.a < cur.o.length) out.push(cur); };
   txt.split("\n").map((x) => x.trim()).forEach((line) => {

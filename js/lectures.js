@@ -366,7 +366,12 @@ function draw() {
   const el = $("#llist"); if (!el || !cache[subj] || !kind) return;
   const all = visible().filter((l) => l.kind === kind);
   const n = all.length, d = all.filter((l) => done.has(l.id)).length, pct = n ? Math.round((d / n) * 100) : 0;
-  const pr = $("#prog"); if (pr) pr.innerHTML = n ? `<div class="prog"><strong>تقدّمك</strong><span>خلصت ${d} من ${n}</span><div class="bar"><i style="width:${pct}%"></i></div></div>` : "";
+  const ordA = (l) => l.order ?? l.createdAt ?? 0;
+  const secOrd = []; [...all].sort((x, y) => ordA(x) - ordA(y)).forEach((l) => { const k = (l.section || "").trim(); if (!secOrd.includes(k)) secOrd.push(k); });
+  const next = [...all].sort((x, y) => secOrd.indexOf((x.section || "").trim()) - secOrd.indexOf((y.section || "").trim()) || (x.number || 999) - (y.number || 999)).find((l) => !done.has(l.id) && hasFile(l));
+  const pr = $("#prog"); if (pr) pr.innerHTML = n ? `<div class="prog v2"><div class="ring sm" style="--p:${pct}"><b>${pct}%</b></div><div class="prog-t"><strong>تقدّمك</strong><span>خلصت ${d} من ${n}${d === n ? " — كفو 🔥" : ""}</span></div>
+    ${next ? `<button class="prog-next" data-next="${esc(next.id)}"><small>كمّل من هنا</small><b dir="auto">${next.number ? esc(numLabel(next)) + " · " : ""}${esc(next.title.slice(0, 38))}</b></button>` : ""}</div>` : "";
+  const nx = pr && $("[data-next]", pr); if (nx) nx.onclick = () => { const l = cache[subj].find((x) => x.id === nx.dataset.next); if (l) openLecturePage(l, { subjName: subjName(l.subject), done, onDone: (id) => toggleDone(id), onEdit: (x) => openLecture(x) }); };
   let list = all;
   if (todo) list = list.filter((l) => !done.has(l.id));
   // البحث يشمل اسم القسم، وكل كلمة لوحدها (wbc disorder ← WBC Disorders)
@@ -382,13 +387,17 @@ function draw() {
   [...list].sort((x, y) => ord(x) - ord(y)).forEach((l) => { const k = (l.section || "").trim(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l); });
   const keys = [...groups.keys()].sort((x, y) => (x === "" ? 1 : y === "" ? -1 : 0));
   const open = q || todo || keys.length === 1;
-  const card = (l) => `<article class="lec ${done.has(l.id) ? "done" : ""}" data-l="${esc(l.id)}">
+  const fileOf = (l) => ((l.links || []).find((x) => linkKind(x.url) !== "yt" && /^https:\/\//.test(x.url)) || {}).url || "";
+  const nVid = (l) => (l.links || []).filter((x) => linkKind(x.url) === "yt").length + (l.ytv || []).length;
+  const card = (l) => `<article class="lec v2 ${done.has(l.id) ? "done" : ""}" data-l="${esc(l.id)}">
     <span class="lnum ${l.numTo ? "wide" : ""}">${l.number ? esc(numLabel(l)) : "•"}</span>
     <div class="lec-main">
       <div class="card-meta">${l.target !== "all" ? `<span class="tgt">${esc(targetLabel(l.target))}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
       <h3 dir="auto">${esc(l.title)}</h3>
       ${l.lecturer ? `<p class="muted small">${esc(l.lecturer)}</p>` : ""}
-      <div class="lec-tags">${(l.links || []).some((x) => linkKind(x.url) !== "yt") ? `<span>📄 ملف</span>` : ""}${(l.links || []).some((x) => linkKind(x.url) === "yt") ? `<span>▶ فيديو</span>` : ""}<span class="open">افتح ←</span></div>
+      <div class="lec-act">${fileOf(l) ? `<a class="qa file" href="${esc(fileOf(l))}" target="_blank" rel="noopener">📄 الملزمة</a>` : `<span class="qa none">⏳ الملف بعده</span>`}
+        <button class="qa ytq" data-yt="${esc(l.id)}"><span class="yt-logo">▶</span> شرح${nVid(l) ? ` · ${nVid(l)}` : ""}</button>
+        <span class="qa go">التفاصيل ←</span></div>
     </div>
     <button class="chk" data-done="${esc(l.id)}" aria-label="${done.has(l.id) ? "إلغاء" : "خلصتها"}">${done.has(l.id) ? icon.check : ""}</button>
   </article>`;
@@ -413,6 +422,7 @@ function draw() {
   $$("[data-ren]", el).forEach((x) => (x.onclick = () => renameSection(x.dataset.ren)));
   $$("[data-links]", el).forEach((x) => (x.onclick = () => openSectionLinks(x.dataset.links)));
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
+  $$("[data-yt]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.yt); if (l) import("./youtube.js").then((m) => m.openYouTube(l, { subjName: subjName(l.subject), onChange: () => draw() })); }));
   $$("[data-l]", el).forEach((card) => (card.onclick = (e) => {
     if (e.target.closest("a,button")) return;
     const l = cache[subj].find((x) => x.id === card.dataset.l); if (!l) return;
