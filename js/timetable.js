@@ -95,6 +95,19 @@ export async function nextSlot() {
   return null;
 }
 
+// كل محاضرات الطالب من اليوم لآخر الكورس — لتصديرها لتقويم التلفون
+export async function classEvents(sub = S.profile && S.profile.subgroup) {
+  await loadTT(); if (!T || !sub) return [];
+  const out = [], last = parse(T.weeks[T.weeks.length - 1].start).getTime() + 5 * DAY;
+  const at = (d, h) => { const x = new Date(d); x.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return x; };
+  for (let t = ymd(new Date()).getTime(); t <= last; t += DAY) {
+    const d = new Date(t); if (d.getDay() > 4) continue;
+    const w = weekOf(d); if (!w || !w.inWeek) continue;
+    slotsFor(sub, w.type, d.getDay()).filter((x) => !x.optional).forEach((x) => out.push({ title: `${nameOf(x)} — ${KIND[x.k]}`, desc: enOf(x), start: at(d, x.s), end: at(d, x.e) }));
+  }
+  return out;
+}
+
 /* ---------- الجدول الأسبوعي الكامل ---------- */
 export async function openWeek(start = null) {
   await loadTT(); if (!T) return;

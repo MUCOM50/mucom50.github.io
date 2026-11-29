@@ -17,6 +17,7 @@ let ticker = null;
 // أقسام «دراستي» — تنطوي، والطالب يكدر يخفيها أو يغيّر ترتيبها (تنحفظ بتلفونه)
 const SECS = [
   { k: "attn", t: "يحتاج انتباهك", open: 1, body: `<div id="attn"><div class="skel sm"></div></div>` },
+  { k: "focus", t: "⏱️ مذاكرتي", open: 1, body: `<div id="focus"><div class="skel sm"></div></div>` },
   { k: "tt", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div>` },
   { k: "exams", t: "الامتحانات الفصلية", open: 1, body: `<div id="exams"><div class="skel sm"></div></div>` },
   { k: "grades", t: "الدرجات", open: 1, body: `<div id="grades"><div class="skel sm"></div></div>` },
@@ -28,7 +29,7 @@ const SECS = [
   { k: "cards", t: "معلومات تخصّك", body: `<p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p><div id="cards"><div class="skel"></div></div>` },
   { k: "polls", t: "الاستبيانات", extra: () => (isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""), body: `<div id="polls"><div class="skel sm"></div></div>` }
 ];
-const JUMP = { tt: "🗓 جدولي", exams: "📝 الامتحانات", grades: "📊 الدرجات", absence: "⚠️ غياباتي", progress: "📈 تقدّمي", notes: "🗒 ملاحظاتي", cards: "📌 معلوماتي", polls: "🗳 الاستبيانات" };
+const JUMP = { focus: "⏱️ مذاكرتي", tt: "🗓 جدولي", exams: "📝 الامتحانات", grades: "📊 الدرجات", absence: "⚠️ غياباتي", progress: "📈 تقدّمي", notes: "🗒 ملاحظاتي", cards: "📌 معلوماتي", polls: "🗳 الاستبيانات" };
 const layout = () => { try { return JSON.parse(LS("mucom50.dlay") || "null") || {}; } catch { return {}; } };
 const saveLayout = (x) => LS("mucom50.dlay", JSON.stringify(x));
 function orderedSecs() {
@@ -58,6 +59,7 @@ export async function renderInfo(v) {
   $$("[data-jump]", v).forEach((b) => (b.onclick = () => openSec(b.dataset.jump)));
   $$("[data-custom]", v).forEach((b) => (b.onclick = () => customize(v)));
   import("./study.js").then((m) => m.renderMyDay($("#myday"))).catch((e) => console.error(e));
+  import("./focus.js").then((m) => m.renderFocus($("#focus"))).catch((e) => console.error(e));
   const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
   const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
   const an = $("#add-note"); if (an) an.onclick = () => openNote();
