@@ -1,0 +1,68 @@
+# مرسل الإشعارات المجاني: كل 5 دقايق (أو فوراً من المنصة) يشوف التبليغات الجديدة ويرسلها إشعار لأجهزة الطلاب (FCM)
+# يحتاج سر بالمستودع: FIREBASE_SA = محتوى ملف Service Account (JSON) من Firebase
+name: push-notifications
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  repository_dispatch:
+    types: [push]
+  workflow_dispatch:
+concurrency: { group: push, cancel-in-progress: false }
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check secret
+        id: chk
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; echo "FIREBASE_SA missing"; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.chk.outputs.ok == '1'
+        run: pip install -q firebase-admin==6.5.0
+      - if: steps.chk.outputs.ok == '1'
+        name: Send
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from datetime import datetime, timezone
+          import firebase_admin
+          from firebase_admin import credentials, firestore, messaging, exceptions
+          firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["SA"])))
+          db = firestore.client()
+          ref = db.document("config/push"); c = ref.get().to_dict() or {}
+          last = c.get("lastAt")
+          if not last:
+              ref.set({"lastAt": datetime.now(timezone.utc)}, merge=True); print("initialized"); raise SystemExit
+          anns = list(db.collection("announcements").where("createdAt", ">", last).order_by("createdAt").limit(20).stream())
+          if not anns: print("nothing new"); raise SystemExit
+          toks = [(t.reference.parent.parent.id, t.id, t.reference) for t in db.collection_group("tokens").stream()]
+          uids = sorted({u for u, _, _ in toks})
+          users = {}
+          for i in range(0, len(uids), 100):
+              for d in db.get_all([db.document(f"users/{u}") for u in uids[i:i+100]]):
+                  if d.exists: users[d.id] = d.to_dict()
+          def gets(u, tg):
+              if not u or (u.get("status") != "approved" and u.get("role") not in ("admin", "assistant")): return False
+              return tg == "all" or tg == u.get("mainGroup") or tg == u.get("subgroup")
+          EMO = {"urgent": "🔴", "exams": "📝", "lectures": "📚", "reg": "🖊️", "general": "📢"}
+          dead, sent = set(), 0
+          for a in anns:
+              d = a.to_dict(); tg = d.get("target", "all")
+              sel = [(t, r) for u, t, r in toks if gets(users.get(u), tg) and t not in dead]
+              body = re.sub(r"\s+", " ", d.get("body", "")).strip()
+              body = body[:140] + ("…" if len(body) > 140 else "")
+              for i in range(0, len(sel), 500):
+                  part = sel[i:i+500]
+                  msg = messaging.MulticastMessage(tokens=[t for t, _ in part], webpush=messaging.WebpushConfig(
+                      notification=messaging.WebpushNotification(title=f"{EMO.get(d.get('category'), '📢')} {d.get('title', '')}", body=body, icon="https://mucom50.github.io/icons/icon-192.png", tag=a.id),
+                      fcm_options=messaging.WebpushFCMOptions(link="https://mucom50.github.io/")))
+                  res = messaging.send_each_for_multicast(msg)
+                  sent += res.success_count
+                  for (t, r), x in zip(part, res.responses):
+                      if not x.success and isinstance(x.exception, (messaging.UnregisteredError, exceptions.InvalidArgumentError, messaging.SenderIdMismatchError)):
+                          dead.add(t); r.delete()
+              print(f"{a.id}: target={tg} devices={len(sel)}")
+          ref.set({"lastAt": anns[-1].to_dict()["createdAt"], "lastRun": datetime.now(timezone.utc), "lastSent": sent}, merge=True)
+          print("sent", sent, "removed", len(dead))
+          PY

@@ -483,6 +483,11 @@ async function secSettings() {
     <div class="two"><label class="field"><span>النموذج</span><input name="aim" dir="ltr" value="${esc(ai?.model || "gemini-flash-latest")}"></label>
     <label class="switch"><input type="checkbox" name="aie" ${ai?.enabled !== false ? "checked" : ""}><i></i><span>مفعّل للطلاب</span></label></div>
     <div class="row-actions"><button class="btn" type="button" id="tai">تجربة المفتاح</button></div>
+    <h3 class="mt">🔔 الإشعارات</h3>
+    <p class="muted small">حتى توصل الإشعارات للطلاب حتى والمنصة مسدودة. المفتاح من Firebase ← Project settings ← Cloud Messaging ← Web Push certificates.</p>
+    <label class="field"><span>Web Push key (VAPID — المفتاح العام)</span><input name="vap" dir="ltr" autocomplete="off" value="${esc(S.pub.vapidKey || "")}" placeholder="BNx..."></label>
+    <label class="field"><span>رمز تشغيل الإرسال الفوري <em>(اختياري — GitHub token)</em></span><input name="ghd" dir="ltr" autocomplete="off" type="password" value="${esc(priv?.ghDispatch || "")}" placeholder="github_pat_..."></label>
+    <p class="muted small">بدون الرمز الإشعار يوصل خلال ~5–15 دقيقة. ويا الرمز يوصل خلال دقيقة.</p>
     <h3 class="mt">📤 حساب رفع الملازم (Google Drive)</h3>
     <p class="muted small">الملازم اللي ترفعها من «المحاضرات» تنحفظ بدرايف هذا الحساب. يكدر يكون غير حساب دخولك للمنصة.</p>
     <label class="field"><span>Client ID <em>(من Google Cloud ← Credentials ← Web client)</em></span><input name="dci" dir="ltr" autocomplete="off" value="${esc(priv?.driveClientId || "")}" placeholder="123456-abc.apps.googleusercontent.com"></label>
@@ -501,14 +506,17 @@ async function secSettings() {
     const wh = f.wh.value.trim();
     if (wh && !/^https:\/\//.test(wh)) return toast("الرابط لازم يبدأ بـ https://", "err");
     try {
-      await S.api.set("config/public", { requireApproval: f.req.checked, currentStage: +f.stage.value }, true);
+      const vap = f.vap.value.trim();
+      if (vap && !/^[A-Za-z0-9_-]{60,120}$/.test(vap)) return toast("مفتاح الإشعارات شكله مو صحيح", "err");
+      await S.api.set("config/public", { requireApproval: f.req.checked, currentStage: +f.stage.value, vapidKey: vap }, true);
+      S.pub.vapidKey = vap;
       S.pub.currentStage = +f.stage.value;
       const tgt = f.tgt.value.trim(), tgc = f.tgc.value.trim();
       if (tgt && !/^\d+:[\w-]{20,}$/.test(tgt)) return toast("التوكن شكله مو صحيح", "err");
       if (tgc && !/^(@\w{4,}|-?\d{5,})$/.test(tgc)) return toast("معرّف القناة لازم يبدأ بـ @", "err");
       const dci = f.dci.value.trim(), dem = f.dem.value.trim();
       if (dci && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(dci)) return toast("الـ Client ID لازم ينتهي بـ apps.googleusercontent.com", "err");
-      await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem }, true);
+      await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
       await S.api.set("config/ai", { key: aik, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked }, true);

@@ -241,6 +241,7 @@ function bindShell() {
   $("#t-me").onclick = () => { S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
   import("./focus.js").then((m) => m.initFocus()).catch(() => {});
+  setTimeout(() => registerPush(), 4000);
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
   const view = $("#view");
   if (view && "MutationObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -490,13 +491,21 @@ async function enableNotifications() {
   const r = await Notification.requestPermission();
   if (r !== "granted") { toast("ما تفعّلت الإشعارات"); return renderTab(); }
   // الإشعارات الكاملة (حتى والتطبيق مسدود) — إذا مفعّلة الإعدادات المتقدمة
-  if (!DEMO && vapidKey) {
-    try {
-      const reg = S.swReg || (await navigator.serviceWorker.ready);
-      const token = await S.api.enablePush(vapidKey, reg);
-      await S.api.set(`users/${S.user.uid}/tokens/${token}`, { at: NOW, ua: navigator.userAgent.slice(0, 120) });
-      toast("تم تفعيل الإشعارات");
-    } catch (e) { console.warn(e); toast("الإشعارات تشتغل والتطبيق مفتوح فقط على هذا الجهاز"); }
-  } else toast("تم تفعيل الإشعارات 🔔");
+  const ok = await registerPush(true);
+  toast(ok ? "تم تفعيل الإشعارات 🔔 توصلك حتى والمنصة مسدودة" : "تفعّلت — بس الإشعارات الكاملة بعدها ما مضبوطة بالمنصة");
   renderTab();
+}
+// يسجّل الجهاز بـ FCM ويحفظ الرمز (مرة لكل جهاز، ويتجدد كل أسبوع)
+async function registerPush(force = false) {
+  const vk = (S.pub && S.pub.vapidKey) || vapidKey;
+  if (DEMO || !vk || !("Notification" in window) || Notification.permission !== "granted") return false;
+  const k = `mucom50.push.${S.user.uid}`;
+  try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (!force && o && Date.now() - o.at < 7 * 864e5) return true; } catch {}
+  try {
+    const reg = S.swReg || (await navigator.serviceWorker.ready);
+    const token = await S.api.enablePush(vk, reg);
+    await S.api.set(`users/${S.user.uid}/tokens/${token.slice(0, 1400)}`, { at: NOW, ua: navigator.userAgent.slice(0, 120) });
+    localStorage.setItem(k, JSON.stringify({ at: Date.now() }));
+    return true;
+  } catch (e) { console.warn("push", e); return false; }
 }
