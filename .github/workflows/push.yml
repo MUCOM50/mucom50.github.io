@@ -24,7 +24,7 @@ jobs:
         env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: |
           python3 - <<'PY'
-          import json, os, re
+          import json, os, re, base64, time
           from datetime import datetime, timezone
           import firebase_admin
           from firebase_admin import credentials, firestore, messaging, exceptions
@@ -57,6 +57,22 @@ jobs:
                   kb = [[{"text": (lb or ("📚 افتح بالمنصة" if "#lec" in u else "🔗 فتح الرابط"))[:60], "url": u}] for lb, u in L] + [[{"text": "🌐 فتح المنصة", "url": SITE}]]
                   text = f"{EMO.get(a.get('category'), '📢')} <b>{H.escape(a.get('title', ''))}</b>\n<i>{H.escape(CAT.get(a.get('category'), ''))} · {H.escape(tlabel(a.get('target', 'all')))}</i>\n\n{H.escape(a.get('body', ''))}"
                   if a.get("requireAck"): text += "\n\n✋ <b>هذا التبليغ يحتاج تأكيد اطّلاع بالمنصة</b>"
+                  # الصورة (إذا موجودة) تنرسل أول، وبعدها النص ويه الأزرار
+                  if a.get("img") and not d.get("photoSent"):
+                      try:
+                          im = (db.document(f"annimg/{it.id}").get().to_dict() or {}).get("d", "")
+                          if "," in im:
+                              raw = base64.b64decode(im.split(",", 1)[1]); bd = "----mucom50" + str(int(time.time()))
+                              parts = []
+                              for k, v in (("chat_id", chat), ("caption", f"{EMO.get(a.get('category'), '📢')} <b>{H.escape(a.get('title', ''))}</b>"[:1000]), ("parse_mode", "HTML")):
+                                  parts.append(f"--{bd}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
+                              parts.append(f"--{bd}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"a.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".encode() + raw + f"\r\n--{bd}--\r\n".encode())
+                              rq = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendPhoto", data=b"".join(parts), headers={"Content-Type": f"multipart/form-data; boundary={bd}"})
+                              pr = json.loads(urllib.request.urlopen(rq, timeout=30).read())
+                              print("telegram photo", it.id, pr.get("ok"))
+                              if pr.get("ok"): it.reference.update({"photoSent": True})
+                      except Exception as e:
+                          print("telegram photo failed", it.id, e)
                   body = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000], "parse_mode": "HTML", "disable_web_page_preview": "true", "reply_markup": json.dumps({"inline_keyboard": kb})}).encode()
                   try:
                       r = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body), timeout=20).read())
