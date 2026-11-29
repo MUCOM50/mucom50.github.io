@@ -1260,3 +1260,10 @@ details.ds>summary h2{font-size:1rem}
 .top-tools>#t-search{flex:1}.top-tools>#t-ai{flex:2}
 .top-tools:has(.top-back:not([hidden]))>#t-search{flex:none}.top-tools:has(.top-back:not([hidden]))>#t-search span{display:none}
 @media (max-width:420px){.top-tools>#t-search{flex:none}.top-tools>#t-search span{display:none}}
+.rxb{display:flex;gap:6px;margin-top:10px;min-height:32px}
+.rx{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:.82rem;font-weight:700;transition:transform .15s,background .2s}
+.rx i{font-style:normal;font-size:1rem;line-height:1;filter:grayscale(.15)}
+.rx:active{transform:scale(.88)}
+.rx.on{background:color-mix(in srgb,var(--notice,#A8803A) 16%,var(--card));border-color:var(--notice,#A8803A);color:var(--notice,#A8803A)}
+.rx.on i{animation:rxPop .35s ease}@keyframes rxPop{40%{transform:scale(1.45)}}
+.rxb.big{margin:14px 0 6px}.rxb.big .rx{height:38px;padding:0 14px}.rxb.big .rx i{font-size:1.15rem}

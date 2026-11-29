@@ -31,7 +31,8 @@ async function resolveConfig() {
 }
 
 // قيم خاصة تُحوَّل عند الكتابة
-export const NOW = Object.freeze({ __now: true });          // وقت السيرفر
+export const NOW = Object.freeze({ __now: true });
+export const INC = (n) => ({ __inc: n });     // زيادة/نقصان ذرّي (increment)          // وقت السيرفر
 export const ts = (ms) => (ms == null ? null : { __ts: ms }); // وقت محدد
 
 export async function createApi() {
@@ -67,6 +68,7 @@ async function firebaseApi(firebaseConfig) {
   const inn = (v) => {
     if (v == null) return v;
     if (v === NOW || v.__now) return F.serverTimestamp();
+    if (typeof v === "object" && "__inc" in v) return F.increment(v.__inc);
     if (typeof v === "object" && "__ts" in v) return F.Timestamp.fromMillis(v.__ts);
     if (Array.isArray(v)) return v.map(inn);
     if (typeof v === "object") { const o = {}; for (const k in v) o[k] = inn(v[k]); return o; }

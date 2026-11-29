@@ -440,6 +440,7 @@ function renderFeedList() {
   el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
   $$("[data-ann]", el).forEach((c) => (c.onclick = () => openAnn(c.dataset.ann)));
   if (list.some((a) => a.img)) import("./annimg.js").then((m) => m.hydrateImgs(el));
+  if (list.length) import("./react.js").then((m) => m.hydrateRx(el));
   const ob = $("#older"); if (ob) ob.onclick = () => loadOlder(ob);
 }
 function cardHtml(a) {
@@ -456,6 +457,7 @@ function cardHtml(a) {
     <h3>${unread ? `<i class="dot"></i>` : ""}${esc(a.title)}</h3>
     ${a.img ? `<div class="ann-img" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : ""}
     <p>${esc(a.body.length > 150 ? a.body.slice(0, 150) + "…" : a.body)}</p>
+    <div class="rxb" data-rx="${esc(a.id)}"></div>
   </article>`;
 }
 
@@ -470,6 +472,7 @@ async function openAnn(id) {
     ${a.img ? `<div class="ann-img full" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : ""}
     <div class="body">${linkify(a.body)}</div>
     ${linkButtons(a.links)}
+    <div class="rxb big" data-rx="${esc(a.id)}"></div>
     ${a.requireAck ? (r.ack ? `<p class="acked">${icon.check} أكدت الاطلاع</p>` : `<button class="btn primary block ack-btn" id="ack">${icon.check} تأكدت من الاطلاع</button>`) : ""}
     ${isStaff() ? `<div id="stats" class="stats"><div class="skel sm"></div></div>` : ""}
     ${canEdit ? `<div class="row-actions">
@@ -484,6 +487,7 @@ async function openAnn(id) {
     return S.api.batch([{ op: "set", path: `announcements/${id}/reads/${S.user.uid}`, data, merge: true }, { op: "set", path: `users/${S.user.uid}/reads/${id}`, data, merge: true }]);
   };
   if (a.img) import("./annimg.js").then((m) => { m.hydrateImgs(b); setTimeout(() => m.zoomable(b), 50); const t = setInterval(() => { if (b.querySelector(".ann-img img")) { m.zoomable(b); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 8000); });
+  import("./react.js").then((m) => m.hydrateRx(b));
   if (!S.reads.has(id)) { mark(false).catch(() => {}); renderFeedList(); }
   const ak = $("#ack", b);
   if (ak) ak.onclick = async () => { ak.disabled = true; try { await mark(true); ak.outerHTML = `<p class="acked">${icon.check} أكدت الاطلاع</p>`; renderFeedList(); } catch { toast("تعذر التأكيد", "err"); ak.disabled = false; } };
