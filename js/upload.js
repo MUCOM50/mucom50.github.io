@@ -17,24 +17,32 @@ function loadGIS() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = res; s.onerror = () => rej(new Error("gis")); document.head.appendChild(s); });
 }
-async function token(force = false) {
-  if (!force && TOK && Date.now() - TOK_AT < 50 * 60e3) return TOK;
-  const c = await cfg();
-  if (!c.driveClientId) throw new Error("noclient");
+// نافذة Google لازم تنفتح مباشرة ويا الضغطة (بدون انتظار قبلها) وإلا المتصفح يسدها — فنجهّز كلشي قبل
+let TC = null, PEND = null, PICK = false;
+export async function prepare() {
+  const c = await cfg(); if (!c.driveClientId) return false;
   await loadGIS();
-  TOK = await new Promise((res, rej) => {
-    const tc = google.accounts.oauth2.initTokenClient({ client_id: c.driveClientId, scope: SCOPE, hint: c.driveEmail || undefined,
-      callback: (r) => (r && r.access_token ? res(r.access_token) : rej(new Error(r.error || "denied"))), error_callback: (e) => rej(new Error((e && e.type) || "popup")) });
-    tc.requestAccessToken({ prompt: TOK ? "" : "consent" });
-  });
-  TOK_AT = Date.now();
-  // نتأكد إن الحساب هو حساب الرفع المطلوب
-  if (c.driveEmail) {
-    const who = await fetch(`${API}/about?fields=user(emailAddress)`, { headers: { Authorization: `Bearer ${TOK}` } }).then((r) => r.json()).catch(() => ({}));
-    const em = who.user && who.user.emailAddress;
-    if (em && em.toLowerCase() !== c.driveEmail.toLowerCase()) { TOK = null; throw new Error("wrongacct:" + em); }
-  }
-  return TOK;
+  if (!TC) TC = google.accounts.oauth2.initTokenClient({ client_id: c.driveClientId, scope: SCOPE, hint: c.driveEmail || undefined,
+    callback: (r) => { const p = PEND; PEND = null; if (!p) return; r && r.access_token ? p.res(r.access_token) : p.rej(new Error((r && r.error) || "denied")); },
+    error_callback: (e) => { const p = PEND; PEND = null; if (p) p.rej(new Error((e && e.type) || "popup")); } });
+  return true;
+}
+const valid = () => TOK && Date.now() - TOK_AT < 50 * 60e3;
+// تنادى مباشرة داخل الضغطة
+function askNow() {
+  if (valid()) return Promise.resolve(TOK);
+  if (!TC) return Promise.reject(new Error(CFG && !CFG.driveClientId ? "noclient" : "notready"));
+  return new Promise((res, rej) => { PEND = { res, rej }; TC.requestAccessToken({ prompt: PICK ? "select_account" : "" }); });
+}
+async function token() {
+  if (valid()) return TOK;
+  throw new Error("auth");
+}
+async function checkAccount(t) {
+  const c = await cfg(); if (!c.driveEmail) return;
+  const who = await fetch(`${API}/about?fields=user(emailAddress)`, { headers: { Authorization: `Bearer ${t}` } }).then((r) => r.json()).catch(() => ({}));
+  const em = who.user && who.user.emailAddress;
+  if (em && em.toLowerCase() !== c.driveEmail.toLowerCase()) { TOK = null; PICK = true; throw new Error("wrongacct:" + em); }
 }
 async function gd(path, opt = {}) {
   const t = await token();
@@ -110,15 +118,18 @@ export function openUpload(o) {
     const add = [...e.target.files].map((file) => ({ file, ...guessTitle(file.name) }));
     files = [...files, ...add].sort((a, c) => (a.number || 999) - (c.number || 999)); e.target.value = ""; draw();
   };
+  if (!demo()) prepare().then((ok) => { if (!ok) $("#ugo", b).insertAdjacentHTML("beforebegin", `<p class="warn-t">⚠️ حساب الرفع مو مضبوط — حط Client ID بالإدارة ← الإعدادات.</p>`); }).catch((e) => console.error(e));
   $("#ugo", b).onclick = async () => {
     const subj = $("#us", b).value, kind = $("#uk", b).value, section = $("#usec", b).value.trim();
     if (!section) return toast("اكتب اسم القسم", "err");
     if (files.some((f) => !String(f.title || "").trim())) return toast("كل ملف يحتاج عنوان", "err");
+    // قبل أي انتظار نفتح نافذة Google، حتى المتصفح ما يسدها
+    const tp = demo() ? null : askNow(); if (tp) tp.catch(() => {});
     const btn = $("#ugo", b); btn.disabled = true; btn.textContent = "يطلب إذن Google…";
-    try { if (!demo()) await token(); }
+    try { if (!demo()) { const t = await tp; TOK = t; TOK_AT = Date.now(); await checkAccount(t); } }
     catch (e) { console.error(e); btn.disabled = false; btn.textContent = "رفع وإضافة";
       const m = String(e.message || "");
-      return toast(m === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : m.startsWith("wrongacct:") ? `اخترت ${m.slice(10)} — اختار حساب الرفع المحدد بالإعدادات` : /popup/i.test(m) ? "انسدت نافذة Google — حاول مرة ثانية" : "ما انطى Google إذن: " + m, "err"); }
+      return toast(m === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : m.startsWith("wrongacct:") ? `اخترت ${m.slice(10)} — اختار حساب الرفع المحدد بالإعدادات` : m === "notready" ? "ثواني وحدة… جاري التجهيز، دوس مرة ثانية" : /popup/i.test(m) ? "انسدت نافذة Google — اسمح بالنوافذ المنبثقة وحاول مرة ثانية" : "ما انطى Google إذن: " + m, "err"); }
     const subjName = (o.SUBJ.find((s) => s.id === subj) || {}).name || subj;
     let parent = null;
     try { if (!demo()) { const r = await folder(ROOT, null), sf = await folder(subjName, r); parent = await folder(section, sf); } }
