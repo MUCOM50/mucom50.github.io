@@ -131,7 +131,7 @@ export async function mirrorToTelegram(a, loud = false) {
     if (tok && chat) {
       // إرسال مباشر لقناة التلگرام عن طريق البوت (بدون سيرفر)
       const h = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      const icon = { urgent: "🔴", exams: "📝", lectures: "📚", general: "📢" }[a.category] || "📢";
+      const icon = { urgent: "🔴", exams: "📝", lectures: "📚", reg: "🖊️", general: "📢" }[a.category] || "📢";
       const L = (a.links || []).map(parseLink).filter(Boolean);
       const links = "";
       const keyboard = L.slice(0, 8).map((x) => [{ text: (x.label || (isInternal(x.url) ? "📚 افتح بالمنصة" : "🔗 فتح الرابط")).slice(0, 60), url: x.url }]);

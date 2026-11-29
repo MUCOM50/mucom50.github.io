@@ -1013,3 +1013,7 @@ details.ds>summary h2{font-size:1rem}
 .es-sec{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px}.es-sec.on{border-color:var(--accent);background:var(--accent-soft)}
 .es-sh{display:flex;align-items:center;gap:8px;cursor:pointer}.es-sh span{flex:1;font-weight:600}.es-sh small{color:var(--muted)}
 .es-lecs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+:root{--reg:#0F766E;--reg-soft:#E2F4F1}
+@media (prefers-color-scheme:dark){:root{--reg:#5ED3C4;--reg-soft:#12302C}}
+.card.reg{border-inline-start-color:var(--reg)}.tag.reg{background:var(--reg-soft);color:var(--reg)}.l-ann.reg{border-inline-start-color:var(--reg)}
+.chip.reg.on{background:var(--reg);border-color:var(--reg);color:#fff}
