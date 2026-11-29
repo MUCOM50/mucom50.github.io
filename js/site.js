@@ -34,9 +34,11 @@ export function landingHtml(site, anns, preview = false) {
   const contacts = (site.contacts || []).filter((c) => /^https:\/\//.test(c.url || ""));
   const cta = preview ? "" : DEMO ? `<button class="lx-cta" id="g">${icon.google}<span>دخول تجريبي كممثل</span></button>
       <button class="lx-cta ghost" id="g-new">${icon.me}<span>تجربة التسجيل كطالب جديد</span></button>
+      <button class="lx-cta ghost" id="g-guest">👀<span>تصفّح كزائر</span></button>
       <p class="lx-fine">نسخة تجريبية ببيانات وهمية — ما ينحفظ شي.</p>`
     : `<button class="lx-cta" id="g">${icon.google}<span>الدخول بحساب Google</span></button>
-      <p class="lx-fine">خاصة بطلبة الدفعة 50 · حسابك يتفعّل بعد موافقة الممثلية</p>`;
+      <button class="lx-cta ghost" id="g-guest">👀<span>تصفّح كزائر — المحاضرات وبنك الأسئلة</span></button>
+      <p class="lx-fine">الاستخدام الكامل خاص بطلبة الدفعة 50 · حسابك يتفعّل بعد موافقة الممثلية</p>`;
   return `<div class="landing lx">
     <header class="lx-top">
       <div class="lx-brand"><img src="icons/logo-160.webp" alt="" width="34" height="34"><span>MUCOM 50</span></div>
@@ -73,7 +75,9 @@ export function landingHtml(site, anns, preview = false) {
   </div>`;
 }
 
-export async function renderLanding(app, onLogin) {
+let onGuest = null;
+export async function renderLanding(app, onLogin, guest) {
+  onGuest = guest || null;
   app.innerHTML = landingHtml(await loadSite().catch(() => DEFAULT_SITE), []);
   bind(app, onLogin);
   const anns = await loadPublicAnns();
@@ -81,6 +85,7 @@ export async function renderLanding(app, onLogin) {
 }
 function bind(app, onLogin) {
   ["#g", "#g-top", "#g-new"].forEach((id) => { const b = $(id, app); if (b) b.onclick = onLogin; });
+  const gg = $("#g-guest", app); if (gg) gg.onclick = () => onGuest && onGuest();
   // الأقسام تطلع بهدوء وانت تنزل بالصفحة
   const secs = app.querySelectorAll(".l-sec");
   if (!("IntersectionObserver" in window)) return;

@@ -1,7 +1,7 @@
 // بنك الأسئلة (MCQ فقط): مادة ← نظري/عملي ← موضوع ← ملزمة
 // الأسئلة المعتمدة تنخزن «حزمة» وحدة لكل موضوع (قراءة وحدة مهما كثرت الأسئلة)، وفهرس واحد لكل البنك
 import { NOW } from "./data.js";
-import { S, isStaff, isLeader, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
+import { S, needMember, isStaff, isLeader, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, icon, ago } from "./ui.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
@@ -262,6 +262,7 @@ function readQ(f, ctx) {
   return { q: f.q.value.trim(), o: opts, a: opts.indexOf(o[a]), x: f.x.value.trim(), src: f.src.value, lecId: lec ? lec.id : "", lecTitle: lec ? lec.title : "" };
 }
 function addQuestion(ctx) {
+  if (needMember()) return;
   const b = openSheet(`<form id="qf" class="form"><h2>سؤال جديد · <span dir="auto">${esc(ctx.sec)}</span></h2>${qForm(ctx)}
     <p class="muted small">${canReview() ? "بما إنك من الكادر، السؤال ينضاف مباشرة." : "سؤالك راح يراجعه الكادر قبل ما يطلع للدفعة، وينكتب اسمك عليه 🙏"}</p>
     <button class="btn primary block" type="submit">${canReview() ? "إضافة للبنك" : "إرسال للمراجعة"}</button></form>`);
@@ -383,6 +384,7 @@ function aiGenerate(ctx) {
 
 /* ---------- البلاغات والمراجعة ---------- */
 async function reportQ(q, bid) {
+  if (needMember()) return;
   const b = openSheet(`<form id="rq" class="form"><h2>بلّغ عن خطأ</h2><p class="muted small" dir="auto">${esc(q.q.slice(0, 160))}</p>
     <label class="field"><span>شنو المشكلة؟</span><textarea name="t" rows="3" maxlength="500" required placeholder="الجواب الصحيح هو C لأن…"></textarea></label>
     <button class="btn primary block" type="submit">إرسال</button></form>`);

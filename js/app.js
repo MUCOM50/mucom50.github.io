@@ -1,7 +1,7 @@
 import { createApi, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
 import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
-import { S, watchContentWrites, isStaff, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
+import { S, isGuest, needMember, watchContentWrites, isStaff, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
 import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
 import { openCompose, mirrorToTelegram } from "./compose.js";
 import { renderInfo } from "./info.js";
@@ -43,7 +43,8 @@ function registerSW() {
   S.api.onAuth(async (u) => {
     S.unsubs.forEach((f) => f()); S.unsubs = [];
     Object.assign(S, { user: u, profile: undefined, anns: [], live: [], older: [], annsLoaded: false, known: null, users: null, roster: null, reads: new Map(), checked: new Set() });
-    if (!u) return render();
+    if (!u) { let g = false; try { g = sessionStorage.getItem("mucom50.guest") === "1"; } catch {} return g ? enterGuest() : render(); }
+    S.guest = false; try { sessionStorage.removeItem("mucom50.guest"); } catch {}
     render();
     S.pub = (await S.api.get("config/public")) || {};
     S.unsubs.push(S.api.watchDoc(`users/${u.uid}`, (p) => {
@@ -101,7 +102,8 @@ function notifyNew(a) {
 /* ---------- التوجيه ---------- */
 export function render() {
   const app = $("#app");
-  if (!S.user) return renderLanding(app, doLogin);
+  if (!S.user) return renderLanding(app, doLogin, enterGuest);
+  if (S.guest) { app.innerHTML = viewShell(); bindShell(); renderTab(); if (/^#(lec|lecture)\//.test(location.hash)) setTimeout(routeHash, 50); return; }
   if (S.profile === undefined) return (app.innerHTML = `<div class="boot"><img class="boot-logo" src="icons/logo-320.webp" alt="" width="120" height="120"></div>`);
   if (S.profile === null) { app.innerHTML = `<main class="page narrow" id="wzroot"></main>`; return renderWizard($("#wzroot")); }
   if (S.profile.status === "rejected") return (app.innerHTML = viewGate("تم رفض طلب التسجيل", "إذا تعتقد إن هذا خطأ، قدّم طلب عن طريق ممثل المرحلة أو راجعه مباشرة."), bindGate());
@@ -115,6 +117,34 @@ export function render() {
 }
 
 /* ---------- الدخول ---------- */
+export async function enterGuest() {
+  try { sessionStorage.setItem("mucom50.guest", "1"); } catch {}
+  S.guest = true; S.user = { uid: "guest", email: "", guest: true };
+  S.pub = (await S.api.get("config/public").catch(() => null)) || {};
+  S.profile = { name: "زائر", role: "guest", status: "guest", stage: +S.pub.currentStage || 3, subgroup: "", mainGroup: "", code: "" };
+  if (!["lectures", "qbank", "feed"].includes(S.tab)) S.tab = "feed";
+  render();
+}
+function exitGuest() {
+  try { sessionStorage.removeItem("mucom50.guest"); } catch {}
+  Object.assign(S, { guest: false, user: null, profile: undefined, tab: "feed" }); render();
+}
+function renderGuestHome() {
+  $("#view").innerHTML = `<section class="feed guest-home">
+    <div class="gh-hero"><span>👀 وضع الزائر</span><h2>أهلاً بيك بمنصة MUCOM 50</h2>
+      <p>تكدر تتصفح المحاضرات والملازم وبنك الأسئلة وأرشيف الامتحانات. التبليغات، الدرجات، المساعد الذكي والمساهمات خاصة بطلبة الدفعة.</p>
+      <button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>
+    <div class="gh-grid"><button class="gh-c" data-go="lectures"><i>📚</i><strong>المحاضرات</strong><small>كل الملازم مرتبة حسب المادة والقسم</small></button>
+      <button class="gh-c" data-go="qbank"><i>🧠</i><strong>بنك الأسئلة</strong><small>تدرّب، وجرّب أرشيف الامتحانات</small></button></div>
+    <button class="ys-card" id="ys-open"><span class="yt-logo">▶</span><span><strong>شرح يوتيوب لأي موضوع بالملازم</strong><small>فيديوات مثبتة لكل محاضرة</small></span><b>🔎</b></button>
+    <div class="gh-lock"><b>🔒 لطلبة الدفعة بس</b><small>التبليغات · الدرجات والنتائج · المساعد الدراسي والذكي · ملاحظات الطلبة · إضافة الأسئلة · الطلبات · التفاعلات</small></div>
+    <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
+    ${funShell()}</section>`;
+  renderFun();
+  $("#gh-login").onclick = exitGuest;
+  $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch());
+  $$("[data-go]").forEach((b) => (b.onclick = () => { const t = $(`.tabs [data-tab="${b.dataset.go}"]`); t && t.click(); }));
+}
 async function doLogin(e) {
   const b = e.currentTarget; b.disabled = true;
   try { await S.api.signIn(b.dataset.mode); } catch (err) { toast("فشل تسجيل الدخول، حاول مرة ثانية", "err"); console.error(err); }
@@ -221,24 +251,24 @@ function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); ren
 
 /* ---------- الهيكل ---------- */
 // الشريط السفلي: الرئيسية بالنص، ويمينها ويسارها زرّين. الإدارة صارت زر بالأعلى (للكادر والليدرية)
-const TABS = () => [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
+const TABS = () => S.guest ? [["lectures", "المحاضرات", icon.lec], ["feed", "الرئيسية", icon.home], ["qbank", "بنك الأسئلة", icon.qbank]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
     <header class="top top2">
-      <div class="top-side"><button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>
+      <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>`}
 </div>
       ${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.shield}<span>الإدارة</span></button>` : ""}
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="44" height="44"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <div class="top-tools">
         <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
-        <button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
-        <button class="tool ai-tool" id="t-ai">${icon.spark}<span>المساعد الذكي</span></button>
+        ${S.guest ? "" : `<button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
+        <button class="tool ai-tool" id="t-ai">${icon.spark}<span>المساعد الذكي</span></button>`}
         <button class="tool top-help" id="t-help" aria-label="تعليمات">؟</button>
         <button class="tool top-ref" id="t-ref" aria-label="تحديث"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
       </div>
     </header>
-    ${DEMO ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
+    ${DEMO && !S.guest ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
     ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}
     <main id="view"></main>
     ${canPost() ? `<button class="fab" id="fab" aria-label="تبليغ جديد">${icon.plus}</button>` : ""}
@@ -262,9 +292,12 @@ function bindShell() {
     setTimeout(() => location.reload(), 250);
   };
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
+  if (S.guest) { $("#t-login").onclick = exitGuest; }
+  else {
   $("#t-search").onclick = () => openSearch(openAnn);
   $("#t-me").onclick = () => { if (S.tab !== "me") { NAV.push(S.tab); try { history.pushState({ tab: "me" }, ""); } catch {} } S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
+  }
   import("./focus.js").then((m) => m.initFocus()).catch(() => {});
   setTimeout(() => registerPush(), 4000);
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
@@ -320,7 +353,7 @@ function renderTab() {
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
   const v = $("#view");
   enter(v);
-  if (S.tab === "feed") renderFeed();
+  if (S.tab === "feed") S.guest ? renderGuestHome() : renderFeed();
   else if (S.tab === "lectures") renderLectures(v);
   else if (S.tab === "info") renderInfo(v);
   else if (S.tab === "tickets") renderTickets(v);
@@ -576,7 +609,7 @@ async function enableNotifications() {
 // يسجّل الجهاز بـ FCM ويحفظ الرمز (مرة لكل جهاز، ويتجدد كل أسبوع)
 async function registerPush(force = false) {
   const vk = (S.pub && S.pub.vapidKey) || vapidKey;
-  if (DEMO || !vk || !("Notification" in window) || Notification.permission !== "granted") return false;
+  if (S.guest || DEMO || !vk || !("Notification" in window) || Notification.permission !== "granted") return false;
   const k = `mucom50.push.${S.user.uid}`;
   try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (!force && o && Date.now() - o.at < 7 * 864e5) return true; } catch {}
   try {
