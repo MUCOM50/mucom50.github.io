@@ -41,7 +41,7 @@ jobs:
               ver = int(datetime.now(timezone.utc).timestamp() * 1000); db.document("config/public").set({"annVer": ver}, merge=True)
           try: old = json.load(open("__/anns.json"))
           except Exception: old = {}
-          if old.get("ver") == ver and old.get("list") is not None and ver:
+          if old.get("ver") == ver and old.get("list") is not None and ver and os.path.exists("__/site.json"):
               print("unchanged", ver); raise SystemExit
           now = datetime.now(timezone.utc)
           ms = lambda t: int(t.timestamp() * 1000) if hasattr(t, "timestamp") else (t or 0)
