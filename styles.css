@@ -1122,3 +1122,15 @@ details.ds>summary h2{font-size:1rem}
 .up-chip{display:inline-flex;align-items:center;gap:2px;font-size:.66rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--exams-soft);color:var(--exams);margin-inline-start:4px;white-space:nowrap;vertical-align:middle}
 .up-chip.full{background:color-mix(in srgb,#3E8E5B 15%,var(--card));color:#2F7A4A}.up-chip.low{background:var(--urgent-soft);color:var(--urgent)}
 .kc-main .up-chip{align-self:flex-start;margin:2px 0 4px}
+.top-ref{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.top-ref.spin svg{animation:refSpin .7s linear infinite}@keyframes refSpin{to{transform:rotate(360deg)}}
+.top-ref:active{transform:scale(.92)}
+.top-tools{grid-template-columns:1fr 1fr auto}
+.top-tools:has(.top-back:not([hidden])){grid-template-columns:auto 1fr 1fr auto}
+.top-tools .top-ref{width:auto;height:auto;border-radius:14px;padding:0 14px}
+.top-tools{min-width:0}.top-tools .tool{min-width:0}
+@media (max-width:400px){
+  .top-tools:has(.top-back:not([hidden])){grid-template-columns:auto auto 1fr auto;gap:6px}
+  .top-tools:has(.top-back:not([hidden])) #t-search span{display:none}
+  .top-tools:has(.top-back:not([hidden])) #t-search{padding:0 14px}
+}

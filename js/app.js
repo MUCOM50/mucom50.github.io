@@ -234,6 +234,7 @@ function viewShell() {
         <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
         <button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
         <button class="tool ai-tool" id="t-ai">${icon.spark}<span>المساعد الذكي</span></button>
+        <button class="tool top-ref" id="t-ref" aria-label="تحديث"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
       </div>
     </header>
     ${DEMO ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
@@ -251,6 +252,13 @@ function bindShell() {
     renderTab(); scrollTo(0, 0);
   }));
   $("#t-back").onclick = () => goBack();
+  $("#t-ref").onclick = async () => {
+    const b = $("#t-ref"); b.classList.add("spin");
+    // نمسح كاش المحتوى ونتأكد من آخر نسخة للمنصة، بعدين نعيد التحميل
+    try { Object.keys(localStorage).filter((k) => k.startsWith("mucom50.c.")).forEach((k) => localStorage.removeItem(k)); } catch {}
+    try { const r = S.swReg || (await navigator.serviceWorker.getRegistration()); if (r) await r.update(); } catch {}
+    setTimeout(() => location.reload(), 250);
+  };
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
   $("#t-search").onclick = () => openSearch(openAnn);
   $("#t-me").onclick = () => { if (S.tab !== "me") { NAV.push(S.tab); try { history.pushState({ tab: "me" }, ""); } catch {} } S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
