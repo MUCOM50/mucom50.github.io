@@ -1017,3 +1017,8 @@ details.ds>summary h2{font-size:1rem}
 @media (prefers-color-scheme:dark){:root{--reg:#5ED3C4;--reg-soft:#12302C}}
 .card.reg{border-inline-start-color:var(--reg)}.tag.reg{background:var(--reg-soft);color:var(--reg)}.l-ann.reg{border-inline-start-color:var(--reg)}
 .chip.reg.on{background:var(--reg);border-color:var(--reg);color:#fff}
+.up-list{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.up-it{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.up-r{display:flex;gap:6px;align-items:center}.up-r input{flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
+.up-r input[type=number]{flex:0 0 54px}
+.up-bar{height:4px;border-radius:9px;background:var(--general-soft);overflow:hidden}.up-bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
