@@ -374,9 +374,11 @@ function renderFeed() {
       ${[["all", "الكل"], ["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"], ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
     <div id="list"></div>
+    <button class="ys-card" id="ys-open"><span class="yt-logo">▶</span><span><strong>شرح يوتيوب لأي موضوع بملازمك</strong><small>ابحث بالمنهج — فيديوات مختارة للمحاضرة نفسها</small></span><b>🔎</b></button>
     <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}</section>`;
   bindNotifBanner(); renderFun();
+  $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch());
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
