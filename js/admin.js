@@ -483,6 +483,10 @@ async function secSettings() {
     <div class="two"><label class="field"><span>النموذج</span><input name="aim" dir="ltr" value="${esc(ai?.model || "gemini-flash-latest")}"></label>
     <label class="switch"><input type="checkbox" name="aie" ${ai?.enabled !== false ? "checked" : ""}><i></i><span>مفعّل للطلاب</span></label></div>
     <div class="row-actions"><button class="btn" type="button" id="tai">تجربة المفتاح</button></div>
+    <h3 class="mt">📤 حساب رفع الملازم (Google Drive)</h3>
+    <p class="muted small">الملازم اللي ترفعها من «المحاضرات» تنحفظ بدرايف هذا الحساب. يكدر يكون غير حساب دخولك للمنصة.</p>
+    <label class="field"><span>Client ID <em>(من Google Cloud ← Credentials ← Web client)</em></span><input name="dci" dir="ltr" autocomplete="off" value="${esc(priv?.driveClientId || "")}" placeholder="123456-abc.apps.googleusercontent.com"></label>
+    <label class="field"><span>إيميل حساب الرفع</span><input name="dem" dir="ltr" type="email" value="${esc(priv?.driveEmail || "")}" placeholder="norvixa.studio0@gmail.com"></label>
     <h3 class="mt">ربط قناة التلگرام</h3>
     <p class="muted small">كل تبليغ تنشره ينرسل تلقائياً لقناة الدفعة، والتلگرام يوصّل الإشعار للطلاب حتى والمنصة مسكّرة.</p>
     <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
@@ -502,7 +506,9 @@ async function secSettings() {
       const tgt = f.tgt.value.trim(), tgc = f.tgc.value.trim();
       if (tgt && !/^\d+:[\w-]{20,}$/.test(tgt)) return toast("التوكن شكله مو صحيح", "err");
       if (tgc && !/^(@\w{4,}|-?\d{5,})$/.test(tgc)) return toast("معرّف القناة لازم يبدأ بـ @", "err");
-      await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc }, true);
+      const dci = f.dci.value.trim(), dem = f.dem.value.trim();
+      if (dci && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(dci)) return toast("الـ Client ID لازم ينتهي بـ apps.googleusercontent.com", "err");
+      await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
       await S.api.set("config/ai", { key: aik, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked }, true);

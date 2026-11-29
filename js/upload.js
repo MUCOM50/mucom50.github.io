@@ -1,5 +1,5 @@
 // رفع الملازم مباشرة من الموقع: تختار الملفات من التلفون ← تنرفع على Google Drive مالتك ← تنضاف كمحاضرات بروابطها
-// يحتاج: Google Drive API مفعّل بمشروع Firebase، وصلاحية drive.file (المنصة تشوف بس الملفات اللي هي رفعتها)
+// يحتاج: Google Drive API مفعّل بمشروع Firebase + Client ID وإيميل حساب الرفع بالإعدادات. صلاحية drive.file (المنصة تشوف بس الملفات اللي هي رفعتها)
 import { S, audit } from "./state.js";
 import { NOW } from "./data.js";
 import { $, $$, esc, toast, openSheet, closeSheet } from "./ui.js";
@@ -10,10 +10,30 @@ const ROOT = "MUCOM 50 — ملازم المنصة";
 let TOK = null, TOK_AT = 0;
 const demo = () => S.api.demo;
 
+// نطلب صلاحية Drive من حساب الرفع المحدد بالإعدادات (Google Identity Services) — مو بالضرورة حساب الدخول
+let CFG = null;
+async function cfg() { if (!CFG) CFG = (await S.api.get("config/private").catch(() => null)) || {}; return CFG; }
+function loadGIS() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = res; s.onerror = () => rej(new Error("gis")); document.head.appendChild(s); });
+}
 async function token(force = false) {
   if (!force && TOK && Date.now() - TOK_AT < 50 * 60e3) return TOK;
-  TOK = await S.api.googleToken(SCOPE); TOK_AT = Date.now();
-  if (!TOK) throw new Error("notoken");
+  const c = await cfg();
+  if (!c.driveClientId) throw new Error("noclient");
+  await loadGIS();
+  TOK = await new Promise((res, rej) => {
+    const tc = google.accounts.oauth2.initTokenClient({ client_id: c.driveClientId, scope: SCOPE, hint: c.driveEmail || undefined,
+      callback: (r) => (r && r.access_token ? res(r.access_token) : rej(new Error(r.error || "denied"))), error_callback: (e) => rej(new Error((e && e.type) || "popup")) });
+    tc.requestAccessToken({ prompt: TOK ? "" : "consent" });
+  });
+  TOK_AT = Date.now();
+  // نتأكد إن الحساب هو حساب الرفع المطلوب
+  if (c.driveEmail) {
+    const who = await fetch(`${API}/about?fields=user(emailAddress)`, { headers: { Authorization: `Bearer ${TOK}` } }).then((r) => r.json()).catch(() => ({}));
+    const em = who.user && who.user.emailAddress;
+    if (em && em.toLowerCase() !== c.driveEmail.toLowerCase()) { TOK = null; throw new Error("wrongacct:" + em); }
+  }
   return TOK;
 }
 async function gd(path, opt = {}) {
@@ -23,7 +43,7 @@ async function gd(path, opt = {}) {
   if (!r.ok) { const e = await r.json().catch(() => ({})); const m = (e.error && e.error.message) || r.status; throw new Error(String(m)); }
   return r.status === 204 ? {} : r.json();
 }
-const FKEY = "mucom50.dfold";
+const FKEY = "mucom50.dfold2";
 const fcache = () => { try { return JSON.parse(localStorage.getItem(FKEY) || "{}"); } catch { return {}; } };
 async function folder(name, parent) {
   const key = `${parent || "root"}/${name}`, C = fcache();
@@ -68,7 +88,7 @@ const mb = (n) => (n / 1048576).toFixed(1);
 export function openUpload(o) {
   let files = [];
   const b = openSheet(`<div class="form"><h2>📤 رفع ملازم</h2>
-    <p class="muted small">اختار الملفات من تلفونك. كل ملف ينرفع على Google Drive مالتك وينضاف محاضرة بالقسم ويا رابطه. أول مرة يطلب منك Google إذن.</p>
+    <p class="muted small">اختار الملفات من تلفونك. كل ملف ينرفع على Google Drive حساب الرفع (المحدد بالإعدادات) وينضاف محاضرة بالقسم ويا رابطه. أول مرة يطلب منك Google إذن.</p>
     <div class="two"><label class="field"><span>المادة</span><select id="us">${o.SUBJ.map((s) => `<option value="${esc(s.id)}" ${s.id === o.subj ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label class="field"><span>النوع</span><select id="uk">${Object.entries(o.KINDS).map(([k, t]) => `<option value="${k}" ${(o.kind || "theory") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
     <label class="field"><span>القسم</span><input id="usec" list="usecl" dir="auto" maxlength="80" value="${esc(o.section || "")}" placeholder="مثل Pharmacokinetics"><datalist id="usecl"></datalist></label>
@@ -97,7 +117,8 @@ export function openUpload(o) {
     const btn = $("#ugo", b); btn.disabled = true; btn.textContent = "يطلب إذن Google…";
     try { if (!demo()) await token(); }
     catch (e) { console.error(e); btn.disabled = false; btn.textContent = "رفع وإضافة";
-      return toast(/popup|cancel/i.test(String(e.code || e.message)) ? "انسدت نافذة Google — حاول مرة ثانية" : "ما انطى Google إذن — تأكد إن Drive API مفعّل", "err"); }
+      const m = String(e.message || "");
+      return toast(m === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : m.startsWith("wrongacct:") ? `اخترت ${m.slice(10)} — اختار حساب الرفع المحدد بالإعدادات` : /popup/i.test(m) ? "انسدت نافذة Google — حاول مرة ثانية" : "ما انطى Google إذن: " + m, "err"); }
     const subjName = (o.SUBJ.find((s) => s.id === subj) || {}).name || subj;
     let parent = null;
     try { if (!demo()) { const r = await folder(ROOT, null), sf = await folder(subjName, r); parent = await folder(section, sf); } }
