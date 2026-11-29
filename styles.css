@@ -1068,3 +1068,37 @@ details.ds>summary h2{font-size:1rem}
 .fpill{position:fixed;z-index:30;top:calc(10px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;border:0;background:var(--ink);color:var(--paper);font:inherit;font-size:.82rem;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;animation:rise .3s ease both}
 .fpill b{font-variant-numeric:tabular-nums;font-size:.95rem}.fpill i{font-style:normal}.fpill span{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .fpill.break{background:var(--lectures)}.fpill.paused{opacity:.75}
+/* ---------- تحديات اليوم ---------- */
+.gm-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 8px}.gm-h h3{margin:0;font-size:.95rem}.gm-h small{color:var(--muted);font-size:.72rem}
+.gm-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gm{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:var(--r);border:1px solid var(--line);background:linear-gradient(150deg,var(--lectures-soft),var(--card) 70%);box-shadow:var(--shadow);color:var(--ink);transition:transform .15s}
+.gm.case{background:linear-gradient(150deg,var(--urgent-soft),var(--card) 70%)}
+.gm:active{transform:scale(.97)}
+.gm-i{font-size:1.7rem;line-height:1}.gm strong{font-size:.95rem}.gm small{font-size:.72rem;color:var(--muted);line-height:1.4}
+.gm>i{position:absolute;top:10px;inset-inline-end:10px;font-style:normal;font-size:.72rem;font-weight:700;color:var(--exams)}
+.wd{display:flex;flex-direction:column;gap:10px}
+.wd-grid{display:flex;flex-direction:column;gap:6px;align-items:center;margin:6px 0}
+.wd-row{display:grid;grid-template-columns:repeat(5,52px);gap:6px}
+.wd-row span{height:52px;display:grid;place-items:center;border:2px solid var(--line);border-radius:10px;font-weight:800;font-size:1.45rem;text-transform:uppercase;color:var(--ink);background:var(--card)}
+.wd-row span.t{border-color:var(--muted);animation:pop .15s ease}
+.wd-row span.g,.wd-row span.y,.wd-row span.x{color:#fff;border-color:transparent;animation:wdFlip .5s ease both}
+.wd-row span.g{background:#3E8E5B}.wd-row span.y{background:#C9A23A}.wd-row span.x{background:#7A746B}
+@keyframes wdFlip{0%{transform:rotateX(90deg)}100%{transform:none}}
+.wd-row.shake{animation:wdShake .35s}@keyframes wdShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.wd-kb{display:flex;flex-direction:column;gap:6px;align-items:center}
+.wd-kb div{display:flex;gap:4px;width:100%;justify-content:center}
+.wd-kb button{flex:1;max-width:36px;height:46px;border:0;border-radius:8px;background:var(--general-soft);color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;padding:0}
+.wd-kb button.wide{max-width:64px;flex:1.6;font-size:.72rem}
+.wd-kb button.g{background:#3E8E5B;color:#fff}.wd-kb button.y{background:#C9A23A;color:#fff}.wd-kb button.x{background:#7A746B;color:#fff;opacity:.7}
+.wd-end{text-align:center;padding:12px;border-radius:var(--r-sm);background:var(--paper);display:flex;flex-direction:column;gap:6px;align-items:center}
+.wd-end.win{background:color-mix(in srgb,#3E8E5B 14%,var(--card))}.wd-end p{margin:0}.wd-end b{letter-spacing:.15em}
+.cs{display:flex;flex-direction:column;gap:10px}
+.cs-h{display:flex;justify-content:space-between;align-items:center;font-weight:700}.cs-h i{font-style:normal;font-size:.72rem;color:var(--muted);font-weight:500}
+.cs-v{text-align:left;line-height:1.7;background:var(--paper);padding:12px;border-radius:var(--r-sm);margin:0}
+.cs-q{text-align:left;font-weight:700;margin:0}
+.cs-o{display:flex;flex-direction:column;gap:6px}.cs-o .opt{text-align:left}
+.cs-o .opt.ok{background:color-mix(in srgb,#3E8E5B 18%,var(--card));border-color:#3E8E5B}
+.cs-o .opt.bad{background:var(--urgent-soft);border-color:var(--urgent)}
+.cs-ex{padding:12px;border-radius:var(--r-sm);background:var(--urgent-soft);display:flex;flex-direction:column;gap:6px;animation:rise .3s ease both}
+.cs-ex.win{background:color-mix(in srgb,#3E8E5B 14%,var(--card))}.cs-ex p{margin:0;line-height:1.8}
+@media (max-width:360px){.wd-row{grid-template-columns:repeat(5,46px)}.wd-row span{height:46px}}

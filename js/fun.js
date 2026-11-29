@@ -11,10 +11,12 @@ const ago = (ts) => { const m = Math.max(1, Math.round((Date.now() / 1000 - ts) 
 
 export function funShell() {
   return `<section class="fun"><div class="fact" id="fact"><div class="skel sm"></div></div>
+    <div id="games-slot"></div>
     <div class="news-h"><h3>📰 آخر الأخبار الطبية</h3><button class="lnk" id="news-all">الكل ←</button></div>
     <div class="news-row" id="news-row"><div class="skel sm"></div></div></section>`;
 }
 export async function renderFun() {
+  import("./games.js").then((m) => { const sl = $("#games-slot"); if (sl) { sl.innerHTML = m.gamesShell(); m.renderGames(); } }).catch((e) => console.error(e));
   const L = await facts(); const el = $("#fact");
   if (el && L.length) { if (cur < 0) cur = dayIdx(L.length); drawFact(el, L); } else if (el) el.remove();
   const n = await news(); const row = $("#news-row"); if (!row) return;
