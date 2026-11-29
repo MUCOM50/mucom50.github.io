@@ -1,7 +1,7 @@
 // تبويب «المحاضرات»: مكتبة المحاضرات حسب المادة + تقدّم الطالب
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
 import { S, isStaff, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, doneSet, setDone } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel } from "./ui.js";
 import { publish } from "./compose.js";
 import { openLecturePage, linkKind } from "./lecture.js";
 
@@ -373,7 +373,7 @@ function draw() {
   if (q) {
     const nz = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     const ws = nz(q).split(" ").filter(Boolean);
-    list = list.filter((l) => { const hay = nz(`${l.section || ""} ${l.title} ${l.lecturer || ""} lec ${l.number || ""}`); return ws.every((w) => hay.includes(w)); });
+    list = list.filter((l) => { const hay = nz(`${l.section || ""} ${l.title} ${l.lecturer || ""} lec ${l.number || ""} ${l.numTo || ""}`); return ws.every((w) => hay.includes(w)); });
   }
   if (!list.length) { el.innerHTML = `<div class="empty"><p>${n ? "ماكو نتائج" : `ماكو محاضرات ${KINDS[kind]} بهالمادة بعد`}</p></div>`; return; }
   // الأقسام (Cell Injury، Inflammation…): ترتيبها حسب أول محاضرة انضافت بيها
@@ -383,7 +383,7 @@ function draw() {
   const keys = [...groups.keys()].sort((x, y) => (x === "" ? 1 : y === "" ? -1 : 0));
   const open = q || todo || keys.length === 1;
   const card = (l) => `<article class="lec ${done.has(l.id) ? "done" : ""}" data-l="${esc(l.id)}">
-    <span class="lnum">${l.number ? esc(l.number) : "•"}</span>
+    <span class="lnum ${l.numTo ? "wide" : ""}">${l.number ? esc(numLabel(l)) : "•"}</span>
     <div class="lec-main">
       <div class="card-meta">${l.target !== "all" ? `<span class="tgt">${esc(targetLabel(l.target))}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
       <h3 dir="auto">${esc(l.title)}</h3>
@@ -444,7 +444,7 @@ function openLecture(l = null, presetSection = "") {
     <label class="field"><span>القسم <em>(مثل Cell Injury، Inflammation)</em></span><input name="section" list="secs" maxlength="80" dir="auto" value="${esc(l?.section ?? presetSection)}" placeholder="اختار قسم موجود أو اكتب جديد"><datalist id="secs">${sectionsOf().map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>
     <label class="field"><span>العنوان</span><input name="title" required maxlength="140" value="${esc(l?.title || "")}" placeholder="Lec 1 — Acute inflammation"></label>
     <div class="two">
-      <label class="field"><span>رقم المحاضرة <em>(اختياري)</em></span><input name="number" type="number" min="1" max="200" inputmode="numeric" value="${esc(l?.number || "")}"></label>
+      <label class="field"><span>رقم المحاضرة <em>(اختياري)</em></span><input name="number" type="text" maxlength="9" dir="ltr" placeholder="مثل 2 أو 2+3" value="${esc(numLabel(l) || "")}"></label>
       <label class="field"><span>التاريخ <em>(اختياري)</em></span><input name="date" type="date" value="${toLocalInput(l?.date)}"></label>
     </div>
     <label class="field"><span>المحاضِر <em>(اختياري)</em></span><input name="lecturer" maxlength="80" value="${esc(l?.lecturer || "")}"></label>
@@ -495,7 +495,7 @@ function openLecture(l = null, presetSection = "") {
     if (busy) return toast("انتظر يخلص الرفع", "err");
     const links = LK.filter((x) => x.url).map((x) => ({ label: (x.label || "").trim() || "ملف", url: x.url.trim() }));
     if (links.some((x) => !/^https:\/\/\S+$/.test(x.url))) return toast("كل رابط لازم يبدأ بـ https://", "err");
-    const data = { subject: f.subject.value, kind: f.kind.value, title: f.title.value.trim(), number: f.number.value ? +f.number.value : null,
+    const data = { subject: f.subject.value, kind: f.kind.value, title: f.title.value.trim(), ...parseNum(f.number.value),
       date: ts(f.date.value ? new Date(f.date.value + "T09:00:00").getTime() : null), lecturer: f.lecturer.value.trim(), links: links.slice(0, 8), target: f.target.value, section: f.section.value.trim() };
     if (!l) data.order = Date.now();
     if (!data.title) return toast("اكتب العنوان", "err");
@@ -507,7 +507,7 @@ function openLecture(l = null, presetSection = "") {
         audit("lecture_create", id, data.title);
         if (f.announce.checked) {
           const sName = (SUBJ.find((s) => s.id === data.subject) || {}).name || "";
-          await publish({ title: `${sName}: ${data.title}`, body: `انضافت محاضرة جديدة (${KINDS[data.kind]}${data.number ? ` · رقم ${data.number}` : ""}) — تلكاها بتبويب «المحاضرات».`, category: "lectures", target: data.target, links: links.map((x) => x.url), pinned: false, requireAck: false });
+          await publish({ title: `${sName}: ${data.title}`, body: `انضافت محاضرة جديدة (${KINDS[data.kind]}${data.number ? ` · رقم ${numLabel(data)}` : ""}) — تلكاها بتبويب «المحاضرات».`, category: "lectures", target: data.target, links: links.map((x) => x.url), pinned: false, requireAck: false });
         }
       }
       cache = {}; totals = {}; closeSheet(); toast("تم الحفظ"); subj = data.subject; kind = data.kind; renderLectures($("#view"));

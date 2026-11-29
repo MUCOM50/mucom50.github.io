@@ -17,6 +17,14 @@ export const fmtDate = (ms) => new Date(ms).toLocaleDateString("ar-IQ-u-nu-latn"
 export const fmtDay = (ms) => new Date(ms).toLocaleDateString("ar-IQ-u-nu-latn", { weekday: "long", month: "long", day: "numeric" });
 export const fmtDateTime = (ms) => new Date(ms).toLocaleString("ar-IQ-u-nu-latn", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
 export const toLocalInput = (ms, withTime) => { if (!ms) return ""; const s = new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString(); return withTime ? s.slice(0, 16) : s.slice(0, 10); };
+// رقم المحاضرة: «2» أو محاضرتين بملف وحد «2+3» (نخزن number=2 و numTo=3)
+export function parseNum(v) {
+  const n = String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).match(/\d{1,3}/g);
+  if (!n) return { number: null, numTo: null };
+  const a = +n[0], b = +n[n.length - 1];
+  return { number: a || null, numTo: b > a ? b : null };
+}
+export const numLabel = (l) => (!l || !l.number ? "" : l.numTo && l.numTo > l.number ? (l.numTo - l.number === 1 ? `${l.number}+${l.numTo}` : `${l.number}–${l.numTo}`) : String(l.number));
 export const targetLabel = (t) => (t === "all" ? "كل الدفعة" : t.length === 1 ? `مجموعة ${t}` : `كروب ${t}`);
 
 export function toast(msg, kind = "") {
@@ -46,7 +54,7 @@ export function openSheet(html, cls = "") {
 }
 export function closeSheet(fromPop = false) {
   const r = $("#sheet-root"); r.classList.remove("open"); document.body.classList.remove("locked");
-  if (r.dataset.hist) { delete r.dataset.hist; if (!fromPop && history.state && history.state.sheet) try { history.back(); } catch {} }
+  if (r.dataset.hist) { delete r.dataset.hist; if (!fromPop && history.state && history.state.sheet) try { window.__navHandled = true; history.back(); } catch {} }
   setTimeout(() => dispatchEvent(new Event("navchange")), 0);
   setTimeout(() => { if (!r.classList.contains("open")) r.innerHTML = ""; }, 220);
 }
