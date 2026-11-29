@@ -72,7 +72,14 @@ function mergeAnns() {
   const seen = new Set(S.live.map((a) => a.id));
   S.anns = S.live.concat(S.older.filter((a) => !seen.has(a.id)));
 }
+// اللي قريته ينحفظ بالتلفون، فما نسأل السيرفر عنه مرة ثانية
+const rk = () => "mucom50.rd." + (S.user && S.user.uid);
+function readsLocal() { try { return JSON.parse(localStorage.getItem(rk()) || "{}"); } catch { return {}; } }
+function saveReadsLocal() { try { const o = {}; S.reads.forEach((v, k) => (o[k] = { ack: !!v.ack })); const ks = Object.keys(o); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach((k) => delete o[k]); localStorage.setItem(rk(), JSON.stringify(o)); } catch {} }
 async function checkReads() {
+  if (S.guest) return;
+  const loc = readsLocal();
+  S.anns.forEach((a) => { if (loc[a.id] && !S.reads.has(a.id)) { S.reads.set(a.id, loc[a.id]); S.checked.add(a.id); } });
   const ids = S.anns.map((a) => a.id).filter((id) => !S.checked.has(id));
   for (let i = 0; i < ids.length; i += 30) {
     const chunk = ids.slice(i, i + 30);
@@ -81,6 +88,7 @@ async function checkReads() {
       chunk.forEach((id) => S.checked.add(id));
     } catch (e) { console.warn(e); }
   }
+  saveReadsLocal();
 }
 async function loadOlder(btn) {
   const last = S.anns[S.anns.length - 1]; if (!last) return;
@@ -507,7 +515,7 @@ async function openAnn(id) {
   </article>`);
   const mark = (ack) => {
     const data = ack ? { at: NOW, ack: true } : { at: NOW };
-    S.reads.set(id, { ...(S.reads.get(id) || {}), ...data, ack: ack || (S.reads.get(id) || {}).ack });
+    S.reads.set(id, { ...(S.reads.get(id) || {}), ...data, ack: ack || (S.reads.get(id) || {}).ack }); saveReadsLocal();
     return S.api.batch([{ op: "set", path: `announcements/${id}/reads/${S.user.uid}`, data, merge: true }, { op: "set", path: `users/${S.user.uid}/reads/${id}`, data, merge: true }]);
   };
   if (a.img) import("./annimg.js").then((m) => { m.hydrateImgs(b); setTimeout(() => m.zoomable(b), 50); const t = setInterval(() => { if (b.querySelector(".ann-img img")) { m.zoomable(b); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 8000); });

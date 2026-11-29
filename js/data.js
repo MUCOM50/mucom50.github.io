@@ -11,7 +11,7 @@ export const ROLES = { admin: "ممثل", assistant: "مساعد", leader: "قا
 export const TICKET_TYPES = { question: "سؤال", grade: "اعتراض درجة", complaint: "شكوى", suggestion: "اقتراح", other: "أخرى" };
 export const TICKET_STATUS = { open: "جديد", progress: "قيد المتابعة", closed: "منتهي" };
 export const EVENT_TYPES = { exam: "امتحان", deadline: "موعد تسليم", event: "فعالية", holiday: "عطلة" };
-export const PAGE = 30;
+export const PAGE = 15; // تبليغات أقل بكل فتحة = قراءات أقل (والباقي بزر «عرض الأقدم»)
 
 const FB_VER = "10.12.2";
 // يتحدد عند الإقلاع: إعدادات config.js، أو تلقائياً من Firebase Hosting، وإلا وضع تجريبي
