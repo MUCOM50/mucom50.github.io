@@ -6,7 +6,7 @@ export const GROUPS = MAIN_GROUPS.flatMap((m) => Array.from({ length: GROUP_LAYO
 export const SERIES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0, GROUPS.length); // A1=A ... B6=L
 export const TARGETS = ["all", ...MAIN_GROUPS, ...GROUPS];
 export const STAGE_NAMES = { 1: "الأولى", 2: "الثانية", 3: "الثالثة", 4: "الرابعة", 5: "الخامسة", 6: "السادسة" };
-export const CATEGORIES = { urgent: "عاجل", exams: "امتحانات", lectures: "محاضرات", general: "عام" };
+export const CATEGORIES = { urgent: "عاجل", exams: "امتحانات", lectures: "محاضرات", reg: "التسجيل", general: "عام" };
 export const ROLES = { admin: "ممثل", assistant: "مساعد", leader: "قائد كروب", student: "طالب" };
 export const TICKET_TYPES = { question: "سؤال", grade: "اعتراض درجة", complaint: "شكوى", suggestion: "اقتراح", other: "أخرى" };
 export const TICKET_STATUS = { open: "جديد", progress: "قيد المتابعة", closed: "منتهي" };
@@ -246,6 +246,7 @@ function seed(store) {
     ["a2", "جدول امتحانات نصف السنة", "تم إصدار جدول امتحانات نصف السنة للمرحلة الثالثة. الامتحانات تبدأ الساعة التاسعة صباحاً.\nالحضور قبل الموعد بـ 20 دقيقة.", "exams", "all", false, false, 1 * D, null],
     ["a3", "محاضرة تعويضية — Pharmacology", "محاضرة تعويضية لمادة الأدوية يوم الثلاثاء الساعة 12 ظهراً في القاعة الكبرى.", "lectures", "A", false, false, 1.5 * D, null],
     ["a4", "تبديل دوام Skill Lab لكروب A3", "كروب A3: دوام Skill Lab هذا الأسبوع يكون يوم الأربعاء بدل الخميس.", "general", "A3", false, false, 3 * D, null],
+    ["a6", "فتح التسجيل على السكن الداخلي", "التسجيل مفتوح لحد يوم الخميس عن طريق الرابط المرفق.", "reg", "all", false, false, 6 * D, null],
     ["a5", "توزيع مجاميع السمنار", "تم نشر توزيع مجاميع سمنار الباثولوجي مع عناوين المواضيع — تجده بتبويب «دراستي».", "general", "B", false, false, 5 * D, null]
   ];
   anns.forEach(([id, title, body, category, target, pinned, requireAck, age, exp]) =>
