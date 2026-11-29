@@ -7,7 +7,7 @@ import { openCompose, mirrorToTelegram } from "./compose.js";
 import { renderInfo } from "./info.js";
 import { renderTickets, openNew as openTicketForm } from "./tickets.js";
 import { renderAdmin } from "./admin.js";
-import { renderLectures, openPath, openLectureById } from "./lectures.js";
+import { renderLectures, openPath, openLectureById, lecLevel, lecBack } from "./lectures.js";
 import { renderLanding } from "./site.js";
 import { openSearch, openAssistant } from "./ai.js";
 import { renderBank, bankHome } from "./qbank.js";
@@ -231,6 +231,7 @@ function viewShell() {
       ${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.shield}<span>الإدارة</span></button>` : ""}
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="44" height="44"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <div class="top-tools">
+        <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
         <button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
         <button class="tool ai-tool" id="t-ai">${icon.spark}<span>المساعد الذكي</span></button>
       </div>
@@ -245,12 +246,14 @@ function viewShell() {
 function bindShell() {
   $$("[data-tab]").forEach((b) => (b.onclick = () => {
     if (S.tab === b.dataset.tab && b.dataset.tab === "qbank") bankHome(); // ضغطة ثانية على التبويب ترجع لأوله
+    if (S.tab !== b.dataset.tab) { NAV.push(S.tab); if (NAV.length > 20) NAV.shift(); try { history.pushState({ tab: b.dataset.tab }, ""); } catch {} }
     S.tab = b.dataset.tab; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
     renderTab(); scrollTo(0, 0);
   }));
+  $("#t-back").onclick = () => goBack();
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();
   $("#t-search").onclick = () => openSearch(openAnn);
-  $("#t-me").onclick = () => { S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
+  $("#t-me").onclick = () => { if (S.tab !== "me") { NAV.push(S.tab); try { history.pushState({ tab: "me" }, ""); } catch {} } S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
   import("./focus.js").then((m) => m.initFocus()).catch(() => {});
   setTimeout(() => registerPush(), 4000);
@@ -270,7 +273,37 @@ function bindShell() {
     S.api.demoSetRole(order[(order.indexOf(S.profile.role) + 1) % order.length]);
   };
 }
+/* ---------- الرجوع: يسد الورقة، أو يرجع مستوى بالمحاضرات، أو للتبويب اللي قبله ---------- */
+const NAV = [];
+function canBack() {
+  if (document.querySelector("#sheet-root.open")) return true;
+  if (S.tab === "lectures" && lecLevel()) return true;
+  return NAV.length > 0 || (S.tab && S.tab !== "feed");
+}
+function goBack() {
+  if (document.querySelector("#sheet-root.open")) return closeSheet();
+  if (history.state && (history.state.tab || history.state.lec)) return history.back();
+  backTab();
+}
+function backTab() {
+  if (S.tab === "lectures" && lecLevel()) return lecBack();
+  const t = NAV.pop() || "feed";
+  S.tab = t; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === t));
+  renderTab(); scrollTo(0, 0);
+}
+addEventListener("popstate", () => {
+  if (!$(".shell")) return;
+  setTimeout(() => {
+    if (window.__navHandled) { window.__navHandled = false; return updBack(); } // الورقة أو المحاضرات تعاملت وياها
+    if (NAV.length) backTab();
+    updBack();
+  }, 0);
+});
+function updBack() { const b = $("#t-back"); if (b) b.hidden = !canBack(); }
+addEventListener("navchange", updBack);
+
 function renderTab() {
+  setTimeout(updBack, 0);
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
   const v = $("#view");
   enter(v);
