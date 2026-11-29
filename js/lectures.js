@@ -97,8 +97,13 @@ const visible = () => (cache[subj] || []).filter((l) => isStaff() || targetsMe(l
 const crumbs = () => `<nav class="crumbs">
   <button data-up="0">المواد</button>${kind ? `<i>‹</i><button data-up="1" dir="auto">${esc(subjName(subj))}</button><i>‹</i><span>${KINDS[kind]}</span>` : `<i>‹</i><span dir="auto">${esc(subjName(subj))}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") { subj = null; kind = null; } else kind = null; renderLectures(v); }));
-const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm" id="lec-import">استيراد</button><button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
-const bindStaff = (v) => { const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; const mp = $("#menu-paste", v); if (mp) mp.onclick = openMenuPaste; const lp = $("#links-paste", v); if (lp) lp.onclick = openLinksPaste; };
+const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm primary" id="lec-up">📤 رفع ملازم</button><button class="btn sm" id="lec-import">استيراد</button><button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
+const upOpts = (section = "") => ({ SUBJ, subj, kind, section, KINDS,
+  sections: (sb, k) => [...new Set((cache[sb] || []).filter((l) => l.kind === k).map((l) => (l.section || "").trim()).filter(Boolean))],
+  existing: (sb, k, sec) => (cache[sb] || []).filter((l) => l.kind === k && (l.section || "").trim() === sec),
+  done: (sb, k) => { cache = {}; totals = {}; subj = sb; kind = k; renderLectures($("#view")); } });
+const openUp = async (section) => { if (!cache[subj]) await load(); (await import("./upload.js")).openUpload(upOpts(section)); };
+const bindStaff = (v) => { const up = $("#lec-up", v); if (up) up.onclick = () => openUp(""); const a = $("#lec-add", v); if (a) a.onclick = () => openLecture(); const i = $("#lec-import", v); if (i) i.onclick = openImport; const sa = $("#sec-add", v); if (sa) sa.onclick = openSectionAdd; const mp = $("#menu-paste", v); if (mp) mp.onclick = openMenuPaste; const lp = $("#links-paste", v); if (lp) lp.onclick = openLinksPaste; };
 
 /* ---------- لصق كل الروابط مرة وحدة ---------- */
 // يفهم ثلاث أشكال (وتكدر تخلطها):
@@ -365,7 +370,7 @@ function draw() {
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
       <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || "محاضرات أخرى")}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
-      ${isStaff() && k ? `<div class="lsec-staff"><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      ${isStaff() && k ? `<div class="lsec-staff"><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
   if (focusSec) { const t = [...$$(".lsec-h", el)].find((x) => x.dataset.sec === focusSec); focusSec = ""; if (t) { t.parentElement.classList.add("open", "flash"); setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 120); } }
@@ -374,6 +379,7 @@ function draw() {
     sec.classList.toggle("open"); sec.classList.contains("open") ? openSecs.add(key) : openSecs.delete(key);
   }));
   $$("[data-addto]", el).forEach((x) => (x.onclick = () => openLecture(null, x.dataset.addto)));
+  $$("[data-upto]", el).forEach((x) => (x.onclick = () => openUp(x.dataset.upto)));
   $$("[data-ren]", el).forEach((x) => (x.onclick = () => renameSection(x.dataset.ren)));
   $$("[data-links]", el).forEach((x) => (x.onclick = () => openSectionLinks(x.dataset.links)));
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));

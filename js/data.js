@@ -93,6 +93,13 @@ async function firebaseApi(firebaseConfig) {
       }
     },
     signOut() { return A.signOut(auth); },
+    // صلاحية إضافية (مثل رفع الملفات على Drive) — نافذة Google صغيرة، وترجّع access token لساعة
+    async googleToken(scope) {
+      const p = new A.GoogleAuthProvider(); p.addScope(scope);
+      p.setCustomParameters({ login_hint: auth.currentUser && auth.currentUser.email || "" });
+      const r = await A.reauthenticateWithPopup(auth.currentUser, p);
+      const c = A.GoogleAuthProvider.credentialFromResult(r); return c && c.accessToken;
+    },
     async get(p) { try { const d = await F.getDoc(F.doc(db, p)); return d.exists() ? snapDoc(d) : null; } catch (e) { if (e.code === "permission-denied") return null; throw e; } },
     async query(p, spec) { const s = await F.getDocs(buildQ(p, spec)); return s.docs.map(snapDoc); },
     // عدّ بدون تحميل الوثائق (قراءة وحدة لكل 1000)
@@ -167,6 +174,7 @@ function demoApi() {
   const me = () => store.get(`users/${UID}`);
   return {
     demo: true,
+    async googleToken() { return "demo"; },
     onAuth(cb) { authCb = cb; setTimeout(() => cb(signedIn ? { uid: UID, email: EMAIL } : null), 100); return () => {}; },
     // mode "new" = تجربة التسجيل كطالب جديد
     async signIn(mode) {

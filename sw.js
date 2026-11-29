@@ -1,6 +1,6 @@
 // Service worker: يخزن واجهة التطبيق، ويستقبل الإشعارات (FCM) إذا مفعّلة
-const CACHE = "mucom50-v49";
-const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/study.js", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/favicon.png"];
+const CACHE = "mucom50-v50";
+const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/study.js", "js/upload.js", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/favicon.png"];
 
 // إعدادات Firebase تجي من رابط التسجيل (sw.js?apiKey=...)
 const P = new URL(self.location).searchParams;
