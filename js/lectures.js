@@ -397,7 +397,7 @@ function draw() {
       ${l.lecturer ? `<p class="muted small">${esc(l.lecturer)}</p>` : ""}
       <div class="lec-act">${fileOf(l) ? `<a class="qa file" href="${esc(fileOf(l))}" target="_blank" rel="noopener">📄 الملزمة</a>` : `<span class="qa none">⏳ الملف بعده</span>`}
         <button class="qa ytq" data-yt="${esc(l.id)}"><span class="yt-logo">▶</span> شرح${nVid(l) ? ` · ${nVid(l)}` : ""}</button>
-        <span class="qa go">التفاصيل ←</span></div>
+        <button class="qa aiq" data-ai="${esc(l.id)}">🧠 لخّصلي${l.ai ? " ✓" : ""}</button></div>
     </div>
     <button class="chk" data-done="${esc(l.id)}" aria-label="${done.has(l.id) ? "إلغاء" : "خلصتها"}">${done.has(l.id) ? icon.check : ""}</button>
   </article>`;
@@ -408,7 +408,7 @@ function draw() {
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
       <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || (kind === "practical" ? (keys.length > 1 ? "مختبرات أخرى" : "المختبرات") : "محاضرات أخرى"))}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
-      ${isStaff() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      ${isStaff() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm primary-soft" data-prep="${esc(k)}">🧠 جهّز المساعد (${L.filter((l) => l.ai).length}/${L.length})</button><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
   if (focusSec) { const t = [...$$(".lsec-h", el)].find((x) => x.dataset.sec === focusSec); focusSec = ""; if (t) { t.parentElement.classList.add("open", "flash"); setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 120); } }
@@ -422,6 +422,8 @@ function draw() {
   $$("[data-ren]", el).forEach((x) => (x.onclick = () => renameSection(x.dataset.ren)));
   $$("[data-links]", el).forEach((x) => (x.onclick = () => openSectionLinks(x.dataset.links)));
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
+  $$("[data-ai]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.ai); if (l) import("./lecai.js").then((m) => m.openLectureAI(l, { subjName: subjName(l.subject), onChange: () => draw() })); }));
+  $$("[data-prep]", el).forEach((x) => (x.onclick = () => import("./lecai.js").then((m) => m.prepSection(groups.get(x.dataset.prep) || [], () => draw()))));
   $$("[data-yt]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.yt); if (l) import("./youtube.js").then((m) => m.openYouTube(l, { subjName: subjName(l.subject), onChange: () => draw() })); }));
   $$("[data-l]", el).forEach((card) => (card.onclick = (e) => {
     if (e.target.closest("a,button")) return;

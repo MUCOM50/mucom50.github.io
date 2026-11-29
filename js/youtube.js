@@ -56,18 +56,6 @@ Only real URLs you found in search results. No other text.`;
   return vids.filter((_, i) => ok[i]).slice(0, 6);
 }
 
-// المساعد يقرا ملف المحاضرة ويطلع مواضيعها وكلمات بحث دقيقة (للكادر — تنحفظ بالمحاضرة للكل)
-async function readFile(l, blob) {
-  const { geminiRaw, aiReady } = await import("./ai.js");
-  if (!(await aiReady())) throw new Error("فعّل المساعد الذكي من الإعدادات أول");
-  if (blob.size > 18 * 1048576) throw new Error("الملف أكبر من 18MB");
-  const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  const out = await geminiRaw([{ role: "user", parts: [{ inlineData: { mimeType: "application/pdf", data: b64 } }, { text: `This is a medical lecture handout titled "${l.title}". List its 3-7 main topics (short English phrases as used in textbooks) and 3 precise YouTube search queries a student would use to find an explanation of exactly this content. JSON: {"topics":["..."],"queries":["..."]}` }] }],
-    "Reply with JSON only.", { json: true, max: 600 });
-  const j = JSON.parse(out.replace(/^```json|```$/g, "").trim());
-  return { topics: (j.topics || []).map(String).slice(0, 7), yq: (j.queries || []).map(String).slice(0, 4) };
-}
-
 export async function openYouTube(l, ctx = {}) {
   const subjName = ctx.subjName || "";
   const official = (l.links || []).filter((x) => ytId(x.url)).map((x) => ({ id: ytId(x.url), t: x.label, ch: "من الكادر" }));
@@ -123,7 +111,8 @@ export async function openYouTube(l, ctx = {}) {
         if (fid && up.driveReady()) blob = await up.driveFetch(fid).catch(() => null);
         if (!blob) blob = await pickPdf();
         if (!blob) { rd.disabled = false; rd.textContent = "📄 خلي المساعد يقرا الملف"; return; }
-        const r = await readFile(l, blob); await save(r, "قرا الملف ✓ — هسة البحث أدق"); found = null; draw();
+        const ax = await import("./lecai.js"); const d = await ax.digestPdf(l, blob); await ax.saveDigest(l, d);
+        toast("قرا الملف ✓ — البحث أدق، والمساعد الدراسي صار جاهز"); ctx.onChange && ctx.onChange(l); found = null; draw();
       } catch (err) { console.error(err); toast(String(err.message || "تعذر").slice(0, 100), "err"); rd.disabled = false; rd.textContent = "📄 خلي المساعد يقرا الملف"; }
     };
     const ad = $("#yt-add", b); if (ad) ad.onclick = async () => {
