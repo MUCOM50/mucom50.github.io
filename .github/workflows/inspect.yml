@@ -27,6 +27,8 @@ jobs:
           for a in db.collection("audit").order_by("at", direction=firestore.Query.DESCENDING).limit(40).stream():
               x = a.to_dict()
               if str(x.get("action","")).startswith(("paper", "q")): print("AUDIT", x.get("action"), x.get("target"), "|", str(x.get("detail",""))[:80], "|", x.get("at"))
+          for d in db.collection("subjects").stream():
+              x = d.to_dict(); print("SUBJ", d.id, "|", x.get("name"), "| stage", x.get("stage"))
           pend = list(db.collection("questions").where("status", "==", "pending").stream())
           print("PENDING STUDENT QUESTIONS", len(pend))
           from collections import Counter
