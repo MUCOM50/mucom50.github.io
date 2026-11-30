@@ -1423,3 +1423,5 @@ details.ds>summary h2{font-size:1rem}
 .gs-h{display:flex;align-items:center;gap:8px}
 .gs-in{display:flex;gap:8px;margin:10px 0}.gs-in input{flex:1;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid var(--line);font:inherit;background:var(--bg,#fff)}
 .gs-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cimg-p{display:flex;flex-direction:column;gap:6px}.cimg-p img{width:100%;max-height:260px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#0001}
+.c-img.nimg{min-height:60px}

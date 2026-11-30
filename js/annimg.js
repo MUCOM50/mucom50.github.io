@@ -3,7 +3,7 @@ import { S } from "./state.js";
 import { $$, esc } from "./ui.js";
 
 const MAX = 700 * 1024;
-export async function compressImage(file) {
+export async function compressImage(file, max = MAX) {
   if (!/^image\//.test(file.type)) throw new Error("لازم صورة");
   const url = URL.createObjectURL(file);
   try {
@@ -13,7 +13,7 @@ export async function compressImage(file) {
       const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
       const d = c.toDataURL("image/jpeg", q);
-      if (d.length < MAX) return d;
+      if (d.length < max) return d;
     }
     throw new Error("الصورة كبيرة كلش");
   } finally { URL.revokeObjectURL(url); }
@@ -25,6 +25,10 @@ export async function getImg(id) {
   const p = S.api.get(`annimg/${id}`).then((x) => (x && x.d) || "").catch(() => "");
   mem.set(id, p); return p;
 }
+// صور ملاحظات الطلبة: nimg/{id} (أصغر — لحد ~300KB)
+const nmem = new Map();
+export function getNoteImg(id) { if (!nmem.has(id)) nmem.set(id, S.api.get(`nimg/${id}`).then((x) => (x && x.d) || "").catch(() => "")); return nmem.get(id); }
+export const setNoteImg = (id, d) => nmem.set(id, Promise.resolve(d));
 export const setImgCache = (id, d) => mem.set(id, Promise.resolve(d));
 // يحمّل الصور لما توصل للشاشة بس
 let io = null;

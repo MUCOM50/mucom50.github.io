@@ -120,6 +120,12 @@ export async function openLecturePage(l, ctx = {}) {
       <div class="clist">${items.map((x) => (x.type === "video" ? vidCard(x) : noteCard(x))).join("")}</div>
       ${!items.length && !(tab === "videos" && offVids.length) ? `<div class="empty"><p>${tab === "notes" ? "ماكو ملاحظات بعد — كون أول واحد يضيف 🙌" : "ماكو فيديوات بعد"}</p></div>` : ""}`;
     $("#add", el).onclick = () => openAdd(tab === "notes" ? "note" : "video");
+    $$("[data-nimg]", el).forEach(async (x) => {
+      const { getNoteImg } = await import("./annimg.js"); const d = await getNoteImg(x.dataset.nimg);
+      if (!d) { x.remove(); return; }
+      x.innerHTML = `<img src="${d}" alt="" loading="lazy">`;
+      x.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${d}" alt=""><button aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); };
+    });
     const ti = $("#tgimp", el); if (ti) ti.onclick = () => import("./tgimport.js").then((m) => m.openTgImport(l, ctx, () => openLecturePage(l, { ...ctx, focus: "notes" })));
     bindCards(el);
   };
@@ -127,6 +133,7 @@ export async function openLecturePage(l, ctx = {}) {
     <header><span class="avatar xs">${esc((x.authorName || "?").trim()[0])}</span><div><strong>${esc(x.authorName || "")}</strong><small>${x.src === "telegram" ? "✈️ من التلگرام" : esc(x.subgroup || "")} · ${x.createdAt ? ago(x.createdAt) : ""}</small></div></header>
     ${x.title ? `<h4 dir="auto">${esc(x.title)}</h4>` : ""}
     ${x.media === "img" && dId(x.url) ? `<a class="c-img" href="${esc(x.url)}" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${esc(dId(x.url))}&sz=w1000" alt="" loading="lazy"></a>` : ""}
+    ${x.img ? `<div class="c-img nimg" data-nimg="${esc(x.img)}"><div class="skel"></div></div>` : ""}
     ${x.body ? `<div class="cbody" dir="auto">${linkify(x.body)}</div>` : ""}
     ${x.url && x.media !== "img" ? `<div class="fbtns">${fileBtn({ url: x.url, label: x.title ? "افتح المرفق" : "" })}</div>` : ""}
     ${foot(x)}</article>`;
@@ -159,7 +166,9 @@ export async function openLecturePage(l, ctx = {}) {
     $$("[data-del]", el).forEach((x) => confirmClick(x, async () => {
       const c = list.find((y) => y.id === x.dataset.del);
       try {
+        const cx = (list || []).find((y) => y.id === x.dataset.del);
         await S.api.del(`lectures/${l.id}/contribs/${x.dataset.del}`);
+        if (cx && cx.img) S.api.del(`nimg/${cx.img}`).catch(() => {});
         if (c && c.uid !== S.user.uid) audit("contrib_delete", l.id, `${c.authorName}: ${c.title || c.body || ""}`.slice(0, 200));
         list = list.filter((y) => y.id !== x.dataset.del); await load(); draw(); toast("انحذف");
       } catch (e) { console.error(e); toast("تعذر الحذف", "err"); }
@@ -171,7 +180,10 @@ export async function openLecturePage(l, ctx = {}) {
     box.innerHTML = `<form class="form addc" id="cf">
       ${type === "note"
         ? `<label class="field"><span>عنوان قصير <em>(اختياري)</em></span><input name="title" maxlength="120" placeholder="أهم 10 نقاط للامتحان"></label>
-           <label class="field"><span>الملاحظة</span><textarea name="body" rows="5" maxlength="3000" placeholder="اكتب ملاحظتك هنا…"></textarea></label>
+           <label class="field"><span>الملاحظة</span><textarea name="body" rows="5" maxlength="3000" placeholder="اكتب ملاحظتك هنا… مثلاً: هذا السلايد مهم للامتحان"></textarea></label>
+           <div class="field"><span>صورة <em>(اختياري — سلايد، صفحة ملزمة، أسئلة…)</em></span>
+             <label class="btn ghost block file-btn" id="cimg-l">🖼 إرفاق صورة من الاستوديو<input type="file" id="cimg" accept="image/*" hidden></label>
+             <div id="cimg-p" class="cimg-p" hidden><img alt=""><button type="button" class="btn sm ghost" id="cimg-x">✕ شيل الصورة</button></div></div>
            <label class="field"><span>رابط ملف <em>(اختياري — ملخص على Drive أو تلگرام)</em></span><input name="url" dir="ltr" inputmode="url" placeholder="https://"></label>`
         : `<label class="field"><span>رابط الفيديو</span><input name="url" dir="ltr" inputmode="url" required placeholder="https://youtu.be/..."></label>
            <label class="field"><span>العنوان</span><input name="title" maxlength="120" required placeholder="شرح Acute inflammation — Dr. Najeeb"></label>
@@ -179,15 +191,31 @@ export async function openLecturePage(l, ctx = {}) {
       <p class="muted small">يطلع باسمك (${esc(S.profile.officialName || S.profile.name)}) لكل الدفعة. الكادر يحذف أي شي مو مناسب.</p>
       <button class="btn primary block" type="submit">نشر</button></form>`;
     const f = $("#cf", box);
+    let imgD = "";
+    const ci = $("#cimg", f);
+    if (ci) {
+      ci.onchange = async () => {
+        const file = ci.files[0]; ci.value = ""; if (!file) return;
+        try { const { compressImage } = await import("./annimg.js"); imgD = await compressImage(file, 290 * 1024); $("img", $("#cimg-p", f)).src = imgD; $("#cimg-p", f).hidden = false; $("#cimg-l", f).hidden = true; }
+        catch (err) { toast(err.message || "تعذر فتح الصورة", "err"); }
+      };
+      $("#cimg-x", f).onclick = () => { imgD = ""; $("#cimg-p", f).hidden = true; $("#cimg-l", f).hidden = false; };
+    }
     f.onsubmit = async (e) => {
       e.preventDefault();
       const title = (f.title.value || "").trim(), body = (f.body ? f.body.value : "").trim(), url = (f.url.value || "").trim();
       if (url && !safeUrl(url)) return toast("الرابط لازم يبدأ بـ https://", "err");
-      if (type === "note" && !body && !url) return toast("اكتب الملاحظة أو حط رابط", "err");
+      if (type === "note" && !body && !url && !imgD) return toast("اكتب الملاحظة أو حط صورة أو رابط", "err");
       if (type === "video" && (!url || !title)) return toast("حط الرابط والعنوان", "err");
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
       try {
-        await S.api.add(`lectures/${l.id}/contribs`, { type, title: title || "", body, url, uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, subgroup: S.profile.subgroup, likes: [], createdAt: NOW });
+        let img = "";
+        if (imgD) {
+          img = "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+          await S.api.set(`nimg/${img}`, { d: imgD, uid: S.user.uid, lec: l.id, at: NOW });
+          (await import("./annimg.js")).setNoteImg(img, imgD);
+        }
+        await S.api.add(`lectures/${l.id}/contribs`, { type, title: title || "", body, url, uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, subgroup: S.profile.subgroup, likes: [], createdAt: NOW, ...(img ? { img } : {}) });
         box.innerHTML = ""; await load(); draw(); toast("انتشرت — شكراً 🙏");
       } catch (err) { console.error(err); toast("تعذر النشر", "err"); btn.disabled = false; }
     };
