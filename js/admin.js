@@ -196,6 +196,7 @@ function openUser(uid) {
     ${isAdmin() ? `<div class="two">
       <label class="field"><span>الدور</span><select name="role" ${self ? "disabled" : ""}>${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="field"><span>قائد على كروب</span><select name="leaderOf"><option value="">—</option>${GROUPS.map((g) => `<option ${g === u.leaderOf ? "selected" : ""}>${g}</option>`).join("")}</select></label></div>` : ""}
+    ${isAdmin() && !self ? `<div class="field"><span>صلاحيات خاصة</span><label class="switch"><input type="checkbox" name="pl" ${(u.perms || []).includes("lectures") ? "checked" : ""}><i></i><span>📚 رفع وإدارة الملازم <em>(يضيف ويعدّل المحاضرات والروابط ويجهّز المساعد — بدون أي صلاحية إدارية ثانية)</em></span></label></div>` : ""}
     <input type="hidden" name="status" value="${u.status}">
     <button class="btn primary block" type="submit">حفظ</button>
     ${isAdmin() && !self ? `<button class="btn danger block" type="button" id="udel">حذف الحساب</button>` : ""}</form>`);
@@ -209,7 +210,8 @@ function openUser(uid) {
     const patch = { code, status: f.status.value, name: cleanName(f.name.value), subgroup: f.subgroup.value, mainGroup: f.subgroup.value[0] };
     patch.k3 = nameKey(patch.name);
     if (isAdmin() && f.role && !self) { patch.role = f.role.value; patch.leaderOf = patch.role === "leader" ? f.leaderOf.value || f.subgroup.value : ""; }
-    const changes = Object.keys(patch).filter((k) => patch[k] !== u[k]);
+    if (isAdmin() && f.pl && !self) { const had = (u.perms || []).includes("lectures"); if (f.pl.checked !== had) patch.perms = f.pl.checked ? [...new Set([...(u.perms || []), "lectures"])] : (u.perms || []).filter((x) => x !== "lectures"); }
+    const changes = Object.keys(patch).filter((k) => k === "perms" || patch[k] !== u[k]);
     if (!changes.length) return closeSheet();
     try {
       await S.api.update(`users/${uid}`, patch);

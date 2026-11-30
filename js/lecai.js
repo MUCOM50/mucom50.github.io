@@ -2,10 +2,10 @@
 // المحتوى: «خلاصة الملف» اللي يطلعها المساعد مرة وحدة من PDF المحاضرة (الكادر) وتنحفظ بـ qbank/lx__{id} للكل
 // النتائج شخصية: كل طالب يولّد لنفسه وتنحفظ بتلفونه بس (محد يشوفها غيره)
 import { NOW } from "./data.js";
-import { S, isStaff, audit, needMember } from "./state.js";
+import { S, isStaff, canLectures, audit, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, numLabel } from "./ui.js";
 
-const canPrep = () => isStaff();
+const canPrep = () => canLectures();
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const DG = (id) => "lx__" + id;
 

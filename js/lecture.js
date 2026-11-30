@@ -1,6 +1,6 @@
 // صفحة المحاضرة الواحدة: ملف المحاضرة + ملاحظات الطلبة + فيديوات الشرح + ملاحظتي الخاصة
 import { NOW } from "./data.js";
-import { S, isStaff, audit, getLecturesOf, needMember } from "./state.js";
+import { S, isStaff, canLectures, audit, getLecturesOf, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, ago, icon, linkify , numLabel } from "./ui.js";
 
 const KINDS = { theory: "نظري", practical: "عملي" };
@@ -57,7 +57,7 @@ export async function openLecturePage(l, ctx = {}) {
         <button class="btn sm lp-ai" id="lp-ai">🧠 المساعد الدراسي${l.ai ? " ✓" : ""}</button>
         <button class="btn sm yt-btn" id="lp-yt"><span class="yt-logo">▶</span> شرح يوتيوب${(l.ytv || []).length + offVids.length ? ` <b>(${(l.ytv || []).length + offVids.length})</b>` : ""}</button>
         <button class="btn sm" id="lp-q">🧠 أسئلة الموضوع <b id="lp-qn"></b></button>
-        ${isStaff() && ctx.onEdit ? `<button class="btn sm ghost" id="lp-edit">تعديل</button>` : ""}
+        ${canLectures() && ctx.onEdit ? `<button class="btn sm ghost" id="lp-edit">تعديل</button>` : ""}
       </div>
     </header>
     <section class="lp-sec"><h3>ملف المحاضرة</h3>
