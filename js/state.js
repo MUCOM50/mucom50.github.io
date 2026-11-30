@@ -26,6 +26,8 @@ export const isOwner = () => !!S.profile && S.profile.role === "admin" && S.prof
 export const isLeader = () => role() === "leader" && !!(S.profile && S.profile.leaderOf) && S.profile.status === "approved";
 export const canManage = () => isStaff() || isLeader();
 export const canPost = () => isStaff();
+// رافع الملازم: صلاحية محدودة (perms: ["lectures"]) — يدير المحاضرات بس، بدون أي صلاحية إدارية ثانية
+export const canLectures = () => isStaff() || !!(S.profile && S.profile.status === "approved" && (S.profile.perms || []).includes("lectures"));
 export const isExpired = (a) => !!(a.expiresAt && a.expiresAt < Date.now());
 
 // هل الهدف (all / A / A3) يشمل الطالب؟

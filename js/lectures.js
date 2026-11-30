@@ -1,6 +1,6 @@
 // تبويب «المحاضرات»: مكتبة المحاضرات حسب المادة + تقدّم الطالب
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
-import { S, needMember, isStaff, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, doneSet, setDone } from "./state.js";
+import { S, needMember, isStaff, canLectures, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, doneSet, setDone } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel } from "./ui.js";
 import { publish } from "./compose.js";
 import { openLecturePage, linkKind } from "./lecture.js";
@@ -106,7 +106,7 @@ const visible = () => (cache[subj] || []).filter((l) => isStaff() || targetsMe(l
 const crumbs = () => `<nav class="crumbs">
   <button data-up="0">المواد</button>${kind ? `<i>‹</i><button data-up="1" dir="auto">${esc(subjName(subj))}</button><i>‹</i><span>${KINDS[kind]}</span>` : `<i>‹</i><span dir="auto">${esc(subjName(subj))}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") { subj = null; kind = null; } else kind = null; renderLectures(v); }));
-const staffBtns = () => isStaff() ? `<div class="row-actions tight"><button class="btn sm primary" id="lec-up">📤 رفع ملازم</button><button class="btn sm" id="lec-import">استيراد</button><button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
+const staffBtns = () => canLectures() ? `<div class="row-actions tight">${isStaff() ? `<button class="btn sm primary" id="lec-up">📤 رفع ملازم</button><button class="btn sm" id="lec-import">استيراد</button>` : ""}<button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
 const upOpts = (section = "") => ({ SUBJ, subj, kind, section, KINDS,
   sections: (sb, k) => [...new Set((cache[sb] || []).filter((l) => l.kind === k).map((l) => (l.section || "").trim()).filter(Boolean))],
   existing: (sb, k, sec) => (cache[sb] || []).filter((l) => l.kind === k && (l.section || "").trim() === sec),
@@ -408,7 +408,7 @@ function draw() {
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
       <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || (kind === "practical" ? (keys.length > 1 ? "مختبرات أخرى" : "المختبرات") : "محاضرات أخرى"))}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
-      ${isStaff() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm primary-soft" data-prep="${esc(k)}">🧠 جهّز المساعد (${L.filter((l) => l.ai).length}/${L.length})</button><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button><button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button><button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      ${canLectures() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm primary-soft" data-prep="${esc(k)}">🧠 جهّز المساعد (${L.filter((l) => l.ai).length}/${L.length})</button><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button>${isStaff() ? `<button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button>` : ""}<button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
   if (focusSec) { const t = [...$$(".lsec-h", el)].find((x) => x.dataset.sec === focusSec); focusSec = ""; if (t) { t.parentElement.classList.add("open", "flash"); setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 120); } }
@@ -465,13 +465,14 @@ function openLecture(l = null, presetSection = "") {
       <div class="lnk-act"><label class="btn sm file-btn">📤 رفع ملف<input type="file" id="lnk-up" accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label><button type="button" class="btn sm" id="lnk-add">🔗 رابط</button></div>
       <small class="muted">🔄 يبدّل الملف بملف جديد · 🗑 يشيله من المحاضرة</small></div>
     <label class="field"><span>تخص</span><select name="target">${TARGETS.map((t) => `<option value="${t}" ${(l?.target || "all") === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
-    ${l ? "" : `<label class="switch"><input type="checkbox" name="announce"><i></i><span>انشر تبليغ عنها بنفس الوقت</span></label>`}
+    ${l || !isStaff() ? "" : `<label class="switch"><input type="checkbox" name="announce"><i></i><span>انشر تبليغ عنها بنفس الوقت</span></label>`}
     <button class="btn primary block" type="submit">حفظ</button>
     ${l ? `<button class="btn danger block" type="button" id="ldel">حذف</button>` : ""}</form>`);
   const f = $("#lf", b);
   // محرر الملفات: كل ملف سطر — تغيير الاسم، فتح، استبدال برفع ملف جديد، أو حذف
   let LK = (l?.links || []).map((x) => ({ ...x })), busy = false;
   const up = async (file, i) => {
+    if (!isStaff()) return toast("الرفع المباشر على Drive الدفعة للكادر بس — ارفع الملف على Drive مالتك (مشاركة: أي شخص عنده الرابط) والصق الرابط هنا", "err");
     const U = await import("./upload.js");
     if (!U.driveReady()) {
       toast("لازم تربط حساب الرفع أول (مرة كل ساعة) — بعدها ارجع للتعديل", "err");
@@ -518,7 +519,7 @@ function openLecture(l = null, presetSection = "") {
       else {
         const id = await S.api.add("lectures", { ...data, createdBy: S.user.uid, createdAt: NOW });
         audit("lecture_create", id, data.title);
-        if (f.announce.checked) {
+        if (f.announce && f.announce.checked) {
           const sName = (SUBJ.find((s) => s.id === data.subject) || {}).name || "";
           await publish({ title: `${sName}: ${data.title}`, body: `انضافت محاضرة جديدة (${KINDS[data.kind]}${data.number ? ` · رقم ${numLabel(data)}` : ""}) — تلكاها بتبويب «المحاضرات».`, category: "lectures", target: data.target, links: links.map((x) => x.url), pinned: false, requireAck: false });
         }
