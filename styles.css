@@ -1037,7 +1037,7 @@ details.ds>summary h2{font-size:1rem}
 .top-admin{display:flex;align-items:center;gap:4px;height:32px;padding:0 10px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.74rem;font-weight:700;cursor:pointer}
 .top-admin.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .top-admin svg{width:16px;height:16px}
-@media (max-width:370px){.top-admin span{display:none}}
+
 .top2 .top-side{position:absolute;top:calc(14px + var(--safe-t));inset-inline-end:14px}
 .top2 .top-side .top-code{position:static}
 .tabs5 button.home .badge{inset-inline-start:auto}
@@ -1286,7 +1286,7 @@ details.ds>summary h2{font-size:1rem}
 .top-center small{font-size:.82rem;margin-top:2px}
 @media (max-width:380px){.top-center .logo-img{width:54px;height:54px}.top-center strong{font-size:1.35rem}}
 .top-center .logo-img{width:58px;height:58px}.top-center strong{font-size:1.45rem}
-@media (max-width:430px){.top2 .top-admin span{display:none}.top2 .top-admin{padding:0 10px}}
+
 @media (max-width:380px){.top-center .logo-img{width:50px;height:50px}.top-center strong{font-size:1.28rem}.top-center{gap:8px}}
 /* الشعار بالنص تماماً: الشعار فوك والاسم تحته (متناظر ويه الأزرار الجانبية) */
 .top-center{flex-direction:column;gap:4px}
@@ -1409,3 +1409,7 @@ details.ds>summary h2{font-size:1rem}
 @media (max-width:430px){.tbadge b{display:none}.tbadge i{display:inline}.tbadge{font-size:.68rem;padding:3px 8px}}
 .online[hidden]{display:none}
 .me-chips .chip-r.rep{background:linear-gradient(135deg,#8a6a3e,#C9A45C 55%,#8a6a3e);color:#2B241E}.me-chips .chip-r.mum{background:linear-gradient(135deg,#3A3129,#5a4632)}
+.top2 .top-admin{height:40px;padding:0 13px 0 14px;gap:7px;border:0;border-radius:14px;font-size:.84rem;font-weight:800;color:#F6F0E4;background:linear-gradient(135deg,#3A3129,#2B241E);box-shadow:0 4px 14px rgba(43,36,30,.22)}
+.top2 .top-admin svg{width:17px;height:17px;color:#E2C27E}
+.top2 .top-admin.on{background:linear-gradient(135deg,#8a6a3e,#C9A45C);color:#2B241E}.top2 .top-admin.on svg{color:#2B241E}
+@media (max-width:360px){.top2 .top-admin{padding:0 10px;font-size:.78rem}}

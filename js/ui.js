@@ -157,6 +157,7 @@ export const icon = {
   qbank: sv(`<rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M9.5 9.2a2.5 2.5 0 1 1 3.6 2.3c-.7.3-1.1.9-1.1 1.6v.4"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/>`),
   clock: sv(`<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`, 16),
   home: sv(`<path d="M4 11.2 12 4.5l8 6.7"/><path d="M6.2 9.6V19.5h4.3v-5h3v5h4.3V9.6"/>`, 26),
+  panel: sv(`<rect x="3.5" y="3.5" width="7" height="9" rx="2"/><rect x="13.5" y="3.5" width="7" height="5" rx="2"/><rect x="13.5" y="11.5" width="7" height="9" rx="2"/><rect x="3.5" y="15.5" width="7" height="5" rx="2"/>`, 18),
   shield: sv(`<path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>`, 18)
 };
 
