@@ -1,6 +1,6 @@
 // 🤖 أسئلة بالذكاء الاصطناعي: مادة ← نظري/عملي ← تختار الملازم ← الإعدادات ← المساعد يولّد MCQs من الملزمة نفسها
 // الأسئلة تبقى بتلفون الطالب بس (آخر 8 مجموعات)، وما تختلط ويا إحصائيات البنك الرسمي
-import { S, isStaff, isLeader, needMember, getLecturesOf } from "./state.js";
+import { S, isStaff, isLeader, canLectures, needMember, getLecturesOf } from "./state.js";
 import { $, $$, esc, toast, openSheet, numLabel } from "./ui.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
@@ -79,7 +79,7 @@ export async function openAIQ(cur, pre = {}) {
     if (!(await A.aiReady())) return toast("المساعد الذكي بعده ما مفعّل", "err");
     el.innerHTML = `${head(false, "🧠 المساعد يكتب الأسئلة")}<div class="lai-wait"><div class="ai-dots"><i></i><i></i><i></i></div><p class="muted">يقرا ${L.length > 1 ? `${L.length} ملازم` : "الملزمة"} ويكتب ${st.n} سؤال… (نص دقيقة تقريباً)</p></div>`;
     try {
-      if (!(isStaff() || isLeader())) A.useQuota();
+      if (!(isStaff() || isLeader() || canLectures())) A.useQuota();
       const { getDigest } = await import("./lecai.js");
       const per = Math.floor(24000 / L.length);
       const mats = await Promise.all(L.map(async (l, i) => {

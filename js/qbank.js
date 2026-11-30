@@ -1,13 +1,13 @@
 // بنك الأسئلة (MCQ فقط): مادة ← نظري/عملي ← موضوع ← ملزمة
 // الأسئلة المعتمدة تنخزن «حزمة» وحدة لكل موضوع (قراءة وحدة مهما كثرت الأسئلة)، وفهرس واحد لكل البنك
 import { NOW } from "./data.js";
-import { S, needMember, isStaff, isLeader, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
+import { S, needMember, isStaff, isLeader, canLectures, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, icon, ago } from "./ui.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const SRC = { past: "من امتحان سابق", handout: "من الملزمة", student: "من طالب", ai: "مولّد بالمساعد الذكي", staff: "من الكادر" };
 const L = ["A", "B", "C", "D", "E", "F"];
-const canReview = () => isStaff() || isLeader();
+const canReview = () => isStaff() || isLeader() || canLectures();
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const TTL = 3 * 36e5; // الحزم تنحفظ بالتلفون 3 ساعات
 
@@ -72,7 +72,7 @@ function drawHome(v, cur, idx) {
   v.innerHTML = `<section class="qb">
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${all} سؤال MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
       ${canReview() ? `<button class="btn sm primary-soft" id="q-review">المراجعة</button>` : ""}</header>
-    ${isStaff() || isLeader() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
+    ${canReview() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
     <button class="qb-ai" id="q-ai"><i>🤖</i><span><strong>أسئلة بالذكاء الاصطناعي</strong><small>اختار المادة والملزمة، والمساعد يولّدلك MCQs منها هسة</small></span><b>←</b></button>
     <div class="qb-cards">
       <button class="qb-card daily" id="q-daily"><i>🔥</i><strong>تحدي اليوم</strong><small>5 أسئلة جديدة كل يوم${streak >= 2 ? ` · ${streak} أيام ورا بعض` : ""}</small></button>

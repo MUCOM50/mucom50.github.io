@@ -1,7 +1,7 @@
 // 📜 أرشيف الامتحانات: أسئلة السنوات السابقة + الكوزات + الامتحانات الفصلية + تقييم الباثولوجي
 // كل امتحان «ورقة» وحدة (qbank/pp__…) وبالفهرس ملخصها: النوع والسنة والعدد وبصمة كل سؤال (حتى نكشف المكرر بدون قراءات)
 import { NOW } from "./data.js";
-import { S, isStaff, isLeader, audit, getLecturesOf, needMember } from "./state.js";
+import { S, isStaff, isLeader, canLectures, audit, getLecturesOf, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick } from "./ui.js";
 import { quiz, parseQs, shuffle, getIndex, dropCache } from "./qbank.js";
 
@@ -12,7 +12,7 @@ export const TYPES = {
   assess: { n: "التقييم", one: "تقييم", i: "🩺", d: "أسئلة التقييم" }
 };
 const KN = { theory: "نظري", practical: "عملي" };
-const canEdit = () => isStaff() || isLeader();
+const canEdit = () => isStaff() || isLeader() || canLectures();
 const isPatho = (s) => /patho|باثو|أمراض|امراض/i.test(s);
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const TTL = 3 * 36e5;
