@@ -482,11 +482,10 @@ function renderFeed() {
       ${[["all", "الكل"], ...(S.guest ? [] : [["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"]]), ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
     <div id="list"></div>
-    ${S.guest ? "" : `<button class="ys-card" id="ys-open"><span class="yt-logo">▶</span><span><strong>شرح يوتيوب لأي موضوع بملازمك</strong><small>ابحث بالمنهج — فيديوات مختارة للمحاضرة نفسها</small></span><b>🔎</b></button>
-    <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
+    ${S.guest ? "" : `<div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
-  else { bindNotifBanner(); renderFun(); startPresence(); $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch()); }
+  else { bindNotifBanner(); renderFun(); startPresence(); }
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
