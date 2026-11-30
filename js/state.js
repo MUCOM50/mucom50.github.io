@@ -26,8 +26,10 @@ export const isOwner = () => !!S.profile && S.profile.role === "admin" && S.prof
 export const isLeader = () => role() === "leader" && !!(S.profile && S.profile.leaderOf) && S.profile.status === "approved";
 export const canManage = () => isStaff() || isLeader();
 export const canPost = () => isStaff();
-// رافع الملازم: صلاحية محدودة (perms: ["lectures"]) — يدير المحاضرات بس، بدون أي صلاحية إدارية ثانية
-export const canLectures = () => isStaff() || !!(S.profile && S.profile.status === "approved" && (S.profile.perms || []).includes("lectures"));
+// 🎓 المشرف الأكاديمي (perms: ["academic"] — «lectures» القديمة نفسها): يدير المحتوى الدراسي بس
+// (محاضرات، ملاحظات، بنك أسئلة) فوك دوره الأساسي — الليدر يبقى ليدر، والطالب يبقى طالب بكل شي ثاني
+export const isAcademic = () => !!(S.profile && S.profile.status === "approved" && (S.profile.perms || []).some((x) => x === "academic" || x === "lectures"));
+export const canLectures = () => isStaff() || isAcademic();
 export const isExpired = (a) => !!(a.expiresAt && a.expiresAt < Date.now());
 
 // هل الهدف (all / A / A3) يشمل الطالب؟

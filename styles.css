@@ -1399,3 +1399,4 @@ details.ds>summary h2{font-size:1rem}
 .tg-n input:not([type=checkbox]),.tg-n textarea{width:100%;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg,#fff)}
 .tg-m{display:flex;gap:6px;overflow-x:auto}.tg-m img{height:84px;border-radius:10px;object-fit:cover}
 .tg-fi{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:84px;height:84px;border-radius:10px;border:1px dashed var(--line);font-size:24px}.tg-fi small{font-size:9px;max-width:80px;overflow:hidden}
+.role.acad{background:rgba(47,111,94,.12);color:#2f6f5e}.me-chips .chip-r.acad{background:linear-gradient(135deg,#24403A,#2f6f5e)}

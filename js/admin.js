@@ -168,7 +168,7 @@ function listUsers() {
   el.innerHTML = `<p class="muted small count">${list.length} حساب</p>` + list.map((u) => `<div class="urow" data-u="${esc(u.uid)}">
     <div class="u-main"><strong>${esc(u.name)}</strong>${counts[normName(u.name)] > 1 ? `<span class="warn">مكرر؟</span>` : ""}<small>${esc(u.email || "")}</small></div>
     <div class="u-side"><span class="code ${u.code ? "" : "none"}">${esc(u.code || "—")}</span><span class="grp">${esc(u.subgroup)}</span>
-      ${u.role !== "student" ? `<span class="role ${u.role}">${ROLES[u.role]}</span>` : ""}
+      ${u.role !== "student" ? `<span class="role ${u.role}">${ROLES[u.role]}</span>` : ""}${(u.perms || []).some((x) => x === "academic" || x === "lectures") ? `<span class="role acad">🎓 مشرف</span>` : ""}
       ${u.status === "pending" ? `<span class="st open">جديد</span>` : u.status === "rejected" ? `<span class="st rej">مرفوض</span>` : ""}</div></div>`).join("");
   $$("[data-u]", el).forEach((r) => (r.onclick = () => openUser(r.dataset.u)));
 }
@@ -196,7 +196,7 @@ function openUser(uid) {
     ${isAdmin() ? `<div class="two">
       <label class="field"><span>الدور</span><select name="role" ${self ? "disabled" : ""}>${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="field"><span>قائد على كروب</span><select name="leaderOf"><option value="">—</option>${GROUPS.map((g) => `<option ${g === u.leaderOf ? "selected" : ""}>${g}</option>`).join("")}</select></label></div>` : ""}
-    ${isAdmin() && !self ? `<div class="field"><span>صلاحيات خاصة</span><label class="switch"><input type="checkbox" name="pl" ${(u.perms || []).includes("lectures") ? "checked" : ""}><i></i><span>📚 رفع وإدارة الملازم <em>(يضيف ويعدّل المحاضرات والروابط ويجهّز المساعد — بدون أي صلاحية إدارية ثانية)</em></span></label></div>` : ""}
+    ${isAdmin() && !self && !["admin", "assistant"].includes(u.role) ? `<div class="field"><span>صلاحيات إضافية <em>(فوك دوره الأساسي)</em></span><label class="switch"><input type="checkbox" name="pl" ${(u.perms || []).some((x) => x === "academic" || x === "lectures") ? "checked" : ""}><i></i><span>🎓 مشرف أكاديمي <em>(ينشر ويعدّل المحاضرات والملازم، يرفع ملاحظات الطلبة ويحذف المخالف، يضيف أسئلة وامتحانات للبنك ويراجع أسئلة الطلبة، ويجهّز المساعد — بدون تبليغات أو قبول حسابات أو إعدادات)</em></span></label></div>` : ""}
     <input type="hidden" name="status" value="${u.status}">
     <button class="btn primary block" type="submit">حفظ</button>
     ${isAdmin() && !self ? `<button class="btn danger block" type="button" id="udel">حذف الحساب</button>` : ""}</form>`);
@@ -210,7 +210,7 @@ function openUser(uid) {
     const patch = { code, status: f.status.value, name: cleanName(f.name.value), subgroup: f.subgroup.value, mainGroup: f.subgroup.value[0] };
     patch.k3 = nameKey(patch.name);
     if (isAdmin() && f.role && !self) { patch.role = f.role.value; patch.leaderOf = patch.role === "leader" ? f.leaderOf.value || f.subgroup.value : ""; }
-    if (isAdmin() && f.pl && !self) { const had = (u.perms || []).includes("lectures"); if (f.pl.checked !== had) patch.perms = f.pl.checked ? [...new Set([...(u.perms || []), "lectures"])] : (u.perms || []).filter((x) => x !== "lectures"); }
+    if (isAdmin() && f.pl && !self) { const had = (u.perms || []).some((x) => x === "academic" || x === "lectures"); if (f.pl.checked !== had) patch.perms = f.pl.checked ? [...new Set([...(u.perms || []).filter((x) => x !== "lectures"), "academic"])] : (u.perms || []).filter((x) => x !== "academic" && x !== "lectures"); }
     const changes = Object.keys(patch).filter((k) => k === "perms" || patch[k] !== u[k]);
     if (!changes.length) return closeSheet();
     try {

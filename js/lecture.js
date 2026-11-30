@@ -140,7 +140,7 @@ export async function openLecturePage(l, ctx = {}) {
   };
   const foot = (x) => {
     const L = x.likes || [], me = L.includes(S.user.uid);
-    const canDel = isStaff() || x.uid === S.user.uid;
+    const canDel = canLectures() || x.uid === S.user.uid;
     return `<footer><button class="like ${me ? "on" : ""}" data-like="${esc(x.id)}">👍 <span>مفيدة</span>${L.length ? ` · ${L.length}` : ""}</button>
       ${canDel ? `<button class="btn sm ghost danger-t" data-del="${esc(x.id)}">حذف</button>` : ""}</footer>`;
   };

@@ -677,6 +677,7 @@ function renderMe() {
   const aq = LSg("mucom50.aiq"), aiUsed = aq && aq.d === new Date().toDateString() ? aq.n : 0;
   const wrong = qs.filter((x) => x.wrong).length, aiSets = (LSg("mucom50.aiq." + S.user.uid) || []).length;
   const role = ROLES[p.role] + (p.role === "leader" && p.leaderOf ? " · " + p.leaderOf : "");
+  const acad = (p.perms || []).some((x) => x === "academic" || x === "lectures") && !["admin", "assistant"].includes(p.role);
   const nState = notif === "unsupported" ? (iOS && !standalone ? ["warn", "ضيف المنصة للشاشة الرئيسية أول (iPhone)", "install"] : ["off", "هالمتصفح ما يدعم الإشعارات", ""])
     : notif === "granted" ? (pushOn ? ["ok", "مفعّلة — توصلك حتى والمنصة مسدودة", "test"] : ["warn", "مفعّلة بس الجهاز ما مسجّل بعد", "notif"])
     : notif === "denied" ? ["off", "مرفوضة — فعّلها من إعدادات المتصفح للموقع", "help"] : ["warn", "مو مفعّلة — راح تفوتك التبليغات", "notif"];
@@ -684,7 +685,7 @@ function renderMe() {
     <div class="me-hero">
       <div class="avatar lg">${esc((p.officialName || p.name || "?").trim()[0])}</div>
       <h2 dir="auto">${esc(p.officialName || p.name)}</h2>
-      <div class="me-chips"><span class="chip-r">${esc(role)}</span><span dir="ltr">👥 ${esc(p.subgroup || "—")}</span><button class="chip-c" id="me-code" dir="ltr" ${p.code ? "" : "disabled"}>🪪 ${esc(p.code || "بدون كود")}</button></div>
+      <div class="me-chips"><span class="chip-r">${esc(role)}</span>${acad ? `<span class="chip-r acad">🎓 مشرف أكاديمي</span>` : ""}<span dir="ltr">👥 ${esc(p.subgroup || "—")}</span><button class="chip-c" id="me-code" dir="ltr" ${p.code ? "" : "disabled"}>🪪 ${esc(p.code || "بدون كود")}</button></div>
       <p class="muted small" dir="ltr">${esc(S.user.email || "")}</p>
       <span class="me-st ${p.status === "approved" ? "ok" : "wait"}">${p.status === "approved" ? "✓ حساب مقبول" : "⏳ بانتظار موافقة الكادر"}</span>
     </div>
