@@ -189,6 +189,14 @@ export function relayUpload(file, path, onP = () => {}) {
   });
 }
 export const driveReady = () => demo() || valid() || useRelay();
+// أي رفع من المنصة: الوسيط إذا موجود (يشتغل للكل اللي عنده صلاحية)، وإلا ربط Drive المباشر للكادر
+export const canUploadAny = () => demo() || !!(S.pub && S.pub.upRelay) || valid();
+export async function uploadAny(file, path, onP = () => {}) {
+  if (demo()) { onP(1); return `https://drive.google.com/file/d/demo${Date.now()}${Math.random().toString(36).slice(2, 6)}/view`; }
+  if (S.pub && S.pub.upRelay) return `https://drive.google.com/file/d/${await relayUpload(file, path, onP)}/view`;
+  if (!valid()) throw new Error("nodrive");
+  return (await uploadFileTo(file, path[0], path[1], onP)).url;
+}
 export async function uploadFileTo(file, subjName, section, onP = () => {}) {
   if (demo()) { onP(1); return { label: kindOf(file), url: "https://drive.google.com/file/d/demo" + Date.now() + "/view" }; }
   if (useRelay()) { const id = await relayUpload(file, [subjName || "مواد", section || "عام"], onP); return { label: kindOf(file), url: `https://drive.google.com/file/d/${id}/view` }; }

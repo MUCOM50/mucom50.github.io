@@ -398,7 +398,8 @@ function draw() {
       ${l.lecturer ? `<p class="muted small">${esc(l.lecturer)}</p>` : ""}
       <div class="lec-act">${fileOf(l) ? `<a class="qa file" href="${esc(fileOf(l))}" target="_blank" rel="noopener">📄 الملزمة</a>` : `<span class="qa none">⏳ الملف بعده</span>`}
         <button class="qa ytq" data-yt="${esc(l.id)}"><span class="yt-logo">▶</span> شرح${nVid(l) ? ` · ${nVid(l)}` : ""}</button>
-        <button class="qa aiq" data-ai="${esc(l.id)}">🧠 لخّصلي${l.ai ? " ✓" : ""}</button></div>
+        <button class="qa aiq" data-ai="${esc(l.id)}">🧠 لخّصلي${l.ai ? " ✓" : ""}</button>
+        <button class="qa nts" data-notes="${esc(l.id)}">💬 ملاحظات الطلبة</button></div>
     </div>
     <button class="chk" data-done="${esc(l.id)}" aria-label="${done.has(l.id) ? "إلغاء" : "خلصتها"}">${done.has(l.id) ? icon.check : ""}</button>
   </article>`;
@@ -425,6 +426,7 @@ function draw() {
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
   $$("[data-ai]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.ai); if (l) import("./lecai.js").then((m) => m.openLectureAI(l, { subjName: subjName(l.subject), onChange: () => draw() })); }));
   $$("[data-prep]", el).forEach((x) => (x.onclick = () => import("./lecai.js").then((m) => m.prepSection(groups.get(x.dataset.prep) || [], () => draw()))));
+  $$("[data-notes]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.notes); if (l) openLecturePage(l, { subjName: subjName(l.subject), done, onDone: (id) => toggleDone(id), onEdit: (x) => openLecture(x), focus: "notes" }); }));
   $$("[data-yt]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.yt); if (l) import("./youtube.js").then((m) => m.openYouTube(l, { subjName: subjName(l.subject), onChange: () => draw() })); }));
   $$("[data-l]", el).forEach((card) => (card.onclick = (e) => {
     if (e.target.closest("a,button")) return;

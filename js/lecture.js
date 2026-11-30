@@ -38,6 +38,7 @@ export async function isSaved(id) { try { return !!(await S.api.get(`users/${S.u
 
 /* ---------- فتح صفحة المحاضرة ---------- */
 // ctx: { subjName, done:Set, onDone(id), onEdit(l), onChange() }
+const dId = (u) => (String(u || "").match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{20,})/) || [])[1] || "";
 export async function openLecturePage(l, ctx = {}) {
   const official = (l.links || []).filter((x) => safeUrl(x.url));
   const files = official.filter((x) => linkKind(x.url) !== "yt");
@@ -113,18 +114,21 @@ export async function openLecturePage(l, ctx = {}) {
       ? `<p class="sec-hint">ملخصات، نقاط مهمة، أسئلة متوقعة، أو رابط لملفك… اللي تكتبه يشوفه كل طلاب الدفعة باسمك.</p>`
       : `<p class="sec-hint">فيديو يشرح هالمحاضرة بشكل حلو؟ ضيف رابطه هنا حتى يستفاد منه الكل.</p>`;
     el.innerHTML = `${intro}<button class="btn primary-soft block" id="add">${icon.plus.replace(/24/g, "16")} ${tab === "notes" ? "أضف ملاحظة" : "أضف فيديو شرح"}</button>
+      ${canLectures() && tab !== "mine" ? `<button class="btn ghost block tg-imp" id="tgimp">✈️ 🤖 استيراد ملاحظات من التلگرام</button>` : ""}
       <div id="addf"></div>
       ${tab === "videos" && offVids.length ? `<div class="clist">${offVids.map((x) => vidCard({ title: x.label, url: x.url, official: true })).join("")}</div>` : ""}
       <div class="clist">${items.map((x) => (x.type === "video" ? vidCard(x) : noteCard(x))).join("")}</div>
       ${!items.length && !(tab === "videos" && offVids.length) ? `<div class="empty"><p>${tab === "notes" ? "ماكو ملاحظات بعد — كون أول واحد يضيف 🙌" : "ماكو فيديوات بعد"}</p></div>` : ""}`;
     $("#add", el).onclick = () => openAdd(tab === "notes" ? "note" : "video");
+    const ti = $("#tgimp", el); if (ti) ti.onclick = () => import("./tgimport.js").then((m) => m.openTgImport(l, ctx, () => openLecturePage(l, { ...ctx, focus: "notes" })));
     bindCards(el);
   };
   const noteCard = (x) => `<article class="contrib" data-c="${esc(x.id)}">
-    <header><span class="avatar xs">${esc((x.authorName || "?").trim()[0])}</span><div><strong>${esc(x.authorName || "")}</strong><small>${esc(x.subgroup || "")} · ${x.createdAt ? ago(x.createdAt) : ""}</small></div></header>
+    <header><span class="avatar xs">${esc((x.authorName || "?").trim()[0])}</span><div><strong>${esc(x.authorName || "")}</strong><small>${x.src === "telegram" ? "✈️ من التلگرام" : esc(x.subgroup || "")} · ${x.createdAt ? ago(x.createdAt) : ""}</small></div></header>
     ${x.title ? `<h4 dir="auto">${esc(x.title)}</h4>` : ""}
+    ${x.media === "img" && dId(x.url) ? `<a class="c-img" href="${esc(x.url)}" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${esc(dId(x.url))}&sz=w1000" alt="" loading="lazy"></a>` : ""}
     ${x.body ? `<div class="cbody" dir="auto">${linkify(x.body)}</div>` : ""}
-    ${x.url ? `<div class="fbtns">${fileBtn({ url: x.url, label: x.title ? "افتح المرفق" : "" })}</div>` : ""}
+    ${x.url && x.media !== "img" ? `<div class="fbtns">${fileBtn({ url: x.url, label: x.title ? "افتح المرفق" : "" })}</div>` : ""}
     ${foot(x)}</article>`;
   const vidCard = (x) => {
     const id = ytId(x.url);
@@ -210,4 +214,5 @@ export async function openLecturePage(l, ctx = {}) {
 
   if (S.guest) return;
   await load(); draw();
+  if (ctx.focus === "notes") setTimeout(() => { const t = $(".lp-tabs, #lp-body", b); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
 }
