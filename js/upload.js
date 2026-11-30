@@ -82,14 +82,14 @@ export async function openUpload(o) {
   if (!demo()) await cfg().catch(() => {});
   let files = [];
   const b = openSheet(`<div class="form"><h2>📤 رفع ملازم</h2>
-    <p class="muted small">اختار الملفات من تلفونك. كل ملف ينرفع على Google Drive حساب الرفع (المحدد بالإعدادات) وينضاف محاضرة بالقسم ويا رابطه. أول مرة يطلب منك Google إذن.</p>
+    <p class="muted small">اختار الملفات من تلفونك. كل ملف ينرفع على Google Drive الدفعة وينضاف محاضرة بالقسم ويا رابطه.${useRelay() ? "" : " أول مرة يطلب منك Google إذن."}</p>
     <div class="two"><label class="field"><span>المادة</span><select id="us">${o.SUBJ.map((s) => `<option value="${esc(s.id)}" ${s.id === o.subj ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label class="field"><span>النوع</span><select id="uk">${Object.entries(o.KINDS).map(([k, t]) => `<option value="${k}" ${(o.kind || "theory") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
     <label class="field"><span>القسم <em>(اختياري — العملي غالباً بدون قسم)</em></span><input id="usec" list="usecl" dir="auto" maxlength="80" value="${esc(o.section || "")}" placeholder="مثل Pharmacokinetics"><datalist id="usecl"></datalist></label>
-    ${demo() || valid() ? `<label class="btn file-btn block">📎 اختار الملفات (PDF / PPT)<input type="file" id="uf" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label>`
+    ${demo() || valid() || useRelay() ? `<label class="btn file-btn block">📎 اختار الملفات (PDF / PPT)<input type="file" id="uf" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label>`
       : `<div class="note-card">أول شي اربط حساب الرفع (مرة كل ساعة): تروح لصفحة Google، تختار <b>${esc((CFG && CFG.driveEmail) || "حساب الرفع")}</b> وتوافق، وترجع هنا بروحك.</div><button class="btn primary block" id="ucon">🔑 ربط حساب الرفع</button>`}
     <div id="ul"></div>
-    <label class="switch"><input type="checkbox" id="uann"><i></i><span>انشر تبليغ للطلاب بعد الرفع (ويا زر يوديهم للقسم)</span></label>
+    ${isStaffNow() ? `<label class="switch"><input type="checkbox" id="uann"><i></i><span>انشر تبليغ للطلاب بعد الرفع (ويا زر يوديهم للقسم)</span></label>` : ""}
     <button class="btn primary block" id="ugo" disabled>رفع وإضافة</button></div>`);
   const secList = () => { $("#usecl", b).innerHTML = o.sections($("#us", b).value, $("#uk", b).value).map((x) => `<option value="${esc(x)}">`).join(""); };
   $("#us", b).onchange = secList; $("#uk", b).onchange = secList; secList();
@@ -117,13 +117,14 @@ export async function openUpload(o) {
     if (files.some((f) => !String(f.title || "").trim())) return toast("كل ملف يحتاج عنوان", "err");
 
     const btn = $("#ugo", b); btn.disabled = true; btn.textContent = "يطلب إذن Google…";
-    try { if (!demo()) await checkAccount(await token()); }
+    try { if (!demo() && !useRelay()) await checkAccount(await token()); }
     catch (e) { console.error(e); btn.disabled = false; btn.textContent = "رفع وإضافة";
       const m = String(e.message || "");
       return toast(m === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : m.startsWith("wrongacct:") ? `اخترت ${m.slice(10)} — اختار حساب الرفع المحدد بالإعدادات` : m === "auth" ? "انتهت صلاحية الربط — اربط حساب الرفع مرة ثانية" : /popup/i.test(m) ? "انسدت نافذة Google — اسمح بالنوافذ المنبثقة وحاول مرة ثانية" : "ما انطى Google إذن: " + m, "err"); }
     const subjName = (o.SUBJ.find((s) => s.id === subj) || {}).name || subj;
     let parent = null;
-    try { if (!demo()) { const r = await folder(ROOT, null), sf = await folder(subjName, r); parent = await folder(section || (kind === "practical" ? "عملي" : "نظري"), sf); } }
+    const rpath = [subjName, section || (kind === "practical" ? "عملي" : "نظري")];
+    try { if (!demo() && !useRelay()) { const r = await folder(ROOT, null), sf = await folder(subjName, r); parent = await folder(section || (kind === "practical" ? "عملي" : "نظري"), sf); } }
     catch (e) { console.error(e); btn.disabled = false; btn.textContent = "رفع وإضافة"; return toast("تعذر إنشاء الفولدر: " + e.message, "err"); }
     const same = o.existing(subj, kind, section);
     let next = Math.max(0, ...same.map((x) => x.number || 0)) + 1;
@@ -133,6 +134,7 @@ export async function openUpload(o) {
       btn.textContent = `جاري الرفع ${i + 1} من ${files.length}…`;
       try {
         const id = demo() ? (await new Promise((r) => { let p = 0; const t = setInterval(() => { p += 0.25; f.p = p; draw(); if (p >= 1) { clearInterval(t); r("demo" + i); } }, 120); }))
+          : useRelay() ? await relayUpload(f.file, rpath, (p) => { f.p = p; const bar = $(`[data-i="${i}"] .up-bar i`, b); if (bar) bar.style.width = p * 100 + "%"; })
           : await uploadOne(f.file, parent, (p) => { f.p = p; const bar = $(`[data-i="${i}"] .up-bar i`, b); if (bar) bar.style.width = p * 100 + "%"; });
         const url = `https://drive.google.com/file/d/${id}/view`;
         const ex = match(f);
@@ -148,7 +150,7 @@ export async function openUpload(o) {
       } catch (e) { console.error(e); f.err = "فشل: " + (e.message || e); }
       draw();
     }
-    if (made.length && $("#uann", b).checked) {
+    if (made.length && $("#uann", b) && $("#uann", b).checked) {
       const { publish } = await import("./compose.js");
       const base = location.origin + location.pathname;
       await publish({ title: `${subjName}: ملازم جديدة${section ? ` — ${section}` : kind === "practical" ? " — عملي" : ""}`, body: `انرفعت ${made.length} ${made.length === 1 ? "ملزمة" : "ملازم"}:\n${made.map((t) => "• " + t).join("\n")}`, category: "lectures", target: "all",
@@ -168,9 +170,28 @@ export async function driveFetch(fileId) {
   if (!r.ok) throw new Error("drive " + r.status);
   return r.blob();
 }
-export const driveReady = () => demo() || valid();
+// 🛰 رفع عن طريق وسيط (Google Apps Script بحساب الرفع): لرافعي الملازم — بدون ما يحتاجون ربط Google أو معلومات سرية
+// الوسيط يتأكد من هوية الطالب وصلاحيته من Firestore نفسها بالتوكن مالته، ويحفظ الملف بنفس فولدرات Drive الدفعة
+export const useRelay = () => !demo() && !!(S.pub && S.pub.upRelay) && !isStaffNow();
+const isStaffNow = () => !!(S.profile && ["admin", "assistant"].includes(S.profile.role));
+export function relayUpload(file, path, onP = () => {}) {
+  return new Promise(async (res, rej) => {
+    try {
+      if (file.size > 24 * 1048576) throw new Error("الملف أكبر من 24MB — قسّمه أو اطلب من الكادر يرفعه");
+      const data = await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.onerror = j; fr.readAsDataURL(file); });
+      const token = await S.api.idToken();
+      const x = new XMLHttpRequest(); x.open("POST", S.pub.upRelay); x.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
+      x.upload.onprogress = (e) => e.lengthComputable && onP(Math.min(0.95, e.loaded / e.total));
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} if (j.id) { onP(1); res(j.id); } else rej(new Error(j.error === "perm" ? "ما عندك صلاحية رفع الملازم" : j.error === "auth" ? "سجّل خروج ودخول وجرّب مرة ثانية" : j.error || "فشل الرفع (" + x.status + ")")); };
+      x.onerror = () => rej(new Error("network"));
+      x.send(JSON.stringify({ token, name: file.name, mime: file.type || "application/octet-stream", data, path }));
+    } catch (e) { rej(e); }
+  });
+}
+export const driveReady = () => demo() || valid() || useRelay();
 export async function uploadFileTo(file, subjName, section, onP = () => {}) {
   if (demo()) { onP(1); return { label: kindOf(file), url: "https://drive.google.com/file/d/demo" + Date.now() + "/view" }; }
+  if (useRelay()) { const id = await relayUpload(file, [subjName || "مواد", section || "عام"], onP); return { label: kindOf(file), url: `https://drive.google.com/file/d/${id}/view` }; }
   await checkAccount(await token());
   const parent = await folder(section || "عام", await folder(subjName || "مواد", await folder(ROOT, null)));
   const id = await uploadOne(file, parent, onP);

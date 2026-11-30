@@ -106,7 +106,8 @@ const visible = () => (cache[subj] || []).filter((l) => isStaff() || targetsMe(l
 const crumbs = () => `<nav class="crumbs">
   <button data-up="0">المواد</button>${kind ? `<i>‹</i><button data-up="1" dir="auto">${esc(subjName(subj))}</button><i>‹</i><span>${KINDS[kind]}</span>` : `<i>‹</i><span dir="auto">${esc(subjName(subj))}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") { subj = null; kind = null; } else kind = null; renderLectures(v); }));
-const staffBtns = () => canLectures() ? `<div class="row-actions tight">${isStaff() ? `<button class="btn sm primary" id="lec-up">📤 رفع ملازم</button><button class="btn sm" id="lec-import">استيراد</button>` : ""}<button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
+const canUp = () => isStaff() || (canLectures() && !!(S.pub && S.pub.upRelay));
+const staffBtns = () => canLectures() ? `<div class="row-actions tight">${canUp() ? `<button class="btn sm primary" id="lec-up">📤 رفع ملازم</button>` : ""}${isStaff() ? `<button class="btn sm" id="lec-import">استيراد</button>` : ""}<button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
 const upOpts = (section = "") => ({ SUBJ, subj, kind, section, KINDS,
   sections: (sb, k) => [...new Set((cache[sb] || []).filter((l) => l.kind === k).map((l) => (l.section || "").trim()).filter(Boolean))],
   existing: (sb, k, sec) => (cache[sb] || []).filter((l) => l.kind === k && (l.section || "").trim() === sec),
@@ -408,7 +409,7 @@ function draw() {
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
       <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || (kind === "practical" ? (keys.length > 1 ? "مختبرات أخرى" : "المختبرات") : "محاضرات أخرى"))}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
-      ${canLectures() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm primary-soft" data-prep="${esc(k)}">🧠 جهّز المساعد (${L.filter((l) => l.ai).length}/${L.length})</button><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button>${isStaff() ? `<button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button>` : ""}<button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      ${canLectures() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm primary-soft" data-prep="${esc(k)}">🧠 جهّز المساعد (${L.filter((l) => l.ai).length}/${L.length})</button><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button>${canUp() ? `<button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button>` : ""}<button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
   if (focusSec) { const t = [...$$(".lsec-h", el)].find((x) => x.dataset.sec === focusSec); focusSec = ""; if (t) { t.parentElement.classList.add("open", "flash"); setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 120); } }
@@ -472,7 +473,7 @@ function openLecture(l = null, presetSection = "") {
   // محرر الملفات: كل ملف سطر — تغيير الاسم، فتح، استبدال برفع ملف جديد، أو حذف
   let LK = (l?.links || []).map((x) => ({ ...x })), busy = false;
   const up = async (file, i) => {
-    if (!isStaff()) return toast("الرفع المباشر على Drive الدفعة للكادر بس — ارفع الملف على Drive مالتك (مشاركة: أي شخص عنده الرابط) والصق الرابط هنا", "err");
+    if (!canUp()) return toast("الرفع المباشر بعده ما مفعّل لرافعي الملازم — الممثل يفعّله من الإعدادات. هسة: ارفع الملف على Drive مالتك (أي شخص عنده الرابط) والصق الرابط", "err");
     const U = await import("./upload.js");
     if (!U.driveReady()) {
       toast("لازم تربط حساب الرفع أول (مرة كل ساعة) — بعدها ارجع للتعديل", "err");
