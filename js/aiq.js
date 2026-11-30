@@ -13,8 +13,8 @@ const STYLE = { mix: "مختلط", vignette: "حالات سريرية", direct: 
 
 export async function openAIQ(cur, pre = {}) {
   if (needMember()) return;
-  const b = openSheet(`<div class="aiq"></div>`, "full");
-  const el = $(".aiq", b);
+  const b = openSheet(`<div class="aiqz"></div>`, "full");
+  const el = $(".aiqz", b);
   const st = { subj: pre.subj || null, kind: pre.kind || null, sel: new Set(), n: 10, diff: "mix", style: "mix", mode: "practice" };
   let lecs = [];
   const subjName = () => (cur.find((x) => x.id === st.subj) || {}).name || "";
