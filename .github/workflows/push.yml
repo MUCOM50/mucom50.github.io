@@ -34,7 +34,7 @@ jobs:
           import urllib.request, urllib.parse, html as H
           SITE = "https://mucom50.github.io/"
           CAT = {"urgent": "عاجل", "exams": "امتحانات", "lectures": "محاضرات", "reg": "التسجيل", "general": "عام"}
-          EMO = {"urgent": "🔴", "exams": "📝", "lectures": "📚", "reg": "🖊️", "general": "📢"}
+          EMO = {"urgent": "🔴", "exams": "📝", "lectures": "📚", "reg": "🗂️", "general": "📢"}
           def tlabel(t): return "كل الدفعة" if t == "all" else (f"مجموعة {t}" if len(t) == 1 else f"كروب {t}")
           def plink(x):
               t = str(x or "").strip(); i = t.rfind("|")
@@ -136,13 +136,31 @@ jobs:
               ref.set({"lastAt": datetime.now(timezone.utc)}, merge=True); print("initialized"); raise SystemExit
           anns = list(db.collection("announcements").where("createdAt", ">", last).order_by("createdAt").limit(20).stream())
           if not anns: print("nothing new"); raise SystemExit
+          def clean(t):
+              t = re.sub(r"[●•▪◾◽■□▶►✅☑️✔️]+", " ", t or "")
+              return re.sub(r"\s+", " ", t).strip()
+          def short(t, n=120):
+              if len(t) <= n: return t
+              cut = t[:n]; k = max(cut.rfind(x) for x in ("۔", ".", "،", "؛", "!", "؟", " "))
+              return (cut[:k] if k > n * 0.6 else cut).rstrip(" ،.؛") + "…"
+          def ttl(t):   # نشيل «تبليغ |» من بداية العنوان لأن الإشعار أصلاً تبليغ
+              return re.sub(r"^\s*(تبليغ(\s+(مهم|عاجل|هام))?|إعلان)\s*[|｜:\-–—]\s*", "", t or "").strip() or (t or "")
           for a in anns:
-              d = a.to_dict(); tg = d.get("target", "all")
-              body = re.sub(r"\s+", " ", d.get("body", "")).strip()
-              body = body[:140] + ("…" if len(body) > 140 else "")
+              d = a.to_dict(); tg = d.get("target", "all"); cat = d.get("category", "general")
+              L = [p for p in map(plink, d.get("links") or []) if p][:2]
+              head = f"{CAT.get(cat, 'عام')} · {tlabel(tg)}"
+              body = head + "\n" + short(clean(d.get("body", "")))
+              if L: body += "\n🔗 " + ("رابط مرفق" if len(L) == 1 else "روابط مرفقة") + " · اضغط للفتح"
+              link = f"{SITE.rstrip('/')}/#ann/{a.id}"
               msg = messaging.Message(topic="t_" + tg, webpush=messaging.WebpushConfig(
-                  notification=messaging.WebpushNotification(title=f"{EMO.get(d.get('category'), '📢')} {d.get('title', '')}", body=body, icon="https://mucom50.github.io/icons/icon-192.png", tag=a.id),
-                  fcm_options=messaging.WebpushFCMOptions(link="https://mucom50.github.io/")))
+                  headers={"Urgency": "high" if cat == "urgent" else "normal", "TTL": "172800"},
+                  data={"link": link, **{f"l{i}": u for i, (_, u) in enumerate(L)}},
+                  notification=messaging.WebpushNotification(
+                      title=f"{EMO.get(cat, '📢')} {ttl(d.get('title', ''))}", body=body,
+                      icon=f"{SITE.rstrip('/')}/icons/icon-192.png", badge=f"{SITE.rstrip('/')}/icons/badge-96.png", tag=a.id,
+                      direction="rtl", language="ar", renotify=False, require_interaction=(cat == "urgent"),
+                      actions=[messaging.WebpushNotificationAction(f"l{i}", (lab or "فتح الرابط")[:30]) for i, (lab, _) in enumerate(L)]),
+                  fcm_options=messaging.WebpushFCMOptions(link=link)))
               try: print(a.id, "→ t_" + tg, messaging.send(msg))
               except Exception as e: print("send failed", a.id, e)
           ref.set({"lastAt": anns[-1].to_dict()["createdAt"], "lastRun": datetime.now(timezone.utc)}, merge=True)

@@ -1,16 +1,6 @@
 // Service worker: يخزن واجهة التطبيق، ويستقبل الإشعارات (FCM) إذا مفعّلة
-const CACHE = "mucom50-v91";
-const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/study.js", "js/upload.js", "js/focus.js", "js/games.js", "js/papers.js", "js/youtube.js", "js/lecai.js", "js/annimg.js", "js/help.js", "js/react.js", "js/static.js", "data/games.json", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/favicon.png"];
-
-// إعدادات Firebase تجي من رابط التسجيل (sw.js?apiKey=...)
-const P = new URL(self.location).searchParams;
-if (P.get("apiKey")) {
-  try {
-    importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
-    firebase.initializeApp({ apiKey: P.get("apiKey"), projectId: P.get("projectId"), messagingSenderId: P.get("messagingSenderId"), appId: P.get("appId") });
-    firebase.messaging(); // يعرض الإشعار تلقائياً لما يكون التطبيق مسدود
-  } catch (e) { /* بدون إنترنت أول مرة — عادي */ }
-}
+const CACHE = "mucom50-v92";
+const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/study.js", "js/upload.js", "js/focus.js", "js/games.js", "js/papers.js", "js/youtube.js", "js/lecai.js", "js/annimg.js", "js/help.js", "js/react.js", "js/static.js", "data/games.json", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/favicon.png", "icons/badge-96.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -28,11 +18,28 @@ self.addEventListener("fetch", (e) => {
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
   );
 });
+// الضغط على الإشعار: يفتح التبليغ نفسه؛ وأزرار الروابط (أندرويد) تفتح الرابط مباشرة
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const link = (e.notification.data && (e.notification.data.FCM_MSG?.notification?.click_action || e.notification.data.link)) || "./";
+  e.stopImmediatePropagation(); // حتى مكتبة Firebase ما تفتح نافذة ثانية
+  const nd = e.notification.data || {}, fd = (nd.FCM_MSG && nd.FCM_MSG.data) || nd;
+  const ext = e.action && fd[e.action];
+  const link = ext || fd.link || (nd.FCM_MSG && nd.FCM_MSG.notification && nd.FCM_MSG.notification.click_action) || "./";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
-    for (const c of cs) if ("focus" in c) return c.focus();
+    if (ext) return self.clients.openWindow(ext);
+    const c = cs.find((x) => "focus" in x);
+    if (c) { c.postMessage({ type: "open", link }); return c.focus(); }
     return self.clients.openWindow(link);
   }));
 });
+
+// إعدادات Firebase تجي من رابط التسجيل (sw.js?apiKey=...)
+const P = new URL(self.location).searchParams;
+if (P.get("apiKey")) {
+  try {
+    importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
+    firebase.initializeApp({ apiKey: P.get("apiKey"), projectId: P.get("projectId"), messagingSenderId: P.get("messagingSenderId"), appId: P.get("appId") });
+    firebase.messaging(); // يعرض الإشعار تلقائياً لما يكون التطبيق مسدود
+  } catch (e) { /* بدون إنترنت أول مرة — عادي */ }
+}
+
