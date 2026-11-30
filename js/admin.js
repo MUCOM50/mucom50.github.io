@@ -506,6 +506,7 @@ async function secSettings() {
     <p class="muted small">الملازم اللي ترفعها من «المحاضرات» تنحفظ بدرايف هذا الحساب. يكدر يكون غير حساب دخولك للمنصة.</p>
     <label class="field"><span>Client ID <em>(من Google Cloud ← Credentials ← Web client)</em></span><input name="dci" dir="ltr" autocomplete="off" value="${esc(priv?.driveClientId || "")}" placeholder="123456-abc.apps.googleusercontent.com"></label>
     <label class="field"><span>إيميل حساب الرفع</span><input name="dem" dir="ltr" type="email" value="${esc(priv?.driveEmail || "")}" placeholder="norvixa.studio0@gmail.com"></label>
+    <label class="field"><span>🛰 رابط وسيط الرفع <em>(Apps Script — حتى رافعي الملازم يرفعون على Drive الدفعة بدون ربط)</em></span><input name="upr" dir="ltr" autocomplete="off" value="${esc(pub?.upRelay || "")}" placeholder="https://script.google.com/macros/s/…/exec"></label>
     <h3 class="mt">ربط قناة التلگرام</h3>
     <p class="muted small">كل تبليغ تنشره ينرسل تلقائياً لقناة الدفعة، والتلگرام يوصّل الإشعار للطلاب حتى والمنصة مسكّرة.</p>
     <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
@@ -522,7 +523,10 @@ async function secSettings() {
     try {
       const vap = f.vap.value.trim();
       if (vap && !/^[A-Za-z0-9_-]{60,120}$/.test(vap)) return toast("مفتاح الإشعارات شكله مو صحيح", "err");
-      await S.api.set("config/public", { requireApproval: f.req.checked, currentStage: +f.stage.value, vapidKey: vap }, true);
+      const upr = f.upr.value.trim();
+      if (upr && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(upr)) return toast("رابط الوسيط لازم يكون مثل https://script.google.com/macros/s/…/exec", "err");
+      await S.api.set("config/public", { requireApproval: f.req.checked, currentStage: +f.stage.value, vapidKey: vap, upRelay: upr }, true);
+      S.pub.upRelay = upr;
       S.pub.vapidKey = vap;
       S.pub.currentStage = +f.stage.value;
       const tgt = f.tgt.value.trim(), tgc = f.tgc.value.trim();

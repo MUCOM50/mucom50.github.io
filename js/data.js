@@ -95,6 +95,7 @@ async function firebaseApi(firebaseConfig) {
       }
     },
     signOut() { return A.signOut(auth); },
+    idToken() { return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("auth")); },
     // صلاحية إضافية (مثل رفع الملفات على Drive) — نافذة Google صغيرة، وترجّع access token لساعة
     async googleToken(scope) {
       const p = new A.GoogleAuthProvider(); p.addScope(scope);
@@ -196,6 +197,7 @@ function demoApi() {
       signedIn = true; setTimeout(() => authCb && authCb({ uid: UID, email: EMAIL }), 100);
     },
     async signOut() { signedIn = false; setTimeout(() => authCb && authCb(null), 100); },
+    async idToken() { return "demo"; },
     async get(p) { const v = store.get(p); return v ? { id: p.split("/").pop(), ...clone(v) } : null; },
     async query(p, spec) { return runQ(p, spec); },
     async count(p, spec) { return runQ(p, spec).length; },
