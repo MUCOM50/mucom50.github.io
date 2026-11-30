@@ -660,30 +660,93 @@ function renderMe() {
   const p = S.profile;
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const notif = "Notification" in window ? Notification.permission : "unsupported";
-  $("#view").innerHTML = `<section class="me">
-    <div class="me-card"><div class="avatar">${esc((p.name || "?").trim()[0])}</div>
-      <div><h2>${esc(p.officialName || p.name)}</h2><p class="muted" dir="ltr">${esc(S.user.email || "")}</p></div></div>
-    <dl class="facts">
-      <div><dt>الكود</dt><dd dir="ltr">${esc(p.code || "لم يُحدد بعد")}</dd></div>
-      <div><dt>المجموعة الفرعية</dt><dd dir="ltr">${esc(p.subgroup)}</dd></div>
-      <div><dt>الصفة</dt><dd>${ROLES[p.role]}${p.role === "leader" && p.leaderOf ? " — " + esc(p.leaderOf) : ""}</dd></div>
-      <div class="wide"><dt>الحالة</dt><dd>${p.status === "approved" ? "مقبول ✓" : "بانتظار موافقة الكادر"}</dd></div>
-    </dl>
-    <div class="list-actions">
-      ${p.status === "pending" ? `<button class="btn block" id="edit">تعديل بياناتي</button>` : `<p class="muted small">لتعديل الاسم أو الكروب بعد القبول، قدّم طلب من تبويب «الطلبات».</p>`}
-      ${notif === "unsupported" ? "" : notif === "granted" ? `<p class="muted small">${icon.check} الإشعارات مفعّلة.</p>` : notif === "denied" ? `<p class="muted small">الإشعارات مرفوضة من إعدادات المتصفح.</p>` : `<button class="btn block" id="notif">تفعيل الإشعارات</button>`}
-      ${!standalone ? `<button class="btn block" id="install">إضافة التطبيق للشاشة الرئيسية</button>` : ""}
+  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const pushOn = (() => { try { return !!localStorage.getItem(`mucom50.push.${S.user.uid}`); } catch { return false; } })();
+  const LSg = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+  // إحصائيات من التلفون نفسه (بدون أي قراءة من السيرفر)
+  const qp = LSg("mucom50.qprog") || { q: {}, days: {} }, qs = Object.values(qp.q || {});
+  const solved = qs.length, ok = qs.reduce((a, x) => a + (x.ok || 0), 0), tries = qs.reduce((a, x) => a + (x.n || 0), 0);
+  let streak = 0; { const d = new Date(); if (!(qp.days || {})[d.toDateString()]) d.setDate(d.getDate() - 1); while ((qp.days || {})[d.toDateString()]) { streak++; d.setDate(d.getDate() - 1); } }
+  const done = Object.keys((LSg("mucom50.done." + S.user.uid) || { m: {} }).m || {}).length;
+  const aq = LSg("mucom50.aiq"), aiUsed = aq && aq.d === new Date().toDateString() ? aq.n : 0;
+  const wrong = qs.filter((x) => x.wrong).length, aiSets = (LSg("mucom50.aiq." + S.user.uid) || []).length;
+  const role = ROLES[p.role] + (p.role === "leader" && p.leaderOf ? " · " + p.leaderOf : "");
+  const nState = notif === "unsupported" ? (iOS && !standalone ? ["warn", "ضيف المنصة للشاشة الرئيسية أول (iPhone)", "install"] : ["off", "هالمتصفح ما يدعم الإشعارات", ""])
+    : notif === "granted" ? (pushOn ? ["ok", "مفعّلة — توصلك حتى والمنصة مسدودة", "test"] : ["warn", "مفعّلة بس الجهاز ما مسجّل بعد", "notif"])
+    : notif === "denied" ? ["off", "مرفوضة — فعّلها من إعدادات المتصفح للموقع", "help"] : ["warn", "مو مفعّلة — راح تفوتك التبليغات", "notif"];
+  $("#view").innerHTML = `<section class="me me2">
+    <div class="me-hero">
+      <div class="avatar lg">${esc((p.officialName || p.name || "?").trim()[0])}</div>
+      <h2 dir="auto">${esc(p.officialName || p.name)}</h2>
+      <div class="me-chips"><span class="chip-r">${esc(role)}</span><span dir="ltr">👥 ${esc(p.subgroup || "—")}</span><button class="chip-c" id="me-code" dir="ltr" ${p.code ? "" : "disabled"}>🪪 ${esc(p.code || "بدون كود")}</button></div>
+      <p class="muted small" dir="ltr">${esc(S.user.email || "")}</p>
+      <span class="me-st ${p.status === "approved" ? "ok" : "wait"}">${p.status === "approved" ? "✓ حساب مقبول" : "⏳ بانتظار موافقة الكادر"}</span>
+    </div>
+
+    <h3 class="me-h">📈 إنجازي</h3>
+    <div class="me-stats">
+      <div><strong>${done}</strong><span>محاضرة خلصتها</span></div>
+      <div><strong>${solved}</strong><span>سؤال حليته</span></div>
+      <div><strong>${tries ? Math.round((ok / tries) * 100) + "%" : "—"}</strong><span>نسبة الصح</span></div>
+      <div><strong>${streak ? streak + " 🔥" : "0"}</strong><span>أيام ورا بعض</span></div>
+    </div>
+    <p class="muted tiny">المساعد الذكي اليوم: ${isStaff() ? "بدون حد (كادر)" : `${Math.max(0, 40 - aiUsed)} طلب باقي من 40`}</p>
+
+    <h3 class="me-h">⚡ وصول سريع</h3>
+    <div class="me-quick">
+      <button data-go="wrong" ${wrong ? "" : "disabled"}><i>🎯</i><span>أخطائي</span><small>${wrong ? wrong + " سؤال" : "ماكو"}</small></button>
+      <button data-go="aiq"><i>🤖</i><span>أسئلتي المولّدة</span><small>${aiSets ? aiSets + " مجموعة" : "ولّد أسئلة"}</small></button>
+      <button data-go="tickets"><i>🎫</i><span>طلباتي</span><small>طلب أو شكوى</small></button>
+      <button data-go="info"><i>📚</i><span>دراستي</span><small>جدول ومحفوظات</small></button>
+      <button data-go="share"><i>🔗</i><span>شارك المنصة</span><small>ويا زملائك</small></button>
+      <button data-go="help"><i>❓</i><span>شلون أستخدمها</span><small>شرح الأقسام</small></button>
+    </div>
+
+    <h3 class="me-h">⚙️ الإعدادات</h3>
+    <div class="me-set">
+      <div class="me-row"><i>🔔</i><span><strong>الإشعارات</strong><small class="${nState[0]}">${nState[1]}</small></span>
+        ${nState[2] === "notif" ? `<button class="btn sm primary" id="notif">تفعيل</button>` : nState[2] === "test" ? `<button class="btn sm ghost" id="ntest">تجربة</button>` : nState[2] === "install" ? `<button class="btn sm primary" id="install2">شلون؟</button>` : nState[2] === "help" ? `<button class="btn sm ghost" id="nhelp">شلون؟</button>` : ""}</div>
+      ${!standalone ? `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="warn">مو مضاف للشاشة الرئيسية</small></span><button class="btn sm primary" id="install">إضافة</button></div>` : `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="ok">مضاف للشاشة الرئيسية ✓</small></span></div>`}
+      <div class="me-row"><i>✏️</i><span><strong>بياناتي</strong><small>${p.status === "pending" ? "تكدر تعدّلها قبل القبول" : "لتعديل الاسم أو الكروب قدّم طلب"}</small></span>${p.status === "pending" ? `<button class="btn sm" id="edit">تعديل</button>` : `<button class="btn sm ghost" id="req">طلب تعديل</button>`}</div>
+      <div class="me-row"><i>🔄</i><span><strong>تحديث المنصة</strong><small>إذا شي ما يطلع صح</small></span><button class="btn sm ghost" id="hard">تحديث</button></div>
+    </div>
+
+    <div class="me-foot">
       <button class="btn ghost block" id="out">تسجيل الخروج</button>
       ${isAdmin() ? "" : `<button class="btn ghost block danger-t" id="delme">حذف حسابي</button>`}
-    </div>
-    <p class="fine about">${esc(APP.name)} · ${esc(APP.college)} · <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></p></section>`;
-  const ed = $("#edit"); if (ed) ed.onclick = openEditProfile;
-  const n = $("#notif"); if (n) n.onclick = enableNotifications;
-  const ins = $("#install"); if (ins) ins.onclick = async () => {
+      <p class="fine about">${esc(APP.name)} · ${esc(APP.college)} · <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></p>
+    </div></section>`;
+  const go = (t) => { NAV.push(S.tab); S.tab = t; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === t)); renderTab(); scrollTo(0, 0); };
+  const installHelp = async () => {
     if (S.installEvt) { S.installEvt.prompt(); S.installEvt = null; return; }
     openSheet(`<div class="detail"><h2>إضافة للشاشة الرئيسية</h2>
-      <p><strong>آيفون (Safari):</strong> زر المشاركة ⬆︎ ← «إضافة إلى الشاشة الرئيسية». لازم Safari، مو Chrome.</p>
+      <p><strong>آيفون (Safari):</strong> زر المشاركة ⬆︎ ← «إضافة إلى الشاشة الرئيسية». لازم Safari، مو Chrome. بعدها افتح المنصة من الأيقونة وفعّل الإشعارات.</p>
       <p><strong>أندرويد (Chrome):</strong> القائمة ⋮ ← «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية».</p></div>`);
+  };
+  $$("[data-go]").forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.go;
+    if (k === "tickets" || k === "info") return go(k);
+    if (k === "wrong") return (await import("./qbank.js")).reviewWrong();
+    if (k === "aiq") { const subs = await (await import("./state.js")).getSubjects().catch(() => []); return (await import("./aiq.js")).openAIQ(subs.filter((x) => x.stage === currentStage())); }
+    if (k === "share") { const d = { title: "MUCOM 50", text: "المنصة الرسمية لدفعة MUCOM 50 — التبليغات، الملازم، بنك الأسئلة والمساعد الذكي", url: "https://mucom50.github.io/" };
+      try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.url); toast("انتسخ رابط المنصة ✓"); } } catch {} return; }
+    if (k === "help") return (await import("./help.js")).openHelp("feed");
+  }));
+  const cc = $("#me-code"); if (cc) cc.onclick = async () => { try { await navigator.clipboard.writeText(p.code); toast("انتسخ الكود ✓"); } catch {} };
+  const ed = $("#edit"); if (ed) ed.onclick = openEditProfile;
+  const rq = $("#req"); if (rq) rq.onclick = () => { go("tickets"); setTimeout(() => { try { openTicketForm(); } catch {} }, 300); };
+  const n = $("#notif"); if (n) n.onclick = enableNotifications;
+  const nt = $("#ntest"); if (nt) nt.onclick = async () => {
+    try { const r = S.swReg || (await navigator.serviceWorker.ready); await r.showNotification("🔔 تجربة الإشعارات", { body: "إذا شايف هالرسالة، الإشعارات شغالة عندك ✓", icon: "icons/icon-192.png", badge: "icons/badge-96.png", tag: "test", dir: "rtl", lang: "ar" }); toast("انرسل إشعار تجربة"); }
+    catch { toast("تعذر — جرّب تحديث المنصة", "err"); }
+  };
+  const nh = $("#nhelp"); if (nh) nh.onclick = () => openSheet(`<div class="detail"><h2>تفعيل الإشعارات</h2><p><strong>أندرويد (Chrome):</strong> اضغط 🔒 يم الرابط ← الأذونات ← الإشعارات ← سماح، وبعدها حدّث الصفحة.</p><p><strong>آيفون:</strong> الإعدادات ← الإشعارات ← MUCOM 50 ← سماح.</p></div>`);
+  const i1 = $("#install"); if (i1) i1.onclick = installHelp;
+  const i2 = $("#install2"); if (i2) i2.onclick = installHelp;
+  $("#hard").onclick = async () => {
+    try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {}
+    try { Object.keys(localStorage).filter((k) => /^mucom50\.(c|uc|rc|my|qidx|qb)\b/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch {}
+    toast("جاري التحديث…"); setTimeout(() => location.reload(), 400);
   };
   $("#out").onclick = () => S.api.signOut();
   confirmClick($("#delme"), async () => {
