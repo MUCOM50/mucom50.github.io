@@ -294,6 +294,24 @@ function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); ren
 
 /* ---------- الهيكل ---------- */
 // الشريط السفلي: الرئيسية بالنص، ويمينها ويسارها زرّين. الإدارة صارت زر بالأعلى (للكادر والليدرية)
+// 🔎 بحث كوكل: يفتح نتائج Google بصفحة جديدة، ويا اختصارات لمصادر طبية موثوقة
+const GSITES = [["", "كل الويب"], ["site:medscape.com OR site:emedicine.medscape.com", "Medscape"], ["site:ncbi.nlm.nih.gov", "PubMed / NCBI"], ["site:radiopaedia.org", "Radiopaedia"], ["site:pathologyoutlines.com", "PathologyOutlines"], ["site:who.int", "WHO"], ["images", "🖼 صور"]];
+function openGoogle() {
+  let site = "";
+  const b = openSheet(`<form class="form gsr" id="gf"><h2><span class="g-logo big">G</span> بحث كوكل</h2>
+    <p class="muted small">النتائج تنفتح بصفحة جديدة. اختار مصدر طبي حتى تطلع نتائج موثوقة بس.</p>
+    <div class="gs-in"><input name="q" dir="auto" autocomplete="off" placeholder="مثلاً: mechanism of action of digoxin" required><button class="btn primary" type="submit">بحث</button></div>
+    <div class="gs-chips">${GSITES.map(([v, t], i) => `<button type="button" class="chip ${i ? "" : "on"}" data-gs="${esc(v)}">${t}</button>`).join("")}</div></form>`);
+  const f = $("#gf", b);
+  $$("[data-gs]", f).forEach((x) => (x.onclick = () => { site = x.dataset.gs; $$("[data-gs]", f).forEach((y) => y.classList.toggle("on", y === x)); f.q.focus(); }));
+  f.onsubmit = (e) => {
+    e.preventDefault(); const q = f.q.value.trim(); if (!q) return;
+    const url = site === "images" ? `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}` : `https://www.google.com/search?q=${encodeURIComponent(site ? `${q} (${site})` : q)}`;
+    window.open(url, "_blank", "noopener");
+  };
+  setTimeout(() => f.q.focus(), 250);
+}
+
 // الشارات: 👑 الممثل (صاحب حساب الممثل بس) · 🛡 الممثلية (المساعدين وقادة الكروبات) · 🎓 مشرف أكاديمي (صلاحية إضافية)
 const isRep = (p) => !!p && p.role === "admin" && p.code === "V1";
 function badges(p) {
@@ -311,7 +329,8 @@ function viewShell() {
     <header class="top top2">
       <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>${badges(p)}`}
 </div>
-      ${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.panel}<span>الإدارة</span></button>` : ""}
+      <div class="top-start">${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.panel}<span>الإدارة</span></button>` : ""}
+        ${S.guest ? "" : `<div class="top-q"><button class="tq" id="t-yt" aria-label="شرح يوتيوب"><span class="ytl"></span><b>يوتيوب</b></button><button class="tq gg" id="t-g" aria-label="بحث كوكل"><span class="g-logo">G</span><b>كوكل</b></button></div>`}</div>
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="62" height="62"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <div class="top-tools">
         <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
@@ -348,6 +367,8 @@ function bindShell() {
   if (S.guest) { $("#t-login").onclick = exitGuest; }
   else {
   $("#t-search").onclick = () => openSearch(openAnn);
+  const ty = $("#t-yt"); if (ty) ty.onclick = () => import("./youtube.js").then((m) => m.openYtSearch());
+  const tg = $("#t-g"); if (tg) tg.onclick = openGoogle;
   $("#t-me").onclick = () => { if (S.tab !== "me") { NAV.push(S.tab); try { history.pushState({ tab: "me" }, ""); } catch {} } S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
   }

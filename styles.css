@@ -1413,3 +1413,13 @@ details.ds>summary h2{font-size:1rem}
 .top2 .top-admin svg{width:17px;height:17px;color:#E2C27E}
 .top2 .top-admin.on{background:linear-gradient(135deg,#8a6a3e,#C9A45C);color:#2B241E}.top2 .top-admin.on svg{color:#2B241E}
 @media (max-width:360px){.top2 .top-admin{padding:0 10px;font-size:.78rem}}
+.top2 .top-start{position:absolute;top:calc(14px + var(--safe-t));inset-inline-start:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:2}
+.top2 .top-start .top-admin{position:static}
+.top-q{display:flex;gap:5px}
+.tq{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.74rem;font-weight:800;cursor:pointer}
+.ytl{position:relative;display:inline-block;width:22px;height:15px;border-radius:4px;background:#FF0000;flex:none}.ytl:after{content:"";position:absolute;top:4px;left:8.5px;border-style:solid;border-width:3.5px 0 3.5px 6px;border-color:transparent transparent transparent #fff}
+.g-logo{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font:900 .72rem/1 Arial,sans-serif;color:#fff;background:conic-gradient(#EA4335 0 25%,#FBBC05 0 50%,#34A853 0 75%,#4285F4 0)}
+.g-logo.big{width:26px;height:26px;font-size:1rem;vertical-align:middle}
+@media (max-width:400px){.tq b{display:none}.tq{padding:0 9px}}
+.gs-in{display:flex;gap:8px;margin:10px 0}.gs-in input{flex:1;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid var(--line);font:inherit;background:var(--bg,#fff)}
+.gs-chips{display:flex;flex-wrap:wrap;gap:6px}
