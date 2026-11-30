@@ -82,13 +82,14 @@ export function drawArchive(el, subj, subjName, idx) {
   const m = repMap(idx, subj), reps = Object.values(m).filter((s) => s.size > 1).length;
   el.innerHTML = `<section class="arch">
     <header class="arch-h"><div><h3>📜 أرشيف الامتحانات</h3><small>${P.length ? `${P.length} امتحان · ${P.reduce((a, p) => a + p.n, 0)} سؤال` : "تدرّب على الأسئلة الحقيقية"}</small></div>
-      ${canEdit() ? `<button class="btn sm primary-soft" id="ar-add">＋ أضف امتحان</button>` : ""}</header>
+      ${canEdit() ? `<div class="row-actions tight"><button class="btn sm primary" id="ar-smart">📥 رفع ذكي</button><button class="btn sm ghost" id="ar-add">＋ يدوي</button></div>` : ""}</header>
     <div class="arch-grid">${types.map((t) => { const L2 = P.filter((p) => p.t === t);
       return `<button class="arch-t t-${t}" data-t="${t}"><i>${TYPES[t].i}</i><strong>${TYPES[t].n}</strong><small>${L2.length ? `${L2.length} امتحان · ${L2.reduce((a, p) => a + p.n, 0)} سؤال` : "قريباً"}</small></button>`; }).join("")}</div>
     ${reps ? `<button class="arch-rep" id="ar-rep"><b>🔁</b><span><strong>الأسئلة المكررة</strong><small>${reps} سؤال إجه بأكثر من امتحان — هذني أهم شي تحفظه</small></span><em>←</em></button>` : ""}
   </section>`;
   $$("[data-t]", el).forEach((b) => (b.onclick = () => openType(subj, subjName, b.dataset.t, () => getIndex().then((i) => drawArchive(el, subj, subjName, i)))));
   const a = $("#ar-add", el); if (a) a.onclick = () => editPaper({ subject: subj, subjName }, () => getIndex().then((i) => drawArchive(el, subj, subjName, i)));
+  const sm = $("#ar-smart", el); if (sm) sm.onclick = () => smartFor(subj, subjName, "", () => getIndex().then((i) => drawArchive(el, subj, subjName, i)));
   const r = $("#ar-rep", el); if (r) r.onclick = () => practiceRepeated(subj, subjName, idx);
 }
 
@@ -111,9 +112,15 @@ async function openType(subj, subjName, type, onChange) {
       return `<button class="pp-row" data-p="${esc(p.id)}"><span class="pp-ic">${TYPES[p.t].i}</span><span class="pp-m"><strong dir="auto">${esc(p.ti || TYPES[p.t].one)}</strong><small>${KN[p.k] || ""} · ${p.n} سؤال${p.m ? ` · ${p.m} دقيقة` : ""}</small></span>
         ${r && r.best ? `<span class="pp-best ${r.best >= 85 ? "hi" : r.best < 50 ? "lo" : ""}">${r.best}%</span>` : r ? `<span class="pp-best">✓</span>` : `<span class="pp-new">جديد</span>`}</button>`; }).join("")}`).join("")
       : `<div class="empty"><p>ماكو ${TYPES[type].n} لهالمادة بعد.${canEdit() ? "" : " الكادر راح يضيفوها قريباً 🙌"}</p></div>`}
-    ${canEdit() ? `<button class="btn primary-soft block mt" id="pp-add">＋ أضف ${TYPES[type].one}</button>` : ""}</div>`, "full");
+    ${canEdit() ? `<button class="qb-ai imp mt" id="pp-smart"><i>📥</i><span><strong>رفع ذكي لـ${TYPES[type].n}</strong><small>ارفع الورقة، والمساعد يطلع الأسئلة ويحطها هنا</small></span><b>←</b></button><button class="btn ghost block mt" id="pp-add">＋ أضف ${TYPES[type].one} يدوي</button>` : ""}</div>`, "full");
   $$("[data-p]", b).forEach((x) => (x.onclick = () => openPaper(x.dataset.p, subjName, onChange)));
   const a = $("#pp-add", b); if (a) a.onclick = () => editPaper({ subject: subj, subjName, type }, onChange);
+  const sm = $("#pp-smart", b); if (sm) sm.onclick = () => smartFor(subj, subjName, type, onChange);
+}
+async function smartFor(subj, subjName, type, onChange) {
+  const st = await import("./state.js");
+  const cur = (await st.getSubjects().catch(() => [])).filter((x) => x.stage === st.currentStage());
+  openSmartImport(cur.length ? cur : [{ id: subj, name: subjName }], onChange, { subject: subj, subjName, type });
 }
 
 /* ---------- صفحة الامتحان ---------- */
@@ -303,9 +310,9 @@ async function manageQs(pid, d, onDone) {
 }
 
 /* ---------- 📥 رفع ذكي: ترفع الورقة وتكتب وصف قصير، والمساعد يحدد المادة والنوع والسنة ويستخرج الأسئلة ويوديها لمكانها ---------- */
-export async function openSmartImport(cur, onDone = () => {}) {
+export async function openSmartImport(cur, onDone = () => {}, pre = {}) {
   if (!canEdit()) return toast("للكادر والليدرية فقط", "err");
-  const b = openSheet(`<div class="form si"><h2>📥 رفع أسئلة ذكي</h2>
+  const b = openSheet(`<div class="form si"><h2>📥 رفع أسئلة ذكي</h2>${pre.subject ? `<p class="si-pre">📍 ${esc(pre.subjName || "")}${pre.type ? " · " + TYPES[pre.type].i + " " + TYPES[pre.type].n : ""} <small>(تكدر تبدّلها بالمراجعة)</small></p>` : ""}
     <p class="muted small">ارفع ورقة الأسئلة (PDF أو صور) واكتب جملة تعرّفها، مثل: <b>«فصلي أول باثو 2024-2025 نظري»</b> أو <b>«كوز 2 فارما عملي»</b>. المساعد يحدد المادة والنوع والسنة، يطلع الأسئلة، يصنّفها حسب المواضيع، ويوديها للامتحان الصحيح — وإنت تراجع قبل الحفظ.</p>
     <label class="btn file-btn block">📄 اختار PDF أو صور<input type="file" id="si-f" accept="application/pdf,image/*" multiple hidden></label><p class="muted small" id="si-fn"></p>
     <details class="si-paste"><summary>أو الصق الأسئلة كنص</summary><textarea id="si-t" rows="7" dir="ltr" class="mynote" placeholder="1. Question…&#10;A) …&#10;B) …&#10;Answer: B"></textarea></details>
@@ -329,18 +336,22 @@ export async function openSmartImport(cur, onDone = () => {}) {
       for (const f of files) parts.push({ inlineData: { mimeType: f.type || "application/pdf", data: await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.onerror = j; fr.readAsDataURL(f); }) } });
       const pasted = $("#si-t", b).value.trim();
       const desc = $("#si-d", b).value.trim();
-      parts.push({ text: `${pasted ? "PASTED QUESTIONS:\n" + pasted + "\n\n" : ""}Uploader's description (Arabic/Iraqi, may be empty): «${desc}»
+      const hint = pre.subject ? `\nThe uploader opened this from subject id "${pre.subject}"${pre.type ? ` and section type "${pre.type}"` : ""} — use them unless the paper clearly says otherwise.` : "";
+      parts.push({ text: `${pasted ? "PASTED QUESTIONS:\n" + pasted + "\n\n" : ""}Uploader's description (Arabic/Iraqi, may be empty): «${desc}»${hint}
 Subjects of this stage (id → name and topic lists): ${JSON.stringify(map)}
 Task 1 — classify the exam using the description AND the paper header:
  subject: one id from the list; type: "past" (final/annual exam of a previous year, سنوات/نهائي/دور) | "mid" (فصلي / mid-term / semester exam) | "quiz" (كوز/quiz) | "assess" (تقييم/assessment, mostly Pathology); kind: "theory" | "practical" (عملي/lab/OSPE);
- year: academic year like "2024-2025" if known else a single year or ""; title: short Arabic title like "فصلي أول" / "Quiz 2" / "الدور الأول" / "تقييم 3"; minutes: exam time if written else 0; confidence: 0-1.
+ year: academic year like "2024-2025" if known else a single year or ""; title: the EXAM's name only, short, like "فصلي أول" / "Quiz 2" / "الدور الأول" / "تقييم 3" — NEVER a lecture/topic name (topics go in "sec"); if the exam name is unknown use "" ; minutes: exam time if written else 0; confidence: 0-1.
 Task 2 — extract EVERY multiple-choice question exactly as written (fix only obvious OCR typos), original option order. If the correct answer is marked/circled/in an answer key use it ("guess": false), otherwise choose it yourself ("guess": true). "x": one-line English explanation only when confident. "sec": exactly one topic string from that subject+kind list, or "". Skip non-MCQ questions.` });
       const out = await geminiRaw([{ role: "user", parts }], `You organise medical exam question banks. Reply with JSON only: {"meta":{"subject":"","type":"","kind":"","year":"","title":"","minutes":0,"confidence":0},"questions":[{"q":"","o":[""],"a":0,"x":"","sec":"","guess":false}]}`, { json: true, max: 16000 });
       const j = JSON.parse(out.replace(/^```json|```$/g, "").trim());
       const m = j.meta || {};
-      const meta = { subject: map[m.subject] ? m.subject : cur[0].id, type: TYPES[m.type] ? m.type : "past", kind: m.kind === "practical" ? "practical" : "theory", year: String(m.year || "").slice(0, 20), title: String(m.title || "").slice(0, 60), minutes: +m.minutes || 0, conf: +m.confidence || 0 };
+      const meta = { subject: map[m.subject] ? m.subject : pre.subject || cur[0].id, type: TYPES[m.type] ? m.type : pre.type || "past", kind: m.kind === "practical" ? "practical" : "theory", year: String(m.year || "").slice(0, 20), title: String(m.title || "").slice(0, 60), minutes: +m.minutes || 0, conf: +m.confidence || 0 };
       const qs = (j.questions || []).filter((q) => q.q && Array.isArray(q.o) && q.o.length >= 2 && q.a >= 0 && q.a < q.o.length).map((q) => ({ q: String(q.q), o: q.o.map(String).slice(0, 6), a: +q.a, x: String(q.x || ""), sec: String(q.sec || ""), guess: !!q.guess, on: true }));
       if (!qs.length) throw new Error("ما طلعت أسئلة — تأكد إن الصور واضحة");
+      const secL = (map[meta.subject] || {})[meta.kind] || [], tn = meta.title.toLowerCase().trim();
+      const asSec = secL.find((x) => x.toLowerCase().trim() === tn || (tn.length > 4 && x.toLowerCase().includes(tn)));
+      if (asSec) { qs.forEach((q) => { if (!q.sec) q.sec = asSec; }); meta.title = ""; }
       await review(meta, qs, map);
     } catch (e) { console.error(e); toast(String(e.message || "تعذر").slice(0, 120), "err"); }
     finally { btn.disabled = false; btn.textContent = "✨ حلّل مرة ثانية"; }
