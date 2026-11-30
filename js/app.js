@@ -294,12 +294,22 @@ function openEditProfile() { const b = openSheet(`<div id="wzroot"></div>`); ren
 
 /* ---------- الهيكل ---------- */
 // الشريط السفلي: الرئيسية بالنص، ويمينها ويسارها زرّين. الإدارة صارت زر بالأعلى (للكادر والليدرية)
+// الشارات: 👑 الممثل (صاحب حساب الممثل بس) · 🛡 الممثلية (المساعدين وقادة الكروبات) · 🎓 مشرف أكاديمي (صلاحية إضافية)
+const isRep = (p) => !!p && p.role === "admin" && p.code === "V1";
+function badges(p) {
+  if (!p || p.status !== "approved") return "";
+  const out = [];
+  if (isRep(p)) out.push(`<span class="tbadge rep" title="ممثل الدفعة">👑 <b>ممثل الدفعة</b><i>الممثل</i></span>`);
+  else if (["admin", "assistant", "leader"].includes(p.role)) out.push(`<span class="tbadge mum" title="الممثلية">🛡 الممثلية</span>`);
+  if (isAcademic() && !isStaff()) out.push(`<span class="tbadge acad" title="مشرف أكاديمي">🎓 مشرف<b> أكاديمي</b></span>`);
+  return out.join("");
+}
 const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
     <header class="top top2">
-      <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>${isAcademic() && !isStaff() ? `<span class="top-acad" title="مشرف أكاديمي">🎓 مشرف<b> أكاديمي</b></span>` : ""}`}
+      <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>${badges(p)}`}
 </div>
       ${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.shield}<span>الإدارة</span></button>` : ""}
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="62" height="62"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
@@ -685,7 +695,7 @@ function renderMe() {
     <div class="me-hero">
       <div class="avatar lg">${esc((p.officialName || p.name || "?").trim()[0])}</div>
       <h2 dir="auto">${esc(p.officialName || p.name)}</h2>
-      <div class="me-chips"><span class="chip-r">${esc(role)}</span>${acad ? `<span class="chip-r acad">🎓 مشرف أكاديمي</span>` : ""}<span dir="ltr">👥 ${esc(p.subgroup || "—")}</span><button class="chip-c" id="me-code" dir="ltr" ${p.code ? "" : "disabled"}>🪪 ${esc(p.code || "بدون كود")}</button></div>
+      <div class="me-chips">${isRep(p) ? `<span class="chip-r rep">👑 ممثل الدفعة</span>` : ["admin", "assistant", "leader"].includes(p.role) ? `<span class="chip-r mum">🛡 الممثلية</span>` : ""}<span class="chip-r">${esc(role)}</span>${acad ? `<span class="chip-r acad">🎓 مشرف أكاديمي</span>` : ""}<span dir="ltr">👥 ${esc(p.subgroup || "—")}</span><button class="chip-c" id="me-code" dir="ltr" ${p.code ? "" : "disabled"}>🪪 ${esc(p.code || "بدون كود")}</button></div>
       <p class="muted small" dir="ltr">${esc(S.user.email || "")}</p>
       <span class="me-st ${p.status === "approved" ? "ok" : "wait"}">${p.status === "approved" ? "✓ حساب مقبول" : "⏳ بانتظار موافقة الكادر"}</span>
     </div>
