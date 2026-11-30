@@ -102,6 +102,18 @@ for sid in nm["subs"]:
 
 if meta.get("qVer") != qVer or not os.path.exists("__/c/qidx.enc"):
     idx = clean(db.document("qbank/_index").get().to_dict() or {"subjects": {}})
+    # الطلبة يضيفون أسئلة مباشرة للحزم (بدون ما يكدرون يعدّلون الفهرس) — هنا نصحّح أعداد الفهرس ونضيف الحزم الجديدة
+    try:
+        fix = False; subs_i = idx.setdefault("subjects", {})
+        for d in db.collection("qbank").stream():
+            if d.id.startswith(("pp__", "lx__", "_")): continue
+            x = d.to_dict() or {}; sj = x.get("subject")
+            if not sj: continue
+            b = subs_i.setdefault(sj, {}).setdefault("b", {}); n = len(x.get("qs") or [])
+            cur = b.get(d.id) or {}
+            if cur.get("n") != n: b[d.id] = {"kind": x.get("kind") or cur.get("kind"), "section": x.get("section") or cur.get("section"), "n": n}; fix = True
+        if fix: db.document("qbank/_index").set({"subjects": subs_i}, merge=True); print("qidx reconciled")
+    except Exception as e: print("reconcile failed", e)
     encf("qidx", idx); nm["qVer"] = qVer; changed = True
     ids = set(); [ids.update(((s or {}).get("b") or {}).keys()) for s in (idx.get("subjects") or {}).values()]; ids.update((idx.get("papers") or {}).keys())
     for bid in ids:
