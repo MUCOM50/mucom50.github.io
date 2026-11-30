@@ -1401,5 +1401,11 @@ details.ds>summary h2{font-size:1rem}
 .tg-fi{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:84px;height:84px;border-radius:10px;border:1px dashed var(--line);font-size:24px}.tg-fi small{font-size:9px;max-width:80px;overflow:hidden}
 .role.acad{background:rgba(47,111,94,.12);color:#2f6f5e}.me-chips .chip-r.acad{background:linear-gradient(135deg,#24403A,#2f6f5e)}
 .top-side{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
-.top-acad{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;font-size:.72rem;font-weight:800;color:#fff;background:linear-gradient(135deg,#24403A,#2f6f5e);box-shadow:0 3px 10px rgba(36,64,58,.25);white-space:nowrap}
-@media (max-width:430px){.top-acad b{display:none}.top-acad{font-size:.68rem;padding:3px 8px}}
+.tbadge{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;font-size:.72rem;font-weight:800;color:#fff;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.14)}
+.tbadge i{font-style:normal;display:none}
+.tbadge.rep{background:linear-gradient(135deg,#8a6a3e,#C9A45C 55%,#8a6a3e);color:#2B241E;box-shadow:0 3px 12px rgba(176,141,87,.45)}
+.tbadge.mum{background:linear-gradient(135deg,#3A3129,#5a4632)}
+.tbadge.acad{background:linear-gradient(135deg,#24403A,#2f6f5e)}
+@media (max-width:430px){.tbadge b{display:none}.tbadge i{display:inline}.tbadge{font-size:.68rem;padding:3px 8px}}
+.online[hidden]{display:none}
+.me-chips .chip-r.rep{background:linear-gradient(135deg,#8a6a3e,#C9A45C 55%,#8a6a3e);color:#2B241E}.me-chips .chip-r.mum{background:linear-gradient(135deg,#3A3129,#5a4632)}
