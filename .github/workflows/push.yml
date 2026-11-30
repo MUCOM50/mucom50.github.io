@@ -150,7 +150,8 @@ jobs:
               L = [p for p in map(plink, d.get("links") or []) if p][:2]
               head = f"{CAT.get(cat, 'عام')} · {tlabel(tg)}"
               body = head + "\n" + short(clean(d.get("body", "")))
-              if L: body += "\n🔗 " + ("رابط مرفق" if len(L) == 1 else "روابط مرفقة") + " · اضغط للفتح"
+              if L: body += "\n🔗 " + ("رابط مرفق" if len(L) == 1 else "روابط مرفقة")
+              body += "\n👆 اضغط لعرض التفاصيل كاملة"
               link = f"{SITE.rstrip('/')}/#ann/{a.id}"
               msg = messaging.Message(topic="t_" + tg, webpush=messaging.WebpushConfig(
                   headers={"Urgency": "high" if cat == "urgent" else "normal", "TTL": "172800"},

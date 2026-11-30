@@ -1324,3 +1324,5 @@ details.ds>summary h2{font-size:1rem}
 .ops-f{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--bg,#faf6ee);padding:8px 0}
 .ops-f textarea{flex:1;font:inherit;padding:10px 12px;border-radius:14px;border:1px solid var(--line);resize:vertical}
 .tiny{font-size:.75em}
+.more-hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0;font-size:.82em;font-weight:700;opacity:.7}
+.more-hint .haslink{margin:0}
