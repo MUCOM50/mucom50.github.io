@@ -150,7 +150,10 @@ export async function kickPush() {
   try {
     if (S.api.demo) return;
     const cfg = (await S.api.get("config/private")) || {}, t = (cfg.ghDispatch || "").trim(); if (!t) return;
-    await fetch("https://api.github.com/repos/MUCOM50/mucom50.github.io/dispatches", { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/vnd.github+json" }, body: JSON.stringify({ event_type: "push" }) });
+    // workflow_dispatch يحتاج صلاحية Actions بس (ما يكدر يغيّر الكود) — أأمن من repository_dispatch
+    const run = (wf) => fetch(`https://api.github.com/repos/MUCOM50/mucom50.github.io/actions/workflows/${wf}/dispatches`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/vnd.github+json" }, body: JSON.stringify({ ref: "main" }) });
+    const r = await run("push.yml"); if (!r.ok) console.warn("kickPush", r.status);
+    setTimeout(() => run("anns.yml").catch(() => {}), 20000); // بعد ما ينحفظ التبليغ: نحدّث النسخة الثابتة هم
   } catch (e) { console.warn("kickPush", e); }
 }
 // النشر بقناة التلگرام صار من سيرفر GitHub (لأن api.telegram.org محجوب على بعض شبكات العراق):
