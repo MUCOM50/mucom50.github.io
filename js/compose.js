@@ -22,9 +22,10 @@ export async function openCompose({ ann = null, draft = null } = {}) {
       <button type="button" class="btn sm ghost danger-t" id="imgx" ${src.img ? "" : "hidden"}>شيل الصورة</button></div></div>` : ""}
     <div class="field"><span>التصنيف</span><div class="chips">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" class="chip ${k} ${(src.category || "general") === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div></div>
     <label class="field"><span>موجّه إلى</span><select name="target" ${editing ? "disabled" : ""}>${targets.map((t) => `<option value="${t}" ${src.target === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
-    <div class="field"><span>أزرار بالتبليغ <em>(سطر لكل زر: النص | الرابط)</em></span>
-      <textarea name="links" rows="3" dir="auto" placeholder="اضغط هنا لعرض مادة الامتحان | https://...">${esc((src.links || []).join("\n"))}</textarea>
-      <button type="button" class="btn sm primary-soft" id="add-lec-btn">📚 زر يودي للمحاضرات</button>
+    <div class="field"><span>🔗 روابط مرفقة <em>(استمارة، ملف، فيديو… تطلع كأزرار منفصلة تحت النص)</em></span>
+      <div id="lrows" class="lrows"></div>
+      <div class="row-actions tight"><button type="button" class="btn sm primary-soft" id="add-link">🔗 إرفاق رابط</button>
+      <button type="button" class="btn sm ghost" id="add-lec-btn">📚 زر يودي للمحاضرات</button></div>
       <div id="lecpick"></div></div>
     <div class="two">
       <label class="field"><span>ينتهي بتاريخ <em>(اختياري)</em></span><input type="date" name="exp" value="${toLocalInput(src.expiresAt)}"></label>
@@ -66,8 +67,14 @@ export async function openCompose({ ann = null, draft = null } = {}) {
   const read = () => {
     const title = f.title.value.trim(), text = f.body.value.trim();
     if (!title || !text) { toast("العنوان والنص مطلوبين", "err"); return null; }
-    const links = f.links.value.split("\n").map((s) => s.trim()).filter(Boolean);
-    if (links.some((l) => !parseLink(l))) { toast("كل زر لازم ينتهي برابط يبدأ بـ https://  (مثال: النص | https://...)", "err"); return null; }
+    const links = [];
+    for (const r of $$(".lrow", f)) {
+      const raw = $(".lr-u", r).value.trim(); if (!raw) continue;
+      const url = normUrl(raw);
+      if (!parseLink(url)) { toast("الرابط مو صحيح: " + raw.slice(0, 40), "err"); $(".lr-u", r).focus(); return null; }
+      const label = ($(".lr-t", r).value.trim() || autoLabel(url)).replace(/\|/g, "/");
+      links.push(`${label} | ${url}`);
+    }
     return {
       title, body: text, category: f.category.value, target: f.target.value, pinned: f.pinned.checked, requireAck: f.ack.checked, public: !!(f.pub && f.pub.checked),
       links: links.slice(0, 10), expiresAt: f.exp.value ? new Date(f.exp.value + "T23:59:59").getTime() : null
@@ -89,7 +96,22 @@ export async function openCompose({ ann = null, draft = null } = {}) {
       toast("راجع النص قبل النشر ✓");
     } catch (e) { toast(e.message || "تعذر", "err"); po.textContent = old; po.disabled = false; }
   };
-  $("#add-lec-btn", f).onclick = () => lecturePicker($("#lecpick", f), (line) => { f.links.value = (f.links.value.trim() ? f.links.value.trim() + "\n" : "") + line; });
+  const lrows = $("#lrows", f);
+  const addRow = (label = "", url = "") => {
+    if ($$(".lrow", f).length >= 10) return toast("أقصى شي 10 روابط", "err");
+    const r = document.createElement("div"); r.className = "lrow";
+    r.innerHTML = `<input class="lr-u" type="text" inputmode="url" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="الصق الرابط هنا https://…" value="${esc(url)}">
+      <input class="lr-t" maxlength="60" placeholder="نص الزر (اختياري)" value="${esc(label)}">
+      <button type="button" class="btn sm ghost danger-t lr-x" aria-label="حذف">✕</button>`;
+    const u = $(".lr-u", r), t = $(".lr-t", r);
+    const hint = () => { t.placeholder = u.value.trim() ? `تلقائياً: ${autoLabel(normUrl(u.value.trim()))}` : "نص الزر (اختياري)"; };
+    u.oninput = hint; hint();
+    $(".lr-x", r).onclick = () => r.remove();
+    lrows.appendChild(r); return r;
+  };
+  (src.links || []).forEach((l) => { const p = parseLink(l); if (p) addRow(p.label, p.url); });
+  $("#add-link", f).onclick = () => { const r = addRow(); if (r) $(".lr-u", r).focus(); };
+  $("#add-lec-btn", f).onclick = () => lecturePicker($("#lecpick", f), (line) => { const p = parseLink(line); if (p) addRow(p.label, p.url); });
   const saveDraft = async (isTemplate) => {
     const d = read(); if (!d) return;
     const publishAt = !isTemplate && f.at && f.at.value ? new Date(f.at.value).getTime() : null;
@@ -171,6 +193,18 @@ export async function mirrorToTelegram(a, loud = false) {
 
 /* ---------- اختيار مكان بالمحاضرات حتى نسويله زر ---------- */
 const KN = { theory: "نظري", practical: "عملي" };
+// رابط بدون https → نضيفها؛ http → https
+function normUrl(u) { u = u.trim(); if (/^http:\/\//i.test(u)) u = "https://" + u.slice(7); if (!/^https:\/\//i.test(u) && !u.startsWith(location.origin)) u = "https://" + u.replace(/^\/+/, ""); return u; }
+// نص الزر التلقائي حسب نوع الرابط
+export function autoLabel(u) {
+  if (/forms\.gle|docs\.google\.com\/forms|forms\.office\.com/i.test(u)) return "📝 فتح الاستمارة";
+  if (/youtu\.?be/i.test(u)) return "▶️ مشاهدة الفيديو";
+  if (/drive\.google\.com|docs\.google\.com|\.pdf(\?|$)/i.test(u)) return "📄 فتح الملف";
+  if (/t\.me\//i.test(u)) return "✈️ فتح بالتلگرام";
+  if (/meet\.google|zoom\.us|teams\.microsoft/i.test(u)) return "🎥 دخول الاجتماع";
+  return "🔗 فتح الرابط";
+}
+
 async function lecturePicker(box, onPick) {
   if (box.innerHTML) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="skel sm"></div>`;

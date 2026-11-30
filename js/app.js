@@ -545,6 +545,7 @@ function cardHtml(a) {
     <h3>${unread ? `<i class="dot"></i>` : ""}${esc(a.title)}</h3>
     ${a.img ? `<div class="ann-img" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : ""}
     <p>${esc(a.body.length > 150 ? a.body.slice(0, 150) + "…" : a.body)}</p>
+    ${(a.links || []).length ? `<p class="haslink">🔗 ${a.links.length === 1 ? "رابط مرفق" : a.links.length + " روابط مرفقة"} · افتح التبليغ</p>` : ""}
     ${S.guest ? "" : `<div class="rxb" data-rx="${esc(a.id)}"></div>`}
   </article>`;
 }
