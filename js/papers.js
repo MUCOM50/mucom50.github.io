@@ -301,3 +301,102 @@ async function manageQs(pid, d, onDone) {
     try { await savePaper(pid, metaOf(d), qs); toast("انحفظ ✓"); onDone && onDone(); } catch (e) { toast(e.message || "تعذر", "err"); }
   };
 }
+
+/* ---------- 📥 رفع ذكي: ترفع الورقة وتكتب وصف قصير، والمساعد يحدد المادة والنوع والسنة ويستخرج الأسئلة ويوديها لمكانها ---------- */
+export async function openSmartImport(cur, onDone = () => {}) {
+  if (!canEdit()) return toast("للكادر والليدرية فقط", "err");
+  const b = openSheet(`<div class="form si"><h2>📥 رفع أسئلة ذكي</h2>
+    <p class="muted small">ارفع ورقة الأسئلة (PDF أو صور) واكتب جملة تعرّفها، مثل: <b>«فصلي أول باثو 2024-2025 نظري»</b> أو <b>«كوز 2 فارما عملي»</b>. المساعد يحدد المادة والنوع والسنة، يطلع الأسئلة، يصنّفها حسب المواضيع، ويوديها للامتحان الصحيح — وإنت تراجع قبل الحفظ.</p>
+    <label class="btn file-btn block">📄 اختار PDF أو صور<input type="file" id="si-f" accept="application/pdf,image/*" multiple hidden></label><p class="muted small" id="si-fn"></p>
+    <details class="si-paste"><summary>أو الصق الأسئلة كنص</summary><textarea id="si-t" rows="7" dir="ltr" class="mynote" placeholder="1. Question…&#10;A) …&#10;B) …&#10;Answer: B"></textarea></details>
+    <label class="field"><span>شنو هاي الأسئلة؟ <em>(اختياري — إذا مكتوب بالورقة يعرفه وحده)</em></span><input id="si-d" dir="auto" maxlength="160" placeholder="مثلاً: أسئلة سنوات باثو 2023 الدور الأول نظري"></label>
+    <button class="btn primary block" id="si-go" disabled>✨ حلّل ورتّب</button>
+    <div id="si-res"></div></div>`, "full");
+  let files = [];
+  const ready = () => { const mb = files.reduce((a, f) => a + f.size, 0) / 1048576; $("#si-go", b).disabled = !(files.length || $("#si-t", b).value.trim()) || mb > 18; };
+  $("#si-f", b).onchange = (e) => { files = [...e.target.files]; const mb = files.reduce((a, f) => a + f.size, 0) / 1048576; $("#si-fn", b).textContent = files.length ? `${files.length} ملف · ${mb.toFixed(1)} MB${mb > 18 ? " — كبير، قللها لأقل من 18MB" : ""}` : ""; ready(); };
+  $("#si-t", b).oninput = ready;
+
+  $("#si-go", b).onclick = async () => {
+    const btn = $("#si-go", b); btn.disabled = true; btn.textContent = "يقرا ويرتّب… (دقيقة أو دقيقتين)";
+    try {
+      const { geminiRaw, aiReady } = await import("./ai.js");
+      if (!(await aiReady())) throw new Error("فعّل المساعد الذكي من الإعدادات أول");
+      // خريطة المواد والمواضيع حتى يختار منها بالضبط
+      const map = {};
+      for (const s of cur) map[s.id] = { name: s.name, theory: await sectionsOf(s.id, "theory"), practical: await sectionsOf(s.id, "practical") };
+      const parts = [];
+      for (const f of files) parts.push({ inlineData: { mimeType: f.type || "application/pdf", data: await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.onerror = j; fr.readAsDataURL(f); }) } });
+      const pasted = $("#si-t", b).value.trim();
+      const desc = $("#si-d", b).value.trim();
+      parts.push({ text: `${pasted ? "PASTED QUESTIONS:\n" + pasted + "\n\n" : ""}Uploader's description (Arabic/Iraqi, may be empty): «${desc}»
+Subjects of this stage (id → name and topic lists): ${JSON.stringify(map)}
+Task 1 — classify the exam using the description AND the paper header:
+ subject: one id from the list; type: "past" (final/annual exam of a previous year, سنوات/نهائي/دور) | "mid" (فصلي / mid-term / semester exam) | "quiz" (كوز/quiz) | "assess" (تقييم/assessment, mostly Pathology); kind: "theory" | "practical" (عملي/lab/OSPE);
+ year: academic year like "2024-2025" if known else a single year or ""; title: short Arabic title like "فصلي أول" / "Quiz 2" / "الدور الأول" / "تقييم 3"; minutes: exam time if written else 0; confidence: 0-1.
+Task 2 — extract EVERY multiple-choice question exactly as written (fix only obvious OCR typos), original option order. If the correct answer is marked/circled/in an answer key use it ("guess": false), otherwise choose it yourself ("guess": true). "x": one-line English explanation only when confident. "sec": exactly one topic string from that subject+kind list, or "". Skip non-MCQ questions.` });
+      const out = await geminiRaw([{ role: "user", parts }], `You organise medical exam question banks. Reply with JSON only: {"meta":{"subject":"","type":"","kind":"","year":"","title":"","minutes":0,"confidence":0},"questions":[{"q":"","o":[""],"a":0,"x":"","sec":"","guess":false}]}`, { json: true, max: 16000 });
+      const j = JSON.parse(out.replace(/^```json|```$/g, "").trim());
+      const m = j.meta || {};
+      const meta = { subject: map[m.subject] ? m.subject : cur[0].id, type: TYPES[m.type] ? m.type : "past", kind: m.kind === "practical" ? "practical" : "theory", year: String(m.year || "").slice(0, 20), title: String(m.title || "").slice(0, 60), minutes: +m.minutes || 0, conf: +m.confidence || 0 };
+      const qs = (j.questions || []).filter((q) => q.q && Array.isArray(q.o) && q.o.length >= 2 && q.a >= 0 && q.a < q.o.length).map((q) => ({ q: String(q.q), o: q.o.map(String).slice(0, 6), a: +q.a, x: String(q.x || ""), sec: String(q.sec || ""), guess: !!q.guess, on: true }));
+      if (!qs.length) throw new Error("ما طلعت أسئلة — تأكد إن الصور واضحة");
+      await review(meta, qs, map);
+    } catch (e) { console.error(e); toast(String(e.message || "تعذر").slice(0, 120), "err"); }
+    finally { btn.disabled = false; btn.textContent = "✨ حلّل مرة ثانية"; }
+  };
+
+  const review = async (meta, qs, map) => {
+    const R = $("#si-res", b);
+    const idx = await getIndex(true);
+    const secs = () => (map[meta.subject] || {})[meta.kind] || [];
+    const nk = (t) => String(t || "").replace(/\s+/g, "").toLowerCase();
+    const findPaper = () => papersOf(idx, meta.subject).find((p) => p.t === meta.type && (p.k || "theory") === meta.kind && String(p.y || "") === meta.year && nk(p.ti) === nk(meta.title || TYPES[meta.type].one));
+    const draw = () => {
+      const tgt = findPaper(), have = new Set(tgt ? tgt.fp || [] : []), rep = repMap(idx, meta.subject);
+      qs.forEach((q) => { q.dup = have.has(fp(q.q)); q.rep = repOf(rep, fp(q.q), tgt ? tgt.id : ""); if (q.dup) q.on = false; if (q.sec && !secs().includes(q.sec)) q.sec = ""; });
+      const n = qs.filter((q) => q.on).length, y = new Date().getFullYear();
+      R.innerHTML = `<div class="si-dest"><h3>📍 وين تنحفظ</h3>
+        ${meta.conf && meta.conf < 0.6 ? `<p class="warn-tag">⚠️ المساعد مو متأكد من التصنيف — راجعه</p>` : ""}
+        <div class="two"><label class="field"><span>المادة</span><select id="si-s">${cur.map((s) => `<option value="${esc(s.id)}" ${s.id === meta.subject ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
+          <label class="field"><span>النوع</span><select id="si-ty">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${meta.type === k ? "selected" : ""}>${t.i} ${t.n}</option>`).join("")}</select></label></div>
+        <div class="two"><label class="field"><span>نظري / عملي</span><select id="si-k"><option value="theory" ${meta.kind === "theory" ? "selected" : ""}>نظري</option><option value="practical" ${meta.kind === "practical" ? "selected" : ""}>عملي</option></select></label>
+          <label class="field"><span>السنة</span><input id="si-y" list="si-yl" value="${esc(meta.year)}" maxlength="20" placeholder="${y - 1}-${y}"></label></div>
+        <datalist id="si-yl">${[0, 1, 2, 3, 4, 5].map((i) => `<option value="${y - i - 1}-${y - i}">`).join("")}</datalist>
+        <label class="field"><span>العنوان</span><input id="si-ti" value="${esc(meta.title)}" maxlength="60" placeholder="${esc(TYPES[meta.type].one)}"></label>
+        <p class="si-where ${tgt ? "old" : "new"}">${tgt ? `➕ راح تنضاف للامتحان الموجود «${esc(label(tgt))}» (${tgt.n} سؤال حالياً)` : `🆕 راح ينشأ امتحان جديد: «${esc(label({ ti: meta.title || TYPES[meta.type].one, y: meta.year }))}»`}</p></div>
+        <h3 class="mt">راجع الأسئلة (${n} من ${qs.length})</h3>
+        <p class="muted small">⚠️ = الجواب مو من مفتاح رسمي · 🔁 = مكرر بسنين ثانية · السؤال الموجود أصلاً بنفس الامتحان ينشال تلقائياً. اضغط على خيار حتى تخليه الجواب.</p>
+        ${qs.map((q, i) => `<div class="gq ${q.guess ? "guess" : ""} ${q.dup ? "dup" : ""}"><input type="checkbox" data-g="${i}" ${q.on ? "checked" : ""}><div><strong dir="auto">${i + 1}. ${esc(q.q)}</strong>
+          <ol type="A">${q.o.map((o, k) => `<li class="${k === q.a ? "ok" : ""}" data-ans="${i}:${k}" dir="auto">${esc(o)}</li>`).join("")}</ol>
+          <div class="gq-f">${q.dup ? `<span class="warn-tag">موجود أصلاً</span>` : ""}${q.guess ? `<span class="warn-tag">⚠️ جواب غير مؤكد</span>` : ""}${q.rep ? `<span class="rep-tag">🔁 ${q.rep}</span>` : ""}
+          <select data-sec="${i}"><option value="">— بدون موضوع —</option>${secs().map((s) => `<option ${s === q.sec ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div></div></div>`).join("")}
+        <button class="btn primary block" id="si-save" ${n ? "" : "disabled"}>✓ احفظ ${n} سؤال بمكانها</button>`;
+      const re = (k, v) => { meta[k] = v; draw(); };
+      $("#si-s", R).onchange = (e) => re("subject", e.target.value);
+      $("#si-ty", R).onchange = (e) => re("type", e.target.value);
+      $("#si-k", R).onchange = (e) => re("kind", e.target.value);
+      $("#si-y", R).onchange = (e) => re("year", e.target.value.trim());
+      $("#si-ti", R).onchange = (e) => re("title", e.target.value.trim());
+      $$("[data-g]", R).forEach((x) => (x.onchange = () => { qs[+x.dataset.g].on = x.checked; $("#si-save", R).textContent = `✓ احفظ ${qs.filter((q) => q.on).length} سؤال بمكانها`; $("#si-save", R).disabled = !qs.some((q) => q.on); }));
+      $$("[data-ans]", R).forEach((li) => (li.onclick = () => { const [i, k] = li.dataset.ans.split(":").map(Number); qs[i].a = k; qs[i].guess = false; draw(); }));
+      $$("[data-sec]", R).forEach((s) => (s.onchange = () => { qs[+s.dataset.sec].sec = s.value; }));
+      $("#si-save", R).onclick = async (e) => {
+        const btn = e.target; btn.disabled = true; btn.textContent = "يحفظ…";
+        try {
+          const t = findPaper(), id = t ? t.id : "pp__" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+          const curQs = t ? (await getPaper(id, true)).qs || [] : [];
+          const add = qs.filter((q) => q.on).map((q) => ({ id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q: q.q, o: q.o, a: q.a, x: q.x || "", sec: q.sec || "", guess: !!q.guess, src: "past", by: S.profile.name }));
+          const m2 = { subject: meta.subject, type: meta.type, year: meta.year, kind: meta.kind, title: meta.title || TYPES[meta.type].one, minutes: t ? t.m || 0 : meta.minutes };
+          await savePaper(id, m2, [...curQs, ...add]);
+          audit("paper_smart_import", id, `${label({ ti: m2.title, y: m2.year })}: +${add.length}`);
+          toast(`انحفظت ${add.length} ✓ بـ ${(cur.find((s) => s.id === meta.subject) || {}).name} · ${TYPES[meta.type].n}`);
+          onDone();
+          openPaper(id, (cur.find((s) => s.id === meta.subject) || {}).name || "", onDone);
+        } catch (err) { console.error(err); toast(err.message || "تعذر", "err"); btn.disabled = false; btn.textContent = "احفظ"; }
+      };
+    };
+    draw();
+    R.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+}

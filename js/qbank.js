@@ -72,6 +72,7 @@ function drawHome(v, cur, idx) {
   v.innerHTML = `<section class="qb">
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${all} سؤال MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
       ${canReview() ? `<button class="btn sm primary-soft" id="q-review">المراجعة</button>` : ""}</header>
+    ${isStaff() || isLeader() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
     <button class="qb-ai" id="q-ai"><i>🤖</i><span><strong>أسئلة بالذكاء الاصطناعي</strong><small>اختار المادة والملزمة، والمساعد يولّدلك MCQs منها هسة</small></span><b>←</b></button>
     <div class="qb-cards">
       <button class="qb-card daily" id="q-daily"><i>🔥</i><strong>تحدي اليوم</strong><small>5 أسئلة جديدة كل يوم${streak >= 2 ? ` · ${streak} أيام ورا بعض` : ""}</small></button>
@@ -83,6 +84,7 @@ function drawHome(v, cur, idx) {
     <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${total(idx, s.id)} سؤال` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
   </section>`;
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
+  const imp = $("#q-imp", v); if (imp) imp.onclick = () => import("./papers.js").then((m) => m.openSmartImport(cur, () => { if (S.tab === "qbank") renderBank($("#view")); }));
   $("#q-ai", v).onclick = () => needMember() || import("./aiq.js").then((m) => m.openAIQ(cur));
   $("#q-daily", v).onclick = () => needMember() || daily(cur, idx);
   $("#q-mock", v).onclick = () => needMember() || mockSetup(cur, idx);
