@@ -624,16 +624,33 @@ async function loadStats(a, root) {
       ${a.requireAck ? `<div class="stat-head mt"><span>أكدوا</span><strong>${acked} / ${aud.length}</strong><em>${pct(acked)}%</em></div><div class="bar ack"><i style="width:${pct(acked)}%"></i></div>` : ""}
       <button class="btn sm ghost" id="who">عرض الأسماء</button><div id="whobox"></div>`;
     $("#who", box).onclick = async (e) => {
-      e.target.remove();
+      e.target.disabled = true; e.target.textContent = "جاري التحميل…";
       const readers = await S.api.query(`announcements/${a.id}/reads`);
       const m = new Map(readers.map((r) => [r.id, r]));
-      const by = (x, y) => (x.subgroup + x.name).localeCompare(y.subgroup + y.name, "ar");
-      const unread = aud.filter((u) => !m.has(u.uid)).sort(by);
-      const unacked = a.requireAck ? aud.filter((u) => m.has(u.uid) && !m.get(u.uid).ack).sort(by) : [];
-      const li = (u) => `<li><span>${esc(u.name)}</span><small>${esc(u.code || u.subgroup)}</small></li>`;
-      $("#whobox", box).innerHTML =
-        `<details open><summary>غير المطّلعين (${unread.length})</summary><ul class="mini-list">${unread.map(li).join("") || "<li>ماكو</li>"}</ul></details>` +
-        (a.requireAck ? `<details><summary>قرأ وما أكد (${unacked.length})</summary><ul class="mini-list">${unacked.map(li).join("") || "<li>ماكو</li>"}</ul></details>` : "");
+      const by = (x, y) => (x.subgroup || "").localeCompare(y.subgroup || "") || (x.name || "").localeCompare(y.name || "", "ar");
+      const L = {
+        read: aud.filter((u) => m.has(u.uid)).sort((x, y) => (m.get(y.uid).at || 0) - (m.get(x.uid).at || 0)),
+        unread: aud.filter((u) => !m.has(u.uid)).sort(by),
+        ...(a.requireAck ? { unack: aud.filter((u) => m.has(u.uid) && !m.get(u.uid).ack).sort(by) } : {})
+      };
+      const T = { read: "👁️ شافوه", unread: "⏳ ما شافوه", unack: "⚠️ شافوه وما أكدوا" };
+      let tab = "read", q = "";
+      e.target.remove();
+      const draw = () => {
+        const list = L[tab].filter((u) => !q || (u.name || "").includes(q) || (u.code || "").toUpperCase().includes(q.toUpperCase()) || (u.subgroup || "").toUpperCase() === q.toUpperCase());
+        let grp = "";
+        $("#whobox", box).innerHTML = `<div class="who-tabs">${Object.keys(L).map((k) => `<button class="${k === tab ? "on" : ""}" data-wt="${k}">${T[k]} <b>${L[k].length}</b></button>`).join("")}</div>
+          <div class="who-tools"><input id="who-q" placeholder="ابحث باسم أو كود أو كروب (A2)" value="${esc(q)}">${tab !== "read" && L[tab].length ? `<button class="btn sm ghost" id="who-cp">📋 نسخ الأسماء</button>` : ""}</div>
+          <ol class="who-list">${list.map((u) => { const r = m.get(u.uid), g = u.subgroup || "—", h = tab !== "read" && g !== grp ? ((grp = g), `<li class="who-g">${esc(g)}</li>`) : "";
+            return `${h}<li><span class="who-n" dir="auto">${esc(u.name)}</span><small dir="ltr">${esc(u.code || g)}</small>${tab === "read" && r && r.at ? `<time>${esc(ago(r.at))}${r.ack ? " · ✓" : ""}</time>` : ""}</li>`; }).join("") || `<li class="who-e">ماكو</li>`}</ol>`;
+        $$("[data-wt]", box).forEach((x) => (x.onclick = () => { tab = x.dataset.wt; draw(); }));
+        const qi = $("#who-q", box); qi.oninput = () => { q = qi.value.trim(); const pos = qi.selectionStart; draw(); const n = $("#who-q", box); n.focus(); n.setSelectionRange(pos, pos); };
+        const cp = $("#who-cp", box); if (cp) cp.onclick = async () => {
+          const txt = list.map((u) => `${u.name} (${u.code || u.subgroup || ""})`).join("\n");
+          try { await navigator.clipboard.writeText(txt); toast(`انتسخت ${list.length} اسم ✓`); } catch { toast("تعذر النسخ", "err"); }
+        };
+      };
+      draw();
     };
   } catch (e) { console.error(e); box.innerHTML = `<p class="muted small">تعذر تحميل الإحصائيات</p>`; }
 }
