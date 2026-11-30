@@ -543,7 +543,7 @@ function renderFeedList() {
   else if (S.cat === "ack") list = list.filter(needsAck);
   else if (S.cat !== "all") list = list.filter((a) => a.category === S.cat);
   if (q) list = list.filter((a) => (a.title + " " + a.body).includes(q));
-  list.sort((a, b) => (b.pinned && !isExpired(b)) - (a.pinned && !isExpired(a)) || b.createdAt - a.createdAt);
+  list.sort((a, b) => isExpired(a) - isExpired(b) || (b.pinned && !isExpired(b)) - (a.pinned && !isExpired(a)) || b.createdAt - a.createdAt);
   const more = S.moreOlder && !q ? `<button class="btn ghost block" id="older">عرض الأقدم</button>` : "";
   el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
   $$("[data-ann]", el).forEach((c) => (c.onclick = () => openAnn(c.dataset.ann)));
@@ -587,6 +587,7 @@ async function openAnn(id) {
     ${canEdit ? `<div class="row-actions">
       <button class="btn" id="ed">تعديل</button>
       <button class="btn" id="pin">${a.pinned ? "إلغاء التثبيت" : "تثبيت"}</button>
+      <button class="btn" id="end">${isExpired(a) ? "↩︎ إعادة تفعيل" : "⏹ انتهى التبليغ"}</button>
       ${isStaff() ? `<button class="btn" id="tg">إرسال للتلگرام</button>` : ""}
       <button class="btn danger" id="del">حذف</button></div>` : ""}
   </article>`);
@@ -604,6 +605,11 @@ async function openAnn(id) {
   if (canEdit) {
     $("#ed", b).onclick = () => openCompose({ ann: a });
     $("#pin", b).onclick = async () => { await S.api.update(`announcements/${id}`, { pinned: !a.pinned, updatedAt: NOW }); audit("ann_pin", id, a.title); closeSheet(); toast(a.pinned ? "تم إلغاء التثبيت" : "تم التثبيت"); };
+    const ended = isExpired(a);
+    confirmClick($("#end", b), async () => {
+      try { await S.api.update(`announcements/${id}`, { expiresAt: ended ? null : NOW, ...(ended ? {} : { pinned: false }), updatedAt: NOW }); audit(ended ? "ann_reopen" : "ann_end", id, a.title); closeSheet(); toast(ended ? "رجع التبليغ فعّال ✓" : "انتهى التبليغ ✓ — نزل لأسفل القائمة"); }
+      catch (e) { console.error(e); toast("تعذر", "err"); }
+    }, ended ? "يرجع فعّال — اضغط للتأكيد" : "ينتهي هسة — اضغط للتأكيد");
     confirmClick($("#del", b), async () => { await S.api.del(`announcements/${id}`); audit("ann_delete", id, a.title); closeSheet(); toast("تم الحذف"); });
     const tg = $("#tg", b); if (tg) tg.onclick = () => mirrorToTelegram(a, true);
   }
