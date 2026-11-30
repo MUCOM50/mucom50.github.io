@@ -22,9 +22,10 @@ export async function openCompose({ ann = null, draft = null } = {}) {
       <button type="button" class="btn sm ghost danger-t" id="imgx" ${src.img ? "" : "hidden"}>شيل الصورة</button></div></div>` : ""}
     <div class="field"><span>التصنيف</span><div class="chips">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" class="chip ${k} ${(src.category || "general") === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div></div>
     <label class="field"><span>موجّه إلى</span><select name="target" ${editing ? "disabled" : ""}>${targets.map((t) => `<option value="${t}" ${src.target === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
-    <div class="field"><span>🔗 روابط مرفقة <em>(استمارة، ملف، فيديو… تطلع كأزرار منفصلة تحت النص)</em></span>
+    <div class="field"><span>📎 مرفقات <em>(ملف PDF/صورة، استمارة، فيديو… تطلع كأزرار منفصلة تحت النص)</em></span>
       <div id="lrows" class="lrows"></div>
       <div class="row-actions tight"><button type="button" class="btn sm primary-soft" id="add-link">🔗 إرفاق رابط</button>
+      ${isStaff() ? `<label class="btn sm primary-soft file-btn">📎 إرفاق ملف<input type="file" id="attf" hidden></label>` : ""}
       <button type="button" class="btn sm ghost" id="add-lec-btn">📚 زر يودي للمحاضرات</button></div>
       <div id="lecpick"></div></div>
     <div class="two">
@@ -111,6 +112,30 @@ export async function openCompose({ ann = null, draft = null } = {}) {
   };
   (src.links || []).forEach((l) => { const p = parseLink(l); if (p) addRow(p.label, p.url); });
   $("#add-link", f).onclick = () => { const r = addRow(); if (r) $(".lr-u", r).focus(); };
+  // إرفاق ملف: ينرفع على Drive حساب الرفع، وينضاف كزر «📄 اسم الملف»
+  const attf = $("#attf", f);
+  if (attf) attf.onchange = async () => {
+    const file = attf.files[0]; attf.value = ""; if (!file) return;
+    if (file.size > 50 * 1024 * 1024) return toast("الملف أكبر من 50MB", "err");
+    const U = await import("./upload.js");
+    if (!U.driveReady()) {
+      if (!confirm("لازم تربط حساب الرفع (Google Drive) أول — مرة كل ساعة.\nراح نحفظ التبليغ اللي كاتبه ونرجعلك عليه.\nتربطه هسة؟")) return;
+      const keep = { title: f.title.value, body: f.body.value, category: f.category.value, target: f.target.value, pinned: f.pinned.checked, requireAck: f.ack.checked,
+        links: $$(".lrow", f).map((r) => { const u = $(".lr-u", r).value.trim(); return u ? `${$(".lr-t", r).value.trim().replace(/\|/g, "/")} | ${normUrl(u)}` : ""; }).filter(Boolean) };
+      try { sessionStorage.setItem("mucom50.cmpsave", JSON.stringify(keep)); } catch {}
+      return U.connectDrive({ cmp: 1 });
+    }
+    const r = addRow("", ""); if (!r) return;
+    const u = $(".lr-u", r), t = $(".lr-t", r); u.value = `جاري الرفع… 0%`; u.disabled = true;
+    const sub = f.querySelector('button[type=submit]'); sub.disabled = true;
+    try {
+      const nl = await U.uploadFileTo(file, "التبليغات", new Date().toISOString().slice(0, 7), (p) => { u.value = `جاري الرفع… ${Math.round(p * 100)}%`; });
+      u.value = nl.url; u.disabled = false;
+      if (!t.value) t.value = "📄 " + file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").slice(0, 50);
+      toast("انرفع الملف ✓");
+    } catch (e) { console.error(e); r.remove(); toast(e.message === "auth" ? "انتهى ربط حساب الرفع — اربطه من جديد" : String(e.message || "").startsWith("wrongacct") ? "الحساب مو حساب الرفع المحدد بالإعدادات" : "فشل الرفع: " + (e.message || ""), "err"); }
+    finally { sub.disabled = false; }
+  };
   $("#add-lec-btn", f).onclick = () => lecturePicker($("#lecpick", f), (line) => { const p = parseLink(line); if (p) addRow(p.label, p.url); });
   const saveDraft = async (isTemplate) => {
     const d = read(); if (!d) return;

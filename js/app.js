@@ -417,6 +417,12 @@ async function resumeUpload() {
   let r; try { r = JSON.parse(sessionStorage.getItem("mucom50.upresume") || "null"); sessionStorage.removeItem("mucom50.upresume"); } catch {}
   if (!r || !isStaff()) return;
   if (r.err) toast(r.err === "access_denied" ? "ما انطيت الإذن لحساب الرفع" : "Google رفض: " + r.err, "err");
+  if (r.cmp) {   // رجعنا من ربط Drive أثناء كتابة تبليغ — نرجّع المسودة
+    let d = null; try { d = JSON.parse(sessionStorage.getItem("mucom50.cmpsave") || "null"); sessionStorage.removeItem("mucom50.cmpsave"); } catch {}
+    S.tab = "feed"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "feed")); renderTab();
+    setTimeout(async () => { (await import("./compose.js")).openCompose({ draft: { ...(d || {}), isTemplate: true } }); if (!r.err) toast("انربط حساب الرفع ✓ هسة دوس «📎 إرفاق ملف»"); }, 500);
+    return;
+  }
   S.tab = "lectures"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
   if (r.s) openPath(r.s, r.k || "theory", ""); renderTab();
   if (!r.err) setTimeout(async () => { (await import("./lectures.js")).openUploadAt(r.s, r.k, r.c); toast("انربط حساب الرفع ✓ هسه اختار الملفات"); }, 600);
