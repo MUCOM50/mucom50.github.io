@@ -75,7 +75,7 @@ async function aiCfg() {
   try { if (CFG.key) localStorage.setItem("mucom50.aicfg", JSON.stringify({ t: Date.now(), d: CFG })); } catch {}
   return CFG;
 }
-export async function aiReady() { const c = await aiCfg(); return !!(c.key && c.enabled !== false); }
+export async function aiReady() { const c = await aiCfg(); return !!((c.key || c.fbKey) && c.enabled !== false); }
 const DAILY = 40;
 function quota() {
   const d = new Date().toDateString(), k = "mucom50.aiq";
@@ -102,7 +102,37 @@ export async function tryModels(key, model, contents, extra = {}) {
   throw first || last; // نرجع أوضح خطأ (مو «النموذج مو موجود» مال آخر بديل)
 }
 export async function geminiRaw(contents, system, opts = {}) { return gemini(contents, system, opts); }
-async function gemini(contents, system, { json = false, max = 1400, search = false } = {}) {
+// نموذج احتياطي (OpenAI-compatible: Groq / OpenRouter) — يشتغل تلقائياً إذا Gemini خلص حده أو مضغوط
+export const FB_PRESETS = {
+  groq: { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile", site: "https://console.groq.com/keys" },
+  openrouter: { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", model: "meta-llama/llama-3.3-70b-instruct:free", site: "https://openrouter.ai/keys" }
+};
+export async function fbChat({ url, key, model }, contents, system, { json = false, max = 1400 } = {}) {
+  const messages = [...(system ? [{ role: "system", content: system }] : []),
+    ...contents.map((x) => ({ role: x.role === "model" ? "assistant" : "user", content: (x.parts || []).map((p) => p.text || "").join("\n") }))];
+  const call = async (rf) => {
+    const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: max, ...(rf ? { response_format: { type: "json_object" } } : {}) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(String((j.error && (j.error.message || j.error)) || r.status)); e.status = r.status; throw e; }
+    return ((j.choices || [])[0]?.message?.content || "").trim();
+  };
+  let t; try { t = await call(json); } catch (e) { if (json && e.status === 400) t = await call(false); else throw e; }
+  return json ? t.replace(/^```(?:json)?\s*|\s*```$/g, "") : t;
+}
+const fbOf = (c) => c.fbKey ? { url: c.fbUrl || FB_PRESETS.groq.url, key: c.fbKey, model: c.fbModel || FB_PRESETS.groq.model } : null;
+async function gemini(contents, system, opts = {}) {
+  const c = await aiCfg(), fb = fbOf(c);
+  const textOnly = contents.every((x) => (x.parts || []).every((p) => "text" in p));
+  if (!c.key && fb && textOnly && !opts.search) { S.aiVia = "احتياطي"; return fbChat(fb, contents, system, opts); }
+  try { const t = await geminiOnly(contents, system, opts); S.aiVia = "Gemini"; return t; }
+  catch (e) {
+    if (!fb || !textOnly || opts.search) throw e;   // البحث بالإنترنت (يوتيوب) خاص بـ Gemini
+    console.warn("Gemini فشل، نجرب الاحتياطي:", e.message);
+    const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t;
+  }
+}
+async function geminiOnly(contents, system, { json = false, max = 1400, search = false } = {}) {
   const c = await aiCfg();
   if (!c.key) throw new Error("nokey");
   const out = await tryModels(c.key, c.model || "gemini-flash-latest", contents, {

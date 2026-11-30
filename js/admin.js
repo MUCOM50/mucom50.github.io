@@ -6,9 +6,9 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDat
 import { openCompose, publish, mirrorToTelegram } from "./compose.js";
 import { secSite } from "./site.js";
 
-const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
+const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["ops", "🤖 مساعد الإدارة"], ["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
 // سطر يشرح كل قسم بكلام واضح
-const HINT = { grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
+const HINT = { ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
 let V;
 export async function renderAdmin(v) {
   V = v;
@@ -24,9 +24,9 @@ const sec = () => $("#sec", V);
 function renderSec() {
   const el = sec(); el.innerHTML = `<div class="skel"></div>`;
   el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("enter"), 1600);
-  ({ users: secUsers, match: secMatch, roster: secRoster, cards: secCards, grades: async () => (await import("./grades.js")).secGrades(sec(), ensure), drafts: secDrafts, subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
+  ({ ops: async () => (await import("./opsai.js")).secOps(sec()), users: secUsers, match: secMatch, roster: secRoster, cards: secCards, grades: async () => (await import("./grades.js")).secGrades(sec(), ensure), drafts: secDrafts, subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
 }
-async function ensure(force = false) {
+export async function ensure(force = false) {
   if (force) { S.users = null; S.roster = null; }
   const lead = !isStaff() && isLeader();
   const rk = "mucom50.rc." + S.user.uid;
@@ -73,7 +73,7 @@ const ROLE_AR = { admin: "ممثل", assistant: "مساعد", leader: "ليدر"
 const roleFrom = (t) => { const x = String(t || ""); return /ممثل الدفعة|ممثل المرحلة|^ممثل$/.test(x) ? "admin" : /مساعد/.test(x) ? "assistant" : /ليدر|قائد/.test(x) ? "leader" : "student"; };
 const KIND = { exact: ["اسمه موجود بالقائمة ✓", "ok"], name: ["أكثر من اسم يشبهه", "warn"], diff: ["بكروب ثاني", "warn"], claimed: ["هذا الاسم مسجّل بحساب ثاني", "bad"], none: ["اسمه مو موجود بالقائمة", "bad"], done: ["مقبول", "ok"] };
 
-async function approveWith(u, r, kind) {
+export async function approveWith(u, r, kind) {
   const code = r.code || u.code || "";
   if (code && S.users.some((x) => x.uid !== u.uid && (x.code || "").toUpperCase() === code.toUpperCase())) throw new Error(`الكود ${code} مستخدم لحساب ثاني`);
   const patch = { status: "approved", code, officialName: r.name, name: r.name, k3: nameKey(r.name), subgroup: r.subgroup, mainGroup: r.subgroup[0], match: kind };
@@ -475,6 +475,7 @@ async function secAudit() {
 /* =================== الإعدادات =================== */
 async function secSettings() {
   const [pub, priv, ai] = await Promise.all([S.api.get("config/public"), S.api.get("config/private"), S.api.get("config/ai").catch(() => null)]);
+  const FBP = (await import("./ai.js")).FB_PRESETS;
   sec().innerHTML = `<form id="sf" class="form card-pad">
     <label class="field"><span>المرحلة الحالية للدفعة</span><select name="stage">${STAGES.map((st) => `<option value="${st}" ${st === currentStage() ? "selected" : ""}>${STAGE_NAMES[st]}</option>`).join("")}</select></label>
     <p class="muted small">لما تنتقل الدفعة لمرحلة جديدة غيّرها هنا: التسجيل ياخذها تلقائياً، وتبويب المحاضرات يفتح على موادها، والمراحل القديمة تبقى أرشيف.</p>
@@ -487,6 +488,13 @@ async function secSettings() {
     <label class="switch"><input type="checkbox" name="aie" ${ai?.enabled !== false ? "checked" : ""}><i></i><span>مفعّل للطلاب</span></label></div>
     <label class="field"><span>مفتاح YouTube Data API <em>(اختياري — لبحث فيديوات الشرح بدقة؛ مفعّل بمشروع Google Cloud ومقيّد على موقع المنصة)</em></span><input name="ytk" dir="ltr" autocomplete="off" value="${esc(ai?.ytKey || "")}" placeholder="AIza..."></label>
     <div class="row-actions"><button class="btn" type="button" id="tai">تجربة المفتاح</button></div>
+    <h3 class="mt">🛟 نموذج ذكاء احتياطي</h3>
+    <p class="muted small">يشتغل تلقائياً لما Gemini يخلص حده اليومي أو يكون مضغوط، حتى المساعد ما يوكف. مجاني: سوّي حساب بـ Groq (أسهل وأسرع) أو OpenRouter وانسخ المفتاح والصقه هنا. ما يقرا ملفات PDF أو يبحث بالإنترنت — هذني تبقى على Gemini.</p>
+    <div class="two"><label class="field"><span>المزوّد</span><select name="fbp">${Object.entries(FBP).map(([k, v]) => `<option value="${k}" ${(ai?.fbUrl || FBP.groq.url) === v.url ? "selected" : ""}>${v.name}</option>`).join("")}<option value="custom" ${ai?.fbUrl && !Object.values(FBP).some((v) => v.url === ai.fbUrl) ? "selected" : ""}>مخصص</option></select></label>
+    <label class="field"><span>النموذج</span><input name="fbm" dir="ltr" value="${esc(ai?.fbModel || FBP.groq.model)}"></label></div>
+    <label class="field"><span>مفتاح API <em id="fbsite"></em></span><input name="fbk" dir="ltr" type="password" autocomplete="off" value="${esc(ai?.fbKey || "")}" placeholder="gsk_... / sk-or-..."></label>
+    <label class="field" id="fbuw" hidden><span>رابط الـ API <em>(OpenAI-compatible)</em></span><input name="fbu" dir="ltr" value="${esc(ai?.fbUrl || FBP.groq.url)}"></label>
+    <div class="row-actions"><button class="btn" type="button" id="tfb">تجربة الاحتياطي</button></div>
     <h3 class="mt">🔔 الإشعارات</h3>
     <p class="muted small">حتى توصل الإشعارات للطلاب حتى والمنصة مسدودة. المفتاح من Firebase ← Project settings ← Cloud Messaging ← Web Push certificates.</p>
     <label class="field"><span>Web Push key (VAPID — المفتاح العام)</span><input name="vap" dir="ltr" autocomplete="off" value="${esc(S.pub.vapidKey || "")}" placeholder="BNx..."></label>
@@ -525,7 +533,9 @@ async function secSettings() {
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
       const ytk = f.ytk.value.trim();
       if (ytk && !/^[\w.\-]{30,300}$/.test(ytk)) return toast("مفتاح YouTube شكله مو صحيح", "err");
-      await S.api.set("config/ai", { key: aik, ytKey: ytk, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked }, true);
+      const fbk = f.fbk.value.trim(), fbu = f.fbu.value.trim();
+      if (fbu && !/^https:\/\/\S+$/.test(fbu)) return toast("رابط الـ API الاحتياطي لازم يبدأ بـ https://", "err");
+      await S.api.set("config/ai", { key: aik, ytKey: ytk, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked, fbKey: fbk, fbUrl: fbu, fbModel: f.fbm.value.trim() }, true);
       (await import("./ai.js")).resetAI();
       S.pub.requireApproval = f.req.checked; audit("settings", "", `approval=${f.req.checked}`); toast("تم الحفظ");
     } catch { toast("تعذر الحفظ", "err"); }
@@ -539,6 +549,18 @@ async function secSettings() {
       if (used.model !== model) f.aim.value = used.model;
       toast(`المفتاح يشتغل ✓ (${used.model}) — اضغط حفظ`);
     } catch (e) { toast("ما اشتغل: " + String(e.message).slice(0, 90), "err"); }
+  };
+  const fbSync = (reset) => {
+    const k = f.fbp.value, p = FBP[k]; $("#fbuw").style.display = k === "custom" ? "" : "none";
+    if (p && reset) { f.fbu.value = p.url; f.fbm.value = p.model; }
+    $("#fbsite").innerHTML = p ? `(من <a href="${p.site}" target="_blank" rel="noopener">${p.site.replace("https://", "")}</a>)` : "";
+  };
+  f.fbp.onchange = () => fbSync(true); fbSync(false);
+  $("#tfb").onclick = async () => {
+    const key = f.fbk.value.trim(); if (!key) return toast("الصق مفتاح الاحتياطي أول", "err");
+    const b = $("#tfb"); b.disabled = true;
+    try { const t = await (await import("./ai.js")).fbChat({ url: f.fbu.value.trim(), key, model: f.fbm.value.trim() }, [{ role: "user", parts: [{ text: "جاوب بكلمة وحدة بالعربي: يشتغل" }] }], "", { max: 20 }); toast(`الاحتياطي يشتغل ✓ «${t.slice(0, 30)}» — اضغط حفظ`); }
+    catch (e) { toast("ما اشتغل: " + String(e.message).slice(0, 90), "err"); } finally { b.disabled = false; }
   };
   $("#twh").onclick = () => mirrorToTelegram({ title: "تجربة ربط", body: "هذي رسالة تجريبية من منصة MUCOM 50.", category: "general", target: "all", links: [] }, true);
 }
