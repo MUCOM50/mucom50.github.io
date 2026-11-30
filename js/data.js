@@ -127,6 +127,18 @@ async function firebaseApi(firebaseConfig) {
       }
     },
     // الإشعارات الحقيقية (تحتاج vapidKey + Cloud Functions)
+    // 🟢 المتصلين هسة: Realtime Database (مصمم للحضور، ما يصرف من حصة Firestore)
+    // كل جهاز يكتب نفسه بـ presence/{uid}/{جهاز} وينمسح وحده أول ما يطلع أو ينقطع
+    async presence(url, uid, cb) {
+      const D = await import(`${base}/firebase-database.js`);
+      const rdb = D.getDatabase(app, url);
+      const mine = D.push(D.ref(rdb, `presence/${uid}`));
+      D.onValue(D.ref(rdb, ".info/connected"), (s) => {
+        if (s.val() !== true) return;
+        D.onDisconnect(mine).remove().then(() => D.set(mine, D.serverTimestamp())).catch((e) => console.warn("presence", e));
+      });
+      return D.onValue(D.ref(rdb, "presence"), (s) => { let u = 0, d = 0; s.forEach((c) => { u++; d += c.size; }); cb({ users: u, devices: d }); }, (e) => console.warn("presence read", e));
+    },
     async enablePush(vapidKey, swReg) {
       const M = await import(`${base}/firebase-messaging.js`);
       if (!(await M.isSupported())) throw new Error("unsupported");
@@ -196,6 +208,7 @@ function demoApi() {
     newId() { return "d" + Date.now().toString(36) + (seq++); },
     async batch(ops) { ops.forEach((o) => (o.op === "delete" ? store.delete(o.path) : write(o.path, o.data, o.op === "update" || o.merge))); notify(); },
     async enablePush() { throw new Error("demo"); },
+    async presence(url, uid, cb) { cb({ users: 37, devices: 44 }); return () => {}; },
     // خاص بالتجربة: تبديل دورك لمعاينة الواجهات
     // خاص بالتجربة: محاكاة قبول الممثل (مطابقة بالاسم والكروب)
     async demoApproveMe() {

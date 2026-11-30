@@ -456,7 +456,7 @@ function renderFeed() {
     <div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
-  else { bindNotifBanner(); renderFun(); $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch()); }
+  else { bindNotifBanner(); renderFun(); startPresence(); $("#ys-open").onclick = () => import("./youtube.js").then((m) => m.openYtSearch()); }
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
@@ -491,13 +491,26 @@ function bindNotifBanner() {
     <li>افتح المنصة من الأيقونة الجديدة، وراح يطلعلك زر <b>«تفعيل الإشعارات»</b>.</li></ol></div>`);
 }
 // ترحيب حسب الوقت — يخلي الصفحة حيّة
+// 🟢 عدد المتصلين هسة (للكل) — يشتغل بس لطلاب الدفعة المقبولين
+const onlineText = (o) => `${o.users} ${o.users === 1 ? "شخص متصل" : "متصل"} هسة${o.devices > o.users ? ` · ${o.devices} جهاز` : ""}`;
+function startPresence() {
+  if (S._pres || S.guest || !S.user || !S.profile) return;
+  if (S.profile.status !== "approved" && !isStaff()) return;
+  S._pres = true;
+  const url = (S.pub && S.pub.rtdbUrl) || "https://mucom50-default-rtdb.firebaseio.com";
+  S.api.presence(url, S.user.uid, (o) => {
+    S.online = o; const el = $("#online"); if (!el) return;
+    el.hidden = false; $("span", el).textContent = onlineText(o);
+  }).catch((e) => { console.warn("presence", e); S._pres = false; });
+}
 function greeting() {
   const h = new Date().getHours();
   const g = h < 5 ? "تصبح على خير" : h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
   const first = esc(String((S.profile && (S.profile.officialName || S.profile.name)) || "").trim().split(/\s+/)[0] || "");
   const day = new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long" });
   return `<div class="hello"><div><p class="hello-day">${esc(day)}</p><h2>${g}${first ? "، " + first : ""} <span class="wave">👋</span></h2></div>
-    <span class="hello-badge" id="hb" hidden></span></div>`;
+    <span class="hello-badge" id="hb" hidden></span></div>
+    <div class="online" id="online" ${S.online ? "" : "hidden"}><i></i><span>${S.online ? onlineText(S.online) : ""}</span></div>`;
 }
 const needsAck = (a) => !S.guest && a.requireAck && !(S.reads.get(a.id) || {}).ack;
 function renderFeedList() {

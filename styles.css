@@ -1295,3 +1295,6 @@ details.ds>summary h2{font-size:1rem}
 .top-center small{font-size:.76rem;margin-top:0}
 @media (max-width:380px){.top-center .logo-img{width:50px;height:50px}.top-center strong{font-size:1.25rem}.top-center{gap:3px}}
 .top2 .top-side,.top2 .top-admin{top:calc(24px + var(--safe-t))}
+.online{display:inline-flex;align-items:center;gap:8px;margin:-4px 0 12px;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,#2F855A 10%,var(--card));border:1px solid color-mix(in srgb,#2F855A 25%,transparent);color:#276749;font-size:.8rem;font-weight:700}
+.online i{width:8px;height:8px;border-radius:50%;background:#38A169;box-shadow:0 0 0 0 rgba(56,161,105,.5);animation:onl 2s infinite}
+@keyframes onl{0%{box-shadow:0 0 0 0 rgba(56,161,105,.5)}70%{box-shadow:0 0 0 8px rgba(56,161,105,0)}100%{box-shadow:0 0 0 0 rgba(56,161,105,0)}}
