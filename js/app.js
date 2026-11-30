@@ -141,7 +141,9 @@ async function loadOlder(btn) {
 }
 function notifyNew(a) {
   toast(`تبليغ جديد: ${a.title}`);
-  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+  // إذا الإشعارات الفورية مفعّلة، الإشعار يجي من السيرفر — ما نكرره محلياً
+  let pushOn = false; try { pushOn = !!(S.user && localStorage.getItem(`mucom50.push.${S.user.uid}`)); } catch {}
+  if (!pushOn && document.hidden && "Notification" in window && Notification.permission === "granted") {
     const opts = { body: a.body.slice(0, 140), icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: a.id, dir: "rtl", lang: "ar" };
     if (S.swReg) S.swReg.showNotification(a.title, opts); else try { new Notification(a.title, opts); } catch {}
   }
@@ -159,7 +161,7 @@ export function render() {
     return (app.innerHTML = viewGate("طلبك قيد المراجعة", "سجّلت بنجاح. المنصة خاصة بطلبة الدفعة، فحسابك ما يتفعّل إلا بعد ما الممثل أو المساعدين يتحققون من معلوماتك ويوافقون عليها.", true), bindGate());
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
-  if (/^#(lec|lecture)\//.test(location.hash)) setTimeout(routeHash, 50);
+  if (/^#(lec|lecture|ann)\//.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
 }
@@ -424,6 +426,13 @@ async function routeHash() {
   if (!S.profile || !$(".tabs")) return;
   if (S.guest && /^#(lec|lecture)\//.test(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return needMember(); }
   let m;
+  if ((m = h.match(/^#ann\/([\w-]+)/))) {
+    history.replaceState(null, "", location.pathname + location.search);
+    if (S.tab !== "feed") { $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "feed")); S.tab = "feed"; renderTab(); }
+    for (let i = 0; i < 20 && !S.anns.some((x) => x.id === m[1]); i++) await new Promise((r) => setTimeout(r, 250));
+    if (S.anns.some((x) => x.id === m[1])) openAnn(m[1]);
+    return;
+  }
   if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return openLectureById(m[1]); }
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
     history.replaceState(null, "", location.pathname + location.search);
@@ -434,6 +443,11 @@ async function routeHash() {
   }
 }
 addEventListener("hashchange", routeHash);
+// رسالة من الـ service worker لما ينضغط إشعار والتطبيق مفتوح
+navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (e) => {
+  const d = e.data || {}; if (d.type !== "open" || !d.link) return;
+  try { const u = new URL(d.link, location.href); if (u.hash) { location.hash = u.hash; } } catch {}
+});
 function updateBadge() {
   const b = $("#badge"); if (!b) return;
   const n = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length;
