@@ -271,18 +271,33 @@ function readQ(f, ctx) {
 function addQuestion(ctx) {
   if (needMember()) return;
   const b = openSheet(`<form id="qf" class="form"><h2>سؤال جديد · <span dir="auto">${esc(ctx.sec)}</span></h2>${qForm(ctx)}
-    <p class="muted small">${canReview() ? "بما إنك من الكادر، السؤال ينضاف مباشرة." : "سؤالك راح يراجعه الكادر قبل ما يطلع للدفعة، وينكتب اسمك عليه 🙏"}</p>
-    <button class="btn primary block" type="submit">${canReview() ? "إضافة للبنك" : "إرسال للمراجعة"}</button></form>`);
+    <p class="muted small">${canReview() ? "بما إنك من الكادر، السؤال ينضاف مباشرة." : "سؤالك ينضاف للبنك مباشرة ويطلع للدفعة كلها باسمك 🙏 — تأكد من الجواب قبل الإرسال. إذا اكو غلط، أي طالب يكدر يبلّغ عليه."}</p>
+    <button class="btn primary block" type="submit">إضافة للبنك</button></form>`);
   $("#qf", b).onsubmit = async (e) => {
     e.preventDefault();
     let q; try { q = readQ(e.target, ctx); } catch (err) { return toast(err.message, "err"); }
     const btn = e.target.querySelector("[type=submit]"); btn.disabled = true;
     try {
       if (canReview()) { await addToBundle(ctx, [{ ...q, by: S.profile.officialName || S.profile.name }]); toast("انضاف ✓"); }
-      else { await S.api.add("questions", { ...q, subject: ctx.subj, kind: ctx.kind, section: ctx.sec, uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, status: "pending", createdAt: NOW }); toast("انرسل للمراجعة ✓ شكراً"); }
+      else { await studentAppend(ctx, q); toast("انضاف للبنك ✓ شكراً 🙏"); }
       closeSheet();
     } catch (err) { console.error(err); toast("تعذر الإرسال", "err"); btn.disabled = false; }
   };
+}
+
+// الطالب: يضيف سؤاله بآخر حزمة الموضوع مباشرة (القواعد تسمح بالإضافة بس، وما يغيّر أسئلة غيره)
+async function studentAppend(ctx, q) {
+  const id = bundleId(ctx.subj, ctx.kind, ctx.sec);
+  const item = { id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q: q.q.slice(0, 1500), o: q.o.map((x) => String(x).slice(0, 300)), a: q.a, x: (q.x || "").slice(0, 1500),
+    src: ["past", "handout", "student", "ai"].includes(q.src) ? q.src : "student", lecId: String(q.lecId || "").slice(0, 40), lecTitle: String(q.lecTitle || "").slice(0, 140), by: S.profile.officialName || S.profile.name, uid: S.user.uid };
+  for (let t = 0; ; t++) {
+    const cur = await S.api.get(`qbank/${id}`);
+    try {
+      if (cur && Array.isArray(cur.qs)) await S.api.update(`qbank/${id}`, { qs: [...cur.qs, item], updatedAt: NOW });
+      else await S.api.set(`qbank/${id}`, { subject: ctx.subj, kind: ctx.kind, section: ctx.sec, qs: [item], updatedAt: NOW });
+      dropCache(id); return id;
+    } catch (e) { if (t >= 2) throw e; await new Promise((r) => setTimeout(r, 400 + Math.random() * 600)); } // طالب ثاني ضاف بنفس اللحظة — نعيد
+  }
 }
 
 /* ---------- الحزمة والفهرس (الكادر والليدرية) ---------- */
