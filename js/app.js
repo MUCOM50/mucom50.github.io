@@ -1,7 +1,7 @@
 import { createApi, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
 import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
-import { S, isGuest, needMember, watchContentWrites, isStaff, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
+import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
 import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
 import { openCompose, mirrorToTelegram } from "./compose.js";
 import { renderInfo } from "./info.js";
@@ -299,7 +299,7 @@ function viewShell() {
   const p = S.profile;
   return `<div class="shell">
     <header class="top top2">
-      <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>`}
+      <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>${isAcademic() && !isStaff() ? `<span class="top-acad" title="مشرف أكاديمي">🎓 مشرف<b> أكاديمي</b></span>` : ""}`}
 </div>
       ${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.shield}<span>الإدارة</span></button>` : ""}
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="62" height="62"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
