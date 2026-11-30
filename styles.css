@@ -1326,3 +1326,22 @@ details.ds>summary h2{font-size:1rem}
 .tiny{font-size:.75em}
 .more-hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0;font-size:.82em;font-weight:700;opacity:.7}
 .more-hint .haslink{margin:0}
+
+.qb-ai{display:flex;align-items:center;gap:12px;width:100%;padding:16px;margin:4px 0 14px;border:0;border-radius:20px;text-align:start;color:#F6F0E4;background:linear-gradient(135deg,#3A3129,#5a4632 60%,#8a6a3e);box-shadow:0 8px 24px rgba(58,49,41,.18);animation:rise .4s ease both}
+.qb-ai i{font-style:normal;font-size:28px}.qb-ai span{flex:1;display:flex;flex-direction:column;gap:3px}
+.qb-ai small{opacity:.8;font-size:.82em}.qb-ai b{opacity:.7}.qb-ai:active{transform:scale(.98)}
+.qb-ai.sm{padding:12px 14px;border-radius:16px}.qb-ai.sm i{font-size:22px}
+.aiq{padding-bottom:90px}.aiq h4{margin:14px 0 8px}
+.aiq-hero{text-align:center;padding:18px 10px 6px}.aiq-hero>span{font-size:40px}.aiq-hero h2{margin:6px 0}.aiq-hero p{opacity:.75;margin:0}
+.aiq-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.aiq-secs{display:flex;flex-direction:column;gap:14px}
+.aiq-sec h5{margin:0 0 6px;opacity:.7}
+.aiq-l{display:flex;align-items:center;gap:10px;padding:11px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer}
+.aiq-l.on{border-color:#8a6a3e;box-shadow:0 0 0 2px rgba(138,106,62,.2)}
+.aiq-l span{flex:1}.aiq-l em{font-style:normal;opacity:.6;font-size:.85em}
+.aiq-l i{font-style:normal;opacity:.45}.aiq-l i.ok{opacity:1;color:#1e7b3c;font-weight:800}
+.aiq-bar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.06)}
+.aiq-chosen{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.aiq-chosen span{padding:5px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:.85em}
+.aiq-old{display:flex;flex-direction:column;gap:6px}
+.aiq-o{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:start;color:var(--ink)}
+.aiq-o span{flex:1;display:flex;flex-direction:column}.aiq-o small{opacity:.6}

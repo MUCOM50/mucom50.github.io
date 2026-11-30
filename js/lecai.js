@@ -35,7 +35,7 @@ export async function saveDigest(l, d) {
   LS("mucom50.dg." + l.id, { t: Date.now(), d: { text: d.text } });
   audit("lec_digest", l.id, l.title);
 }
-async function getDigest(l) {
+export async function getDigest(l) {
   const mine = LS("mucom50.mdg." + l.id); // خلاصة شخصية إذا الطالب اختار الملف من تلفونه
   if (!l.ai && mine) return { text: mine.text, own: true };
   if (!l.ai) return null;

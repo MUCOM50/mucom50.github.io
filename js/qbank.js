@@ -72,6 +72,7 @@ function drawHome(v, cur, idx) {
   v.innerHTML = `<section class="qb">
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${all} سؤال MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
       ${canReview() ? `<button class="btn sm primary-soft" id="q-review">المراجعة</button>` : ""}</header>
+    <button class="qb-ai" id="q-ai"><i>🤖</i><span><strong>أسئلة بالذكاء الاصطناعي</strong><small>اختار المادة والملزمة، والمساعد يولّدلك MCQs منها هسة</small></span><b>←</b></button>
     <div class="qb-cards">
       <button class="qb-card daily" id="q-daily"><i>🔥</i><strong>تحدي اليوم</strong><small>5 أسئلة جديدة كل يوم${streak >= 2 ? ` · ${streak} أيام ورا بعض` : ""}</small></button>
       <button class="qb-card" id="q-mock"><i>⏱️</i><strong>امتحان تجريبي</strong><small>اختار المواضيع والوقت، والنتيجة بالآخر</small></button>
@@ -82,6 +83,7 @@ function drawHome(v, cur, idx) {
     <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${total(idx, s.id)} سؤال` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
   </section>`;
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
+  $("#q-ai", v).onclick = () => needMember() || import("./aiq.js").then((m) => m.openAIQ(cur));
   $("#q-daily", v).onclick = () => needMember() || daily(cur, idx);
   $("#q-mock", v).onclick = () => needMember() || mockSetup(cur, idx);
   $("#q-arch", v).onclick = () => import("./papers.js").then((m) => m.openArchiveAll(cur, idx, (s) => goQ({ subj: s, kind: null })));
@@ -93,11 +95,13 @@ const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => {
 
 function drawKinds(v, cur, idx) {
   v.innerHTML = `<section class="qb">${crumbs(cur)}<header class="lv-head"><h2 dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</h2></header>
+    <button class="qb-ai sm" id="q-ai2"><i>🤖</i><span><strong>ولّدلي أسئلة من ملازم هالمادة</strong></span><b>←</b></button>
     <div class="kinds">${["theory", "practical"].map((k) => `<button class="kind-card ${k}" data-k="${k}"><span class="kc-ic">${k === "theory" ? "📖" : "🔬"}</span><span class="kc-main"><strong>${KN[k]}</strong><small>${total(idx, nav.subj, k)} سؤال</small></span><b>←</b></button>`).join("")}</div></section>`;
   v.querySelector("section.qb").insertAdjacentHTML("beforeend", `<div id="q-archive"></div>`);
   import("./papers.js").then((m) => m.drawArchive($("#q-archive", v), nav.subj, (cur.find((s) => s.id === nav.subj) || {}).name || "", idx));
   bindCrumbs(v);
   $$("[data-k]", v).forEach((b) => (b.onclick = () => goQ({ subj: nav.subj, kind: b.dataset.k })));
+  $("#q-ai2", v).onclick = () => needMember() || import("./aiq.js").then((m) => m.openAIQ(cur, { subj: nav.subj }));
 }
 
 async function drawTopics(v, cur, idx) {
@@ -153,7 +157,7 @@ export const shuffle = (a) => { const x = a.slice(); for (let i = x.length - 1; 
 
 /* ---------- مشغّل الاختبار ---------- */
 // practice: يبين الجواب بعد كل سؤال. exam: بدون تصحيح لحد النهاية، ويه وقت
-export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDone = null }) {
+export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDone = null, track = true }) {
   if (needMember()) return;
   if (!list.length) return toast("ماكو أسئلة", "err");
   const items = list.map((q) => { const order = shuffle(q.o.map((_, i) => i)); return { q, order, pick: null }; });
@@ -163,7 +167,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
   const finish = () => {
     clearInterval(timer);
     const ok = items.filter((x) => x.pick === x.q.a).length;
-    items.forEach((x) => x.pick !== null && record(x.q.id, x.q.b || bid, x.pick === x.q.a));
+    if (track) items.forEach((x) => x.pick !== null && record(x.q.id, x.q.b || bid, x.pick === x.q.a));
     const pct = Math.round((ok / items.length) * 100);
     try { onDone && onDone({ ok, n: items.length, pct, items }); } catch (e) { console.error(e); }
     $(".qz", b).innerHTML = `<div class="qz-end"><div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
@@ -171,7 +175,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
       <p class="muted">${ok} صح من ${items.length}${items.some((x) => x.pick === null) ? ` · ${items.filter((x) => x.pick === null).length} بدون جواب` : ""} · ${Math.round((Date.now() - t0) / 60000)} دقيقة</p>
       <div class="row-actions"><button class="btn primary" id="qz-rev">مراجعة الأجوبة</button>${items.some((x) => x.pick !== x.q.a) ? `<button class="btn" id="qz-again">عيد الغلط بس</button>` : ""}</div></div>`;
     $("#qz-rev", b).onclick = () => review(items, title);
-    const ag = $("#qz-again", b); if (ag) ag.onclick = () => quiz(items.filter((x) => x.pick !== x.q.a).map((x) => x.q), { title, bid, practice: true });
+    const ag = $("#qz-again", b); if (ag) ag.onclick = () => quiz(items.filter((x) => x.pick !== x.q.a).map((x) => x.q), { title, bid, practice: true, track });
   };
   const draw = () => {
     const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
