@@ -32,7 +32,7 @@ export async function openExamScope(x, fmtWhen) {
   } else {
     const pct = st.total ? Math.round((st.fin / st.total) * 100) : 0;
     box.innerHTML = `${head}
-      <div class="ring-row"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>${st.left ? `باقيلك ${st.left} محاضرة` : "خلصت المادة كلها 👏"}</strong><small class="muted">خلصت ${st.fin} من ${st.total}</small></div></div>
+      <div class="ring-row"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>${st.left ? `باقيلك ${pl(st.left, "محاضرة")}` : "خلصت المادة كلها 👏"}</strong><small class="muted">خلصت ${st.fin} من ${st.total}</small></div></div>
       ${st.sc.note ? `<div class="note-card" dir="auto">${esc(st.sc.note)}</div>` : ""}
       ${st.groups.map((g, i) => `<section class="es-g"><header><div><strong dir="auto">${esc(g.c)}</strong><small dir="auto">${esc(g.name)} · ${KN[g.k]} · ${g.done}/${g.lecs.length}</small></div>
           <div class="row-actions tight"><button class="btn sm" data-open="${i}">المحاضرات</button><button class="btn sm primary-soft" data-q="${i}">🧠 أسئلة</button></div></header>
@@ -90,7 +90,7 @@ async function editScope(x, fmtWhen) {
       const all = await getScopes();
       all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), by: S.profile.name };
       await S.api.set("site/examScope", { scopes: all, updatedAt: NOW });
-      audit("exam_scope", examKey(x), `${secs.length} قسم`); toast("انحفظت مادة الامتحان ✓"); closeSheet();
+      audit("exam_scope", examKey(x), `${pl(secs.length, "قسم")}`); toast("انحفظت مادة الامتحان ✓"); closeSheet();
       setTimeout(() => openExamScope(x, fmtWhen), 300);
     } catch (e) { console.error(e); toast("تعذر الحفظ", "err"); }
   };

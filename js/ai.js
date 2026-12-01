@@ -191,7 +191,7 @@ export async function openAssistant(prefill = "") {
     log.innerHTML = chat.length ? chat.map((m) => `<div class="msg ${m.role}">${m.role === "user" ? esc(m.text) : md(m.text)}</div>`).join("")
       : `<div class="msg model">هلا 👋 اسألني عن محاضرة، امتحان، تبليغ… أو خلّيني أشرحلك شي من المنهج.</div>`;
     $$("[data-lec]", log).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
-    log.scrollTop = log.scrollHeight; qq.textContent = `باقيلك اليوم ${Math.max(0, quota().left)} سؤال`;
+    log.scrollTop = log.scrollHeight; qq.textContent = `باقيلك اليوم ${pl(Math.max(0, quota().left), "سؤال")}`;
   };
   if (!(await aiReady())) {
     log.innerHTML = `<div class="msg model">المساعد بعده ما مفعّل. ${isStaff() ? "فعّله من الإدارة ← الإعدادات ← المساعد الذكي." : "الكادر راح يفعّله قريباً 🤍"}</div>`;

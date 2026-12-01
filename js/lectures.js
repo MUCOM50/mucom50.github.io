@@ -76,7 +76,7 @@ function drawSubjects(v, stages) {
     <div class="subj-grid">${SUBJ.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}">
       <span class="sc-ab" dir="ltr">${esc(abbr(s.name))}</span>
       <strong dir="auto">${esc(s.name)}</strong>
-      <small data-c="${esc(s.id)}">${totals[s.id] != null ? `${totals[s.id]} محاضرة` : "…"}</small></button>`).join("")}</div></section>`;
+      <small data-c="${esc(s.id)}">${totals[s.id] != null ? `${pl(totals[s.id], "محاضرة")}` : "…"}</small></button>`).join("")}</div></section>`;
   $$("[data-st]", v).forEach((b) => (b.onclick = () => { stage = +b.dataset.st; renderLectures(v); }));
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goTo(b.dataset.s, null)));
   SUBJ.forEach(async (s) => {
@@ -85,7 +85,7 @@ function drawSubjects(v, stages) {
       const c = cachedLectures(s.id) || (isStaff() ? await getLecturesOf(s.id).catch(() => null) : null);
       const n = c ? c.filter((l) => isStaff() || targetsMe(l.target)).length : await S.api.count("lectures", { where: [["subject", "==", s.id]] }); totals[s.id] = n;
       const el = $(`[data-c="${CSS.escape(s.id)}"]`, v);
-      if (el) el.innerHTML = n ? `${n} محاضرة${c ? " " + upChip(c.filter((l) => isStaff() || targetsMe(l.target)), true) : ""}` : "ماكو بعد";
+      if (el) el.innerHTML = n ? `${pl(n, "محاضرة")}${c ? " " + upChip(c.filter((l) => isStaff() || targetsMe(l.target)), true) : ""}` : "ماكو بعد";
     } catch {}
   });
 }
@@ -107,7 +107,7 @@ const crumbs = () => `<nav class="crumbs">
   <button data-up="0">المواد</button>${kind ? `<i>‹</i><button data-up="1" dir="auto">${esc(subjName(subj))}</button><i>‹</i><span>${KINDS[kind]}</span>` : `<i>‹</i><span dir="auto">${esc(subjName(subj))}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") { subj = null; kind = null; } else kind = null; renderLectures(v); }));
 const canUp = () => isStaff() || (canLectures() && !!(S.pub && S.pub.upRelay));
-const staffBtns = () => canLectures() ? `<div class="row-actions tight">${canUp() ? `<button class="btn sm primary" id="lec-up">📤 رفع ملازم</button>` : ""}${isStaff() ? `<button class="btn sm" id="lec-import">استيراد</button>` : ""}<button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${icon.plus.replace(/24/g, "16")} قسم</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${icon.plus.replace(/24/g, "16")} محاضرة</button></div>` : "";
+const staffBtns = () => canLectures() ? `<div class="row-actions tight">${canUp() ? `<button class="btn sm primary" id="lec-up">📤 رفع ملازم</button>` : ""}${isStaff() ? `<button class="btn sm" id="lec-import">استيراد</button>` : ""}<button class="btn sm" id="menu-paste">📋 لصق قائمة المادة</button>${kind ? `<button class="btn sm primary-soft" id="links-paste">🔗 لصق الروابط</button>` : ""}${kind ? `<button class="btn sm" id="sec-add">${pl(icon.plus.replace(/24/g, "16"), "قسم")}</button>` : ""}<button class="btn sm primary-soft" id="lec-add">${pl(icon.plus.replace(/24/g, "16"), "محاضرة")}</button></div>` : "";
 const upOpts = (section = "") => ({ SUBJ, subj, kind, section, KINDS,
   sections: (sb, k) => [...new Set((cache[sb] || []).filter((l) => l.kind === k).map((l) => (l.section || "").trim()).filter(Boolean))],
   existing: (sb, k, sec) => (cache[sb] || []).filter((l) => l.kind === k && (l.section || "").trim() === sec),
@@ -238,7 +238,7 @@ function openMenuPaste() {
     const total = parsed.reduce((a, x) => a + x.lecs.length, 0), skip = parsed.reduce((a, x) => a + x.lecs.filter((e) => ex.has(`${x.name}|${e.t}`)).length, 0);
     const upd = parsed.reduce((a, x) => a + x.lecs.filter((e) => e.url && ex.has(`${x.name}|${e.t}`) && !hasFile(ex.get(`${x.name}|${e.t}`))).length, 0);
     const withUrl = parsed.reduce((a, x) => a + x.lecs.filter((e) => e.url).length, 0);
-    $("#mp", b).innerHTML = parsed.length ? `<div class="preview"><p><strong>${parsed.length}</strong> قسم · <strong>${total - skip}</strong> محاضرة جديدة${skip ? ` · ${skip} موجودة أصلاً (ما تتكرر)` : ""}${withUrl ? ` · ${withUrl} وياها رابط` : ""}${upd ? ` · ينضاف رابط لـ ${upd} محاضرة موجودة` : ""}${skip ? `<br><small class="muted">الأقسام الموجودة تترتب حسب هالقائمة</small>` : ""}</p>
+    $("#mp", b).innerHTML = parsed.length ? `<div class="preview"><p><strong>${parsed.length}</strong> قسم · <strong>${total - skip}</strong> محاضرة جديدة${skip ? ` · ${skip} موجودة أصلاً (ما تتكرر)` : ""}${withUrl ? ` · ${withUrl} وياها رابط` : ""}${upd ? ` · ينضاف رابط لـ ${pl(upd, "محاضرة")} موجودة` : ""}${skip ? `<br><small class="muted">الأقسام الموجودة تترتب حسب هالقائمة</small>` : ""}</p>
       <div class="mp-list">${parsed.map((x, i) => `<span><b>${i + 1}</b> ${esc(x.name || "بدون اسم")} <em>${x.lecs.length}</em></span>`).join("")}</div></div>` : "";
     $("#mgo", b).disabled = !total;
   };
@@ -262,7 +262,7 @@ function openMenuPaste() {
     }));
     try {
       await S.api.batch(ops);
-      audit("menu_import", subj, `${parsed.length} قسم · ${ops.length} محاضرة`); cache = {}; totals = {}; kind = mk; closeSheet(); toast(`تم ✓ (${ops.length} عملية)`); renderLectures($("#view"));
+      audit("menu_import", subj, `${pl(parsed.length, "قسم")} · ${pl(ops.length, "محاضرة")}`); cache = {}; totals = {}; kind = mk; closeSheet(); toast(`تم ✓ (${ops.length} عملية)`); renderLectures($("#view"));
     } catch (err) { console.error(err); toast("تعذر الإضافة", "err"); btn.disabled = false; btn.textContent = "إضافة"; }
   };
 }
@@ -316,7 +316,7 @@ function openSectionAdd() {
     const base = Date.now();
     try {
       await S.api.batch(recs.map((r, i) => ({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { subject: subj, kind, section: name, title: r.title, number: lecNo(r.title, i + 1), order: base + i, date: null, lecturer: "", links: r.url ? [{ label: linkKind(r.url) === "yt" ? "فيديو" : "ملف المحاضرة", url: r.url }] : [], target: "all", createdBy: S.user.uid, createdAt: NOW } })));
-      audit("section_create", subj, `${name} · ${recs.length}`); cache = {}; totals = {}; openSecs.add(subj + kind + name); closeSheet(); toast(`انضاف القسم (${recs.length} محاضرة)`); renderLectures($("#view"));
+      audit("section_create", subj, `${name} · ${recs.length}`); cache = {}; totals = {}; openSecs.add(subj + kind + name); closeSheet(); toast(`انضاف القسم (${pl(recs.length, "محاضرة")})`); renderLectures($("#view"));
     } catch (err) { console.error(err); toast("تعذر الإضافة", "err"); btn.disabled = false; }
   };
 }
@@ -338,7 +338,7 @@ function drawKinds(v) {
   const box = (k, ic) => {
     const L = all.filter((l) => l.kind === k), d = L.filter((l) => done.has(l.id)).length, pc = L.length ? Math.round((d / L.length) * 100) : 0;
     return `<button class="kind-card ${k}" data-k="${k}"><span class="kc-ic">${ic}</span>
-      <span class="kc-main"><strong>${KINDS[k]}</strong><small>${L.length ? `${L.length} محاضرة · خلصت ${d}` : "ماكو محاضرات بعد"}</small>${L.length ? upChip(L) : ""}
+      <span class="kc-main"><strong>${KINDS[k]}</strong><small>${L.length ? `${pl(L.length, "محاضرة")} · خلصت ${d}` : "ماكو محاضرات بعد"}</small>${L.length ? upChip(L) : ""}
       <span class="bar"><i style="width:${pc}%"></i></span></span><b>←</b></button>`;
   };
   v.innerHTML = `<section class="lectures lv">${crumbs()}
@@ -408,9 +408,9 @@ function draw() {
     const dn = L.filter((l) => done.has(l.id)).length;
     const isOpen = open || openSecs.has(subj + kind + k);
     return `<section class="lsec ${isOpen ? "open" : ""}" style="--d:${gi * 0.04}s">
-      <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || (kind === "practical" ? (keys.length > 1 ? "مختبرات أخرى" : "المختبرات") : "محاضرات أخرى"))}</strong><small>${L.length} محاضرة${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
+      <button class="lsec-h" data-sec="${esc(k)}"><span class="lsec-n">${gi + 1}</span><span class="lsec-t"><strong dir="auto">${esc(k || (kind === "practical" ? (keys.length > 1 ? "مختبرات أخرى" : "المختبرات") : "محاضرات أخرى"))}</strong><small>${pl(L.length, "محاضرة")}${dn ? ` · خلصت ${dn}` : ""} ${upChip(L)}</small></span>
         <span class="lsec-p"><i style="width:${L.length ? Math.round((dn / L.length) * 100) : 0}%"></i></span><b>⌄</b></button>
-      ${canLectures() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm primary-soft" data-prep="${esc(k)}">🧠 جهّز المساعد (${L.filter((l) => l.ai).length}/${L.length})</button><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button>${canUp() ? `<button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button>` : ""}<button class="btn sm ghost" data-addto="${esc(k)}">${icon.plus.replace(/24/g, "14")} محاضرة لهالقسم</button></div>` : ""}
+      ${canLectures() && k ? `<div class="lsec-staff">${dupNums(L).length ? `<button class="btn sm danger-soft" data-merge="${esc(k)}">🧹 دمج المكرر (${dupNums(L).length})</button>` : ""}<button class="btn sm primary-soft" data-prep="${esc(k)}">🧠 جهّز المساعد (${L.filter((l) => l.ai).length}/${L.length})</button><button class="btn sm ghost" data-links="${esc(k)}">🔗 روابط القسم</button><button class="btn sm ghost" data-ren="${esc(k)}">تغيير الاسم</button>${canUp() ? `<button class="btn sm ghost" data-upto="${esc(k)}">📤 رفع لهالقسم</button>` : ""}<button class="btn sm ghost" data-addto="${esc(k)}">${pl(icon.plus.replace(/24/g, "14"), "محاضرة")} لهالقسم</button></div>` : ""}
       <div class="lsec-b">${L.map(card).join("")}</div></section>`;
   }).join("");
   if (focusSec) { const t = [...$$(".lsec-h", el)].find((x) => x.dataset.sec === focusSec); focusSec = ""; if (t) { t.parentElement.classList.add("open", "flash"); setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 120); } }
@@ -561,7 +561,7 @@ function openImport() {
       const subject = $("#isub", b).value, btn = $("#igo", b); btn.disabled = true;
       try {
         await S.api.batch(recs.map((r) => ({ op: "set", path: `lectures/${S.api.newId("lectures")}`, data: { ...r, date: ts(r.date), subject, target: "all", createdBy: S.user.uid, createdAt: NOW } })));
-        audit("lecture_import", subject, `${recs.length} محاضرة`); cache = {}; totals = {}; subj = subject; kind = null; closeSheet(); toast(`انستوردت ${recs.length}`); renderLectures($("#view"));
+        audit("lecture_import", subject, `${pl(recs.length, "محاضرة")}`); cache = {}; totals = {}; subj = subject; kind = null; closeSheet(); toast(`انستوردت ${recs.length}`); renderLectures($("#view"));
       } catch (err) { console.error(err); toast("تعذر الاستيراد", "err"); btn.disabled = false; }
     };
   };

@@ -177,3 +177,8 @@ export function linkButtons(links) {
     return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? "📚" : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
   }).join("")}</div>`;
 }
+
+// جمع عربي صحيح للعدد: 1–2 و11+ مفرد، 3–10 جمع (3 محاضرات، 12 محاضرة)
+const PLURALS = { "محاضرة": "محاضرات", "سؤال": "أسئلة", "امتحان": "امتحانات", "ملزمة": "ملازم", "قسم": "أقسام", "طلب": "طلبات", "يوم": "أيام", "جهاز": "أجهزة" };
+export const pl = (n, w) => { const k = Math.abs(+n) % 100; return `${n} ${k >= 3 && k <= 10 && PLURALS[w] ? PLURALS[w] : w}`; };
+window.pl = pl;

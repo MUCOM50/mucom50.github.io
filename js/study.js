@@ -69,7 +69,7 @@ export async function renderMyDay(el) {
   else if (plan) {
     const p = plan, pct = p.st.total ? Math.round((p.st.fin / p.st.total) * 100) : 0;
     const msg = !p.left.length ? (p.daysTo <= 1 ? "خلصت المادة 👏 باجر الامتحان — سوّي امتحان تجريبي وراجع أغلاطك" : "خلصت المادة كلها 👏 هسه وقت المراجعة والأسئلة")
-      : p.today.length ? `خطتك اليوم: ${p.today.length} محاضرة (${p.left.length} باقية على ${p.studyDays} ${p.studyDays === 1 ? "يوم" : "أيام"})`
+      : p.today.length ? `خطتك اليوم: ${pl(p.today.length, "محاضرة")} (${p.left.length} باقية على ${p.studyDays} ${p.studyDays === 1 ? "يوم" : "أيام"})`
       : `خلصت حصة اليوم ✓ (${p.doneToday}) — اذا عندك وقت كمّل الجاية`;
     parts.push(`<div class="md-plan"><button class="md-ex" id="md-ex"><span><small>خطة امتحان · باقي ${p.daysTo === 0 ? "اليوم!" : p.daysTo === 1 ? "يوم واحد" : p.daysTo + " أيام"}</small><strong dir="ltr">${esc(p.x.title)}</strong></span><b class="ring sm" style="--p:${pct}"><em>${pct}%</em></b></button>
       <p class="md-msg">${msg}</p>
@@ -80,7 +80,7 @@ export async function renderMyDay(el) {
     ${dueL.map((d) => { const l = lecs.get(d.id); return `<div class="md-task"><button class="md-t" data-open="${esc(d.id)}"><strong dir="auto">${esc(l.title)}</strong><small>${esc(l.subjName)} · المراجعة ${d.n + 1} من ${STEPS.length}${d.late > 1 ? ` · متأخرة ${d.late} أيام` : ""}</small></button>
       <button class="btn sm" data-rev="${esc(d.id)}">راجعتها ✓</button><button class="lnk" data-snz="${esc(d.id)}">باجر</button></div>`; }).join("")}
     ${due.length > dueL.length ? `<p class="muted small">+${due.length - dueL.length} مراجعات ثانية</p>` : ""}</div>`);
-  if (wrong) parts.push(`<button class="md-row md-btn" id="md-wrong"><i>🎯</i><div><small>بنك الأسئلة</small><strong>عندك ${wrong} سؤال غلطت بيه</strong><span>راجعهن هسه — هذا أسرع شي يرفع درجتك</span></div><b>←</b></button>`);
+  if (wrong) parts.push(`<button class="md-row md-btn" id="md-wrong"><i>🎯</i><div><small>بنك الأسئلة</small><strong>عندك ${pl(wrong, "سؤال")} غلطت بيه</strong><span>راجعهن هسه — هذا أسرع شي يرفع درجتك</span></div><b>←</b></button>`);
   if (!parts.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<div class="md"><div class="md-h"><strong>${hi}</strong><small>شنو أسوي هسه؟</small></div>${parts.join("")}</div>`;
 
@@ -101,5 +101,5 @@ export async function renderMyDay(el) {
 // للمساعد الذكي
 export async function studyContext() {
   const p = await examPlan().catch(() => null); if (!p || p.noScope) return "";
-  return `[خطة مذاكرة الطالب] الامتحان الجاي ${p.x.title} بعد ${p.daysTo} يوم · خلص ${p.st.fin}/${p.st.total} محاضرة · باقي ${p.left.length}: ${p.left.slice(0, 15).map(({ l }) => l.title).join("، ")}`;
+  return `[خطة مذاكرة الطالب] الامتحان الجاي ${p.x.title} بعد ${p.daysTo} يوم · خلص ${p.st.fin}/${pl(p.st.total, "محاضرة")} · باقي ${p.left.length}: ${p.left.slice(0, 15).map(({ l }) => l.title).join("، ")}`;
 }

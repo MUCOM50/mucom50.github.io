@@ -81,11 +81,11 @@ export function drawArchive(el, subj, subjName, idx) {
   const types = Object.keys(TYPES).filter((t) => t !== "assess" || isPatho(subjName + " " + subj) || P.some((p) => p.t === "assess"));
   const m = repMap(idx, subj), reps = Object.values(m).filter((s) => s.size > 1).length;
   el.innerHTML = `<section class="arch">
-    <header class="arch-h"><div><h3>📜 أرشيف الامتحانات</h3><small>${P.length ? `${P.length} امتحان · ${P.reduce((a, p) => a + p.n, 0)} سؤال` : "تدرّب على الأسئلة الحقيقية"}</small></div>
+    <header class="arch-h"><div><h3>📜 أرشيف الامتحانات</h3><small>${P.length ? `${pl(P.length, "امتحان")} · ${pl(P.reduce((a, p) => a + p.n, 0), "سؤال")}` : "تدرّب على الأسئلة الحقيقية"}</small></div>
       ${canEdit() ? `<div class="row-actions tight"><button class="btn sm primary" id="ar-smart">📥 رفع ذكي</button><button class="btn sm ghost" id="ar-add">＋ يدوي</button></div>` : ""}</header>
     <div class="arch-grid">${types.map((t) => { const L2 = P.filter((p) => p.t === t);
-      return `<button class="arch-t t-${t}" data-t="${t}"><i>${TYPES[t].i}</i><strong>${TYPES[t].n}</strong><small>${L2.length ? `${L2.length} امتحان · ${L2.reduce((a, p) => a + p.n, 0)} سؤال` : "قريباً"}</small></button>`; }).join("")}</div>
-    ${reps ? `<button class="arch-rep" id="ar-rep"><b>🔁</b><span><strong>الأسئلة المكررة</strong><small>${reps} سؤال إجه بأكثر من امتحان — هذني أهم شي تحفظه</small></span><em>←</em></button>` : ""}
+      return `<button class="arch-t t-${t}" data-t="${t}"><i>${TYPES[t].i}</i><strong>${TYPES[t].n}</strong><small>${L2.length ? `${pl(L2.length, "امتحان")} · ${pl(L2.reduce((a, p) => a + p.n, 0), "سؤال")}` : "قريباً"}</small></button>`; }).join("")}</div>
+    ${reps ? `<button class="arch-rep" id="ar-rep"><b>🔁</b><span><strong>الأسئلة المكررة</strong><small>${pl(reps, "سؤال")} إجه بأكثر من امتحان — هذني أهم شي تحفظه</small></span><em>←</em></button>` : ""}
   </section>`;
   $$("[data-t]", el).forEach((b) => (b.onclick = () => openType(subj, subjName, b.dataset.t, () => getIndex().then((i) => drawArchive(el, subj, subjName, i)))));
   const a = $("#ar-add", el); if (a) a.onclick = () => editPaper({ subject: subj, subjName }, () => getIndex().then((i) => drawArchive(el, subj, subjName, i)));
@@ -97,7 +97,7 @@ export function drawArchive(el, subj, subjName, idx) {
 export function openArchiveAll(cur, idx, goSubj) {
   const b = openSheet(`<div><h2>📜 أرشيف الامتحانات</h2><p class="muted small">سنوات سابقة، كوزات، فصلي${cur.some((s) => isPatho(s.name + s.id)) ? "، وتقييم الباثو" : ""} — اختار المادة</p>
     <div class="arch-subj">${cur.map((s) => { const P = papersOf(idx, s.id);
-      return `<button class="arch-s" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${P.length ? `${P.length} امتحان · ${P.reduce((a, p) => a + p.n, 0)} سؤال` : "ماكو بعد"}</small>
+      return `<button class="arch-s" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${P.length ? `${pl(P.length, "امتحان")} · ${pl(P.reduce((a, p) => a + p.n, 0), "سؤال")}` : "ماكو بعد"}</small>
         <span>${Object.keys(TYPES).map((t) => { const n = P.filter((p) => p.t === t).length; return n ? `<em>${TYPES[t].i} ${n}</em>` : ""; }).join("")}</span></button>`; }).join("")}</div></div>`);
   $$("[data-s]", b).forEach((x) => (x.onclick = () => { closeSheet(); setTimeout(() => { goSubj(x.dataset.s); setTimeout(() => { const a = document.getElementById("q-archive"); a && a.scrollIntoView({ behavior: "smooth", block: "start" }); }, 500); }, 60); }));
 }
@@ -109,7 +109,7 @@ async function openType(subj, subjName, type, onChange) {
   const years = [...new Set(P.map((p) => p.y || "بدون سنة"))];
   const b = openSheet(`<div class="pp-list"><p class="muted small" dir="auto">${esc(subjName)}</p><h2>${TYPES[type].i} ${TYPES[type].n}</h2><p class="muted small">${TYPES[type].d}</p>
     ${P.length ? years.map((y) => `<h3 class="pp-y">${esc(y)}</h3>${P.filter((p) => (p.y || "بدون سنة") === y).map((p) => { const r = R[p.id];
-      return `<button class="pp-row" data-p="${esc(p.id)}"><span class="pp-ic">${TYPES[p.t].i}</span><span class="pp-m"><strong dir="auto">${esc(p.ti || TYPES[p.t].one)}</strong><small>${KN[p.k] || ""} · ${p.n} سؤال${p.m ? ` · ${p.m} دقيقة` : ""}</small></span>
+      return `<button class="pp-row" data-p="${esc(p.id)}"><span class="pp-ic">${TYPES[p.t].i}</span><span class="pp-m"><strong dir="auto">${esc(p.ti || TYPES[p.t].one)}</strong><small>${KN[p.k] || ""} · ${pl(p.n, "سؤال")}${p.m ? ` · ${p.m} دقيقة` : ""}</small></span>
         ${r && r.best ? `<span class="pp-best ${r.best >= 85 ? "hi" : r.best < 50 ? "lo" : ""}">${r.best}%</span>` : r ? `<span class="pp-best">✓</span>` : `<span class="pp-new">جديد</span>`}</button>`; }).join("")}`).join("")
       : `<div class="empty"><p>ماكو ${TYPES[type].n} لهالمادة بعد.${canEdit() ? "" : " الكادر راح يضيفوها قريباً 🙌"}</p></div>`}
     ${canEdit() ? `<button class="qb-ai imp mt" id="pp-smart"><i>📥</i><span><strong>رفع ذكي لـ${TYPES[type].n}</strong><small>ارفع الورقة، والمساعد يطلع الأسئلة ويحطها هنا</small></span><b>←</b></button><button class="btn ghost block mt" id="pp-add">＋ أضف ${TYPES[type].one} يدوي</button>` : ""}</div>`, "full");
@@ -139,7 +139,7 @@ export async function openPaper(pid, subjName = "", onChange = () => {}) {
     const mins = meta.m || Math.max(10, Math.round(qs.length * 1.2));
     $(".pp", b).innerHTML = `<div class="pp-hero t-${esc(meta.t)}"><span>${TYPES[meta.t]?.i || "📜"} ${TYPES[meta.t]?.n || ""} · ${KN[meta.k] || ""}</span><h2 dir="auto">${esc(name)}</h2><p dir="auto">${esc(subjName)}</p></div>
       <div class="qt-stat"><div><b>${qs.length}</b><small>سؤال</small></div><div><b>${mins}</b><small>دقيقة</small></div><div><b>${R && R.best ? R.best + "%" : "—"}</b><small>أعلى درجة</small></div><div><b>${R ? R.n : 0}</b><small>محاولات</small></div></div>
-      ${qs.length ? `<button class="pp-sim" id="pp-exam"><b>⏱️</b><span><strong>محاكاة الامتحان</strong><small>${qs.length} سؤال · ${mins} دقيقة · بدون تصحيح لحد ما تخلص — مثل القاعة بالضبط</small></span></button>
+      ${qs.length ? `<button class="pp-sim" id="pp-exam"><b>⏱️</b><span><strong>محاكاة الامتحان</strong><small>${pl(qs.length, "سؤال")} · ${mins} دقيقة · بدون تصحيح لحد ما تخلص — مثل القاعة بالضبط</small></span></button>
         <div class="row-actions"><button class="btn primary" id="pp-prac">📖 تدريب ويه الحل</button>
           ${rep.length ? `<button class="btn" id="pp-rep">🔁 المكرر بس (${rep.length})</button>` : ""}
           ${wrong.length ? `<button class="btn" id="pp-wrong">🎯 غلطاتي (${wrong.length})</button>` : ""}
@@ -189,7 +189,7 @@ export async function topicPast(el, subj, kind, sec) {
   const P = papersOf(idx, subj).filter((p) => (p.sc || {})[sec] && (!p.k || p.k === kind));
   const n = P.reduce((a, p) => a + p.sc[sec], 0);
   if (!n) return;
-  el.innerHTML = `<button class="pp-topic"><b>📜</b><span><strong>${n} سؤال من امتحانات سابقة بهالموضوع</strong><small>${P.map((p) => esc(label(p))).slice(0, 4).join(" · ")}${P.length > 4 ? "…" : ""}</small></span><em>▶</em></button>`;
+  el.innerHTML = `<button class="pp-topic"><b>📜</b><span><strong>${pl(n, "سؤال")} من امتحانات سابقة بهالموضوع</strong><small>${P.map((p) => esc(label(p))).slice(0, 4).join(" · ")}${P.length > 4 ? "…" : ""}</small></span><em>▶</em></button>`;
   $(".pp-topic", el).onclick = async () => {
     const docs = await Promise.all(P.map((p) => getPaper(p.id)));
     const m = repMap(idx, subj);
@@ -237,7 +237,7 @@ async function addQuestions(pid, d, onDone) {
   $$("[data-m]", b).forEach((x) => (x.onclick = () => { $$("[data-m]", b).forEach((y) => y.classList.toggle("on", y === x)); $("#aq-ai", b).hidden = x.dataset.m !== "ai"; $("#aq-paste", b).hidden = x.dataset.m !== "paste"; }));
   $("#aq-f", b).onchange = (e) => { files = [...e.target.files]; const mb = files.reduce((a, f) => a + f.size, 0) / 1048576; $("#aq-fn", b).textContent = files.length ? `${files.length} ملف · ${mb.toFixed(1)} MB${mb > 18 ? " — كبير، قللها لأقل من 18MB" : ""}` : ""; $("#aq-go", b).disabled = !files.length || mb > 18; };
   let pasted = [];
-  $("#aq-t", b).oninput = () => { pasted = parseQs($("#aq-t", b).value); $("#aq-pn", b).textContent = `${pasted.length} سؤال جاهز`; $("#aq-pgo", b).disabled = !pasted.length; };
+  $("#aq-t", b).oninput = () => { pasted = parseQs($("#aq-t", b).value); $("#aq-pn", b).textContent = `${pl(pasted.length, "سؤال")} جاهز`; $("#aq-pgo", b).disabled = !pasted.length; };
   $("#aq-pgo", b).onclick = () => reviewStep(pasted.map((q) => ({ ...q, sec: "", guess: false })));
   $("#aq-go", b).onclick = async () => {
     const btn = $("#aq-go", b); btn.disabled = true; btn.textContent = "يقرا الورقة… (ممكن دقيقة أو دقيقتين)";
@@ -296,7 +296,7 @@ const metaOf = (d) => ({ subject: d.subject, type: d.type, year: d.year || "", k
 async function manageQs(pid, d, onDone) {
   const secs = await sectionsOf(d.subject, d.kind);
   let qs = ((await getPaper(pid, true)).qs || []).slice(), dirty = false;
-  const b = openSheet(`<div><h2>إدارة الأسئلة</h2><p class="muted small">${qs.length} سؤال · غيّر الموضوع أو احذف، وبعدين احفظ</p>
+  const b = openSheet(`<div><h2>إدارة الأسئلة</h2><p class="muted small">${pl(qs.length, "سؤال")} · غيّر الموضوع أو احذف، وبعدين احفظ</p>
     <div class="clist">${qs.map((q, i) => `<div class="crow" data-r="${esc(q.id)}"><div><strong dir="auto">${i + 1}. ${esc(q.q.slice(0, 140))}</strong><small dir="auto">✓ ${esc(q.o[q.a] || "")}${q.guess ? " · ⚠️" : ""}</small>
       <select data-s="${esc(q.id)}"><option value="">— بدون موضوع —</option>${secs.map((s) => `<option ${s === q.sec ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div>
       <div class="u-side"><button class="btn sm danger" data-del="${esc(q.id)}">حذف</button></div></div>`).join("")}</div>
@@ -375,21 +375,21 @@ Task 2 — extract EVERY multiple-choice question exactly as written (fix only o
           <label class="field"><span>السنة</span><input id="si-y" list="si-yl" value="${esc(meta.year)}" maxlength="20" placeholder="${y - 1}-${y}"></label></div>
         <datalist id="si-yl">${[0, 1, 2, 3, 4, 5].map((i) => `<option value="${y - i - 1}-${y - i}">`).join("")}</datalist>
         <label class="field"><span>العنوان</span><input id="si-ti" value="${esc(meta.title)}" maxlength="60" placeholder="${esc(TYPES[meta.type].one)}"></label>
-        <p class="si-where ${tgt ? "old" : "new"}">${tgt ? `➕ راح تنضاف للامتحان الموجود «${esc(label(tgt))}» (${tgt.n} سؤال حالياً)` : `🆕 راح ينشأ امتحان جديد: «${esc(label({ ti: meta.title || TYPES[meta.type].one, y: meta.year }))}»`}</p></div>
+        <p class="si-where ${tgt ? "old" : "new"}">${tgt ? `➕ راح تنضاف للامتحان الموجود «${esc(label(tgt))}» (${pl(tgt.n, "سؤال")} حالياً)` : `🆕 راح ينشأ امتحان جديد: «${esc(label({ ti: meta.title || TYPES[meta.type].one, y: meta.year }))}»`}</p></div>
         <h3 class="mt">راجع الأسئلة (${n} من ${qs.length})</h3>
         <p class="muted small">⚠️ = الجواب مو من مفتاح رسمي · 🔁 = مكرر بسنين ثانية · السؤال الموجود أصلاً بنفس الامتحان ينشال تلقائياً. اضغط على خيار حتى تخليه الجواب.</p>
         ${qs.map((q, i) => `<div class="gq ${q.guess ? "guess" : ""} ${q.dup ? "dup" : ""}"><input type="checkbox" data-g="${i}" ${q.on ? "checked" : ""}><div><strong dir="auto">${i + 1}. ${esc(q.q)}</strong>
           <ol type="A">${q.o.map((o, k) => `<li class="${k === q.a ? "ok" : ""}" data-ans="${i}:${k}" dir="auto">${esc(o)}</li>`).join("")}</ol>
           <div class="gq-f">${q.dup ? `<span class="warn-tag">موجود أصلاً</span>` : ""}${q.guess ? `<span class="warn-tag">⚠️ جواب غير مؤكد</span>` : ""}${q.rep ? `<span class="rep-tag">🔁 ${q.rep}</span>` : ""}
           <select data-sec="${i}"><option value="">— بدون موضوع —</option>${secs().map((s) => `<option ${s === q.sec ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div></div></div>`).join("")}
-        <button class="btn primary block" id="si-save" ${n ? "" : "disabled"}>✓ احفظ ${n} سؤال بمكانها</button>`;
+        <button class="btn primary block" id="si-save" ${n ? "" : "disabled"}>✓ احفظ ${pl(n, "سؤال")} بمكانها</button>`;
       const re = (k, v) => { meta[k] = v; draw(); };
       $("#si-s", R).onchange = (e) => re("subject", e.target.value);
       $("#si-ty", R).onchange = (e) => re("type", e.target.value);
       $("#si-k", R).onchange = (e) => re("kind", e.target.value);
       $("#si-y", R).onchange = (e) => re("year", e.target.value.trim());
       $("#si-ti", R).onchange = (e) => re("title", e.target.value.trim());
-      $$("[data-g]", R).forEach((x) => (x.onchange = () => { qs[+x.dataset.g].on = x.checked; $("#si-save", R).textContent = `✓ احفظ ${qs.filter((q) => q.on).length} سؤال بمكانها`; $("#si-save", R).disabled = !qs.some((q) => q.on); }));
+      $$("[data-g]", R).forEach((x) => (x.onchange = () => { qs[+x.dataset.g].on = x.checked; $("#si-save", R).textContent = `✓ احفظ ${pl(qs.filter((q) => q.on).length, "سؤال")} بمكانها`; $("#si-save", R).disabled = !qs.some((q) => q.on); }));
       $$("[data-ans]", R).forEach((li) => (li.onclick = () => { const [i, k] = li.dataset.ans.split(":").map(Number); qs[i].a = k; qs[i].guess = false; draw(); }));
       $$("[data-sec]", R).forEach((s) => (s.onchange = () => { qs[+s.dataset.sec].sec = s.value; }));
       $("#si-save", R).onclick = async (e) => {

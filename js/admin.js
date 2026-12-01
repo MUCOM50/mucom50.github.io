@@ -448,7 +448,7 @@ async function secSubjects() {
   }));
   $$("[data-sdel]").forEach((b) => confirmClick(b, async () => {
     const id = b.dataset.sdel, n = await S.api.count("lectures", { where: [["subject", "==", id]] });
-    if (n) return toast(`بهالمادة ${n} محاضرة — احذفها أو انقلها أولاً`, "err");
+    if (n) return toast(`بهالمادة ${pl(n, "محاضرة")} — احذفها أو انقلها أولاً`, "err");
     await S.api.del(`subjects/${id}`); audit("subject_delete", id, ""); S.subjects = null; secSubjects();
   }, "متأكد؟"));
 }
