@@ -148,16 +148,18 @@ jobs:
           for a in anns:
               d = a.to_dict(); tg = d.get("target", "all"); cat = d.get("category", "general")
               L = [p for p in map(plink, d.get("links") or []) if p][:2]
-              head = f"{CAT.get(cat, 'عام')} · {tlabel(tg)}"
-              body = head + "\n" + short(clean(d.get("body", "")))
-              if L: body += "\n🔗 " + ("رابط مرفق" if len(L) == 1 else "روابط مرفقة")
-              body += "\n👆 اضغط لعرض التفاصيل كاملة"
+              # إشعار هادئ: عنوان واضح + سطرين من النص بس (بدون تصنيف/تلميحات/ترقيم يربك الاتجاه)
+              bt = re.sub(r"(?:^|\s)\d{1,2}\s*[-–.)]\s+", "، ", " " + clean(d.get("body", "")))
+              bt = re.sub(r"\s*([:：])\s*،\s*", r"\1 ", bt).strip(" ،")
+              body = short(bt, 110)
+              if L: body += " 🔗"
+              tgl = "" if tg == "all" else f" · {tlabel(tg)}"
               link = f"{SITE.rstrip('/')}/#ann/{a.id}"
               msg = messaging.Message(topic="t_" + tg, webpush=messaging.WebpushConfig(
                   headers={"Urgency": "high" if cat == "urgent" else "normal", "TTL": "172800"},
                   data={"link": link, **{f"l{i}": u for i, (_, u) in enumerate(L)}},
                   notification=messaging.WebpushNotification(
-                      title=f"{EMO.get(cat, '📢')} {ttl(d.get('title', ''))}", body=body,
+                      title=f"{'🔴 ' if cat == 'urgent' else ''}{ttl(d.get('title', ''))}{tgl}", body=body,
                       icon=f"{SITE.rstrip('/')}/icons/icon-192.png", badge=f"{SITE.rstrip('/')}/icons/badge-96.png", tag=a.id,
                       direction="rtl", language="ar", renotify=False, require_interaction=(cat == "urgent"),
                       actions=[messaging.WebpushNotificationAction(f"l{i}", (lab or "فتح الرابط")[:30]) for i, (lab, _) in enumerate(L)]),
