@@ -51,7 +51,7 @@ export async function renderInfo(v) {
     <div id="myday"></div>
     <nav class="jump">${secs.filter((x) => JUMP[x.k]).map((x) => `<button data-jump="${x.k}">${JUMP[x.k]}</button>`).join("")}<button data-custom>⚙️ ترتيب</button></nav>
     ${secs.map((x) => `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
-    ${[...hidden].length ? `<p class="muted small" style="text-align:center">${[...hidden].length} قسم مخفي — <button class="lnk" data-custom>إظهار</button></p>` : ""}
+    ${[...hidden].length ? `<p class="muted small" style="text-align:center">${pl([...hidden].length, "قسم")} مخفي — <button class="lnk" data-custom>إظهار</button></p>` : ""}
   </section>`;
   // تذكّر الفتح والطي، والأزرار داخل العنوان ما تطوي القسم
   $$("details.ds", v).forEach((d) => d.addEventListener("toggle", () => { const L2 = layout(); (L2.open = L2.open || {})[d.id.slice(3)] = d.open ? 1 : 0; saveLayout(L2); }));
@@ -117,7 +117,7 @@ async function drawCountdown(list) {
   const ev = all.find((e) => e.type === "exam") || all[0];
   if (!ev) { el.innerHTML = ""; return; }
   let leftTxt = "";
-  if (ev.x) scopeStatus(ev.x).then((st) => { if (st) { leftTxt = st.left ? ` · باقيلك ${st.left} محاضرة` : " · خلصتها ✓"; const el2 = $("#cd-left"); if (el2) el2.textContent = leftTxt; } }).catch(() => {});
+  if (ev.x) scopeStatus(ev.x).then((st) => { if (st) { leftTxt = st.left ? ` · باقيلك ${pl(st.left, "محاضرة")}` : " · خلصتها ✓"; const el2 = $("#cd-left"); if (el2) el2.textContent = leftTxt; } }).catch(() => {});
   const paint = () => {
     const box = $("#count"); if (!box) return clearInterval(ticker);
     const t = Date.now(), ms = Math.max(0, ev.at - t), live = t >= ev.at && t <= ev.endAt;
@@ -149,7 +149,7 @@ async function loadExamsList() {
   }).join("")}</ol><p class="muted small">الجدول موحّد لـ A وB. امتحانات الأسبوع الكامل تصير بوقت مختبرك، والمنصة حسبتلك يومك وساعتك. اضغط على أي امتحان حتى تشوف مادته.</p>`;
   $$("[data-ex]", el).forEach((li) => (li.onclick = () => openExamScope(L[+li.dataset.ex], fmtExamWhen)));
   // شكد باقي من مادة الامتحان الجاي
-  const nx = L[nextI]; if (nx) scopeStatus(nx).then((st) => { const li = el.querySelector(`[data-ex="${nextI}"] small`); if (st && li) li.insertAdjacentHTML("beforeend", ` · <b class="ex-left">${st.left ? `باقيلك ${st.left} محاضرة` : "خلصت المادة ✓"}</b>`); }).catch(() => {});
+  const nx = L[nextI]; if (nx) scopeStatus(nx).then((st) => { const li = el.querySelector(`[data-ex="${nextI}"] small`); if (st && li) li.insertAdjacentHTML("beforeend", ` · <b class="ex-left">${st.left ? `باقيلك ${pl(st.left, "محاضرة")}` : "خلصت المادة ✓"}</b>`); }).catch(() => {});
 }
 
 /* ---------- الردود الجديدة على طلباتي ---------- */
@@ -174,7 +174,7 @@ async function loadProgress() {
     const vis = lecs.filter((l) => isStaff() || targetsMe(l.target));
     const total = vis.length, fin = vis.filter((l) => done.has(l.id)).length;
     el.innerHTML = `${total ? `<div class="ring-row"><div class="ring" style="--p:${Math.round((fin / total) * 100)}"><b>${Math.round((fin / total) * 100)}%</b></div>
-        <div><strong>خلصت ${fin} من ${total} محاضرة</strong><small class="muted">${fin === total ? "خلصت الكل! 👏" : `باقي ${total - fin}`}</small></div></div>` : ""}
+        <div><strong>خلصت ${fin} من ${pl(total, "محاضرة")}</strong><small class="muted">${fin === total ? "خلصت الكل! 👏" : `باقي ${total - fin}`}</small></div></div>` : ""}
       <div class="sprog">${subs.map((s) => {
         const L = vis.filter((l) => l.subject === s.id), d = L.filter((l) => done.has(l.id)).length, pc = L.length ? Math.round((d / L.length) * 100) : 0;
         return `<button class="sp" data-sub="${esc(s.id)}"><span dir="auto">${esc(s.name)}</span><small>${L.length ? `${d}/${L.length}` : "—"}</small><div class="bar"><i style="width:${pc}%"></i></div></button>`;

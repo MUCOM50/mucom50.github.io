@@ -542,7 +542,7 @@ function bindNotifBanner() {
 }
 // ترحيب حسب الوقت — يخلي الصفحة حيّة
 // 🟢 عدد المتصلين هسة (للكل) — يشتغل بس لطلاب الدفعة المقبولين
-const onlineText = (o) => `${o.users} ${o.users === 1 ? "شخص متصل" : "متصل"} هسة${o.devices > o.users ? ` · ${o.devices} جهاز` : ""}`;
+const onlineText = (o) => `${o.users} ${o.users === 1 ? "شخص متصل" : "متصل"} هسة${o.devices > o.users ? ` · ${pl(o.devices, "جهاز")}` : ""}`;
 function startPresence() {
   if (S._pres || S.guest || !S.user || !S.profile) return;
   if (S.profile.status !== "approved" && !isStaff()) return;

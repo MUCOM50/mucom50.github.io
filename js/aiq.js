@@ -25,7 +25,7 @@ export async function openAIQ(cur, pre = {}) {
     el.innerHTML = `<div class="aiq-hero"><span>🤖</span><h2>أسئلة بالذكاء الاصطناعي</h2><p>اختار المادة، بعدين الملازم اللي تريدها، والمساعد يكتبلك أسئلة MCQ منها مباشرة.</p></div>
       <h4>اختار المادة</h4>
       <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong></button>`).join("")}</div>
-      ${old.length ? `<h4 class="mt">🕘 آخر أسئلتك</h4><div class="aiq-old">${old.map((x, i) => `<button class="aiq-o" data-old="${i}"><span><strong dir="auto">${esc(x.title)}</strong><small>${x.qs.length} سؤال · ${new Date(x.t).toLocaleDateString("ar-IQ", { day: "numeric", month: "short" })}${x.best != null ? ` · أفضل نتيجة ${x.best}%` : ""}</small></span><b>↻</b></button>`).join("")}</div>` : ""}
+      ${old.length ? `<h4 class="mt">🕘 آخر أسئلتك</h4><div class="aiq-old">${old.map((x, i) => `<button class="aiq-o" data-old="${i}"><span><strong dir="auto">${esc(x.title)}</strong><small>${pl(x.qs.length, "سؤال")} · ${new Date(x.t).toLocaleDateString("ar-IQ", { day: "numeric", month: "short" })}${x.best != null ? ` · أفضل نتيجة ${x.best}%` : ""}</small></span><b>↻</b></button>`).join("")}</div>` : ""}
       <p class="muted small mt">المساعد ممكن يغلط — المرجع هو الملزمة والدكتور. الأسئلة تبقى بتلفونك بس.</p>`;
     $$("[data-s]", el).forEach((x) => (x.onclick = () => { st.subj = x.dataset.s; st.kind = null; st.sel.clear(); kinds(); }));
     $$("[data-old]", el).forEach((x) => (x.onclick = () => { const o = sets()[+x.dataset.old]; if (o) start(o.qs, o.title, +x.dataset.old); }));
@@ -47,7 +47,7 @@ export async function openAIQ(cur, pre = {}) {
         <p class="muted small">اختار لحد ${MAX_LECS} ملازم. ✓ = المساعد قاري ملفها، فالأسئلة تطلع من ملزمتك بالضبط.</p>
         ${lecs.length ? "" : `<div class="empty"><p>ماكو محاضرات بهالقسم بعد.</p></div>`}
         <div class="aiq-secs">${secs.map((s) => `<div class="aiq-sec"><h5 dir="auto">${esc(s)}</h5>${inSec(s).map((l) => `<label class="aiq-l ${st.sel.has(l.id) ? "on" : ""}"><input type="checkbox" value="${esc(l.id)}" ${st.sel.has(l.id) ? "checked" : ""}><span dir="auto">${l.number ? `<em>${esc(numLabel(l))}</em> ` : ""}${esc(l.title)}</span><i class="${l.ai ? "ok" : ""}">${l.ai ? "✓" : "○"}</i></label>`).join("")}</div>`).join("")}</div>
-        <div class="aiq-bar"><span>${st.sel.size ? `${st.sel.size} ملزمة مختارة` : "ما اخترت شي بعد"}</span><button class="btn primary" id="aq-next" ${st.sel.size ? "" : "disabled"}>التالي ←</button></div>`;
+        <div class="aiq-bar"><span>${st.sel.size ? `${pl(st.sel.size, "ملزمة")} مختارة` : "ما اخترت شي بعد"}</span><button class="btn primary" id="aq-next" ${st.sel.size ? "" : "disabled"}>التالي ←</button></div>`;
       $("#aq-back", el).onclick = kinds;
       $$(".aiq-l input", el).forEach((x) => (x.onchange = () => {
         if (x.checked && st.sel.size >= MAX_LECS) { x.checked = false; return toast(`أقصى شي ${MAX_LECS} ملازم بالمرة الوحدة`, "err"); }
@@ -77,7 +77,7 @@ export async function openAIQ(cur, pre = {}) {
   const generate = async (L) => {
     const A = await import("./ai.js");
     if (!(await A.aiReady())) return toast("المساعد الذكي بعده ما مفعّل", "err");
-    el.innerHTML = `${head(false, "🧠 المساعد يكتب الأسئلة")}<div class="lai-wait"><div class="ai-dots"><i></i><i></i><i></i></div><p class="muted">يقرا ${L.length > 1 ? `${L.length} ملازم` : "الملزمة"} ويكتب ${st.n} سؤال… (نص دقيقة تقريباً)</p></div>`;
+    el.innerHTML = `${head(false, "🧠 المساعد يكتب الأسئلة")}<div class="lai-wait"><div class="ai-dots"><i></i><i></i><i></i></div><p class="muted">يقرا ${L.length > 1 ? `${L.length} ملازم` : "الملزمة"} ويكتب ${pl(st.n, "سؤال")}… (نص دقيقة تقريباً)</p></div>`;
     try {
       if (!(isStaff() || isLeader() || canLectures())) A.useQuota();
       const { getDigest } = await import("./lecai.js");
