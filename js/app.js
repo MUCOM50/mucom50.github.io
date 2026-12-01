@@ -320,14 +320,14 @@ function badges(p) {
   if (isRep(p)) out.push(`<span class="tbadge rep" title="ممثل الدفعة">👑 <b>ممثل الدفعة</b><i>الممثل</i></span>`);
   else if (["admin", "assistant", "leader"].includes(p.role)) out.push(`<span class="tbadge mum" title="الممثلية">🛡 الممثلية</span>`);
   if (isAcademic() && !isStaff()) out.push(`<span class="tbadge acad" title="مشرف أكاديمي">🎓 مشرف<b> أكاديمي</b></span>`);
-  return out.join("");
+  return out.length ? `<div class="tbadges">${out.join("")}</div>` : "";
 }
 const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
     <header class="top top2">
-      <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="code ${p.code ? "" : "none"} top-code" id="t-me" aria-label="حسابي">${icon.me.replace(/width="\d+" height="\d+"/, 'width="14" height="14"')}<span>${esc(p.code || p.subgroup)}</span></button>${badges(p)}`}
+      <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="top-me ${S.tab === "me" ? "on" : ""}" id="t-me" aria-label="حسابي ومعلوماتي"><span class="tm-av">${esc((p.officialName || p.name || "?").trim()[0])}</span><span class="tm-t"><b>حسابي</b><small dir="ltr">${esc(p.code || p.subgroup || "")}</small></span></button>${badges(p)}`}
 </div>
       <div class="top-start">${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.panel}<span>الإدارة</span></button>` : ""}
         ${S.guest ? "" : `<div class="top-q"><button class="tq" id="t-yt" aria-label="شرح يوتيوب" title="شرح يوتيوب"><svg class="ic-yt" viewBox="0 0 28 20" width="22" height="16" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#FF0033"/><path d="M11.2 6.1v7.8l6.7-3.9z" fill="#fff"/></svg><b>يوتيوب</b></button><button class="tq" id="t-g" aria-label="بحث كوكل" title="بحث كوكل"><svg class="ic-g" viewBox="0 0 48 48" width="19" height="19" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.3 5.6c4.3-4 7-9.9 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.6c-2 1.4-4.8 2.4-8.6 2.4-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg><b>كوكل</b></button></div>`}</div>
@@ -423,6 +423,7 @@ function updBack() { const b = $("#t-back"); if (b) b.hidden = !canBack(); }
 addEventListener("navchange", updBack);
 
 function renderTab() {
+  { const tm = document.getElementById("t-me"); if (tm) tm.classList.toggle("on", S.tab === "me"); }
   setTimeout(updBack, 0);
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
   const v = $("#view");
