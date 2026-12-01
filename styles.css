@@ -1432,3 +1432,38 @@ details.ds>summary h2{font-size:1rem}
 .top-me.on{border-color:#B08D57;box-shadow:0 0 0 2px rgba(176,141,87,.25)}
 .top-me:active{transform:scale(.96)}
 .tbadges{display:flex;gap:4px;flex-wrap:nowrap}
+
+/* ===== تبليغات أوضح (v117): جديد، يحتاج تأكيد، صور متعددة ===== */
+.card.unread{background:linear-gradient(0deg,var(--card),var(--card)),var(--card);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--gold,var(--accent)) 55%,transparent),0 6px 18px -10px color-mix(in srgb,var(--gold,var(--accent)) 60%,transparent)}
+.card.unread::before{content:"";position:absolute;inset:0;border-radius:inherit;background:color-mix(in srgb,var(--gold,var(--accent)) 6%,transparent);pointer-events:none}
+.new-pill{font-size:.72rem;font-weight:800;padding:2px 9px;border-radius:999px;background:var(--gold,var(--accent));color:#1d1710;letter-spacing:.2px}
+.tgt.mine{font-weight:800;color:var(--ink);background:color-mix(in srgb,var(--gold,var(--accent)) 18%,transparent);padding:2px 8px;border-radius:999px}
+.card-meta .left{font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.06);color:var(--ink-2)}
+.card-meta .left.hot{background:color-mix(in srgb,var(--urgent) 14%,transparent);color:var(--urgent)}
+.card .cbody{white-space:pre-line;margin:2px 0 0}
+.card .cbody.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.ann-img.cover{position:relative}
+.ann-img.cover .imgc{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(0,0,0,.65);color:#fff;font-size:.78rem;font-weight:800;padding:4px 10px;border-radius:999px;backdrop-filter:blur(4px)}
+.clinks .lbtns{margin:10px 0 0;gap:6px}
+.clinks .lbtn{padding:9px 12px;font-size:.88rem;border-radius:12px}
+.ackbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--urgent) 11%,transparent);border:1px solid color-mix(in srgb,var(--urgent) 35%,transparent);color:var(--urgent);font-weight:800;font-size:.86rem}
+.ackbar b{white-space:nowrap;background:var(--urgent);color:#fff;padding:5px 11px;border-radius:999px;font-size:.8rem}
+.ackbar.top{display:block;margin:6px 0 12px}
+.card.needs{border-inline-start-color:var(--urgent)}
+.more-hint .rd{padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.06)}
+.unbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.unbar button{flex:1 1 auto;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--gold,var(--accent)) 14%,var(--card));border:1px solid color-mix(in srgb,var(--gold,var(--accent)) 45%,transparent);color:var(--ink);font-weight:700;font-size:.88rem;text-align:start}
+.unbar button.ak{background:color-mix(in srgb,var(--urgent) 10%,var(--card));border-color:color-mix(in srgb,var(--urgent) 40%,transparent);color:var(--urgent)}
+.ann-gal{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.ann-gal .ann-img{margin:0}
+.gal-h{font-size:.82rem;font-weight:800;color:var(--muted);margin:0}
+.ann-gal.multi{padding:10px;border-radius:16px;background:rgba(0,0,0,.035);border:1px solid var(--line)}
+.gal-ed{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:6px 0}
+.gthumb{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--general-soft);border:1px solid var(--line)}
+.gthumb img,.gthumb .ann-img,.gthumb .ann-img img{width:100%;height:100%;object-fit:cover;margin:0;max-height:none!important;min-height:0;border-radius:0}
+.gthumb .gx,.gthumb .gup{position:absolute;top:5px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;font-size:.8rem;line-height:26px;padding:0;text-align:center}
+.gthumb .gx{inset-inline-end:5px}.gthumb .gup{inset-inline-start:5px}
+.gcover{position:absolute;bottom:5px;inset-inline-start:5px;background:var(--gold,var(--accent));color:#1d1710;font-size:.68rem;font-weight:800;padding:2px 7px;border-radius:999px}
+.img-zoom .zn{top:50%!important;transform:translateY(-50%);inset-inline-end:auto!important;font-size:1.6rem!important;width:46px!important;height:46px!important}
+.img-zoom .zp{right:10px}.img-zoom .zf{left:10px}
+.img-zoom .zc{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;background:rgba(255,255,255,.15);padding:4px 12px;border-radius:999px;font-weight:700;font-size:.85rem}

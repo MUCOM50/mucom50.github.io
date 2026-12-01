@@ -63,7 +63,7 @@ export async function loadStaticAnns() {
     if (!r.ok) return null;
     const j = await r.json();
     if (!j || !Array.isArray(j.list) || !j.at) return null;
-    S.staticImg = new Set(j.list.filter((a) => a.img).map((a) => a.id));
+    S.staticImg = new Set(j.list.filter((a) => a.img).flatMap((a) => Array.from({ length: a.imgs || 1 }, (_, k) => (k ? `${a.id}__${k}` : a.id))));
     return j;
   } catch { return null; }
 }
@@ -577,26 +577,44 @@ function renderFeedList() {
   list.sort((a, b) => isExpired(a) - isExpired(b) || (b.pinned && !isExpired(b)) - (a.pinned && !isExpired(a)) || b.createdAt - a.createdAt);
   const more = S.moreOlder && !q ? `<button class="btn ghost block" id="older">عرض الأقدم</button>` : "";
   el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
+  if (!S.guest && S.cat === "all" && !q) {
+    const un = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length, na = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && needsAck(a)).length;
+    if (un || na) el.insertAdjacentHTML("afterbegin", `<div class="unbar">${un ? `<button data-go="unread">🔵 عندك <b>${pl(un, "تبليغ")}</b> ما قريته</button>` : ""}${na ? `<button data-go="ack" class="ak">✋ <b>${na}</b> يحتاج تأكيدك</button>` : ""}</div>`);
+    $$("[data-go]", el).forEach((b) => (b.onclick = () => { S.cat = b.dataset.go; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x.dataset.cat === S.cat)); renderFeedList(); }));
+  }
   $$("[data-ann]", el).forEach((c) => (c.onclick = () => openAnn(c.dataset.ann)));
+  $$(".clinks a", el).forEach((x) => x.addEventListener("click", (e) => e.stopPropagation()));
   if (list.some((a) => a.img)) import("./annimg.js").then((m) => m.hydrateImgs(el));
   if (list.length && !S.guest) import("./react.js").then((m) => m.hydrateRx(el));
   const ob = $("#older"); if (ob) ob.onclick = () => loadOlder(ob);
 }
+// ⏳ كم باقي على الانتهاء (يطلع بس إذا قريب: أقل من 7 أيام)
+function leftChip(a) {
+  if (!a.expiresAt || isExpired(a)) return "";
+  const h = (a.expiresAt - Date.now()) / 36e5; if (h > 24 * 7) return "";
+  const t = h < 24 ? (new Date(a.expiresAt).toDateString() === new Date().toDateString() ? "ينتهي اليوم" : "ينتهي باچر") : `باقي ${pl(Math.ceil(h / 24), "يوم")}`;
+  return `<span class="left ${h < 24 ? "hot" : ""}">⏳ ${t}</span>`;
+}
+const nImg = (a) => a.imgs || (a.img ? 1 : 0);
 function cardHtml(a) {
-  const unread = !S.guest && !S.reads.has(a.id), exp = isExpired(a);
-  return `<article class="card ${a.category} ${unread ? "unread" : ""} ${exp ? "expired" : ""}" data-ann="${esc(a.id)}" tabindex="0">
+  const unread = !S.guest && !S.reads.has(a.id), exp = isExpired(a), ack = needsAck(a), n = nImg(a);
+  const mine = !S.guest && a.target !== "all" && !isStaff();
+  const long = a.body.length > 220 || a.body.split("\n").length > 4;
+  return `<article class="card ${a.category} ${unread ? "unread" : ""} ${exp ? "expired" : ""} ${ack ? "needs" : ""}" data-ann="${esc(a.id)}" tabindex="0">
     <div class="card-meta">
+      ${unread ? `<span class="new-pill">جديد</span>` : ""}
       <span class="tag ${a.category}">${CATEGORIES[a.category] || "عام"}</span>
-      <span class="tgt">${esc(targetLabel(a.target))}</span>
+      <span class="tgt ${mine ? "mine" : ""}">${mine ? "🎯 " : ""}${esc(targetLabel(a.target))}</span>
       ${a.pinned && !exp ? `<span class="pinned">${icon.pin}مثبّت</span>` : ""}
-      ${needsAck(a) ? `<span class="needack">يحتاج تأكيد</span>` : ""}
-      ${exp ? `<span class="exp">منتهي</span>` : ""}
+      ${exp ? `<span class="exp">منتهي</span>` : leftChip(a)}
       <time>${ago(a.createdAt)}</time>
     </div>
     <h3>${unread ? `<i class="dot"></i>` : ""}${esc(a.title)}</h3>
-    ${a.img ? `<div class="ann-img" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : ""}
-    <p>${esc(a.body.length > 150 ? a.body.slice(0, 150) + "…" : a.body)}</p>
-    <p class="more-hint">${(a.links || []).length ? `<span class="haslink">🔗 ${a.links.length === 1 ? "رابط مرفق" : a.links.length + " روابط مرفقة"}</span>` : ""}<span>اضغط على التبليغ لعرض باقي التفاصيل ‹</span></p>
+    ${n ? `<div class="ann-img cover" data-aimg="${esc(a.id)}"><div class="skel"></div>${n > 1 ? `<b class="imgc">🖼️ ${pl(n, "صورة")}</b>` : ""}</div>` : ""}
+    <p class="cbody ${long ? "clamp" : ""}">${esc(a.body)}</p>
+    ${!exp && (a.links || []).length ? `<div class="clinks">${linkButtons(a.links)}</div>` : ""}
+    ${ack ? `<div class="ackbar"><span>✋ هذا التبليغ يحتاج تأكيد اطّلاعك</span><b>اقرأ وأكّد ‹</b></div>` : ""}
+    <p class="more-hint">${long || n > 1 ? `<span class="rd">${long ? "📖 النص كامل" : ""}${long && n > 1 ? " + " : ""}${n > 1 ? `كل الصور (${n})` : ""}</span>` : ""}<span>اضغط على التبليغ لعرض باقي التفاصيل ‹</span></p>
     ${S.guest ? "" : `<div class="rxb" data-rx="${esc(a.id)}"></div>`}
   </article>`;
 }
@@ -609,8 +627,9 @@ async function openAnn(id) {
     <div class="card-meta"><span class="tag ${a.category}">${CATEGORIES[a.category] || "عام"}</span><span class="tgt">${esc(targetLabel(a.target))}</span>${a.pinned ? `<span class="pinned">${icon.pin}مثبّت</span>` : ""}</div>
     <h2>${esc(a.title)}</h2>
     <p class="byline">${esc(a.authorName || "")} · ${fmtDate(a.createdAt)}${a.updatedAt ? " · معدّل" : ""}${a.expiresAt ? ` · ينتهي ${fmtDate(a.expiresAt)}` : ""}</p>
-    ${a.img ? `<div class="ann-img full" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : ""}
+    ${a.requireAck && !S.guest && !r.ack ? `<div class="ackbar top">✋ اقرأ التبليغ كامل وبعدين اضغط «تأكدت من الاطلاع» جوّا</div>` : ""}
     <div class="body">${linkify(a.body)}</div>
+    ${a.img ? `<div id="gal"></div>` : ""}
     ${linkButtons(a.links)}
     ${S.guest ? "" : `<div class="rxb big" data-rx="${esc(a.id)}"></div>`}
     ${a.requireAck && !S.guest ? (r.ack ? `<p class="acked">${icon.check} أكدت الاطلاع</p>` : `<button class="btn primary block ack-btn" id="ack">${icon.check} تأكدت من الاطلاع</button>`) : ""}
@@ -627,7 +646,7 @@ async function openAnn(id) {
     S.reads.set(id, { ...(S.reads.get(id) || {}), ...data, ack: ack || (S.reads.get(id) || {}).ack }); saveReadsLocal();
     return S.api.batch([{ op: "set", path: `announcements/${id}/reads/${S.user.uid}`, data, merge: true }, { op: "set", path: `users/${S.user.uid}/reads/${id}`, data, merge: true }]);
   };
-  if (a.img) import("./annimg.js").then((m) => { m.hydrateImgs(b); setTimeout(() => m.zoomable(b), 50); const t = setInterval(() => { if (b.querySelector(".ann-img img")) { m.zoomable(b); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 8000); });
+  if (a.img) import("./annimg.js").then((m) => { $("#gal", b).outerHTML = m.gallery(a); m.hydrateImgs(b); setTimeout(() => m.zoomable(b), 50); const t = setInterval(() => { if (b.querySelector(".ann-img img")) { m.zoomable(b); clearInterval(t); } }, 300); setTimeout(() => clearInterval(t), 8000); });
   if (S.guest) return;
   import("./react.js").then((m) => m.hydrateRx(b));
   if (!S.reads.has(id)) { mark(false).catch(() => {}); renderFeedList(); }

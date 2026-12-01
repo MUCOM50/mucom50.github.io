@@ -57,16 +57,19 @@ if not (old.get("ver") == ver and old.get("list") is not None and os.path.exists
         out.append({"id": d.id, "title": a.get("title", ""), "body": a.get("body", ""), "category": a.get("category", "general"), "target": "all",
                     "pinned": bool(a.get("pinned")), "requireAck": bool(a.get("requireAck")), "public": bool(a.get("public")), "links": a.get("links") or [],
                     "expiresAt": ms(exp) if exp else None, "createdAt": ms(a.get("createdAt")), "updatedAt": ms(a.get("updatedAt")) if a.get("updatedAt") else None,
-                    "authorName": a.get("authorName", ""), "createdBy": a.get("createdBy", ""), "img": bool(a.get("img"))})
+                    "authorName": a.get("authorName", ""), "createdBy": a.get("createdBy", ""), "img": bool(a.get("img")), "imgs": int(a.get("imgs") or (1 if a.get("img") else 0))})
     out.sort(key=lambda x: -x["createdAt"]); out = out[:60]
     keep = set()
     for a in out:
         if not a["img"]: continue
-        f = f"__/ai/{a['id']}.jpg"; keep.add(f)
-        if os.path.exists(f) and not a.get("updatedAt"): continue
-        im = (db.document(f"annimg/{a['id']}").get().to_dict() or {}).get("d", "")
-        if "," in im: open(f, "wb").write(base64.b64decode(im.split(",", 1)[1]))
-        else: a["img"] = False
+        got = 0
+        for k in range(min(a["imgs"] or 1, 10)):
+            key = a["id"] + (f"__{k}" if k else ""); f = f"__/ai/{key}.jpg"
+            if os.path.exists(f) and not a.get("updatedAt"): keep.add(f); got += 1; continue
+            im = (db.document(f"annimg/{key}").get().to_dict() or {}).get("d", "")
+            if "," in im: open(f, "wb").write(base64.b64decode(im.split(",", 1)[1])); keep.add(f); got += 1
+            else: break
+        a["imgs"] = got; a["img"] = got > 0
     for f in os.listdir("__/ai"):
         if f"__/ai/{f}" not in keep: os.remove(f"__/ai/{f}")
     json.dump({"ver": ver, "at": ms(now), "stage": pub.get("currentStage") or 3, "list": out}, open("__/anns.json", "w"), ensure_ascii=False)
