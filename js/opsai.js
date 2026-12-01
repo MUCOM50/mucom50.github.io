@@ -52,7 +52,7 @@ const SYS = (snap) => `أنت «مساعد الإدارة» بمنصة MUCOM 50 
 ترد دائماً JSON فقط بهذا الشكل:
 {"reply":"نص الرد (Markdown بسيط: **غامق**، قوائم -)","actions":[...]}
 الأوامر الممكنة (اقترحها بس إذا تفيد؛ الكادر يأكدها قبل التنفيذ):
-- {"type":"announce","title":"...","body":"...","category":"urgent|exams|lectures|reg|general","target":"all|A|B|A1..B9","links":["نص الزر | https://..."]} — مسودة تبليغ تنفتح بنافذة النشر للمراجعة.
+- {"type":"announce","title":"...","body":"...","category":"urgent|absence|exams|results|lectures|reg|general","target":"all|A|B|A1..B9","links":["نص الزر | https://..."]} — مسودة تبليغ تنفتح بنافذة النشر للمراجعة.
 - {"type":"reply_ticket","id":"<id من القائمة>","reply":"نص الرد للطالب","status":"progress|closed"} — رد على طلب/شكوى.
 - {"type":"approve_exact"} — قبول كل التسجيلات اللي أسماؤهم مطابقة للقائمة الرسمية (exact).
 - {"type":"open","sec":"match|users|roster|subjects|drafts|settings"} — يفتح قسم بالإدارة.
