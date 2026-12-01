@@ -6,7 +6,7 @@ export const GROUPS = MAIN_GROUPS.flatMap((m) => Array.from({ length: GROUP_LAYO
 export const SERIES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0, GROUPS.length); // A1=A ... B6=L
 export const TARGETS = ["all", ...MAIN_GROUPS, ...GROUPS];
 export const STAGE_NAMES = { 1: "الأولى", 2: "الثانية", 3: "الثالثة", 4: "الرابعة", 5: "الخامسة", 6: "السادسة" };
-export const CATEGORIES = { urgent: "عاجل", exams: "امتحانات", lectures: "محاضرات", reg: "التسجيل", general: "عام" };
+export const CATEGORIES = { urgent: "عاجل", absence: "إنذارات الغياب", exams: "امتحانات", results: "النتائج", lectures: "محاضرات", reg: "التسجيل", general: "عام" };
 export const ROLES = { admin: "ممثل", assistant: "مساعد", leader: "قائد كروب", student: "طالب" };
 export const TICKET_TYPES = { question: "سؤال", grade: "اعتراض درجة", complaint: "شكوى", suggestion: "اقتراح", other: "أخرى" };
 export const TICKET_STATUS = { open: "جديد", progress: "قيد المتابعة", closed: "منتهي" };

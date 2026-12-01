@@ -33,8 +33,8 @@ jobs:
           # ---------- 1) قناة التلگرام: نفرغ الطابور tgq ----------
           import urllib.request, urllib.parse, html as H
           SITE = "https://mucom50.github.io/"
-          CAT = {"urgent": "عاجل", "exams": "امتحانات", "lectures": "محاضرات", "reg": "التسجيل", "general": "عام"}
-          EMO = {"urgent": "🔴", "exams": "📝", "lectures": "📚", "reg": "🗂️", "general": "📢"}
+          CAT = {"urgent": "عاجل", "exams": "امتحانات", "lectures": "محاضرات", "reg": "التسجيل", "general": "عام", "absence": "إنذارات الغياب", "results": "النتائج"}
+          EMO = {"urgent": "🔴", "exams": "📝", "lectures": "📚", "reg": "🗂️", "general": "📢", "absence": "⚠️", "results": "📊"}
           def tlabel(t): return "كل الدفعة" if t == "all" else (f"مجموعة {t}" if len(t) == 1 else f"كروب {t}")
           def plink(x):
               t = str(x or "").strip(); i = t.rfind("|")
@@ -169,7 +169,7 @@ jobs:
                   headers={"Urgency": "high" if cat == "urgent" else "normal", "TTL": "172800"},
                   data={"link": link, **{f"l{i}": u for i, (_, u) in enumerate(L)}},
                   notification=messaging.WebpushNotification(
-                      title=f"{'🔴 ' if cat == 'urgent' else ''}{ttl(d.get('title', ''))}{tgl}", body=body,
+                      title=f"{({'urgent': '🔴 ', 'absence': '⚠️ ', 'results': '📊 '}).get(cat, '')}{ttl(d.get('title', ''))}{tgl}", body=body,
                       icon=f"{SITE.rstrip('/')}/icons/icon-192.png", badge=f"{SITE.rstrip('/')}/icons/badge-96.png", tag=a.id,
                       direction="rtl", language="ar", renotify=False, require_interaction=(cat == "urgent"),
                       actions=[messaging.WebpushNotificationAction(f"l{i}", (lab or "فتح الرابط")[:30]) for i, (lab, _) in enumerate(L)]),

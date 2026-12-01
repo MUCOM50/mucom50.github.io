@@ -87,7 +87,14 @@ export async function openCompose({ ann = null, draft = null } = {}) {
     for (let k = ok.length; k < oldN; k++) await S.api.del(`annimg/${IM.imgKey(id, k)}`).catch(() => {});
     return ok.length;
   };
-  $$("[data-c]", f).forEach((b) => (b.onclick = () => { $$("[data-c]", f).forEach((x) => x.classList.toggle("on", x === b)); f.category.value = b.dataset.c; }));
+  $$("[data-c]", f).forEach((b) => (b.onclick = () => {
+    $$("[data-c]", f).forEach((x) => x.classList.toggle("on", x === b)); f.category.value = b.dataset.c;
+    // الغياب والنتائج: بيها أسماء/درجات → ما تطلع بالصفحة العامة. الإنذار يحتاج «تأكدت» حتى نعرف منو شافه
+    if (b.dataset.c === "absence" || b.dataset.c === "results") {
+      if (f.pub && f.pub.checked) { f.pub.checked = false; toast("انطفى «يظهر بالصفحة العامة» — بيه بيانات طلبة"); }
+      if (b.dataset.c === "absence" && f.ack) f.ack.checked = true;
+    }
+  }));
 
   const read = () => {
     const title = f.title.value.trim(), text = f.body.value.trim();

@@ -1467,3 +1467,8 @@ details.ds>summary h2{font-size:1rem}
 .img-zoom .zn{top:50%!important;transform:translateY(-50%);inset-inline-end:auto!important;font-size:1.6rem!important;width:46px!important;height:46px!important}
 .img-zoom .zp{right:10px}.img-zoom .zf{left:10px}
 .img-zoom .zc{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;background:rgba(255,255,255,.15);padding:4px 12px;border-radius:999px;font-weight:700;font-size:.85rem}
+/* فئات: إنذارات الغياب + النتائج */
+:root{--absence:#C2410C;--absence-soft:#FDEBDD;--results:#6D28D9;--results-soft:#EEE7FB}
+@media (prefers-color-scheme:dark){:root{--absence:#FB9A5B;--absence-soft:#3A2212;--results:#B79CF5;--results-soft:#271D3D}}
+.card.absence{border-inline-start-color:var(--absence)}.tag.absence{background:var(--absence-soft);color:var(--absence)}.l-ann.absence{border-inline-start-color:var(--absence)}.chip.absence.on{background:var(--absence);border-color:var(--absence);color:#fff}
+.card.results{border-inline-start-color:var(--results)}.tag.results{background:var(--results-soft);color:var(--results)}.l-ann.results{border-inline-start-color:var(--results)}.chip.results.on{background:var(--results);border-color:var(--results);color:#fff}
