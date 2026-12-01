@@ -16,10 +16,9 @@ export async function openCompose({ ann = null, draft = null } = {}) {
     <label class="field"><span>العنوان</span><input name="title" required maxlength="120" value="${esc(src.title || "")}"></label>
     <label class="field"><span>النص</span><textarea name="body" required rows="6" maxlength="4000">${esc(src.body || "")}</textarea></label>
     ${isStaff() ? `<button type="button" class="btn sm ghost" id="polish">✨ رتّب النص بالمساعد الذكي</button>` : ""}
-    ${isStaff() ? `<div class="field"><span>صورة <em>(اختياري — بوستر، جدول، إعلان)</em></span>
-      <div id="imgbox" class="imgbox">${src.img && editing ? `<div class="ann-img" data-aimg="${esc(ann.id)}"><div class="skel"></div></div>` : ""}</div>
-      <div class="row-actions tight"><label class="btn sm primary-soft file-btn">🖼️ ${src.img ? "تبديل الصورة" : "إرفاق صورة"}<input type="file" id="imgf" accept="image/*" hidden></label>
-      <button type="button" class="btn sm ghost danger-t" id="imgx" ${src.img ? "" : "hidden"}>شيل الصورة</button></div></div>` : ""}
+    ${isStaff() ? `<div class="field"><span>🖼️ صور <em>(اختياري — لحد 10 صور: بوستر، جدول، إعلان… الأولى تطلع غلاف بالقائمة)</em></span>
+      <div id="imgbox" class="imgbox gal-ed"></div>
+      <div class="row-actions tight"><label class="btn sm primary-soft file-btn" id="imgadd">🖼️ إضافة صور<input type="file" id="imgf" accept="image/*" multiple hidden></label><span class="muted small" id="imgn"></span></div></div>` : ""}
     <div class="field"><span>التصنيف</span><div class="chips">${Object.entries(CATEGORIES).map(([k, v]) => `<button type="button" class="chip ${k} ${(src.category || "general") === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div></div>
     <label class="field"><span>موجّه إلى</span><select name="target" ${editing ? "disabled" : ""}>${targets.map((t) => `<option value="${t}" ${src.target === t ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
     <div class="field"><span>📎 مرفقات <em>(ملف PDF/صورة، استمارة، فيديو… تطلع كأزرار منفصلة تحت النص)</em></span>
@@ -50,19 +49,44 @@ export async function openCompose({ ann = null, draft = null } = {}) {
   </form>`);
   const f = $("#cmp", body);
   // الصورة: null = بدون تغيير، "" = انشالت، "data:..." = جديدة
-  let imgData = null;
+  // الصور: قائمة {k: مفتاح موجود} أو {d: صورة جديدة}. imgChanged = لازم نعيد كتابة المفاتيح
   const IM = await import("./annimg.js");
+  const MAXI = 10;
+  let imgs = editing ? IM.imgKeys(ann).map((k) => ({ k })) : [], imgChanged = false;
   const imgf = $("#imgf", f);
+  const drawImgs = () => {
+    const box = $("#imgbox", f); if (!box) return;
+    box.innerHTML = imgs.map((it, i) => `<div class="gthumb" data-i="${i}">${it.d ? `<img src="${it.d}" alt="">` : `<div class="ann-img" data-aimg="${esc(it.k)}"><div class="skel"></div></div>`}
+      ${i === 0 ? `<b class="gcover">غلاف</b>` : ""}<button type="button" class="gx" data-x="${i}" aria-label="شيل">✕</button>
+      ${i ? `<button type="button" class="gup" data-up="${i}" aria-label="قدّم">⇧</button>` : ""}</div>`).join("") + (imgs.length ? "" : "");
+    $("#imgn", f).textContent = imgs.length ? `${imgs.length} / ${MAXI}` : "";
+    $("#imgadd", f).hidden = imgs.length >= MAXI;
+    IM.hydrateImgs(box);
+    $$("[data-x]", box).forEach((b) => (b.onclick = () => { imgs.splice(+b.dataset.x, 1); imgChanged = true; drawImgs(); }));
+    $$("[data-up]", box).forEach((b) => (b.onclick = () => { const i = +b.dataset.up; [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]]; imgChanged = true; drawImgs(); }));
+  };
   if (imgf) {
-    IM.hydrateImgs(f);
+    drawImgs();
     imgf.onchange = async () => {
-      const file = imgf.files[0]; if (!file) return;
-      $("#imgbox", f).innerHTML = `<div class="skel"></div>`;
-      try { imgData = await IM.compressImage(file); $("#imgbox", f).innerHTML = `<div class="ann-img"><img src="${imgData}" alt=""></div><p class="muted small">${Math.round(imgData.length * 0.75 / 1024)} KB بعد الضغط</p>`; $("#imgx", f).hidden = false; }
-      catch (e) { toast(e.message || "تعذر", "err"); $("#imgbox", f).innerHTML = ""; }
+      const files = [...imgf.files].slice(0, MAXI - imgs.length); imgf.value = ""; if (!files.length) return;
+      if (imgf.files && imgf.files.length > files.length) toast(`الحد ${MAXI} صور — أخذت أول ${files.length}`);
+      $("#imgn", f).textContent = "جاري الضغط…";
+      for (const file of files) {
+        try { imgs.push({ d: await IM.compressImage(file, 600 * 1024) }); imgChanged = true; }
+        catch (e) { toast(e.message || "تعذر", "err"); }
+      }
+      drawImgs();
     };
-    $("#imgx", f).onclick = () => { imgData = ""; $("#imgbox", f).innerHTML = ""; $("#imgx", f).hidden = true; imgf.value = ""; };
   }
+  // تكتب الصور بمفاتيح مرتبة وتمسح الزايد. ترجع العدد
+  const saveImgs = async (id, oldN) => {
+    const out = [];
+    for (const it of imgs) out.push(it.d || ((await S.api.get(`annimg/${it.k}`).catch(() => null)) || {}).d || "");
+    const ok = out.filter(Boolean);
+    for (let k = 0; k < ok.length; k++) { await S.api.set(`annimg/${IM.imgKey(id, k)}`, { d: ok[k], at: NOW }); IM.setImgCache(IM.imgKey(id, k), ok[k]); }
+    for (let k = ok.length; k < oldN; k++) await S.api.del(`annimg/${IM.imgKey(id, k)}`).catch(() => {});
+    return ok.length;
+  };
   $$("[data-c]", f).forEach((b) => (b.onclick = () => { $$("[data-c]", f).forEach((x) => x.classList.toggle("on", x === b)); f.category.value = b.dataset.c; }));
 
   const read = () => {
@@ -158,12 +182,12 @@ export async function openCompose({ ann = null, draft = null } = {}) {
     try {
       if (editing) {
         const { target, ...patch } = d;
-        if (imgData) { await S.api.set(`annimg/${ann.id}`, { d: imgData, at: NOW }); IM.setImgCache(ann.id, imgData); }
-        if (imgData === "") await S.api.del(`annimg/${ann.id}`).catch(() => {});
-        await S.api.update(`announcements/${ann.id}`, { ...patch, ...(imgData !== null ? { img: !!imgData } : {}), expiresAt: ts(patch.expiresAt), updatedAt: NOW });
+        let ip = {};
+        if (imgChanged) { const n = await saveImgs(ann.id, IM.imgCount(ann)); ip = { img: n > 0, imgs: n }; }
+        await S.api.update(`announcements/${ann.id}`, { ...patch, ...ip, expiresAt: ts(patch.expiresAt), updatedAt: NOW });
         audit("ann_edit", ann.id, d.title); toast("تم الحفظ");
       } else {
-        await publish({ ...d, imgData }, fromDraft ? draft.id : null, f.tg && f.tg.checked);
+        await publish({ ...d, saveImgs: imgs.length ? saveImgs : null }, fromDraft ? draft.id : null, f.tg && f.tg.checked);
       }
       closeSheet();
     } catch (err) { console.error(err); toast("تعذر النشر — تأكد من صلاحياتك", "err"); btn.disabled = false; }
@@ -175,7 +199,7 @@ export async function publish(d, draftId = null, mirror = true) {
     links: d.links || [], expiresAt: ts(d.expiresAt), createdBy: S.user.uid, authorName: S.profile.name, createdAt: NOW };
   const id = S.api.newId("announcements");
   // الصورة تنحفظ قبل التبليغ حتى الإشعار والتلگرام يلگونها جاهزة
-  if (d.imgData && isStaff()) { await S.api.set(`annimg/${id}`, { d: d.imgData, at: NOW }); data.img = true; (await import("./annimg.js")).setImgCache(id, d.imgData); }
+  if (d.saveImgs && isStaff()) { const n = await d.saveImgs(id, 0); if (n) { data.img = true; data.imgs = n; } }
   await S.api.set(`announcements/${id}`, data);
   if (draftId) await S.api.del(`drafts/${draftId}`).catch(() => {});
   audit("ann_create", id, `${d.title} → ${d.target}`);

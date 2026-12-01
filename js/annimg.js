@@ -34,16 +34,32 @@ export const setImgCache = (id, d) => mem.set(id, Promise.resolve(d));
 let io = null;
 export function hydrateImgs(root) {
   const els = $$("[data-aimg]:not([data-done])", root); if (!els.length) return;
-  const load = async (el) => { el.dataset.done = "1"; const d = await getImg(el.dataset.aimg); if (d) el.innerHTML = `<img src="${d}" alt="">`; else el.remove(); };
+  const load = async (el) => { el.dataset.done = "1"; const d = await getImg(el.dataset.aimg); if (d) { const sk = el.querySelector(".skel"); if (sk) sk.remove(); el.insertAdjacentHTML("afterbegin", `<img src="${d}" alt="">`); } else el.remove(); };
   if (!("IntersectionObserver" in window)) return els.forEach(load);
   io = io || new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); load(e.target); } }), { rootMargin: "300px" });
   els.forEach((el) => io.observe(el));
 }
+// زوم مع تنقّل بين كل صور التبليغ (سحب أو أسهم)
 export function zoomable(root) {
-  $$(".ann-img.full", root).forEach((el) => (el.onclick = () => {
-    const im = el.querySelector("img"); if (!im) return;
-    const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${im.src}" alt=""><button aria-label="إغلاق">✕</button>`;
-    z.onclick = () => z.remove(); document.body.appendChild(z);
+  const els = $$(".ann-img.full", root);
+  els.forEach((el, i) => (el.onclick = async () => {
+    const srcs = (await Promise.all(els.map((x) => getImg(x.dataset.aimg)))).filter(Boolean); if (!srcs.length) return;
+    const mine = await getImg(el.dataset.aimg);
+    let k = Math.max(0, srcs.indexOf(mine));
+    const z = document.createElement("div"); z.className = "img-zoom";
+    const draw = () => (z.innerHTML = `<img src="${srcs[k]}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${srcs.length > 1 ? `<button class="zn zp" aria-label="السابقة">‹</button><button class="zn zf" aria-label="التالية">›</button><span class="zc" dir="ltr">${k + 1} / ${srcs.length}</span>` : ""}`);
+    const go = (d) => { k = (k + d + srcs.length) % srcs.length; draw(); };
+    z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) return go(-1); if (t.classList.contains("zf")) return go(1); if (t.tagName === "IMG" && srcs.length > 1) return; z.remove(); };
+    let x0 = null; z.ontouchstart = (e) => (x0 = e.touches[0].clientX);
+    z.ontouchend = (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); };
+    draw(); document.body.appendChild(z);
   }));
 }
+// عدة صور: الأولى annimg/{id}، والباقي annimg/{id}__{k}
+export const imgCount = (a) => (a && (a.imgs || (a.img ? 1 : 0))) || 0;
+export const imgKey = (id, k) => (k ? `${id}__${k}` : id);
+export const imgKeys = (a) => Array.from({ length: imgCount(a) }, (_, k) => imgKey(a.id, k));
 export const imgSlot = (a, full = false) => (a.img ? `<div class="ann-img ${full ? "full" : ""}" data-aimg="${esc(a.id)}"><div class="skel"></div></div>` : "");
+// معرض التفاصيل: كل الصور، كل وحدة تنفتح بالزوم
+export const gallery = (a) => { const ks = imgKeys(a); if (!ks.length) return "";
+  return `<div class="ann-gal ${ks.length > 1 ? "multi" : ""}">${ks.length > 1 ? `<p class="gal-h">🖼️ ${ks.length} صور — اضغط على أي صورة للتكبير</p>` : ""}${ks.map((k) => `<div class="ann-img full" data-aimg="${esc(k)}"><div class="skel"></div></div>`).join("")}</div>`; };
