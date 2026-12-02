@@ -18,7 +18,7 @@ const labOf = (id) => HUB.labs.find((l) => l.ids.includes(id));
 // الاسم العلمي مثل ما يريده الفرع: Genus بحرف Capital، وخط تحت كل كلمة لوحدها
 export const sci = (n) => `<span class="sci" dir="ltr">${esc(n).split(" ").map((w) => `<u>${w}</u>`).join(" ")}</span>`;
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const nl = (t) => String(t).split("\n").map((l) => (/^📘/.test(l.trim()) ? `<span class="hb-ref">${esc(l.trim())}</span>` : esc(l))).join("<br>");
+const nl = (t) => String(t).split("\n").map((l) => (/^📘/.test(l.trim()) ? `<span class="hb-ref">${esc(l.trim())}</span>` : /^⚠️/.test(l.trim()) ? `<span class="hb-cfl">${esc(l.trim())}</span>` : esc(l))).join("<br>");
 // اسم العيّنة: السلايدات العامة بالملزمة (Schistosoma spp. / Taenia spp.)
 export const specLabel = (i, sp) => (sp && sp.gen ? `${sp.n} — ${P(i).n.split(" ")[0]} spp.` : `${sp ? sp.n : ""} of ${P(i).n}`);
 
@@ -174,7 +174,7 @@ async function info(el) {
 let BRV = "";
 function mat(el) {
   const s = st();
-  el.innerHTML = `<div class="hb-srcb">📗 <b>مطابق لملازم العملي</b> (Helminthes 2026–2027 · Labs 6–10) ومرتّب حسب فروع Question B.<br><span class="hb-ref">📘 السطر الرمادي = مو مذكور بملزمة العملي (من المراجع) — تأكد منه من المحاضرات النظرية.</span></div>
+  el.innerHTML = `<div class="hb-srcb">📗 <b>مطابق لملازم العملي + النظري</b> (Labs 6–10 · Trematoda 1–5 · Cestodes 1–6) ومرتّب حسب فروع Question B.<br><span class="hb-ref">📘 السطر الرمادي = مو موجود بأي ملزمة (أسماء species من المراجع) — إذا الدكتور طلب الاسم العلمي اكتب الـ Genus المذكور بالملزمة.</span><br><span class="hb-cfl">⚠️ = العملي والنظري مختلفين بالرقم — اسأل الدكتور شنو يعتمد.</span></div>
     <div class="hb-brv"><span>📊 قارن فرع واحد لكل الطفيليات:</span><div class="cats">${HUB.branches.map(([k, v]) => `<button class="cat ${BRV === k ? "on" : ""}" data-brv="${k}" dir="ltr">${esc(v.replace(/ \(.*\)/, ""))}</button>`).join("")}</div></div>
     <div id="hb-brt"></div>
     ${HUB.labs.map((l) => `<section class="hb-lab"><h3 dir="ltr">Lab ${l.n} · ${esc(l.t)} <small>${l.ids.filter((i) => s.done[i]).length}/${l.ids.length} ✓</small></h3>
@@ -450,7 +450,7 @@ const SYS = () => `انت «مساعد امتحان Parasitology» بمنصة MU
 - أي طفيلي غيرهم: قول بوضوح إنه «غير مطلوب بهذا الامتحان» حسب توجيه الفرع، وارجع للمطلوب.
 - احچي باللهجة العراقية، والمصطلحات والأسماء العلمية بالإنكليزي. خلي الشرح مركّز ويثبت بالراس (مقارنات، طرق تمييز السلايدات، أفخاخ الامتحان).
 - الاسم العلمي: Genus بحرف Capital و species small.
-- المعلومات تحت مأخوذة من ملازم العملي (Labs 6–10)؛ الأسطر اللي تبدي بـ 📘 مو بالملزمة (من المراجع). اعتمد عليها، وإذا شي مو موجود قوله بحذر وذكّر بالمحاضرة النظرية.
+- المعلومات تحت مأخوذة من ملازم العملي (Labs 6–10) والنظري (Trematoda 1–5، Cestodes 1–6)؛ الأسطر اللي تبدي بـ 📘 مو بأي ملزمة (من المراجع)، والأسطر ⚠️ اختلاف بين العملي والنظري — اذكر الاثنين. اعتمد عليها، وإذا شي مو موجود قوله بحذر وذكّر بالمحاضرة النظرية.
 
 [المادة]
 ${FACTS()}`;
