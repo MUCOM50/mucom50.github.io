@@ -35,23 +35,24 @@ export const NOW = Object.freeze({ __now: true });
 export const INC = (n) => ({ __inc: n });     // زيادة/نقصان ذرّي (increment)          // وقت السيرفر
 export const ts = (ms) => (ms == null ? null : { __ts: ms }); // وقت محدد
 
-export async function createApi() {
+export async function createApi(opts = {}) {
   CONFIG = await resolveConfig();
   DEMO = !CONFIG;
-  return DEMO ? demoApi() : firebaseApi(CONFIG);
+  return DEMO ? demoApi() : firebaseApi(CONFIG, opts);
 }
 
 /* =================================================================
    Firebase
    ================================================================= */
-async function firebaseApi(firebaseConfig) {
+async function firebaseApi(firebaseConfig, opts = {}) {
   const base = `https://www.gstatic.com/firebasejs/${FB_VER}`;
   const [{ initializeApp }, A, F] = await Promise.all([
     import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)
   ]);
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
-  const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+  // Hx50 يستعمل ذاكرة مؤقتة بس، حتى ما يتزاحم ويا المنصة على قاعدة بيانات المتصفح (IndexedDB) ويعلّگها
+  const db = F.initializeFirestore(app, { localCache: opts.memory ? F.memoryLocalCache() : F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
   const provider = new A.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   A.getRedirectResult(auth).catch(() => {});
