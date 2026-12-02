@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hx50 — MUCOM 50</title>
-<link rel="icon" href="../icons/favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="icon" href="icon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -150,6 +150,7 @@ main{overflow-y:auto;padding:22px max(3vw,16px) 120px}
 .bar{display:flex;align-items:center;gap:10px;padding:8px max(2vw,12px);background:var(--navyf);color:#fff;flex:none;overflow-x:auto;scrollbar-width:none}
 .ibtn{width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:transparent;color:#fff;font-size:20px;flex:none;line-height:1}
 .bar .brand{background:none;border:0;color:#fff;font-weight:700;font-size:19px;padding:0 4px;flex:none;min-height:44px;letter-spacing:-.01em}
+.bar .brand img{width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-inline-end:7px;background:#F4EFE6}
 .who2{font-size:14px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .bar .sp{flex:1}
 .bar .meter{margin:0;display:flex;align-items:center;gap:8px;flex:none}.bar .meter b{font-size:17px}.mb{display:block;width:70px;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}.mb i{display:block;height:100%;background:#fff}
@@ -268,12 +269,12 @@ ul.l{margin:4px 0;padding-left:18px}ul.l li{margin:3px 0}
 .app[hidden]{display:none!important}</style>
 </head>
 <body>
-<div id="gate"><div class="gc"><img src="../icons/logo-160.webp" alt="MUCOM 50"><h1>Hx50</h1><div id="gmsg"><p>جاري التحقق من حسابك…</p></div></div></div>
+<div id="gate"><div class="gc"><img src="icon-192.png" alt="Hx50"><h1>Hx50</h1><div id="gmsg"><p>جاري التحقق من حسابك…</p></div></div></div>
 
 <div class="app" hidden>
 <header class="bar" id="bar">
  <button class="ibtn" id="bMenu" aria-label="Menu">☰</button>
- <button class="brand" data-go="home">Hx50</button>
+ <button class="brand" data-go="home"><img src="icon-96.png" alt="" width="30" height="30">Hx50</button>
  <div class="who2" id="who2"></div>
  <div class="sp"></div>
  <span class="aist ar" id="aiSt"></span>
