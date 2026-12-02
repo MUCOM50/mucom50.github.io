@@ -1636,3 +1636,4 @@ details.ds>summary h2{font-size:1rem}
 .qz-img img{display:block;width:100%;max-height:320px;object-fit:contain}.qz-img.sm img{max-height:180px}
 .hb-ref{color:var(--muted);font-size:.86em}
 .hb-srcb{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);font-size:.86rem;line-height:1.8}
+.hb-cfl{color:#C2410C;font-size:.86em;font-weight:700}
