@@ -10,18 +10,23 @@ const OK_TTL = 12 * 36e5;   // نتذكر القبول 12 ساعة حتى ما �
 const CFG_TTL = 6 * 36e5;   // نفس كاش المنصة الرئيسية لإعدادات الـ AI
 const DAILY = 60;           // حد يومي لكل جهاز (المفتاح مجاني ومشترك ويا كل الدفعة)
 
-let api;
-try { api = await createApi(); }
-catch (e) { console.error(e); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); }
+const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+let api, authed = false;
+// إذا علگت الصفحة (اتصال بطيء أو مشكلة بالمتصفح) نطلع زر إعادة بدل ما تبقى معلّقة
+const watchdog = setTimeout(() => { if (!started && !authed) msg(`<p>الاتصال بطيء أو صار خلل.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }, 15000);
+function bindReset() { const b = $("#greset"); if (b) b.onclick = () => { LS("mucom50.hxok", ""); location.reload(); }; }
+try { api = await withTimeout(createApi(), 15000); }
+catch (e) { console.error(e); clearTimeout(watchdog); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); }
 
 if (api) api.onAuth(async (u) => {
+  authed = true;
   if (!u) return showLogin();
   let ok = null;
   try { const c = JSON.parse(LS("mucom50.hxok") || "null"); if (c && c.uid === u.uid && Date.now() - c.t < OK_TTL) ok = c; } catch {}
   if (!ok) {
     msg(`<p>جاري التحقق من حسابك…</p>`);
     let p = null;
-    try { p = await api.get(`users/${u.uid}`); } catch (e) { console.error(e); return msg(`<p>تعذر التحقق من حسابك. أعد المحاولة بعد شوية.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); }
+    try { p = await withTimeout(api.get(`users/${u.uid}`), 12000); } catch (e) { console.error(e); return msg(`<p>تعذر التحقق من حسابك (${String(e && e.message || e).slice(0, 60)}). أعد المحاولة بعد شوية.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }
     const staff = p && (p.role === "admin" || p.role === "assistant");
     if (!p) return msg(`<p>ما عندك حساب بمنصة الدفعة بعد. سجّل بمنصة MUCOM 50 أول، وبعد موافقة الممثلية تكدر تدخل هنا.</p><a class="btn pri" href="../">روح لمنصة الدفعة</a>${outBtn()}`), bindOut();
     if (p.status === "rejected") return msg(`<p>طلب تسجيلك بمنصة الدفعة مرفوض. راجع ممثل المرحلة.</p>${outBtn()}`), bindOut();
@@ -118,7 +123,7 @@ const downloads = {
 
 let started = false;
 function start(u, ok) {
-  if (started) return; started = true;
+  if (started) return; started = true; clearTimeout(watchdog);
   window.HX_NS = u.uid;
   window.HX_WEB = true;
   const sample = makeSample(ok.staff);
@@ -126,5 +131,5 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=6"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=7"; document.body.appendChild(s);
 }
