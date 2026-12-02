@@ -1697,13 +1697,7 @@ details.ds>summary h2{font-size:1rem}
 .hb-fc [hidden],.hb [hidden]{display:none!important}
 .hb-ktw{direction:ltr}
 .hb-srcb span{display:flex;flex-direction:column;margin-top:2px}.hb-srcb i{font-style:normal}
-/* Hx50 — لسان ثابت على جانب الشاشة */
-.hx-tab{position:fixed;z-index:24;inset-inline-start:0;top:58%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 6px 6px 5px;background:var(--card);border:1px solid #11473A;border-inline-start:0;border-radius:0 16px 16px 0;box-shadow:0 6px 20px rgba(26,21,16,.18);text-decoration:none;color:#11473A;animation:hxPeek .5s ease-out both}
-[dir=rtl] .hx-tab{border-radius:16px 0 0 16px}
-.hx-tab img{width:38px;height:38px;border-radius:10px;display:block}
-.hx-tab b{font-size:10.5px;letter-spacing:.3px;line-height:1;font-weight:700}
-.hx-tab:active{transform:translateY(-50%) scale(.95)}
-@keyframes hxPeek{from{opacity:0;translate:-60% 0}to{opacity:1;translate:0 0}}
-[dir=rtl] .hx-tab{animation-name:hxPeekR}
-@keyframes hxPeekR{from{opacity:0;translate:60% 0}to{opacity:1;translate:0 0}}
-@media print{.hx-tab{display:none}}
+/* Hx50 — زر ثابت بالشريط العلوي */
+.top-tools>.hx-tool{flex:none;padding:0 14px;background:#F4EFE6;border:1px solid rgba(17,71,58,.28);text-decoration:none}
+.hx-tool img{height:15px;width:auto;display:block}
+.hx-tool:active{transform:scale(.95)}
