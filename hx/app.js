@@ -433,7 +433,9 @@ V.help=()=>`<div class="ar help">
 <section class="card"><h2>الخصوصية</h2><ul><li>كل الحالات تنحفظ على هذا الجهاز بس.</li><li>اسم المريض ما ينرسل للـ AI أبداً. بس الملاحظات وخط إيدك ينرسلون للقراءة، فلا تكتب بيهن اسم المريض أو رقم ردهته أو أي شي يعرّفه.</li><li>سوّي Backup من ☰ كل فترة، لأن مسح بيانات Safari يمسح الحالات.</li></ul></section>
 <section class="card"><h2>حدود الـ AI</h2><p><b>المنصة للهستري بس: شلون تسأل وشلون تكتب. ما تعطي تشخيص ولا تحاليل ولا علاج، والتشخيص مسؤولية الطبيب.</b> الـ AI ممكن يغلط بالقراءة أو بالتحليل. استعمله حتى تفكر، مو حتى تنقل منه. والقرار النهائي إلك وللطبيب المسؤول. وبوضع «يدرّبني» لازم تكتب رأيك أول، حتى تتعلم وما تعتمد عليه.</p></section>
 <section class="card"><h2>نصائح للردهة</h2><ul><li>اقرا الطبلة قبل ما تدخل (التشخيص المبدئي، التحاليل، الأدوية) حتى تسأل أذكى. بس الهستري تكتبه من كلام المريض، ولا تصوّر الطبلة ولا تكتب منها اسم المريض أو رقمه.</li><li>استأذن الطبيب المسؤول قبل ما تاخذ هستري.</li><li>عرّف نفسك بثقة: «آني فلان، طالب بكلية الطب – الجامعة المستنصرية». ما ضروري تذكر المرحلة. واستأذن المريض مرة وحدة بوضوح، بدون ما تكرر الاستئذان كل شوية.</li><li>لا تعطي المريض أي تشخيص، حتى لو سألك. گوله: «الدكتور المسؤول راح يشرحلك كلشي». إنت بعدك طالب وما عندك كل المعلومات.</li><li>عقّم الآيباد بعد كل مريض.</li><li>خلّي الآيباد مشحون، وقلّل الإضاءة حتى ما تزعج المريض.</li><li>باوع على المريض مو على الشاشة. اكتب كلمات قليلة وكمّل بعدين.</li></ul></section></div>`;
-const render=()=>{const st=cs.step||'home',i=STEPS.findIndex(s=>s[0]===st);if(i>=0)cs.lastSheet=st;
+let NAV=[],navLast=null,navBack=false;
+const goBack=()=>{if(!NAV.length){if((cs.step||'home')!=='home'){cs.step='home';save();render();$('#main').scrollTop=0}else location.href='../';return}navBack=true;cs.step=NAV.pop();if(cs.step==='sim')S.simView=null;save();render();$('#main').scrollTop=0};
+const render=()=>{const st=cs.step||'home',i=STEPS.findIndex(s=>s[0]===st);if(navLast!==null&&navLast!==st&&!navBack){NAV.push(navLast);if(NAV.length>40)NAV.shift()}navBack=false;navLast=st;{const bb=$('#bBack');if(bb)bb.title=bb.ariaLabel=(st==='home'&&!NAV.length)?'رجوع لمنصة MUCOM 50':'رجوع';}if(i>=0)cs.lastSheet=st;
 $('#steps').hidden=i<0;$('#steps').innerHTML=STEPS.map((s,j)=>`<button class="st${s[0]===st?' on':''}" data-go="${s[0]}"><span>${j+1}</span><em class="ar">${SAR[s[0]]}</em></button>`).join('');
 document.querySelectorAll('#seg [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode==='iv'?st==='iv':i>=0));
 $('#who2').textContent=st==='home'?'':title()+(cs.cc.length?' · '+cs.cc.map(k=>GL2[lab(k)]||lab(k)).join('، '):'');
@@ -450,6 +452,8 @@ view.addEventListener('change',e=>{if(e.target.dataset.k==='pt.sex'||e.target.da
 document.addEventListener('click',e=>{const t=e.target.closest('button,[data-go]');if(!t)return;
 if(t.dataset.go){if(t.closest('#cop'))copOpen(false);if(t.closest('#drawer'))openD(false);go(t.dataset.go);return}
 if(t.dataset.mode){if(t.closest('#drawer'))openD(false);go(t.dataset.mode==='iv'?'iv':(cs.lastSheet||'pt'));return}
+if(t.id==='bBack'){goBack();return}
+if(t.id==='bRef'){save();location.reload();return}
 if(t.id==='hPre'){preDlg();return}
 if(t.id==='hFz'){freeze();return}
 if(t.id==='hOsce'){osce5(t);return}
