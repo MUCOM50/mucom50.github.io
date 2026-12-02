@@ -132,5 +132,5 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=11"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=12"; document.body.appendChild(s);
 }
