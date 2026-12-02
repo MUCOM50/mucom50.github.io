@@ -758,7 +758,7 @@ function renderMe() {
       <button data-go="info"><i>📚</i><span>دراستي</span><small>جدول ومحفوظات</small></button>
       <button data-go="share"><i>🔗</i><span>شارك المنصة</span><small>ويا زملائك</small></button>
       <button data-go="help"><i>❓</i><span>شلون أستخدمها</span><small>شرح الأقسام</small></button>
-      ${p.status === "approved" || isStaff() ? `<button data-go="hx"><i>🩺</i><span>Hx Assist</span><small>تدريب الهستري</small></button>` : ""}
+      ${p.status === "approved" || isStaff() ? `<button data-go="hx"><i>🩺</i><span>Hx50</span><small>تدريب الهستري</small></button>` : ""}
     </div>
 
     <h3 class="me-h">⚙️ الإعدادات</h3>

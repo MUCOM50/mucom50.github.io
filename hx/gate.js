@@ -1,4 +1,4 @@
-// بوابة Hx Assist: نفس دخول منصة MUCOM 50 (حساب Google) + لازم الحساب مقبول من الممثلية.
+// بوابة Hx50: نفس دخول منصة MUCOM 50 (حساب Google) + لازم الحساب مقبول من الممثلية.
 // بيانات المرضى ما تنرسل لـ Firestore أبداً: تنحفظ على الجهاز بس (لكل حساب لحاله).
 import { createApi } from "../js/data.js";
 import { providersOf, callChain } from "../js/aiproviders.js";
@@ -25,7 +25,7 @@ if (api) api.onAuth(async (u) => {
     const staff = p && (p.role === "admin" || p.role === "assistant");
     if (!p) return msg(`<p>ما عندك حساب بمنصة الدفعة بعد. سجّل بمنصة MUCOM 50 أول، وبعد موافقة الممثلية تكدر تدخل هنا.</p><a class="btn pri" href="../">روح لمنصة الدفعة</a>${outBtn()}`), bindOut();
     if (p.status === "rejected") return msg(`<p>طلب تسجيلك بمنصة الدفعة مرفوض. راجع ممثل المرحلة.</p>${outBtn()}`), bindOut();
-    if (p.status !== "approved" && !staff) return msg(`<p>حسابك بانتظار موافقة الممثلية. من يتقبل، تكدر تدخل لـ Hx Assist بنفس الحساب.</p><a class="btn" href="../">رجوع لمنصة الدفعة</a>${outBtn()}`), bindOut();
+    if (p.status !== "approved" && !staff) return msg(`<p>حسابك بانتظار موافقة الممثلية. من يتقبل، تكدر تدخل لـ Hx50 بنفس الحساب.</p><a class="btn" href="../">رجوع لمنصة الدفعة</a>${outBtn()}`), bindOut();
     ok = { uid: u.uid, t: Date.now(), staff: !!staff };
     LS("mucom50.hxok", JSON.stringify(ok));
   }
@@ -63,7 +63,7 @@ function quota(staff) {
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
 const PKEY = "mucom50.hxprov";
 const pref = () => LS(PKEY) || "auto";
-// Hx Assist عندها مفاتيح منفصلة (config/ai → hx) حتى ما تضغط على مساعد المنصة
+// Hx50 عندها مفاتيح منفصلة (config/ai → hx) حتى ما تضغط على مساعد المنصة
 async function hxProviders() {
   const c = await aiCfg(), h = c.hx || {};
   const own = providersOf({ key: h.key, model: h.model, extra: h.extra }).map((p) => ({ ...p, id: "hx-" + p.id }));
@@ -126,5 +126,5 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=3"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=4"; document.body.appendChild(s);
 }
