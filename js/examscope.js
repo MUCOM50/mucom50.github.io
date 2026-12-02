@@ -23,6 +23,7 @@ export async function scopeStatus(x) {
 }
 
 export async function openExamScope(x, fmtWhen) {
+  if (x.hub && x.endAt > Date.now()) return (await import("./examhub.js")).openHub("info"); // امتحان إله «خانة» كاملة
   const b = openSheet(`<div class="es"><div class="skel"></div></div>`, "full");
   const st = await scopeStatus(x);
   const box = $(".es", b);

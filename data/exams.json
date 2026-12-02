@@ -1,103 +1,116 @@
 {
-"title": "جدول الامتحانات الفصلية — الفصل الأول 2026/2027",
-"note": "في حال تثبيت أي موعد جديد أو إجراء تعديل على الجدول، سيتم الإعلان عنه رسمياً.",
-"exams": [
-{
-"week": 1,
-"title": "Microbiology 1",
-"start": "2026-10-14",
-"end": "2026-10-14"
-},
-{
-"week": 2,
-"title": "Pharmacology 1",
-"start": "2026-10-21",
-"end": "2026-10-21"
-},
-{
-"week": 3,
-"title": "Parasitology 1",
-"start": "2026-10-25",
-"end": "2026-10-29",
-"lab": "طفيليات"
-},
-{
-"week": 4,
-"title": "Pharmacology Lab Quizzes 1",
-"start": "2026-11-01",
-"end": "2026-11-05",
-"lab": "ادوية"
-},
-{
-"week": 4,
-"title": "Community Medicine 1",
-"start": "2026-11-04",
-"end": "2026-11-04"
-},
-{
-"week": 5,
-"title": "Pathology 1",
-"start": "2026-11-09",
-"end": "2026-11-09"
-},
-{
-"week": 6,
-"title": "Microbiology 2",
-"start": "2026-11-18",
-"end": "2026-11-18"
-},
-{
-"week": 7,
-"title": "Arabic",
-"start": "2026-11-22",
-"end": "2026-11-22"
-},
-{
-"week": 7,
-"title": "Pharmacology Lab Quizzes 2",
-"start": "2026-11-22",
-"end": "2026-11-26",
-"lab": "ادوية"
-},
-{
-"week": 7,
-"title": "Pharmacology 2",
-"start": "2026-11-26",
-"end": "2026-11-26"
-},
-{
-"week": 8,
-"title": "Pharmacology Lab Quizzes 3",
-"start": "2026-11-29",
-"end": "2026-12-03",
-"lab": "ادوية"
-},
-{
-"week": 8,
-"title": "Pathology 2",
-"start": "2026-12-02",
-"end": "2026-12-02"
-},
-{
-"week": 9,
-"title": "Parasitology 2",
-"start": "2026-12-06",
-"end": "2026-12-10",
-"lab": "طفيليات"
-},
-{
-"week": 10,
-"title": "Microbiology Practical",
-"start": "2026-12-13",
-"end": "2026-12-17",
-"lab": "جراثيم"
-},
-{
-"week": 11,
-"title": "Pathology Practical",
-"start": "2026-12-20",
-"end": "2026-12-24",
-"lab": "امراض"
-}
-]
+ "title": "جدول الامتحانات الفصلية — الفصل الأول 2026/2027",
+ "note": "في حال تثبيت أي موعد جديد أو إجراء تعديل على الجدول، سيتم الإعلان عنه رسمياً.",
+ "exams": [
+  {
+   "week": 1,
+   "title": "Microbiology 1",
+   "start": "2026-10-14",
+   "end": "2026-10-14"
+  },
+  {
+   "week": 2,
+   "title": "Pharmacology 1",
+   "start": "2026-10-21",
+   "end": "2026-10-21"
+  },
+  {
+   "week": 3,
+   "title": "Parasitology 1",
+   "start": "2026-10-25",
+   "end": "2026-10-29",
+   "lab": "طفيليات"
+  },
+  {
+   "week": 4,
+   "title": "Pharmacology Lab Quizzes 1",
+   "start": "2026-11-01",
+   "end": "2026-11-05",
+   "lab": "ادوية"
+  },
+  {
+   "week": 4,
+   "title": "Community Medicine 1",
+   "start": "2026-11-04",
+   "end": "2026-11-04"
+  },
+  {
+   "week": 5,
+   "title": "Pathology 1",
+   "start": "2026-11-09",
+   "end": "2026-11-09"
+  },
+  {
+   "week": 6,
+   "title": "Microbiology 2",
+   "start": "2026-11-18",
+   "end": "2026-11-18"
+  },
+  {
+   "week": 7,
+   "title": "Arabic",
+   "start": "2026-11-22",
+   "end": "2026-11-22"
+  },
+  {
+   "week": 7,
+   "title": "Pharmacology Lab Quizzes 2",
+   "start": "2026-11-22",
+   "end": "2026-11-26",
+   "lab": "ادوية"
+  },
+  {
+   "week": 7,
+   "title": "Pharmacology 2",
+   "start": "2026-11-26",
+   "end": "2026-11-26"
+  },
+  {
+   "week": 8,
+   "title": "Pharmacology Lab Quizzes 3",
+   "start": "2026-11-29",
+   "end": "2026-12-03",
+   "lab": "ادوية"
+  },
+  {
+   "week": 8,
+   "title": "Pathology 2",
+   "start": "2026-12-02",
+   "end": "2026-12-02"
+  },
+  {
+   "week": 9,
+   "title": "Parasitology 2",
+   "start": "2026-12-06",
+   "end": "2026-12-09",
+   "lab": "طفيليات",
+   "ovr": {
+    "A3": {
+     "date": "2026-12-08",
+     "s": 8,
+     "e": 9
+    },
+    "B4": {
+     "date": "2026-12-09",
+     "s": 9,
+     "e": 10
+    }
+   },
+   "hub": "para2"
+  },
+  {
+   "week": 10,
+   "title": "Microbiology Practical",
+   "start": "2026-12-13",
+   "end": "2026-12-17",
+   "lab": "جراثيم"
+  },
+  {
+   "week": 11,
+   "title": "Pathology Practical",
+   "start": "2026-12-20",
+   "end": "2026-12-24",
+   "lab": "امراض"
+  }
+ ]
 }

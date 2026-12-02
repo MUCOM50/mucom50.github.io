@@ -21,7 +21,7 @@ const theoryMembers = (th) => { const n = th[1] === "1" ? [1, 2, 3] : [4, 5, 6];
 const ymd = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const fmt = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
-const hh = (h) => `${h > 12 ? h - 12 : h}:00`;
+const hh = (h) => { const H = Math.floor(h), m = Math.round((h - H) * 60); return `${H > 12 ? H - 12 : H}:${String(m).padStart(2, "0")}`; };
 
 // الأسبوع اللي يشمل التاريخ (الأحد–الخميس). الجمعة والسبت يحسبون على الأسبوع الجاي
 export function weekOf(date = new Date()) {
@@ -164,9 +164,11 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
     if (e.lab && T && sub) {
       const sl = T.slots.find((s) => s.k !== "lec" && s.subj === e.lab && s.tgt === sub && s.g === sub[0]);
       if (sl) { const sun = new Date(st.getTime() - st.getDay() * DAY); x.my = { date: new Date(sun.getTime() + sl.day * DAY), s: sl.s, e: sl.e, lab: LAB_NAME[sl.subj] }; }
+      // موعد معدّل لكروب معيّن (مثلاً الخميس عطلة)
+      const o = (e.ovr || {})[sub]; if (o) x.my = { date: parse(o.date), s: o.s, e: o.e, lab: LAB_NAME[e.lab], moved: true };
     }
     // وقت العد التنازلي: موعد الطالب بالمختبر إذا معروف، وإلا بداية يوم الامتحان
-    x.at = x.my ? new Date(x.my.date).setHours(x.my.s, 0, 0, 0) : st.getTime();
+    x.at = x.my ? new Date(x.my.date).setHours(Math.floor(x.my.s), Math.round((x.my.s % 1) * 60), 0, 0) : st.getTime();
     x.endAt = (x.my ? new Date(x.my.date).setHours(x.my.e, 0, 0, 0) : new Date(en).setHours(23, 59, 59, 999));
     return x;
   }).sort((a, b) => a.at - b.at);
