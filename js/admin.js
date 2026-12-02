@@ -497,6 +497,19 @@ async function secSettings() {
     <label class="field"><span>مفتاح API <em id="fbsite"></em></span><input name="fbk" dir="ltr" type="password" autocomplete="off" value="${esc(ai?.fbKey || "")}" placeholder="gsk_... / sk-or-..."></label>
     <label class="field" id="fbuw" hidden><span>رابط الـ API <em>(OpenAI-compatible)</em></span><input name="fbu" dir="ltr" value="${esc(ai?.fbUrl || FBP.groq.url)}"></label>
     <div class="row-actions"><button class="btn" type="button" id="tfb">تجربة الاحتياطي</button></div>
+    <h3 class="mt">🤖 مزوّدين ذكاء إضافيين</h3>
+    <p class="muted small">ضيف أكثر من AI (Groq، OpenRouter، Cerebras، Mistral، ChatGPT، DeepSeek، Claude…). يشتغلون بالترتيب إذا اللي قبلهم خلص حده أو تعطل، وبـ Hx50 الطالب يكدر يختار منهم. فعّل «يقرا صور» بس للنموذج اللي يدعم الصور.</p>
+    <p class="muted small warn">⚠️ المفاتيح هنا يوصلها أي طالب مقبول (نفس مفتاح Gemini). استعمل مفاتيح مجانية، وإذا المفتاح مدفوع حط حد صرف (spending limit) بحساب المزوّد.</p>
+    <div id="xps"></div>
+    <div class="row-actions"><button class="btn" type="button" id="xadd">+ ضيف مزوّد</button></div>
+    <h3 class="mt">🩺 مفاتيح Hx50 (منفصلة)</h3>
+    <p class="muted small">Hx50 تستهلك AI هواية (المريض الافتراضي، قراءة الخط، التقييم)، فخلّيلها مفاتيح من حساب Google ثاني حتى ما تخلّص حد المساعد الذكي مال المنصة. إذا تركتها فارغة، الـ AI بـ Hx50 يبقى مطفي.</p>
+    <label class="field"><span>مفتاح Gemini لـ Hx50 <em>(من aistudio.google.com بحساب ثاني)</em></span><input name="hxk" dir="ltr" type="password" autocomplete="off" value="${esc(ai?.hx?.key || "")}" placeholder="AIza..."></label>
+    <div class="two"><label class="field"><span>النموذج</span><input name="hxm" dir="ltr" value="${esc(ai?.hx?.model || "gemini-flash-latest")}"></label>
+    <label class="switch"><input type="checkbox" name="hxe" ${ai?.hx?.enabled !== false ? "checked" : ""}><i></i><span>الـ AI مفعّل بـ Hx50</span></label></div>
+    <label class="switch"><input type="checkbox" name="hxu" ${ai?.hx?.useMain ? "checked" : ""}><i></i><span>إذا خلصت مفاتيح Hx، استعمل مفاتيح المنصة (مو مستحسن)</span></label>
+    <div id="hxps"></div>
+    <div class="row-actions"><button class="btn" type="button" id="hxadd">+ ضيف مزوّد لـ Hx</button><button class="btn" type="button" id="thx">تجربة مفتاح Gemini مال Hx</button></div>
     <h3 class="mt">🔔 الإشعارات</h3>
     <p class="muted small">حتى توصل الإشعارات للطلاب حتى والمنصة مسدودة. المفتاح من Firebase ← Project settings ← Cloud Messaging ← Web Push certificates.</p>
     <label class="field"><span>Web Push key (VAPID — المفتاح العام)</span><input name="vap" dir="ltr" autocomplete="off" value="${esc(S.pub.vapidKey || "")}" placeholder="BNx..."></label>
@@ -516,6 +529,52 @@ async function secSettings() {
     <label class="field"><span>رابط Webhook</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label></details>
     <div class="row-actions"><button class="btn primary" type="submit">حفظ</button><button class="btn" type="button" id="twh">إرسال رسالة تجربة للقناة</button></div></form>`;
   const f = $("#sf");
+  const XM = await import("./aiproviders.js");
+  const provEditor = (rootSel, addSel, init) => {
+    const L = (Array.isArray(init) ? init : []).map((x) => ({ ...x }));
+    const draw = () => {
+      const root = $(rootSel);
+      root.innerHTML = L.length ? L.map((x, i) => { const pr = XM.PRESETS[x.preset] || XM.PRESETS.custom; return `<div class="card-pad xp" data-i="${i}" style="border:1px solid var(--line,#ddd);border-radius:12px;margin:8px 0">
+        <div class="two"><label class="field"><span>المزوّد ${i + 1}</span><select data-xf="preset">${Object.entries(XM.PRESETS).map(([k, v]) => `<option value="${k}" ${x.preset === k ? "selected" : ""}>${v.name}${v.free ? " (فيه مجاني)" : ""}</option>`).join("")}</select></label>
+        <label class="field"><span>النموذج</span><input data-xf="model" dir="ltr" value="${esc(x.model || pr.model)}"></label></div>
+        <label class="field"><span>مفتاح API ${pr.site ? `<em><a href="${pr.site}" target="_blank" rel="noopener">منين أجيبه؟</a></em>` : ""}</span><input data-xf="key" dir="ltr" type="password" autocomplete="off" value="${esc(x.key || "")}"></label>
+        ${x.preset === "custom" ? `<label class="field"><span>رابط الـ API <em>(OpenAI-compatible)</em></span><input data-xf="url" dir="ltr" value="${esc(x.url || "")}" placeholder="https://…/v1/chat/completions"></label>` : ""}
+        <label class="switch"><input type="checkbox" data-xf="vision" ${x.vision ? "checked" : ""}><i></i><span>يقرا صور (لقراءة خط الإيد)</span></label>
+        <label class="switch"><input type="checkbox" data-xf="off" ${x.off ? "checked" : ""}><i></i><span>موقّف مؤقتاً</span></label>
+        <div class="row-actions"><button class="btn sm" type="button" data-xt="${i}">تجربة</button><button class="btn sm" type="button" data-xu="${i}" ${i ? "" : "disabled"}>⬆︎ قدّمه</button><button class="btn sm ghost danger-t" type="button" data-xd="${i}">حذف</button></div></div>`; }).join("") : `<p class="muted small">ماكو مزوّدين إضافيين بعد.</p>`;
+      $$("[data-xf]", root).forEach((el) => {
+        const i = +el.closest(".xp").dataset.i, k = el.dataset.xf;
+        el.oninput = el.onchange = () => {
+          L[i][k] = el.type === "checkbox" ? el.checked : el.value.trim();
+          if (k === "preset") { const p = XM.PRESETS[el.value] || XM.PRESETS.custom; L[i].model = p.model; L[i].url = p.url; draw(); }
+        };
+      });
+      $$("[data-xd]", root).forEach((b) => (b.onclick = () => { L.splice(+b.dataset.xd, 1); draw(); }));
+      $$("[data-xu]", root).forEach((b) => (b.onclick = () => { const i = +b.dataset.xu; [L[i - 1], L[i]] = [L[i], L[i - 1]]; draw(); }));
+      $$("[data-xt]", root).forEach((b) => (b.onclick = async () => {
+        const x = L[+b.dataset.xt], pr = XM.PRESETS[x.preset] || XM.PRESETS.custom;
+        if (!x.key) return toast("الصق المفتاح أول", "err");
+        b.disabled = true;
+        try { await XM.callProvider({ kind: pr.kind, url: x.preset === "custom" ? x.url : pr.url, key: x.key, model: x.model || pr.model }, { text: "قل: يشتغل", max: 30 }); toast(`${pr.name} يشتغل ✓ — اضغط حفظ`); }
+        catch (e) { toast(`${pr.name} ما اشتغل: ` + String(e.message || "").slice(0, 90) + (/fetch|network/i.test(e.message || "") ? " (ممكن المزوّد يمنع الاتصال من المتصفح)" : ""), "err"); }
+        b.disabled = false;
+      }));
+    };
+    draw();
+    $(addSel).onclick = () => { L.push({ preset: "groq", model: XM.PRESETS.groq.model, key: "", vision: false }); draw(); };
+    return {
+      check: () => L.every((x) => !x.key || x.preset !== "custom" || /^https:\/\/\S+$/.test(x.url || "")),
+      out: () => L.filter((x) => x.key).map((x, i) => { const pr = XM.PRESETS[x.preset] || XM.PRESETS.custom; return { id: x.id || "x" + Date.now().toString(36) + i, preset: x.preset, name: pr.name, kind: pr.kind, url: x.preset === "custom" ? x.url : pr.url, model: x.model || pr.model, key: x.key, vision: !!x.vision, off: !!x.off }; })
+    };
+  };
+  const XE = provEditor("#xps", "#xadd", ai?.extra);
+  const HE = provEditor("#hxps", "#hxadd", ai?.hx?.extra);
+  $("#thx").onclick = async () => {
+    const key = f.hxk.value.trim(), model = f.hxm.value.trim() || "gemini-flash-latest";
+    if (!key) return toast("الصق المفتاح أول", "err");
+    try { await XM.callProvider({ kind: "gemini", key, model }, { text: "قل: يشتغل", max: 30 }); toast("مفتاح Hx يشتغل ✓ — اضغط حفظ"); }
+    catch (e) { toast("ما اشتغل: " + String(e.message).slice(0, 90), "err"); }
+  };
   f.onsubmit = async (e) => {
     e.preventDefault();
     const wh = f.wh.value.trim();
@@ -541,7 +600,12 @@ async function secSettings() {
       if (ytk && !/^[\w.\-]{30,300}$/.test(ytk)) return toast("مفتاح YouTube شكله مو صحيح", "err");
       const fbk = f.fbk.value.trim(), fbu = f.fbu.value.trim();
       if (fbu && !/^https:\/\/\S+$/.test(fbu)) return toast("رابط الـ API الاحتياطي لازم يبدأ بـ https://", "err");
-      await S.api.set("config/ai", { key: aik, ytKey: ytk, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked, fbKey: fbk, fbUrl: fbu, fbModel: f.fbm.value.trim() }, true);
+      if (!XE.check() || !HE.check()) return toast("رابط المزوّد المخصص لازم يبدأ بـ https://", "err");
+      const extra = XE.out();
+      const hxk = f.hxk.value.trim();
+      if (hxk && !/^[\w.\-]{30,300}$/.test(hxk)) return toast("مفتاح Gemini مال Hx شكله مو صحيح", "err");
+      const hx = { key: hxk, model: f.hxm.value.trim() || "gemini-flash-latest", enabled: f.hxe.checked, useMain: f.hxu.checked, extra: HE.out() };
+      await S.api.set("config/ai", { key: aik, ytKey: ytk, model: f.aim.value.trim() || "gemini-flash-latest", enabled: f.aie.checked, fbKey: fbk, fbUrl: fbu, fbModel: f.fbm.value.trim(), extra, hx }, true);
       (await import("./ai.js")).resetAI();
       S.pub.requireApproval = f.req.checked; audit("settings", "", `approval=${f.req.checked}`); toast("تم الحفظ");
     } catch { toast("تعذر الحفظ", "err"); }

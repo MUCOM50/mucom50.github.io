@@ -1,0 +1,130 @@
+// بوابة Hx50: نفس دخول منصة MUCOM 50 (حساب Google) + لازم الحساب مقبول من الممثلية.
+// بيانات المرضى ما تنرسل لـ Firestore أبداً: تنحفظ على الجهاز بس (لكل حساب لحاله).
+import { createApi } from "../js/data.js";
+import { providersOf, callChain } from "../js/aiproviders.js";
+
+const $ = (s) => document.querySelector(s);
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const msg = (html) => { $("#gmsg").innerHTML = html; document.querySelectorAll("#gmsg [data-reload]").forEach((b) => (b.onclick = () => location.reload())); };
+const OK_TTL = 12 * 36e5;   // نتذكر القبول 12 ساعة حتى ما نصرف قراءات Firestore بكل فتحة
+const CFG_TTL = 6 * 36e5;   // نفس كاش المنصة الرئيسية لإعدادات الـ AI
+const DAILY = 60;           // حد يومي لكل جهاز (المفتاح مجاني ومشترك ويا كل الدفعة)
+
+let api;
+try { api = await createApi(); }
+catch (e) { console.error(e); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); }
+
+if (api) api.onAuth(async (u) => {
+  if (!u) return showLogin();
+  let ok = null;
+  try { const c = JSON.parse(LS("mucom50.hxok") || "null"); if (c && c.uid === u.uid && Date.now() - c.t < OK_TTL) ok = c; } catch {}
+  if (!ok) {
+    msg(`<p>جاري التحقق من حسابك…</p>`);
+    let p = null;
+    try { p = await api.get(`users/${u.uid}`); } catch (e) { console.error(e); return msg(`<p>تعذر التحقق من حسابك. أعد المحاولة بعد شوية.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); }
+    const staff = p && (p.role === "admin" || p.role === "assistant");
+    if (!p) return msg(`<p>ما عندك حساب بمنصة الدفعة بعد. سجّل بمنصة MUCOM 50 أول، وبعد موافقة الممثلية تكدر تدخل هنا.</p><a class="btn pri" href="../">روح لمنصة الدفعة</a>${outBtn()}`), bindOut();
+    if (p.status === "rejected") return msg(`<p>طلب تسجيلك بمنصة الدفعة مرفوض. راجع ممثل المرحلة.</p>${outBtn()}`), bindOut();
+    if (p.status !== "approved" && !staff) return msg(`<p>حسابك بانتظار موافقة الممثلية. من يتقبل، تكدر تدخل لـ Hx50 بنفس الحساب.</p><a class="btn" href="../">رجوع لمنصة الدفعة</a>${outBtn()}`), bindOut();
+    ok = { uid: u.uid, t: Date.now(), staff: !!staff };
+    LS("mucom50.hxok", JSON.stringify(ok));
+  }
+  start(u, ok);
+});
+
+function outBtn() { return `<div><button class="btn sm" id="gout" style="margin-top:14px">تسجيل الخروج</button></div>`; }
+function bindOut() { const b = $("#gout"); if (b) b.onclick = async () => { LS("mucom50.hxok", ""); await api.signOut(); location.reload(); }; }
+
+function showLogin() {
+  msg(`<p>منصة تدريب على أخذ الهستري وكتابته، لطلبة MUCOM 50 بس.</p>
+    <p>ادخل بنفس حساب Google اللي تدخل بيه منصة الدفعة. الدخول للحسابات المقبولة من الممثلية بس.</p>
+    <button class="btn pri" id="gin">الدخول بحساب Google</button>
+    <p style="font-size:14px;margin-top:14px">ما عندك حساب؟ <a href="../">سجّل بمنصة الدفعة أول</a></p>`);
+  $("#gin").onclick = async () => { try { await api.signIn(); } catch (e) { console.error(e); msg(`<p>فشل تسجيل الدخول. حاول مرة ثانية.</p><button class="btn pri" data-reload>رجوع</button>`); } };
+}
+
+/* ---------- إعدادات الـ AI (نفس مفتاح Gemini مال المنصة) ---------- */
+let CFG = null;
+async function aiCfg() {
+  if (CFG) return CFG;
+  try { const c = JSON.parse(LS("mucom50.aicfg") || "null"); if (c && Date.now() - c.t < CFG_TTL && c.d) { CFG = c.d; return CFG; } } catch {}
+  CFG = (await api.get("config/ai").catch(() => null)) || {};
+  try { if (CFG.key) LS("mucom50.aicfg", JSON.stringify({ t: Date.now(), d: CFG })); } catch {}
+  return CFG;
+}
+
+function quota(staff) {
+  const d = new Date().toDateString(), k = "mucom50.hxq";
+  let q = {}; try { q = JSON.parse(LS(k) || "{}"); } catch {}
+  if (q.d !== d) q = { d, n: 0 };
+  return { left: () => (staff ? "بدون حد (كادر)" : Math.max(0, DAILY - q.n)), ok: () => staff || q.n < DAILY, use: () => { q.n++; LS(k, JSON.stringify(q)); } };
+}
+
+const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+const PKEY = "mucom50.hxprov";
+const pref = () => LS(PKEY) || "auto";
+// Hx50 عندها مفاتيح منفصلة (config/ai → hx) حتى ما تضغط على مساعد المنصة
+async function hxProviders() {
+  const c = await aiCfg(), h = c.hx || {};
+  const own = providersOf({ key: h.key, model: h.model, extra: h.extra }).map((p) => ({ ...p, id: "hx-" + p.id }));
+  return h.useMain ? [...own, ...providersOf(c)] : own;
+}
+async function chain() {
+  const all = await hxProviders();
+  const p = pref(); if (p === "auto") return all;
+  const sel = all.find((x) => x.id === p);
+  return sel ? [sel, ...all.filter((x) => x !== sel)] : all;   // المختار أول، والباقي احتياط
+}
+async function fillProviders() {
+  const el = document.getElementById("hxProv"); if (!el) return;
+  const all = await hxProviders();
+  el.innerHTML = `<option value="auto">تلقائي (الأحسن المتوفر)</option>` + all.map((p) => `<option value="${p.id}">${p.name}${p.vision ? "" : " (نص بس)"}</option>`).join("");
+  el.value = all.some((x) => x.id === pref()) ? pref() : "auto";
+  el.onchange = () => LS(PKEY, el.value);
+}
+
+function makeSample(staff) {
+  const Q = quota(staff);
+  window.HX_LEFT = Q.left;
+  const fn = async (input, opts = {}) => {
+    const c = await aiCfg();
+    if ((c.hx || {}).enabled === false) throw { code: "not_granted", message: "AI off" };
+    if (!Q.ok()) throw { code: "rate_limited", message: "daily" };
+    const text = typeof input === "string" ? input : (input || []).map((m) => m.content).join("\n\n");
+    const json = /Return ONLY JSON/i.test(text);
+    const images = [];
+    for (const im of opts.images || []) images.push({ mime: im.type || "image/png", data: await b64(im) });
+    const list = await chain();
+    if (!list.length) throw { code: "not_granted", message: "no provider" };
+    Q.use();
+    let out;
+    try { out = await callChain(list, { text, images, json, max: json ? 8192 : 1024, temperature: json ? 0.4 : 0.7 }, (p) => { window.HX_VIA = p.name; }); }
+    catch (e) { throw { code: e.code || "error", message: e.message || "error" }; }
+    if (opts.onText) try { opts.onText({ text: out, delta: out }); } catch {}
+    return { text: out, truncated: false };
+  };
+  fn.limits = async () => ({ images: true });
+  return fn;
+}
+
+const downloads = {
+  async save({ filename, data }) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: "text/plain;charset=utf-8" }));
+    a.download = filename || "download.txt"; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+};
+
+let started = false;
+function start(u, ok) {
+  if (started) return; started = true;
+  window.HX_NS = u.uid;
+  window.HX_WEB = true;
+  const sample = makeSample(ok.staff);
+  window.claude = { use: async (n) => (n === "sample" ? sample : n === "downloads" ? downloads : null) };
+  $("#gate").hidden = true;
+  document.querySelector(".app").hidden = false;
+  fillProviders().catch(() => {});
+  const s = document.createElement("script"); s.src = "app.js?v=4"; document.body.appendChild(s);
+}
