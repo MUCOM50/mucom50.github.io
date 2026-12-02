@@ -257,31 +257,13 @@ async function pics(el) {
     $("#hb-pf", el).innerHTML = `<button class="cat ${!PF ? "on" : ""}" data-pf="">الكل (${list.length})</button>` + IDS.map((i) => `<button class="cat ${PF === i ? "on" : ""}" data-pf="${i}" dir="ltr"><i>${esc(P(i).n.replace(/^(\w)\w+/, "$1."))}</i> ${cnt(i)}</button>`).join("");
     $$("[data-pf]", el).forEach((b) => (b.onclick = () => { PF = b.dataset.pf; drawF(); drawG(); }));
   };
-  const drawG = () => {
+  const drawG = async () => {
     const L = list.filter((x) => !PF || x.para === PF), g = $("#hb-grid", el);
     if (!L.length) { g.innerHTML = `<div class="hb-empty">📭 ${PF ? `ماكو صور لـ ${sci(P(PF).n)} بعد` : "ماكو صور بعد"} — كون أول واحد يرفع 💪</div>`; return; }
-    g.innerHTML = L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${x.t}" alt="" loading="lazy"><figcaption><b dir="ltr">${esc((P(x.para) || {}).n || x.nm || "")}</b><small dir="ltr">${esc(x.sp || "")}</small>${x.cap ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
-      ${x.uid === (S.user && S.user.uid) || canLectures() ? `<button class="hb-del" data-del="${esc(x.id)}" aria-label="حذف">🗑</button>` : ""}</figure>`).join("");
-    $$("[data-pic]", g).forEach((fg) => (fg.onclick = (e) => { if (e.target.closest("[data-del]")) return; zoom(L, L.findIndex((x) => x.id === fg.dataset.pic)); }));
-    $$("[data-del]", g).forEach((b) => (b.onclick = async () => {
-      if (!confirm("تحذف الصورة؟")) return;
-      try { await S.api.del(`hubpics/${b.dataset.del}`); await S.api.del(`hubpicd/${b.dataset.del}`).catch(() => {}); toast("انحذفت"); await loadPics(true); pics(el); } catch { toast("تعذر الحذف", "err"); }
-    }));
+    const SL = await import("./slides.js"), gr = SL.slideGrid(L, async () => { await loadPics(true); pics(el); });
+    g.outerHTML = `<div id="hb-grid">${gr.html}</div>`; gr.bind($("#hb-grid", el));
   };
   drawF(); drawG();
-}
-const full = new Map();
-const fullOf = (id) => { if (!full.has(id)) full.set(id, S.api.get(`hubpicd/${id}`).then((x) => (x && x.d) || "").catch(() => "")); return full.get(id); };
-function zoom(L, k, hideAns = false) {
-  const z = document.createElement("div"); z.className = "img-zoom";
-  const draw = async () => {
-    const x = L[k];
-    z.innerHTML = `<img src="${x.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${L.length > 1 ? `<button class="zn zp">‹</button><button class="zn zf">›</button>` : ""}
-      ${hideAns ? "" : `<span class="zc" dir="ltr">${esc((P(x.para) || {}).n || "")} · ${esc(x.sp || "")} — ${k + 1}/${L.length}</span>`}`;
-    const d = await fullOf(x.id); const im = z.querySelector("img"); if (d && im && L[k] === x) im.src = d;
-  };
-  z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) { k = (k - 1 + L.length) % L.length; return draw(); } if (t.classList.contains("zf")) { k = (k + 1) % L.length; return draw(); } if (t.tagName === "IMG") return; z.remove(); };
-  draw(); document.body.appendChild(z);
 }
 
 /* ---------- 🎯 التدريب ---------- */
@@ -375,12 +357,18 @@ function station(el, L, k, sec) {
   if (k >= L.length) return mockReview(el, L);
   const x = L[k];
   el.innerHTML = `<div class="hb-st"><div class="hb-st-h"><span>Station <b>${x.n}</b> / ${L.length}</span><span class="hb-kind" dir="ltr">${x.kind}</span>${sec ? `<span class="hb-tmr" id="hb-tmr">${sec}</span>` : ""}</div>
-    <div class="hb-spec">${x.pic ? `<img src="${x.pic.t}" alt="" id="hb-sp-img"><small>اضغط للتكبير</small>` : `<div class="hb-desc"><small>وصف السلايد (ماكو صورة مرفوعة بعد)</small><p dir="ltr">${esc(x.spc.d)}</p></div>`}</div>
+    <div class="hb-spec">${x.pic ? `<img src="${x.pic.t}" alt="" id="hb-sp-img">${+x.pic.n > 1 ? `<div class="ss-strip dk">${Array.from({ length: +x.pic.n }, (_, j) => `<button data-ph="${j}" class="${j ? "" : "on"}">📷 ${j + 1}</button>`).join("")}</div><small>نفس السلايد بـ ${x.pic.n} صور — اضغط للتكبير</small>` : `<small>اضغط للتكبير</small>`}` : `<div class="hb-desc"><small>وصف السلايد (ماكو صورة مرفوعة بعد)</small><p dir="ltr">${esc(x.spc.d)}</p></div>`}</div>
     <label class="field"><span dir="ltr">Q A: Identify</span><input id="hb-a" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Egg of Genus species" value="${esc(x.A)}"></label>
     <label class="field"><span dir="ltr">Q B: ${esc(x.br === "feat" ? "Main features of this slide" : BR[x.br])}?</span><textarea id="hb-b" rows="3" dir="ltr" placeholder="Your answer…">${esc(x.B)}</textarea></label>
     <div class="hb-row"><button class="btn primary" id="hb-next">${k + 1 < L.length ? "المحطة الجاية ←" : "سلّم الورقة"}</button>${k ? `<button class="btn ghost" id="hb-prev">→ السابقة</button>` : ""}</div></div>`;
   const keep = () => { x.A = $("#hb-a", el).value.trim(); x.B = $("#hb-b", el).value.trim(); };
-  if (x.pic) $("#hb-sp-img", el).onclick = () => zoom([x.pic], 0, true);
+  if (x.pic) import("./slides.js").then((SL) => {
+    let j = 0; const im = $("#hb-sp-img", el); if (!im) return;
+    const show = async () => { const d = await SL.slideSrc(j ? `${x.pic.id}__${j}` : x.pic.id); if (d && document.body.contains(im)) im.src = d; $$("[data-ph]", el).forEach((b) => b.classList.toggle("on", +b.dataset.ph === j)); };
+    im.onclick = () => SL.zoomSlides([x.pic], 0, true, j);
+    $$("[data-ph]", el).forEach((b) => (b.onclick = () => { j = +b.dataset.ph; show(); }));
+    show();
+  });
   $("#hb-next", el).onclick = () => { keep(); station(el, L, k + 1, sec); };
   if (k) $("#hb-prev", el).onclick = () => { keep(); station(el, L, k - 1, sec); };
   if (sec) {

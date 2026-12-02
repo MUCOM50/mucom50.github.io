@@ -28,16 +28,25 @@ export async function thumb(file) {
     return c.toDataURL("image/jpeg", 0.3);
   } finally { URL.revokeObjectURL(url); }
 }
-export function zoomSlides(L, k = 0, hideAns = false) {
+// كل سلايد ممكن يكون بيه لحد 5 صور (مثلاً دودة طويلة مصوّرة أجزاء): الأولى {id} والباقي {id}__{k}
+export const photosOf = (x) => Array.from({ length: Math.max(1, Math.min(5, +x.n || 1)) }, (_, k) => ({ key: k ? `${x.id}__${k}` : x.id, k, x }));
+export function zoomSlides(L, k = 0, hideAns = false, j = 0) {
+  const F = L.flatMap(photosOf); let c = Math.max(0, F.findIndex((p) => p.x === L[k] && p.k === j));
   const z = document.createElement("div"); z.className = "img-zoom";
   const draw = async () => {
-    const x = L[k];
-    z.innerHTML = `<img src="${x.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${L.length > 1 ? `<button class="zn zp">‹</button><button class="zn zf">›</button>` : ""}
-      ${hideAns ? "" : `<span class="zc" dir="ltr">${esc(nameOf(x))}${x.sp ? " · " + esc(x.sp) : ""} — ${k + 1}/${L.length}</span>`}`;
-    const d = await slideSrc(x.id); const im = z.querySelector("img"); if (d && im && L[k] === x) im.src = d;
+    const p = F[c], x = p.x, n = photosOf(x).length;
+    z.innerHTML = `<img src="${x.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${F.length > 1 ? `<button class="zn zp">‹</button><button class="zn zf">›</button>` : ""}
+      <span class="zc" dir="ltr">${hideAns ? "" : esc(nameOf(x)) + (x.sp ? " · " + esc(x.sp) : "") + " — "}${n > 1 ? `📷 ${p.k + 1}/${n}` : `${k + 1}/${L.length}`}</span>`;
+    const d = await slideSrc(p.key); const im = z.querySelector("img"); if (d && im && F[c] === p) im.src = d;
   };
-  z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) { k = (k - 1 + L.length) % L.length; return draw(); } if (t.classList.contains("zf")) { k = (k + 1) % L.length; return draw(); } if (t.tagName === "IMG") return; z.remove(); };
+  z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) { c = (c - 1 + F.length) % F.length; return draw(); } if (t.classList.contains("zf")) { c = (c + 1) % F.length; return draw(); } if (t.tagName === "IMG") return; z.remove(); };
+  let x0 = null; z.ontouchstart = (e) => (x0 = e.touches[0].clientX);
+  z.ontouchend = (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) { c = (c + (dx > 0 ? 1 : -1) + F.length) % F.length; draw(); } };
   draw(); document.body.appendChild(z);
+}
+export async function delSlide(x) {
+  await S.api.del(`hubpics/${x.id}`);
+  for (const p of photosOf(x)) await S.api.del(`hubpicd/${p.key}`).catch(() => {});
 }
 export const nameOf = (x) => { const p = x.para && HUB.P[x.para]; if (!p) return x.nm || x.cap || ""; const sp = p.sp.find((s) => s.n === x.sp); return sp && sp.gen ? `${p.n.split(" ")[0]} spp.` : p.n; };
 
@@ -45,13 +54,13 @@ export const nameOf = (x) => { const p = x.para && HUB.P[x.para]; if (!p) return
 export function slideGrid(L, onChange) {
   if (!L.length) return { html: "", bind() {} };
   return {
-    html: `<div class="hb-grid">${L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${x.t}" alt="" loading="lazy"><figcaption><b dir="ltr">${esc(nameOf(x))}</b>${x.sp ? `<small dir="ltr">${esc(x.sp)}</small>` : ""}${x.cap && x.cap !== nameOf(x) ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
+    html: `<div class="hb-grid">${L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${x.t}" alt="" loading="lazy">${+x.n > 1 ? `<i class="hb-np">📷 ${x.n}</i>` : ""}<figcaption><b dir="ltr">${esc(nameOf(x))}</b>${x.sp ? `<small dir="ltr">${esc(x.sp)}</small>` : ""}${x.cap && x.cap !== nameOf(x) ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
       ${x.uid === (S.user && S.user.uid) || canLectures() ? `<button class="hb-del" data-del="${esc(x.id)}" aria-label="حذف">🗑</button>` : ""}</figure>`).join("")}</div>`,
     bind(root) {
       $$("[data-pic]", root).forEach((fg) => (fg.onclick = (e) => { if (e.target.closest("[data-del]")) return; zoomSlides(L, L.findIndex((x) => x.id === fg.dataset.pic)); }));
       $$("[data-del]", root).forEach((b) => (b.onclick = async () => {
         if (!confirm("تحذف السلايد؟ (ينشال من المحاضرة وخانة الامتحان)")) return;
-        try { await S.api.del(`hubpics/${b.dataset.del}`); await S.api.del(`hubpicd/${b.dataset.del}`).catch(() => {}); toast("انحذف"); onChange && onChange(); } catch { toast("تعذر الحذف", "err"); }
+        try { await delSlide(L.find((x) => x.id === b.dataset.del)); toast("انحذف"); onChange && onChange(); } catch { toast("تعذر الحذف", "err"); }
       }));
     }
   };
@@ -79,7 +88,8 @@ export async function openSmartSlides({ lec = null, subj = null, para = "", onDo
   if (needMember()) return;
   const b = openSheet(`<div class="ss"><div class="ss-hero"><span>🤖🔬</span><h2>رفع سلايد ذكي</h2><p>صوّر السلايدات بالمختبر واختارها هنا. <b>ما لازم تكتب أي شي</b> — المساعد يحلل الصورة ويكتب الاسم ونوع العيّنة والوصف، ويوديها للمكان الصحيح:</p>
       <div class="ss-dst"><span>📚 محاضرة المختبر</span><span>🔬 خانة الامتحان</span><span>❓ بنك الأسئلة</span></div></div>
-    <label class="btn primary block file-btn">📸 اختار الصور (لحد 8)<input type="file" id="ss-f" accept="image/*" multiple hidden></label>
+    <label class="btn primary block file-btn">📸 اختار الصور<input type="file" id="ss-f" accept="image/*" multiple hidden></label>
+    <label class="ss-one"><input type="checkbox" id="ss-one"> 🔗 الصور اللي أختارها هسة = <b>سلايد واحد</b> <small>(مثلاً دودة طويلة صوّرتها أجزاء — لحد 5 صور)</small></label>
     <label class="field"><span>الاسم العام <em>(اختياري — ينطبق على كل الصور إذا ما كتبت اسم لكل وحدة)</em></span><input id="ss-all" dir="ltr" placeholder="e.g. Lab 7 — Schistosoma mansoni egg"></label>
     <div id="ss-list" class="ss-list"></div>
     <button class="btn primary block" id="ss-go" hidden>🤖 رتّبها</button>
@@ -87,19 +97,39 @@ export async function openSmartSlides({ lec = null, subj = null, para = "", onDo
   const subj0 = subj || (await paraSubject())?.id || "";
   let items = [];
   const list = $("#ss-list", b);
+  const MAXP = 5, MAXS = 8, MAXT = 20;
+  const total = () => items.reduce((a, x) => a + x.ph.length, 0);
   const drawPick = () => {
-    list.innerHTML = items.map((x, i) => `<div class="ss-it"><img src="${x.t}" alt=""><input data-nm="${i}" dir="ltr" placeholder="الاسم إذا تعرفه — مو شرط" value="${esc(x.nm)}"><button class="hb-del s" data-rm="${i}">✕</button></div>`).join("");
+    list.innerHTML = items.map((x, i) => `<div class="ss-it ${x.ph.length > 1 ? "grp" : ""}">
+      <div class="ss-ph">${x.ph.map((p, j) => `<span><img src="${p.t}" alt=""><button class="ss-x" data-rp="${i}:${j}" aria-label="شيل">✕</button></span>`).join("")}
+        ${x.ph.length < MAXP && total() < MAXT ? `<label class="ss-add" title="صورة ثانية لنفس السلايد">＋<input type="file" accept="image/*" multiple hidden data-addto="${i}"></label>` : ""}</div>
+      <div class="ss-row"><span class="ss-n">${x.ph.length > 1 ? `🔬 سلايد ${i + 1} · <b>${x.ph.length} صور</b>` : `🔬 سلايد ${i + 1}`}</span>${i && items[i - 1].ph.length + x.ph.length <= MAXP ? `<button class="ss-mg" data-merge="${i}">🔗 نفس السلايد اللي فوق</button>` : ""}</div>
+      <input data-nm="${i}" dir="ltr" placeholder="الاسم إذا تعرفه — مو شرط" value="${esc(x.nm)}"></div>`).join("")
+      + (items.length ? `<p class="hb-mini">＋ = تضيف صورة ثانية <b>لنفس السلايد</b>. «🔗» = تدمج السلايد ويا اللي فوقه.</p>` : "");
     $$("[data-nm]", list).forEach((n) => (n.oninput = () => (items[+n.dataset.nm].nm = n.value)));
-    $$("[data-rm]", list).forEach((r) => (r.onclick = () => { items.splice(+r.dataset.rm, 1); drawPick(); }));
+    $$("[data-rp]", list).forEach((r) => (r.onclick = () => { const [i, j] = r.dataset.rp.split(":").map(Number); items[i].ph.splice(j, 1); if (!items[i].ph.length) items.splice(i, 1); drawPick(); }));
+    $$("[data-merge]", list).forEach((m) => (m.onclick = () => { const i = +m.dataset.merge; items[i - 1].ph.push(...items[i].ph); items[i - 1].nm = items[i - 1].nm || items[i].nm; items.splice(i, 1); drawPick(); }));
+    $$("[data-addto]", list).forEach((inp) => (inp.onchange = async () => { const i = +inp.dataset.addto, fs = [...inp.files].slice(0, MAXP - items[i].ph.length); for (const f of fs) { const p = await prep(f); if (p) items[i].ph.push(p); } drawPick(); }));
     $("#ss-go", b).hidden = !items.length;
   };
-  $("#ss-f", b).onchange = async (e) => {
-    const fs = [...e.target.files].slice(0, 8 - items.length); e.target.value = "";
+  const prep = async (f) => {
+    if (total() >= MAXT) { toast(`الحد ${MAXT} صورة بالمرة الوحدة`, "err"); return null; }
     const { compressImage } = await import("./annimg.js");
-    for (const f of fs) { try { const [d, t] = await Promise.all([compressImage(f, 300000), thumb(f)]); items.push({ d, t, nm: "" }); } catch (er) { toast(er.message || "تعذر فتح صورة", "err"); } }
+    try { const [d, t, ai] = await Promise.all([compressImage(f, 300000), thumb(f), compressImage(f, 140000)]); return { d, t, ai }; } catch (er) { toast(er.message || "تعذر فتح صورة", "err"); return null; }
+  };
+  $("#ss-f", b).onchange = async (e) => {
+    const fs = [...e.target.files]; e.target.value = "";
+    const one = $("#ss-one", b).checked;
+    if (one) {
+      const g = { ph: [], nm: "" };
+      for (const f of fs.slice(0, MAXP)) { const p = await prep(f); if (p) g.ph.push(p); }
+      if (fs.length > MAXP) toast(`السلايد الواحد لحد ${MAXP} صور — أخذت أول ${MAXP}`);
+      if (g.ph.length && items.length < MAXS) items.push(g);
+    } else {
+      for (const f of fs) { if (items.length >= MAXS) { toast(`لحد ${MAXS} سلايدات بالمرة الوحدة`); break; } const p = await prep(f); if (p) items.push({ ph: [p], nm: "" }); }
+    }
     drawPick();
   };
-
   $("#ss-go", b).onclick = async () => {
     const all = $("#ss-all", b).value.trim();
     items.forEach((x) => (x.typed = (x.nm || all).trim()));
@@ -164,9 +194,12 @@ async function classify(items, lecs, isPara, cur) {
   const cat = isPara ? IDS.map((i) => `${i} = ${P(i).n} (Lab ${labOf(i).n}) — specimens: ${P(i).sp.map((s) => s.n).join(" / ")}`).join("\n") : "";
   const L = lecs.map((l) => `${l.id} | ${l.number ? "Lab " + l.number + " | " : ""}${l.section || ""} | ${l.title}`).join("\n");
   const parts = [];
-  items.forEach((x, i) => { parts.push({ text: `[IMAGE ${i + 1}] student typed name: "${x.typed || "-"}"` }); parts.push({ inlineData: { mimeType: "image/jpeg", data: x.d.split(",")[1] } }); });
+  items.forEach((x, i) => {
+    parts.push({ text: `[SLIDE ${i + 1}] ${x.ph.length > 1 ? `${x.ph.length} photos of the SAME ONE slide (different parts / fields of the same specimen, e.g. a long worm photographed in segments) — judge them TOGETHER as one specimen.` : "1 photo."} Student typed name: "${x.typed || "-"}"` });
+    x.ph.forEach((p, j) => { if (x.ph.length > 1) parts.push({ text: `slide ${i + 1} — photo ${j + 1}/${x.ph.length}` }); parts.push({ inlineData: { mimeType: "image/jpeg", data: (p.ai || p.d).split(",")[1] } }); });
+  });
   parts.push({ text: `These are photos of practical lab slides / specimens taken by 3rd-year medical students${cur ? ` from the lecture "${cur.title}"` : ""}.
-For EACH image, identify the specimen and route it.
+For EACH SLIDE (not each photo), identify the specimen and route it. Several photos under one [SLIDE] are parts of the same specimen.
 ${isPara ? `Parasite catalog (use the id):\n${cat}\nIf the specimen is clearly a parasite NOT in this catalog, set para "" and give its name.` : ""}
 Practical lectures (id | lab | section | title):
 ${L || "-"}
@@ -174,9 +207,9 @@ Rules:
 - If the student typed a name, it is usually right: use it unless the image clearly contradicts it (then set mismatch true and explain).
 - conf = your confidence 0..1 (be honest; blurry photo → low).
 - lec = the lecture id where this slide belongs (by lab number/topic), or "".
-- q = one identification MCQ for this exact image: {"q":"Identify the specimen shown in the image.","o":[4 options like "Egg of Schistosoma mansoni"],"a":index,"x":"one-line key features that identify it"}.
-- desc = one short English line (max 140 chars) describing what is VISIBLE in this photo that identifies it (shape, spine/operculum, suckers, hooks, stain, magnification) — like a lab demonstrator's label.
-Return a JSON array in image order: [{"para":"id or empty","name":"Genus species","sp":"specimen name from the catalog list","desc":"...","lec":"","conf":0.9,"mismatch":false,"why":"short reason in Iraqi Arabic","q":{...}}]` });
+- q = one identification MCQ for this exact slide: {"q":"Identify the specimen shown in the image.","o":[4 options like "Egg of Schistosoma mansoni"],"a":index,"x":"one-line key features that identify it"}.
+- desc = one short English line (max 140 chars) describing what is VISIBLE in this slide that identifies it (shape, spine/operculum, suckers, hooks, stain, magnification) — like a lab demonstrator's label.
+Return a JSON array with exactly one object per SLIDE, in slide order: [{"para":"id or empty","name":"Genus species","sp":"specimen name from the catalog list","desc":"...","lec":"","conf":0.9,"mismatch":false,"why":"short reason in Iraqi Arabic","q":{...}}]` });
   const out = await m.geminiRaw([{ role: "user", parts }], "You are an expert medical parasitology & pathology lab demonstrator. Return only valid JSON.", { json: true, max: 3000 });
   let j = JSON.parse(out); if (!Array.isArray(j)) j = j.items || j.results || [];
   return j;
@@ -202,7 +235,7 @@ function review(b, items, lecs, isPara, subj, onDone) {
   const draw = () => {
     box.innerHTML = `<div class="ss-top"><h2>🤖 راجع وانشر</h2><p class="muted small">تأكد من الاسم والمكان. تكدر تغيّر أي شي قبل النشر.</p></div>
     ${items.map((x, i) => `<article class="ss-card ${x.conf < 0.5 ? "low" : ""}">
-      <img src="${x.t}" alt="" data-z="${i}">
+      <div class="ss-pv"><img src="${x.ph[0].t}" alt="" data-z="${i}:0">${x.ph.length > 1 ? `<div class="ss-strip">${x.ph.map((p, j) => `<img src="${p.t}" data-z="${i}:${j}" alt="">`).join("")}</div><small>📷 ${x.ph.length} صور = سلايد واحد</small>` : ""}</div>
       <div class="ss-body">
         <div class="ss-conf">${x.conf >= 0.75 ? `<span class="ok">🤖 متأكد ${Math.round(x.conf * 100)}%</span>` : x.conf >= 0.5 ? `<span class="mid">🤖 تقريباً ${Math.round(x.conf * 100)}%</span>` : `<span class="no">⚠️ مو متأكد — حدّد بنفسك</span>`}${x.typed ? `<small dir="ltr">كتبت: ${esc(x.typed)}</small>` : ""}</div>
         ${x.warn ? `<p class="ss-warn">⚠️ ${esc(x.warn)}</p>` : x.why ? `<p class="ss-why">${esc(x.why)}</p>` : ""}
@@ -226,7 +259,7 @@ function review(b, items, lecs, isPara, subj, onDone) {
       if (k === "lec") { x.toLec = !!x.lec; draw(); }
     }));
     $$("[data-t]", box).forEach((c) => (c.onchange = () => (items[+c.dataset.i][c.dataset.t] = c.checked)));
-    $$("[data-z]", box).forEach((im) => (im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${items[+im.dataset.z].d}"><button class="zx">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }));
+    $$("[data-z]", box).forEach((im) => (im.onclick = () => { const [i, j] = im.dataset.z.split(":").map(Number); const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${items[i].ph[j].d}"><button class="zx">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }));
     $("#ss-pub", box).onclick = publish;
   };
   const publish = async () => {
@@ -237,10 +270,10 @@ function review(b, items, lecs, isPara, subj, onDone) {
       btn.textContent = `جاري النشر ${n + 1}/${items.length}…`;
       try {
         const id = S.api.newId("hubpics"), uid = S.user.uid, l = lecs.find((y) => y.id === x.lec);
-        await S.api.set(`hubpicd/${id}`, { d: x.d, uid });
+        for (const [k, p] of x.ph.entries()) { const key = k ? `${id}__${k}` : id; await S.api.set(`hubpicd/${key}`, { d: p.d, uid }); full.set(key, Promise.resolve(p.d)); }
         await S.api.set(`hubpics/${id}`, { hub: x.toHub ? HUB.id : "", para: x.para || "", sp: String(x.sp || "").slice(0, 60), nm: String(x.nm || "").slice(0, 80), cap: String(x.desc || x.typed || "").slice(0, 160),
-          lec: x.toLec && l ? l.id : "", subj: String(subj || "").slice(0, 40), uid, by: String((S.profile.officialName || S.profile.name || "").split(" ").slice(0, 2).join(" ")).slice(0, 60), at: NOW, t: x.t });
-        full.set(id, Promise.resolve(x.d)); ok++;
+          lec: x.toLec && l ? l.id : "", subj: String(subj || "").slice(0, 40), uid, by: String((S.profile.officialName || S.profile.name || "").split(" ").slice(0, 2).join(" ")).slice(0, 60), at: NOW, t: x.ph[0].t, n: x.ph.length });
+        ok++;
         if (x.toQ && l) {
           const q = makeQ(x);
           if (q) { await qb.studentAppend({ subj: subj || l.subject, kind: "practical", sec: (l.section || "").trim() || "عام" }, { ...q, src: "student", lecId: l.id, lecTitle: l.title, img: id }); qn++; }
