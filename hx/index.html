@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE work tool, clinical and calm
    IDEA the ward clerking sheet: a ruled case sheet that folds itself to the complaint
@@ -22,8 +22,8 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Readex Pro","Readex Pro",system-ui,sans-serif;overflow-x:clip}
-.ar{font-family:"Readex Pro","Readex Pro",sans-serif;direction:rtl;text-align:right}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--fb);overflow-x:clip}
+.ar{font-family:var(--fb);direction:rtl;text-align:right}
 button{font:inherit;color:inherit;cursor:pointer}
 input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
 textarea{resize:vertical;line-height:1.45}
@@ -155,7 +155,7 @@ main{overflow-y:auto;padding:22px max(3vw,16px) 120px}
 .bar .sp{flex:1}
 .bar .meter{margin:0;display:flex;align-items:center;gap:8px;flex:none}.bar .meter b{font-size:17px}.mb{display:block;width:70px;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}.mb i{display:block;height:100%;background:#fff}
 .seg{display:flex;background:rgba(255,255,255,.12);border-radius:11px;padding:3px;flex:none}
-.seg button{border:0;background:none;color:#fff;padding:8px 14px;border-radius:8px;min-height:38px;font-size:15px;font-family:"Readex Pro",sans-serif}
+.seg button{border:0;background:none;color:#fff;padding:8px 14px;border-radius:8px;min-height:38px;font-size:15px;font-family:var(--fb)}
 .seg button.on{background:#fff;color:#12355b;font-weight:600}
 .aist{font-size:13px;white-space:nowrap;opacity:.9;flex:none}
 .steps{display:flex;gap:6px;overflow-x:auto;padding:8px max(2vw,12px);border-bottom:1px solid var(--line);background:var(--bg);flex:none;scrollbar-width:none}
@@ -198,7 +198,7 @@ details.intro{padding:12px 16px}details.intro summary{cursor:pointer;font-weight
 .yn{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:6px 6px 6px 10px;border-radius:10px;position:relative;width:100%}
 .ynl{display:flex;flex-direction:column;font-size:16px;font-weight:500;min-width:0;flex:1 1 180px}.ynl small{font-size:14px;color:var(--navy);font-weight:500;margin-top:2px}
 .ynb{display:flex;gap:6px;flex:none}
-.ynb button{min-width:84px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px;font-weight:600;font-family:"Readex Pro",sans-serif}
+.ynb button{min-width:84px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:16px;font-weight:600;font-family:var(--fb)}
 .ynb .y{color:var(--pos)}.ynb .y.on{background:var(--pos);color:#fff;border-color:var(--pos)}
 .ynb .n{color:var(--neg)}.ynb .n.on{background:var(--neg);color:#fff;border-color:var(--neg)}
 .yn.rel::after{content:"";position:absolute;top:8px;left:4px;width:7px;height:7px;border-radius:50%;background:var(--rel)}
@@ -210,7 +210,7 @@ details.intro{padding:12px 16px}details.intro summary{cursor:pointer;font-weight
 h2 .enl,h3 .enl{font-size:13px}
 .chip small{display:block;font-size:13px;opacity:.8}
 .ml{font-size:13px;opacity:.85}
-.phs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.phs span{font-size:14px;padding:4px 10px;border-radius:14px;background:var(--paper);color:var(--mut);font-family:"Readex Pro",sans-serif}.phs span.on{background:var(--navyf);color:#fff}
+.phs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.phs span{font-size:14px;padding:4px 10px;border-radius:14px;background:var(--paper);color:var(--mut);font-family:var(--fb)}.phs span.on{background:var(--navyf);color:#fff}
 .timer{font-size:22px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;padding:0 8px}.timer.low{color:var(--pos)}
 .send .col{display:flex;flex-direction:column;gap:6px}
 .spk{display:block;margin-top:6px;border:1px solid var(--line);background:var(--bg);border-radius:8px;font-size:13px;padding:4px 10px;min-height:32px;color:var(--navy)}
@@ -258,9 +258,9 @@ ul.l{margin:4px 0;padding-left:18px}ul.l li{margin:3px 0}
 @media(max-width:600px){.q{grid-template-columns:1fr}.fw{grid-template-columns:30px minmax(0,1fr)}.fw textarea{grid-column:1/-1}.drug{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.drug input:nth-child(1){grid-column:1/-1}.top h1{font-size:28px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-.ird{width:auto!important;padding:0 10px!important;font-size:13px!important;font-family:"Readex Pro",sans-serif}
+.ird{width:auto!important;padding:0 10px!important;font-size:13px!important;font-family:var(--fb)}
 #gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--bg);padding:20px}
-#gate .gc{max-width:420px;width:100%;text-align:center;font-family:"Readex Pro",sans-serif;direction:rtl}
+#gate .gc{max-width:420px;width:100%;text-align:center;font-family:var(--fb);direction:rtl}
 #gate img{width:96px;height:96px}
 #gate h1{font-size:28px;margin:12px 0 6px;color:var(--navy)}
 #gate p{color:var(--mut);line-height:1.7;font-size:16px}
@@ -375,6 +375,18 @@ details.dt summary::before,details.tip summary::before{border-color:var(--sage);
 @media(max-width:520px){.bar .brand{display:flex!important}.bar .brand img{height:22px}.hx-cont{margin:10px 0 0}}
 @media(prefers-reduced-motion:no-preference){.card,.hc,.hx-hero{animation:hxIn .35s ease-out both}@keyframes hxIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
 .hx-go svg{transform:scaleX(-1)}
+
+/* fonts — switchable from ☰ > الخط */
+:root{--fb:"IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;--fh:"IBM Plex Sans","Noto Kufi Arabic",sans-serif;--fq:var(--fh)}
+:root[data-font=naskh]{--fb:"IBM Plex Sans","Noto Naskh Arabic",serif;--fh:"IBM Plex Sans","Noto Naskh Arabic",serif;--fq:var(--fh)}
+:root[data-font=almarai]{--fb:"IBM Plex Sans","Almarai",sans-serif;--fh:"IBM Plex Sans","Almarai",sans-serif;--fq:var(--fh)}
+body,.ar,button,input,textarea,select{font-family:var(--fb)}
+h1,h2,h3,.top h1,.card h2,.hx-hero h2,.hc b,.hx-go,.ivq,.sec-t,#gate h1{font-family:var(--fh);letter-spacing:0}
+.hx-hero h2,.top h1{font-weight:700;line-height:1.35}
+.hc b,.card h2{font-weight:600;line-height:1.4}
+.ivq{line-height:1.6}
+:root[data-font=naskh] body{font-size:17px}
+:root[data-font=naskh] .hx-hero h2,:root[data-font=naskh] .top h1{font-weight:700}
 </style>
 </head>
 <body>
@@ -399,7 +411,7 @@ details.dt summary::before,details.tip summary::before{border-color:var(--sage);
 <button id="bCop" class="fab"><span class="ar">المساعد</span><i>…</i></button>
 <aside class="drawer" id="drawer"><div class="hd"><img class="lgd" src="logo.png" alt="Hx50" height="24"><img class="lgl" src="logo-light.png" alt="" height="24"><button class="btn sm" id="bMx">إغلاق</button></div>
 <div class="mtools"><a class="mi ar" href="../" style="text-decoration:none;color:inherit;display:block">← رجوع لمنصة MUCOM 50</a><button class="mi ar" data-go="home">الرئيسية</button><button class="mi ar" data-mode="iv">المقابلة خطوة بخطوة</button><button class="mi ar" data-go="sim">تدريب: مريض افتراضي</button><button class="mi ar" data-go="gl">قاموس المريض</button><button class="mi ar" id="bPad">ورقة رسم حرة (Pad)</button><button class="mi ar" data-go="help">التعليمات</button>
-<div class="lbl" style="margin:10px 4px 4px">الإعدادات</div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label class="ar">مزوّد الـ AI: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
+<div class="lbl" style="margin:10px 4px 4px">الإعدادات</div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label class="ar">مزوّد الـ AI: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bFont"></button><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
 <div class="hd" style="border-top:1px solid var(--line)"><strong>الحالات على هذا الجهاز</strong><button class="btn sm pri" id="bNew">حالة جديدة</button></div><div class="ls" id="cases"></div>
 <div style="padding:12px;border-top:1px solid var(--line)" class="row"><button class="btn sm" id="bExp">نسخة احتياطية (Backup)</button><label class="btn sm" style="display:inline-flex;align-items:center">استرجاع<input type="file" id="fImp" accept=".json,application/json" hidden></label></div>
 <p class="priv ar" style="padding:0 12px 12px">كل شي محفوظ بهذا المتصفح على هذا الجهاز بس. مسح بيانات Safari يمسح الحالات، فسوّي نسخة احتياطية كل فترة.</p></aside>
