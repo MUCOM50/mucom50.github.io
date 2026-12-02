@@ -15,7 +15,7 @@ let api, authed = false;
 // إذا علگت الصفحة (اتصال بطيء أو مشكلة بالمتصفح) نطلع زر إعادة بدل ما تبقى معلّقة
 const watchdog = setTimeout(() => { if (!started && !authed) msg(`<p>الاتصال بطيء أو صار خلل.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }, 15000);
 function bindReset() { const b = $("#greset"); if (b) b.onclick = () => { LS("mucom50.hxok", ""); location.reload(); }; }
-try { api = await withTimeout(createApi(), 15000); }
+try { api = await withTimeout(createApi({ memory: true }), 15000); }
 catch (e) { console.error(e); clearTimeout(watchdog); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); }
 
 if (api) api.onAuth(async (u) => {
