@@ -39,7 +39,7 @@ export function zoomSlides(L, k = 0, hideAns = false) {
   z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) { k = (k - 1 + L.length) % L.length; return draw(); } if (t.classList.contains("zf")) { k = (k + 1) % L.length; return draw(); } if (t.tagName === "IMG") return; z.remove(); };
   draw(); document.body.appendChild(z);
 }
-export const nameOf = (x) => (x.para && HUB.P[x.para] ? HUB.P[x.para].n : x.nm || x.cap || "");
+export const nameOf = (x) => { const p = x.para && HUB.P[x.para]; if (!p) return x.nm || x.cap || ""; const sp = p.sp.find((s) => s.n === x.sp); return sp && sp.gen ? `${p.n.split(" ")[0]} spp.` : p.n; };
 
 /* ---------- شبكة السلايدات (للمحاضرة والخانة) ---------- */
 export function slideGrid(L, onChange) {
@@ -172,11 +172,12 @@ Return a JSON array in image order: [{"para":"id or empty","name":"Genus species
 }
 // سؤال Identify من الكتالوج (المشتتات من نفس نوع العيّنة)
 function makeQ(x) {
+  const lbl = (i, s) => (s.gen ? `${s.n} — ${P(i).n.split(" ")[0]} spp.` : `${s.n} of ${P(i).n}`);
   if (x.para) {
     const sp = P(x.para).sp.find((s) => s.n === x.sp) || P(x.para).sp[0];
-    const lab = labOf(x.para).ids, same = [...shuffle(lab.filter((i) => i !== x.para)), ...shuffle(IDS.filter((i) => i !== x.para && !lab.includes(i)))].map((i) => P(i).sp.find((s) => s.k === sp.k) && `${P(i).sp.find((s) => s.k === sp.k).n} of ${P(i).n}`).filter(Boolean);
-    const others = same.length >= 3 ? same : [...same, ...shuffle(IDS.filter((i) => i !== x.para)).map((i) => `${P(i).sp[0].n} of ${P(i).n}`)];
-    const right = `${sp.n} of ${P(x.para).n}`, o = shuffle([right, ...[...new Set(others)].filter((v) => v !== right).slice(0, 3)]);
+    const lab = labOf(x.para).ids, same = [...shuffle(lab.filter((i) => i !== x.para)), ...shuffle(IDS.filter((i) => i !== x.para && !lab.includes(i)))].map((i) => { const s2 = P(i).sp.find((s) => s.k === sp.k); return s2 && lbl(i, s2); }).filter(Boolean);
+    const others = same.length >= 3 ? same : [...same, ...shuffle(IDS.filter((i) => i !== x.para)).map((i) => lbl(i, P(i).sp[0]))];
+    const right = lbl(x.para, sp), o = shuffle([right, ...[...new Set(others)].filter((v) => v !== right).slice(0, 3)]);
     return { q: "Identify the specimen shown in the image.", o, a: o.indexOf(right), x: sp.d };
   }
   const q = x.aiq;

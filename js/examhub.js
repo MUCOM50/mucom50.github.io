@@ -18,7 +18,9 @@ const labOf = (id) => HUB.labs.find((l) => l.ids.includes(id));
 // الاسم العلمي مثل ما يريده الفرع: Genus بحرف Capital، وخط تحت كل كلمة لوحدها
 export const sci = (n) => `<span class="sci" dir="ltr">${esc(n).split(" ").map((w) => `<u>${w}</u>`).join(" ")}</span>`;
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const nl = (t) => esc(t).replace(/\n/g, "<br>");
+const nl = (t) => String(t).split("\n").map((l) => (/^📘/.test(l.trim()) ? `<span class="hb-ref">${esc(l.trim())}</span>` : esc(l))).join("<br>");
+// اسم العيّنة: السلايدات العامة بالملزمة (Schistosoma spp. / Taenia spp.)
+export const specLabel = (i, sp) => (sp && sp.gen ? `${sp.n} — ${P(i).n.split(" ")[0]} spp.` : `${sp ? sp.n : ""} of ${P(i).n}`);
 
 export const hubActive = () => Date.now() < new Date(HUB.ends).getTime() && !S.guest && !!S.profile;
 
@@ -172,13 +174,13 @@ async function info(el) {
 let BRV = "";
 function mat(el) {
   const s = st();
-  el.innerHTML = `<p class="hb-mini">مرجع سريع مرتّب حسب فروع Question B. <b>الأساس محاضرات العملي والنظري</b> — إذا لگيت اختلاف، اعتمد المحاضرة.</p>
+  el.innerHTML = `<div class="hb-srcb">📗 <b>مطابق لملازم العملي</b> (Helminthes 2026–2027 · Labs 6–10) ومرتّب حسب فروع Question B.<br><span class="hb-ref">📘 السطر الرمادي = مو مذكور بملزمة العملي (من المراجع) — تأكد منه من المحاضرات النظرية.</span></div>
     <div class="hb-brv"><span>📊 قارن فرع واحد لكل الطفيليات:</span><div class="cats">${HUB.branches.map(([k, v]) => `<button class="cat ${BRV === k ? "on" : ""}" data-brv="${k}" dir="ltr">${esc(v.replace(/ \(.*\)/, ""))}</button>`).join("")}</div></div>
     <div id="hb-brt"></div>
     ${HUB.labs.map((l) => `<section class="hb-lab"><h3 dir="ltr">Lab ${l.n} · ${esc(l.t)} <small>${l.ids.filter((i) => s.done[i]).length}/${l.ids.length} ✓</small></h3>
       ${l.ids.map((i) => `<details class="hb-p ${s.done[i] ? "dn" : ""}" data-p="${i}"><summary><span>${sci(P(i).n)}<small>${esc(P(i).c)}</small></span><button class="hb-tick" data-tick="${i}" aria-label="خلصته">${s.done[i] ? "✓" : ""}</button></summary>
         <div class="hb-pb">${HUB.branches.map(([k, v], n) => `<div class="hb-f"><h5 dir="ltr"><i>${n + 1}</i>${esc(v)}</h5><p dir="ltr">${nl(P(i).f[k])}</p></div>`).join("")}
-          <div class="hb-f"><h5>🧫 السلايدات المتوقعة</h5><ul dir="ltr">${P(i).sp.map((x) => `<li><b>${esc(x.n)}:</b> ${esc(x.d)}</li>`).join("")}</ul></div>
+          <div class="hb-f"><h5>🧫 سلايدات الملزمة</h5><ul dir="ltr">${P(i).sp.map((x) => `<li><b>${esc(x.gen ? x.n + " (" + P(i).n.split(" ")[0] + " spp.)" : x.n)}:</b> ${esc(x.d)}</li>`).join("")}</ul></div>
           <div class="hb-row"><button class="btn sm primary" data-tick2="${i}">${s.done[i] ? "✓ خلصته" : "✓ خلصت دراسته"}</button><button class="btn sm" data-qp="${i}">⚡ اختبرني بيه</button><button class="btn sm" data-askp="${i}">🤖 اشرحلي</button><button class="btn sm ghost" data-picp="${i}">🖼️ صوره</button></div>
         </div></details>`).join("")}</section>`).join("")}`;
   const tick = (i) => { const n = upd((s2) => { s2.done[i] = !s2.done[i]; }); drawSteps(); mat(el); const d = $(`[data-p="${i}"]`, el); if (d && !n.done[i]) d.open = true;
@@ -300,15 +302,16 @@ const backBtn = (el) => { const b = document.createElement("button"); b.classNam
 
 // ⚡ أسئلة سريعة من المادة نفسها (بدون AI)
 function makeQuick(ids = IDS, n = 10) {
+  const L1 = (t) => String(t).split("\n").map((x) => x.replace(/^📘\s*/, "").trim()).filter(Boolean)[0] || "";
   const out = [];
   const pool = ids.flatMap((i) => [...P(i).clues.map((c) => ({ i, t: "clue", c })), { i, t: "dis" }, { i, t: "inf" }, { i, t: "dx" }]);
   for (const q of shuffle(pool)) {
     if (out.length >= n) break;
     const others = shuffle(IDS.filter((x) => x !== q.i));
-    if (q.t === "clue") out.push({ q: `Which parasite? — ${q.c}`, o: shuffle([q.i, ...others.slice(0, 3)]).map((x) => P(x).n), a: P(q.i).n, ex: P(q.i).f.feat.split("\n")[0], sci: true });
-    else if (q.t === "dis") { const os = [...new Set(others.map((x) => P(x).f.dis))].slice(0, 3); out.push({ q: `Disease name of ${P(q.i).n}?`, o: shuffle([P(q.i).f.dis, ...os]), a: P(q.i).f.dis, ex: "" }); }
-    else if (q.t === "inf") { const own = P(q.i).f.inf.split("\n")[0]; const os = [...new Set(others.map((x) => P(x).f.inf.split("\n")[0]).filter((x) => x !== own))].slice(0, 3); out.push({ q: `Infective stage of ${P(q.i).n}?`, o: shuffle([own, ...os]), a: own, ex: "" }); }
-    else { const own = P(q.i).f.dx.split("\n")[0]; const os = [...new Set(others.map((x) => P(x).f.dx.split("\n")[0]).filter((x) => x !== own))].slice(0, 3); if (os.length === 3) out.push({ q: `Diagnostic stage of ${P(q.i).n}?`, o: shuffle([own, ...os]), a: own, ex: P(q.i).f.dx.split("\n").slice(1).join(" ") }); }
+    if (q.t === "clue") out.push({ q: `Which parasite? — ${q.c}`, o: shuffle([q.i, ...others.slice(0, 3)]).map((x) => P(x).n), a: P(q.i).n, ex: L1(P(q.i).f.feat), sci: true });
+    else if (q.t === "dis") { const own = L1(P(q.i).f.dis); const os = [...new Set(others.map((x) => L1(P(x).f.dis)).filter((x) => x !== own))].slice(0, 3); out.push({ q: `Disease name of ${P(q.i).n}?`, o: shuffle([own, ...os]), a: own, ex: "" }); }
+    else if (q.t === "inf") { const own = L1(P(q.i).f.inf); const os = [...new Set(others.map((x) => L1(P(x).f.inf)).filter((x) => x !== own))].slice(0, 3); out.push({ q: `Infective stage of ${P(q.i).n}?`, o: shuffle([own, ...os]), a: own, ex: "" }); }
+    else { const own = L1(P(q.i).f.dx); const os = [...new Set(others.map((x) => L1(P(x).f.dx)).filter((x) => x !== own))].slice(0, 3); if (os.length === 3) out.push({ q: `Diagnostic stage of ${P(q.i).n}?`, o: shuffle([own, ...os]), a: own, ex: P(q.i).f.dx.split("\n").slice(1).join(" ") }); }
   }
   return out;
 }
@@ -393,10 +396,10 @@ function station(el, L, k, sec) {
 // تصحيح الـ Identify: اسم الطفيلي (Genus + species) مع سماح بغلطة إملائية بسيطة
 const GEN = [...new Set(IDS.map((i) => P(i).n.split(" ")[0].toLowerCase()))];
 const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
-function checkA(ans, name) {
+function checkA(ans, name, gen = false) {
   const w = ans.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean), [g, s] = name.toLowerCase().split(" ");
   let gi = -1; w.forEach((x, n) => { if (gi < 0 && (x === g || (x.length > 4 && lev(x, g) <= 2))) gi = n; });
-  const ok = gi >= 0 && w[gi + 1] && (w[gi + 1] === s || (s.length > 4 && lev(w[gi + 1], s) <= 2));
+  const ok = gi >= 0 && (gen || (w[gi + 1] && (w[gi + 1] === s || (s.length > 4 && lev(w[gi + 1], s) <= 2))));
   // قاعدة الفرع: Genus يبدي Capital والـ species small — نفحصها على أي اسم من الـ 14 مكتوب بالجواب
   let caps = "";
   const toks = ans.split(/[^A-Za-z]+/).filter(Boolean);
@@ -405,13 +408,13 @@ function checkA(ans, name) {
   return { ok: !!ok, caps };
 }
 function mockReview(el, L) {
-  L.forEach((x) => { const r = checkA(x.A, P(x.i).n); x.aOk = r.ok; x.caps = r.caps; });
+  L.forEach((x) => { const r = checkA(x.A, P(x.i).n, x.spc.gen); x.aOk = r.ok; x.caps = r.caps; });
   const total = () => L.reduce((a, x) => a + (x.aOk ? 1 : 0) + (x.g || 0), 0);
   const draw = () => {
     const sc = total(), max = L.length * 2, pend = L.filter((x) => x.g == null).length;
     el.innerHTML = `<div class="hb-res sm"><h3 dir="ltr">${sc} / ${max}</h3><p>${pend ? `صحّح Q B لـ ${pl(pend, "محطة")} حتى تكمل النتيجة` : `تقريباً <b>${((sc / max) * HUB.grade).toFixed(1)} من ${HUB.grade}</b> — تقدير تدريبي بس`}</p></div>
-      <div class="hb-rv">${L.map((x, n) => `<div class="hb-rvi"><h5><span>Station ${x.n}</span><span dir="ltr">${sci(P(x.i).n)} · ${esc(x.spc.n)}</span></h5>
-        <div class="hb-ra ${x.aOk ? "ok" : "no"}"><small dir="ltr">Q A — Identify</small><p dir="ltr">${x.A ? esc(x.A) : "<i>ما جاوبت</i>"}</p><b>${x.aOk ? "✓ صح" : `✗ الصح: <span dir="ltr">${esc(x.spc.n)} of ${sci(P(x.i).n)}</span>`}</b>${x.caps ? `<em>⚠️ ${x.caps}</em>` : ""}</div>
+      <div class="hb-rv">${L.map((x, n) => `<div class="hb-rvi"><h5><span>Station ${x.n}</span><span dir="ltr">${x.spc.gen ? `<i>${esc(P(x.i).n.split(" ")[0])}</i> spp.` : sci(P(x.i).n)} · ${esc(x.spc.n)}</span></h5>
+        <div class="hb-ra ${x.aOk ? "ok" : "no"}"><small dir="ltr">Q A — Identify</small><p dir="ltr">${x.A ? esc(x.A) : "<i>ما جاوبت</i>"}</p><b>${x.aOk ? "✓ صح" : `✗ الصح: <span dir="ltr">${x.spc.gen ? `${esc(x.spc.n)} — <i>${esc(P(x.i).n.split(" ")[0])}</i> spp.` : `${esc(x.spc.n)} of ${sci(P(x.i).n)}`}</span>`}</b>${x.caps ? `<em>⚠️ ${x.caps}</em>` : ""}</div>
         <div class="hb-rb"><small dir="ltr">Q B — ${esc(BR[x.br])}</small><p dir="ltr">${x.B ? esc(x.B) : "<i>ما جاوبت</i>"}</p>
           <details ${x.g == null ? "open" : ""}><summary>الجواب النموذجي</summary><p dir="ltr">${nl(x.br === "feat" ? x.spc.d + "\n" + P(x.i).f.feat : P(x.i).f[x.br])}</p></details>
           <div class="hb-grade">${[[1, "✓ صح"], [0.5, "½ ناقص"], [0, "✗ غلط"]].map(([v, t]) => `<button data-g="${n}" data-v="${v}" class="${x.g === v ? "on" : ""}">${t}</button>`).join("")}<button data-ai="${n}" class="ai">🤖 صحّحلي</button></div><div class="hb-ain" id="hb-ai${n}">${x.aiNote ? esc(x.aiNote) : ""}</div></div></div>`).join("")}</div>
@@ -429,7 +432,7 @@ function mockReview(el, L) {
     }));
     $("#hb-fin", el).onclick = () => {
       upd((s) => { s.mock.push({ t: Date.now(), sc: total(), max: L.length * 2 }); s.mock = s.mock.slice(-20);
-        L.forEach((x) => { if (!x.aOk && !s.wrong.some((w) => w.q === `Identify: ${x.spc.d}`)) s.wrong.push({ q: `Identify: ${x.spc.d}`, a: `${x.spc.n} of ${P(x.i).n}`, ex: "" });
+        L.forEach((x) => { if (!x.aOk && !s.wrong.some((w) => w.q === `Identify: ${x.spc.d}`)) s.wrong.push({ q: `Identify: ${x.spc.d}`, a: specLabel(x.i, x.spc), ex: "" });
           if ((x.g || 0) < 1) { const q = `${BR[x.br]} of ${P(x.i).n}?`; if (!s.wrong.some((w) => w.q === q)) s.wrong.push({ q, a: (x.br === "feat" ? P(x.i).f.feat : P(x.i).f[x.br]).replace(/\n/g, " "), ex: "" }); } });
         s.wrong = s.wrong.slice(-60); });
       drawSteps(); toast("انحفظت النتيجة ✓ والأخطاء انضافت لـ«أخطائي»"); train(el);
@@ -447,7 +450,7 @@ const SYS = () => `انت «مساعد امتحان Parasitology» بمنصة MU
 - أي طفيلي غيرهم: قول بوضوح إنه «غير مطلوب بهذا الامتحان» حسب توجيه الفرع، وارجع للمطلوب.
 - احچي باللهجة العراقية، والمصطلحات والأسماء العلمية بالإنكليزي. خلي الشرح مركّز ويثبت بالراس (مقارنات، طرق تمييز السلايدات، أفخاخ الامتحان).
 - الاسم العلمي: Genus بحرف Capital و species small.
-- اعتمد على المعلومات تحت. إذا شي مو موجود بيها قوله بحذر، وذكّر إن المرجع محاضرة العملي والنظري.
+- المعلومات تحت مأخوذة من ملازم العملي (Labs 6–10)؛ الأسطر اللي تبدي بـ 📘 مو بالملزمة (من المراجع). اعتمد عليها، وإذا شي مو موجود قوله بحذر وذكّر بالمحاضرة النظرية.
 
 [المادة]
 ${FACTS()}`;
