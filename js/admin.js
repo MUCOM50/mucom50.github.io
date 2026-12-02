@@ -498,15 +498,15 @@ async function secSettings() {
     <label class="field" id="fbuw" hidden><span>رابط الـ API <em>(OpenAI-compatible)</em></span><input name="fbu" dir="ltr" value="${esc(ai?.fbUrl || FBP.groq.url)}"></label>
     <div class="row-actions"><button class="btn" type="button" id="tfb">تجربة الاحتياطي</button></div>
     <h3 class="mt">🤖 مزوّدين ذكاء إضافيين</h3>
-    <p class="muted small">ضيف أكثر من AI (Groq، OpenRouter، Cerebras، Mistral، ChatGPT، DeepSeek، Claude…). يشتغلون بالترتيب إذا اللي قبلهم خلص حده أو تعطل، وبـ Hx Assist الطالب يكدر يختار منهم. فعّل «يقرا صور» بس للنموذج اللي يدعم الصور.</p>
+    <p class="muted small">ضيف أكثر من AI (Groq، OpenRouter، Cerebras، Mistral، ChatGPT، DeepSeek، Claude…). يشتغلون بالترتيب إذا اللي قبلهم خلص حده أو تعطل، وبـ Hx50 الطالب يكدر يختار منهم. فعّل «يقرا صور» بس للنموذج اللي يدعم الصور.</p>
     <p class="muted small warn">⚠️ المفاتيح هنا يوصلها أي طالب مقبول (نفس مفتاح Gemini). استعمل مفاتيح مجانية، وإذا المفتاح مدفوع حط حد صرف (spending limit) بحساب المزوّد.</p>
     <div id="xps"></div>
     <div class="row-actions"><button class="btn" type="button" id="xadd">+ ضيف مزوّد</button></div>
-    <h3 class="mt">🩺 مفاتيح Hx Assist (منفصلة)</h3>
-    <p class="muted small">Hx Assist تستهلك AI هواية (المريض الافتراضي، قراءة الخط، التقييم)، فخلّيلها مفاتيح من حساب Google ثاني حتى ما تخلّص حد المساعد الذكي مال المنصة. إذا تركتها فارغة، الـ AI بـ Hx Assist يبقى مطفي.</p>
-    <label class="field"><span>مفتاح Gemini لـ Hx Assist <em>(من aistudio.google.com بحساب ثاني)</em></span><input name="hxk" dir="ltr" type="password" autocomplete="off" value="${esc(ai?.hx?.key || "")}" placeholder="AIza..."></label>
+    <h3 class="mt">🩺 مفاتيح Hx50 (منفصلة)</h3>
+    <p class="muted small">Hx50 تستهلك AI هواية (المريض الافتراضي، قراءة الخط، التقييم)، فخلّيلها مفاتيح من حساب Google ثاني حتى ما تخلّص حد المساعد الذكي مال المنصة. إذا تركتها فارغة، الـ AI بـ Hx50 يبقى مطفي.</p>
+    <label class="field"><span>مفتاح Gemini لـ Hx50 <em>(من aistudio.google.com بحساب ثاني)</em></span><input name="hxk" dir="ltr" type="password" autocomplete="off" value="${esc(ai?.hx?.key || "")}" placeholder="AIza..."></label>
     <div class="two"><label class="field"><span>النموذج</span><input name="hxm" dir="ltr" value="${esc(ai?.hx?.model || "gemini-flash-latest")}"></label>
-    <label class="switch"><input type="checkbox" name="hxe" ${ai?.hx?.enabled !== false ? "checked" : ""}><i></i><span>الـ AI مفعّل بـ Hx Assist</span></label></div>
+    <label class="switch"><input type="checkbox" name="hxe" ${ai?.hx?.enabled !== false ? "checked" : ""}><i></i><span>الـ AI مفعّل بـ Hx50</span></label></div>
     <label class="switch"><input type="checkbox" name="hxu" ${ai?.hx?.useMain ? "checked" : ""}><i></i><span>إذا خلصت مفاتيح Hx، استعمل مفاتيح المنصة (مو مستحسن)</span></label>
     <div id="hxps"></div>
     <div class="row-actions"><button class="btn" type="button" id="hxadd">+ ضيف مزوّد لـ Hx</button><button class="btn" type="button" id="thx">تجربة مفتاح Gemini مال Hx</button></div>

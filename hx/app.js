@@ -1,4 +1,4 @@
-/* Hx Assist — منصة الهستري (MUCOM 50). يشتغل بس بعد ما gate.js يتأكد من الدخول والموافقة */
+/* Hx50 — منصة الهستري (MUCOM 50). يشتغل بس بعد ما gate.js يتأكد من الدخول والموافقة */
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -460,7 +460,7 @@ if(t.id==='dl'){dlTxt();return}});
 const fullText=()=>{const t=sumText();return `HISTORY — ${title()}\n${t.pres}\n\n${caseText()}\n\nPOSITIVES: ${t.pos.join('; ')}\nNEGATIVES: ${t.neg.join('; ')}`+''};
 const copyAll=async()=>{try{await navigator.clipboard.writeText(fullText());toast('Copied')}catch(e){toast('Copy was blocked by the browser')}};
 const pj=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))};
-const aiErr=e=>e?.code==='rate_limited'?(e.message==='daily'?'خلصت طلبات الـ AI مالتك لهاليوم. ترجع باچر، والمنصة بعدها تشتغل بدون AI.':'الـ AI مضغوط هسه. انتظر دقيقة وجرّب مرة ثانية.'):e?.code==='not_granted'?'الـ AI بـ Hx Assist مو مفعّل بعد. الممثلية تضيف مفاتيحه من الإدارة ← الإعدادات.':'الـ AI ما گدر يجاوب هالمرة. جرّب مرة ثانية.';
+const aiErr=e=>e?.code==='rate_limited'?(e.message==='daily'?'خلصت طلبات الـ AI مالتك لهاليوم. ترجع باچر، والمنصة بعدها تشتغل بدون AI.':'الـ AI مضغوط هسه. انتظر دقيقة وجرّب مرة ثانية.'):e?.code==='not_granted'?'الـ AI بـ Hx50 مو مفعّل بعد. الممثلية تضيف مفاتيحه من الإدارة ← الإعدادات.':'الـ AI ما گدر يجاوب هالمرة. جرّب مرة ثانية.';
 let sample=null,dlNS=null;
 const SYS='You are a clinical tutor in internal medicine helping a 3rd-year medical student at Mustansiriyah University, Baghdad, take a patient history. Use only the case data given; never invent findings. Consider Iraqi epidemiology (brucellosis, TB, hydatid disease, leishmaniasis, haemoglobinopathies, consanguinity, hepatitis via cupping/dental work) only to decide which exposure and risk-factor questions to ask. STRICT RULE: this platform teaches history taking and documentation only. Never state, suggest, rank or hint at any diagnosis, differential diagnosis, investigation or management, even if asked; talk only about which history questions to ask, how to ask them, and how to write them.';
 const DIFF=[['easy','سهل','مريض متعاون وأعراض كلاسيكية'],['medium','متوسط','بعض الأعراض غير نموذجية، تحتاج أسئلة موجهة'],['hard','صعب','كبير بالعمر أو كلامه مو واضح، ويحچي بالعامية، والمعلومة ما تطلع إلا إذا سألت عليها بالضبط']];
@@ -573,7 +573,7 @@ $('#cases').onclick=e=>{const o=e.target.closest('[data-open]'),d=e.target.close
 $('#dlgN').onclick=()=>$('#dlg').classList.remove('on');
 $('#dlgY').onclick=()=>{const did=delId;IDB.all().then(o=>Object.keys(o).forEach(k=>{if(k.startsWith(did+':'))IDB.del(k)}));delete S.cases[delId];if(!Object.keys(S.cases).length){const c=blank();S.cases[c.id]=c}if(!S.cases[S.cur])S.cur=Object.keys(S.cases)[0];cs=S.cases[S.cur];save();$('#dlg').classList.remove('on');listCases();render()};
 $('#bExp').onclick=async()=>{const data=JSON.stringify({...S,ink:await IDB.all()});if(dlNS){try{await dlNS.save({filename:`hx-assist-backup-${new Date().toISOString().slice(0,10)}.json`,data});return}catch(e){toast('Backup cancelled');return}}try{await navigator.clipboard.writeText(data);toast('Backup copied to clipboard — paste it into Notes')}catch(e){toast('Backup not available in this view')}};
-$('#fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.cases)throw 0;Object.assign(S.cases,j.cases);if(j.ink)for(const [k,v] of Object.entries(j.ink))await IDB.put(k,v);save();listCases();toast('Restored '+Object.keys(j.cases).length+' cases')}catch(_){toast('That file is not a Hx Assist backup')}e.target.value=''};
+$('#fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.cases)throw 0;Object.assign(S.cases,j.cases);if(j.ink)for(const [k,v] of Object.entries(j.ink))await IDB.put(k,v);save();listCases();toast('Restored '+Object.keys(j.cases).length+' cases')}catch(_){toast('That file is not a Hx50 backup')}e.target.value=''};
 /* drawing pad: vector strokes kept in IndexedDB, drawn per animation frame */
 const IDB=(()=>{let dbp=null;const mem=new Map();const open=()=>dbp||(dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('hxassist'+(window.HX_NS?'.'+window.HX_NS:''),1);r.onupgradeneeded=()=>r.result.createObjectStore('ink');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
 const tx=async(m,f)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('ink',m);const q=f(t.objectStore('ink'));t.oncomplete=()=>res(q?q.result:undefined);t.onerror=()=>rej(t.error)})};
