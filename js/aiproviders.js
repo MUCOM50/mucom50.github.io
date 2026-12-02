@@ -2,7 +2,7 @@
 // كل مزوّد: { id, name, kind: "gemini" | "openai" | "anthropic", url, key, model, vision }
 export const PRESETS = {
   groq: { name: "Groq", kind: "openai", url: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile", site: "https://console.groq.com/keys", free: true },
-  openrouter: { name: "OpenRouter", kind: "openai", url: "https://openrouter.ai/api/v1/chat/completions", model: "meta-llama/llama-3.3-70b-instruct:free", site: "https://openrouter.ai/keys", free: true },
+  openrouter: { name: "OpenRouter", kind: "openai", url: "https://openrouter.ai/api/v1/chat/completions", model: "openrouter/free", site: "https://openrouter.ai/keys", free: true },
   cerebras: { name: "Cerebras", kind: "openai", url: "https://api.cerebras.ai/v1/chat/completions", model: "llama-3.3-70b", site: "https://cloud.cerebras.ai", free: true },
   mistral: { name: "Mistral", kind: "openai", url: "https://api.mistral.ai/v1/chat/completions", model: "mistral-small-latest", site: "https://console.mistral.ai/api-keys", free: true },
   openai: { name: "OpenAI (ChatGPT)", kind: "openai", url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", site: "https://platform.openai.com/api-keys", free: false },
