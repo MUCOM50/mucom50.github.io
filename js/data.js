@@ -326,6 +326,8 @@ function seed(store) {
   L("l7", "pharma", 1, "Pharmacokinetics", "د. حيدر", "theory", 35, [{ label: "PDF", url: "https://example.com/ph1.pdf" }]);
   L("l8", "pharma", 2, "Cardiac glycosides — Digoxin", "د. حيدر", "theory", 12, [{ label: "PDF", url: "https://example.com/ph2.pdf" }]);
   L("l9", "micro", 1, "Staphylococci", "د. نور", "theory", 20, [{ label: "PDF", url: "https://example.com/mi1.pdf" }]);
+  L("l10", "para", 6, "Lab 6: Trematodes", "د. زينب", "practical", 14, []);
+  L("l11", "para", 7, "Lab 7: Schistosoma", "د. زينب", "practical", 7, []);
   put("users/me/done/l1", { at: now - 30 * D }); put("users/me/done/l2", { at: now - 20 * D }); put("users/me/done/l5", { at: now - 20 * D });
   put("site/home", { tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50", about: "منصة تديرها ممثلية الدفعة لإيصال التبليغات والمحاضرات والمعلومات الشخصية لكل طالب بمكان واحد.", notice: "التسجيل مفتوح — سجّل باسمك الرباعي ومجموعتك", team: [{ name: "حسن رائد سعدون جمعة", role: "ممثل الدفعة · V1" }, { name: "احمد جاسم محمد مهنا", role: "مساعد الممثل A · V1A" }, { name: "عبد الله داود سامي سجاد", role: "مساعد الممثل B · V1B" }], contacts: [{ label: "بوت الدفعة", url: "https://t.me/mucom50_bot" }] });
   ["a2", "a1"].forEach((id) => { store.get(`announcements/${id}`).public = true; });

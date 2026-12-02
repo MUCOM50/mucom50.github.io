@@ -64,6 +64,7 @@ export async function openLecturePage(l, ctx = {}) {
     <section class="lp-sec"><h3>ملف المحاضرة</h3>
       ${files.length ? `<div class="fbtns">${files.map(fileBtn).join("")}</div>` : `<p class="muted small">الكادر بعدهم ما ضافوا ملف لهالمحاضرة.</p>`}
     </section>
+    ${l.kind === "practical" && !S.guest ? `<section class="lp-sec" id="lp-slides"><div class="skel"></div></section>` : ""}
     ${S.guest ? `<div class="gh-lock"><b>🔒 ملاحظات الطلبة، الفيديوات المضافة، وملاحظتي</b><small>خاصة بطلبة الدفعة — سجّل دخول حتى تشوفها وتضيف.</small></div>` : `<div class="seg lp-tabs">
       <button class="seg-b on" data-t="notes">ملاحظات الطلبة<b id="n-notes"></b></button>
       <button class="seg-b" data-t="videos">فيديوات<b id="n-videos"></b></button>
@@ -72,6 +73,10 @@ export async function openLecturePage(l, ctx = {}) {
     <div id="lp-body"><div class="skel"></div></div>`}
   </article>`, "full");
 
+  if (l.kind === "practical" && !S.guest) import("./slides.js").then((m) => {
+    const box = $("#lp-slides", b); if (!box) return;
+    m.lectureSlides(box, l, { subj: l.subject, reopen: () => openLecturePage(l, ctx) });
+  });
   $("#lp-done", b).onclick = async () => {
     if (!ctx.onDone) return;
     await ctx.onDone(l.id);
