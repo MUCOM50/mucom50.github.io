@@ -1,3 +1,4 @@
+const FONT=()=>{try{return localStorage.getItem('hx50.font')||'kufi'}catch{return 'kufi'}};document.documentElement.dataset.font=FONT();
 /* Hx50 — منصة الهستري (MUCOM 50). يشتغل بس بعد ما gate.js يتأكد من الدخول والموافقة */
 {
 const $=s=>document.querySelector(s);
@@ -388,7 +389,7 @@ const render=()=>{const st=cs.step||'home',i=STEPS.findIndex(s=>s[0]===st);if(i>
 $('#steps').hidden=i<0;$('#steps').innerHTML=STEPS.map((s,j)=>`<button class="st${s[0]===st?' on':''}" data-go="${s[0]}"><span>${j+1}</span><em class="ar">${SAR[s[0]]}</em></button>`).join('');
 document.querySelectorAll('#seg [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode==='iv'?st==='iv':i>=0));
 $('#who2').textContent=st==='home'?'':title()+(cs.cc.length?' · '+cs.cc.map(k=>GL2[lab(k)]||lab(k)).join('، '):'');
-if(window.HX_LEFT)$('#bQuota').textContent='طلبات الـ AI الباقية اليوم: '+window.HX_LEFT();$('#bAuto').textContent='القراءة والترجمة الذكية: '+(AUTO()?'شغالة':'مطفية (اقرأ بزر «اقرأ خطي»)');$('#bInk').textContent='مربعات الكتابة بالقلم: '+(S.inkOn===false?'مطفية':'شغالة');$('#bLearn').textContent='افتح التفاصيل تلقائياً: '+(L()?'نعم':'لا');
+if(window.HX_LEFT)$('#bQuota').textContent='طلبات الـ AI الباقية اليوم: '+window.HX_LEFT();$('#bAuto').textContent='القراءة والترجمة الذكية: '+(AUTO()?'شغالة':'مطفية (اقرأ بزر «اقرأ خطي»)');$('#bInk').textContent='مربعات الكتابة بالقلم: '+(S.inkOn===false?'مطفية':'شغالة');$('#bFont').textContent='الخط: '+({kufi:'كوفي حديث',naskh:'نسخ كلاسيكي',almarai:'المراعي البسيط'}[FONT()]);$('#bLearn').textContent='افتح التفاصيل تلقائياً: '+(L()?'نعم':'لا');
 const TT={gl:'قاموس المريض',sim:'مريض افتراضي',iv:'المقابلة',home:'',help:'التعليمات'};const h=st in TT?TT[st]:SAR[st];
 $('#view').innerHTML=(h?`<div class="top"><h1 class="ar">${esc(h)}</h1></div>`:'')+(i>=0?intro(st):'')+(['pt','hpi','ros','bg','soc','sum'].includes(st)?YHf():'')+V[st]()+(i>=0?nav(i):'');meter();aiSt();if(dlNS)$('#dl')?.removeAttribute('hidden');if(!sample)document.querySelectorAll('[data-ai],#aiSum').forEach(b=>{b.closest('.aibox').style.display='none'});mountInk()};
 const go=s=>{if(s==='sim')S.simView=null;cs.step=s;save();render();$('#main').scrollTop=0};
@@ -416,7 +417,7 @@ if(t.dataset.ai){askAI(t.dataset.ai,t);return}
 if(t.dataset.rmd){cs.drugs.splice(+t.dataset.rmd,1);if(!cs.drugs.length)cs.drugs.push({});save();render();return}
 if(t.closest('.ink')&&inkBtn(t))return;
 if(t.id==='bIv'){go('iv');return}
-if(t.id==='bInk'){S.inkOn=S.inkOn===false;save();render();return}
+if(t.id==='bFont'){const o=['kufi','naskh','almarai'],n=o[(o.indexOf(FONT())+1)%3];try{localStorage.setItem('hx50.font',n)}catch{}document.documentElement.dataset.font=n;render();return}if(t.id==='bInk'){S.inkOn=S.inkOn===false;save();render();return}
 if(t.dataset.iv){const seq=ivSeq(),it=seq[cs.ivI||0];if(t.dataset.iv!=='s')set(it.p,t.dataset.iv);save();setTimeout(()=>ivMove(1),t.dataset.iv==='s'?0:220);t.classList.add('on');return}
 if(t.dataset.ivc!==undefined){const seq=ivSeq(),it=seq[cs.ivI||0];set(it.p,t.dataset.ivc);save();setTimeout(()=>ivMove(1),220);return}
 if(t.dataset.ivm){ivMove(+t.dataset.ivm);return}
