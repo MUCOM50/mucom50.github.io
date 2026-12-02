@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D4A24C"/><stop offset=".55" stop-color="#B8822E"/><stop offset="1" stop-color="#94661F"/></linearGradient>
+<pattern id="geo" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M11 1 L14 8 L21 11 L14 14 L11 21 L8 14 L1 11 L8 8Z" fill="none" stroke="#B8822E" stroke-width="1.2" opacity=".55"/></pattern>
+<clipPath id="spand"><path d="M104 452 V214 Q104 120 256 58 Q408 120 408 214 V452 H372 V226 Q372 156 256 104 Q140 156 140 226 V452Z"/></clipPath>
+</defs>
+<rect width="512" height="512" rx="116" fill="#F4EFE6"/>
+<!-- arch band with geometric pattern -->
+<rect x="0" y="0" width="512" height="512" fill="url(#geo)" clip-path="url(#spand)"/>
+<path d="M104 452 V214 Q104 120 256 58 Q408 120 408 214 V452" fill="none" stroke="url(#g)" stroke-width="9" stroke-linejoin="round"/>
+<path d="M140 452 V226 Q140 156 256 104 Q372 156 372 226 V452" fill="none" stroke="url(#g)" stroke-width="4"/>
+<!-- stars -->
+<g fill="url(#g)">
+<path transform="translate(256 150) scale(1.15)" d="M0 -13 L3.8 -4 L13 -4 L5.6 1.8 L8.3 11 L0 5.4 L-8.3 11 L-5.6 1.8 L-13 -4 L-3.8 -4Z"/>
+<path transform="translate(220 170) scale(.8)" d="M0 -13 L3.8 -4 L13 -4 L5.6 1.8 L8.3 11 L0 5.4 L-8.3 11 L-5.6 1.8 L-13 -4 L-3.8 -4Z"/>
+<path transform="translate(292 170) scale(.8)" d="M0 -13 L3.8 -4 L13 -4 L5.6 1.8 L8.3 11 L0 5.4 L-8.3 11 L-5.6 1.8 L-13 -4 L-3.8 -4Z"/>
+</g>
+<!-- monogram -->
+<text x="240" y="330" text-anchor="middle" font-family="Cardo" font-weight="700" font-size="128" fill="url(#g)" letter-spacing="-4">Hx</text>
+<text x="328" y="346" text-anchor="middle" font-family="Cardo" font-weight="700" font-size="40" fill="url(#g)">50</text>
+<!-- open book -->
+<g fill="#F4EFE6" stroke="url(#g)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M256 380 Q214 352 166 364 L162 404 Q212 392 256 420Z"/>
+<path d="M256 380 Q298 352 346 364 L350 404 Q300 392 256 420Z"/>
+</g>
+<g stroke="url(#g)" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7"><path d="M182 376 Q216 368 244 386"/><path d="M330 376 Q296 368 268 386"/></g>
+<path d="M92 452 H420" stroke="url(#g)" stroke-width="6" stroke-linecap="round"/>
+</svg>

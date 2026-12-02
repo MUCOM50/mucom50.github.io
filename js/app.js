@@ -344,6 +344,7 @@ function viewShell() {
     ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}
     <main id="view"></main>
     ${canPost() ? `<button class="fab" id="fab" aria-label="تبليغ جديد">${icon.plus}</button>` : ""}
+    ${!S.guest && (p.status === "approved" || isStaff()) ? `<a class="hx-tab" href="hx/" aria-label="افتح Hx50 — تدريب الهستري"><img src="hx/icon-96.png" alt="" width="38" height="38"><b>Hx50</b></a>` : ""}
     <nav class="tabs tabs5">${TABS().filter(([k]) => k !== "admin").map(([k, t, ic]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""} ${k === "feed" ? "home" : ""}">${k === "feed" ? `<b class="home-o">${ic}</b>` : ic}<span>${t}</span>${k === "feed" ? `<i class="badge" id="badge"></i>` : ""}</button>`).join("")}</nav>
   </div>`;
 }
@@ -758,7 +759,7 @@ function renderMe() {
       <button data-go="info"><i>📚</i><span>دراستي</span><small>جدول ومحفوظات</small></button>
       <button data-go="share"><i>🔗</i><span>شارك المنصة</span><small>ويا زملائك</small></button>
       <button data-go="help"><i>❓</i><span>شلون أستخدمها</span><small>شرح الأقسام</small></button>
-      ${p.status === "approved" || isStaff() ? `<button data-go="hx"><i>🩺</i><span>Hx50</span><small>تدريب الهستري</small></button>` : ""}
+      ${p.status === "approved" || isStaff() ? `<button data-go="hx"><i><img src="hx/icon-96.png" alt="" width="26" height="26" style="border-radius:7px;display:block"></i><span>Hx50</span><small>تدريب الهستري</small></button>` : ""}
     </div>
 
     <h3 class="me-h">⚙️ الإعدادات</h3>
