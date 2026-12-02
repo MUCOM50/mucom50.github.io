@@ -77,7 +77,7 @@ const labNum = (l) => { const m = String(l.title || "").match(/lab\s*0?(\d{1,2})
 
 export async function openSmartSlides({ lec = null, subj = null, para = "", onDone = null } = {}) {
   if (needMember()) return;
-  const b = openSheet(`<div class="ss"><div class="ss-hero"><span>🤖🔬</span><h2>رفع سلايد ذكي</h2><p>صوّر السلايدات بالمختبر واختارها هنا. اكتب الاسم إذا تعرفه (مو شرط) — المساعد يتعرّف عليها ويوديها للمكان الصحيح:</p>
+  const b = openSheet(`<div class="ss"><div class="ss-hero"><span>🤖🔬</span><h2>رفع سلايد ذكي</h2><p>صوّر السلايدات بالمختبر واختارها هنا. <b>ما لازم تكتب أي شي</b> — المساعد يحلل الصورة ويكتب الاسم ونوع العيّنة والوصف، ويوديها للمكان الصحيح:</p>
       <div class="ss-dst"><span>📚 محاضرة المختبر</span><span>🔬 خانة الامتحان</span><span>❓ بنك الأسئلة</span></div></div>
     <label class="btn primary block file-btn">📸 اختار الصور (لحد 8)<input type="file" id="ss-f" accept="image/*" multiple hidden></label>
     <label class="field"><span>الاسم العام <em>(اختياري — ينطبق على كل الصور إذا ما كتبت اسم لكل وحدة)</em></span><input id="ss-all" dir="ltr" placeholder="e.g. Lab 7 — Schistosoma mansoni egg"></label>
@@ -88,7 +88,7 @@ export async function openSmartSlides({ lec = null, subj = null, para = "", onDo
   let items = [];
   const list = $("#ss-list", b);
   const drawPick = () => {
-    list.innerHTML = items.map((x, i) => `<div class="ss-it"><img src="${x.t}" alt=""><input data-nm="${i}" dir="ltr" placeholder="الاسم (اختياري)" value="${esc(x.nm)}"><button class="hb-del s" data-rm="${i}">✕</button></div>`).join("");
+    list.innerHTML = items.map((x, i) => `<div class="ss-it"><img src="${x.t}" alt=""><input data-nm="${i}" dir="ltr" placeholder="الاسم إذا تعرفه — مو شرط" value="${esc(x.nm)}"><button class="hb-del s" data-rm="${i}">✕</button></div>`).join("");
     $$("[data-nm]", list).forEach((n) => (n.oninput = () => (items[+n.dataset.nm].nm = n.value)));
     $$("[data-rm]", list).forEach((r) => (r.onclick = () => { items.splice(+r.dataset.rm, 1); drawPick(); }));
     $("#ss-go", b).hidden = !items.length;
@@ -116,10 +116,12 @@ export async function openSmartSlides({ lec = null, subj = null, para = "", onDo
       let pid = IDS.includes(r.para) ? r.para : guessPara(x.typed);
       if (!pid && IDS.includes(guessPara(r.name || ""))) pid = guessPara(r.name);
       x.para = isPara ? pid || "" : "";
-      x.sp = r.sp || (x.para ? P(x.para).sp[0].n : "");
+      x.sp = x.para ? matchSp(x.para, r.sp || x.typed) : r.sp || "";
       x.nm = x.para ? P(x.para).n : (r.name || x.typed || "");
       x.conf = typeof r.conf === "number" ? r.conf : x.typed ? 0.7 : 0;
       x.why = r.why || "";
+      x.desc = String(r.desc || (x.para ? (P(x.para).sp.find((s) => s.n === x.sp) || {}).d || "" : "")).slice(0, 160);
+      x.aiSp = !!r.sp; x.aiDesc = !!r.desc;
       x.warn = r.mismatch ? (r.why || "الاسم المكتوب ما يطابق الصورة") : "";
       x.lec = pickLec(lecs, x, r, lec);
       x.toHub = !!(x.para && hubOn() && x.conf >= 0.5);
@@ -130,6 +132,14 @@ export async function openSmartSlides({ lec = null, subj = null, para = "", onDo
     review(b, items, lecs, isPara, subj0, onDone);
   };
   if (para) $("#ss-all", b).value = P(para) ? P(para).n : "";
+}
+// نوع العيّنة من كلام المساعد → اسمها بالملزمة (Egg = Ovum، Male = Adult male…)
+function matchSp(pid, t) {
+  const L = P(pid).sp, v = String(t || "").toLowerCase();
+  const ex = L.find((s) => s.n.toLowerCase() === v); if (ex) return ex.n;
+  const syn = [["egg", ["egg", "ovum", "ova", "ova "]], ["capsule", ["capsule", "packet"]], ["scolex", ["scolex", "head"]], ["gravid", ["gravid"]], ["mature", ["mature"]], ["female", ["female"]], ["male", ["male"]], ["cercaria", ["cercaria"]], ["cyst", ["cysticercus", "section", "cyst wall"]], ["sand", ["sand", "protoscol"]], ["gross", ["gross", "strobila", "whole"]], ["adult", ["adult", "copula", "worm", "whole mount"]]];
+  for (const [, keys] of syn) if (keys.some((k) => v.includes(k))) { const m = L.find((s) => keys.some((k) => s.n.toLowerCase().includes(k.trim()))); if (m) return m.n; }
+  return L[0].n;
 }
 // تخمين الطفيلي من الاسم المكتوب
 function guessPara(t) {
@@ -165,7 +175,8 @@ Rules:
 - conf = your confidence 0..1 (be honest; blurry photo → low).
 - lec = the lecture id where this slide belongs (by lab number/topic), or "".
 - q = one identification MCQ for this exact image: {"q":"Identify the specimen shown in the image.","o":[4 options like "Egg of Schistosoma mansoni"],"a":index,"x":"one-line key features that identify it"}.
-Return a JSON array in image order: [{"para":"id or empty","name":"Genus species","sp":"specimen name from the catalog list","lec":"","conf":0.9,"mismatch":false,"why":"short reason in Iraqi Arabic","q":{...}}]` });
+- desc = one short English line (max 140 chars) describing what is VISIBLE in this photo that identifies it (shape, spine/operculum, suckers, hooks, stain, magnification) — like a lab demonstrator's label.
+Return a JSON array in image order: [{"para":"id or empty","name":"Genus species","sp":"specimen name from the catalog list","desc":"...","lec":"","conf":0.9,"mismatch":false,"why":"short reason in Iraqi Arabic","q":{...}}]` });
   const out = await m.geminiRaw([{ role: "user", parts }], "You are an expert medical parasitology & pathology lab demonstrator. Return only valid JSON.", { json: true, max: 3000 });
   let j = JSON.parse(out); if (!Array.isArray(j)) j = j.items || j.results || [];
   return j;
@@ -196,8 +207,9 @@ function review(b, items, lecs, isPara, subj, onDone) {
         <div class="ss-conf">${x.conf >= 0.75 ? `<span class="ok">🤖 متأكد ${Math.round(x.conf * 100)}%</span>` : x.conf >= 0.5 ? `<span class="mid">🤖 تقريباً ${Math.round(x.conf * 100)}%</span>` : `<span class="no">⚠️ مو متأكد — حدّد بنفسك</span>`}${x.typed ? `<small dir="ltr">كتبت: ${esc(x.typed)}</small>` : ""}</div>
         ${x.warn ? `<p class="ss-warn">⚠️ ${esc(x.warn)}</p>` : x.why ? `<p class="ss-why">${esc(x.why)}</p>` : ""}
         ${isPara ? `<label class="field"><span>الطفيلي</span><select data-k="para" data-i="${i}"><option value="">— غيره / مو من المادة —</option>${IDS.map((p) => `<option value="${p}" ${x.para === p ? "selected" : ""}>${esc(P(p).n)}</option>`).join("")}</select></label>` : ""}
-        ${x.para ? `<label class="field"><span>شنو بالسلايد؟</span><select data-k="sp" data-i="${i}">${P(x.para).sp.map((s) => `<option ${x.sp === s.n ? "selected" : ""}>${esc(s.n)}</option>`).join("")}<option ${P(x.para).sp.some((s) => s.n === x.sp) ? "" : "selected"}>Other</option></select></label>`
-          : `<label class="field"><span>الاسم</span><input data-k="nm" data-i="${i}" dir="ltr" value="${esc(x.nm)}"></label><label class="field"><span>شنو بالسلايد؟</span><input data-k="sp" data-i="${i}" dir="ltr" value="${esc(x.sp)}" placeholder="e.g. Egg / Adult / Section"></label>`}
+        ${x.para ? `<label class="field"><span>${x.aiSp ? "🤖 نوع العيّنة <em>(حدّده المساعد — غيّره بس إذا غلط)</em>" : "نوع العيّنة"}</span><select data-k="sp" data-i="${i}">${P(x.para).sp.map((s) => `<option ${x.sp === s.n ? "selected" : ""}>${esc(s.n)}</option>`).join("")}<option ${P(x.para).sp.some((s) => s.n === x.sp) ? "" : "selected"}>Other</option></select></label>`
+          : `<label class="field"><span>الاسم</span><input data-k="nm" data-i="${i}" dir="ltr" value="${esc(x.nm)}"></label><label class="field"><span>نوع العيّنة</span><input data-k="sp" data-i="${i}" dir="ltr" value="${esc(x.sp)}" placeholder="e.g. Egg / Adult / Section"></label>`}
+        <label class="field"><span>${x.desc ? "🤖 وصف السلايد <em>(كتبه المساعد — تكدر تعدّله)</em>" : "وصف السلايد <em>(اختياري)</em>"}</span><textarea data-k="desc" data-i="${i}" rows="2" dir="ltr" maxlength="160" placeholder="e.g. Oval eggs with a lateral spine">${esc(x.desc || "")}</textarea></label>
         <label class="field"><span>المحاضرة</span><select data-k="lec" data-i="${i}"><option value="">— بدون —</option>${lecs.map((l) => `<option value="${esc(l.id)}" ${x.lec === l.id ? "selected" : ""}>${esc(lecName(l.id))}</option>`).join("")}</select></label>
         <div class="ss-to">
           <label class="${x.lec ? "" : "off"}"><input type="checkbox" data-t="toLec" data-i="${i}" ${x.toLec && x.lec ? "checked" : ""} ${x.lec ? "" : "disabled"}> 📚 بالمحاضرة</label>
@@ -206,9 +218,11 @@ function review(b, items, lecs, isPara, subj, onDone) {
         </div>
       </div></article>`).join("")}
     <button class="btn primary block" id="ss-pub">نشر ${pl(items.length, "سلايد")}</button>`;
-    $$("[data-k]", box).forEach((el) => (el.onchange = () => {
+    $$("textarea[data-k]", box).forEach((el) => (el.oninput = () => (items[+el.dataset.i].desc = el.value)));
+    $$("select[data-k], input[data-k]", box).forEach((el) => (el.onchange = () => {
       const x = items[+el.dataset.i], k = el.dataset.k; x[k] = el.value;
-      if (k === "para") { x.sp = x.para ? P(x.para).sp[0].n : ""; x.nm = x.para ? P(x.para).n : x.typed; x.conf = Math.max(x.conf, 0.9); x.toHub = !!(x.para && hubOn()); if (x.para) { const m = lecs.find((l) => labNum(l) === labOf(x.para).n); if (m) x.lec = m.id; } x.toLec = !!x.lec; draw(); }
+      if (k === "sp" && x.para && !x.descEdited) { const d = (P(x.para).sp.find((s) => s.n === x.sp) || {}).d; if (d && !x.aiDesc) x.desc = d; draw(); }
+      if (k === "para") { x.sp = x.para ? P(x.para).sp[0].n : ""; x.desc = (P(x.para) && P(x.para).sp[0].d) || x.desc; x.nm = x.para ? P(x.para).n : x.typed; x.conf = Math.max(x.conf, 0.9); x.toHub = !!(x.para && hubOn()); if (x.para) { const m = lecs.find((l) => labNum(l) === labOf(x.para).n); if (m) x.lec = m.id; } x.toLec = !!x.lec; draw(); }
       if (k === "lec") { x.toLec = !!x.lec; draw(); }
     }));
     $$("[data-t]", box).forEach((c) => (c.onchange = () => (items[+c.dataset.i][c.dataset.t] = c.checked)));
@@ -224,7 +238,7 @@ function review(b, items, lecs, isPara, subj, onDone) {
       try {
         const id = S.api.newId("hubpics"), uid = S.user.uid, l = lecs.find((y) => y.id === x.lec);
         await S.api.set(`hubpicd/${id}`, { d: x.d, uid });
-        await S.api.set(`hubpics/${id}`, { hub: x.toHub ? HUB.id : "", para: x.para || "", sp: String(x.sp || "").slice(0, 60), nm: String(x.nm || "").slice(0, 80), cap: String(x.typed || "").slice(0, 160),
+        await S.api.set(`hubpics/${id}`, { hub: x.toHub ? HUB.id : "", para: x.para || "", sp: String(x.sp || "").slice(0, 60), nm: String(x.nm || "").slice(0, 80), cap: String(x.desc || x.typed || "").slice(0, 160),
           lec: x.toLec && l ? l.id : "", subj: String(subj || "").slice(0, 40), uid, by: String((S.profile.officialName || S.profile.name || "").split(" ").slice(0, 2).join(" ")).slice(0, 60), at: NOW, t: x.t });
         full.set(id, Promise.resolve(x.d)); ok++;
         if (x.toQ && l) {
