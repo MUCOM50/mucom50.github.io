@@ -758,6 +758,7 @@ function renderMe() {
       <button data-go="info"><i>📚</i><span>دراستي</span><small>جدول ومحفوظات</small></button>
       <button data-go="share"><i>🔗</i><span>شارك المنصة</span><small>ويا زملائك</small></button>
       <button data-go="help"><i>❓</i><span>شلون أستخدمها</span><small>شرح الأقسام</small></button>
+      ${p.status === "approved" || isStaff() ? `<button data-go="hx"><i>🩺</i><span>Hx Assist</span><small>تدريب الهستري</small></button>` : ""}
     </div>
 
     <h3 class="me-h">⚙️ الإعدادات</h3>
@@ -789,6 +790,7 @@ function renderMe() {
     if (k === "share") { const d = { title: "MUCOM 50", text: "المنصة الرسمية لدفعة MUCOM 50 — التبليغات، الملازم، بنك الأسئلة والمساعد الذكي", url: "https://mucom50.github.io/" };
       try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.url); toast("انتسخ رابط المنصة ✓"); } } catch {} return; }
     if (k === "help") return (await import("./help.js")).openHelp("feed");
+    if (k === "hx") { location.href = "hx/"; return; }
   }));
   const cc = $("#me-code"); if (cc) cc.onclick = async () => { try { await navigator.clipboard.writeText(p.code); toast("انتسخ الكود ✓"); } catch {} };
   const ed = $("#edit"); if (ed) ed.onclick = openEditProfile;
