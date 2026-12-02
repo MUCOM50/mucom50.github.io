@@ -4,6 +4,7 @@ import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesI
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
+import { providersOf, callProvider } from "./aiproviders.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -75,7 +76,7 @@ async function aiCfg() {
   try { if (CFG.key) localStorage.setItem("mucom50.aicfg", JSON.stringify({ t: Date.now(), d: CFG })); } catch {}
   return CFG;
 }
-export async function aiReady() { const c = await aiCfg(); return !!((c.key || c.fbKey) && c.enabled !== false); }
+export async function aiReady() { const c = await aiCfg(); return !!((c.key || c.fbKey || providersOf(c).length) && c.enabled !== false); }
 const DAILY = 40;
 function quota() {
   const d = new Date().toDateString(), k = "mucom50.aiq";
@@ -121,15 +122,32 @@ export async function fbChat({ url, key, model }, contents, system, { json = fal
   return json ? t.replace(/^```(?:json)?\s*|\s*```$/g, "") : t;
 }
 const fbOf = (c) => c.fbKey ? { url: c.fbUrl || FB_PRESETS.groq.url, key: c.fbKey, model: c.fbModel || FB_PRESETS.groq.model } : null;
+// المزوّدين الإضافيين (config/ai → extra): يشتغلون بالترتيب بعد Gemini والاحتياطي
+async function extraChat(c, contents, system, opts, first) {
+  const xs = providersOf(c).filter((p) => p.id !== "gemini" && p.id !== "fb");
+  const flat = contents.map((x) => ({ role: x.role === "model" ? "assistant" : "user", text: (x.parts || []).map((p) => p.text || "").join("\n") }));
+  const last = flat.pop() || { text: "" };
+  let err = first;
+  for (const p of xs) {
+    try { const t = await callProvider(p, { text: last.text, history: flat, system, json: !!opts.json, max: opts.max || 1400 }); S.aiVia = p.name; return t; }
+    catch (e) { err = err || e; console.warn(p.name + " فشل:", e.message); }
+  }
+  throw err || new Error("nokey");
+}
 async function gemini(contents, system, opts = {}) {
   const c = await aiCfg(), fb = fbOf(c);
   const textOnly = contents.every((x) => (x.parts || []).every((p) => "text" in p));
-  if (!c.key && fb && textOnly && !opts.search) { S.aiVia = "احتياطي"; return fbChat(fb, contents, system, opts); }
+  const hasX = providersOf(c).some((p) => p.id !== "gemini" && p.id !== "fb");
+  if (!c.key && (fb || hasX) && textOnly && !opts.search) {
+    if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e) { if (!hasX) throw e; return extraChat(c, contents, system, opts, e); } }
+    return extraChat(c, contents, system, opts);
+  }
   try { const t = await geminiOnly(contents, system, opts); S.aiVia = "Gemini"; return t; }
   catch (e) {
-    if (!fb || !textOnly || opts.search) throw e;   // البحث بالإنترنت (يوتيوب) خاص بـ Gemini
+    if ((!fb && !hasX) || !textOnly || opts.search) throw e;   // البحث بالإنترنت (يوتيوب) خاص بـ Gemini
     console.warn("Gemini فشل، نجرب الاحتياطي:", e.message);
-    const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t;
+    if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e2) { if (!hasX) throw e2; return extraChat(c, contents, system, opts, e2); } }
+    return extraChat(c, contents, system, opts, e);
   }
 }
 async function geminiOnly(contents, system, { json = false, max = 1400, search = false } = {}) {
