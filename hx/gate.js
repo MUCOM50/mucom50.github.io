@@ -1,6 +1,7 @@
 // بوابة Hx Assist: نفس دخول منصة MUCOM 50 (حساب Google) + لازم الحساب مقبول من الممثلية.
 // بيانات المرضى ما تنرسل لـ Firestore أبداً: تنحفظ على الجهاز بس (لكل حساب لحاله).
 import { createApi } from "../js/data.js";
+import { providersOf, callChain } from "../js/aiproviders.js";
 
 const $ = (s) => document.querySelector(s);
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -60,21 +61,20 @@ function quota(staff) {
 }
 
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-const FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
-
-async function callGemini(key, model, body) {
-  const list = [model, ...FALLBACK.filter((m) => m !== model)];
-  let first;
-  for (const m of list) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`,
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) return ((j.candidates || [])[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
-    const e = { code: r.status === 429 ? "rate_limited" : "error", status: r.status, message: String((j.error && j.error.message) || r.status) };
-    if (!first) first = e;
-    if (!(r.status === 503 || r.status === 429 || r.status === 404 || /demand|overload|unavailable|not found|quota/i.test(e.message))) throw e;
-  }
-  throw first;
+const PKEY = "mucom50.hxprov";
+const pref = () => LS(PKEY) || "auto";
+async function chain() {
+  const all = providersOf(await aiCfg());
+  const p = pref(); if (p === "auto") return all;
+  const sel = all.find((x) => x.id === p);
+  return sel ? [sel, ...all.filter((x) => x !== sel)] : all;   // المختار أول، والباقي احتياط
+}
+async function fillProviders() {
+  const el = document.getElementById("hxProv"); if (!el) return;
+  const all = providersOf(await aiCfg());
+  el.innerHTML = `<option value="auto">تلقائي (الأحسن المتوفر)</option>` + all.map((p) => `<option value="${p.id}">${p.name}${p.vision ? "" : " (نص بس)"}</option>`).join("");
+  el.value = all.some((x) => x.id === pref()) ? pref() : "auto";
+  el.onchange = () => LS(PKEY, el.value);
 }
 
 function makeSample(staff) {
@@ -82,18 +82,18 @@ function makeSample(staff) {
   window.HX_LEFT = Q.left;
   const fn = async (input, opts = {}) => {
     const c = await aiCfg();
-    if (!c.key || c.enabled === false) throw { code: "not_granted", message: "AI off" };
+    if (c.enabled === false) throw { code: "not_granted", message: "AI off" };
     if (!Q.ok()) throw { code: "rate_limited", message: "daily" };
     const text = typeof input === "string" ? input : (input || []).map((m) => m.content).join("\n\n");
-    const parts = [{ text }];
-    for (const im of opts.images || []) parts.push({ inlineData: { mimeType: im.type || "image/png", data: await b64(im) } });
     const json = /Return ONLY JSON/i.test(text);
-    const model = opts.modelTier === "quick" ? "gemini-flash-lite-latest" : (c.model || "gemini-flash-latest");
+    const images = [];
+    for (const im of opts.images || []) images.push({ mime: im.type || "image/png", data: await b64(im) });
+    const list = await chain();
+    if (!list.length) throw { code: "not_granted", message: "no provider" };
     Q.use();
-    const out = await callGemini(c.key, model, {
-      contents: [{ role: "user", parts }],
-      generationConfig: { temperature: json ? 0.4 : 0.7, maxOutputTokens: json ? 8192 : 1024, ...(json ? { responseMimeType: "application/json" } : {}) }
-    });
+    let out;
+    try { out = await callChain(list, { text, images, json, max: json ? 8192 : 1024, temperature: json ? 0.4 : 0.7 }, (p) => { window.HX_VIA = p.name; }); }
+    catch (e) { throw { code: e.code || "error", message: e.message || "error" }; }
     if (opts.onText) try { opts.onText({ text: out, delta: out }); } catch {}
     return { text: out, truncated: false };
   };
@@ -119,5 +119,6 @@ function start(u, ok) {
   window.claude = { use: async (n) => (n === "sample" ? sample : n === "downloads" ? downloads : null) };
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
-  const s = document.createElement("script"); s.src = "app.js?v=1"; document.body.appendChild(s);
+  fillProviders().catch(() => {});
+  const s = document.createElement("script"); s.src = "app.js?v=2"; document.body.appendChild(s);
 }
