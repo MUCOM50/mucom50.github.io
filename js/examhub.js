@@ -1,0 +1,502 @@
+// 🔬 «خانة الامتحان» المؤقتة: كل شي يخص امتحان واحد بمكان واحد — الموعد، الآلية، المادة، صور السلايدات، التدريب، والمساعد
+// تطلع بالرئيسية لحد ما ينتهي الامتحان (HUB.ends). التقدّم ينحفظ بتلفون الطالب.
+import { S, isStaff, canLectures, needMember } from "./state.js";
+import { $, $$, esc, toast, openSheet } from "./ui.js";
+import { NOW } from "./data.js";
+import { HUB } from "./hub-para2.js";
+
+const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const DAY = 864e5;
+const hh = (h) => { const H = Math.floor(h), m = Math.round((h - H) * 60); return `${H > 12 ? H - 12 : H}:${String(m).padStart(2, "0")}`; };
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtD = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
+const IDS = HUB.labs.flatMap((l) => l.ids);
+const P = (id) => HUB.P[id];
+const BR = Object.fromEntries(HUB.branches);
+const labOf = (id) => HUB.labs.find((l) => l.ids.includes(id));
+// الاسم العلمي مثل ما يريده الفرع: Genus بحرف Capital، وخط تحت كل كلمة لوحدها
+export const sci = (n) => `<span class="sci" dir="ltr">${esc(n).split(" ").map((w) => `<u>${w}</u>`).join(" ")}</span>`;
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const nl = (t) => esc(t).replace(/\n/g, "<br>");
+
+export const hubActive = () => Date.now() < new Date(HUB.ends).getTime() && !S.guest && !!S.profile;
+
+/* ---------- التقدّم (بتلفون الطالب) ---------- */
+const LK = () => `mucom50.hub.${HUB.id}.${S.user ? S.user.uid : "x"}`;
+function st() { try { return { read: false, done: {}, pics: false, mock: [], quick: [], wrong: [], ...(JSON.parse(localStorage.getItem(LK()) || "{}")) }; } catch { return { read: false, done: {}, pics: false, mock: [], quick: [], wrong: [] }; } }
+function save(s) { try { localStorage.setItem(LK(), JSON.stringify(s)); } catch {} }
+const upd = (fn) => { const s = st(); fn(s); save(s); return s; };
+function steps(s = st()) {
+  const nd = IDS.filter((i) => s.done[i]).length;
+  return [
+    { k: "read", t: "اقرأ موعدك وآلية الامتحان", ok: s.read, tab: "info" },
+    { k: "study", t: `ادرس الطفيليات (${nd}/${IDS.length})`, ok: nd === IDS.length, part: nd / IDS.length, tab: "mat" },
+    { k: "pics", t: "شوف صور السلايدات", ok: s.pics, tab: "pics" },
+    { k: "quick", t: "جاوب أسئلة سريعة (جولة كاملة)", ok: s.quick.length > 0, tab: "train" },
+    { k: "mock", t: "سوّي امتحان تجريبي كامل (10 محطات)", ok: s.mock.length > 0, tab: "train" }
+  ];
+}
+function pct(s = st()) {
+  const w = { read: 1, study: 4, pics: 1, quick: 1, mock: 3 }, sp = steps(s);
+  const tot = Object.values(w).reduce((a, b) => a + b, 0);
+  return Math.round((sp.reduce((a, x) => a + w[x.k] * (x.ok ? 1 : x.part || 0), 0) / tot) * 100);
+}
+
+/* ---------- المواعيد: من الجدول الأسبوعي + استثناءات الخميس ---------- */
+let SLOTS = null;
+async function slots() {
+  if (SLOTS) return SLOTS;
+  const { loadTT } = await import("./timetable.js"); const T = await loadTT().catch(() => null);
+  const sun = parse(HUB.starts); sun.setDate(sun.getDate() - sun.getDay());
+  SLOTS = {};
+  ((T && T.slots) || []).filter((x) => x.k === "lab" && x.subj === HUB.lab).forEach((x) => {
+    SLOTS[x.tgt] = { sub: x.tgt, date: new Date(sun.getTime() + x.day * DAY), s: x.s, e: x.e };
+  });
+  for (const [sub, o] of Object.entries(HUB.ovr)) SLOTS[sub] = { sub, date: parse(o.date), s: o.s, e: o.e, note: o.note, moved: true };
+  return SLOTS;
+}
+const atOf = (x, h) => { const d = new Date(x.date); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
+async function mySlot() { const sub = S.profile && S.profile.subgroup; return sub ? (await slots())[sub] || null : null; }
+function whenTxt(x) { return `${DAYS[x.date.getDay()]} <bdi dir="ltr">${fmtD(x.date)}</bdi> · <bdi dir="ltr">${hh(x.s)}–${hh(x.e)}</bdi>`; }
+function countdown(x) {
+  if (!x) return "";
+  const a = atOf(x, x.s), b = atOf(x, x.e), n = Date.now();
+  if (n >= b) return `<span class="hb-cd done">✓ خلص امتحانك</span>`;
+  if (n >= a) return `<span class="hb-cd now">🔴 امتحانك هسة</span>`;
+  const h = (a - n) / 36e5;
+  const t = h < 1 ? `باقي ${pl(Math.max(1, Math.round(h * 60)), "دقيقة")}` : h < 24 ? `باقي ${pl(Math.round(h), "ساعة")}` : `باقي ${pl(Math.ceil(h / 24), "يوم")}`;
+  return `<span class="hb-cd ${h < 24 ? "hot" : ""}">⏳ ${t}</span>`;
+}
+
+/* ---------- بطاقة الرئيسية ---------- */
+export async function hubCard(el) {
+  if (!el || !hubActive()) return;
+  const x = await mySlot(), p = pct(), sp = steps(), nx = sp.find((s) => !s.ok);
+  el.innerHTML = `<article class="hb-card" id="hb-open" tabindex="0">
+    <div class="hb-c-top"><span class="hb-badge">🔬 امتحان الأسبوع الجاي</span>${countdown(x)}</div>
+    <h3>${esc(HUB.title)}</h3>
+    <p class="hb-c-en" dir="ltr">${esc(HUB.en)} · Labs 6–10 · ${HUB.stations} Stations · ${HUB.grade} درجات</p>
+    <div class="hb-c-when">📍 ${x ? `موعدك <b>${whenTxt(x)}</b> <small>(${esc(x.sub)}${x.moved ? " — موعد معدّل" : ""})</small>` : `من ${fmtD(parse(HUB.starts))} لحد 9/12 — كل كروب بوقت مختبر الطفيليات مالته`}</div>
+    <div class="hb-prog"><div class="hb-bar"><i style="width:${p}%"></i></div><b>${p}%</b></div>
+    <p class="hb-c-next">${nx ? `الخطوة الجاية: <b>${esc(nx.t)}</b>` : "🎉 كملت كل الخطوات — راجع أخطاءك وسوّي تجريبي ثاني"}</p>
+    <div class="hb-c-act">
+      <button class="btn primary" data-hb="${nx ? nx.tab : "train"}">${p ? "كمّل ←" : "ابدأ التحضير ←"}</button>
+      <button class="btn sm ghost" data-hb="train">🎯 تجريبي</button><button class="btn sm ghost" data-hb="pics">🖼️ الصور</button><button class="btn sm ghost" data-hb="ask">🤖 اسأل</button>
+    </div>
+  </article>`;
+  $$("[data-hb]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openHub(b.dataset.hb); }));
+  $("#hb-open", el).onclick = () => openHub(nx ? nx.tab : "info");
+}
+const refreshCard = () => { const c = $("#hubcard"); if (c) hubCard(c); };
+
+/* ---------- الخانة ---------- */
+let B = null, TAB = "info", timerId = 0;
+export async function openHub(tab = "info") {
+  if (needMember()) return;
+  TAB = tab;
+  B = openSheet(`<div class="hb"><div class="hb-hero" id="hb-hero"></div>
+    <div class="hb-steps" id="hb-steps"></div>
+    <nav class="hb-tabs" role="tablist">${[["info", "📋 التفاصيل"], ["mat", "🧫 المادة"], ["pics", "🖼️ الصور"], ["train", "🎯 التدريب"], ["ask", "🤖 اسأل"]].map(([k, v]) => `<button data-tab-h="${k}">${v}</button>`).join("")}</nav>
+    <div id="hb-body" class="hb-body"></div></div>`, "full hbs");
+  await hero();
+  $$("[data-tab-h]", B).forEach((b) => (b.onclick = () => go(b.dataset.tabH)));
+  go(tab);
+}
+async function hero() {
+  const x = await mySlot();
+  $("#hb-hero", B).innerHTML = `<span class="hb-badge">🔬 ${esc(HUB.en)}</span><h2>${esc(HUB.title)}</h2>
+    <div class="hb-chips"><span>📅 <bdi dir="ltr">6–9/12/2026</bdi></span><span>🧪 ${HUB.stations} Stations</span><span>📝 ${HUB.grade} درجات من السعي</span><span dir="ltr">Labs 6 → 10</span></div>
+    <div class="hb-me">${x ? `<div><small>موعدك (${esc(x.sub)})</small><strong>${whenTxt(x)}</strong>${x.moved ? `<em>⚠️ ${esc(x.note)}</em>` : `<em>بوقت مختبر الطفيليات مالتك حسب الجدول</em>`}</div>${countdown(x)}`
+      : `<div><small>الموعد</small><strong>كل كروب بوقت مختبره</strong><em>شوف جدول المجاميع بـ«التفاصيل»</em></div>`}</div>`;
+  drawSteps();
+}
+function drawSteps() {
+  const s = st(), p = pct(s);
+  $("#hb-steps", B).innerHTML = `<div class="hb-prog"><div class="hb-bar"><i style="width:${p}%"></i></div><b>جاهزيتك ${p}%</b></div>
+    <ol>${steps(s).map((x, i) => `<li class="${x.ok ? "ok" : ""}" data-go="${x.tab}"><i>${x.ok ? "✓" : i + 1}</i><span>${esc(x.t)}</span></li>`).join("")}</ol>`;
+  $$("[data-go]", B).forEach((li) => (li.onclick = () => go(li.dataset.go)));
+  refreshCard();
+}
+function go(t) {
+  clearInterval(timerId); TAB = t;
+  $$("[data-tab-h]", B).forEach((b) => b.classList.toggle("on", b.dataset.tabH === t));
+  const body = $("#hb-body", B);
+  ({ info, mat, pics, train, ask })[t](body);
+  const tabs = $(".hb-tabs", B); if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: "start" });
+}
+
+/* ---------- 📋 التفاصيل ---------- */
+async function info(el) {
+  const all = Object.values(await slots()).sort((a, b) => atOf(a, a.s) - atOf(b, b.s));
+  const me = S.profile && S.profile.subgroup;
+  el.innerHTML = `
+  <section class="hb-sec"><h3>1️⃣ موعد الامتحان ودرجته</h3>
+    <p>الامتحان خلال الأسبوع <b>من 6 إلى <bdi dir="ltr">9/12/2026</bdi></b>. كل مجموعة فرعية تمتحن <b>بموعد مختبرها</b> حسب الجدول الأسبوعي.</p>
+    <p>درجة الامتحان: <b>${HUB.grade} درجات من السعي الفصلي</b>.</p>
+    <div class="hb-warn">⚠️ <b>مجاميع الخميس:</b> ${esc(HUB.holiday)} عطلة رسمية، فمواعيدهم صارت:
+      <ul><li><b>A3</b>: الثلاثاء <bdi dir="ltr">8/12/2026</bdi> · <bdi dir="ltr">8:00 – 9:00</bdi></li><li><b>B</b>: الأربعاء <bdi dir="ltr">9/12/2026</bdi> · <bdi dir="ltr">9:00 – 10:00</bdi> <small>(حسب الجدول هي B4 — مجموعة B الوحيدة اللي عندها طفيليات الخميس)</small></li></ul></div>
+    <p class="hb-mini">⏰ الالتزام بالأوقات المحددة وعدم التأخر.</p>
+    <h4>📅 موعد كل كروب <small>(محسوب من الجدول الأسبوعي بالمنصة)</small></h4>
+    <div class="hb-tt">${all.map((x) => `<div class="${x.sub === me ? "me" : ""} ${x.moved ? "mv" : ""}"><b>${esc(x.sub)}</b><span>${whenTxt(x)}</span>${x.moved ? "<i>معدّل</i>" : ""}${x.sub === me ? "<i class='y'>انت</i>" : ""}</div>`).join("") || `<p class="muted">الجدول مو متوفر هسة.</p>`}</div>
+    <div class="hb-note">📌 <b>الطلبة المؤجلين للامتحان الفصلي الأول:</b> الطالب المؤجل يمتحن الفصلي الثاني <b>مرتين</b> — المرة الأولى ويا مجموعته بموعدها، وبعدين يأدي الامتحان مرة ثانية بنفس الأسبوع ويا المجاميع المحددة إله.
+      <div class="hb-row"><a class="btn sm" href="${esc(HUB.deferredList)}" target="_blank" rel="noopener">📄 قائمة المؤجلين ومجاميعهم</a><button class="btn sm ghost" data-ann="${esc(HUB.deferredAnnId)}">تبليغ المؤجلين</button></div></div>
+  </section>
+  <section class="hb-sec"><h3>2️⃣ آلية الامتحان ونمط الأسئلة</h3>
+    <div class="hb-flow">
+      <div><i>1</i><b>${HUB.stations} محطات</b><small>Stations</small></div>
+      <div><i>2</i><b>تستلم ورقة الأسئلة</b><small>كل سؤال مرقّم برقم محطته</small></div>
+      <div><i>3</i><b>بالمحطة رقم بس</b><small>ماكو أي سؤال مكتوب بيها</small></div>
+    </div>
+    <p>المحطات نوعين: <b dir="ltr">🔬 Microscope</b> أو <b dir="ltr">🖼️ Lab Slides</b> (صورة من مختبرات العملي).</p>
+    <p>كل محطة بيها <b>سؤالين</b>:</p>
+    <div class="hb-qa"><div class="a"><span>Question A</span><b dir="ltr">Identify</b></div>
+      <div class="b"><span>Question B</span><small>ممكن يكون واحد من هذني:</small><ol dir="ltr">${HUB.branches.map(([, v]) => `<li>${esc(v)}</li>`).join("")}</ol></div></div>
+    <div class="hb-sci"><h4>✍️ كتابة الاسم العلمي (Scientific Name)</h4>
+      <ul><li>الحرف الأول من الكلمة الأولى <b>Capital Letter</b>.</li><li>الكلمة الأولى = <b>Genus</b>، والثانية = <b>Species</b>.</li><li>خط تحت الـ Genus وخط تحت الـ Species — <b>كل كلمة لوحدها</b>.</li></ul>
+      <div class="hb-ex"><span class="ok">✓ ${sci("Schistosoma haematobium")}</span><span class="no" dir="ltr">✗ <u>schistosoma Haematobium</u></span><span class="no" dir="ltr">✗ <u>Schistosoma haematobium</u> <small>(خط واحد للكلمتين)</small></span></div></div>
+  </section>
+  <section class="hb-sec"><h3>3️⃣ المادة المطلوبة</h3>
+    <p><b>العملي (Labs):</b> من Lab 6 إلى Lab 10:</p>
+    <div class="hb-labs">${HUB.labs.map((l) => `<div><b dir="ltr">Lab ${l.n} <small>(${esc(l.t)})</small></b><p>${l.ids.map((i) => sci(P(i).n)).join("<br>")}</p></div>`).join("")}</div>
+    <p><b>النظري (Theory):</b> تُقرأ معلومات كل طفيلي من الطفيليات أعلاه من المحاضرات النظرية، حسب الفروع المذكورة بالفقرة الثانية.</p>
+    <div class="hb-stop">❗ <b>ملاحظة مهمة:</b> المادة المشمولة (نظري وعملي) تقتصر على الطفيليات اللي انّدرست داخل المختبر فقط. أي طفيلي ما انّدرس بالمختبر <b>غير مطلوب</b> — لا بالعملي ولا بالأسئلة النظرية ضمن المحطات، حتى لو مذكور بالمحاضرات النظرية.</div>
+  </section>
+  <div class="hb-done">${st().read ? `<p class="ok">✓ قريت التفاصيل</p>` : ""}<button class="btn primary" id="hb-read">${st().read ? "روح للمادة ←" : "✓ قريت وفهمت — الخطوة الجاية"}</button>
+    <button class="btn sm ghost" data-ann="${esc(HUB.annId)}">📢 التبليغ الرسمي</button></div>`;
+  $("#hb-read", el).onclick = () => { upd((s) => (s.read = true)); drawSteps(); go("mat"); };
+  $$("[data-ann]", el).forEach((b) => (b.onclick = () => { location.hash = "#ann/" + b.dataset.ann; }));
+}
+
+/* ---------- 🧫 المادة ---------- */
+let BRV = "";
+function mat(el) {
+  const s = st();
+  el.innerHTML = `<p class="hb-mini">مرجع سريع مرتّب حسب فروع Question B. <b>الأساس محاضرات العملي والنظري</b> — إذا لگيت اختلاف، اعتمد المحاضرة.</p>
+    <div class="hb-brv"><span>📊 قارن فرع واحد لكل الطفيليات:</span><div class="cats">${HUB.branches.map(([k, v]) => `<button class="cat ${BRV === k ? "on" : ""}" data-brv="${k}" dir="ltr">${esc(v.replace(/ \(.*\)/, ""))}</button>`).join("")}</div></div>
+    <div id="hb-brt"></div>
+    ${HUB.labs.map((l) => `<section class="hb-lab"><h3 dir="ltr">Lab ${l.n} · ${esc(l.t)} <small>${l.ids.filter((i) => s.done[i]).length}/${l.ids.length} ✓</small></h3>
+      ${l.ids.map((i) => `<details class="hb-p ${s.done[i] ? "dn" : ""}" data-p="${i}"><summary><span>${sci(P(i).n)}<small>${esc(P(i).c)}</small></span><button class="hb-tick" data-tick="${i}" aria-label="خلصته">${s.done[i] ? "✓" : ""}</button></summary>
+        <div class="hb-pb">${HUB.branches.map(([k, v], n) => `<div class="hb-f"><h5 dir="ltr"><i>${n + 1}</i>${esc(v)}</h5><p dir="ltr">${nl(P(i).f[k])}</p></div>`).join("")}
+          <div class="hb-f"><h5>🧫 السلايدات المتوقعة</h5><ul dir="ltr">${P(i).sp.map((x) => `<li><b>${esc(x.n)}:</b> ${esc(x.d)}</li>`).join("")}</ul></div>
+          <div class="hb-row"><button class="btn sm primary" data-tick2="${i}">${s.done[i] ? "✓ خلصته" : "✓ خلصت دراسته"}</button><button class="btn sm" data-qp="${i}">⚡ اختبرني بيه</button><button class="btn sm" data-askp="${i}">🤖 اشرحلي</button><button class="btn sm ghost" data-picp="${i}">🖼️ صوره</button></div>
+        </div></details>`).join("")}</section>`).join("")}`;
+  const tick = (i) => { const n = upd((s2) => { s2.done[i] = !s2.done[i]; }); drawSteps(); mat(el); const d = $(`[data-p="${i}"]`, el); if (d && !n.done[i]) d.open = true;
+    if (n.done[i] && IDS.every((x) => n.done[x])) toast("🎉 خلصت كل الطفيليات! هسة جرّب الامتحان التجريبي"); };
+  $$("[data-tick]", el).forEach((b) => (b.onclick = (e) => { e.preventDefault(); tick(b.dataset.tick); }));
+  $$("[data-tick2]", el).forEach((b) => (b.onclick = () => tick(b.dataset.tick2)));
+  $$("[data-qp]", el).forEach((b) => (b.onclick = () => { go("train"); quick($("#hb-body", B), [b.dataset.qp]); }));
+  $$("[data-askp]", el).forEach((b) => (b.onclick = () => { go("ask"); askSend(`اشرحلي ${P(b.dataset.askp).n} بطريقة تثبت بالراس: الـ life cycle، الـ infective & diagnostic stages، وشلون أميّز سلايداته بالمحطة.`); }));
+  $$("[data-picp]", el).forEach((b) => (b.onclick = () => { PF = b.dataset.picp; go("pics"); }));
+  const brt = () => {
+    const t = $("#hb-brt", el); if (!BRV) { t.innerHTML = ""; return; }
+    t.innerHTML = `<div class="hb-cmp"><h4 dir="ltr">${esc(BR[BRV])}</h4>${IDS.map((i) => `<div><b>${sci(P(i).n)}</b><p dir="ltr">${nl(P(i).f[BRV])}</p></div>`).join("")}</div>`;
+  };
+  $$("[data-brv]", el).forEach((b) => (b.onclick = () => { BRV = BRV === b.dataset.brv ? "" : b.dataset.brv; $$("[data-brv]", el).forEach((x) => x.classList.toggle("on", x.dataset.brv === BRV)); brt(); }));
+  brt();
+}
+
+/* ---------- 🖼️ صور السلايدات (يرفعها الطلبة) ---------- */
+let PICS = null, PF = "";
+async function loadPics(force = false) {
+  if (PICS && !force) return PICS;
+  PICS = (await S.api.query("hubpics", { where: [["hub", "==", HUB.id]] }).catch((e) => { console.warn(e); return []; })).sort((a, b) => (b.at || 0) - (a.at || 0));
+  return PICS;
+}
+async function thumb(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, 360 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    for (const q of [0.7, 0.55, 0.4]) { const d = c.toDataURL("image/jpeg", q); if (d.length < 38000) return d; }
+    return c.toDataURL("image/jpeg", 0.3);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function pics(el) {
+  if (!st().pics) { upd((s) => (s.pics = true)); drawSteps(); }
+  el.innerHTML = `<div class="hb-up"><div><strong>📸 عندك صورة سلايد من المختبر؟</strong><small>ارفعها حتى يستفاد منها الكل — وتدخل بالامتحان التجريبي كمحطة.</small></div><button class="btn primary sm" id="hb-add">+ رفع صور</button></div>
+    <form id="hb-form" class="hb-form" hidden>
+      <label class="field"><span>الطفيلي</span><select name="p">${IDS.map((i) => `<option value="${i}">${esc(P(i).n)}</option>`).join("")}</select></label>
+      <label class="field"><span>شنو بالصورة؟</span><select name="sp"></select></label>
+      <label class="field"><span>ملاحظة <em>(اختياري)</em></span><input name="cap" maxlength="160" placeholder="مثلاً: سلايد Lab 7، تكبير 10x" dir="auto"></label>
+      <label class="btn file-btn">🖼️ اختار الصور (لحد 6)<input type="file" name="f" accept="image/*" multiple hidden></label>
+      <div class="hb-prev" id="hb-prev"></div>
+      <div class="hb-row"><button class="btn primary" type="submit">نشر</button><button class="btn ghost" type="button" id="hb-cx">إلغاء</button></div>
+      <p class="hb-mini">الصورة تنضغط بتلفونك. لا ترفع صور بيها وجوه أو أسماء — بس السلايدات.</p></form>
+    <div class="cats" id="hb-pf"></div><div id="hb-grid" class="hb-grid"><div class="skel"></div></div>`;
+  const f = $("#hb-form", el); let files = [];
+  const spSel = () => { f.sp.innerHTML = P(f.p.value).sp.map((x) => `<option value="${esc(x.n)}">${esc(x.n)}</option>`).join("") + `<option value="Other">Other / غيرها</option>`; };
+  f.p.onchange = spSel; if (PF) f.p.value = PF; spSel();
+  $("#hb-add", el).onclick = () => { f.hidden = false; f.scrollIntoView({ block: "center", behavior: "smooth" }); };
+  $("#hb-cx", el).onclick = () => { f.hidden = true; files = []; $("#hb-prev", el).innerHTML = ""; };
+  f.f.onchange = () => { files = [...f.f.files].slice(0, 6); $("#hb-prev", el).innerHTML = files.map((x) => `<img src="${URL.createObjectURL(x)}" alt="">`).join(""); };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); if (!files.length) return toast("اختار صورة أول", "err");
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "جاري الرفع…";
+    const { compressImage } = await import("./annimg.js"); let ok = 0;
+    for (const file of files) {
+      try {
+        const [d, t] = await Promise.all([compressImage(file, 300000), thumb(file)]);
+        const id = S.api.newId("hubpics"), uid = S.user.uid;
+        await S.api.set(`hubpicd/${id}`, { d, uid });
+        await S.api.set(`hubpics/${id}`, { hub: HUB.id, para: f.p.value, sp: f.sp.value, cap: f.cap.value.trim().slice(0, 160), uid, by: String((S.profile.officialName || S.profile.name || "").split(" ").slice(0, 2).join(" ")).slice(0, 60), at: NOW, t });
+        ok++;
+      } catch (er) { console.error(er); toast(er.message === "الصورة كبيرة كلش" ? er.message : "تعذر رفع صورة", "err"); }
+    }
+    btn.disabled = false; btn.textContent = "نشر";
+    if (ok) { toast(`انرفعت ${pl(ok, "صورة")} ✓ شكراً 🤍`); PF = f.p.value; await loadPics(true); pics(el); }
+  };
+  const list = await loadPics();
+  const cnt = (i) => list.filter((x) => x.para === i).length;
+  const drawF = () => {
+    $("#hb-pf", el).innerHTML = `<button class="cat ${!PF ? "on" : ""}" data-pf="">الكل (${list.length})</button>` + IDS.map((i) => `<button class="cat ${PF === i ? "on" : ""}" data-pf="${i}" dir="ltr"><i>${esc(P(i).n.replace(/^(\w)\w+/, "$1."))}</i> ${cnt(i)}</button>`).join("");
+    $$("[data-pf]", el).forEach((b) => (b.onclick = () => { PF = b.dataset.pf; drawF(); drawG(); }));
+  };
+  const drawG = () => {
+    const L = list.filter((x) => !PF || x.para === PF), g = $("#hb-grid", el);
+    if (!L.length) { g.innerHTML = `<div class="hb-empty">📭 ${PF ? `ماكو صور لـ ${sci(P(PF).n)} بعد` : "ماكو صور بعد"} — كون أول واحد يرفع 💪</div>`; return; }
+    g.innerHTML = L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${x.t}" alt="" loading="lazy"><figcaption><b dir="ltr">${esc((P(x.para) || {}).n || "")}</b><small dir="ltr">${esc(x.sp || "")}</small>${x.cap ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
+      ${x.uid === (S.user && S.user.uid) || canLectures() ? `<button class="hb-del" data-del="${esc(x.id)}" aria-label="حذف">🗑</button>` : ""}</figure>`).join("");
+    $$("[data-pic]", g).forEach((fg) => (fg.onclick = (e) => { if (e.target.closest("[data-del]")) return; zoom(L, L.findIndex((x) => x.id === fg.dataset.pic)); }));
+    $$("[data-del]", g).forEach((b) => (b.onclick = async () => {
+      if (!confirm("تحذف الصورة؟")) return;
+      try { await S.api.del(`hubpics/${b.dataset.del}`); await S.api.del(`hubpicd/${b.dataset.del}`).catch(() => {}); toast("انحذفت"); await loadPics(true); pics(el); } catch { toast("تعذر الحذف", "err"); }
+    }));
+  };
+  drawF(); drawG();
+}
+const full = new Map();
+const fullOf = (id) => { if (!full.has(id)) full.set(id, S.api.get(`hubpicd/${id}`).then((x) => (x && x.d) || "").catch(() => "")); return full.get(id); };
+function zoom(L, k, hideAns = false) {
+  const z = document.createElement("div"); z.className = "img-zoom";
+  const draw = async () => {
+    const x = L[k];
+    z.innerHTML = `<img src="${x.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${L.length > 1 ? `<button class="zn zp">‹</button><button class="zn zf">›</button>` : ""}
+      ${hideAns ? "" : `<span class="zc" dir="ltr">${esc((P(x.para) || {}).n || "")} · ${esc(x.sp || "")} — ${k + 1}/${L.length}</span>`}`;
+    const d = await fullOf(x.id); const im = z.querySelector("img"); if (d && im && L[k] === x) im.src = d;
+  };
+  z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) { k = (k - 1 + L.length) % L.length; return draw(); } if (t.classList.contains("zf")) { k = (k + 1) % L.length; return draw(); } if (t.tagName === "IMG") return; z.remove(); };
+  draw(); document.body.appendChild(z);
+}
+
+/* ---------- 🎯 التدريب ---------- */
+function train(el) {
+  const s = st(), best = s.mock.length ? Math.max(...s.mock.map((m) => Math.round((m.sc / m.max) * 100))) : null;
+  el.innerHTML = `<div class="hb-tr">
+    <button class="hb-tc main" id="hb-mock"><span>🎯</span><div><strong>امتحان تجريبي — ${HUB.stations} محطات</strong><small>نفس نظام الامتحان: بكل محطة سلايد/صورة، و<b dir="ltr">Q A: Identify</b> + <b dir="ltr">Q B</b> من الفروع التسعة. بالآخر تشوف الأجوبة النموذجية وتصحح نفسك.</small>${best != null ? `<em>أعلى نتيجة: ${best}% · ${pl(s.mock.length, "محاولة")}</em>` : ""}</div></button>
+    <button class="hb-tc" id="hb-quick"><span>⚡</span><div><strong>أسئلة سريعة</strong><small>10 أسئلة MCQ من المادة — تشتغل بدون نت وبدون حد يومي.</small>${s.quick.length ? `<em>آخر نتيجة: ${s.quick[s.quick.length - 1].sc}/${s.quick[s.quick.length - 1].n}</em>` : ""}</div></button>
+    <button class="hb-tc" id="hb-aiq"><span>🤖</span><div><strong>أسئلة بالذكاء الاصطناعي</strong><small>المساعد يكتبلك أسئلة جديدة من الـ 14 طفيلي بس.</small></div></button>
+    <button class="hb-tc" id="hb-wrong" ${s.wrong.length ? "" : "disabled"}><span>📕</span><div><strong>أخطائي</strong><small>${s.wrong.length ? `${pl(s.wrong.length, "سؤال")} غلطت بيه — راجعه قبل الامتحان` : "لحد هسة ماكو — بعد التدريب تطلع هنا"}</small></div></button>
+  </div>`;
+  $("#hb-mock", el).onclick = () => mockSetup(el);
+  $("#hb-quick", el).onclick = () => quick(el);
+  $("#hb-aiq", el).onclick = () => aiQuiz(el);
+  $("#hb-wrong", el).onclick = () => wrongList(el);
+}
+const backBtn = (el) => { const b = document.createElement("button"); b.className = "btn sm ghost hb-back"; b.textContent = "→ رجوع للتدريب"; b.onclick = () => { clearInterval(timerId); train(el); }; return b; };
+
+// ⚡ أسئلة سريعة من المادة نفسها (بدون AI)
+function makeQuick(ids = IDS, n = 10) {
+  const out = [];
+  const pool = ids.flatMap((i) => [...P(i).clues.map((c) => ({ i, t: "clue", c })), { i, t: "dis" }, { i, t: "inf" }, { i, t: "dx" }]);
+  for (const q of shuffle(pool)) {
+    if (out.length >= n) break;
+    const others = shuffle(IDS.filter((x) => x !== q.i));
+    if (q.t === "clue") out.push({ q: `Which parasite? — ${q.c}`, o: shuffle([q.i, ...others.slice(0, 3)]).map((x) => P(x).n), a: P(q.i).n, ex: P(q.i).f.feat.split("\n")[0], sci: true });
+    else if (q.t === "dis") { const os = [...new Set(others.map((x) => P(x).f.dis))].slice(0, 3); out.push({ q: `Disease name of ${P(q.i).n}?`, o: shuffle([P(q.i).f.dis, ...os]), a: P(q.i).f.dis, ex: "" }); }
+    else if (q.t === "inf") { const own = P(q.i).f.inf.split("\n")[0]; const os = [...new Set(others.map((x) => P(x).f.inf.split("\n")[0]).filter((x) => x !== own))].slice(0, 3); out.push({ q: `Infective stage of ${P(q.i).n}?`, o: shuffle([own, ...os]), a: own, ex: "" }); }
+    else { const own = P(q.i).f.dx.split("\n")[0]; const os = [...new Set(others.map((x) => P(x).f.dx.split("\n")[0]).filter((x) => x !== own))].slice(0, 3); if (os.length === 3) out.push({ q: `Diagnostic stage of ${P(q.i).n}?`, o: shuffle([own, ...os]), a: own, ex: P(q.i).f.dx.split("\n").slice(1).join(" ") }); }
+  }
+  return out;
+}
+function quick(el, ids, given = null, title = "⚡ أسئلة سريعة") {
+  const Q = given || makeQuick(ids || IDS); let k = 0, sc = 0;
+  const draw = () => {
+    if (k >= Q.length) {
+      if (!given || title.startsWith("🤖")) upd((s) => { s.quick.push({ t: Date.now(), sc, n: Q.length }); s.quick = s.quick.slice(-20); });
+      drawSteps();
+      el.innerHTML = `<div class="hb-res"><span>${sc / Q.length >= 0.8 ? "🔥" : sc / Q.length >= 0.5 ? "👍" : "📚"}</span><h3 dir="ltr">${sc} / ${Q.length}</h3><p>${sc / Q.length >= 0.8 ? "ممتاز! جرّب الامتحان التجريبي هسة" : "راجع الأخطاء وعيد الجولة"}</p>
+        <div class="hb-row"><button class="btn primary" id="hb-again">جولة ثانية</button><button class="btn" id="hb-tom">🎯 الامتحان التجريبي</button></div></div>`;
+      el.prepend(backBtn(el));
+      $("#hb-again", el).onclick = () => (given ? aiQuiz(el) : quick(el, ids)); $("#hb-tom", el).onclick = () => mockSetup(el); return;
+    }
+    const q = Q[k];
+    el.innerHTML = `<div class="hb-q"><p class="hb-qh">${esc(title)} · ${k + 1}/${Q.length}</p><h4 dir="ltr">${esc(q.q)}</h4>
+      <div class="hb-opts">${q.o.map((o, n) => `<button data-o="${n}" dir="ltr">${q.sci ? sci(o) : esc(o)}</button>`).join("")}</div><div id="hb-ex"></div></div>`;
+    el.prepend(backBtn(el));
+    $$("[data-o]", el).forEach((b) => (b.onclick = () => {
+      const pick = q.o[+b.dataset.o], ok = pick === q.a; if (ok) sc++;
+      else upd((s) => { if (!s.wrong.some((w) => w.q === q.q)) s.wrong.push({ q: q.q, a: q.a, ex: q.ex || "" }); s.wrong = s.wrong.slice(-60); });
+      $$("[data-o]", el).forEach((x) => { x.disabled = true; const v = q.o[+x.dataset.o]; if (v === q.a) x.classList.add("ok"); else if (x === b) x.classList.add("no"); });
+      $("#hb-ex", el).innerHTML = `<div class="hb-exp ${ok ? "ok" : "no"}"><b>${ok ? "✓ صح" : "✗ غلط"}</b>${q.ex ? `<p dir="ltr">${esc(q.ex)}</p>` : ""}<button class="btn primary" id="hb-nx">${k + 1 < Q.length ? "التالي ←" : "النتيجة"}</button></div>`;
+      $("#hb-nx", el).onclick = () => { k++; draw(); };
+    }));
+  };
+  draw();
+}
+function wrongList(el) {
+  const s = st();
+  el.innerHTML = `<h3>📕 أخطائي (${s.wrong.length})</h3><div class="hb-wr">${s.wrong.map((w, n) => `<div><p dir="ltr">${esc(w.q)}</p><b dir="ltr">✓ ${esc(w.a)}</b>${w.ex ? `<small dir="ltr">${esc(w.ex)}</small>` : ""}<button class="hb-del s" data-w="${n}" aria-label="فهمته">✓ فهمته</button></div>`).join("")}</div>`;
+  el.prepend(backBtn(el));
+  $$("[data-w]", el).forEach((b) => (b.onclick = () => { upd((x) => x.wrong.splice(+b.dataset.w, 1)); wrongList(el); }));
+}
+
+// 🎯 الامتحان التجريبي: 10 محطات، كل محطة طفيلي مختلف
+function mockSetup(el) {
+  el.innerHTML = `<div class="hb-ms"><h3>🎯 امتحان تجريبي</h3>
+    <ul><li>${HUB.stations} محطات — بكل وحدة طفيلي مختلف.</li><li>إذا الطلبة رافعين صورة للطفيلي تطلعلك الصورة، وإذا لا يطلعلك وصف السلايد.</li><li>تكتب الجواب مثل الامتحان (بالإنكليزي)، وبالآخر تشوف الجواب النموذجي وتصحح نفسك.</li></ul>
+    <label class="hb-sw"><input type="checkbox" id="hb-tm" checked> ⏱️ وقت لكل محطة <select id="hb-tmv"><option value="60">1 دقيقة</option><option value="90" selected>1.5 دقيقة</option><option value="120">2 دقيقة</option></select></label>
+    <p class="hb-mini">الوقت هنا للتدريب بس — التبليغ الرسمي ما ذكر وقت المحطة.</p>
+    <button class="btn primary" id="hb-go">ابدأ ←</button></div>`;
+  el.prepend(backBtn(el));
+  $("#hb-go", el).onclick = async () => {
+    const list = await loadPics().catch(() => []);
+    const ids = shuffle(IDS).slice(0, HUB.stations);
+    const S2 = ids.map((i, n) => {
+      const imgs = list.filter((x) => x.para === i), pic = imgs.length ? imgs[Math.floor(Math.random() * imgs.length)] : null;
+      const spc = pic ? (P(i).sp.find((x) => x.n === pic.sp) || P(i).sp[0]) : P(i).sp[Math.floor(Math.random() * P(i).sp.length)];
+      const br = HUB.branches[Math.floor(Math.random() * HUB.branches.length)][0];
+      return { n: n + 1, i, pic, spc, br, kind: pic ? "🖼️ Lab Slide" : spc.k === "egg" ? "🔬 Microscope" : "🖼️ Lab Slide", A: "", B: "", g: null };
+    });
+    const t = $("#hb-tm", el).checked ? +$("#hb-tmv", el).value : 0;
+    station(el, S2, 0, t);
+  };
+}
+function station(el, L, k, sec) {
+  clearInterval(timerId);
+  if (k >= L.length) return mockReview(el, L);
+  const x = L[k];
+  el.innerHTML = `<div class="hb-st"><div class="hb-st-h"><span>Station <b>${x.n}</b> / ${L.length}</span><span class="hb-kind" dir="ltr">${x.kind}</span>${sec ? `<span class="hb-tmr" id="hb-tmr">${sec}</span>` : ""}</div>
+    <div class="hb-spec">${x.pic ? `<img src="${x.pic.t}" alt="" id="hb-sp-img"><small>اضغط للتكبير</small>` : `<div class="hb-desc"><small>وصف السلايد (ماكو صورة مرفوعة بعد)</small><p dir="ltr">${esc(x.spc.d)}</p></div>`}</div>
+    <label class="field"><span dir="ltr">Q A: Identify</span><input id="hb-a" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Egg of Genus species" value="${esc(x.A)}"></label>
+    <label class="field"><span dir="ltr">Q B: ${esc(x.br === "feat" ? "Main features of this slide" : BR[x.br])}?</span><textarea id="hb-b" rows="3" dir="ltr" placeholder="Your answer…">${esc(x.B)}</textarea></label>
+    <div class="hb-row"><button class="btn primary" id="hb-next">${k + 1 < L.length ? "المحطة الجاية ←" : "سلّم الورقة"}</button>${k ? `<button class="btn ghost" id="hb-prev">→ السابقة</button>` : ""}</div></div>`;
+  const keep = () => { x.A = $("#hb-a", el).value.trim(); x.B = $("#hb-b", el).value.trim(); };
+  if (x.pic) $("#hb-sp-img", el).onclick = () => zoom([x.pic], 0, true);
+  $("#hb-next", el).onclick = () => { keep(); station(el, L, k + 1, sec); };
+  if (k) $("#hb-prev", el).onclick = () => { keep(); station(el, L, k - 1, sec); };
+  if (sec) {
+    let left = sec;
+    timerId = setInterval(() => {
+      const t = $("#hb-tmr", el); if (!t || !document.body.contains(t)) return clearInterval(timerId);
+      left--; t.textContent = left; t.classList.toggle("hot", left <= 15);
+      if (left <= 0) { keep(); toast("⏱️ خلص الوقت — المحطة الجاية"); station(el, L, k + 1, sec); }
+    }, 1000);
+  }
+  $("#hb-a", el).focus({ preventScroll: true });
+}
+// تصحيح الـ Identify: اسم الطفيلي (Genus + species) مع سماح بغلطة إملائية بسيطة
+const GEN = [...new Set(IDS.map((i) => P(i).n.split(" ")[0].toLowerCase()))];
+const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+function checkA(ans, name) {
+  const w = ans.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean), [g, s] = name.toLowerCase().split(" ");
+  let gi = -1; w.forEach((x, n) => { if (gi < 0 && (x === g || (x.length > 4 && lev(x, g) <= 2))) gi = n; });
+  const ok = gi >= 0 && w[gi + 1] && (w[gi + 1] === s || (s.length > 4 && lev(w[gi + 1], s) <= 2));
+  // قاعدة الفرع: Genus يبدي Capital والـ species small — نفحصها على أي اسم من الـ 14 مكتوب بالجواب
+  let caps = "";
+  const toks = ans.split(/[^A-Za-z]+/).filter(Boolean);
+  toks.forEach((a, n) => { if (caps || !GEN.some((G) => G === a.toLowerCase() || (a.length > 4 && lev(a.toLowerCase(), G) <= 2))) return;
+    const b = toks[n + 1]; if (a[0] !== a[0].toUpperCase()) caps = "الـ Genus لازم يبدي بحرف Capital"; else if (b && b[0] !== b[0].toLowerCase()) caps = "الـ species يبدي بحرف small"; });
+  return { ok: !!ok, caps };
+}
+function mockReview(el, L) {
+  L.forEach((x) => { const r = checkA(x.A, P(x.i).n); x.aOk = r.ok; x.caps = r.caps; });
+  const total = () => L.reduce((a, x) => a + (x.aOk ? 1 : 0) + (x.g || 0), 0);
+  const draw = () => {
+    const sc = total(), max = L.length * 2, pend = L.filter((x) => x.g == null).length;
+    el.innerHTML = `<div class="hb-res sm"><h3 dir="ltr">${sc} / ${max}</h3><p>${pend ? `صحّح Q B لـ ${pl(pend, "محطة")} حتى تكمل النتيجة` : `تقريباً <b>${((sc / max) * HUB.grade).toFixed(1)} من ${HUB.grade}</b> — تقدير تدريبي بس`}</p></div>
+      <div class="hb-rv">${L.map((x, n) => `<div class="hb-rvi"><h5><span>Station ${x.n}</span><span dir="ltr">${sci(P(x.i).n)} · ${esc(x.spc.n)}</span></h5>
+        <div class="hb-ra ${x.aOk ? "ok" : "no"}"><small dir="ltr">Q A — Identify</small><p dir="ltr">${x.A ? esc(x.A) : "<i>ما جاوبت</i>"}</p><b>${x.aOk ? "✓ صح" : `✗ الصح: <span dir="ltr">${esc(x.spc.n)} of ${sci(P(x.i).n)}</span>`}</b>${x.caps ? `<em>⚠️ ${x.caps}</em>` : ""}</div>
+        <div class="hb-rb"><small dir="ltr">Q B — ${esc(BR[x.br])}</small><p dir="ltr">${x.B ? esc(x.B) : "<i>ما جاوبت</i>"}</p>
+          <details ${x.g == null ? "open" : ""}><summary>الجواب النموذجي</summary><p dir="ltr">${nl(x.br === "feat" ? x.spc.d + "\n" + P(x.i).f.feat : P(x.i).f[x.br])}</p></details>
+          <div class="hb-grade">${[[1, "✓ صح"], [0.5, "½ ناقص"], [0, "✗ غلط"]].map(([v, t]) => `<button data-g="${n}" data-v="${v}" class="${x.g === v ? "on" : ""}">${t}</button>`).join("")}<button data-ai="${n}" class="ai">🤖 صحّحلي</button></div><div class="hb-ain" id="hb-ai${n}">${x.aiNote ? esc(x.aiNote) : ""}</div></div></div>`).join("")}</div>
+      <div class="hb-row"><button class="btn primary" id="hb-fin" ${pend ? "disabled" : ""}>حفظ النتيجة</button><button class="btn" id="hb-re">امتحان ثاني</button></div>`;
+    el.prepend(backBtn(el));
+    $$("[data-g]", el).forEach((b) => (b.onclick = () => { L[+b.dataset.g].g = +b.dataset.v; draw(); }));
+    $$("[data-ai]", el).forEach((b) => (b.onclick = async () => {
+      const x = L[+b.dataset.ai], out = $("#hb-ai" + b.dataset.ai, el);
+      if (!x.B) return toast("ما كاتب جواب", "err");
+      b.disabled = true; out.textContent = "🤖 يصحح…";
+      try {
+        const r = await ai([{ role: "user", parts: [{ text: `Question: ${BR[x.br]} of ${P(x.i).n}.\nModel answer: ${x.br === "feat" ? x.spc.d + " " + P(x.i).f.feat : P(x.i).f[x.br]}\nStudent answer: ${x.B}\nGrade the student answer vs the model answer for a practical OSPE station. Return JSON {"score":1|0.5|0,"note":"جملة وحدة باللهجة العراقية: شنو الناقص أو الغلط"}` }] }], "You are a strict but fair parasitology examiner. Judge only against the model answer.", { json: true, max: 300 });
+        const j = JSON.parse(r); x.g = [0, 0.5, 1].includes(+j.score) ? +j.score : x.g; x.aiNote = "🤖 " + (j.note || ""); draw();
+      } catch (e) { out.textContent = aiErr(e); b.disabled = false; }
+    }));
+    $("#hb-fin", el).onclick = () => {
+      upd((s) => { s.mock.push({ t: Date.now(), sc: total(), max: L.length * 2 }); s.mock = s.mock.slice(-20);
+        L.forEach((x) => { if (!x.aOk && !s.wrong.some((w) => w.q === `Identify: ${x.spc.d}`)) s.wrong.push({ q: `Identify: ${x.spc.d}`, a: `${x.spc.n} of ${P(x.i).n}`, ex: "" });
+          if ((x.g || 0) < 1) { const q = `${BR[x.br]} of ${P(x.i).n}?`; if (!s.wrong.some((w) => w.q === q)) s.wrong.push({ q, a: (x.br === "feat" ? P(x.i).f.feat : P(x.i).f[x.br]).replace(/\n/g, " "), ex: "" }); } });
+        s.wrong = s.wrong.slice(-60); });
+      drawSteps(); toast("انحفظت النتيجة ✓ والأخطاء انضافت لـ«أخطائي»"); train(el);
+    };
+    $("#hb-re", el).onclick = () => mockSetup(el);
+  };
+  draw();
+}
+
+/* ---------- 🤖 الذكاء الاصطناعي ---------- */
+const FACTS = () => IDS.map((i) => `## ${P(i).n} (${P(i).c}) — Lab ${labOf(i).n}\n${HUB.branches.map(([k, v]) => `- ${v}: ${P(i).f[k].replace(/\n/g, " | ")}`).join("\n")}`).join("\n\n");
+const SYS = () => `انت «مساعد امتحان Parasitology» بمنصة MUCOM 50 (المرحلة الثالثة، طب المستنصرية).
+الامتحان: الفصلي الثاني العملي، ${HUB.stations} محطات (Microscope أو Lab Slides)، كل محطة Q A: Identify و Q B من الفروع: ${HUB.branches.map(([, v]) => v).join("، ")}.
+المادة المطلوبة بس هذني الـ ${IDS.length} طفيلي (Labs 6–10): ${IDS.map((i) => P(i).n).join("، ")}.
+- أي طفيلي غيرهم: قول بوضوح إنه «غير مطلوب بهذا الامتحان» حسب توجيه الفرع، وارجع للمطلوب.
+- احچي باللهجة العراقية، والمصطلحات والأسماء العلمية بالإنكليزي. خلي الشرح مركّز ويثبت بالراس (مقارنات، طرق تمييز السلايدات، أفخاخ الامتحان).
+- الاسم العلمي: Genus بحرف Capital و species small.
+- اعتمد على المعلومات تحت. إذا شي مو موجود بيها قوله بحذر، وذكّر إن المرجع محاضرة العملي والنظري.
+
+[المادة]
+${FACTS()}`;
+async function ai(contents, system, opts) {
+  const m = await import("./ai.js");
+  if (!(await m.aiReady())) throw new Error("off");
+  m.useQuota();
+  return m.geminiRaw(contents, system, opts);
+}
+const aiErr = (e) => (e.message === "off" ? "المساعد الذكي مو مفعّل هسة." : e.message === "daily" ? "خلص حدّك اليومي من أسئلة المساعد — جرّب باچر، أو استخدم «أسئلة سريعة» (بدون حد)." : "صار خطأ بالاتصال، جرّب مرة ثانية.");
+async function aiQuiz(el) {
+  el.innerHTML = `<div class="hb-ms"><h3>🤖 أسئلة بالذكاء الاصطناعي</h3><p>اختار شنو تريد:</p>
+    <div class="cats wrap">${[["all", "كل المادة"], ...HUB.labs.map((l) => [String(l.n), `Lab ${l.n}`])].map(([k, v], n) => `<button class="cat ${n ? "" : "on"}" data-l="${k}" dir="ltr">${v}</button>`).join("")}</div>
+    <button class="btn primary" id="hb-gen">اكتبلي 10 أسئلة</button><p class="hb-mini">المساعد ممكن يغلط — المرجع المحاضرة. كل توليد ينحسب سؤال من حدّك اليومي.</p></div>`;
+  el.prepend(backBtn(el));
+  let lab = "all";
+  $$("[data-l]", el).forEach((b) => (b.onclick = () => { lab = b.dataset.l; $$("[data-l]", el).forEach((x) => x.classList.toggle("on", x === b)); }));
+  $("#hb-gen", el).onclick = async () => {
+    const btn = $("#hb-gen", el); btn.disabled = true; btn.textContent = "🤖 يكتب…";
+    const ids = lab === "all" ? IDS : HUB.labs.find((l) => String(l.n) === lab).ids;
+    try {
+      const r = await ai([{ role: "user", parts: [{ text: `Write 10 high-yield single-best-answer MCQs in English for an OSPE parasitology station exam, ONLY about: ${ids.map((i) => P(i).n).join(", ")}. Cover the Q B branches (infective stage, stages, pathology & harmful stage, habitat, diagnosis, main features of slides, transmission, disease name, vector/IH scientific names) and slide identification clues. 4 options each, one correct, plausible distractors from the same list. Return JSON: [{"q":"...","o":["...","...","...","..."],"a":0,"ex":"one-line explanation"}]` }] }], SYS(), { json: true, max: 3500 });
+      let Q = JSON.parse(r); if (!Array.isArray(Q)) Q = Q.questions || [];
+      Q = Q.filter((q) => q && q.q && Array.isArray(q.o) && q.o.length >= 2 && q.o[q.a] != null).slice(0, 10).map((q) => ({ q: q.q, o: q.o, a: q.o[q.a], ex: q.ex || "" }));
+      if (!Q.length) throw new Error("bad");
+      quick(el, null, Q, "🤖 أسئلة الذكاء");
+    } catch (e) { btn.disabled = false; btn.textContent = "اكتبلي 10 أسئلة"; toast(e.message === "bad" ? "الجواب طلع ناقص، جرّب مرة ثانية" : aiErr(e), "err"); }
+  };
+}
+let CHAT = [];
+function ask(el) {
+  el.innerHTML = `<div class="hb-chat"><div class="hb-log" id="hb-log"></div>
+    <div class="cats wrap" id="hb-sug">${["شلون أميّز بيوض S. haematobium و S. mansoni و S. japonicum؟", "قارنلي بين T. saginata و T. solium بجدول", "شنو الـ infective stage لكل الطفيليات؟", "اختبرني بسؤال محطة"].map((x) => `<button class="cat">${x}</button>`).join("")}</div>
+    <form id="hb-af" class="ai-f"><textarea name="q" rows="1" maxlength="1200" placeholder="اسأل عن أي طفيلي من المادة…" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form></div>`;
+  drawChat();
+  $$("#hb-sug button", el).forEach((b) => (b.onclick = () => askSend(b.textContent)));
+  const f = $("#hb-af", el);
+  f.onsubmit = (e) => { e.preventDefault(); const q = f.q.value.trim(); if (q) { f.q.value = ""; askSend(q); } };
+}
+function drawChat() {
+  const log = $("#hb-log", B); if (!log) return;
+  const md = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "• $1").replace(/\n/g, "<br>");
+  log.innerHTML = (CHAT.length ? CHAT : [{ role: "model", text: "هلا 👋 آني مساعد امتحان الطفيليات. أعرف بس الـ 14 طفيلي المطلوبين — اسألني عن أي واحد، أو قلي «اختبرني»." }])
+    .map((m) => `<div class="msg ${m.role}" dir="auto">${m.role === "user" ? esc(m.text) : md(m.text)}</div>`).join("");
+  log.scrollTop = log.scrollHeight;
+}
+async function askSend(q) {
+  if (TAB !== "ask") go("ask");
+  CHAT.push({ role: "user", text: q }); CHAT.push({ role: "model", text: "…" }); drawChat();
+  try {
+    const t = await ai(CHAT.slice(0, -1).slice(-10).map((m) => ({ role: m.role, parts: [{ text: m.text }] })), SYS(), { max: 1400 });
+    CHAT[CHAT.length - 1].text = t;
+  } catch (e) { CHAT[CHAT.length - 1].text = aiErr(e); }
+  drawChat();
+}
