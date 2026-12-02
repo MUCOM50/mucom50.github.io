@@ -26,7 +26,7 @@ export const hubActive = () => Date.now() < new Date(HUB.ends).getTime() && !S.g
 
 /* ---------- التقدّم (بتلفون الطالب) ---------- */
 const LK = () => `mucom50.hub.${HUB.id}.${S.user ? S.user.uid : "x"}`;
-function st() { try { return { read: false, done: {}, pics: false, mock: [], quick: [], wrong: [], ...(JSON.parse(localStorage.getItem(LK()) || "{}")) }; } catch { return { read: false, done: {}, pics: false, mock: [], quick: [], wrong: [] }; } }
+function st() { try { return { read: false, done: {}, pics: false, mock: [], quick: [], wrong: [], fc: {}, ...(JSON.parse(localStorage.getItem(LK()) || "{}")) }; } catch { return { read: false, done: {}, pics: false, mock: [], quick: [], wrong: [], fc: {} }; } }
 function save(s) { try { localStorage.setItem(LK(), JSON.stringify(s)); } catch {} }
 const upd = (fn) => { const s = st(); fn(s); save(s); return s; };
 function steps(s = st()) {
@@ -35,12 +35,14 @@ function steps(s = st()) {
     { k: "read", t: "اقرأ موعدك وآلية الامتحان", ok: s.read, tab: "info" },
     { k: "study", t: `ادرس الطفيليات (${nd}/${IDS.length})`, ok: nd === IDS.length, part: nd / IDS.length, tab: "mat" },
     { k: "pics", t: "شوف صور السلايدات", ok: s.pics, tab: "pics" },
+    { k: "cards", t: `بطاقات الاستذكار (${fcKnown(s)}/${IDS.length * HUB.branches.length})`, ok: fcKnown(s) >= IDS.length * HUB.branches.length * 0.8, part: Math.min(1, fcKnown(s) / (IDS.length * HUB.branches.length * 0.8)), tab: "train", act: "cards" },
     { k: "quick", t: "جاوب أسئلة سريعة (جولة كاملة)", ok: s.quick.length > 0, tab: "train" },
     { k: "mock", t: "سوّي امتحان تجريبي كامل (10 محطات)", ok: s.mock.length > 0, tab: "train" }
   ];
 }
+const fcKnown = (s) => Object.values(s.fc || {}).filter((v) => v === 1).length;
 function pct(s = st()) {
-  const w = { read: 1, study: 4, pics: 1, quick: 1, mock: 3 }, sp = steps(s);
+  const w = { read: 1, study: 3, cards: 2, pics: 1, quick: 1, mock: 3 }, sp = steps(s);
   const tot = Object.values(w).reduce((a, b) => a + b, 0);
   return Math.round((sp.reduce((a, x) => a + w[x.k] * (x.ok ? 1 : x.part || 0), 0) / tot) * 100);
 }
@@ -78,13 +80,13 @@ export async function hubCard(el) {
   el.innerHTML = `<article class="hb-card" id="hb-open" tabindex="0">
     <div class="hb-c-top"><span class="hb-badge">🔬 امتحان الأسبوع الجاي</span>${countdown(x)}</div>
     <h3>${esc(HUB.title)}</h3>
-    <p class="hb-c-en" dir="ltr">${esc(HUB.en)} · Labs 6–10 · ${HUB.stations} Stations · ${HUB.grade} درجات</p>
+    <p class="hb-c-en"><bdi dir="ltr">Labs 6–10 · ${HUB.stations} Stations</bdi> · ${HUB.grade} درجات من السعي</p>
     <div class="hb-c-when">📍 ${x ? `موعدك <b>${whenTxt(x)}</b> <small>(${esc(x.sub)}${x.moved ? " — موعد معدّل" : ""})</small>` : `من ${fmtD(parse(HUB.starts))} لحد 9/12 — كل كروب بوقت مختبر الطفيليات مالته`}</div>
     <div class="hb-prog"><div class="hb-bar"><i style="width:${p}%"></i></div><b>${p}%</b></div>
     <p class="hb-c-next">${nx ? `الخطوة الجاية: <b>${esc(nx.t)}</b>` : "🎉 كملت كل الخطوات — راجع أخطاءك وسوّي تجريبي ثاني"}</p>
     <div class="hb-c-act">
       <button class="btn primary" data-hb="${nx ? nx.tab : "train"}">${p ? "كمّل ←" : "ابدأ التحضير ←"}</button>
-      <button class="btn sm ghost" data-hb="train">🎯 تجريبي</button><button class="btn sm ghost" data-hb="pics">🖼️ الصور</button><button class="btn sm ghost" data-hb="ask">🤖 اسأل</button>
+      <div class="hb-c-mini"><button data-hb="train">🎯<span>تجريبي</span></button><button data-hb="cards">🃏<span>بطاقات</span></button><button data-hb="pics">🖼️<span>الصور</span></button><button data-hb="ask">🤖<span>اسأل</span></button></div>
     </div>
   </article>`;
   $$("[data-hb]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openHub(b.dataset.hb); }));
@@ -99,25 +101,30 @@ export async function openHub(tab = "info") {
   TAB = tab;
   B = openSheet(`<div class="hb"><div class="hb-hero" id="hb-hero"></div>
     <div class="hb-steps" id="hb-steps"></div>
-    <nav class="hb-tabs" role="tablist">${[["info", "📋 التفاصيل"], ["mat", "🧫 المادة"], ["pics", "🖼️ الصور"], ["train", "🎯 التدريب"], ["ask", "🤖 اسأل"]].map(([k, v]) => `<button data-tab-h="${k}">${v}</button>`).join("")}</nav>
+    <nav class="hb-tabs" role="tablist">${[["info", "📋", "التفاصيل"], ["mat", "🧫", "المادة"], ["pics", "🖼️", "الصور"], ["train", "🎯", "التدريب"], ["ask", "🤖", "اسأل"]].map(([k, i, v]) => `<button data-tab-h="${k}"><i>${i}</i><span>${v}</span></button>`).join("")}</nav>
     <div id="hb-body" class="hb-body"></div></div>`, "full hbs");
   await hero();
   $$("[data-tab-h]", B).forEach((b) => (b.onclick = () => go(b.dataset.tabH)));
-  go(tab);
+  if (tab === "cards") { go("train"); cardsSetup($("#hb-body", B)); } else go(tab);
 }
 async function hero() {
   const x = await mySlot();
-  $("#hb-hero", B).innerHTML = `<span class="hb-badge">🔬 ${esc(HUB.en)}</span><h2>${esc(HUB.title)}</h2>
-    <div class="hb-chips"><span>📅 <bdi dir="ltr">6–9/12/2026</bdi></span><span>🧪 ${HUB.stations} Stations</span><span>📝 ${HUB.grade} درجات من السعي</span><span dir="ltr">Labs 6 → 10</span></div>
-    <div class="hb-me">${x ? `<div><small>موعدك (${esc(x.sub)})</small><strong>${whenTxt(x)}</strong>${x.moved ? `<em>⚠️ ${esc(x.note)}</em>` : `<em>بوقت مختبر الطفيليات مالتك حسب الجدول</em>`}</div>${countdown(x)}`
-      : `<div><small>الموعد</small><strong>كل كروب بوقت مختبره</strong><em>شوف جدول المجاميع بـ«التفاصيل»</em></div>`}</div>`;
+  $("#hb-hero", B).innerHTML = `<div class="hb-h1"><span class="hb-badge">🔬 Parasitology · Labs 6–10</span>${countdown(x)}</div>
+    <h2>${esc(HUB.title)}</h2>
+    <div class="hb-me">📍 ${x ? `موعدك <strong>${whenTxt(x)}</strong> <small>(${esc(x.sub)}${x.moved ? ` · ⚠️ ${esc(x.note)}` : ""})</small>` : `<strong>كل كروب بوقت مختبره</strong> <small>(شوف «التفاصيل»)</small>`}</div>`;
   drawSteps();
 }
+let STEPS_OPEN = false;
 function drawSteps() {
-  const s = st(), p = pct(s);
-  $("#hb-steps", B).innerHTML = `<div class="hb-prog"><div class="hb-bar"><i style="width:${p}%"></i></div><b>جاهزيتك ${p}%</b></div>
-    <ol>${steps(s).map((x, i) => `<li class="${x.ok ? "ok" : ""}" data-go="${x.tab}"><i>${x.ok ? "✓" : i + 1}</i><span>${esc(x.t)}</span></li>`).join("")}</ol>`;
-  $$("[data-go]", B).forEach((li) => (li.onclick = () => go(li.dataset.go)));
+  const s = st(), p = pct(s), sp = steps(s), nx = sp.find((x) => !x.ok);
+  $("#hb-steps", B).innerHTML = `<div class="hb-sbar"><div class="hb-prog"><div class="hb-bar"><i style="width:${p}%"></i></div><b>جاهزيتك ${p}%</b></div>
+      <button class="hb-stg" id="hb-stg">${STEPS_OPEN ? "إخفاء ▴" : `الخطوات ${sp.filter((x) => x.ok).length}/${sp.length} ▾`}</button></div>
+    ${nx && !STEPS_OPEN ? `<button class="hb-next" data-go="${nx.tab}" ${nx.act ? `data-act="${nx.act}"` : ""}>▶ الخطوة الجاية: <b>${esc(nx.t)}</b></button>` : ""}
+    ${STEPS_OPEN ? `<ol>${sp.map((x, i) => `<li class="${x.ok ? "ok" : ""}" data-go="${x.tab}" ${x.act ? `data-act="${x.act}"` : ""}><i>${x.ok ? "✓" : i + 1}</i><span>${esc(x.t)}</span></li>`).join("")}</ol>
+      <button class="hb-reset" id="hb-reset">↺ صفّر تقدّمي</button>` : ""}`;
+  $$("[data-go]", B).forEach((li) => (li.onclick = () => { go(li.dataset.go); if (li.dataset.act === "cards") cardsSetup($("#hb-body", B)); }));
+  $("#hb-stg", B).onclick = () => { STEPS_OPEN = !STEPS_OPEN; drawSteps(); };
+  const r = $("#hb-reset", B); if (r) r.onclick = () => { if (confirm("تصفّر كل تقدّمك بالخانة (الخطوات، البطاقات، النتائج، الأخطاء)؟")) { save({}); drawSteps(); go(TAB); } };
   refreshCard();
 }
 function go(t) {
@@ -174,20 +181,22 @@ async function info(el) {
 let BRV = "";
 function mat(el) {
   const s = st();
-  el.innerHTML = `<div class="hb-srcb">📗 <b>مطابق لملازم العملي + النظري</b> (Labs 6–10 · Trematoda 1–5 · Cestodes 1–6) ومرتّب حسب فروع Question B.<br><span class="hb-ref">📘 السطر الرمادي = مو موجود بأي ملزمة (أسماء species من المراجع) — إذا الدكتور طلب الاسم العلمي اكتب الـ Genus المذكور بالملزمة.</span><br><span class="hb-cfl">⚠️ = العملي والنظري مختلفين بالرقم — اسأل الدكتور شنو يعتمد.</span></div>
+  el.innerHTML = `<div class="hb-srcb">📗 <b>مطابق لملازم العملي + النظري</b><span><i class="hb-ref">📘 رمادي = مو بأي ملزمة (اكتب الـ Genus المذكور)</i><i class="hb-cfl">⚠️ = العملي والنظري مختلفين</i></span></div>
+    ${keyTables()}
     <div class="hb-brv"><span>📊 قارن فرع واحد لكل الطفيليات:</span><div class="cats">${HUB.branches.map(([k, v]) => `<button class="cat ${BRV === k ? "on" : ""}" data-brv="${k}" dir="ltr">${esc(v.replace(/ \(.*\)/, ""))}</button>`).join("")}</div></div>
     <div id="hb-brt"></div>
     ${HUB.labs.map((l) => `<section class="hb-lab"><h3 dir="ltr">Lab ${l.n} · ${esc(l.t)} <small>${l.ids.filter((i) => s.done[i]).length}/${l.ids.length} ✓</small></h3>
       ${l.ids.map((i) => `<details class="hb-p ${s.done[i] ? "dn" : ""}" data-p="${i}"><summary><span>${sci(P(i).n)}<small>${esc(P(i).c)}</small></span><button class="hb-tick" data-tick="${i}" aria-label="خلصته">${s.done[i] ? "✓" : ""}</button></summary>
         <div class="hb-pb">${HUB.branches.map(([k, v], n) => `<div class="hb-f"><h5 dir="ltr"><i>${n + 1}</i>${esc(v)}</h5><p dir="ltr">${nl(P(i).f[k])}</p></div>`).join("")}
           <div class="hb-f"><h5>🧫 سلايدات الملزمة</h5><ul dir="ltr">${P(i).sp.map((x) => `<li><b>${esc(x.gen ? x.n + " (" + P(i).n.split(" ")[0] + " spp.)" : x.n)}:</b> ${esc(x.d)}</li>`).join("")}</ul></div>
-          <div class="hb-row"><button class="btn sm primary" data-tick2="${i}">${s.done[i] ? "✓ خلصته" : "✓ خلصت دراسته"}</button><button class="btn sm" data-qp="${i}">⚡ اختبرني بيه</button><button class="btn sm" data-askp="${i}">🤖 اشرحلي</button><button class="btn sm ghost" data-picp="${i}">🖼️ صوره</button></div>
+          <div class="hb-row"><button class="btn sm primary" data-tick2="${i}">${s.done[i] ? "✓ خلصته" : "✓ خلصت دراسته"}</button><button class="btn sm" data-cp="${i}">🃏 بطاقاته</button><button class="btn sm" data-qp="${i}">⚡ اختبرني بيه</button><button class="btn sm" data-askp="${i}">🤖 اشرحلي</button><button class="btn sm ghost" data-picp="${i}">🖼️ صوره</button></div>
         </div></details>`).join("")}</section>`).join("")}`;
   const tick = (i) => { const n = upd((s2) => { s2.done[i] = !s2.done[i]; }); drawSteps(); mat(el); const d = $(`[data-p="${i}"]`, el); if (d && !n.done[i]) d.open = true;
     if (n.done[i] && IDS.every((x) => n.done[x])) toast("🎉 خلصت كل الطفيليات! هسة جرّب الامتحان التجريبي"); };
   $$("[data-tick]", el).forEach((b) => (b.onclick = (e) => { e.preventDefault(); tick(b.dataset.tick); }));
   $$("[data-tick2]", el).forEach((b) => (b.onclick = () => tick(b.dataset.tick2)));
   $$("[data-qp]", el).forEach((b) => (b.onclick = () => { go("train"); quick($("#hb-body", B), [b.dataset.qp]); }));
+  $$("[data-cp]", el).forEach((b) => (b.onclick = () => { go("train"); cards($("#hb-body", B), [b.dataset.cp]); }));
   $$("[data-askp]", el).forEach((b) => (b.onclick = () => { go("ask"); askSend(`اشرحلي ${P(b.dataset.askp).n} بطريقة تثبت بالراس: الـ life cycle، الـ infective & diagnostic stages، وشلون أميّز سلايداته بالمحطة.`); }));
   $$("[data-picp]", el).forEach((b) => (b.onclick = () => { PF = b.dataset.picp; go("pics"); }));
   const brt = () => {
@@ -271,12 +280,14 @@ function train(el) {
   const s = st(), best = s.mock.length ? Math.max(...s.mock.map((m) => Math.round((m.sc / m.max) * 100))) : null;
   el.innerHTML = `<div class="hb-tr">
     <button class="hb-tc main" id="hb-mock"><span>🎯</span><div><strong>امتحان تجريبي — ${HUB.stations} محطات</strong><small>نفس نظام الامتحان: بكل محطة سلايد/صورة، و<b dir="ltr">Q A: Identify</b> + <b dir="ltr">Q B</b> من الفروع التسعة. بالآخر تشوف الأجوبة النموذجية وتصحح نفسك.</small>${best != null ? `<em>أعلى نتيجة: ${best}% · ${pl(s.mock.length, "محاولة")}</em>` : ""}</div></button>
+    <button class="hb-tc" id="hb-cards"><span>🃏</span><div><strong>بطاقات الاستذكار (Active recall)</strong><small>السؤال قدامك (مثلاً <b dir="ltr">Infective stage of T. solium</b>)، تتذكر الجواب براسك وبعدين تقلب البطاقة. اللي ما تعرفه يرجعلك.</small><em>عرفت ${fcKnown(s)} من ${IDS.length * HUB.branches.length} بطاقة</em></div></button>
     <button class="hb-tc" id="hb-quick"><span>⚡</span><div><strong>أسئلة سريعة</strong><small>10 أسئلة MCQ من المادة — تشتغل بدون نت وبدون حد يومي.</small>${s.quick.length ? `<em>آخر نتيجة: ${s.quick[s.quick.length - 1].sc}/${s.quick[s.quick.length - 1].n}</em>` : ""}</div></button>
     <button class="hb-tc" id="hb-aiq"><span>🤖</span><div><strong>أسئلة بالذكاء الاصطناعي</strong><small>المساعد يكتبلك أسئلة جديدة من الـ 14 طفيلي بس.</small></div></button>
     <button class="hb-tc" id="hb-wrong" ${s.wrong.length ? "" : "disabled"}><span>📕</span><div><strong>أخطائي</strong><small>${s.wrong.length ? `${pl(s.wrong.length, "سؤال")} غلطت بيه — راجعه قبل الامتحان` : "لحد هسة ماكو — بعد التدريب تطلع هنا"}</small></div></button>
   </div>`;
   $("#hb-mock", el).onclick = () => mockSetup(el);
-  $("#hb-quick", el).onclick = () => quick(el);
+  $("#hb-quick", el).onclick = () => pickScope(el, "⚡ أسئلة سريعة", (ids) => quick(el, ids));
+  $("#hb-cards", el).onclick = () => cardsSetup(el);
   $("#hb-aiq", el).onclick = () => aiQuiz(el);
   $("#hb-wrong", el).onclick = () => wrongList(el);
 }
@@ -428,6 +439,108 @@ function mockReview(el, L) {
     $("#hb-re", el).onclick = () => mockSetup(el);
   };
   draw();
+}
+
+// اختيار النطاق: كل المادة أو مختبر واحد
+function pickScope(el, title, run, extra = "") {
+  el.innerHTML = `<div class="hb-ms"><h3>${esc(title)}</h3><p>منين تريد؟</p>
+    <div class="hb-scope">${[["all", "كل المادة", `${IDS.length} طفيلي`], ...HUB.labs.map((l) => [String(l.n), `Lab ${l.n}`, l.t])].map(([k, v, d]) => `<button data-sc="${k}"><b dir="ltr">${esc(v)}</b><small dir="ltr">${esc(d)}</small></button>`).join("")}</div>${extra}</div>`;
+  el.prepend(backBtn(el));
+  $$("[data-sc]", el).forEach((b) => (b.onclick = () => run(b.dataset.sc === "all" ? IDS : HUB.labs.find((l) => String(l.n) === b.dataset.sc).ids)));
+}
+// 🃏 بطاقات الاستذكار: كل طفيلي × الفروع التسعة
+function cardsSetup(el) {
+  const s = st(), unk = Object.entries(s.fc || {}).filter(([, v]) => v === 0).map(([k]) => k);
+  pickScope(el, "🃏 بطاقات الاستذكار", (ids) => cards(el, ids),
+    unk.length ? `<button class="btn block" id="hb-unk">🔁 بس البطاقات اللي ما عرفتها (${unk.length})</button>` : "");
+  const u = $("#hb-unk", el); if (u) u.onclick = () => cards(el, null, unk);
+}
+function cards(el, ids, keys = null) {
+  let Q = shuffle(keys || (ids || IDS).flatMap((i) => HUB.branches.map(([k]) => `${i}.${k}`)));
+  const again = new Set(), N = Q.length; let k = 0, ok = 0;
+  const draw = () => {
+    if (k >= Q.length) {
+      const s = st(); IDS.forEach((i) => { if (HUB.branches.every(([b]) => s.fc[`${i}.${b}`] === 1) && !s.done[i]) s.done[i] = true; }); save(s); drawSteps();
+      el.innerHTML = `<div class="hb-res"><span>${ok / N >= 0.8 ? "🔥" : "📚"}</span><h3 dir="ltr">${ok} / ${N}</h3><p>عرفتها من أول مرة. ${again.size ? `${pl(again.size, "بطاقة")} رجعتلك لأن ما عرفتها.` : ""}</p>
+        <div class="hb-row"><button class="btn primary" id="hb-c2">جولة ثانية</button><button class="btn" id="hb-c3">🎯 الامتحان التجريبي</button></div></div>`;
+      el.prepend(backBtn(el));
+      $("#hb-c2", el).onclick = () => cardsSetup(el); $("#hb-c3", el).onclick = () => mockSetup(el); return;
+    }
+    const [i, b] = Q[k].split("."), n = HUB.branches.findIndex(([x]) => x === b) + 1;
+    el.innerHTML = `<div class="hb-fc"><p class="hb-qh">🃏 ${Math.min(k + 1, N)}/${N}${k >= N ? " · 🔁 مراجعة" : ""} · <span dir="ltr">Lab ${labOf(i).n}</span></p>
+      <div class="hb-fcard" id="hb-fcard"><div class="f"><small dir="ltr">Q B · ${n}</small><h4 dir="ltr">${esc(BR[b])}</h4><p>${sci(P(i).n)}</p><em>تذكّر الجواب براسك… وبعدين اقلب</em></div>
+        <div class="bk" hidden><small dir="ltr">${esc(BR[b])} — ${esc(P(i).n)}</small><p dir="ltr">${nl(P(i).f[b])}</p></div></div>
+      <button class="btn primary block" id="hb-flip">↻ اقلب البطاقة</button>
+      <div class="hb-fcb" hidden><button class="no" id="hb-no">✗ ما عرفتها</button><button class="ok" id="hb-ok">✓ عرفتها</button></div></div>`;
+    el.prepend(backBtn(el));
+    const flip = () => { $(".f", el).hidden = true; $(".bk", el).hidden = false; $("#hb-flip", el).hidden = true; $(".hb-fcb", el).hidden = false; };
+    $("#hb-flip", el).onclick = flip; $("#hb-fcard", el).onclick = flip;
+    $("#hb-ok", el).onclick = () => { if (!again.has(Q[k])) ok++; const key = Q[k]; upd((s) => { s.fc[key] = 1; }); k++; draw(); };
+    $("#hb-no", el).onclick = () => { const key = Q[k]; upd((s) => { s.fc[key] = 0; }); if (!again.has(key)) { again.add(key); Q.push(key); } k++; draw(); };
+  };
+  draw();
+}
+// 🔑 أهم المقارنات (من ملازم العملي + النظري)
+function keyTables() {
+  const T = (title, head, rows) => `<details class="hb-kt"><summary>${title}</summary><div class="hb-ktw"><table dir="ltr" style="min-width:${head.length > 3 ? 520 : 100}${head.length > 3 ? "px" : "%"}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, j) => (j ? `<td>${c}</td>` : `<th>${c}</th>`)).join("")}</tr>`).join("")}</tbody></table></div></details>`;
+  const G = (title, rows) => `<details class="hb-kt"><summary>${title}</summary><div class="hb-kg" dir="ltr">${rows.map(([h, v]) => `<div><b>${h}</b><p>${v}</p></div>`).join("")}</div></details>`;
+  return `<section class="hb-keys"><h3>🔑 أهم المقارنات <small>(أكثر شي ينسأل — اضغط على أي وحدة)</small></h3>
+  ${T("🥚 بيوض الـ Schistosoma", ["", "S. haematobium", "S. mansoni", "S. japonicum"], [
+    ["Spine", "<b>Terminal</b>", "<b>Large lateral</b>", "<b>Knob-like</b> lateral (small)"],
+    ["Egg", "Elongated ~150 × 50 µm", "Large, rounded both ends", "Rounded 70–100 µm"],
+    ["Found in", "<b>Urine</b>", "Stool", "Stool"],
+    ["Adult habitat", "Vesical & pelvic venous plexus", "Inferior mesenteric v.", "Superior mesenteric v."],
+    ["Snail (IH)", "<i>Bulinus</i>", "<i>Biomphalaria</i>", "<i>Oncomelania</i>"],
+    ["Male tegument", "Thick tuberculate", "Warty tubercles; testes 6–9", "Smooth; testes ~7"],
+    ["Key outcome", "Haematuria, bladder fibrosis, SCC", "Dysentery, hepatic fibrosis, portal HTN", "Liver cirrhosis, cerebral; most eggs"]])}
+  ${T("🐄🐖 T. saginata ضد T. solium", ["", "T. saginata", "T. solium"], [
+    ["Name", "Beef / hookless", "Pork / armed (hook)"],
+    ["Length", "4–10 m (up to 25)", "2–4 m (&lt;4)"],
+    ["Scolex", "Large pear / quadrate, 4 suckers, <b>NO rostellum, NO hooks</b>", "Small globular, 4 suckers + <b>rostellum, double circle of hooks</b>"],
+    ["Gravid branches", "<b>&gt;12</b> (lab 13–30 · theory 15–20)", "<b>&lt;12</b> (7–12)"],
+    ["Proglottids", "Actively motile, singly", "Passive, chains of 5–6"],
+    ["IH", "Cattle", "Pig (man = accidental IH)"],
+    ["Infective stage", "Cysticercus bovis", "Cysticercus cellulosae + <b>Egg</b> (cysticercosis)"],
+    ["Harmful stage", "Adult", "<b>Cysticercus</b> (neurocysticercosis)"],
+    ["Egg", "Identical — Taenia spp.", "Identical — Taenia spp."]])}
+  ${T("🐁 H. nana ضد H. diminuta", ["", "H. nana", "H. diminuta"], [
+    ["Size", "1.5–4 cm (smallest)", "20–60 cm"],
+    ["Rostellum", "Protrusible, <b>with hooklets</b>", "Rudimentary / absent, <b>NO hooks</b>"],
+    ["Egg", "<b>Polar filaments</b> (4–8)", "Polar thickening, <b>NO filaments</b>"],
+    ["IH", "<b>Not required</b> (direct; insects optional)", "Required — insects"],
+    ["Infective stage", "Egg", "Cysticercoid in insect"],
+    ["Definitive host", "Man (& rodents)", "Rats, mice (man accidental)"]])}
+  ${G("🎯 الـ Infective stage — جمّعها", [
+    ["Metacercaria", "<i>C. sinensis</i> (fish) · <i>F. buski</i> (water plants) · <i>H. heterophyes</i> (fish) · <i>P. westermani</i> (crabs)"],
+    ["Cercaria — skin penetration", "<i>S. haematobium</i> · <i>S. mansoni</i> · <i>S. japonicum</i>"],
+    ["Cysticercus", "<i>T. saginata</i> (C. bovis — beef) · <i>T. solium</i> (C. cellulosae — pork)"],
+    ["Egg", "<i>H. nana</i> · <i>T. solium</i> → cysticercosis · <i>E. granulosus</i> → hydatid"],
+    ["Cysticercoid in insect", "<i>H. diminuta</i> (beetles, fleas) · <i>D. caninum</i> (flea)"],
+    ["Plerocercoid", "<i>D. latum</i> (fish)"]])}
+  ${G("🔬 وين نلگى الـ Diagnostic stage؟", [
+    ["Urine", "<i>S. haematobium</i> egg"],
+    ["Sputum (or stool)", "<i>P. westermani</i> egg"],
+    ["Stool — eggs", "<i>C. sinensis</i> · <i>F. buski</i> · <i>H. heterophyes</i> · <i>S. mansoni</i> · <i>S. japonicum</i> · <i>H. nana</i> · <i>H. diminuta</i> · <i>D. latum</i>"],
+    ["Stool / perianal — gravid segments & eggs", "<i>T. saginata</i> · <i>T. solium</i>"],
+    ["Egg capsules", "<i>D. caninum</i>"],
+    ["Imaging & serology (no eggs in stool)", "<i>E. granulosus</i> hydatid cyst · cysticercosis"]])}
+  ${G("🥚 البيوض: Operculated ولا لا؟", [
+    ["Operculated", "<i>C. sinensis</i> (embryonated + knob) · <i>F. buski</i> (unembryonated) · <i>H. heterophyes</i> (embryonated) · <i>P. westermani</i> (unembryonated, golden) · <i>D. latum</i> (unembryonated + knob)"],
+    ["Non-operculated", "<i>Schistosoma</i> (spine) · <i>Taenia</i> & <i>Echinococcus</i> (radially striated) · <i>H. nana</i> (polar filaments) · <i>H. diminuta</i>"]])}
+  ${G("🪝 الـ Scolex: بيه hooks لو لا؟", [
+    ["NO hooks", "<i>T. saginata</i> · <i>H. diminuta</i> (rudimentary rostellum) · <i>D. latum</i> (2 bothria, no suckers)"],
+    ["Hooks", "<i>T. solium</i> (double circle) · <i>H. nana</i> (crown) · <i>D. caninum</i> (6 rows) · <i>E. granulosus</i> (double row)"]])}
+  ${G("⚠️ الـ Harmful stage", [
+    ["Adult", "<i>C. sinensis</i> · <i>F. buski</i> · <i>H. heterophyes</i> · <i>P. westermani</i> · <i>T. saginata</i> · <i>H. nana</i> · <i>H. diminuta</i> · <i>D. caninum</i> · <i>D. latum</i>"],
+    ["Egg", "<i>S. haematobium</i> · <i>S. mansoni</i> · <i>S. japonicum</i>"],
+    ["Larva", "<i>T. solium</i> (cysticercus) · <i>E. granulosus</i> (hydatid cyst)"]])}
+  ${G("👅 الـ Suckers بالـ Trematodes", [
+    ["F. buski", "Oral sucker <b>smaller</b> than ventral"],
+    ["P. westermani", "Oral & ventral <b>almost equal</b>"],
+    ["H. heterophyes", "<b>3 suckers</b>: oral, ventral + genital"],
+    ["C. sinensis", "Oral sucker globose, small acetabulum"],
+    ["Schistosoma", "Oral small, ventral large; male gynecophoric canal"]])}
+  </section>`;
 }
 
 /* ---------- 🤖 الذكاء الاصطناعي ---------- */
