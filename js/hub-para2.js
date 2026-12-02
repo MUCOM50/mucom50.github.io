@@ -1,5 +1,5 @@
 // 🔬 خانة امتحان Parasitology الفصلي الثاني (عملي — 10 Stations)
-// المصدر الرسمي: تبليغ الفرع (announcements/JylieEiVrg5603dJDYsK). المادة العلمية مرجع سريع — الأساس محاضرات العملي والنظري.
+// المصدر الرسمي: تبليغ الفرع (announcements/JylieEiVrg5603dJDYsK). المادة مطابقة لملازم العملي؛ أسطر 📘 من المراجع.
 export const HUB = {
   id: "para2",
   title: "امتحان Parasitology الفصلي الثاني",
@@ -36,280 +36,287 @@ export const HUB = {
     { n: 9, t: "Cestodes", ids: ["hn", "hd", "dc"] },
     { n: 10, t: "Cestodes", ids: ["dl", "eg"] }
   ],
+  // المحتوى مطابق لملازم العملي (Helminthes 2026–2027, Labs 6–10).
+  // أي سطر يبدي بـ 📘 مو مذكور بملزمة العملي — إضافة من المراجع، يتأكد منها الطالب من المحاضرات النظرية.
+  // gen: true = سلايد عام للجنس بالملزمة (مثل Schistosoma spp. / Taenia spp.)
+  src: "ملازم العملي Helminthes 2026–2027 (Labs 6–10)",
   P: {
     cs: {
-      n: "Clonorchis sinensis", c: "Chinese (Oriental) liver fluke",
+      n: "Clonorchis sinensis", c: "Chinese liver fluke",
       f: {
-        inf: "Metacercaria — encysted in the flesh of freshwater fish.",
-        stg: "Egg → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria → Adult",
-        path: "Harmful stage: Adult.\nIrritation + toxins in bile ducts → epithelial hyperplasia, periductal fibrosis, cholangitis, biliary obstruction (jaundice), gallstones, cirrhosis; associated with cholangiocarcinoma.",
-        hab: "Adult: bile ducts of man (DH; dogs & cats = reservoir).\nEgg: passed in stool → water.\nMiracidium → sporocyst → redia → cercaria: inside the snail (1st IH).\nMetacercaria: muscles / under scales of freshwater fish (2nd IH).",
-        dx: "Diagnostic stage: Egg.\nMethods: stool examination (direct smear / concentration), duodenal aspirate; ultrasound & serology are supportive.",
-        feat: "Adult: flat, elongated leaf-shaped, transparent (10–25 mm); two deeply branched testes one behind the other in the posterior third; unbranched intestinal caeca.\nEgg: small (~30 µm), yellowish-brown, operculated with prominent opercular shoulders, small knob at the abopercular end, embryonated — 'electric bulb' shape.",
-        mot: "Eating raw / undercooked / pickled freshwater fish containing metacercariae.",
-        dis: "Clonorchiasis (Oriental liver fluke disease).",
-        vec: "1st IH (snail): Parafossarulus manchouricus (also Bithynia spp.).\n2nd IH: freshwater fish (family Cyprinidae — carp)."
+        inf: "Metacercariae — in freshwater fish.",
+        stg: "Egg (embryonated, with miracidium) → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria → Adult\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Adult (in the bile ducts).\nMild infections: often no symptoms.\nSevere infections: jaundice (yellow skin or eyes).\nChronic: long-term infection → bile duct cancer (cholangiocarcinoma) — a classified carcinogen.",
+        hab: "Adult: liver small bile ducts of the final host.\nEgg: passed in faeces → water.\nLarval stages (miracidium → sporocyst → redia → cercaria): freshwater snail (1st IH).\nMetacercaria: freshwater fish (2nd IH).",
+        dx: "Diagnostic stage: Egg (contains a fully developed miracidium) in faeces.\n📘 Methods: stool examination (direct / concentration), duodenal aspirate.",
+        feat: "A. Adult: long, lanceolate body; digestive tract simple — short oesophagus, 2 unbranched intestinal ceca; 2 branched testes; vitelline glands many, lateral; uterus coiled; ovary single.\nB. Egg: distinct operculum, small knob at the opposite end, contains a fully developed miracidium when discharged in the faeces.",
+        mot: "Eating raw, undercooked, salted, pickled or smoked freshwater fish containing metacercariae.",
+        dis: "Clonorchiasis.",
+        vec: "1st IH: freshwater snails.\n2nd IH: freshwater fish.\nFinal host: mammals (humans, dogs, cats).\n📘 Snail: Parafossarulus manchouricus (Bithynia spp.); fish: family Cyprinidae."
       },
       sp: [
-        { k: "adult", n: "Adult worm", d: "Transparent leaf-shaped fluke; two deeply BRANCHED testes in TANDEM in the posterior third." },
-        { k: "egg", n: "Egg", d: "Tiny operculated egg with prominent opercular SHOULDERS and a small abopercular knob; contains a miracidium ('electric bulb')." }
+        { k: "adult", n: "Adult", d: "Long lanceolate fluke; 2 unbranched intestinal ceca; 2 BRANCHED testes posteriorly; lateral vitelline glands; coiled uterus; single ovary." },
+        { k: "egg", n: "Egg", d: "Small egg with a distinct operculum and a small knob at the opposite end; contains a fully developed miracidium." }
       ],
-      clues: ["Operculated egg with opercular shoulders + abopercular knob ('electric bulb')", "Adult lives in the BILE DUCTS; associated with cholangiocarcinoma", "Two deeply branched testes in tandem in the posterior third"]
+      clues: ["Egg with distinct operculum + small knob at the opposite end, contains miracidium", "Adult in the liver small bile ducts; risk of cholangiocarcinoma", "Long lanceolate fluke with 2 branched testes", "Infection from raw / salted / smoked freshwater fish"]
     },
     fb: {
-      n: "Fasciolopsis buski", c: "Giant intestinal fluke",
+      n: "Fasciolopsis buski", c: "The giant intestinal fluke",
       f: {
-        inf: "Metacercaria — encysted on aquatic (water) plants.",
-        stg: "Egg → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria → Adult",
-        path: "Harmful stage: Adult.\nAttachment → inflammation, ulceration & bleeding of intestinal mucosa; heavy infection → diarrhoea, malabsorption, intestinal obstruction; toxic metabolites → oedema of face, abdominal wall & legs, ascites; eosinophilia.",
-        hab: "Adult: small intestine (duodenum & jejunum) of man (pig = reservoir).\nEgg: stool → water.\nLarval stages: inside the snail.\nMetacercaria: on the surface of water plants.",
-        dx: "Diagnostic stage: Egg (occasionally adult in stool / vomit).\nMethod: stool examination (direct / concentration).",
-        feat: "Adult: LARGEST intestinal fluke (2–7.5 cm), thick & fleshy, NO cephalic cone, ventral sucker large & close to the oral sucker, unbranched caeca, two branched testes in tandem.\nEgg: large (~135 × 80 µm), ovoid, yellowish-brown, thin shell, small operculum, unembryonated — like Fasciola hepatica egg.",
-        mot: "Ingestion of metacercariae on raw water plants (peeling water caltrop / water chestnut with the teeth).",
+        inf: "Metacercariae — on aquatic plants (water chestnuts, lotus roots, bamboo shoots).",
+        stg: "Egg (unembryonated) → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria (on water plants) → Adult\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Adult.\nMild to moderate: diarrhoea, abdominal pain, fever, vomiting, malabsorption.\nSevere: intestinal obstruction, ascites, anasarca / facial oedema (severe protein loss & systemic toxaemia).",
+        hab: "Adult: human duodenum & jejunum (small intestine).\nEgg: faeces → water.\nLarval stages: snail.\nMetacercaria: on aquatic plants.",
+        dx: "Diagnostic stage: Egg (unembryonated) in faeces.\n📘 Method: stool examination; egg large, operculated, similar to Fasciola hepatica egg.",
+        feat: "A. Adult: large fleshy worm, 20–75 mm × 8–20 mm; oral sucker SMALLER than ventral sucker; testes highly branched in the posterior 3/5 of the body; small branched ovary; short convoluted uterus; similar to but larger than F. hepatica.",
+        mot: "Humans and pigs ingest raw, unwashed or poorly cooked water plants carrying metacercariae.",
         dis: "Fasciolopsiasis.",
-        vec: "IH (snails): Segmentina spp. & Hippeutis spp. (planorbid snails).\nPlants carrying metacercariae: Trapa natans (water caltrop), Eliocharis tuberosa (water chestnut)."
+        vec: "IH: snail; metacercariae on aquatic plants (water chestnuts, lotus roots, bamboo shoots).\nReservoir: pigs.\n📘 Snails: Segmentina spp. & Hippeutis spp.; plant: Trapa natans (water caltrop)."
       },
       sp: [
-        { k: "adult", n: "Adult worm", d: "Very large fleshy fluke WITHOUT a cephalic cone; unbranched intestinal caeca; branched testes in tandem." },
-        { k: "egg", n: "Egg", d: "LARGE ovoid operculated egg, thin shell, unembryonated (looks like Fasciola egg)." }
+        { k: "adult", n: "Adult", d: "LARGE fleshy fluke (20–75 mm); oral sucker smaller than ventral sucker; highly branched testes in the posterior 3/5; like F. hepatica but larger." }
       ],
-      clues: ["Largest intestinal fluke; no cephalic cone", "Metacercariae encyst on water plants (water caltrop / chestnut)", "Toxic oedema of face & legs in heavy infection"]
+      clues: ["The giant intestinal fluke (20–75 mm)", "Metacercariae on water chestnuts / lotus roots / bamboo shoots", "Oral sucker smaller than the ventral sucker; testes highly branched in posterior 3/5", "Severe cases: anasarca / facial oedema from protein loss"]
     },
     hh: {
-      n: "Heterophyes heterophyes", c: "Small intestinal fluke",
+      n: "Heterophyes heterophyes", c: "Minute intestinal fish fluke",
       f: {
-        inf: "Metacercaria — in the muscles of fish (mullet, Tilapia).",
-        stg: "Egg (embryonated) → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria → Adult",
-        path: "Harmful stage: Adult (+ eggs in ectopic sites).\nMild inflammation of intestinal mucosa → colicky abdominal pain, mucous diarrhoea; eggs may enter lymph / blood → myocarditis & heart failure, brain lesions.",
-        hab: "Adult: small intestine (between the villi of jejunum).\nEgg: stool (ectopic: heart, brain).\nLarval stages: inside the snail.\nMetacercaria: muscles of fish.",
-        dx: "Diagnostic stage: Egg.\nMethod: stool examination (direct / concentration).",
-        feat: "Adult: tiny pear-shaped fluke (1–2 mm), spiny tegument, THREE suckers — oral, ventral and a GENITAL sucker (gonotyl) beside the ventral sucker; two oval testes side by side at the posterior end.\nEgg: small (~28 µm), light brown, operculated, embryonated, without prominent shoulders.",
-        mot: "Eating raw / undercooked / insufficiently salted fish (e.g. fesikh) containing metacercariae.",
+        inf: "Metacercariae — in the flesh of fish.",
+        stg: "Egg (embryonated) → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria (fish) → Adult\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Adult (+ eggs in ectopic sites).\nDiarrhoea, colicky abdominal pain, nausea, malabsorption.\nSystemic (rare but serious): eggs enter lymphatics & bloodstream → ectopic embolization → granulomas, myocardial damage (heart failure) or neurological deficits (heart / brain).",
+        hab: "Adult: small intestine.\nEgg: faeces (ectopic: heart, brain).\nLarval stages: brackish or freshwater snail (1st IH).\nMetacercaria: flesh of fish (2nd IH).",
+        dx: "Diagnostic stage: Egg (embryonated) in faeces.\n📘 Method: stool examination; egg small, operculated, like Clonorchis egg.",
+        feat: "A. Adult: very small (≈1.0–1.7 × 0.3–0.7 mm); intestinal ceca unbranched; 3 suckers — oral, ventral and GENITAL; genital sucker adjacent to the ventral sucker; 2 rounded unbranched testes.",
+        mot: "Eating raw, undercooked or poorly salted contaminated fish.",
         dis: "Heterophyiasis.",
-        vec: "1st IH (snail): Pirenella conica.\n2nd IH (fish): Mugil cephalus (mullet), Tilapia nilotica."
+        vec: "1st IH: brackish or freshwater snails.\n2nd IH: fish (metacercariae in the flesh).\nDefinitive hosts: humans & fish-eating mammals (dogs, cats) or birds.\n📘 Snail: Pirenella conica; fish: Mugil cephalus (mullet), Tilapia."
       },
       sp: [
-        { k: "adult", n: "Adult worm", d: "Tiny pear-shaped fluke with THREE suckers (genital sucker beside the ventral sucker) and two oval testes side by side." },
-        { k: "egg", n: "Egg", d: "Small operculated embryonated egg without prominent opercular shoulders." }
+        { k: "adult", n: "Adult", d: "Very small fluke with THREE suckers (oral, ventral and a genital sucker adjacent to the ventral sucker) and 2 rounded unbranched testes." }
       ],
-      clues: ["Three suckers: oral, ventral and genital sucker (gonotyl)", "Infection from salted / undercooked mullet (fesikh)", "Eggs may reach the heart → myocarditis"]
+      clues: ["Three suckers: oral, ventral and genital", "Minute intestinal fish fluke — 2 rounded unbranched testes", "Eggs may embolize to heart / brain → heart failure, neurological deficits", "Infection from raw or poorly salted fish"]
     },
     pw: {
-      n: "Paragonimus westermani", c: "Lung fluke",
+      n: "Paragonimus westermani", c: "Oriental lung fluke (pulmonary fluke)",
       f: {
-        inf: "Metacercaria — in freshwater crabs & crayfish.",
-        stg: "Egg (unembryonated) → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria → Adult",
-        path: "Harmful stage: Adult.\nAdults in the lungs → inflammatory reaction & fibrous cysts → chronic cough, chest pain, haemoptysis with rusty-brown sputum ('endemic haemoptysis') — mimics pulmonary TB; ectopic cerebral paragonimiasis → seizures.",
-        hab: "Adult: lungs, inside fibrous cysts (usually in pairs) near bronchioles; ectopic: brain, liver, abdominal wall.\nEgg: coughed up in sputum or swallowed → stool.\nLarval stages: inside the snail.\nMetacercaria: gills / muscles of crabs & crayfish.",
-        dx: "Diagnostic stage: Egg.\nMethods: sputum examination (also stool, pleural fluid); chest X-ray; serology.",
-        feat: "Adult: thick, plump, ovoid 'coffee bean' fluke (7–12 mm), reddish-brown, spiny tegument, ventral sucker near the middle, lobed testes side by side, lobed ovary.\nEgg: golden-brown (~85 × 55 µm), thick shell thickened at the abopercular end, flattened operculum with shoulders, unembryonated.",
-        mot: "Eating raw / undercooked / pickled (wine-soaked) crabs or crayfish containing metacercariae.",
-        dis: "Paragonimiasis (pulmonary distomiasis, endemic haemoptysis).",
-        vec: "1st IH (snails): Semisulcospira spp. (Melania), Thiara spp.\n2nd IH: freshwater crabs (Eriocheir, Potamon) & crayfish."
+        inf: "Metacercariae — encysted in crustaceans (crabs, crayfish).",
+        stg: "Egg (unembryonated) → Miracidium → Sporocyst → Redia → Cercaria → Metacercaria (crab) → Adult\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Adult.\nPersistent cough, chest pain, difficulty breathing, characteristically rusty or chocolate-coloured haemoptysis (blood / pus).\nEctopic paragonimiasis: brain, spinal cord or abdominal organs.",
+        hab: "Adult: lungs.\nEgg: sputum (or swallowed → faeces).\nLarval stages: freshwater snail (1st IH).\nMetacercaria: crabs / crayfish (2nd IH).",
+        dx: "Diagnostic stage: Egg (unembryonated) in sputum or faeces.\n📘 Methods: sputum / stool examination, chest X-ray, serology.",
+        feat: "A. Adult: rounded, 7.5–12 mm long × 4–6 mm wide × 3.5–5 mm deep; tegument covered in spines; wavy (2 unbranched) ceca; oral sucker & acetabulum almost EQUAL; ventral sucker in the middle; testes slightly branched, PARALLEL to each other; ovary single, anterior to testes.",
+        mot: "Eating raw, undercooked or pickled freshwater crustaceans (crabs) containing encysted metacercariae.",
+        dis: "Paragonimiasis.",
+        vec: "1st IH: freshwater snails.\n2nd IH: crustaceans — crabs or crayfish.\nDefinitive host: humans & mammals.\n📘 Snails: Semisulcospira spp.; crabs: Eriocheir, Potamon."
       },
       sp: [
-        { k: "adult", n: "Adult worm", d: "Thick ovoid 'coffee-bean' fluke, reddish-brown, spiny; lobed testes side by side." },
-        { k: "egg", n: "Egg", d: "Golden-brown operculated egg, flattened operculum, shell THICKENED at the abopercular end, unembryonated (found in SPUTUM)." }
+        { k: "adult", n: "Adult", d: "Rounded thick fluke (7.5–12 mm) with spiny tegument, wavy ceca, oral & ventral suckers almost equal, slightly branched testes side by side, ovary anterior to testes." }
       ],
-      clues: ["Eggs found in SPUTUM", "'Coffee-bean' shaped adult in lung cysts", "Infection from raw crabs / crayfish", "Rusty sputum — mimics TB"]
+      clues: ["Rusty / chocolate-coloured haemoptysis", "Rounded adult; oral sucker & acetabulum almost equal; parallel slightly-branched testes", "Infection from raw / pickled crabs", "Wavy ceca and spiny tegument"]
     },
     sh: {
       n: "Schistosoma haematobium", c: "Blood fluke — urinary",
       f: {
-        inf: "Cercaria (fork-tailed / furcocercous) — free in fresh water.",
-        stg: "Egg → Miracidium → Mother sporocyst → Daughter sporocyst → Cercaria → Schistosomulum → Adult (no redia, no metacercaria)",
-        path: "Harmful stage: Egg (trapped in tissues → granuloma).\nCercarial dermatitis at entry; Katayama fever (acute); chronic: terminal haematuria, dysuria, bladder granulomas & polyps, sandy patches, fibrosis & calcification of the bladder, ureteric obstruction → hydronephrosis & renal failure; squamous cell carcinoma of the bladder.",
-        hab: "Adult: vesical & pelvic venous plexuses (around the urinary bladder).\nEgg: bladder wall → urine.\nMiracidium & sporocysts: inside the snail.\nCercaria: free in water.\nSchistosomulum: migrates in blood → lungs → liver (portal) → vesical plexus.",
-        dx: "Diagnostic stage: Egg.\nMethods: urine examination (terminal urine, around midday) by sedimentation / filtration; bladder biopsy (cystoscopy); serology.",
-        feat: "Male: ~10–15 mm, gynecophoral canal, 4–5 testes, fine tubercles on the tegument.\nFemale: longer & slender (~20 mm), ovary in the posterior third, long uterus with many eggs (20–30).\nEgg: large (~140 × 60 µm), oval, NON-operculated, TERMINAL spine, contains a miracidium.",
-        mot: "Skin penetration by cercariae while wading / swimming / bathing in contaminated fresh water.",
-        dis: "Urinary schistosomiasis (urinary bilharziasis) — endemic in Iraq.",
-        vec: "IH (snail): Bulinus truncatus."
+        inf: "Cercaria (forked-tailed) — free-swimming in fresh water, actively penetrates human skin.",
+        stg: "Egg → Miracidium → Sporocyst (mother & daughter) → Cercaria → Schistosomulum → Adult\nSchistosoma has NO redia stage (and no metacercaria).",
+        path: "Harmful stage: Egg (trapped in the bladder wall → granuloma).\n📘 Terminal haematuria, dysuria, bladder fibrosis & calcification, obstructive uropathy; squamous cell carcinoma of the bladder.",
+        hab: "Adult: venous plexus of the urinary bladder.\nEgg: bladder wall → urine.\nLarval stages: snail.\nCercaria: fresh water.",
+        dx: "Diagnostic stage: Egg in URINE.\n📘 Methods: urine sedimentation / filtration (midday terminal urine), bladder biopsy, serology.",
+        feat: "Schistosoma spp. (all species): separate sexes (dioecious); male shorter & broader with a ventral longitudinal groove — gynecophoral canal — enclosing the long thin female (\"split body\"); oral & ventral suckers.\nOvum of S. haematobium: spine TERMINAL.\nCercaria: forked-tailed.",
+        mot: "Skin penetration by cercariae in fresh water.",
+        dis: "Schistosomiasis (bilharzia) — urinary.",
+        vec: "IH: freshwater snail.\n📘 Bulinus truncatus."
       },
       sp: [
-        { k: "adult", n: "Adult male & female (in copula)", d: "Male with gynecophoral canal holding a slender female; male has 4–5 testes; female ovary in the posterior third." },
-        { k: "egg", n: "Egg", d: "Large non-operculated egg with a TERMINAL spine, contains a miracidium (found in URINE)." },
-        { k: "cercaria", n: "Cercaria", d: "Fork-tailed (furcocercous) cercaria — the infective stage that penetrates skin." }
+        { k: "adult", n: "Adult male & female in copula", gen: true, d: "Schistosoma spp.: short broad male with gynecophoral canal enclosing the long thin female." },
+        { k: "male", n: "Adult male", gen: true, d: "Schistosoma spp. male: short, broad, oral & ventral suckers, gynecophoral canal." },
+        { k: "female", n: "Adult female", gen: true, d: "Schistosoma spp. female: long, thin, slender worm." },
+        { k: "egg", n: "Ovum", d: "Oval ovum with a TERMINAL spine (found in urine)." },
+        { k: "cercaria", n: "Cercaria", gen: true, d: "Schistosoma spp. cercaria — forked-tailed." }
       ],
-      clues: ["Egg with TERMINAL spine, found in urine", "Adults in the vesical venous plexus", "Associated with squamous cell carcinoma of the bladder", "Snail host: Bulinus truncatus"]
+      clues: ["Ovum with spine terminal — in urine", "Adults in the venous plexus of the urinary bladder", "Schistosoma: no redia stage; infective stage = cercaria penetrating skin", "Male with gynecophoral canal enclosing the female"]
     },
     sm: {
       n: "Schistosoma mansoni", c: "Blood fluke — intestinal",
       f: {
-        inf: "Cercaria (fork-tailed / furcocercous) — free in fresh water.",
-        stg: "Egg → Miracidium → Mother sporocyst → Daughter sporocyst → Cercaria → Schistosomulum → Adult (no redia, no metacercaria)",
-        path: "Harmful stage: Egg.\nIntestinal: colitis, bloody diarrhoea (dysentery), polyps; eggs carried to the liver → granulomas → periportal 'pipe-stem' (Symmers) fibrosis → portal hypertension, splenomegaly, oesophageal varices (haematemesis), ascites.",
-        hab: "Adult: inferior mesenteric veins (portal system draining the colon & rectum).\nEgg: wall of the colon → stool (some → liver).\nMiracidium & sporocysts: inside the snail.\nCercaria: free in water.\nSchistosomulum: blood → lungs → liver → mesenteric veins.",
-        dx: "Diagnostic stage: Egg.\nMethods: stool examination (Kato-Katz / concentration); rectal snip biopsy; serology.",
-        feat: "Male: 6–9 testes, COARSE tubercles on the tegument.\nFemale: ovary in the anterior half, short uterus with 1–2 eggs (usually one).\nEgg: ~140 × 60 µm, oval, non-operculated, LATERAL spine, contains a miracidium.",
-        mot: "Skin penetration by cercariae in contaminated fresh water.",
-        dis: "Intestinal schistosomiasis (intestinal / hepatosplenic bilharziasis).",
-        vec: "IH (snail): Biomphalaria alexandrina (Biomphalaria spp.)."
+        inf: "Cercaria (forked-tailed) — free-swimming in fresh water, actively penetrates human skin.",
+        stg: "Egg → Miracidium → Sporocyst (mother & daughter) → Cercaria → Schistosomulum → Adult\nSchistosoma has NO redia stage (and no metacercaria).",
+        path: "Harmful stage: Egg.\n📘 Intestinal: colitis, bloody diarrhoea, polyps; eggs to liver → periportal (pipe-stem) fibrosis → portal hypertension, splenomegaly, varices.",
+        hab: "Adult: inferior mesenteric veins.\nEgg: intestinal wall → STOOL.\nLarval stages: snail.\nCercaria: fresh water.",
+        dx: "Diagnostic stage: Egg in STOOL.\n📘 Methods: stool examination (Kato-Katz / concentration), rectal biopsy, serology.",
+        feat: "Schistosoma spp.: dioecious; short broad male with gynecophoral canal enclosing the long thin female.\nOvum of S. mansoni: LARGE LATERAL spine; contains a developing miracidium.",
+        mot: "Skin penetration by cercariae in fresh water.",
+        dis: "Schistosomiasis (bilharzia) — intestinal.",
+        vec: "IH: freshwater snail.\n📘 Biomphalaria alexandrina (Biomphalaria spp.)."
       },
       sp: [
-        { k: "adult", n: "Adult male & female (in copula)", d: "Male with coarse tubercles and 6–9 testes; female ovary in the anterior half, uterus with ONE egg." },
-        { k: "egg", n: "Egg", d: "Large oval non-operculated egg with a prominent LATERAL spine (found in STOOL)." }
+        { k: "egg", n: "Ovum", d: "Oval ovum with a LARGE LATERAL spine, developing miracidium inside (found in stool)." }
       ],
-      clues: ["Egg with a prominent LATERAL spine", "Periportal 'pipe-stem' (Symmers) fibrosis", "Adults in the inferior mesenteric veins", "Snail host: Biomphalaria"]
+      clues: ["Ovum with a large lateral spine — in stool", "Adults in the inferior mesenteric veins"]
     },
     sj: {
-      n: "Schistosoma japonicum", c: "Oriental blood fluke",
+      n: "Schistosoma japonicum", c: "Blood fluke — oriental",
       f: {
-        inf: "Cercaria (fork-tailed / furcocercous) — free in fresh water.",
-        stg: "Egg → Miracidium → Mother sporocyst → Daughter sporocyst → Cercaria → Schistosomulum → Adult (no redia, no metacercaria)",
-        path: "Harmful stage: Egg.\nMost severe species (highest egg output): Katayama fever, intestinal lesions, severe hepatosplenic fibrosis & portal hypertension; ectopic eggs in the brain → cerebral schistosomiasis (epilepsy).",
-        hab: "Adult: superior mesenteric veins (small intestine).\nEgg: intestinal wall → stool.\nMiracidium & sporocysts: inside the amphibious snail.\nCercaria: free in water.",
-        dx: "Diagnostic stage: Egg.\nMethods: stool examination; rectal biopsy; serology.",
-        feat: "Male: 6–8 (usually 7) testes, SMOOTH tegument (no tubercles).\nFemale: ovary in the middle, long uterus with many eggs (50–300).\nEgg: smaller (~85 × 60 µm), rounded, non-operculated, small LATERAL KNOB (rudimentary spine), contains a miracidium.",
-        mot: "Skin penetration by cercariae in contaminated fresh water.",
-        dis: "Oriental (Asiatic) schistosomiasis — Katayama disease.",
-        vec: "IH (snail): Oncomelania hupensis (amphibious snail). Many reservoir animals (zoonosis)."
+        inf: "Cercaria (forked-tailed) — free-swimming in fresh water, actively penetrates human skin.",
+        stg: "Egg → Miracidium → Sporocyst (mother & daughter) → Cercaria → Schistosomulum → Adult\nSchistosoma has NO redia stage (and no metacercaria).",
+        path: "Harmful stage: Egg.\n📘 Most severe species: Katayama fever, hepatosplenic fibrosis, portal hypertension; ectopic eggs in the brain.",
+        hab: "Adult: superior mesenteric veins.\nEgg: intestinal wall → stool.\nLarval stages: snail.\nCercaria: fresh water.",
+        dx: "Diagnostic stage: Egg in stool.\n📘 Methods: stool examination, rectal biopsy, serology.",
+        feat: "Schistosoma spp.: dioecious; short broad male with gynecophoral canal enclosing the long thin female.\nOvum of S. japonicum: rounded; spine KNOB-LIKE, LATERAL (small).",
+        mot: "Skin penetration by cercariae in fresh water.",
+        dis: "Schistosomiasis — oriental (📘 Katayama disease).",
+        vec: "IH: freshwater snail.\n📘 Oncomelania hupensis (amphibious snail)."
       },
       sp: [
-        { k: "adult", n: "Adult male & female (in copula)", d: "Male with SMOOTH tegument (no tubercles) and ~7 testes; female ovary in the middle, many eggs in uterus." },
-        { k: "egg", n: "Egg", d: "Rounded non-operculated egg with only a small lateral KNOB (rudimentary spine)." }
+        { k: "egg", n: "Ovum", d: "Rounded ovum with only a small KNOB-LIKE lateral spine." }
       ],
-      clues: ["Egg rounded with a small lateral knob (rudimentary spine)", "Male with smooth tegument — no tubercles", "Snail host: Oncomelania (amphibious)", "Katayama disease; cerebral schistosomiasis"]
+      clues: ["Ovum with a knob-like lateral spine", "Adults in the superior mesenteric veins"]
     },
     tsa: {
-      n: "Taenia saginata", c: "Beef tapeworm (unarmed tapeworm)",
+      n: "Taenia saginata", c: "Beef tapeworm",
       f: {
-        inf: "Cysticercus bovis — in the muscles of cattle (beef).",
-        stg: "Egg (onchosphere / hexacanth embryo) → Cysticercus bovis → Adult",
-        path: "Harmful stage: Adult (mild).\nUsually asymptomatic or vague abdominal discomfort, nausea, weight loss; gravid segments actively crawl out of the anus → perianal itching; rarely appendicitis / obstruction. Man does NOT get cysticercosis from T. saginata.",
-        hab: "Adult: small intestine (upper jejunum) of man — the only DH.\nEgg / gravid segment: stool → soil & pasture.\nCysticercus bovis: skeletal & cardiac muscles of cattle (IH).",
-        dx: "Diagnostic stage: Gravid proglottid (+ eggs).\nMethods: gravid segments in stool — count the uterine branches (15–30 each side); eggs in stool or perianal cellophane tape (eggs can't tell the species); scolex after treatment.",
-        feat: "Adult 4–10 m.\nScolex: quadrate, 4 suckers, NO rostellum, NO hooks (unarmed).\nMature segment: BILOBED ovary (no accessory lobe).\nGravid segment: longer than broad, uterus with 15–30 lateral branches on each side.\nEgg (Taenia egg): spherical ~35 µm, thick radially striated embryophore, hexacanth embryo (6 hooks).",
-        mot: "Eating raw / undercooked beef containing cysticercus bovis.",
-        dis: "Taeniasis (saginata).",
-        vec: "IH: cattle (Bos taurus) / buffalo."
+        inf: "Cysticercus (📘 cysticercus bovis) — in beef.",
+        stg: "Egg (hexacanth embryo) → Cysticercus in cattle → Adult in man\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Adult (in small intestine).\n📘 Mostly mild: abdominal discomfort, weight loss; proglottids actively motile → crawl out of the anus.",
+        hab: "Adult: small intestine of man.\nEgg / gravid segments: faeces.\nCysticercus: muscles of cattle (IH).",
+        dx: "Diagnostic stage: Gravid segments (+ eggs) in faeces — count the uterine branches (13–30).\n📘 Eggs of Taenia spp. are identical — can't tell the species.",
+        feat: "Taenia spp. — A. Gross specimen: entire strobila = scolex (4 suckers & neck) + immature, mature and gravid segments.\nT. saginata: adult 5–10 m (another slide: 4–10 m); scolex LARGE, QUADRATE, 4 suckers, NO rostellum and NO hooks (unarmed) (1–2 mm); proglottids actively motile.\nC. Mature segment (Taenia spp.): lateral genital atrium; central club-like uterus; ovary BI-LOBED; single vitelline gland; many testes scattered laterally; vasa efferentia → single vas deferens; excretory ducts 2 lateral + 1 transverse.\nD. Gravid segment: longer than wide (≈2 × 0.5 cm); sex organs other than uterus atrophied; uterus with MORE THAN 12 (13–30) lateral branches filled with eggs.\nE. Ova (Taenia spp.): spherical, medium-sized, thick radially striated shell, hexacanth embryo (6 hooks).",
+        mot: "📘 Eating raw / undercooked beef containing cysticerci.",
+        dis: "📘 Taeniasis (saginata).",
+        vec: "IH: cattle.\n📘 Bos taurus."
       },
       sp: [
-        { k: "scolex", n: "Scolex", d: "Quadrate scolex with 4 suckers, NO rostellum and NO hooks (unarmed)." },
-        { k: "mature", n: "Mature segment", d: "Mature proglottid with a BILOBED ovary (no accessory lobe)." },
-        { k: "gravid", n: "Gravid segment", d: "Gravid proglottid, uterus with 15–30 lateral branches on each side." },
-        { k: "egg", n: "Taenia egg", d: "Spherical egg, thick radially striated embryophore, hexacanth embryo (same for both Taenia species)." }
+        { k: "gross", n: "Gross specimen (entire strobila)", gen: true, d: "Taenia spp.: ribbon-like strobila — scolex with 4 suckers & neck, immature, mature and gravid segments." },
+        { k: "scolex", n: "Scolex", d: "LARGE QUADRATE scolex with 4 suckers, NO rostellum and NO hooks." },
+        { k: "mature", n: "Mature segment", gen: true, d: "Taenia spp.: lateral genital atrium, central club-like uterus, BI-LOBED ovary, testes scattered laterally." },
+        { k: "gravid", n: "Gravid segment", d: "Longer than wide; uterus with MORE THAN 12 (13–30) lateral branches." },
+        { k: "egg", n: "Ovum", gen: true, d: "Taenia spp.: spherical, radially striated shell, hexacanth embryo (6 hooks)." }
       ],
-      clues: ["Scolex with 4 suckers, no rostellum, no hooks", "Gravid segment: 15–30 uterine branches each side", "Bilobed ovary in the mature segment", "Infection from raw beef"]
+      clues: ["Scolex quadrate with 4 suckers, NO rostellum & NO hooks", "Gravid segment: more than 12 (13–30) uterine branches", "Intermediate host is cattle", "Proglottids actively motile"]
     },
     tso: {
-      n: "Taenia solium", c: "Pork tapeworm (armed tapeworm)",
+      n: "Taenia solium", c: "Pork tapeworm",
       f: {
-        inf: "Cysticercus cellulosae in pork → taeniasis.\nEGG (faeco-oral / autoinfection) → cysticercosis (man acts as IH).",
-        stg: "Egg → Onchosphere → Cysticercus cellulosae → Adult",
-        path: "Harmful stage: Cysticercus cellulosae (larva) → CYSTICERCOSIS: neurocysticercosis (epilepsy, raised ICP, hydrocephalus), ocular (visual loss), subcutaneous nodules, muscles; dead cysts calcify & provoke inflammation.\nAdult: mild intestinal symptoms.",
-        hab: "Adult: small intestine of man (DH).\nEgg: stool.\nCysticercus cellulosae: muscles of pig; in man — subcutaneous tissue, muscles, brain, eye.",
-        dx: "Taeniasis: gravid segments in stool (7–13 uterine branches), eggs.\nCysticercosis: CT / MRI (cyst with scolex), X-ray for calcified cysts, serology (ELISA / EITB), biopsy of subcutaneous nodule, fundoscopy.",
-        feat: "Adult 2–3 m.\nScolex: globular, 4 suckers + rostellum ARMED with a DOUBLE row of hooks.\nMature segment: TRILOBED ovary (accessory lobe).\nGravid segment: 7–13 lateral uterine branches each side.\nCysticercus cellulosae: oval fluid-filled bladder with an invaginated scolex.",
-        mot: "Taeniasis: eating raw / undercooked 'measly' pork with cysticerci.\nCysticercosis: ingestion of eggs (contaminated food, water, hands) or autoinfection (external hand-to-mouth, internal by reverse peristalsis).",
-        dis: "Taeniasis (solium) & Cysticercosis (neurocysticercosis).",
-        vec: "IH: pig (Sus scrofa domesticus); man = accidental IH (cysticercosis)."
+        inf: "Cysticercus cellulosae in pork → intestinal taeniasis.\nEGGS swallowed by man → cysticercosis (man as accidental IH).",
+        stg: "Egg → Cysticercus cellulosae (pig / man) → Adult\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Cysticercus cellulosae (larva) → CYSTICERCOSIS, including dangerous NEUROCYSTICERCOSIS, when humans ingest eggs.\nAdult: 📘 mild intestinal symptoms.",
+        hab: "Adult: small intestine of man.\nEgg: faeces.\nCysticercus cellulosae: tissues of pig (IH) and of man (brain, muscles…).",
+        dx: "Diagnostic stage: Gravid segments (fewer than 12 branches) / eggs in faeces.\n📘 Cysticercosis: CT / MRI, serology, biopsy of a nodule.",
+        feat: "Adult 2–4 m.\nA. Scolex: SMALL GLOBULAR (≈1 mm) with ROSTELLUM, HOOKS, 4 suckers and neck (armed).\nB. Gravid segment: uterus with LESS THAN 12 branches.\nC. Cysticercus cellulosae: bladder-like structure; scolex inverted with 4 suckers and hooks.\n📘 Mature segment: textbooks describe a tri-lobed ovary.",
+        mot: "📘 Taeniasis: eating raw / undercooked pork with cysticerci. Cysticercosis: ingesting eggs (food, water, hands) or autoinfection.",
+        dis: "📘 Taeniasis (solium) & Cysticercosis / neurocysticercosis.",
+        vec: "IH: pigs; humans can act as accidental hosts.\n📘 Sus scrofa domesticus."
       },
       sp: [
-        { k: "scolex", n: "Scolex", d: "Globular scolex with 4 suckers and a rostellum ARMED with a double row of hooks." },
-        { k: "mature", n: "Mature segment", d: "Mature proglottid with a TRILOBED ovary (accessory lobe)." },
-        { k: "gravid", n: "Gravid segment", d: "Gravid proglottid with only 7–13 lateral uterine branches each side." },
-        { k: "cyst", n: "Cysticercus cellulosae", d: "Oval fluid-filled bladder with an invaginated armed scolex." }
+        { k: "scolex", n: "Scolex", d: "SMALL GLOBULAR scolex with rostellum, HOOKS and 4 suckers." },
+        { k: "gravid", n: "Gravid segment", d: "Gravid segment with LESS THAN 12 lateral uterine branches." },
+        { k: "cyst", n: "Cysticercus cellulosae", d: "Bladder-like structure with an inverted scolex bearing 4 suckers and hooks." }
       ],
-      clues: ["Rostellum armed with a double row of hooks", "Gravid segment: 7–13 uterine branches", "Trilobed ovary (accessory lobe)", "Eggs cause cysticercosis → epilepsy"]
+      clues: ["Scolex small globular with rostellum and hooks", "Gravid segment: less than 12 uterine branches", "Eggs cause cysticercosis / neurocysticercosis", "Cysticercus cellulosae: bladder with inverted scolex"]
     },
     hn: {
       n: "Hymenolepis nana", c: "Dwarf tapeworm",
       f: {
-        inf: "Egg (direct life cycle — no IH needed); rarely cysticercoid in insects.",
-        stg: "Egg → Onchosphere → Cysticercoid (inside intestinal villi) → Adult",
-        path: "Harmful stage: Adult (heavy infection, especially children) + cysticercoids damaging the villi.\nAbdominal pain, diarrhoea, anorexia, weight loss, irritability & nervous symptoms; internal autoinfection → hyperinfection.",
-        hab: "Adult: small intestine (ileum) of man & rodents.\nCysticercoid: within the villi of the same host.\nEgg: stool.",
-        dx: "Diagnostic stage: Egg.\nMethod: stool examination (direct / concentration).",
-        feat: "Adult: SMALLEST tapeworm of man (2–4 cm); scolex rhomboidal, 4 suckers, retractile rostellum with a SINGLE row of 20–30 hooks; segments broader than long; 3 testes per segment.\nEgg: oval ~45 µm, colourless, two membranes — inner membrane with two polar thickenings giving 4–8 POLAR FILAMENTS, hexacanth embryo.",
-        mot: "Ingestion of eggs (faeco-oral, hand-to-mouth, contaminated food & water); autoinfection; rarely ingestion of infected insects.",
-        dis: "Hymenolepiasis (nana) — dwarf tapeworm infection.",
-        vec: "No IH needed (direct cycle). Optional IH: insects — Xenopsylla cheopis (rat flea), Tribolium spp. (flour beetles)."
+        inf: "Egg.",
+        stg: "Egg → Oncosphere → Cysticercoid → Adult worm\n(direct life cycle in one host; insects optional)",
+        path: "Harmful stage: Adult.\nMany infections no symptoms; heavy infection (children): abdominal pain, diarrhoea, anorexia, nausea, nose & anal itching (pruritus ani), irritability.\nInternal autoinfection → heavy worm load (hyperinfection), persistence for years.",
+        hab: "Adult: small intestine of humans or rodents.\nCysticercoid: in the intestinal villi (same host); optional in insects (fleas, flour beetles).\nEgg: faeces.",
+        dx: "Diagnostic stage: Egg with POLAR FILAMENTS in stool (stool microscopy; repeated samples; concentration techniques).",
+        feat: "The smallest & most common human tapeworm: 15–40 mm (1.5–4 cm) long, <1 mm thick.\nA. Scolex: protrusible rostellum with hooklets (lab sheet: 'in several circles'; textbooks: a single row), 4 suckers and neck.\nB. Mature segment: WIDER than long; 3 globose testes; med-lateral genital pore.\nEgg: oval; inner & outer membranes; POLAR FILAMENTS (key exam point); inner oncosphere (hexacanth) with 6 hooklets.",
+        mot: "Faeco-oral: food or water contaminated with eggs, unwashed hands, or accidental ingestion of infected insects (fleas, flour beetles); internal autoinfection.",
+        dis: "Hymenolepiasis.",
+        vec: "No intermediate host required (the only cestode with a direct life cycle); insects optional — fleas or flour beetles.\n📘 Xenopsylla cheopis, Tribolium spp."
       },
       sp: [
-        { k: "adult", n: "Adult worm / scolex", d: "Tiny tapeworm; rhomboidal scolex with 4 suckers and a rostellum with a SINGLE row of hooks." },
-        { k: "egg", n: "Egg", d: "Colourless oval egg, inner membrane with polar thickenings giving 4–8 POLAR FILAMENTS." }
+        { k: "adult", n: "Adult worm", d: "Tiny tapeworm (1.5–4 cm)." },
+        { k: "scolex", n: "Scolex", d: "Protrusible rostellum with hooklets, 4 suckers and neck." },
+        { k: "mature", n: "Mature segment", d: "Wider than long, 3 globose testes, med-lateral genital pore." },
+        { k: "egg", n: "Egg", d: "Oval egg with inner & outer membranes, POLAR FILAMENTS and a hexacanth embryo." }
       ],
-      clues: ["Egg with polar filaments between the two membranes", "Smallest human tapeworm; direct life cycle (no IH)", "Cysticercoid develops inside the intestinal villi", "Autoinfection → hyperinfection in children"]
+      clues: ["Egg with polar filaments (key exam point)", "Only cestode with a direct life cycle — no IH needed", "Smallest & most common human tapeworm (1.5–4 cm)", "Internal autoinfection → hyperinfection"]
     },
     hd: {
       n: "Hymenolepis diminuta", c: "Rat tapeworm",
       f: {
-        inf: "Cysticercoid — inside insects (flour beetles, fleas).",
-        stg: "Egg → Onchosphere → Cysticercoid (in insect IH) → Adult",
-        path: "Harmful stage: Adult — usually asymptomatic or mild GI symptoms (man is an accidental host).",
-        hab: "Adult: small intestine of rats & mice (man accidental).\nEgg: stool.\nCysticercoid: body cavity of the insect IH.",
-        dx: "Diagnostic stage: Egg.\nMethod: stool examination.",
-        feat: "Adult 20–60 cm; scolex with 4 suckers + rudimentary rostellum WITHOUT hooks (unarmed); segments broader than long; 3 testes.\nEgg: larger (~70–85 µm), round, yellowish-brown, thick outer shell, inner membrane with polar thickenings but NO polar filaments.",
-        mot: "Accidental ingestion of infected insects (in flour, cereals, dried foods).",
-        dis: "Hymenolepiasis (diminuta).",
-        vec: "IH: flour beetles (Tribolium confusum, Tenebrio molitor), rat flea (Xenopsylla cheopis)."
+        inf: "Cysticercoid — in infected insects (grain / flour beetles, fleas).",
+        stg: "Egg → Oncosphere → Cysticercoid (in insect) → Adult\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Adult.\nUsually asymptomatic; abdominal pain or discomfort, diarrhoea, nausea or loss of appetite, pruritus ani.",
+        hab: "Adult: small intestine of rats, mice (occasionally humans).\nCysticercoid: insect IH.\nEgg: faeces.",
+        dx: "Diagnostic stage: Egg in stool (no polar filaments — only polar thickening).",
+        feat: "Size 20–60 cm (much larger than H. nana).\nA. Scolex: small; rostellum RUDIMENTARY or ABSENT, with rostellar pouch; 4 suckers (no hooks).\nB. Mature segment: just larger than H. nana.\nEgg: larger, round; polar thickening but NO polar filaments.",
+        mot: "Eating food or grain contaminated with infected insects (beetles, fleas). No direct human-to-human transmission.",
+        dis: "Hymenolepiasis.",
+        vec: "Definitive hosts: rats, mice, occasionally humans.\nIH: insects — grain beetles, flour beetles, fleas.\n📘 Tribolium confusum, Xenopsylla cheopis."
       },
       sp: [
-        { k: "adult", n: "Adult worm / scolex", d: "Scolex with 4 suckers and an UNARMED (no hooks) rudimentary rostellum." },
-        { k: "egg", n: "Egg", d: "Large round yellowish egg with polar thickenings but NO polar filaments." }
+        { k: "scolex", n: "Scolex", d: "Small scolex, rudimentary / absent rostellum (no hooks) with rostellar pouch, 4 suckers." },
+        { k: "mature", n: "Mature segment", d: "Like H. nana but just larger." },
+        { k: "egg", n: "Egg", d: "Larger round egg, polar thickening but NO polar filaments." }
       ],
-      clues: ["Egg WITHOUT polar filaments (vs H. nana)", "Unarmed rostellum", "Infection by eating flour beetles in cereals"]
+      clues: ["Egg WITHOUT polar filaments", "Rostellum rudimentary or absent", "No direct human-to-human transmission", "IH = grain / flour beetles, fleas"]
     },
     dc: {
-      n: "Dipylidium caninum", c: "Dog tapeworm (double-pored tapeworm)",
+      n: "Dipylidium caninum", c: "Dog & cat tapeworm / double-pored / cucumber-seed tapeworm",
       f: {
-        inf: "Cysticercoid — inside the flea (or dog louse).",
-        stg: "Egg (in egg packets) → Onchosphere → Cysticercoid (in flea) → Adult",
-        path: "Harmful stage: Adult — mild: abdominal discomfort, diarrhoea, anal pruritus from motile segments; mostly children.",
-        hab: "Adult: small intestine of dogs & cats (man, especially children, accidental).\nEgg packets: in gravid segments passed with stool.\nCysticercoid: in the flea (larva → adult flea).",
-        dx: "Diagnostic stage: Gravid segment / egg packets.\nMethod: gravid segments in stool (look like cucumber seeds / rice grains) — pressed to show EGG PACKETS (each with 8–15, up to 30 eggs).",
-        feat: "Adult 15–70 cm; scolex rhomboid, 4 suckers, retractile rostellum with 3–4 rows of ROSE-THORN hooks.\nMature segment: TWO sets of genital organs, genital pores on BOTH sides (double-pored), segments longer than broad (cucumber-seed shape).\nEgg packet: capsule containing 8–15 eggs.",
-        mot: "Accidental ingestion of infected fleas (children playing with dogs & cats).",
+        inf: "Cysticercoid — in an infected flea (or dog louse).",
+        stg: "Egg (in egg capsules) → Oncosphere → Cysticercoid (in flea) → Adult\n(life cycle figure in the lab sheet)",
+        path: "Harmful stage: Adult.\nMostly mild or asymptomatic; abdominal pain, diarrhoea, irritability, visible crawling proglottids in stool.",
+        hab: "Adult: small intestine of dogs & cats (occasionally humans, mostly children).\nCysticercoid: flea.\nEgg capsules: in gravid segments → faeces.",
+        dx: "Diagnostic stage: Gravid segments (cucumber-seed shape) / egg capsules in stool.",
+        feat: "Adult up to 70 cm (15–70 cm); proglottids look like cucumber seeds.\nA. Scolex: rostellum INTROVERSIBLE; hooks small in 6 ROWS; 4 suckers.\nB. Mature segment: reproductive organs DOUBLE in each segment; genital opening DOUBLE.\nC. Gravid segment: egg masses in egg capsules (1–20 eggs).\nD. Egg capsules: 1–20 eggs each.",
+        mot: "Accidentally swallowing an infected flea containing cysticercoids (close contact with pets).",
         dis: "Dipylidiasis.",
-        vec: "IH: Ctenocephalides canis (dog flea), Ctenocephalides felis (cat flea), Trichodectes canis (dog louse).\nDH: dogs & cats."
+        vec: "IH: flea (almost always) or occasionally dog louse.\n📘 Ctenocephalides canis, Ctenocephalides felis, Trichodectes canis."
       },
       sp: [
-        { k: "scolex", n: "Scolex", d: "Rhomboid scolex, retractile rostellum with several rows of rose-thorn hooks." },
-        { k: "mature", n: "Mature segment", d: "Cucumber-seed segment with TWO sets of genital organs and bilateral genital pores." },
-        { k: "egg", n: "Egg packet", d: "Capsule (packet) containing 8–15 hexacanth eggs." }
+        { k: "adult", n: "Adult worm (whole mount)", d: "15–70 cm worm with cucumber-seed proglottids." },
+        { k: "scolex", n: "Scolex", d: "Introversible rostellum with small hooks in 6 rows, 4 suckers." },
+        { k: "mature", n: "Mature segment", d: "Reproductive organs and genital openings DOUBLE in each segment." },
+        { k: "gravid", n: "Gravid segment", d: "Segment filled with egg capsules." },
+        { k: "egg", n: "Egg capsule", d: "Egg capsule (packet) containing 1–20 eggs." }
       ],
-      clues: ["Double-pored: two sets of genital organs per segment", "Egg packets (capsules) of 8–15 eggs", "IH = dog / cat flea (Ctenocephalides)", "Segments look like cucumber seeds"]
+      clues: ["Double-pored: reproductive organs & genital opening double", "Egg capsules with 1–20 eggs", "Hooks small in 6 rows on an introversible rostellum", "Infection by swallowing an infected flea"]
     },
     dl: {
-      n: "Diphyllobothrium latum", c: "Fish (broad) tapeworm",
+      n: "Diphyllobothrium latum", c: "Broad fish tapeworm",
       f: {
-        inf: "Plerocercoid (sparganum) larva — in freshwater fish.",
-        stg: "Egg (operculated) → Coracidium (ciliated) → Procercoid (in copepod) → Plerocercoid (in fish) → Adult",
-        path: "Harmful stage: Adult.\nCompetes for vitamin B12 → B12 deficiency → megaloblastic (pernicious-like) anaemia & neurological symptoms; mass of worms → intestinal obstruction; otherwise mild GI symptoms.",
-        hab: "Adult: small intestine (ileum / jejunum) of man, dogs, cats & fish-eating mammals.\nEgg: stool → water.\nCoracidium: free in water.\nProcercoid: body cavity of the copepod (1st IH).\nPlerocercoid: muscles of freshwater fish (2nd IH).",
-        dx: "Diagnostic stage: Egg (+ proglottids).\nMethod: stool examination (eggs in large numbers).",
-        feat: "Adult 3–10 m — LARGEST tapeworm of man.\nScolex: spoon / almond-shaped with TWO slit-like grooves (BOTHRIA) — no suckers, no hooks.\nSegments broader than long; central coiled ROSETTE-shaped uterus with a uterine pore.\nEgg: ~65 × 45 µm, oval, yellowish-brown, OPERCULATED, small abopercular knob, unembryonated.",
-        mot: "Eating raw / undercooked / smoked freshwater fish containing plerocercoids.",
-        dis: "Diphyllobothriasis (fish tapeworm infection).",
-        vec: "1st IH: copepods — Cyclops spp., Diaptomus spp.\n2nd IH: freshwater fish (e.g. pike Esox lucius, perch Perca fluviatilis)."
+        inf: "Plerocercoid — in freshwater fish muscle / tissue.",
+        stg: "Egg (unembryonated) → Coracidium → Procercoid (copepod) → Plerocercoid (fish) → Adult",
+        path: "Harmful stage: Adult.\nMostly asymptomatic; mild GI: abdominal discomfort, diarrhoea, nausea, weakness, weight loss.\nVitamin B12 deficiency (worm absorbs massive amounts of dietary B12).\nRare: migration of proglottids → acute intestinal obstruction, cholecystitis.",
+        hab: "Adult: small intestine of humans, dogs, cats, bears, foxes & other fish-eating mammals.\nEgg: faeces → water.\nCoracidium: free-swimming in water.\nProcercoid: copepods (1st host).\nPlerocercoid: fish muscle (2nd host).",
+        dx: "Diagnostic stage: Egg (unembryonated) in faeces (released continuously through the uterine pore).",
+        feat: "Pseudophyllidean cestode; the LARGEST human tapeworm: >10 m (up to 15 m), 3000–5000 proglottids (whole mount 3–10 m).\nA. Scolex: ALMOND-shaped, 2–3 mm, with TWO sucking grooves (BOTHRIA).\nB. Mature segment: WIDER than long (up to 2 cm); dark ROSETTE-shaped (flower-like) central uterus; central UTERINE pore + ventral GENITAL pore; segments do not break off intact — eggs discharged through the uterine pore.",
+        mot: "Eating raw or undercooked freshwater fish.",
+        dis: "Diphyllobothriasis.",
+        vec: "1st host: freshwater crustaceans (copepods).\n2nd host: fish.\n📘 Copepods: Cyclops spp., Diaptomus spp."
       },
       sp: [
-        { k: "scolex", n: "Scolex", d: "Spoon / almond-shaped scolex with TWO slit-like bothria; no suckers, no hooks." },
-        { k: "mature", n: "Mature / gravid segment", d: "Segment broader than long with a central ROSETTE-shaped coiled uterus." },
-        { k: "egg", n: "Egg", d: "OPERCULATED tapeworm egg with a small abopercular knob, unembryonated." }
+        { k: "adult", n: "Whole mount (adult worm)", d: "Very long broad tapeworm (3–10 m), segments wider than long." },
+        { k: "scolex", n: "Scolex", d: "ALMOND-shaped scolex with two sucking grooves (BOTHRIA)." },
+        { k: "mature", n: "Mature segment", d: "Wider than long; dark ROSETTE-shaped central uterus; uterine pore + ventral genital pore." }
       ],
-      clues: ["Scolex with two bothria (slit-like grooves)", "The only operculated egg among these cestodes", "Vitamin B12 deficiency → megaloblastic anaemia", "Rosette-shaped central uterus"]
+      clues: ["Scolex almond-shaped with two bothria", "Rosette-shaped central uterus with a uterine pore", "Vitamin B12 deficiency", "Largest human tapeworm (up to 15 m)"]
     },
     eg: {
-      n: "Echinococcus granulosus", c: "Hydatid worm (dog tapeworm)",
+      n: "Echinococcus granulosus", c: "Hydatid worm",
       f: {
-        inf: "To man: EGG (from dog faeces).\nTo dog: protoscolices inside the hydatid cyst.",
-        stg: "Egg → Onchosphere → Hydatid cyst (brood capsules & protoscolices) → Adult (in dog)",
-        path: "Harmful stage: Hydatid cyst (larval stage) — a space-occupying lesion; pressure effects depend on the site: liver → hepatomegaly, obstructive jaundice; lung → cough, haemoptysis; brain → epilepsy; bone → erosion / fracture.\nRupture → anaphylactic shock & secondary echinococcosis.",
-        hab: "Adult: small intestine of the dog (DH; also wolves, jackals).\nEgg: dog faeces.\nHydatid cyst: in IH (sheep, cattle, man) — liver (~60–70%), lungs (~20–25%), others (kidney, brain, bone, spleen).",
-        dx: "Diagnostic stage (in man): Hydatid cyst.\nMethods: imaging — ultrasound, CT, MRI, X-ray; serology (ELISA, IHA); Casoni test (old); hydatid sand (protoscolices, hooklets) in surgically removed cyst fluid. Diagnostic aspiration is avoided (anaphylaxis / spread). NO eggs in human stool.",
-        feat: "Adult: very small (3–6 mm); scolex with 4 suckers + rostellum with TWO rows of hooks; neck + only THREE segments (immature, mature, gravid — gravid is the longest).\nHydatid cyst wall: outer pericyst (host fibrous layer) + laminated layer (ectocyst) + inner germinal layer (endocyst) producing brood capsules & protoscolices; fluid with hydatid sand; daughter cysts.",
-        mot: "Man: ingestion of eggs — close contact with dogs, contaminated hands, vegetables, water.\nDog: eating infected offal (viscera) of sheep / cattle containing hydatid cysts.",
-        dis: "Hydatid disease (cystic echinococcosis, hydatidosis) — endemic in Iraq.",
-        vec: "DH: dog (Canis familiaris).\nIH: sheep (Ovis aries), cattle, goats, camels; man = accidental IH (dead end)."
+        inf: "To man: EGGS (from dog faeces).\nTo dog: hydatid cyst (protoscolices) in livestock organs.",
+        stg: "Egg → Larva (oncosphere) → Hydatid cyst (brood capsules, protoscolices) → Adult (in dog)",
+        path: "Harmful stage: Hydatid cyst (larval stage).\nSlow-growing, asymptomatic for years / decades; symptoms when the cyst presses on surrounding tissues.\nMajor risk: rupture (trauma / surgery) → leaks fluid with thousands of protoscolices → anaphylactic shock & spread of infection.",
+        hab: "Adult (3–6 mm): small intestine of dogs, wolves, coyotes.\nEgg: canine faeces → environment.\nHydatid cyst: internal organs of IH — in man liver (60–70%), lungs (20–22%), occasionally brain, bones, kidneys.",
+        dx: "Diagnostic stage (in man): Hydatid cyst.\n📘 Methods: ultrasound / CT, serology; hydatid sand in removed cyst fluid. No eggs in human stool.",
+        feat: "A. Adult: scolex (rostellum with hooks, 4 suckers), 1–2 immature segments, 1–2 mature segments and a gravid segment (uterus full of ova).\nB. Gross specimen of hydatid cyst (larval stage).\nC. Section in hydatid: cyst bladder-like with fibrous capsule produced by the host; outer laminated membrane of the parasite; germinal layer branching into brood capsules from which protoscolices bud off; space occupied by hydatid fluid & hydatid sand (daughter vesicles).\nD. Hydatid sand: protoscolices, cordate (heart) in shape, with inverted scolex and hooks.",
+        mot: "Humans: faeco-oral — swallowing eggs from food, water or soil contaminated with dog faeces, or hand-to-mouth after petting infected dogs. No human-to-human transmission.\nDog: eating infected livestock organs.",
+        dis: "Cystic echinococcosis (hydatid disease).",
+        vec: "Definitive hosts: dogs, wolves, coyotes (canines).\nIntermediate hosts: sheep, goats, cattle; humans = accidental dead-end hosts.\n📘 Canis familiaris; Ovis aries."
       },
       sp: [
-        { k: "adult", n: "Adult worm", d: "Tiny tapeworm (3–6 mm) with an armed scolex and only THREE segments." },
-        { k: "cyst", n: "Hydatid cyst (section)", d: "Cyst wall: laminated layer + germinal layer with brood capsules & protoscolices." },
-        { k: "sand", n: "Protoscolices / hydatid sand", d: "Invaginated protoscolices with hooklets from cyst fluid." }
+        { k: "adult", n: "Adult", d: "Tiny worm: scolex + 1–2 immature, 1–2 mature and one gravid segment." },
+        { k: "gross", n: "Gross specimen of hydatid cyst", d: "Fluid-filled cysts in an organ (e.g. liver)." },
+        { k: "cyst", n: "Section in hydatid cyst", d: "Host fibrous capsule, laminated membrane, germinal layer with brood capsules & protoscolices." },
+        { k: "sand", n: "Hydatid sand", d: "Cordate protoscolices with inverted scolex and hooks." }
       ],
-      clues: ["Adult has only three segments", "Man is infected by eggs from DOG faeces", "Cyst: laminated + germinal layers, brood capsules & protoscolices", "Liver is the commonest site of the cyst"]
+      clues: ["Adult has 1–2 immature, 1–2 mature and a gravid segment (3–6 mm)", "Hydatid sand: cordate protoscolices with inverted scolex", "Cyst wall: host fibrous capsule + laminated membrane + germinal layer", "Liver 60–70%, lungs 20–22%"]
     }
   }
 };

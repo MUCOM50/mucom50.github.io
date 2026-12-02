@@ -1634,3 +1634,5 @@ details.ds>summary h2{font-size:1rem}
 .lp-sl-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.lp-sl-h h3{margin:0}.lp-sl-h h3 b{font-size:.8rem;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
 .qz-img{margin:8px 0 10px;border-radius:14px;overflow:hidden;background:#0d0d0d;text-align:center;cursor:zoom-in;min-height:60px}
 .qz-img img{display:block;width:100%;max-height:320px;object-fit:contain}.qz-img.sm img{max-height:180px}
+.hb-ref{color:var(--muted);font-size:.86em}
+.hb-srcb{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);font-size:.86rem;line-height:1.8}
