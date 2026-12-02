@@ -63,15 +63,21 @@ function quota(staff) {
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
 const PKEY = "mucom50.hxprov";
 const pref = () => LS(PKEY) || "auto";
+// Hx Assist عندها مفاتيح منفصلة (config/ai → hx) حتى ما تضغط على مساعد المنصة
+async function hxProviders() {
+  const c = await aiCfg(), h = c.hx || {};
+  const own = providersOf({ key: h.key, model: h.model, extra: h.extra }).map((p) => ({ ...p, id: "hx-" + p.id }));
+  return h.useMain ? [...own, ...providersOf(c)] : own;
+}
 async function chain() {
-  const all = providersOf(await aiCfg());
+  const all = await hxProviders();
   const p = pref(); if (p === "auto") return all;
   const sel = all.find((x) => x.id === p);
   return sel ? [sel, ...all.filter((x) => x !== sel)] : all;   // المختار أول، والباقي احتياط
 }
 async function fillProviders() {
   const el = document.getElementById("hxProv"); if (!el) return;
-  const all = providersOf(await aiCfg());
+  const all = await hxProviders();
   el.innerHTML = `<option value="auto">تلقائي (الأحسن المتوفر)</option>` + all.map((p) => `<option value="${p.id}">${p.name}${p.vision ? "" : " (نص بس)"}</option>`).join("");
   el.value = all.some((x) => x.id === pref()) ? pref() : "auto";
   el.onchange = () => LS(PKEY, el.value);
@@ -82,7 +88,7 @@ function makeSample(staff) {
   window.HX_LEFT = Q.left;
   const fn = async (input, opts = {}) => {
     const c = await aiCfg();
-    if (c.enabled === false) throw { code: "not_granted", message: "AI off" };
+    if ((c.hx || {}).enabled === false) throw { code: "not_granted", message: "AI off" };
     if (!Q.ok()) throw { code: "rate_limited", message: "daily" };
     const text = typeof input === "string" ? input : (input || []).map((m) => m.content).join("\n\n");
     const json = /Return ONLY JSON/i.test(text);
@@ -120,5 +126,5 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=2"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=3"; document.body.appendChild(s);
 }
