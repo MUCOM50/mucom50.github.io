@@ -184,6 +184,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
       <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
       ${q.lecTitle || q.paper || q.rep ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${q.rep ? ` <span class="rep-tag">🔁 تكرر ×${q.rep + 1}</span>` : ""}</p>` : ""}
+      ${q.img ? `<div class="qz-img" data-qimg="${esc(q.img)}"><div class="skel"></div></div>` : ""}
       <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
       <div class="qz-opts">${it.order.map((oi, k) => {
         const cls = show ? (oi === q.a ? "ok" : oi === it.pick ? "bad" : "") : oi === it.pick ? "sel" : "";
@@ -193,6 +194,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
       <div class="qz-nav"><button class="btn" id="qz-prev" ${i ? "" : "disabled"}>→ السابق</button>
         <button class="lnk" id="qz-rep">بلّغ عن خطأ بالسؤال</button>
         ${i < items.length - 1 ? `<button class="btn primary" id="qz-next" ${practice && !answered ? "disabled" : ""}>التالي ←</button>` : `<button class="btn primary" id="qz-fin">إنهاء</button>`}</div>`;
+    if (q.img) import("./slides.js").then((m) => m.hydrateQImgs(b));
     $$("[data-o]", b).forEach((x) => (x.onclick = () => { it.pick = +x.dataset.o; draw(); }));
     $("#qz-prev", b).onclick = () => { i--; draw(); };
     const n = $("#qz-next", b); if (n) n.onclick = () => { i++; draw(); };
@@ -204,9 +206,10 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
 }
 function review(items, title) {
   const b = openSheet(`<div class="qz-revw"><h2>مراجعة: <span dir="auto">${esc(title)}</span></h2>${items.map((x, n) => `<article class="qr ${x.pick === x.q.a ? "ok" : "bad"}">
-    <p class="muted small">${n + 1}. ${x.pick === x.q.a ? "✓ صح" : x.pick === null ? "بدون جواب" : "✗ غلط"}</p><h4 dir="auto">${esc(x.q.q)}</h4>
+    <p class="muted small">${n + 1}. ${x.pick === x.q.a ? "✓ صح" : x.pick === null ? "بدون جواب" : "✗ غلط"}</p>${x.q.img ? `<div class="qz-img sm" data-qimg="${esc(x.q.img)}"></div>` : ""}<h4 dir="auto">${esc(x.q.q)}</h4>
     <ul>${x.q.o.map((o, i) => `<li class="${i === x.q.a ? "ok" : i === x.pick ? "bad" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ul>
     ${x.q.x ? `<p class="qz-x" dir="auto">${esc(x.q.x)}</p>` : ""}</article>`).join("")}</div>`, "full");
+  if (items.some((x) => x.q.img)) import("./slides.js").then((m) => m.hydrateQImgs(b));
 }
 
 /* ---------- تحدي اليوم + أخطائي + امتحان تجريبي ---------- */
@@ -286,10 +289,10 @@ function addQuestion(ctx) {
 }
 
 // الطالب: يضيف سؤاله بآخر حزمة الموضوع مباشرة (القواعد تسمح بالإضافة بس، وما يغيّر أسئلة غيره)
-async function studentAppend(ctx, q) {
+export async function studentAppend(ctx, q) {
   const id = bundleId(ctx.subj, ctx.kind, ctx.sec);
   const item = { id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q: q.q.slice(0, 1500), o: q.o.map((x) => String(x).slice(0, 300)), a: q.a, x: (q.x || "").slice(0, 1500),
-    src: ["past", "handout", "student", "ai"].includes(q.src) ? q.src : "student", lecId: String(q.lecId || "").slice(0, 40), lecTitle: String(q.lecTitle || "").slice(0, 140), by: S.profile.officialName || S.profile.name, uid: S.user.uid };
+    src: ["past", "handout", "student", "ai"].includes(q.src) ? q.src : "student", lecId: String(q.lecId || "").slice(0, 40), lecTitle: String(q.lecTitle || "").slice(0, 140), by: S.profile.officialName || S.profile.name, uid: S.user.uid, ...(q.img ? { img: String(q.img).slice(0, 40) } : {}) };
   for (let t = 0; ; t++) {
     const cur = await S.api.get(`qbank/${id}`);
     try {

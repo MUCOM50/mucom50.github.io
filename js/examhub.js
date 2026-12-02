@@ -216,7 +216,7 @@ async function thumb(file) {
 }
 async function pics(el) {
   if (!st().pics) { upd((s) => (s.pics = true)); drawSteps(); }
-  el.innerHTML = `<div class="hb-up"><div><strong>📸 عندك صورة سلايد من المختبر؟</strong><small>ارفعها حتى يستفاد منها الكل — وتدخل بالامتحان التجريبي كمحطة.</small></div><button class="btn primary sm" id="hb-add">+ رفع صور</button></div>
+  el.innerHTML = `<div class="hb-up"><div><strong>📸 عندك صورة سلايد من المختبر؟</strong><small>«رفع ذكي»: صوّر واختار — المساعد يتعرّف على السلايد ويوديه لمحاضرة المختبر + هنا + بنك الأسئلة. وكل سلايد يصير محطة بالامتحان التجريبي.</small></div><div class="hb-row tight"><button class="btn primary sm" id="hb-smart">🤖 رفع ذكي</button><button class="btn ghost sm" id="hb-add">رفع يدوي</button></div></div>
     <form id="hb-form" class="hb-form" hidden>
       <label class="field"><span>الطفيلي</span><select name="p">${IDS.map((i) => `<option value="${i}">${esc(P(i).n)}</option>`).join("")}</select></label>
       <label class="field"><span>شنو بالصورة؟</span><select name="sp"></select></label>
@@ -229,6 +229,7 @@ async function pics(el) {
   const f = $("#hb-form", el); let files = [];
   const spSel = () => { f.sp.innerHTML = P(f.p.value).sp.map((x) => `<option value="${esc(x.n)}">${esc(x.n)}</option>`).join("") + `<option value="Other">Other / غيرها</option>`; };
   f.p.onchange = spSel; if (PF) f.p.value = PF; spSel();
+  $("#hb-smart", el).onclick = () => import("./slides.js").then((m) => m.openSmartSlides({ para: PF, onDone: () => { PICS = null; openHub("pics"); } }));
   $("#hb-add", el).onclick = () => { f.hidden = false; f.scrollIntoView({ block: "center", behavior: "smooth" }); };
   $("#hb-cx", el).onclick = () => { f.hidden = true; files = []; $("#hb-prev", el).innerHTML = ""; };
   f.f.onchange = () => { files = [...f.f.files].slice(0, 6); $("#hb-prev", el).innerHTML = files.map((x) => `<img src="${URL.createObjectURL(x)}" alt="">`).join(""); };
@@ -257,7 +258,7 @@ async function pics(el) {
   const drawG = () => {
     const L = list.filter((x) => !PF || x.para === PF), g = $("#hb-grid", el);
     if (!L.length) { g.innerHTML = `<div class="hb-empty">📭 ${PF ? `ماكو صور لـ ${sci(P(PF).n)} بعد` : "ماكو صور بعد"} — كون أول واحد يرفع 💪</div>`; return; }
-    g.innerHTML = L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${x.t}" alt="" loading="lazy"><figcaption><b dir="ltr">${esc((P(x.para) || {}).n || "")}</b><small dir="ltr">${esc(x.sp || "")}</small>${x.cap ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
+    g.innerHTML = L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${x.t}" alt="" loading="lazy"><figcaption><b dir="ltr">${esc((P(x.para) || {}).n || x.nm || "")}</b><small dir="ltr">${esc(x.sp || "")}</small>${x.cap ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
       ${x.uid === (S.user && S.user.uid) || canLectures() ? `<button class="hb-del" data-del="${esc(x.id)}" aria-label="حذف">🗑</button>` : ""}</figure>`).join("");
     $$("[data-pic]", g).forEach((fg) => (fg.onclick = (e) => { if (e.target.closest("[data-del]")) return; zoom(L, L.findIndex((x) => x.id === fg.dataset.pic)); }));
     $$("[data-del]", g).forEach((b) => (b.onclick = async () => {
@@ -353,7 +354,9 @@ function mockSetup(el) {
   el.prepend(backBtn(el));
   $("#hb-go", el).onclick = async () => {
     const list = await loadPics().catch(() => []);
-    const ids = shuffle(IDS).slice(0, HUB.stations);
+    // نفضّل الطفيليات اللي إلها سلايدات حقيقية من مختبرنا
+    const has = new Set(list.map((x) => x.para));
+    const ids = shuffle([...shuffle(IDS.filter((i) => has.has(i))), ...shuffle(IDS.filter((i) => !has.has(i)))].slice(0, HUB.stations));
     const S2 = ids.map((i, n) => {
       const imgs = list.filter((x) => x.para === i), pic = imgs.length ? imgs[Math.floor(Math.random() * imgs.length)] : null;
       const spc = pic ? (P(i).sp.find((x) => x.n === pic.sp) || P(i).sp[0]) : P(i).sp[Math.floor(Math.random() * P(i).sp.length)];
