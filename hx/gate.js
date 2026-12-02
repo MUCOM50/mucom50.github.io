@@ -126,10 +126,11 @@ function start(u, ok) {
   if (started) return; started = true; clearTimeout(watchdog);
   window.HX_NS = u.uid;
   window.HX_WEB = true;
+  window.HX_NAME = String(u.displayName || "").trim().split(/\s+/)[0] || "";
   const sample = makeSample(ok.staff);
   window.claude = { use: async (n) => (n === "sample" ? sample : n === "downloads" ? downloads : null) };
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=8"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=9"; document.body.appendChild(s);
 }
