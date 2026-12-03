@@ -10,9 +10,17 @@
 <title>Hx50 — MUCOM 50</title>
 <link rel="icon" href="icon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F7F3EC">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hx50">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="application-name" content="Hx50">
+<meta name="description" content="Hx50: history-taking trainer for MUCOM 50 medical students, College of Medicine, Mustansiriyah University.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work tool, clinical and calm
    IDEA the ward clerking sheet: a ruled case sheet that folds itself to the complaint
@@ -515,14 +523,84 @@ details.dt>summary,details.tip>summary{direction:ltr}
 .dpx{position:absolute;z-index:3;top:10px;right:10px;width:36px;height:36px;min-height:0;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:20px;line-height:1;color:var(--ink)}
 .dpb h3{padding-right:44px;color:var(--navy)}.dpl{padding:0}.dpl .de{border-bottom:1px solid var(--line)}
 @media(min-width:900px){.dpop{align-items:center}.dpb{border-radius:18px}}
+
+/* ===== v5 — academic look: serif titles, flat surfaces, one accent colour, gold from the MUCOM 50 seal ===== */
+:root{--fs:"Source Serif 4","Lora",Georgia,"IBM Plex Sans Arabic",serif;--gold:#A9843A;--goldl:#E8DCC0;--sh:0 1px 2px rgba(17,40,30,.05)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--gold:#D2B26A;--goldl:#3A3322}}
+:root[data-theme=dark]{--gold:#D2B26A;--goldl:#3A3322}
+.top h1,.card h2,.hx-hero h2,.hgreet b,.sech,.sub>h3,.sys h4,.dhead h2,.dpb h3,#gate h1{font-family:var(--fs);font-weight:600;letter-spacing:-.005em}
+.top h1 .hl,.card h2 .hl,.card h2 small,.hgreet b small,.sech small,.sub>h3 small,.sys h4 small,.dhead h2 small,.dpb h3 small{font-family:var(--fh);font-weight:500;letter-spacing:0}
+.top h1{font-size:clamp(26px,5vw,32px);line-height:1.2;padding-bottom:10px;border-bottom:1px solid var(--line);position:relative}
+.top h1::after{content:"";position:absolute;left:0;bottom:-1px;width:44px;height:2px;background:var(--gold)}
+.card h2{font-size:19.5px;line-height:1.35;color:var(--navy)}
+.card{border-radius:16px;box-shadow:var(--sh)}
+.hc{border-radius:16px;box-shadow:var(--sh)}
+.hc .ic,.hc.c2 .ic,.hc.c3 .ic,.hc.c4 .ic{background:var(--mint);color:var(--navy)}
+.sec-t{display:flex;align-items:center;gap:10px;font-family:var(--fb);font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:24px 4px 10px}
+.sec-t::after{content:"";flex:1;height:1px;background:var(--line)}
+.sec-t small{text-transform:none;letter-spacing:0}
+/* one solid accent instead of gradients */
+.btn.pri,#gate .btn,.bub.d,.fab{background:var(--navyf)}
+.mb i,.mbar i{background:var(--navy)}
+.btn.pri{box-shadow:none}
+.fab{box-shadow:0 8px 22px -10px rgba(10,40,30,.6)}
+/* top bar: menu · back · Hx50 … refresh · MUCOM 50 seal */
+#bar{gap:8px;min-height:60px}
+#bar .mucom{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;text-decoration:none}
+#bar .mucom img{width:38px;height:38px;border-radius:50%;display:block;box-shadow:0 0 0 1px var(--goldl)}
+#bar .mucom:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+body:not([data-st=sheet]):not([data-st=iv]) #seg,body:not([data-st=sheet]):not([data-st=iv]) #meter{display:none}
+@media(max-width:700px){
+ #bar{flex-wrap:wrap;row-gap:8px;overflow:visible;padding:8px 12px}
+ #bar .bhelp{display:none}
+ body[data-st=sheet] #bar::after,body[data-st=iv] #bar::after{content:"";order:19;flex-basis:100%;height:0}
+ #bar #meter{order:20}
+ #bar #seg{order:21;flex:1 1 auto}
+ #bar #seg button{flex:1;padding:7px 8px}
+}
+/* home */
+.hgreet{margin:4px 4px 14px}.hgreet b{font-size:24px;font-weight:600}
+.hx-hero{background:var(--navyf);box-shadow:none;border-radius:20px}
+.hx-hero::after{display:none}
+.hx-hero::before{content:"";position:absolute;left:24px;top:0;width:56px;height:3px;background:var(--gold);border-radius:0 0 3px 3px}
+.hx-hero h2{font-size:clamp(25px,4vw,34px);font-weight:600;line-height:1.25}
+.hinst{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;align-items:center;padding:14px 16px}
+.hinst>svg{width:34px;height:34px;color:var(--navy);grid-row:span 2}
+.hinst b{display:block;font-size:16px;color:var(--ink)}.hinst span{display:block;font-size:14px;color:var(--mut);line-height:1.5}
+.hinst .row{grid-column:2;margin-top:6px}
+.sbox{position:relative}.sbox .sic{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--mut);pointer-events:none}
+.sbox input{padding-left:40px!important;width:100%}
+.hfoot{margin:30px 4px 90px;padding-top:18px;border-top:1px solid var(--line);color:var(--mut);font-size:13.5px;line-height:1.65}
+.hfl{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;margin-bottom:10px}
+.hfl img{width:40px;height:40px;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--goldl)}
+.hfl b{font-family:var(--fs);font-size:15px}
+.hfoot p{margin:0}.hfoot .hl{display:block;margin-top:4px}
+/* drawer + gate */
+.mi.mih{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.mi.mih img{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--goldl)}
+#gate .gfoot{display:inline-flex;align-items:center;gap:10px;margin-top:28px;color:var(--mut);text-decoration:none;font-size:13px;line-height:1.45;direction:ltr;text-align:left}
+#gate .gfoot img{width:34px;height:34px;border-radius:50%}
+ol.inst{margin:0 0 10px;padding-left:22px;line-height:1.8;text-align:left}
+.dct.warn b{color:var(--pos)}
+
+.hx-go svg{transform:none}
+.hx-go{box-shadow:none}
+.hc>b:first-child,.hc>b:first-child+span{grid-column:1/-1}
+.hinst>svg{align-self:start;margin-top:2px}
+@media(max-width:1000px){#bar .who2{display:none}}
+@media(max-width:600px){.fab{padding:10px 14px 10px 12px;min-height:46px;font-size:15px;right:12px;bottom:12px}}
+/* faster long sheet on phones: the browser skips painting sections that are off-screen */
+@supports (content-visibility:auto){.card.sec{content-visibility:auto;contain-intrinsic-size:auto 700px}}
+@media print{.card.sec{content-visibility:visible}}
+.cvall .card.sec{content-visibility:visible}
 </style>
 </head>
 <body>
-<div id="gate"><div class="gc"><img class="lgd" src="logo.png" alt="Hx50"><img class="lgl" src="logo-light.png" alt=""><p class="gsub">تدريب الهستري · MUCOM 50</p><div id="gmsg"><p>جاري التحقق من حسابك…</p></div></div></div>
+<div id="gate"><div class="gc"><img class="lgd" src="logo.png" alt="Hx50"><img class="lgl" src="logo-light.png" alt=""><p class="gsub">History-taking trainer · تدريب الهستري</p><div id="gmsg"><p>جاري التحقق من حسابك…</p></div><a class="gfoot" href="../"><img src="../icons/logo-160.webp" alt="" width="34" height="34"><span>MUCOM 50 · College of Medicine<br>Mustansiriyah University</span></a></div></div>
 
 <div class="app" hidden>
 <header class="bar" id="bar">
- <button class="ibtn" id="bMenu" aria-label="Menu">☰</button>
+ <button class="ibtn ib2" id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
  <button class="ibtn ib2" id="bBack" aria-label="رجوع" title="رجوع"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
  <button class="brand" data-go="home" aria-label="Hx50"><img class="lgd" src="logo.png" alt="Hx50" height="26"><img class="lgl" src="logo-light.png" alt="" height="26"></button>
  <div class="who2" id="who2"></div>
@@ -531,7 +609,8 @@ details.dt>summary,details.tip>summary{direction:ltr}
  <div class="meter" id="meter"></div>
  <div class="seg" id="seg"><button data-mode="iv">Step by step</button><button data-mode="sheet">Case sheet</button></div>
  <button class="ibtn ib2" id="bRef" aria-label="تحديث" title="تحديث"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
- <button class="ibtn" data-go="help" aria-label="Help">؟</button>
+ <button class="ibtn ib2 bhelp" data-go="help" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.2-2.4 3.8"/><path d="M12 17.3h.01"/></svg></button>
+ <a class="mucom" href="../" aria-label="MUCOM 50 — the official batch platform" title="MUCOM 50 — the official platform"><img src="../icons/logo-160.webp" alt="MUCOM 50" width="38" height="38"></a>
 </header>
 <nav class="steps" id="steps"></nav>
 <main id="main"><div id="view"><div class="empty">Loading…</div></div></main>
@@ -540,7 +619,7 @@ details.dt>summary,details.tip>summary{direction:ltr}
 <aside class="drawer right" id="cop" aria-label="Copilot"></aside>
 <button id="bCop" class="fab"><span>Assistant</span><i>…</i></button>
 <aside class="drawer" id="drawer"><div class="hd"><img class="lgd" src="logo.png" alt="Hx50" height="24"><img class="lgl" src="logo-light.png" alt="" height="24"><button class="btn sm" id="bMx">Close</button></div>
-<div class="mtools"><a class="mi" href="../" style="text-decoration:none;color:inherit;display:block">← Back to MUCOM 50 <small class="hl">رجوع لمنصة الدفعة</small></a><button class="mi" data-go="home">Home <small class="hl">الرئيسية</small></button><button class="mi" data-mode="sheet">Case sheet <small class="hl">ورقة الهستري</small></button><button class="mi" data-mode="iv">Step by step <small class="hl">سؤال بسؤال</small></button><button class="mi" data-go="sim">Virtual patient <small class="hl">مريض افتراضي</small></button><button class="mi" data-go="fc">Flashcards <small class="hl">بطاقات الحفظ</small></button><button class="mi" data-go="gl">Patient dictionary <small class="hl">قاموس المريض</small></button><button class="mi" id="bPad">Free drawing pad</button><button class="mi" data-go="help">Help <small class="hl">التعليمات</small></button>
+<div class="mtools"><a class="mi mih" href="../"><img src="../icons/logo-160.webp" alt="" width="28" height="28"><span>MUCOM 50 — official platform <small class="hl">رجوع لمنصة الدفعة</small></span></a><button class="mi" id="bInstall">Install Hx50 as an app <small class="hl">ضيفها للشاشة الرئيسية</small></button><button class="mi" data-go="home">Home <small class="hl">الرئيسية</small></button><button class="mi" data-mode="sheet">Case sheet <small class="hl">ورقة الهستري</small></button><button class="mi" data-mode="iv">Step by step <small class="hl">سؤال بسؤال</small></button><button class="mi" data-go="sim">Virtual patient <small class="hl">مريض افتراضي</small></button><button class="mi" data-go="fc">Flashcards <small class="hl">بطاقات الحفظ</small></button><button class="mi" data-go="gl">Patient dictionary <small class="hl">قاموس المريض</small></button><button class="mi" id="bPad">Free drawing pad</button><button class="mi" data-go="help">Help <small class="hl">التعليمات</small></button>
 <div class="lbl" style="margin:10px 4px 4px">Settings <small class="hl">الإعدادات</small></div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label>AI provider: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bFont"></button><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
 <div class="hd" style="border-top:1px solid var(--line)"><strong>Cases on this device</strong><button class="btn sm pri" id="bNew">New case</button></div><div class="ls" id="cases"></div>
 <div style="padding:12px;border-top:1px solid var(--line)" class="row"><button class="btn sm" id="bExp">Backup</button><label class="btn sm" style="display:inline-flex;align-items:center">Restore<input type="file" id="fImp" accept=".json,application/json" hidden></label></div>
