@@ -1,7 +1,7 @@
 import json,base64,itertools
 D=[]
 def X(sp,cc,dx,vs): D.append((sp,cc,dx,vs))
-for f in ['a_cvs_resp.py','b_gi_renal.py','c_endo_neuro.py','d_haem_id_rheum.py']:
+for f in ['a_cvs_resp.py','b_gi_renal.py','c_endo_neuro.py','d_haem_id_rheum.py','e_dict_cases.py']:
     src=open(f).read().replace('D = []\ndef X(sp, cc, dx, vs): D.append((sp, cc, dx, vs))','')
     exec(src)
 PL=["Sadr City, Baghdad","Karrada, Baghdad","Adhamiya, Baghdad","Kadhimiya, Baghdad","Dora, Baghdad","Mansour, Baghdad","Shula, Baghdad","Husseiniya, Baghdad","Abu Ghraib, Baghdad","Mahmudiya, Baghdad","Hilla, Babylon","Musayyib, Babylon","Kufa, Najaf","Najaf","Karbala","Ain al-Tamr, Karbala","Kut, Wasit","Suwaira, Wasit","Diwaniyah","Shamiya, Diwaniyah","Samawah, Muthanna","Nasiriyah, Dhi Qar","Shatra, Dhi Qar","Amarah, Maysan","Majar al-Kabir, Maysan","Basra","Zubair, Basra","Abu al-Khaseeb, Basra","Qurna, Basra","Ramadi, Anbar","Fallujah, Anbar","Hit, Anbar","Mosul","Tal Afar, Nineveh","Tikrit, Salahuddin","Samarra, Salahuddin","Baqubah, Diyala","Khanaqin, Diyala","Kirkuk","Erbil","Sulaymaniyah","Duhok"]
