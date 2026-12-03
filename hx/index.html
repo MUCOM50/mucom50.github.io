@@ -454,6 +454,21 @@ h1,h2,h3,.top h1,.card h2,.hx-hero h2,.hc b,.hx-go,.ivq,.sec-t,#gate h1{font-fam
 #print .pi{margin:2px 0;display:flex;flex-wrap:wrap;gap:2px 16px}#print .pp{color:#000}#print .pn{color:#444}
 #print table{width:100%;border-collapse:collapse;margin:2px 0}#print td,#print th{border:1px solid #999;padding:3px 5px;vertical-align:top;font-size:10pt}#print th{background:#f3f3f3}#print .pk{width:18px;font-weight:700;text-align:center}#print .pk2{width:120px;font-weight:600}
 #print .pd{margin:2px 0 4px 18px;padding:0}#print .pfoot{margin-top:18px;font-size:10pt}#print .pp2{margin:2px 0 6px}}
+
+/* English first, Iraqi as a helper */
+.hl{font-family:var(--fb);font-weight:400;color:var(--mut);font-size:.72em;margin-inline-start:6px;direction:rtl;unicode-bidi:isolate;letter-spacing:0}
+.hq{direction:rtl;unicode-bidi:isolate;text-align:left;font-family:var(--fb)}
+span.hq,small.hq,p.hq,div.hq{display:block}
+.crq.hq{color:var(--mut);font-size:14px}
+.ivq.hq{font-size:clamp(17px,2.3vw,21px);color:var(--navy);font-weight:500;margin-top:6px}
+.iven{font-size:clamp(22px,3vw,30px);font-weight:700;color:var(--ink);font-family:var(--fh);line-height:1.3}
+.iven .hl{font-size:.6em}
+.mi .hl,h2 .hl,h3 .hl,h4 .hl{font-weight:400}
+.oi .arq.hq{color:var(--navy)}
+.hc b{font-family:var(--fh)}
+#steps .st em{font-style:normal}
+.hc{text-align:left}.mi{text-align:left}.hc span.hq{text-align:left}
+details.dt>summary,details.tip>summary{direction:ltr}
 </style>
 </head>
 <body>
@@ -468,7 +483,7 @@ h1,h2,h3,.top h1,.card h2,.hx-hero h2,.hc b,.hx-go,.ivq,.sec-t,#gate h1{font-fam
  <div class="sp"></div>
  <span class="aist ar" id="aiSt"></span>
  <div class="meter" id="meter"></div>
- <div class="seg" id="seg"><button data-mode="iv">خطوة بخطوة</button><button data-mode="sheet">الورقة كاملة</button></div>
+ <div class="seg" id="seg"><button data-mode="iv">Step by step</button><button data-mode="sheet">Case sheet</button></div>
  <button class="ibtn ib2" id="bRef" aria-label="تحديث" title="تحديث"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
  <button class="ibtn" data-go="help" aria-label="Help">؟</button>
 </header>
@@ -477,12 +492,12 @@ h1,h2,h3,.top h1,.card h2,.hx-hero h2,.hc b,.hx-go,.ivq,.sec-t,#gate h1{font-fam
 </div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer right" id="cop" aria-label="Copilot"></aside>
-<button id="bCop" class="fab"><span class="ar">المساعد</span><i>…</i></button>
-<aside class="drawer" id="drawer"><div class="hd"><img class="lgd" src="logo.png" alt="Hx50" height="24"><img class="lgl" src="logo-light.png" alt="" height="24"><button class="btn sm" id="bMx">إغلاق</button></div>
-<div class="mtools"><a class="mi ar" href="../" style="text-decoration:none;color:inherit;display:block">← رجوع لمنصة MUCOM 50</a><button class="mi ar" data-go="home">الرئيسية</button><button class="mi ar" data-mode="iv">المقابلة خطوة بخطوة</button><button class="mi ar" data-go="sim">تدريب: مريض افتراضي</button><button class="mi ar" data-go="gl">قاموس المريض</button><button class="mi ar" id="bPad">ورقة رسم حرة (Pad)</button><button class="mi ar" data-go="help">التعليمات</button>
-<div class="lbl" style="margin:10px 4px 4px">الإعدادات</div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label class="ar">مزوّد الـ AI: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bFont"></button><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
-<div class="hd" style="border-top:1px solid var(--line)"><strong>الحالات على هذا الجهاز</strong><button class="btn sm pri" id="bNew">حالة جديدة</button></div><div class="ls" id="cases"></div>
-<div style="padding:12px;border-top:1px solid var(--line)" class="row"><button class="btn sm" id="bExp">نسخة احتياطية (Backup)</button><label class="btn sm" style="display:inline-flex;align-items:center">استرجاع<input type="file" id="fImp" accept=".json,application/json" hidden></label></div>
+<button id="bCop" class="fab"><span>Assistant</span><i>…</i></button>
+<aside class="drawer" id="drawer"><div class="hd"><img class="lgd" src="logo.png" alt="Hx50" height="24"><img class="lgl" src="logo-light.png" alt="" height="24"><button class="btn sm" id="bMx">Close</button></div>
+<div class="mtools"><a class="mi" href="../" style="text-decoration:none;color:inherit;display:block">← Back to MUCOM 50 <small class="hl">رجوع لمنصة الدفعة</small></a><button class="mi" data-go="home">Home <small class="hl">الرئيسية</small></button><button class="mi" data-mode="sheet">Case sheet <small class="hl">ورقة الهستري</small></button><button class="mi" data-mode="iv">Step by step <small class="hl">سؤال بسؤال</small></button><button class="mi" data-go="sim">Virtual patient <small class="hl">مريض افتراضي</small></button><button class="mi" data-go="fc">Flashcards <small class="hl">بطاقات الحفظ</small></button><button class="mi" data-go="gl">Patient dictionary <small class="hl">قاموس المريض</small></button><button class="mi" id="bPad">Free drawing pad</button><button class="mi" data-go="help">Help <small class="hl">التعليمات</small></button>
+<div class="lbl" style="margin:10px 4px 4px">Settings <small class="hl">الإعدادات</small></div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label>AI provider: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bFont"></button><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
+<div class="hd" style="border-top:1px solid var(--line)"><strong>Cases on this device</strong><button class="btn sm pri" id="bNew">New case</button></div><div class="ls" id="cases"></div>
+<div style="padding:12px;border-top:1px solid var(--line)" class="row"><button class="btn sm" id="bExp">Backup</button><label class="btn sm" style="display:inline-flex;align-items:center">Restore<input type="file" id="fImp" accept=".json,application/json" hidden></label></div>
 <p class="priv ar" style="padding:0 12px 12px">كل شي محفوظ بهذا المتصفح على هذا الجهاز بس. مسح بيانات Safari يمسح الحالات، فسوّي نسخة احتياطية كل فترة.</p></aside>
 <section class="sheet" id="sheet" aria-label="Drawing pad"><div class="bar"><strong id="padT">Pad</strong>
 <button class="tool on" data-c="ink" style="background:#13202c" aria-label="Black pen"></button>
