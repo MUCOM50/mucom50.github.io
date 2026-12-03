@@ -1,6 +1,6 @@
 // Service worker: يخزن واجهة التطبيق، ويستقبل الإشعارات (FCM) إذا مفعّلة
-const CACHE = "mucom50-v142";
-const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/study.js", "js/upload.js", "js/focus.js", "js/games.js", "js/papers.js", "js/youtube.js", "js/lecai.js", "js/annimg.js", "js/help.js", "js/react.js", "js/static.js", "js/opsai.js", "js/aiq.js", "js/tgimport.js", "js/aiproviders.js", "data/games.json", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/favicon.png", "icons/badge-96.png"];
+const CACHE = "mucom50-v143";
+const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/study.js", "js/upload.js", "js/focus.js", "js/games.js", "js/papers.js", "js/youtube.js", "js/lecai.js", "js/annimg.js", "js/help.js", "js/react.js", "js/static.js", "js/opsai.js", "js/aiq.js", "js/tgimport.js", "js/aiproviders.js", "hx/", "hx/index.html", "hx/gate.js", "hx/app.js", "hx/cases.json", "hx/logo.png", "hx/logo-light.png", "hx/icon-192.png", "data/games.json", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/favicon.png", "icons/badge-96.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -13,10 +13,12 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/__/")) return;
   // no-cache: يتأكد من السيرفر كل مرة حتى التحديثات توصل فوراً
-  e.respondWith(
-    fetch(u.href, { cache: "no-cache", credentials: "same-origin" }).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
-  );
+  // نت الردهات ضعيف: إذا الشبكة تأخرت أكثر من 4 ثواني وعدنا نسخة مخزنة، نعرضها فوراً والتحديث يكمل بالخلفية
+  const net = fetch(u.href, { cache: "no-cache", credentials: "same-origin" }).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; });
+  const fallback = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match(u.pathname.startsWith("/hx/") ? "hx/index.html" : "index.html"));
+  const slow = new Promise((res) => setTimeout(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r && res(r)), 4000));
+  e.respondWith(Promise.race([net.catch(() => fallback()), slow]).then((r) => r || fallback()));
+  e.waitUntil(net.catch(() => {}));
 });
 // الضغط على الإشعار: يفتح التبليغ نفسه؛ وأزرار الروابط (أندرويد) تفتح الرابط مباشرة
 self.addEventListener("notificationclick", (e) => {

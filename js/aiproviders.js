@@ -31,14 +31,19 @@ const retryable = (e) => !e.status || e.status === 429 || e.status >= 500 || e.s
 
 // req: { text, system, images: [{mime, data(base64)}], json, max, temperature, history: [{role:"user"|"assistant", text}] }
 export async function callProvider(p, req) {
-  const { text, system = "", images = [], json = false, max = 1400, temperature = 0.4, history = [] } = req;
+  const { text, system = "", images = [], json = false, max = 1400, temperature = 0.4, history = [], fast = false } = req;
   if (p.kind === "gemini") {
     const parts = [{ text }, ...images.map((im) => ({ inlineData: { mimeType: im.mime, data: im.data } }))];
     const body = { contents: [...history.map((h) => ({ role: h.role === "assistant" ? "model" : "user", parts: [{ text: h.text }] })), { role: "user", parts }], generationConfig: { temperature, maxOutputTokens: max, ...(json ? { responseMimeType: "application/json" } : {}) }, ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}) };
+    // fast: نطفي «التفكير» حتى الجواب يجي أسرع (المحادثة ويا المريض الافتراضي). إذا الموديل ما يقبل، نعيد بدونه
+    const fastBody = fast ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingBudget: 0 } } } : null;
     let first;
     for (const m of [p.model, ...GEM_FALLBACK.filter((x) => x !== p.model)]) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(p.key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const j = await r.json().catch(() => ({}));
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(p.key)}`;
+      const post = (b) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+      let r = await post(fastBody || body);
+      let j = await r.json().catch(() => ({}));
+      if (!r.ok && fastBody && r.status === 400) { r = await post(body); j = await r.json().catch(() => ({})); }
       if (r.ok) return ((j.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join("").trim();
       const e = err(r.status, String((j.error && j.error.message) || r.status)); if (!first) first = e;
       if (!retryable(e)) throw e;

@@ -161,7 +161,7 @@ export function render() {
     return (app.innerHTML = viewGate("طلبك قيد المراجعة", "سجّلت بنجاح. المنصة خاصة بطلبة الدفعة، فحسابك ما يتفعّل إلا بعد ما الممثل أو المساعدين يتحققون من معلوماتك ويوافقون عليها.", true), bindGate());
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
-  try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role) })); } catch {}
+  try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role), name: S.user.displayName || "" })); } catch {}
   if (/^#(lec|lecture|ann|hub)\//.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
