@@ -1,9 +1,21 @@
 // بوابة Hx50: نفس دخول منصة MUCOM 50 (حساب Google) + لازم الحساب مقبول من الممثلية.
 // بيانات المرضى ما تنرسل لـ Firestore أبداً: تنحفظ على الجهاز بس (لكل حساب لحاله).
-import { createApi } from "../js/data.js";
+import { createApi, CONFIG, DEMO } from "../js/data.js";
 import { providersOf, callChain } from "../js/aiproviders.js";
 
 const $ = (s) => document.querySelector(s);
+// تثبيت Hx50 كتطبيق: نمسك حدث التثبيت مبكراً حتى زر «Install» يشتغل (Android / Chrome / Edge)
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.HX_INSTALL = e; document.dispatchEvent(new Event("hx-installable")); });
+window.addEventListener("appinstalled", () => { window.HX_INSTALL = null; document.dispatchEvent(new Event("hx-installed")); });
+// الـ service worker تسجّله المنصة الرئيسية؛ إذا ما موجود (أول فتحة لـ Hx50 مباشرة) نسجّله بنفس الرابط بالضبط حتى ما يتغير
+async function ensureSW() {
+  try {
+    if (!("serviceWorker" in navigator) || DEMO || !CONFIG) return;
+    if (await navigator.serviceWorker.getRegistration("../")) return;
+    const q = new URLSearchParams({ apiKey: CONFIG.apiKey, projectId: CONFIG.projectId, messagingSenderId: CONFIG.messagingSenderId || "", appId: CONFIG.appId });
+    await navigator.serviceWorker.register("../sw.js?" + q.toString(), { scope: "../", updateViaCache: "none" });
+  } catch (e) { console.warn("sw", e); }
+}
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 const msg = (html) => { $("#gmsg").innerHTML = html; document.querySelectorAll("#gmsg [data-reload]").forEach((b) => (b.onclick = () => location.reload())); };
 const OK_TTL = 12 * 36e5;   // نتذكر القبول 12 ساعة حتى ما نصرف قراءات Firestore بكل فتحة
@@ -113,12 +125,12 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=19"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=20"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
 if (fastOk) start({ uid: fastOk.uid, displayName: fastOk.name || "" }, fastOk);
-try { api = await withTimeout(createApi({ memory: true }), 15000); apiResolve(api); }
+try { api = await withTimeout(createApi({ memory: true }), 15000); apiResolve(api); ensureSW(); }
 catch (e) { console.error(e); apiResolve(null); if (!started) { clearTimeout(watchdog); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); } }
 
 if (api) api.onAuth(async (u) => {
