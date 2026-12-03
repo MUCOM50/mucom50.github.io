@@ -125,6 +125,7 @@ function start(u, ok) {
   window.claude = { use: async (n) => (n === "sample" ? sample : n === "downloads" ? downloads : null) };
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
+  window.HX_FILLPROV = () => fillProviders().catch(() => {});
   fillProviders().catch(() => {});
   // البلاغات والملاحظات تروح لصندوق «الطلبات» بمنصة الدفعة؛ والإحصائيات بدون أسماء لـ hxstats
   window.HX_FS = {
@@ -138,7 +139,7 @@ function start(u, ok) {
     async stat(d) { const a = await apiReady; if (!a) return; await withTimeout(authP, 12000); await a.add("hxstats", { ...d, at: NOW }); },
     async stats() { const a = await apiReady; if (!a) throw new Error("offline"); await withTimeout(authP, 12000); return a.query("hxstats", { orderBy: [["at", "desc"]], limit: 2000 }); }
   };
-  const s = document.createElement("script"); s.src = "app.js?v=22"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=23"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
