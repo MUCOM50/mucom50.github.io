@@ -597,6 +597,40 @@ ol.inst{margin:0 0 10px;padding-left:22px;line-height:1.8;text-align:left}
 .hfoot .hdev{margin:10px 0 0;font-size:13px;color:var(--mut);letter-spacing:.01em}.hdev b,.gdev b,.ddev b{color:var(--ink);font-weight:600;font-family:var(--fs)}
 #gate .gdev{margin:14px 0 0;font-size:12.5px;color:var(--mut);direction:ltr}
 .ddev{margin:0;padding:0 12px 16px;font-size:12.5px;color:var(--mut);text-align:left}
+
+/* ===== virtual patient realism ===== */
+.bub.e{align-self:center;max-width:92%;background:transparent;border:1px dashed var(--line);color:var(--mut);font-size:14px;font-style:normal;text-align:center;border-radius:10px;padding:8px 12px}
+.bub.hit{outline:2px solid var(--gold);outline-offset:2px}
+.simtools{margin-top:10px;gap:8px}
+.chart{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);text-align:left;direction:ltr}
+.chart .chh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:8px}
+.chart .chh b{font-family:var(--fs);font-size:18px;color:var(--navy)}.chart .chh span{font-size:13px;color:var(--mut)}
+.chart h4{margin:12px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.chart .chn{margin:0;font-size:13px;color:var(--mut)}.chart .chn .hl{display:block}
+.vtw{overflow-x:auto}.vt{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}.vt th,.vt td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}.vt th{font-size:12px;color:var(--mut);font-weight:600}
+.chl{margin:0;padding-left:18px;font-size:14.5px;line-height:1.7}.chx{margin:0;font-size:14.5px;line-height:1.6}
+.chdet summary{cursor:pointer;font-weight:600;color:var(--navy)}.chdet .chart{margin-top:10px}
+.ck{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.ck b{font-weight:600;font-size:15px}.ck small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.cki{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700}
+.ck.done .cki{background:#E3F3EA;color:#145c34}.ck.partial .cki{background:#FCEFD9;color:#8A5E0E}.ck.missed .cki{background:var(--posb);color:var(--pos)}
+.ckt{border:1px solid var(--line);background:var(--paper);border-radius:999px;font-size:12.5px;font-weight:600;color:var(--navy);padding:3px 10px;min-height:30px}
+.cka{margin:14px 0 2px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sage)}
+.cmpr{border-top:1px solid var(--line);padding:10px 0}.cmpr:first-child{border-top:0}.cmpr h4{margin:0 0 6px;font-size:14px;color:var(--navy)}
+.cmpc{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cmpc span{display:block;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}.cmpc p{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap}
+.cmpc>div:first-child p{color:var(--ink)}.cmpc>div:last-child p{color:var(--navy)}
+.cmpf{margin:6px 0 0;font-size:13.5px;color:var(--mut)}
+@media(max-width:560px){.cmpc{grid-template-columns:1fr}}
+.nexts .hc{text-align:left}
+.wkc{width:100%;max-width:520px;height:auto;display:block}.wkc rect{fill:var(--navy)}.wkc text{font-size:10px;fill:var(--mut);font-family:var(--fb)}.wkc text.v{fill:var(--ink);font-weight:700;font-size:11px}.wkc text.n{font-size:9px}
+.sbar em{font-style:normal;font-size:12px;font-weight:600;min-width:34px;text-align:right}.sbar em.up{color:#1d7a46}.sbar em.dn{color:var(--pos)}
+ol.miss{margin:0;padding-left:20px}ol.miss li{padding:6px 0;border-bottom:1px solid var(--line)}ol.miss li span{display:inline}ol.miss li b{float:right;color:var(--mut);font-weight:600}
+pre.code{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;overflow-x:auto;white-space:pre}
+.sbar:has(em){grid-template-columns:minmax(0,1.4fr) minmax(0,2fr) 44px 40px}
+.kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:700px){.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ck b small.hl{display:inline;margin:0}
+p.pl{margin:4px 0;padding:6px 10px;border-left:3px solid var(--line);font-size:14.5px}
+.wkc{max-width:420px}
 </style>
 </head>
 <body>
@@ -623,8 +657,8 @@ ol.inst{margin:0 0 10px;padding-left:22px;line-height:1.8;text-align:left}
 <aside class="drawer right" id="cop" aria-label="Copilot"></aside>
 <button id="bCop" class="fab"><span>Assistant</span><i>…</i></button>
 <aside class="drawer" id="drawer"><div class="hd"><img class="lgd" src="logo.png" alt="Hx50" height="24"><img class="lgl" src="logo-light.png" alt="" height="24"><button class="btn sm" id="bMx">Close</button></div>
-<div class="mtools"><a class="mi mih" href="../"><img src="../icons/logo-160.webp" alt="" width="28" height="28"><span>MUCOM 50 — official platform <small class="hl">رجوع لمنصة الدفعة</small></span></a><button class="mi" id="bInstall">Install Hx50 as an app <small class="hl">ضيفها للشاشة الرئيسية</small></button><button class="mi" data-go="home">Home <small class="hl">الرئيسية</small></button><button class="mi" data-mode="sheet">Case sheet <small class="hl">ورقة الهستري</small></button><button class="mi" data-mode="iv">Step by step <small class="hl">سؤال بسؤال</small></button><button class="mi" data-go="sim">Virtual patient <small class="hl">مريض افتراضي</small></button><button class="mi" data-go="fc">Flashcards <small class="hl">بطاقات الحفظ</small></button><button class="mi" data-go="gl">Patient dictionary <small class="hl">قاموس المريض</small></button><button class="mi" id="bPad">Free drawing pad</button><button class="mi" data-go="help">Help <small class="hl">التعليمات</small></button>
-<div class="lbl" style="margin:10px 4px 4px">Settings <small class="hl">الإعدادات</small></div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label>AI provider: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bFont"></button><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
+<div class="mtools"><a class="mi mih" href="../"><img src="../icons/logo-160.webp" alt="" width="28" height="28"><span>MUCOM 50 — official platform <small class="hl">رجوع لمنصة الدفعة</small></span></a><button class="mi" id="bInstall">Install Hx50 as an app <small class="hl">ضيفها للشاشة الرئيسية</small></button><button class="mi" data-go="home">Home <small class="hl">الرئيسية</small></button><button class="mi" data-mode="sheet">Case sheet <small class="hl">ورقة الهستري</small></button><button class="mi" data-mode="iv">Step by step <small class="hl">سؤال بسؤال</small></button><button class="mi" data-go="sim">Virtual patient <small class="hl">مريض افتراضي</small></button><button class="mi" data-go="prog">My progress <small class="hl">تطوري</small></button><button class="mi" id="bIns" data-go="ins" hidden>Class insights <small class="hl">إحصائيات الدفعة</small></button><button class="mi" data-go="fc">Flashcards <small class="hl">بطاقات الحفظ</small></button><button class="mi" data-go="gl">Patient dictionary <small class="hl">قاموس المريض</small></button><button class="mi" id="bPad">Free drawing pad</button><button class="mi" data-go="help">Help <small class="hl">التعليمات</small></button>
+<button class="mi" id="bFeed">Send feedback <small class="hl">ملاحظاتك للممثلية</small></button><div class="lbl" style="margin:10px 4px 4px">Settings <small class="hl">الإعدادات</small></div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label>AI provider: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bFont"></button><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
 <div class="hd" style="border-top:1px solid var(--line)"><strong>Cases on this device</strong><button class="btn sm pri" id="bNew">New case</button></div><div class="ls" id="cases"></div>
 <div style="padding:12px;border-top:1px solid var(--line)" class="row"><button class="btn sm" id="bExp">Backup</button><label class="btn sm" style="display:inline-flex;align-items:center">Restore<input type="file" id="fImp" accept=".json,application/json" hidden></label></div>
 <p class="priv ar" style="padding:0 12px 12px">كل شي محفوظ بهذا المتصفح على هذا الجهاز بس. مسح بيانات Safari يمسح الحالات، فسوّي نسخة احتياطية كل فترة.</p><p class="ddev">Developed by <b>Hassan Raaed Saadoun</b></p></aside>
