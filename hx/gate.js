@@ -11,32 +11,13 @@ const CFG_TTL = 6 * 36e5;   // نفس كاش المنصة الرئيسية لإ�
 const DAILY = 60;           // حد يومي لكل جهاز (المفتاح مجاني ومشترك ويا كل الدفعة)
 
 const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
-let api, authed = false;
+let api, authed = false, started = false, fastOk = null;
+// فتح سريع: إذا الحساب متحقق منه خلال 12 ساعة، المنصة تفتح فوراً (حتى بنت ضعيف)، والتحقق يكمل بالخلفية
+try { const c = JSON.parse(LS("mucom50.hxok") || "null"); if (c && c.uid && Date.now() - c.t < OK_TTL) fastOk = c; } catch {}
+let apiResolve; const apiReady = new Promise((r) => (apiResolve = r));
 // إذا علگت الصفحة (اتصال بطيء أو مشكلة بالمتصفح) نطلع زر إعادة بدل ما تبقى معلّقة
 const watchdog = setTimeout(() => { if (!started && !authed) msg(`<p>الاتصال بطيء أو صار خلل.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }, 15000);
 function bindReset() { const b = $("#greset"); if (b) b.onclick = () => { LS("mucom50.hxok", ""); location.reload(); }; }
-try { api = await withTimeout(createApi({ memory: true }), 15000); }
-catch (e) { console.error(e); clearTimeout(watchdog); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); }
-
-if (api) api.onAuth(async (u) => {
-  authed = true;
-  if (!u) return showLogin();
-  let ok = null;
-  try { const c = JSON.parse(LS("mucom50.hxok") || "null"); if (c && c.uid === u.uid && Date.now() - c.t < OK_TTL) ok = c; } catch {}
-  if (!ok) {
-    msg(`<p>جاري التحقق من حسابك…</p>`);
-    let p = null;
-    try { p = await withTimeout(api.get(`users/${u.uid}`), 12000); } catch (e) { console.error(e); return msg(`<p>تعذر التحقق من حسابك (${String(e && e.message || e).slice(0, 60)}). أعد المحاولة بعد شوية.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }
-    const staff = p && (p.role === "admin" || p.role === "assistant");
-    if (!p) return msg(`<p>ما عندك حساب بمنصة الدفعة بعد. سجّل بمنصة MUCOM 50 أول، وبعد موافقة الممثلية تكدر تدخل هنا.</p><a class="btn pri" href="../">روح لمنصة الدفعة</a>${outBtn()}`), bindOut();
-    if (p.status === "rejected") return msg(`<p>طلب تسجيلك بمنصة الدفعة مرفوض. راجع ممثل المرحلة.</p>${outBtn()}`), bindOut();
-    if (p.status !== "approved" && !staff) return msg(`<p>حسابك بانتظار موافقة الممثلية. من يتقبل، تكدر تدخل لـ Hx50 بنفس الحساب.</p><a class="btn" href="../">رجوع لمنصة الدفعة</a>${outBtn()}`), bindOut();
-    ok = { uid: u.uid, t: Date.now(), staff: !!staff };
-    LS("mucom50.hxok", JSON.stringify(ok));
-  }
-  start(u, ok);
-});
-
 function outBtn() { return `<div><button class="btn sm" id="gout" style="margin-top:14px">تسجيل الخروج</button></div>`; }
 function bindOut() { const b = $("#gout"); if (b) b.onclick = async () => { LS("mucom50.hxok", ""); await api.signOut(); location.reload(); }; }
 
@@ -53,7 +34,8 @@ let CFG = null;
 async function aiCfg() {
   if (CFG) return CFG;
   try { const c = JSON.parse(LS("mucom50.aicfg") || "null"); if (c && Date.now() - c.t < CFG_TTL && c.d) { CFG = c.d; return CFG; } } catch {}
-  CFG = (await api.get("config/ai").catch(() => null)) || {};
+  const a = api || (await apiReady);
+  CFG = (a && (await a.get("config/ai").catch(() => null))) || {};
   try { if (CFG.key) LS("mucom50.aicfg", JSON.stringify({ t: Date.now(), d: CFG })); } catch {}
   return CFG;
 }
@@ -103,7 +85,7 @@ function makeSample(staff) {
     if (!list.length) throw { code: "not_granted", message: "no provider" };
     Q.use();
     let out;
-    try { out = await callChain(list, { text, images, json, max: json ? 8192 : 1024, temperature: json ? 0.4 : 0.7 }, (p) => { window.HX_VIA = p.name; }); }
+    try { out = await callChain(list, { text, images, json, max: json ? 8192 : 1024, temperature: json ? 0.4 : 0.7, fast: !!opts.fast }, (p) => { window.HX_VIA = p.name; }); }
     catch (e) { throw { code: e.code || "error", message: e.message || "error" }; }
     if (opts.onText) try { opts.onText({ text: out, delta: out }); } catch {}
     return { text: out, truncated: false };
@@ -121,7 +103,6 @@ const downloads = {
   }
 };
 
-let started = false;
 function start(u, ok) {
   if (started) return; started = true; clearTimeout(watchdog);
   window.HX_NS = u.uid;
@@ -132,5 +113,31 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=15"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=16"; document.body.appendChild(s);
 }
+
+/* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
+if (fastOk) start({ uid: fastOk.uid, displayName: fastOk.name || "" }, fastOk);
+try { api = await withTimeout(createApi({ memory: true }), 15000); apiResolve(api); }
+catch (e) { console.error(e); apiResolve(null); if (!started) { clearTimeout(watchdog); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); } }
+
+if (api) api.onAuth(async (u) => {
+  authed = true;
+  if (started) { if (!u || u.uid !== fastOk.uid) { LS("mucom50.hxok", ""); location.reload(); } return; }
+  if (!u) return showLogin();
+  let ok = null;
+  try { const c = JSON.parse(LS("mucom50.hxok") || "null"); if (c && c.uid === u.uid && Date.now() - c.t < OK_TTL) ok = c; } catch {}
+  if (!ok) {
+    msg(`<p>جاري التحقق من حسابك…</p>`);
+    let p = null;
+    try { p = await withTimeout(api.get(`users/${u.uid}`), 12000); } catch (e) { console.error(e); return msg(`<p>تعذر التحقق من حسابك (${String(e && e.message || e).slice(0, 60)}). أعد المحاولة بعد شوية.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }
+    const staff = p && (p.role === "admin" || p.role === "assistant");
+    if (!p) return msg(`<p>ما عندك حساب بمنصة الدفعة بعد. سجّل بمنصة MUCOM 50 أول، وبعد موافقة الممثلية تكدر تدخل هنا.</p><a class="btn pri" href="../">روح لمنصة الدفعة</a>${outBtn()}`), bindOut();
+    if (p.status === "rejected") return msg(`<p>طلب تسجيلك بمنصة الدفعة مرفوض. راجع ممثل المرحلة.</p>${outBtn()}`), bindOut();
+    if (p.status !== "approved" && !staff) return msg(`<p>حسابك بانتظار موافقة الممثلية. من يتقبل، تكدر تدخل لـ Hx50 بنفس الحساب.</p><a class="btn" href="../">رجوع لمنصة الدفعة</a>${outBtn()}`), bindOut();
+    ok = { uid: u.uid, t: Date.now(), staff: !!staff, name: String(u.displayName || "") };
+    LS("mucom50.hxok", JSON.stringify(ok));
+  }
+  start(u, ok);
+});
+
