@@ -692,6 +692,9 @@ body[data-st=sheet] .toast,body[data-st=iv] .toast{bottom:86px}
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .saved.ok{color:#7fd6a4}}:root[data-theme=dark] .saved.ok{color:#7fd6a4}
 .dhd p .hl{text-align:left;margin-inline-start:0}
+/* install button: in the browser it replaces Refresh on phones (the browser has its own reload) */
+body.inbrowser #bInst{display:grid}
+@media(max-width:480px){body.inbrowser #bRef{display:none}}
 </style>
 </head>
 <body>
@@ -709,6 +712,7 @@ body[data-st=sheet] .toast,body[data-st=iv] .toast{bottom:86px}
  <span class="saved" id="saved" aria-live="polite"></span>
  <div class="seg" id="seg" role="group" aria-label="View"><button data-mode="sheet" title="The whole college case sheet on one page"><span class="sgl">Full sheet</span><span class="sgs">Sheet</span></button><button data-mode="sec" title="One section on the screen, with Back and Next"><span class="sgl">One section</span><span class="sgs">Section</span></button><button data-mode="iv" title="One question on the screen at a time"><span class="sgl">One question</span><span class="sgs">Question</span></button></div>
  <button class="ibtn ib2" id="bSearch" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+ <button class="ibtn ib2" id="bInst" aria-label="Install Hx50 as an app" title="Install Hx50 as an app" hidden><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7m-3-3 3 3 3-3"/><path d="M10.5 18.5h3"/></svg></button>
  <button class="ibtn ib2" id="bRef" aria-label="تحديث" title="تحديث"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
  <button class="ibtn ib2 bhelp" data-go="help" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.2-2.4 3.8"/><path d="M12 17.3h.01"/></svg></button>
  <a class="mucom" href="../" aria-label="MUCOM 50 — the official batch platform" title="MUCOM 50 — the official platform"><img src="../icons/logo-160.webp" alt="MUCOM 50" width="38" height="38"></a>
