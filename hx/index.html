@@ -593,10 +593,14 @@ ol.inst{margin:0 0 10px;padding-left:22px;line-height:1.8;text-align:left}
 @supports (content-visibility:auto){.card.sec{content-visibility:auto;contain-intrinsic-size:auto 700px}}
 @media print{.card.sec{content-visibility:visible}}
 .cvall .card.sec{content-visibility:visible}
+
+.hfoot .hdev{margin:10px 0 0;font-size:13px;color:var(--mut);letter-spacing:.01em}.hdev b,.gdev b,.ddev b{color:var(--ink);font-weight:600;font-family:var(--fs)}
+#gate .gdev{margin:14px 0 0;font-size:12.5px;color:var(--mut);direction:ltr}
+.ddev{margin:0;padding:0 12px 16px;font-size:12.5px;color:var(--mut);text-align:left}
 </style>
 </head>
 <body>
-<div id="gate"><div class="gc"><img class="lgd" src="logo.png" alt="Hx50"><img class="lgl" src="logo-light.png" alt=""><p class="gsub">History-taking trainer · تدريب الهستري</p><div id="gmsg"><p>جاري التحقق من حسابك…</p></div><a class="gfoot" href="../"><img src="../icons/logo-160.webp" alt="" width="34" height="34"><span>MUCOM 50 · College of Medicine<br>Mustansiriyah University</span></a></div></div>
+<div id="gate"><div class="gc"><img class="lgd" src="logo.png" alt="Hx50"><img class="lgl" src="logo-light.png" alt=""><p class="gsub">History-taking trainer · تدريب الهستري</p><div id="gmsg"><p>جاري التحقق من حسابك…</p></div><a class="gfoot" href="../"><img src="../icons/logo-160.webp" alt="" width="34" height="34"><span>MUCOM 50 · College of Medicine<br>Mustansiriyah University</span></a><p class="gdev">Developed by <b>Hassan Raaed Saadoun</b></p></div></div>
 
 <div class="app" hidden>
 <header class="bar" id="bar">
@@ -623,7 +627,7 @@ ol.inst{margin:0 0 10px;padding-left:22px;line-height:1.8;text-align:left}
 <div class="lbl" style="margin:10px 4px 4px">Settings <small class="hl">الإعدادات</small></div><button class="mi tg" id="bAuto"></button><div class="mi tg" id="bQuota" style="cursor:default"></div><div class="mi tg" style="cursor:default"><label>AI provider: <select id="hxProv" style="min-height:38px;margin-top:6px"><option value="auto">تلقائي</option></select></label></div><button class="mi tg" id="bFont"></button><button class="mi tg" id="bInk"></button><button class="mi tg" id="bLearn"></button></div>
 <div class="hd" style="border-top:1px solid var(--line)"><strong>Cases on this device</strong><button class="btn sm pri" id="bNew">New case</button></div><div class="ls" id="cases"></div>
 <div style="padding:12px;border-top:1px solid var(--line)" class="row"><button class="btn sm" id="bExp">Backup</button><label class="btn sm" style="display:inline-flex;align-items:center">Restore<input type="file" id="fImp" accept=".json,application/json" hidden></label></div>
-<p class="priv ar" style="padding:0 12px 12px">كل شي محفوظ بهذا المتصفح على هذا الجهاز بس. مسح بيانات Safari يمسح الحالات، فسوّي نسخة احتياطية كل فترة.</p></aside>
+<p class="priv ar" style="padding:0 12px 12px">كل شي محفوظ بهذا المتصفح على هذا الجهاز بس. مسح بيانات Safari يمسح الحالات، فسوّي نسخة احتياطية كل فترة.</p><p class="ddev">Developed by <b>Hassan Raaed Saadoun</b></p></aside>
 <section class="sheet" id="sheet" aria-label="Drawing pad"><div class="bar"><strong id="padT">Pad</strong>
 <button class="tool on" data-c="ink" style="background:#13202c" aria-label="Black pen"></button>
 <button class="tool" data-c="#1d5fd1" style="background:#1d5fd1" aria-label="Blue pen"></button>
