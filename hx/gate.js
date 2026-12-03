@@ -1,6 +1,6 @@
 // بوابة Hx50: نفس دخول منصة MUCOM 50 (حساب Google) + لازم الحساب مقبول من الممثلية.
 // بيانات المرضى ما تنرسل لـ Firestore أبداً: تنحفظ على الجهاز بس (لكل حساب لحاله).
-import { createApi, CONFIG, DEMO } from "../js/data.js";
+import { createApi, CONFIG, DEMO, NOW } from "../js/data.js";
 import { providersOf, callChain } from "../js/aiproviders.js";
 
 const $ = (s) => document.querySelector(s);
@@ -27,6 +27,7 @@ let api, authed = false, started = false, fastOk = null;
 // فتح سريع: إذا الحساب متحقق منه خلال 12 ساعة، المنصة تفتح فوراً (حتى بنت ضعيف)، والتحقق يكمل بالخلفية
 try { const c = JSON.parse(LS("mucom50.hxok") || "null"); if (c && c.uid && Date.now() - c.t < OK_TTL) fastOk = c; } catch {}
 let apiResolve; const apiReady = new Promise((r) => (apiResolve = r));
+let authResolve; const authP = new Promise((r) => (authResolve = r));
 // إذا علگت الصفحة (اتصال بطيء أو مشكلة بالمتصفح) نطلع زر إعادة بدل ما تبقى معلّقة
 const watchdog = setTimeout(() => { if (!started && !authed) msg(`<p>الاتصال بطيء أو صار خلل.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }, 15000);
 function bindReset() { const b = $("#greset"); if (b) b.onclick = () => { LS("mucom50.hxok", ""); location.reload(); }; }
@@ -95,7 +96,7 @@ function makeSample(staff) {
     for (const im of opts.images || []) images.push({ mime: im.type || "image/png", data: await b64(im) });
     const list = await chain();
     if (!list.length) throw { code: "not_granted", message: "no provider" };
-    Q.use();
+    if (!opts.free) Q.use();   // إعادة الجواب من «حارس الشخصية» ما تنحسب على الطالب
     let out;
     try { out = await callChain(list, { text, images, json, max: json ? 8192 : 1024, temperature: json ? 0.4 : 0.7, fast: !!opts.fast }, (p) => { window.HX_VIA = p.name; }); }
     catch (e) { throw { code: e.code || "error", message: e.message || "error" }; }
@@ -125,7 +126,19 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=21"; document.body.appendChild(s);
+  // البلاغات والملاحظات تروح لصندوق «الطلبات» بمنصة الدفعة؛ والإحصائيات بدون أسماء لـ hxstats
+  window.HX_FS = {
+    staff: !!ok.staff,
+    async ticket({ type, subject, body }) {
+      const a = await apiReady; if (!a) throw new Error("offline");
+      await withTimeout(authP, 12000);
+      const p = (await a.get(`users/${u.uid}`)) || {};
+      await a.add("tickets", { uid: u.uid, name: p.officialName || p.name || String(u.displayName || ""), code: p.code || "", subgroup: p.subgroup || "", type, subject: String(subject).slice(0, 100), body: String(body).slice(0, 2000), anonymous: false, status: "open", reply: "", createdAt: NOW });
+    },
+    async stat(d) { const a = await apiReady; if (!a) return; await withTimeout(authP, 12000); await a.add("hxstats", { ...d, at: NOW }); },
+    async stats() { const a = await apiReady; if (!a) throw new Error("offline"); await withTimeout(authP, 12000); return a.query("hxstats", { orderBy: [["at", "desc"]], limit: 2000 }); }
+  };
+  const s = document.createElement("script"); s.src = "app.js?v=22"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
@@ -134,7 +147,7 @@ try { api = await withTimeout(createApi({ memory: true }), 15000); apiResolve(ap
 catch (e) { console.error(e); apiResolve(null); if (!started) { clearTimeout(watchdog); msg(`<p>تعذر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn pri" data-reload>إعادة المحاولة</button>`); } }
 
 if (api) api.onAuth(async (u) => {
-  authed = true;
+  authed = true; if (u) authResolve(u);
   if (started) { if (!u || u.uid !== fastOk.uid) { LS("mucom50.hxok", ""); location.reload(); } return; }
   if (!u) return showLogin();
   let ok = null;
