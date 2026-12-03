@@ -65,7 +65,7 @@ async function chain() {
 async function fillProviders() {
   const el = document.getElementById("hxProv"); if (!el) return;
   const all = await hxProviders();
-  el.innerHTML = `<option value="auto">تلقائي (الأحسن المتوفر)</option>` + all.map((p) => `<option value="${p.id}">${p.name}${p.vision ? "" : " (نص بس)"}</option>`).join("");
+  el.innerHTML = `<option value="auto">Auto (best available)</option>` + all.map((p) => `<option value="${p.id}">${p.name}${p.vision ? "" : " (text only)"}</option>`).join("");
   el.value = all.some((x) => x.id === pref()) ? pref() : "auto";
   el.onchange = () => LS(PKEY, el.value);
 }
@@ -113,7 +113,7 @@ function start(u, ok) {
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   fillProviders().catch(() => {});
-  const s = document.createElement("script"); s.src = "app.js?v=16"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=17"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
