@@ -1,19 +1,19 @@
-# ---------------- Haematology ----------------
-X("haem","pal","Beta-thalassaemia major on regular transfusion",[
-"19|M|student|Basra|Fatigue and pallor, transfusion overdue by 2 weeks|تعبان ووجهي أصفر والدم تأخر|Thalassaemia major, transfusions monthly since age 1|non-smoker",
-"22|F|student|Baghdad|Palpitations and breathless, poor adherence to iron chelation|ما آخذ دوا الحديد زين|Thalassaemia, splenectomy|non-smoker",
-"17|M|school student|Najaf|Delayed puberty and short stature|ما طولت|Thalassaemia|relative gives history",
+# ---------------- Hematology ----------------
+X("haem","pal","Beta-thalassemia major on regular transfusion",[
+"19|M|student|Basra|Fatigue and pallor, transfusion overdue by 2 weeks|تعبان ووجهي أصفر والدم تأخر|Thalassemia major, transfusions monthly since age 1|non-smoker",
+"22|F|student|Baghdad|Palpitations and breathless, poor adherence to iron chelation|ما آخذ دوا الحديد زين|Thalassemia, splenectomy|non-smoker",
+"17|M|school student|Najaf|Delayed puberty and short stature|ما طولت|Thalassemia|relative gives history",
 "25|M|clerk|Mosul|Fever after splenectomy|حرارة بعد شيل الطحال|Splenectomy|non-smoker",
-"20|F|student|Hilla, Babylon|Polyuria and thirst, new diabetes|عطشانة|Thalassaemia, iron overload|non-smoker"])
+"20|F|student|Hilla, Babylon|Polyuria and thirst, new diabetes|عطشانة|Thalassemia, iron overload|non-smoker"])
 
-X("haem","pal","Iron deficiency anaemia from menorrhagia",[
+X("haem","pal","Iron deficiency anemia from menorrhagia",[
 "35|F|teacher|Baghdad|Fatigue, breathlessness and heavy periods for a year|الدورة غزيرة وتعبانة|Fibroids|non-smoker",
 "28|F|housewife|Najaf|Pica (eats ice and clay) and hair loss|آكل ثلج وطين|5 pregnancies close together|non-smoker",
 "40|F|nurse|Basra|Restless legs and pallor|رجلي ما ترتاح بالليل|Menorrhagia|non-smoker",
 "45|F|housewife|Mosul|Palpitations and angina-like pain|گلبي يدگ وصدري|Menorrhagia|non-smoker",
-"50|F|teacher|Erbil|Anaemia continuing after menopause|الدورة وكفت وبعدني فقر دم|None|non-smoker"])
+"50|F|teacher|Erbil|Anemia continuing after menopause|الدورة وكفت وبعدني فقر دم|None|non-smoker"])
 
-X("haem","jau","G6PD deficiency haemolysis after fava beans",[
+X("haem","jau","G6PD deficiency hemolysis after fava beans",[
 "19|M|student|Baghdad|Dark urine and yellow eyes after eating fresh broad beans (باگلا)|بعد الباگلا بوله صار أسود|G6PD in brother|relative gives history",
 "25|M|student|Basra|Jaundice after taking primaquine for malaria|بعد دوا الملاريا صفرت|Travel|non-smoker",
 "30|M|clerk|Najaf|Jaundice after infection|بعد الالتهاب صفار|G6PD|non-smoker",
@@ -34,7 +34,7 @@ X("haem","lump","Hodgkin lymphoma",[
 "35|M|engineer|Mosul|Cough and chest mass on X-ray|كحة|None|smoker",
 "28|F|nurse|Erbil|Fever comes and goes for weeks|حرارة تجي وتروح|None|non-smoker"])
 
-X("haem","fev","Acute leukaemia",[
+X("haem","fev","Acute leukemia",[
 "20|M|student|Baghdad|Fever, gum bleeding and fatigue for 2 weeks|لثتي تنزف وحرارة|None|non-smoker",
 "30|F|teacher|Najaf|Bruising and pallor|جسمي يزرگ|None|non-smoker",
 "45|M|farmer|Basra|Recurrent infections and bone pain|عظامي توجعني|Pesticide exposure|smoker",
@@ -53,9 +53,9 @@ X("haem","pal","Vitamin B12 deficiency",[
 "40|M|vegetarian|Najaf|Pallor and memory problems|أنسى|Vegan|non-smoker",
 "60|M|diabetic|Basra|Numbness on metformin 10 y|تنميل|Metformin|non-smoker",
 "50|F|teacher|Mosul|Unsteady walking in dark|بالظلام ما أگدر أمشي|Gastrectomy|non-smoker",
-"70|M|retired|Erbil|Confusion and anaemia|يخربط|None|relative gives history"])
+"70|M|retired|Erbil|Confusion and anemia|يخربط|None|relative gives history"])
 
-X("haem","dist","Chronic myeloid leukaemia",[
+X("haem","dist","Chronic myeloid leukemia",[
 "45|M|engineer|Baghdad|Left upper abdominal fullness and early satiety|بطني اليسار ثگيل وأشبع بسرعة|None|non-smoker",
 "50|M|teacher|Najaf|Weight loss and sweats|ضعفت وأعرگ|None|smoker",
 "40|F|housewife|Basra|Fatigue and big spleen|تعبانة|None|non-smoker",
@@ -69,12 +69,12 @@ X("haem","back","Multiple myeloma",[
 "68|M|retired|Mosul|Fracture of rib with minor cough|كسر بالضلع|None|smoker",
 "75|F|grandmother|Erbil|Confusion and bone pain|تخربط|None|relative gives history"])
 
-X("haem","joint","Haemophilia A",[
-"20|M|student|Baghdad|Swollen painful knee after minor fall|ركبتي انتفخت من طحت شوية|Haemophilia A, factor VIII shortage|non-smoker",
-"25|M|clerk|Najaf|Prolonged bleeding after tooth extraction|بعد قلع السن ما وكف الدم|Haemophilia|non-smoker",
-"18|M|student|Basra|Muscle haematoma|عضلتي منفوخة|Haemophilia|non-smoker",
-"30|M|engineer|Mosul|Head injury and headache|انضربت براسي|Haemophilia|non-smoker",
-"22|M|student|Erbil|Joint deformity and chronic pain|مفصلي متشوه|Haemophilia, HCV from factor|non-smoker"])
+X("haem","joint","Hemophilia A",[
+"20|M|student|Baghdad|Swollen painful knee after minor fall|ركبتي انتفخت من طحت شوية|Hemophilia A, factor VIII shortage|non-smoker",
+"25|M|clerk|Najaf|Prolonged bleeding after tooth extraction|بعد قلع السن ما وكف الدم|Hemophilia|non-smoker",
+"18|M|student|Basra|Muscle hematoma|عضلتي منفوخة|Hemophilia|non-smoker",
+"30|M|engineer|Mosul|Head injury and headache|انضربت براسي|Hemophilia|non-smoker",
+"22|M|student|Erbil|Joint deformity and chronic pain|مفصلي متشوه|Hemophilia, HCV from factor|non-smoker"])
 
 # ---------------- Infectious diseases ----------------
 X("id","fev","Brucellosis",[
@@ -89,7 +89,7 @@ X("id","fev","Visceral leishmaniasis (kala-azar)",[
 "25|F|housewife|Nasiriyah, Dhi Qar|Fever and pallor, spleen enlarged|وجهي أصفر|None|rural",
 "30|M|soldier|Diwaniyah|Fever and bleeding gums|لثتي تنزف|None|field",
 "18|M|student|Kut, Wasit|Darkening skin and fever|جلدي اسمر|None|rural",
-"35|M|labourer|Basra|Fever after steroid treatment|بعد الكورتيزون|None|rural"])
+"35|M|laborer|Basra|Fever after steroid treatment|بعد الكورتيزون|None|rural"])
 
 X("id","skin","Cutaneous leishmaniasis (Baghdad boil)",[
 "25|M|soldier|Baghdad|Painless ulcer on cheek for 2 months with raised edge|دملة بوجهي ما تطيب|None|sandflies",
@@ -100,24 +100,24 @@ X("id","skin","Cutaneous leishmaniasis (Baghdad boil)",[
 
 X("id","lump","Tuberculous lymphadenitis",[
 "25|F|teacher|Baghdad|Painless neck lumps for 2 months, now one discharging|ركبتي بيها عقد وحدة تطلع قيح|TB contact|non-smoker",
-"30|M|labourer|Najaf|Fever and neck lumps|حرارة وعقد|None|smoker",
+"30|M|laborer|Najaf|Fever and neck lumps|حرارة وعقد|None|smoker",
 "20|F|student|Basra|Matted lymph nodes|عقد ملتصقة|None|non-smoker",
 "40|M|diabetic|Mosul|Axillary lump|تحت إبطي|T2DM|smoker",
 "35|F|housewife|Erbil|Weight loss and lymph nodes|ضعفت وعقد|None|non-smoker"])
 
-X("id","fev","Malaria in a returning traveller",[
+X("id","fev","Malaria in a returning traveler",[
 "30|M|engineer|Baghdad|Fever every 2 days with rigors after work in Africa|حرارة يوم بعد يوم وأرجف|Returned from Nigeria|non-smoker",
 "35|M|businessman|Basra|Fever and confusion|حرارة ويخربط|Returned from India|smoker",
 "40|M|pilgrim|Najaf|Fever after travel|حرارة بعد السفر|Travel|non-smoker",
 "25|M|student|Erbil|Fever and jaundice|حرارة وصفار|Travel|non-smoker",
 "45|M|worker|Kirkuk|Fever, no prophylaxis|ما أخذت دوا وقائي|Travel|smoker"])
 
-X("id","bow","Cholera (severe acute watery diarrhoea)",[
-"30|M|labourer|Sadr City, Baghdad|Profuse rice-water diarrhoea and vomiting, very weak|إسهال مثل مي الرز|None|drinks tap water",
-"25|F|housewife|Basra|Diarrhoea and cramps|إسهال وتشنج|None|local outbreak",
+X("id","bow","Cholera (severe acute watery diarrhea)",[
+"30|M|laborer|Sadr City, Baghdad|Profuse rice-water diarrhea and vomiting, very weak|إسهال مثل مي الرز|None|drinks tap water",
+"25|F|housewife|Basra|Diarrhea and cramps|إسهال وتشنج|None|local outbreak",
 "40|M|farmer|Najaf|Collapse and dehydration|طاح|None|river water",
-"20|M|student|Mosul|Diarrhoea outbreak in camp|المخيم كله إسهال|None|camp",
-"60|F|grandmother|Kirkuk|Confusion and diarrhoea|تخربط وإسهال|HTN|relative gives history"])
+"20|M|student|Mosul|Diarrhea outbreak in camp|المخيم كله إسهال|None|camp",
+"60|F|grandmother|Kirkuk|Confusion and diarrhea|تخربط وإسهال|HTN|relative gives history"])
 
 X("id","fev","Infectious mononucleosis",[
 "18|M|student|Baghdad|Fever, sore throat and swollen neck glands|بلعومي يوجعني وعقد|None|non-smoker",
@@ -126,7 +126,7 @@ X("id","fev","Infectious mononucleosis",[
 "19|F|student|Mosul|Jaundice and fever|صفار|None|non-smoker",
 "25|M|soldier|Erbil|Prolonged fatigue|تعبان|None|smoker"])
 
-X("id","fev","Crimean-Congo haemorrhagic fever",[
+X("id","fev","Crimean-Congo hemorrhagic fever",[
 "35|M|butcher|Baghdad|Sudden fever, myalgia and bleeding gums after slaughtering for Eid|بعد ذبح العيد حرارة ولثتي تنزف|None|butcher",
 "40|M|shepherd|Diwaniyah|Tick bite then fever|قرصني قراد|None|livestock",
 "30|F|housewife|Najaf|Fever and bruising|حرارة وتزرگ|None|livestock",
@@ -134,7 +134,7 @@ X("id","fev","Crimean-Congo haemorrhagic fever",[
 "28|M|vet|Mosul|Fever after caring for sick animals|حرارة|None|vet"])
 
 X("id","bow","Shigella dysentery",[
-"25|M|labourer|Baghdad|Bloody diarrhoea with fever and cramps|إسهال وية دم وحرارة|None|street food",
+"25|M|laborer|Baghdad|Bloody diarrhea with fever and cramps|إسهال وية دم وحرارة|None|street food",
 "20|F|student|Najaf|Tenesmus and mucus|أحس أريد أطلع|None|non-smoker",
 "30|M|soldier|Basra|Outbreak|كلنا|None|field",
 "40|M|clerk|Mosul|Seizure with dysentery|نوبة|None|non-smoker",
@@ -144,8 +144,8 @@ X("id","skin","Cellulitis",[
 "50|M|farmer|Baghdad|Red hot swollen leg with fever after scratch|رجلي حمرة وحارة|T2DM|smoker",
 "45|F|housewife|Najaf|Facial redness and swelling|وجهي|None|non-smoker",
 "60|M|retired|Basra|Leg cellulitis with fungal feet|رجلي|Tinea pedis|non-smoker",
-"35|M|labourer|Mosul|Cellulitis after injection|بعد الإبرة|IV drug use|smoker",
-"70|F|grandmother|Erbil|Confusion and red leg|تخربط|Lymphoedema|relative gives history"])
+"35|M|laborer|Mosul|Cellulitis after injection|بعد الإبرة|IV drug use|smoker",
+"70|F|grandmother|Erbil|Confusion and red leg|تخربط|Lymphedema|relative gives history"])
 
 X("id","skin","Herpes zoster",[
 "65|F|retired|Baghdad|Burning pain then blisters in a band on one side of chest|صدري يحرگ وطلعت حبوب بخط|None|non-smoker",
@@ -177,7 +177,7 @@ X("rheum","joint","Acute gout",[
 "40|M|engineer|Erbil|Ankle pain after starting aspirin|بعد الأسبرين|None|non-smoker"])
 
 X("rheum","joint","Septic arthritis",[
-"35|M|labourer|Baghdad|Hot swollen knee with fever for 2 days|ركبتي حارة ومنفوخة وحرارة|None|IV drug use",
+"35|M|laborer|Baghdad|Hot swollen knee with fever for 2 days|ركبتي حارة ومنفوخة وحرارة|None|IV drug use",
 "60|F|diabetic|Najaf|Painful knee|ركبتي|T2DM, prosthetic knee|non-smoker",
 "25|F|student|Basra|Joint pain with genital discharge|مفصل وإفرازات|None|non-smoker",
 "70|M|retired|Mosul|Fever and hip pain|حوضي|None|relative gives history",
@@ -212,7 +212,7 @@ X("rheum","skin","Behçet disease",[
 "40|M|driver|Erbil|Headache and confusion|راسي|Behçet|smoker"])
 
 X("rheum","joint","Reactive arthritis",[
-"25|M|soldier|Baghdad|Knee swelling 2 weeks after diarrhoea|بعد الإسهال ركبتي انتفخت|None|smoker",
+"25|M|soldier|Baghdad|Knee swelling 2 weeks after diarrhea|بعد الإسهال ركبتي انتفخت|None|smoker",
 "30|M|engineer|Najaf|Joint pain, red eye and painful urination|عيني وحرگة بول|None|non-smoker",
 "28|M|student|Basra|Heel pain|كعب|None|non-smoker",
 "35|M|clerk|Mosul|Rash on soles|رجلي|None|smoker",
