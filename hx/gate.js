@@ -120,11 +120,13 @@ function dictation() {
     onFinal: (f) => { fin = f; }, onState: (f) => { st = f; }, onPartial: (f) => { part = f; },
     start: () => new Promise((res, rej) => {
       try {
-        rec = new SR(); rec.lang = "ar-IQ"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+        // جملة وحدة بكل ضغطة: كروم الأندرويد يرجّع نفس الكلام أكثر من مرة إذا continuous، فناخذ آخر نص بس ونكتبه مرة وحدة بالنهاية
+        rec = new SR(); rec.lang = "ar-IQ"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+        let last = "";
         rec.onstart = () => { set("listening"); res(); };
-        rec.onresult = (e) => { let it = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) { try { fin({ text: r[0].transcript.trim() }); } catch {} } else it += r[0].transcript; } try { part({ text: it }); } catch {} };
-        rec.onerror = (e) => { set("idle"); rej({ code: e.error === "not-allowed" || e.error === "service-not-allowed" ? "not_granted" : "error", message: e.error }); };
-        rec.onend = () => { set("idle"); try { part({ text: "" }); } catch {} };
+        rec.onresult = (e) => { const r = e.results[e.results.length - 1]; const t = (r && r[0] && r[0].transcript || "").trim(); if (t) last = t; try { part({ text: last }); } catch {} };
+        rec.onerror = (e) => { if (e.error === "no-speech" || e.error === "aborted") return; set("idle"); rej({ code: e.error === "not-allowed" || e.error === "service-not-allowed" ? "not_granted" : "error", message: e.error }); };
+        rec.onend = () => { set("idle"); try { part({ text: "" }); } catch {} if (last) { try { fin({ text: last }); } catch {} last = ""; } };
         rec.start();
       } catch (e) { set("idle"); rej({ code: "error", message: String(e) }); }
     }),
@@ -164,7 +166,7 @@ function start(u, ok) {
     async stat(d) { const a = await getApi(); if (!a) return; await withTimeout(authP, 12000); await a.add("hxstats", { ...d, at: NOW }); },
     async stats() { const a = await getApi(); if (!a) throw new Error("offline"); await withTimeout(authP, 12000); return a.query("hxstats", { orderBy: [["at", "desc"]], limit: 2000 }); }
   };
-  const s = document.createElement("script"); s.src = "app.js?v=31"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=32"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
