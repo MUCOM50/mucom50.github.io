@@ -178,7 +178,7 @@ function start(u, ok) {
       const a = await getApi(); if (!a) throw new Error("offline"); await withTimeout(authP, 12000); const d = await a.query("hxstats", { orderBy: [["at", "desc"]], limit: 800 });
       try { LS("mucom50.hxst", JSON.stringify({ t: Date.now(), d })); } catch {} return d; }
   };
-  const s = document.createElement("script"); s.src = "app.js?v=33"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=34"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
