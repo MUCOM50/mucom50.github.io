@@ -18,7 +18,19 @@ export const DEFAULT_ASSESS = {
     { id: "mid2", label: "امتحان فصلي ثاني", w: 3, count: 1 },
     { id: "pq", label: "كوزات عملي", w: 2, count: 3, best: 2 },
     { id: "tqo", label: "كوزات نظري — د. علا", w: 1, count: 1 },
-    { id: "tqh", label: "كوزات نظري — د. هالة", w: 1, count: 1 }] }
+    { id: "tqh", label: "كوزات نظري — د. هالة", w: 1, count: 1 }] },
+  microbiology: { name: "Microbiology", total: 10, parts: [
+    { id: "mid1", label: "امتحان فصلي أول", w: 1.5, count: 1 },
+    { id: "mid2", label: "امتحان فصلي ثاني", w: 1.5, count: 1 },
+    { id: "tq", label: "كوزات نظري", w: 1.5 },
+    { id: "pmid", label: "امتحان عملي فصلي", w: 4, count: 1 },
+    { id: "lab", label: "تقييم داخل المختبر", w: 1.5, count: 1 }] },
+  pathology: { name: "Pathology", total: 10, parts: [
+    { id: "mid1", label: "امتحان فصلي أول", w: 2, count: 1 },
+    { id: "mid2", label: "امتحان فصلي ثاني", w: 2, count: 1 },
+    { id: "pmid", label: "امتحان عملي فصلي", w: 3, count: 1 },
+    { id: "eval", label: "تقييم", w: 2, count: 1 },
+    { id: "sem", label: "سمنار", w: 1, count: 1 }] }
 };
 const skey = (x) => String(x || "").trim().toLowerCase();
 export async function assessCfg() {
