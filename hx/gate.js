@@ -101,8 +101,17 @@ function makeSample(staff) {
     if (!list.length) throw { code: "not_granted", message: "no provider" };
     if (!opts.free) Q.use();   // إعادة الجواب من «حارس الشخصية» ما تنحسب على الطالب
     let out;
-    try { out = await callChain(list, { text, images, json, max: json ? 8192 : 1024, temperature: json ? 0.4 : 0.7, fast: !!opts.fast, onText: opts.onText ? (t) => { try { opts.onText({ text: t, delta: t }); } catch {} } : null }, (p) => { window.HX_VIA = p.name; }); }
-    catch (e) { throw { code: e.code || "error", message: e.message || "error" }; }
+    const req = { text, images, json, max: json ? 8192 : 1024, temperature: json ? 0.4 : 0.7, fast: !!opts.fast, onText: opts.onText ? (t) => { try { opts.onText({ text: t, delta: t }); } catch {} } : null };
+    // وقت الزحمة (كل النماذج خلص حدها بالدقيقة): ننتظر 20 ثانية ونعيد مرة وحدة، بدل ما نطلّع خطأ للطالب
+    const run = () => callChain(list, req, (p) => { window.HX_VIA = p.name; });
+    try { out = await run(); }
+    catch (e) {
+      const busy = e.code === "rate_limited" && !/per ?day|perday|daily/i.test(e.message || "");
+      if (!busy) throw { code: e.code || "error", message: e.message || "error" };
+      document.dispatchEvent(new CustomEvent("hx-busy", { detail: 20 }));
+      await new Promise((r) => setTimeout(r, 20000));
+      try { out = await run(); } catch (e2) { throw { code: e2.code || "error", message: e2.message || "error" }; }
+    }
     if (opts.onText) try { opts.onText({ text: out, delta: out }); } catch {}
     return { text: out, truncated: false };
   };
@@ -164,9 +173,12 @@ function start(u, ok) {
       await a.add("tickets", { uid: u.uid, name: p.officialName || p.name || String(u.displayName || ""), code: p.code || "", subgroup: p.subgroup || "", type, subject: String(subject).slice(0, 100), body: String(body).slice(0, 2000), anonymous: false, status: "open", reply: "", createdAt: NOW });
     },
     async stat(d) { const a = await getApi(); if (!a) return; await withTimeout(authP, 12000); await a.add("hxstats", { ...d, at: NOW }); },
-    async stats() { const a = await getApi(); if (!a) throw new Error("offline"); await withTimeout(authP, 12000); return a.query("hxstats", { orderBy: [["at", "desc"]], limit: 2000 }); }
+    // إحصائيات الصف تنقرا مرة بالساعة بس (كل فتحة كانت تكلف لحد 2000 قراءة من حد Firestore المجاني)
+    async stats() { try { const c = JSON.parse(LS("mucom50.hxst") || "null"); if (c && Date.now() - c.t < 36e5) return c.d; } catch {}
+      const a = await getApi(); if (!a) throw new Error("offline"); await withTimeout(authP, 12000); const d = await a.query("hxstats", { orderBy: [["at", "desc"]], limit: 800 });
+      try { LS("mucom50.hxst", JSON.stringify({ t: Date.now(), d })); } catch {} return d; }
   };
-  const s = document.createElement("script"); s.src = "app.js?v=32"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=33"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
