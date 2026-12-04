@@ -1,6 +1,6 @@
 // درجاتي: نتائج الامتحانات — كل طالب يشوف درجته بس، ويا إحصائيات الدفعة (بدون أسماء)
 // البيانات: personalInfo/{id} بنوع kind:"grade"، والصفوف personalInfo/{id}/rows/{code}
-import { NOW } from "./data.js";
+import { NOW, GROUPS, SERIES } from "./data.js";
 import { S, audit, cGet, cSet, getSubjects, currentStage, cachedDoc, isStaff } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, nameTokens, parseCSV } from "./ui.js";
 
@@ -148,15 +148,18 @@ export async function gradesContext() {
 
 /* =================== الإدارة: رفع النتائج =================== */
 // مطابقة تقريبية للأسماء اللي ما انطابقت: ترتيب مختلف، فراغ ناقص/زايد، حرف غلط، اسم ناقص/زايد
+// تبديل حرفين متجاورين (ثمني/ثمين، عالء/علاء، كنداوي/كندواي) — يصير من نسخ بعض ملفات الـ PDF
+const swap1 = (a, b) => { if (a.length !== b.length || a.length < 3) return false; const d = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d.push(i); return d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]; };
 const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 function fuzzyScore(a, b) {
   const A = nameTokens(a), B = nameTokens(b); if (!A.length || !B.length) return 0;
   if (A.join("") === B.join("")) return 0.98; // فراغ ناقص أو زايد
-  if (A[0] !== B[0] && !(A[0].length !== B[0].length && lev(A[0], B[0]) <= 1)) return 0; // الاسم الأول لازم يتطابق (أو حرف واحد غلط)
+  if (A[0] !== B[0] && !swap1(A[0], B[0]) && !(A[0].length !== B[0].length && lev(A[0], B[0]) <= 1)) return 0; // الاسم الأول لازم يتطابق (أو حرف واحد غلط)
   const used = new Set(); let hit = 0;
   A.forEach((t) => {
     let bi = B.findIndex((u, i) => !used.has(i) && u === t);
+    if (bi < 0) { bi = B.findIndex((u, i) => !used.has(i) && swap1(t, u)); if (bi >= 0) hit -= 0.08; }
     if (bi < 0) { bi = B.findIndex((u, i) => !used.has(i) && t.length > 2 && t.length !== u.length && lev(t, u) <= 1); if (bi >= 0) hit -= 0.25; } // حرف زايد/ناقص بس (مو تبديل: محمد≠احمد)
     if (bi >= 0) { used.add(bi); hit += 1; }
   });
@@ -217,7 +220,7 @@ async function newGrade(done) {
     <label class="field"><span>ملاحظة للطلاب <em>(اختياري)</em></span><input id="gn" maxlength="200" placeholder="الاعتراضات لحد يوم الخميس"></label>
     <p class="muted small">تكدر تنشر الرابط بس، أو ترفع الجدول هم حتى كل طالب يشوف درجته ويا معدل الدفعة.</p>
     <button class="btn primary block" type="button" id="gonly">نشر الملف بس (بدون جدول)</button>
-    <div class="two"><label class="btn file-btn block">📄 اختر ملف Excel / CSV<input type="file" id="gf" accept=".csv,.xlsx,.xls,text/csv" hidden></label>
+    <div class="two"><label class="btn file-btn block">📄 اختر ملف PDF / Excel / CSV<input type="file" id="gf" accept=".pdf,application/pdf,.csv,.xlsx,.xls,text/csv" multiple hidden></label>
       <button class="btn block" type="button" id="gpaste">📋 لصق الجدول</button></div>
     <div id="gpa" hidden><textarea id="gtxt" rows="6" dir="auto" placeholder="انسخ الأعمدة من Excel أو Google Sheets والصقها هنا (أول سطر = العناوين)&#10;مثال:&#10;الاسم	الدرجة&#10;علي حسين كاظم جبار	78"></textarea><button class="btn primary-soft block mt" id="gread">قراءة الجدول</button></div>
     <div id="gmap"></div></div>`);
@@ -236,8 +239,18 @@ async function newGrade(done) {
   $("#gpaste", b).onclick = () => { $("#gpa", b).hidden = false; $("#gtxt", b).focus(); };
   $("#gread", b).onclick = () => { const t = parseCSV($("#gtxt", b).value); if (t.length < 2) return toast("ما لكيت جدول — تأكد أول سطر بيه العناوين", "err"); mapTable(b, t, "لصق", done); };
   $("#gf", b).onchange = async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    let t; try { t = await readTable(file); } catch { return toast("تعذر قراءة الملف", "err"); }
+    const files = [...e.target.files]; if (!files.length) return; const file = files[0];
+    const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
+    let t;
+    if (pdfs.length) {
+      // PDF: نقراه داخل التلفون نفسه — الأسماء والدرجات ما تطلع لأي خدمة خارجية
+      const lab = e.target.closest("label"), tn = lab.firstChild, old = tn.textContent; tn.textContent = "⏳ يقرا الـ PDF… ";
+      try { t = await (await import("./pdfgrades.js")).pdfTable(pdfs); } catch (err) { console.error(err); toast("تعذر قراءة الـ PDF — جرّب Excel أو لصق الجدول", "err"); return; }
+      finally { tn.textContent = old; e.target.value = ""; }
+      if (t.length < 2) return toast("ما لگيت جدول أسماء ودرجات بالـ PDF — إذا هو صورة (سكانر) لازم Excel أو لصق", "err");
+      return mapTable(b, t, pdfs.length > 1 ? `${pdfs.length} ملفات PDF` : file.name, done);
+    }
+    try { t = await readTable(file); } catch { return toast("تعذر قراءة الملف", "err"); }
     if (t.length < 2) return toast("الملف فارغ", "err");
     mapTable(b, t, file.name, done);
   };
@@ -291,11 +304,25 @@ function mapTable(b, table, src, done) {
       ${fz.length ? `<details class="gr-fz"><summary>🔎 انطابقوا تقريبياً (${fz.length}) — تأكد منهم</summary>${fz.map((f) => `<div class="gr-mm"><span>${esc(f.id)}</span><b>← ${esc(f.r.name)}</b><button class="btn sm ghost" data-gno="${esc(f.id)}">مو هو</button></div>`).join("")}</details>` : ""}
       ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ ما انطابقوا (${miss.length}) — اختار الطالب الصحيح، أو خليه «تجاهل» إذا مو موجود بالمنصة:</p><p class="muted small">إذا الطالب حقيقي بس مو بالقائمة الرسمية: ضيفه من الإدارة ← القائمة الرسمية، وبعدين ارفع الملف مرة ثانية.</p>${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
         if (none) { const f = nameTokens(id)[0]; top = S.roster.filter((x) => x.code && nameTokens(x.name)[0] === f).slice(0, 25).map((x) => ({ x })); }
-        return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select></label>`; }).join("")}</div>` : ""}
+        return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select>
+          <span class="gr-add"><select data-gaddg="${esc(id)}"><option value="">➕ أضفه للقائمة الرسمية — اختار كروبه</option>${GROUPS.map((g) => `<option>${g}</option>`).join("")}</select></span></label>`; }).join("")}</div>` : ""}
       ${dup.length ? `<p class="warn-t">⚠️ مكرر (${dup.length}): ${esc(dup.slice(0, 5).join("، "))}</p>` : ""}
       ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة: ${esc(over.slice(0, 5).join("، "))} — صحّح الدرجة الكاملة أو الملف</p>` : ""}
       ${R[0] ? `<p class="muted small">مثال: ${esc(R[0].name)} ← ${esc(R[0].mark != null ? fmt(R[0].mark) : R[0].markText)}</p>` : ""}</div>`;
     $$("[data-gpick]", b).forEach((x) => (x.onchange = () => { if (x.value) { pick[x.dataset.gpick] = x.value; run(); } }));
+    $$("[data-gaddg]", b).forEach((x) => (x.onchange = async () => {
+      const g = x.value, name = x.dataset.gaddg.replace(/\s+/g, " ").trim(); if (!g) return;
+      if (!confirm(`إضافة «${name}» للقائمة الرسمية بكروب ${g}؟`)) { x.value = ""; return; }
+      const used = new Set([...S.roster.map((r) => r.code), ...(S.users || []).map((u) => u.code)].filter(Boolean));
+      const L = SERIES[GROUPS.indexOf(g)]; let k = 1, code; do { code = L + String(k++).padStart(2, "0"); } while (used.has(code));
+      const rec = { k3: nameKey(name), name, uniId: "", subgroup: g, code, role: "student", claimedBy: "" };
+      try {
+        await S.api.set(`roster/${code}`, rec, true);
+        S.roster = [...S.roster, { id: code, ...rec }];
+        try { localStorage.removeItem("mucom50.rc." + S.user.uid); } catch {}
+        audit("roster_add", code, `${name} · ${g} (من رفع الدرجات)`); toast(`انضاف ✓ ${name} · ${g} · ${code}`); pick[x.dataset.gaddg] = code; run();
+      } catch (e) { console.error(e); toast("تعذرت الإضافة", "err"); x.value = ""; }
+    }));
     $$("[data-gno]", b).forEach((x) => (x.onclick = (e) => { e.preventDefault(); pick[x.dataset.gno] = "-"; run(); }));
     return { st, over, max };
   };
