@@ -1768,3 +1768,15 @@ details.ds>summary h2{font-size:1rem}
 .sem-empty{text-align:center;padding:30px 10px}.sem-empty>span{font-size:2.4rem}
 .sem-imp{margin-top:10px}
 @media (prefers-color-scheme:dark){.sem-badge,.sem-go,.sem-mine small,.sem-topics li b{color:#B79CF5}}
+
+.sem-when{margin:6px 0 2px;padding:7px 10px;border-radius:12px;background:color-mix(in srgb,#6D28D9 8%,var(--paper));font-size:.86rem}
+.sem-when.mv{background:color-mix(in srgb,#C2410C 10%,var(--paper))}
+.sem-note{margin:6px 0;padding:7px 10px;border-radius:12px;background:var(--paper);font-size:.82rem;line-height:1.7;color:var(--ink-2)}
+.sem-rules,.sem-sched{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.sem-rules summary,.sem-sched summary{font-weight:700;font-size:.9rem;cursor:pointer}
+.sem-rules ol{margin:8px 0 4px;padding-inline-start:20px;line-height:1.9;font-size:.88rem}
+.sem-tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}
+.sem-tt div{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 10px;border-radius:12px;background:var(--paper);border:1px solid var(--line);font-size:.8rem}
+.sem-tt div.me{border:2px solid #6D28D9}.sem-tt div.mv{background:color-mix(in srgb,#C2410C 9%,var(--paper))}
+.sem-tt bdi,.sem-when bdi,.sem-gw bdi{white-space:nowrap}
+.sem-gw{margin:0 0 8px;font-size:.86rem;color:var(--ink-2)}

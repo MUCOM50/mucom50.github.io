@@ -99,6 +99,26 @@
    "hub": "para2"
   },
   {
+   "week": 9,
+   "title": "Pathology Seminars",
+   "start": "2026-12-06",
+   "end": "2026-12-09",
+   "lab": "امراض",
+   "ovr": {
+    "A1": {
+     "date": "2026-12-17",
+     "s": 10,
+     "e": 12
+    },
+    "B6": {
+     "date": "2026-12-17",
+     "s": 8,
+     "e": 10
+    }
+   },
+   "sem": true
+  },
+  {
    "week": 10,
    "title": "Microbiology Practical",
    "start": "2026-12-13",

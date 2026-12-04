@@ -21,11 +21,27 @@ function findMine(d) {
   try { const p = localStorage.getItem(PICK()); if (p) { const r = rows.find((x) => x.c === p.split("|")[0]); if (r) return { row: r, me: p.split("|")[1] || "", picked: true }; } } catch {}
   const nm = S.profile.officialName || S.profile.name || "", k = key3(nm), full = nameTokens(nm).join(" ");
   if (nameTokens(nm).length < 3) return null;
-  const pool = rows.filter((r) => !sub || r.c.startsWith(sub + "-"));
+  const pool = rows.filter((r) => !sub || grp(r) === sub);
   for (const r of pool) for (const n of r.n) if (nameTokens(n).join(" ") === full) return { row: r, me: n };
   const hits = []; for (const r of pool) for (const n of r.n) if (key3(n) === k) hits.push({ row: r, me: n });
   return hits.length === 1 ? hits[0] : null;
 }
+const grp = (r) => r.g || r.c.split("-")[0];
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const hh = (h) => `${h > 12 ? h - 12 : h}:00`;
+let TT = null;
+// موعد المناقشة لكروب: وقت مختبر المادة بالأسبوع المحدد، والخميس ينتقل حسب التبليغ
+async function slotOf(d, g) {
+  const w = d && d.when; if (!w || !g) return null;
+  if (!TT) { const m = await import("./timetable.js"); TT = await m.loadTT().catch(() => null); }
+  const sl = TT && TT.slots.find((x) => x.k === "lab" && x.subj === w.lab && x.tgt === g);
+  if (!sl) return null;
+  const [y, mo, da] = w.weekStart.split("-").map(Number); let date = new Date(y, mo - 1, da + sl.day), moved = false;
+  const mv = (w.moved || {})[String(sl.day)]; if (mv) { const [a, b2, c] = mv.split("-").map(Number); date = new Date(a, b2 - 1, c); moved = true; }
+  const end = new Date(date); end.setHours(sl.e, 0, 0, 0);
+  return { date, s: sl.s, e: sl.e, moved, past: Date.now() > end.getTime() };
+}
+const whenTxt = (x) => `${DAYS[x.date.getDay()]} <bdi dir="ltr">${x.date.getDate()}/${x.date.getMonth() + 1}</bdi> · <bdi dir="ltr">${hh(x.s)}–${hh(x.e)}</bdi>`;
 const roomIcon = (r) => (/مختبر/.test(r) ? "🔬" : "🏛️");
 
 /* ---------- بطاقة الرئيسية ---------- */
@@ -40,7 +56,8 @@ export async function semCard(el) {
   el.innerHTML = m ? `<article class="sem-card" id="sem-open" tabindex="0">
       <div class="sem-top"><span class="sem-badge">🎤 سمنارك · ${esc(d.title || "")}</span><b dir="ltr">${esc(m.row.c)}</b></div>
       <h3 dir="ltr">${esc(m.row.t)}</h3>
-      <p class="sem-meta"><span>${roomIcon(m.row.r)} ${esc(m.row.r)}</span><span>👥 ${pl(m.row.n.length, "طالب")}</span></p>
+      ${await (async () => { const t = await slotOf(d, grp(m.row)); return t ? `<p class="sem-when ${t.moved ? "mv" : ""}">🗓️ المناقشة: <b>${whenTxt(t)}</b>${t.moved ? " · ⚠️ مؤجّل (الخميس عطلة)" : ""}${t.past ? " · ✓ خلصت" : ""}</p>` : ""; })()}
+      <p class="sem-meta">${m.row.r ? `<span>${roomIcon(m.row.r)} ${esc(m.row.r)}</span>` : ""}<span>👥 ${pl(m.row.n.length, "طالب")}</span></p>
       <p class="sem-team">${m.row.n.map((n) => `<i class="${n === m.me ? "me" : ""}">${esc(n.split(" ").slice(0, 2).join(" "))}</i>`).join("")}</p>
       <span class="sem-go">كل السمنارات ‹</span></article>`
     : `<article class="sem-card lite" id="sem-open" tabindex="0"><span class="sem-badge">🎤 ${esc(d.title || "السمنارات")}</span>
@@ -57,24 +74,30 @@ export async function openSeminars() {
     box.innerHTML = `<div class="sem-empty"><span>🎤</span><h3>ماكو جدول سمنارات بعد</h3>${isStaff() ? importUI() : `<p class="muted">من ينزل الجدول يطلع هنا.</p>`}</div>`;
     bindImport(box); return;
   }
-  const rows = d.rows, groups = [...new Set(rows.map((r) => r.c.split("-")[0]))];
+  const rows = d.rows, groups = [...new Set(rows.map(grp))].sort();
+  const SL = {}; for (const g of groups) SL[g] = await slotOf(d, g);
   let G = (S.profile && groups.includes(S.profile.subgroup) ? S.profile.subgroup : "all"), Q = "";
   const draw = () => {
     const m = findMine(d);
     const q = Q.trim(), qn = nameTokens(q).join(" ");
-    const L = rows.filter((r) => (G === "all" || r.c.startsWith(G + "-")) && (!q || r.t.toLowerCase().includes(q.toLowerCase()) || r.c.toLowerCase().includes(q.toLowerCase()) || r.n.some((n) => nameTokens(n).join(" ").includes(qn))));
+    const L = rows.filter((r) => (G === "all" || grp(r) === G) && (!q || r.t.toLowerCase().includes(q.toLowerCase()) || r.c.toLowerCase().includes(q.toLowerCase()) || r.n.some((n) => nameTokens(n).join(" ").includes(qn))));
     const topics = [...new Set(rows.map((r) => r.t))];
     box.innerHTML = `<div class="sem-hero"><span>🎤</span><h2>${esc(d.title || "السمنارات")}</h2><p>${pl(rows.length, "سمنار")} · ${pl(groups.length, "كروب")} · ${pl(topics.length, "موضوع")}</p></div>
       ${m ? `<section class="sem-mine"><small>سمنارك${m.picked ? " (اخترته انت)" : ""}</small><b dir="ltr">${esc(m.row.c)}</b><h3 dir="ltr">${esc(m.row.t)}</h3>
-          <p>${roomIcon(m.row.r)} ${esc(m.row.r)}</p><ol>${m.row.n.map((n) => `<li class="${n === m.me ? "me" : ""}">${esc(n)}${n === m.me ? " <em>انت</em>" : ""}</li>`).join("")}</ol>
+          ${SL[grp(m.row)] ? `<p class="sem-when ${SL[grp(m.row)].moved ? "mv" : ""}">🗓️ ${esc((d.when && d.when.label) || "الموعد")}: <b>${whenTxt(SL[grp(m.row)])}</b>${SL[grp(m.row)].moved ? " · ⚠️ مؤجّل لأن الخميس عطلة" : ""}</p>` : ""}
+          ${m.row.r ? `<p>${roomIcon(m.row.r)} ${esc(m.row.r)}</p>` : ""}${m.row.note ? `<p class="sem-note">📌 ${esc(m.row.note)}</p>` : ""}<ol>${m.row.n.map((n) => `<li class="${n === m.me ? "me" : ""}">${esc(n)}${n === m.me ? " <em>انت</em>" : ""}</li>`).join("")}</ol>
           <div class="sem-row"><button class="btn sm ghost" id="sem-ai">🤖 ساعدني أحضّر</button>${m.picked ? `<button class="btn sm ghost" id="sem-unpick">مو هذا سمناري</button>` : ""}</div></section>`
         : `<section class="sem-mine none"><b>ما لگيت اسمك تلقائياً</b><p>دوّر على اسمك بالجدول واضغط «هذا آني» حتى يطلعلك سمنارك بالرئيسية.</p></section>`}
+      ${(d.rules || []).length || (d.notes || []).length ? `<details class="sem-rules" ${m ? "" : "open"}><summary>📌 تعليمات المناقشة (${(d.rules || []).length + (d.notes || []).length})</summary>
+        ${(d.rules || []).length ? `<ol>${d.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}${(d.notes || []).map((x) => `<p class="sem-note">💡 ${esc(x)}</p>`).join("")}</details>` : ""}
+      ${d.when ? `<details class="sem-sched"><summary>🗓️ مواعيد كل الكروبات</summary><div class="sem-tt">${groups.filter((g) => SL[g]).sort((a, b) => SL[a].date - SL[b].date || SL[a].s - SL[b].s).map((g) => `<div class="${S.profile && S.profile.subgroup === g ? "me" : ""} ${SL[g].moved ? "mv" : ""}"><b dir="ltr">${g}</b><span>${whenTxt(SL[g])}</span></div>`).join("")}</div><p class="hb-mini">حسب وقت مختبر الأمراض بالجدول الأسبوعي للمنصة.</p></details>` : ""}
       <input class="sem-q" id="sem-q" placeholder="🔍 دوّر باسم طالب أو موضوع أو رمز (مثلاً A3-S05)" value="${esc(Q)}" dir="auto">
+      ${G !== "all" && SL[G] ? `<p class="sem-gw">🗓️ موعد كروب <b dir="ltr">${G}</b>: ${whenTxt(SL[G])}${SL[G].moved ? " · ⚠️ مؤجّل" : ""}</p>` : ""}
       <div class="cats sem-g"><button class="cat ${G === "all" ? "on" : ""}" data-g="all">الكل</button>${groups.map((g) => `<button class="cat ${G === g ? "on" : ""}" data-g="${g}" dir="ltr">${g}</button>`).join("")}</div>
-      <div class="sem-list">${L.map((r) => `<article class="sem-it ${m && m.row === r ? "mine" : ""}"><header><b dir="ltr">${esc(r.c)}</b><span class="rm">${roomIcon(r.r)} ${esc(r.r)}</span></header>
+      <div class="sem-list">${L.map((r) => `<article class="sem-it ${m && m.row === r ? "mine" : ""}"><header><b dir="ltr">${esc(r.c)}</b>${r.r ? `<span class="rm">${roomIcon(r.r)} ${esc(r.r)}</span>` : `<span class="rm">👥 كروب ${esc(grp(r))}</span>`}</header>${r.note ? `<p class="sem-note">📌 ${esc(r.note)}</p>` : ""}
         <h4 dir="ltr">${esc(r.t)}</h4><ol>${r.n.map((n) => `<li>${esc(n)}${!m || m.picked ? ` <button class="sem-me" data-me="${esc(r.c)}|${esc(n)}">هذا آني</button>` : ""}</li>`).join("")}</ol></article>`).join("") || `<p class="muted center">ماكو نتائج.</p>`}</div>
       <details class="sem-topics"><summary>📚 المواضيع (${topics.length}) — وكم كروب ياخذ كل موضوع</summary><ul>${topics.map((t) => `<li dir="ltr"><span>${esc(t)}</span><b>${rows.filter((r) => r.t === t).length}</b></li>`).join("")}</ul></details>
-      <p class="hb-mini">المصدر: ${esc(d.src || "جدول الفرع")}. الجدول ما بيه مواعيد — الموعد يتبلغ بتبليغ منفصل.</p>
+      <p class="hb-mini">المصدر: ${esc(d.src || "جدول الفرع")}.</p>
       ${isStaff() ? `<details class="sem-adm"><summary>⚙️ إدارة الجدول</summary>${importUI()}</details>` : ""}`;
     const qi = $("#sem-q", box); qi.oninput = () => { Q = qi.value; const pos = qi.selectionStart; draw(); const n = $("#sem-q", box); n.focus(); n.setSelectionRange(pos, pos); };
     $$("[data-g]", box).forEach((x) => (x.onclick = () => { G = x.dataset.g; draw(); }));
@@ -101,6 +124,10 @@ async function aiHelp(r) {
 }
 
 /* ---------- الإدارة: رفع ملف الجدول ---------- */
+const cleanRow = (r) => ({ c: String(r.c).slice(0, 24), t: String(r.t).slice(0, 200), r: String(r.r || "").slice(0, 60), n: r.n.map((x) => String(x).slice(0, 80)).slice(0, 8), ...(r.g ? { g: String(r.g).slice(0, 6) } : {}), ...(r.note ? { note: String(r.note).slice(0, 240) } : {}) });
+const docOf = (j, rows) => ({ kind: "seminars", active: false, title: String(j.title || "السمنارات").slice(0, 80), subj: String(j.subj || "").slice(0, 40), src: String(j.src || "").slice(0, 160),
+  rules: (j.rules || []).map((x) => String(x).slice(0, 300)).slice(0, 12), notes: (j.notes || []).map((x) => String(x).slice(0, 300)).slice(0, 8),
+  ...(j.when ? { when: { weekStart: String(j.when.weekStart || ""), lab: String(j.when.lab || ""), moved: j.when.moved || {}, label: String(j.when.label || "").slice(0, 60) } } : {}), rows, at: NOW, by: S.user.uid });
 const importUI = () => `<div class="sem-imp"><label class="btn sm primary file-btn">📥 رفع ملف الجدول (JSON)<input type="file" id="sem-file" accept="application/json,.json" hidden></label>
   <p class="hb-mini">الصيغة: {title, src, rows:[{c: رمز, t: موضوع, r: قاعة, n: [أسماء]}]}. الرفع يستبدل الجدول الحالي.</p></div>`;
 function bindImport(box) {
@@ -108,10 +135,10 @@ function bindImport(box) {
   f.onchange = async () => {
     try {
       const j = JSON.parse(await f.files[0].text());
-      const rows = (j.rows || []).filter((r) => r && r.c && r.t && Array.isArray(r.n)).map((r) => ({ c: String(r.c).slice(0, 20), t: String(r.t).slice(0, 200), r: String(r.r || "").slice(0, 60), n: r.n.map((x) => String(x).slice(0, 80)).slice(0, 8) }));
+      const rows = (j.rows || []).filter((r) => r && r.c && r.t && Array.isArray(r.n)).map(cleanRow);
       if (!rows.length) throw new Error("الملف ما بيه صفوف");
       if (!confirm(`رفع ${rows.length} سمنار (${rows.reduce((a, r) => a + r.n.length, 0)} طالب)؟ يستبدل الجدول الحالي.`)) return;
-      await S.api.set(DOC, { kind: "seminars", active: false, title: String(j.title || "السمنارات").slice(0, 80), subj: String(j.subj || "").slice(0, 40), src: String(j.src || "").slice(0, 160), rows, at: NOW, by: S.user.uid });
+      await S.api.set(DOC, docOf(j, rows));
       DATA = null; toast("انرفع الجدول ✓"); refresh(); openSeminars();
     } catch (e) { toast(e.message || "الملف مو صحيح", "err"); }
   };
@@ -125,8 +152,8 @@ export async function importFromLink(k) {
     const raw = b64((await (await fetch(`data/sem-import.enc?v=${Date.now()}`, { cache: "no-store" })).text()).trim());
     const key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]);
     const j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))));
-    const rows = (j.rows || []).map((r) => ({ c: String(r.c), t: String(r.t), r: String(r.r || ""), n: r.n.map(String) }));
-    await S.api.set(DOC, { kind: "seminars", active: false, title: j.title || "السمنارات", subj: j.subj || "", src: j.src || "", rows, at: NOW, by: S.user.uid });
+    const rows = (j.rows || []).filter((r) => r && r.c && r.t && Array.isArray(r.n)).map(cleanRow);
+    await S.api.set(DOC, docOf(j, rows));
     DATA = null; toast(`✓ انرفع جدول السمنارات (${rows.length} سمنار)`); refresh(); openSeminars();
   } catch (e) { console.error(e); toast("تعذر التركيب — الرابط ناقص أو انتهى", "err"); }
 }
