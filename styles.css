@@ -1786,3 +1786,5 @@ details.ds>summary h2{font-size:1rem}
 .gr-miss ul{margin:6px 0;padding-inline-start:18px}.gr-miss li{margin:2px 0}.gr-miss small{display:block}
 
 .gr-mm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px dashed var(--line,#ddd);font-size:.88rem}.gr-mm span{flex:1 1 100%}.gr-mm b{flex:1;font-weight:600;color:var(--ink-2)}.gr-mm select{flex:1;min-width:0}.gr-fz summary{cursor:pointer;font-weight:600;margin:6px 0}
+
+.gr-nf{display:block;font-style:normal;font-size:.78rem;color:var(--ink-3,#999)}
