@@ -57,13 +57,19 @@ export async function semCard(el) {
       <div class="sem-top"><span class="sem-badge">🎤 سمنارك · ${esc(d.title || "")}</span><b dir="ltr">${esc(m.row.c)}</b></div>
       <h3 dir="ltr">${esc(m.row.t)}</h3>
       ${await (async () => { const t = await slotOf(d, grp(m.row)); return t ? `<p class="sem-when ${t.moved ? "mv" : ""}">🗓️ المناقشة: <b>${whenTxt(t)}</b>${t.moved ? " · ⚠️ مؤجّل (الخميس عطلة)" : ""}${t.past ? " · ✓ خلصت" : ""}</p>` : ""; })()}
-      <p class="sem-meta">${m.row.r ? `<span>${roomIcon(m.row.r)} ${esc(m.row.r)}</span>` : ""}<span>👥 ${pl(m.row.n.length, "طالب")}</span></p>
+      <p class="sem-meta">${m.row.r ? `<span>${roomIcon(m.row.r)} ${esc(m.row.r)}</span>` : ""}<span>👥 ${pl(m.row.n.length, "طالب")}</span><span>⏱️ حصتك ${share(m.row.n.length)} دقايق</span></p>
       <p class="sem-team">${m.row.n.map((n) => `<i class="${n === m.me ? "me" : ""}">${esc(n.split(" ").slice(0, 2).join(" "))}</i>`).join("")}</p>
       <span class="sem-go">كل السمنارات ‹</span></article>`
     : `<article class="sem-card lite" id="sem-open" tabindex="0"><span class="sem-badge">🎤 ${esc(d.title || "السمنارات")}</span>
       <p>نزل جدول السمنارات — <b>شوف سمنارك وزملاءك</b> ‹</p></article>`;
   $("#sem-open", el).onclick = () => openSeminars();
 }
+
+/* ---------- مدة العرض وعدد الصفحات (حسب تبليغ الفرع) ---------- */
+const FMT = { min: 15, max: 20, p1: 12, p2: 20 };
+const half = (x) => { const v = Math.round(x * 2) / 2; return String(v).replace(".5", "½"); };
+const share = (n) => { const a = half(FMT.min / n), b = half(FMT.max / n); return a === b ? a : `${a} إلى ${b}`; };
+const FMT_RULES = () => [`مدة عرض الكروب من ${FMT.min} إلى ${FMT.max} دقيقة، تتقسم على أعضاء الكروب بالتساوي (مثلاً ${FMT.min} دقيقة و5 طلاب = كل واحد 3 دقايق).`, `عدد الصفحات الموصى به من ${FMT.p1} إلى ${FMT.p2} صفحة.`];
 
 /* ---------- الصفحة الكاملة ---------- */
 export async function openSeminars() {
@@ -85,11 +91,11 @@ export async function openSeminars() {
     box.innerHTML = `<div class="sem-hero"><span>🎤</span><h2>${esc(d.title || "السمنارات")}</h2><p>${pl(rows.length, "سمنار")} · ${pl(groups.length, "كروب")} · ${pl(topics.length, "موضوع")}</p></div>
       ${m ? `<section class="sem-mine"><small>سمنارك${m.picked ? " (اخترته انت)" : ""}</small><b dir="ltr">${esc(m.row.c)}</b><h3 dir="ltr">${esc(m.row.t)}</h3>
           ${SL[grp(m.row)] ? `<p class="sem-when ${SL[grp(m.row)].moved ? "mv" : ""}">🗓️ ${esc((d.when && d.when.label) || "الموعد")}: <b>${whenTxt(SL[grp(m.row)])}</b>${SL[grp(m.row)].moved ? " · ⚠️ مؤجّل لأن الخميس عطلة" : ""}</p>` : ""}
-          ${m.row.r ? `<p>${roomIcon(m.row.r)} ${esc(m.row.r)}</p>` : ""}${m.row.note ? `<p class="sem-note">📌 ${esc(m.row.note)}</p>` : ""}<ol>${m.row.n.map((n) => `<li class="${n === m.me ? "me" : ""}">${esc(n)}${n === m.me ? " <em>انت</em>" : ""}</li>`).join("")}</ol>
+          ${m.row.r ? `<p>${roomIcon(m.row.r)} ${esc(m.row.r)}</p>` : ""}<p class="sem-fmt">⏱️ وقت الكروب ${FMT.min} إلى ${FMT.max} دقيقة يتقسم على ${m.row.n.length}، يعني <b>حصتك ${share(m.row.n.length)} دقايق</b><br>📄 الصفحات الموصى بها: ${FMT.p1} إلى ${FMT.p2} صفحة</p>${m.row.note ? `<p class="sem-note">📌 ${esc(m.row.note)}</p>` : ""}<ol>${m.row.n.map((n) => `<li class="${n === m.me ? "me" : ""}">${esc(n)}${n === m.me ? " <em>انت</em>" : ""}</li>`).join("")}</ol>
           <div class="sem-row"><button class="btn sm ghost" id="sem-ai">🤖 ساعدني أحضّر</button>${m.picked ? `<button class="btn sm ghost" id="sem-unpick">مو هذا سمناري</button>` : ""}</div></section>`
         : `<section class="sem-mine none"><b>ما لگيت اسمك تلقائياً</b><p>دوّر على اسمك بالجدول واضغط «هذا آني» حتى يطلعلك سمنارك بالرئيسية.</p></section>`}
-      ${(d.rules || []).length || (d.notes || []).length ? `<details class="sem-rules" ${m ? "" : "open"}><summary>📌 تعليمات المناقشة (${(d.rules || []).length + (d.notes || []).length})</summary>
-        ${(d.rules || []).length ? `<ol>${d.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}${(d.notes || []).map((x) => `<p class="sem-note">💡 ${esc(x)}</p>`).join("")}</details>` : ""}
+      ${(() => { const R = [...(d.rules || []), ...FMT_RULES()]; return `<details class="sem-rules" ${m ? "" : "open"}><summary>📌 تعليمات المناقشة (${R.length + (d.notes || []).length})</summary>
+        <ol>${R.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>${(d.notes || []).map((x) => `<p class="sem-note">💡 ${esc(x)}</p>`).join("")}</details>`; })()}
       ${d.when ? `<details class="sem-sched"><summary>🗓️ مواعيد كل الكروبات</summary><div class="sem-tt">${groups.filter((g) => SL[g]).sort((a, b) => SL[a].date - SL[b].date || SL[a].s - SL[b].s).map((g) => `<div class="${S.profile && S.profile.subgroup === g ? "me" : ""} ${SL[g].moved ? "mv" : ""}"><b dir="ltr">${g}</b><span>${whenTxt(SL[g])}</span></div>`).join("")}</div><p class="hb-mini">حسب وقت مختبر الأمراض بالجدول الأسبوعي للمنصة.</p></details>` : ""}
       <input class="sem-q" id="sem-q" placeholder="🔍 دوّر باسم طالب أو موضوع أو رمز (مثلاً A3-S05)" value="${esc(Q)}" dir="auto">
       ${G !== "all" && SL[G] ? `<p class="sem-gw">🗓️ موعد كروب <b dir="ltr">${G}</b>: ${whenTxt(SL[G])}${SL[G].moved ? " · ⚠️ مؤجّل" : ""}</p>` : ""}
@@ -117,7 +123,7 @@ async function aiHelp(r) {
     const m = await import("./ai.js");
     if (!(await m.aiReady())) throw new Error("off");
     m.useQuota();
-    const t = await m.geminiRaw([{ role: "user", parts: [{ text: `سمنار مادة Pathology للمرحلة الثالثة طب، الموضوع: "${r.t}"، عدد الطلبة ${r.n.length}.\nاكتب باللهجة العراقية (والمصطلحات بالإنكليزي):\n1) هيكل العرض (العناوين بالترتيب، 10–14 سلايد).\n2) تقسيم الأجزاء على ${r.n.length} طلبة بالتساوي (طالب 1، طالب 2…).\n3) أهم النقاط اللي لازم تنذكر (high-yield) وصورة/مخطط مقترح لكل جزء.\n4) 5 أسئلة متوقعة من الأستاذ مع جواب مختصر.\n5) مصادر موثوقة يرجعون إلها (Robbins وغيرها).\nلا تخترع أرقام أو إرشادات؛ إذا شي يحتاج تحقق قول.` }] }], "انت مساعد أكاديمي لطلبة طب. دقيق وما تخترع.", { max: 1800 });
+    const t = await m.geminiRaw([{ role: "user", parts: [{ text: `سمنار مادة Pathology للمرحلة الثالثة طب، الموضوع: "${r.t}"، عدد الطلبة ${r.n.length}.\nاكتب باللهجة العراقية (والمصطلحات بالإنكليزي):\nمدة عرض الكروب كاملة ${FMT.min}–${FMT.max} دقيقة تتقسم بالتساوي (حصة كل طالب ${share(r.n.length)} دقيقة تقريباً)، وعدد الصفحات ${FMT.p1}–${FMT.p2} صفحة.\n1) هيكل العرض (عناوين الصفحات بالترتيب، ضمن ${FMT.p1}–${FMT.p2} صفحة).\n2) تقسيم الصفحات على ${r.n.length} طلبة بالتساوي (طالب 1، طالب 2…) مع وقت كل واحد بالدقايق.\n3) أهم النقاط اللي لازم تنذكر (high-yield) وصورة/مخطط مقترح لكل جزء.\n4) 5 أسئلة متوقعة من الأستاذ مع جواب مختصر.\n5) مصادر موثوقة يرجعون إلها (Robbins وغيرها).\nلا تخترع أرقام أو إرشادات؛ إذا شي يحتاج تحقق قول.` }] }], "انت مساعد أكاديمي لطلبة طب. دقيق وما تخترع.", { max: 1800 });
     const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^#+\s*(.+)$/gm, "<b>$1</b>").replace(/\n/g, "<br>");
     $("#sem-out", b).innerHTML = md(t);
   } catch (e) { $("#sem-out", b).textContent = e.message === "off" ? "المساعد الذكي مو مفعّل هسة." : e.message === "daily" ? "خلص حدّك اليومي من المساعد." : "صار خطأ، جرّب مرة ثانية."; }

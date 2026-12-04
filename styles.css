@@ -1780,3 +1780,5 @@ details.ds>summary h2{font-size:1rem}
 .sem-tt div.me{border:2px solid #6D28D9}.sem-tt div.mv{background:color-mix(in srgb,#C2410C 9%,var(--paper))}
 .sem-tt bdi,.sem-when bdi,.sem-gw bdi{white-space:nowrap}
 .sem-gw{margin:0 0 8px;font-size:.86rem;color:var(--ink-2)}
+
+.sem-fmt{font-size:.9rem;background:color-mix(in srgb,var(--accent,#7c3aed) 8%,transparent);border-radius:10px;padding:6px 10px;margin:6px 0}
