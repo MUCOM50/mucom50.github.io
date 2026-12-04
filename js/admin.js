@@ -350,7 +350,7 @@ async function importRoster(file) {
 
 /* =================== البطاقات الشخصية =================== */
 async function secCards() {
-  const sets = (await S.api.query("personalInfo").catch(() => [])).filter((s) => s.kind !== "grade").sort((a, b) => b.createdAt - a.createdAt);
+  const sets = (await S.api.query("personalInfo").catch(() => [])).filter((s) => s.kind !== "grade" && s.kind !== "seminars").sort((a, b) => b.createdAt - a.createdAt);
   sec().innerHTML = `<div class="note-card"><strong>شنو هذا القسم؟</strong> ترفع ملف Excel فيه معلومة تختلف من طالب لطالب — مثل <b>قاعة الامتحان</b> أو <b>مجموعة السمنار</b>. (للدرجات استعمل قسم «الدرجات والنتائج».) كل طالب يشوف السطر الخاص بيه بس (حسب كوده) بتبويب «دراستي» تحت «معلومات تخصّك»، ومحد يشوف معلومات غيره.</div>
     <div class="row-actions"><button class="btn primary" id="newc">${icon.plus.replace(/24/g, "16")} رفع ملف جديد</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${(s.columns || []).map(esc).join("، ")}${s.rowCount != null ? ` · ${s.rowCount} صف` : ""}</small></div>

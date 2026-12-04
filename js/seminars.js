@@ -1,10 +1,11 @@
 // 🎤 سمنارات المواد: كل طالب يشوف سمناره (الموضوع، القاعة، زملاءه) + جدول كل الكروبات
-// البيانات بـ Firestore: seminars/{id} (يرفعها الممثل من ملف JSON — ما تنحفظ بملف عام لأن بيها أسماء الطلبة)
+// البيانات بـ Firestore: personalInfo/seminars-pathology (يرفعها الممثل من ملف JSON — ما تنحفظ بملف عام لأن بيها أسماء الطلبة)
 import { S, isStaff, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, nameTokens } from "./ui.js";
 import { NOW } from "./data.js";
 
-const DOC = "seminars/pathology";
+// نخزنه بـ personalInfo (القواعد الموجودة: يقراه الطالب المقبول، يكتبه الكادر) — ما يحتاج تعديل قواعد
+const DOC = "personalInfo/seminars-pathology";
 const PICK = () => `mucom50.sem.${DOC}.${S.user ? S.user.uid : "x"}`;
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 let DATA = null, DT = 0;
@@ -30,7 +31,11 @@ const roomIcon = (r) => (/مختبر/.test(r) ? "🔬" : "🏛️");
 /* ---------- بطاقة الرئيسية ---------- */
 export async function semCard(el) {
   if (!el || S.guest || !S.profile) return;
-  const d = await load(); if (!d || !(d.rows || []).length) { el.innerHTML = ""; return; }
+  const d = await load();
+  if (!d || !(d.rows || []).length) {
+    el.innerHTML = isStaff() ? `<article class="sem-card lite" id="sem-open" tabindex="0"><span class="sem-badge">🎤 للممثلية فقط</span><p>📥 <b>ركّب جدول سمنارات الأمراض</b> — اضغط هنا واختار ملف الجدول (JSON)</p></article>` : "";
+    const o = $("#sem-open", el); if (o) o.onclick = () => openSeminars(); return;
+  }
   const m = findMine(d);
   el.innerHTML = m ? `<article class="sem-card" id="sem-open" tabindex="0">
       <div class="sem-top"><span class="sem-badge">🎤 سمنارك · ${esc(d.title || "")}</span><b dir="ltr">${esc(m.row.c)}</b></div>
@@ -106,7 +111,7 @@ function bindImport(box) {
       const rows = (j.rows || []).filter((r) => r && r.c && r.t && Array.isArray(r.n)).map((r) => ({ c: String(r.c).slice(0, 20), t: String(r.t).slice(0, 200), r: String(r.r || "").slice(0, 60), n: r.n.map((x) => String(x).slice(0, 80)).slice(0, 8) }));
       if (!rows.length) throw new Error("الملف ما بيه صفوف");
       if (!confirm(`رفع ${rows.length} سمنار (${rows.reduce((a, r) => a + r.n.length, 0)} طالب)؟ يستبدل الجدول الحالي.`)) return;
-      await S.api.set(DOC, { title: String(j.title || "السمنارات").slice(0, 80), subj: String(j.subj || "").slice(0, 40), src: String(j.src || "").slice(0, 160), rows, at: NOW, by: S.user.uid });
+      await S.api.set(DOC, { kind: "seminars", active: false, title: String(j.title || "السمنارات").slice(0, 80), subj: String(j.subj || "").slice(0, 40), src: String(j.src || "").slice(0, 160), rows, at: NOW, by: S.user.uid });
       DATA = null; toast("انرفع الجدول ✓"); refresh(); openSeminars();
     } catch (e) { toast(e.message || "الملف مو صحيح", "err"); }
   };
