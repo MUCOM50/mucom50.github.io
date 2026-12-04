@@ -110,6 +110,28 @@ function makeSample(staff) {
   return fn;
 }
 
+// المايك: تحچي بالعراقي ويتحول لكتابة (Web Speech API). إذا المتصفح ما يدعمه، الزر ما يطلع
+function dictation() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  let rec = null, fin = () => {}, st = () => {}, part = () => {};
+  const set = (state) => { try { st({ state }); } catch {} };
+  return {
+    onFinal: (f) => { fin = f; }, onState: (f) => { st = f; }, onPartial: (f) => { part = f; },
+    start: () => new Promise((res, rej) => {
+      try {
+        rec = new SR(); rec.lang = "ar-IQ"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+        rec.onstart = () => { set("listening"); res(); };
+        rec.onresult = (e) => { let it = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) { try { fin({ text: r[0].transcript.trim() }); } catch {} } else it += r[0].transcript; } try { part({ text: it }); } catch {} };
+        rec.onerror = (e) => { set("idle"); rej({ code: e.error === "not-allowed" || e.error === "service-not-allowed" ? "not_granted" : "error", message: e.error }); };
+        rec.onend = () => { set("idle"); try { part({ text: "" }); } catch {} };
+        rec.start();
+      } catch (e) { set("idle"); rej({ code: "error", message: String(e) }); }
+    }),
+    stop: async () => { try { rec && rec.stop(); } catch {} }
+  };
+}
+
 const downloads = {
   async save({ filename, data }) {
     const a = document.createElement("a");
@@ -125,7 +147,7 @@ function start(u, ok) {
   window.HX_WEB = true;
   window.HX_NAME = String(u.displayName || "").trim().split(/\s+/)[0] || "";
   const sample = makeSample(ok.staff);
-  window.claude = { use: async (n) => (n === "sample" ? sample : n === "downloads" ? downloads : null) };
+  window.claude = { use: async (n) => (n === "sample" ? sample : n === "downloads" ? downloads : n === "dictation" ? dictation() : null) };
   $("#gate").hidden = true;
   document.querySelector(".app").hidden = false;
   window.HX_FILLPROV = () => fillProviders().catch(() => {});
@@ -142,7 +164,7 @@ function start(u, ok) {
     async stat(d) { const a = await getApi(); if (!a) return; await withTimeout(authP, 12000); await a.add("hxstats", { ...d, at: NOW }); },
     async stats() { const a = await getApi(); if (!a) throw new Error("offline"); await withTimeout(authP, 12000); return a.query("hxstats", { orderBy: [["at", "desc"]], limit: 2000 }); }
   };
-  const s = document.createElement("script"); s.src = "app.js?v=29"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=30"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
