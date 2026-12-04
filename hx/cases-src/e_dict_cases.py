@@ -119,7 +119,7 @@ X("endo","weak","Painful diabetic peripheral neuropathy",[
 "58|M|retired clerk|Adhamiya, Baghdad|Burning feet worse at night for 6 months, numbness in a stocking pattern, cannot bear the bed sheets touching them|رجليني تحرگني بالليل وخدرانة|T2DM 15 y, poorly controlled|ex-smoker",
 "62|F|housewife|Nasiriyah, Dhi Qar|Pins and needles and pain in both feet, unsteady in the dark|نمل يمشي برجليني، وما أگدر أمشي بالظلمة|T2DM on insulin, HTN|non-smoker",
 "49|M|taxi driver|Kirkuk|Tingling feet for a year; recently a painless blister on the sole from tight shoes|رجلي مخدرة، وطلعت حبة ما أحس بيها|T2DM 10 y|20 cigarettes/day",
-"55|M|teacher|Fallujah, Anbar|Thigh pain and weakness getting up from a chair with weight loss; poorly controlled diabetes|رجليني توجعني وضعيفة، ووزني نازل|T2DM on a sulfonylurea|non-smoker",
+"55|M|teacher|Fallujah, Anbar|Shooting electric pains and burning in both feet at night for 4 months, sleep disturbed|رجليني تضربها كهربا بالليل وما أنام|T2DM on a sulfonylurea, poorly controlled|non-smoker",
 "67|F|widow|Karbala|Falls and burning feet; on metformin for 20 years|أوگع، ورجليني تحرگني|T2DM on metformin 20 y|non-smoker"])
 
 X("endo","lump","Multinodular goiter with compressive symptoms",[
