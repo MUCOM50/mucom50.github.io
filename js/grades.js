@@ -90,7 +90,12 @@ export async function renderGrades(el) {
     }).join("")}</div>`;
   // القوائم الرسمية مجمّعة حسب المادة
   const bySub = {}; files.forEach(({ s }) => (bySub[s.subject || "أخرى"] = bySub[s.subject || "أخرى"] || []).push(s));
-  el.innerHTML = saayHtml + mine + (files.length ? `<h3 class="gr-oh">📄 القوائم الرسمية <small>متاحة لكل الدفعة</small></h3>
+  // نتائج نزلت بس اسم الطالب مو بيها — حتى ما يظن ماكو شي نازل
+  const nomine = A.filter((x) => !x.r && !x.s.url);
+  const missHtml = nomine.length && S.profile.code ? `<div class="note-card gr-miss"><strong>📭 نزلت ${nomine.length === 1 ? "نتيجة" : nomine.length + " نتائج"} بس اسمك مو بيها</strong>
+    <ul>${nomine.map(({ s }) => `<li><span dir="ltr">${esc(s.subject || "")}</span> · ${esc(s.title)} <small>${fmtDate(s.createdAt)}</small></li>`).join("")}</ul>
+    <small class="muted">${isStaff() ? "انت من الكادر: تفاصيل كل نتيجة (عدد الطلاب والمطابقة) من الإدارة ← الدرجات والنتائج." : "إذا أديت هذا الامتحان ودرجتك ما طلعت، راسل الممثلية حتى نتأكد من اسمك بالقائمة."}</small></div>` : "";
+  el.innerHTML = saayHtml + mine + missHtml + (files.length ? `<h3 class="gr-oh">📄 القوائم الرسمية <small>متاحة لكل الدفعة</small></h3>
     <div class="gr-files">${Object.entries(bySub).map(([sub, l]) => `<div class="gr-fg"><span dir="ltr">${esc(sub)}</span>${l.map((s) => `<a class="gr-file" href="${esc(s.url)}" target="_blank" rel="noopener" data-seen="${esc(s.id)}"><b>${esc(s.title)}</b><small>${fmtDate(s.createdAt)}</small>${!sn[s.id] ? `<i class="gr-new">جديد</i>` : ""}<em>↗</em></a>`).join("")}</div>`).join("")}</div>` : "");
   $$("[data-g]", el).forEach((b) => (b.onclick = () => { const x = L[+b.dataset.g]; markSeen(x.s.id); openGrade(x.s, x.r); renderGrades(el); }));
   $$("[data-sy]", el).forEach((b) => (b.onclick = () => { const x = saay.find((y) => y.k === b.dataset.sy); if (x) openSaay(x.c, x.R); }));
