@@ -29,7 +29,7 @@ export const DEFAULT_ASSESS = {
     { id: "mid1", label: "امتحان فصلي أول", w: 2, count: 1 },
     { id: "mid2", label: "امتحان فصلي ثاني", w: 2, count: 1 },
     { id: "pmid", label: "امتحان عملي فصلي", w: 3, count: 1 },
-    { id: "eval", label: "تقييم", w: 2, count: 1 },
+    { id: "eval", label: "تقييم (كوزات)", w: 2 },
     { id: "sem", label: "سمنار", w: 1, count: 1 }] }
 };
 const skey = (x) => String(x || "").trim().toLowerCase();
