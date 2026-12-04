@@ -7,7 +7,7 @@ def X(sp, cc, dx, vs): D.append((sp, cc, dx, vs))
 
 # ---------------- Cardiology ----------------
 X("cvs","sync","Vasovagal syncope",[
-"19|F|university student|Adhamiya, Baghdad|Fainted while standing in a hot crowded exam hall after skipping breakfast; felt hot and nauseated and her vision went grey before falling; awake again within seconds|غشيت وراحت عليّ، گبلها دخت وعيوني صارت تغوش|No previous illness; fainted once before at a blood test|non-smoker, sleeping 4-5 h a night before exams",
+"19|F|university student|Adhamiya, Baghdad|Fainted while standing in a hot crowded exam hall after skipping breakfast; felt hot and nauseated and her vision went gray before falling; awake again within seconds|غشيت وراحت عليّ، گبلها دخت وعيوني صارت تغوش|No previous illness; fainted once before at a blood test|non-smoker, sleeping 4-5 h a night before exams",
 "24|M|soldier|Kut, Wasit|Collapsed during a long morning parade in the sun after standing for 2 h; sweaty and pale beforehand, recovered quickly lying flat|وگعت من طولي، الدنيا اسودّت گدام عيوني وعرگت|Healthy, no medicines|10 cigarettes/day",
 "32|F|teacher|Hilla, Babylon|Two faints in a month, both while having blood taken; colleagues saw a few brief jerks of the arms during the second one|من أشوف دم أغشى، وگالولي إيدي چانت ترجف شوية|Iron deficiency treated last year|non-smoker",
 "45|M|grocer|Zubair, Basra|Fainted in the bathroom at night while straining at stool; felt sick and warm first, normal again within a minute; worried it is his heart|غشيت بالحمام، گبلها گلبي حام وطلع عرگ بارد|Mild hypertension on amlodipine; father had a pacemaker at 70|hookah daily",
@@ -22,7 +22,7 @@ X("cvs","diz","Postural hypotension from antihypertensives and diuretics",[
 
 X("cvs","sob","Tuberculous pericardial effusion",[
 "34|M|bakery worker|Sadr City, Baghdad|Breathlessness and chest heaviness worsening over 6 weeks, low-grade evening fever, night sweats and weight loss; now cannot lie flat|نهتة تزيد يوم عن يوم، وحرارة باطنية بالليل وعرگ|Brother treated for pulmonary TB last year|15 cigarettes/day",
-"41|F|seamstress|Nasiriyah, Dhi Qar|Leg and abdominal swelling, breathlessness on minimal effort and dull chest pain for 2 months; fevers and poor appetite|فحطانة، وبطني ورجلي منفوخة، وما عندي نفس آكل|Neighbour with TB, frequent visits|non-smoker, crowded house",
+"41|F|seamstress|Nasiriyah, Dhi Qar|Leg and abdominal swelling, breathlessness on minimal effort and dull chest pain for 2 months; fevers and poor appetite|فحطانة، وبطني ورجلي منفوخة، وما عندي نفس آكل|Neighbor with TB, frequent visits|non-smoker, crowded house",
 "28|M|construction worker|Fallujah, Anbar|Chest pain eased by leaning forward 3 weeks ago, now increasing breathlessness and palpitations; feverish|صدري يوجعني ويخف من أنحني، وهسه ضيق نفس|Chronic cough never investigated|hookah daily",
 "56|M|farmer|Diwaniyah|Fatigue, weight loss and abdominal swelling for 3 months with mild exertional breathlessness; a local clinic treated him for a liver problem|جسمي مدردم وتعبان، وگالولي كبدك|T2DM on metformin|ex-smoker; drinks raw milk from his cows",
 "23|F|university student|Amarah, Maysan|Light-headedness and fast heartbeat for 2 weeks with dry cough and evening fever; her family put it down to nerves|گلبي يدگ وأحس راح يغمى عليّ، وأهلي يگولون أعصابچ|No known illness|non-smoker"])
@@ -30,19 +30,19 @@ X("cvs","sob","Tuberculous pericardial effusion",[
 # ---------------- Respiratory ----------------
 X("resp","cough","Lung abscess",[
 "48|M|unemployed|Shula, Baghdad|Cough with large amounts of foul-smelling sputum for 3 weeks, fever and night sweats; heavy drinking episodes with blackouts|أگح بلغم هواي وريحته تكتل، وحرارة|Many rotten teeth|alcohol most days, 25 pack-years",
-"60|M|retired driver|Zubair, Basra|Fever and cough for 2 weeks, now coughing up a cupful of foul pus every morning; had a stroke 6 months ago with swallowing difficulty|يگحط ويطلع بلغم مثل الجراحة وريحته كريهة|Ischaemic stroke with dysphagia, HTN|ex-smoker; relative gives history",
+"60|M|retired driver|Zubair, Basra|Fever and cough for 2 weeks, now coughing up a cupful of foul pus every morning; had a stroke 6 months ago with swallowing difficulty|يگحط ويطلع بلغم مثل الجراحة وريحته كريهة|Ischemic stroke with dysphagia, HTN|ex-smoker; relative gives history",
 "37|M|mechanic|Hit, Anbar|Dry cough then purulent sputum and right-sided chest pain since a seizure a month ago; fevers and weight loss|قحّة وبلغم، وجنبي الأيمن يوجعني|Epilepsy, stopped carbamazepine|20 cigarettes/day",
 "52|F|housewife|Kut, Wasit|Persistent fever and productive cough for 4 weeks despite two courses of antibiotics; occasional streaks of blood|گحة وياها نخامة بيها خيوط دم، وما طابت بالكبسول|Poorly controlled T2DM|non-smoker",
-"45|M|labourer|Qurna, Basra|Low-grade fever, tiredness and weight loss for 6 weeks; little cough but bad breath; neighbours think it is TB|مچتول وحرارة باطنية، وحلگي ريحته مو زينة|Dental abscess treated at home 2 months ago|alcohol at weekends, chews tobacco"])
+"45|M|laborer|Qurna, Basra|Low-grade fever, tiredness and weight loss for 6 weeks; little cough but bad breath; neighbors think it is TB|مچتول وحرارة باطنية، وحلگي ريحته مو زينة|Dental abscess treated at home 2 months ago|alcohol at weekends, chews tobacco"])
 
 X("resp","fev","Empyema complicating pneumonia",[
 "57|M|taxi driver|Dora, Baghdad|Treated at home for pneumonia 2 weeks ago; fever came back with sharp right chest pain on breathing and breathlessness|جنبي يوجعني من أتنفس، والصخونة رجعت|T2DM on metformin|30 pack-years",
 "63|M|retired farmer|Samawah, Muthanna|Fever with rigors, cough and left chest pain for 10 days; worse despite injections at a private clinic|نفضة وبردية، وجنبي اليسار يگطعني|COPD, HTN|hookah for 40 y; relative gives history",
 "42|F|nurse|Karbala|Spiking fevers and night sweats since a chest infection 3 weeks ago; dull chest ache and poor appetite|حرارة تصعد وتنزل، وعرگ بالليل|No chronic illness|non-smoker",
-"70|M|retired teacher|Hamdaniya, Nineveh|Two weeks of fever, weight loss and right chest heaviness; breathless on stairs; a clinic told him there is water on the lung|صدري ثقيل، وقالولي مي على الرئة|Ischaemic heart disease with a stent, on aspirin|ex-smoker",
-"35|M|labourer|Abu Ghraib, Baghdad|Vague chest discomfort, fevers and weight loss for a month after vomiting while drunk|حيلي مهدود وصخونة، وصدري ثگيل|Alcohol dependence|drinks daily, 15 pack-years"])
+"70|M|retired teacher|Hamdaniya, Nineveh|Two weeks of fever, weight loss and right chest heaviness; breathless on stairs; a clinic told him there is water on the lung|صدري ثقيل، وقالولي مي على الرئة|Ischemic heart disease with a stent, on aspirin|ex-smoker",
+"35|M|laborer|Abu Ghraib, Baghdad|Vague chest discomfort, fevers and weight loss for a month after vomiting while drunk|حيلي مهدود وصخونة، وصدري ثگيل|Alcohol dependence|drinks daily, 15 pack-years"])
 
-X("resp","wt","Obstructive sleep apnoea",[
+X("resp","wt","Obstructive sleep apnea",[
 "46|M|government employee|Mansour, Baghdad|Daytime sleepiness for a year; falls asleep at his desk and once while driving; his wife reports loud snoring and pauses in breathing|نعسان طول النهار، ومرتي تگول أشخر بقوة ويوگف نفسي|Obesity (BMI 38), HTN|non-smoker; 5 cups of tea a day",
 "52|M|truck driver|Abu al-Khaseeb, Basra|Morning headaches and tiredness despite long sleep; nearly crashed his truck twice; wakes up gasping at night|أفز من نومي مختنگ، وراسي يوجعني الصبح|T2DM, poorly controlled HTN|20 cigarettes/day",
 "58|F|housewife|Hilla, Babylon|Fatigue, poor concentration and weight gain; wakes several times to pass urine; her husband sleeps in another room because of her snoring|تعبانة دايماً، وشخيري يزعجهم|Hypothyroidism on levothyroxine, obesity|non-smoker",
@@ -60,7 +60,7 @@ X("gi","abd","Acute calculous cholecystitis",[
 X("gi","abd","Perforated duodenal ulcer",[
 "38|M|porter|Sadr City, Baghdad|Sudden severe epigastric pain 3 h ago spreading over the whole abdomen; lies still because any movement makes it worse|بطني تگطعني فجأة، كأن سچينة|Months of night-time hunger pain relieved by food|30 cigarettes/day",
 "55|M|bricklayer|Nasiriyah, Dhi Qar|Two weeks of painkiller injections and tablets for back pain; sudden abdominal pain this morning with vomiting|ضربوني إبرة خبط هواي، وهسه بطني محجرة وأزوع|Chronic back pain|hookah, 20 pack-years",
-"47|M|taxi driver|Kut, Wasit|Burning epigastric pain for months, worse at night; today sudden agonising pain, now also felt at the shoulder tip|معدتي قارصة من زمان، واليوم الوجع انفجر وصار بچتفي|H. pylori found last year, did not finish treatment|20 cigarettes/day",
+"47|M|taxi driver|Kut, Wasit|Burning epigastric pain for months, worse at night; today sudden agonizing pain, now also felt at the shoulder tip|معدتي قارصة من زمان، واليوم الوجع انفجر وصار بچتفي|H. pylori found last year, did not finish treatment|20 cigarettes/day",
 "68|M|retired clerk|Karrada, Baghdad|One day of abdominal pain and distension, less dramatic pain, feels faint; on steroids for COPD|بطني منفوخة ووجع، وأدوخ|COPD on prednisolone, aspirin after a stent|ex-smoker",
 "29|M|security guard|Fallujah, Anbar|Brought from a night shift with severe abdominal pain after drinking alcohol and taking diclofenac for a headache|وجع شديد بالبطن، وما أگدر أتحرك|Untreated dyspepsia|alcohol at weekends, smokes"])
 
@@ -74,15 +74,15 @@ X("gi","jau","Hepatic encephalopathy in decompensated cirrhosis",[
 X("gi","abd","Duodenal ulcer associated with H. pylori",[
 "35|M|teacher|Kadhimiya, Baghdad|Burning epigastric pain for 3 months, worse when hungry and at 2 am, relieved by food and antacid|بطني خاوية تحرگني، وأگعد بالليل من الوجع|None|15 cigarettes/day, strong tea",
 "42|M|police officer|Abu al-Khaseeb, Basra|Recurrent epigastric pain relieved by eating; two family members treated for a stomach germ; more tired lately|راس معدتي يوجعني من أجوع، وأشرب شراب طباشير|Treated for H. pylori 3 y ago|smokes",
-"28|F|pharmacist|Kut, Wasit|Epigastric pain and nausea for 6 weeks; takes ibuprofen for period pain|معدتي توجعني وتلعب نفسي|Dysmenorrhoea treated with NSAIDs|non-smoker",
+"28|F|pharmacist|Kut, Wasit|Epigastric pain and nausea for 6 weeks; takes ibuprofen for period pain|معدتي توجعني وتلعب نفسي|Dysmenorrhea treated with NSAIDs|non-smoker",
 "51|M|grocer|Hit, Anbar|Upper abdominal pain for 2 months with early fullness and belching; one day his stool was black|معدة قارصة، ومنفوخ، ويوم خروجي صار أسود|T2DM on metformin|hookah daily",
-"60|M|retired officer|Kirkuk|Vague epigastric discomfort, 4 kg weight loss and anaemia found at a clinic; takes aspirin daily|دمي ضعيف، ومعدتي ثگيلة|Ischaemic heart disease on aspirin|ex-smoker"])
+"60|M|retired officer|Kirkuk|Vague epigastric discomfort, 4 kg weight loss and anemia found at a clinic; takes aspirin daily|دمي ضعيف، ومعدتي ثگيلة|Ischemic heart disease on aspirin|ex-smoker"])
 
 X("gi","bow","Irritable bowel syndrome",[
 "26|F|university student|Mansour, Baghdad|Crampy lower abdominal pain for a year relieved by opening her bowels, alternating loose and hard stools and bloating; worse before exams|القولون هايج، بطني منفوخة ومرة تمشي ومرة يابسة|Anxiety|non-smoker",
 "31|M|bank clerk|Kufa, Najaf|Bloating and urgency after breakfast for 8 months; no blood; stable weight|بطني منفوخة طبل، وأركض للحمام الصبح|None|smokes",
 "38|F|teacher|Nasiriyah, Dhi Qar|Lower abdominal pain and constipation with mucus for 2 years; many tests normal|بطني يابسة ومقروضة، وأحياناً يطلع مخاط|Hypothyroidism|non-smoker",
-"24|M|soldier|Tal Afar, Nineveh|Episodes of diarrhoea and colicky pain on stressful duty days, never at night|وجع قراص، وبطني سايبة من أتضايق|None|10 cigarettes/day",
+"24|M|soldier|Tal Afar, Nineveh|Episodes of diarrhea and colicky pain on stressful duty days, never at night|وجع قراص، وبطني سايبة من أتضايق|None|10 cigarettes/day",
 "45|F|housewife|Karbala|Bloating and change in bowel habit for 6 months; worried about cancer because her aunt had colon cancer|منفوخة، وخايفة من ذاك المرض|Aunt with colon cancer at 70|non-smoker"])
 
 X("gi","jau","Drug-induced liver injury (herbal remedies, supplements or medicines)",[
@@ -90,7 +90,7 @@ X("gi","jau","Drug-induced liver injury (herbal remedies, supplements or medicin
 "55|M|grocer|Zubair, Basra|Jaundice, itching and fatigue for 10 days; takes herbal capsules for joint pain and kidney cleansing|مچبود وجسمي يحكني، وآخذ أعشاب للمفاصل|Osteoarthritis of the knees|hookah",
 "36|M|gym trainer|Mansour, Baghdad|Nausea, right upper abdominal discomfort and yellow eyes; uses muscle-building pills and supplements|نفسي لايعة وعيوني صفرة، وآخذ مكملات للعضلات|None|non-smoker",
 "62|F|retired teacher|Hilla, Babylon|Fatigue and yellow skin; started TB-prevention tablets 6 weeks ago and also drinks turmeric and herbal tea for her diabetes|تعبانة وصفرة، وآخذ حب السل وكركم|T2DM, treatment for latent TB|non-smoker",
-"29|F|housewife|Fallujah, Anbar|Jaundice and abdominal pain 5 weeks after delivery; drank asafoetida and herbs for colic and cleansing after the birth|صفار وبطني يوجعني، وشربت حلتيتة وأعشاب بعد الولادة|Delivery 5 weeks ago|non-smoker"])
+"29|F|housewife|Fallujah, Anbar|Jaundice and abdominal pain 5 weeks after delivery; drank asafetida and herbs for colic and cleansing after the birth|صفار وبطني يوجعني، وشربت حلتيتة وأعشاب بعد الولادة|Delivery 5 weeks ago|non-smoker"])
 
 # ---------------- Renal ----------------
 X("renal","uri","Acute bacterial prostatitis",[
@@ -101,17 +101,17 @@ X("renal","uri","Acute bacterial prostatitis",[
 "44|M|soldier|Hit, Anbar|Malaise, fever and muscle aches with few urinary complaints at first; now dribbling and discomfort|مكسّر وحرارة، وبولي يقطّر|None|smokes"])
 
 # ---------------- Endocrine ----------------
-X("endo","weak","Hypocalcaemia from hypoparathyroidism after thyroidectomy",[
-"38|F|teacher|Karrada, Baghdad|Tingling around the mouth and fingers and hand cramps 2 days after a total thyroidectomy|حول حلگي ينمّل، وإيدي تتشنج مثل مخلب الطير|Multinodular goitre, total thyroidectomy|non-smoker",
+X("endo","weak","Hypocalcemia from hypoparathyroidism after thyroidectomy",[
+"38|F|teacher|Karrada, Baghdad|Tingling around the mouth and fingers and hand cramps 2 days after a total thyroidectomy|حول حلگي ينمّل، وإيدي تتشنج مثل مخلب الطير|Multinodular goiter, total thyroidectomy|non-smoker",
 "45|F|housewife|Zubair, Basra|Numbness of hands and feet and muscle cramps for weeks; thyroid surgery 3 months ago and she stopped her calcium tablets|تنمّل بإيدي ورجلي، وعصبة بالعضلات|Thyroidectomy for Graves disease|non-smoker",
 "33|F|nurse|Kufa, Najaf|Anxiety, palpitations and tingling a week after neck surgery; she thought it was panic|مخترعة وگلبي يدگ، وأصابعي خدرانة|Thyroidectomy for papillary cancer|non-smoker",
-"52|F|seamstress|Hamdaniya, Nineveh|Fatigue, muscle cramps and one convulsion; old neck scar from a goitre operation years ago|تعبانة وعضلاتي تتشنج، وصارتلي نوبة|Thyroidectomy 10 y ago, irregular follow-up|non-smoker",
-"60|F|widow|Shatra, Dhi Qar|Her daughter reports confusion and stiff hands after a week of diarrhoea; old thyroid operation|أمي مخربطة وإيديها متخشبة|Thyroidectomy, chronic diarrhoea|relative gives history"])
+"52|F|seamstress|Hamdaniya, Nineveh|Fatigue, muscle cramps and one convulsion; old neck scar from a goiter operation years ago|تعبانة وعضلاتي تتشنج، وصارتلي نوبة|Thyroidectomy 10 y ago, irregular follow-up|non-smoker",
+"60|F|widow|Shatra, Dhi Qar|Her daughter reports confusion and stiff hands after a week of diarrhea; old thyroid operation|أمي مخربطة وإيديها متخشبة|Thyroidectomy, chronic diarrhea|relative gives history"])
 
 X("endo","poly","Central diabetes insipidus",[
 "27|M|delivery motorcyclist|Sadr City, Baghdad|Passing huge volumes of dilute urine and very thirsty since a road accident with head injury 3 weeks ago|أبول مي هواي وعطشان طول الوقت من صار الحادث|Head injury with brief loss of consciousness|smokes",
-"34|F|teacher|Hilla, Babylon|Gets up 4-5 times a night to pass urine and drinks 6 litres a day for 2 months; glucose normal at a clinic|أگعد بالليل أبول هواي، وريگي ناشف|None|non-smoker",
-"41|M|soldier|Ramadi, Anbar|Thirst and frequent urination since surgery for a pituitary tumour a month ago|عطشان، ونشفان ريق، وأبول كل ساعة|Pituitary surgery 1 month ago|ex-smoker",
+"34|F|teacher|Hilla, Babylon|Gets up 4-5 times a night to pass urine and drinks 6 liters a day for 2 months; glucose normal at a clinic|أگعد بالليل أبول هواي، وريگي ناشف|None|non-smoker",
+"41|M|soldier|Ramadi, Anbar|Thirst and frequent urination since surgery for a pituitary tumor a month ago|عطشان، ونشفان ريق، وأبول كل ساعة|Pituitary surgery 1 month ago|ex-smoker",
 "19|M|student|Abu al-Khaseeb, Basra|Thirst, frequent urination and headaches; his mother notes he drinks from the tap at night; losing weight|عطشان هواي ونشفان ريق، وراسي يوجعني|None|non-smoker",
 "55|F|housewife|Kut, Wasit|Excessive urination and thirst for 3 months with headaches and blurring of side vision|أبول هواي، وراسي يوجعني، ونظري يغوش|Breast cancer treated 4 y ago|non-smoker"])
 
@@ -122,8 +122,8 @@ X("endo","weak","Painful diabetic peripheral neuropathy",[
 "55|M|teacher|Fallujah, Anbar|Thigh pain and weakness getting up from a chair with weight loss; poorly controlled diabetes|رجليني توجعني وضعيفة، ووزني نازل|T2DM on a sulfonylurea|non-smoker",
 "67|F|widow|Karbala|Falls and burning feet; on metformin for 20 years|أوگع، ورجليني تحرگني|T2DM on metformin 20 y|non-smoker"])
 
-X("endo","lump","Multinodular goitre with compressive symptoms",[
-"48|F|housewife|Hilla, Babylon|Neck swelling for years, now bigger, with difficulty swallowing solids and breathlessness lying flat|رگبتي منفوخة، واللگمة توگف|Mother had a goitre|non-smoker",
+X("endo","lump","Multinodular goiter with compressive symptoms",[
+"48|F|housewife|Hilla, Babylon|Neck swelling for years, now bigger, with difficulty swallowing solids and breathlessness lying flat|رگبتي منفوخة، واللگمة توگف|Mother had a goiter|non-smoker",
 "55|F|teacher|Amarah, Maysan|Hoarse voice and a neck lump that has grown over 2 years|تضخم بالغدة، وصوتي صار مبحوح|None|non-smoker",
 "39|F|seamstress|Bashiqa, Nineveh|Neck swelling with recent palpitations and weight loss|رقبتي منفوخة، وقلبي يدق، ووزني نازل|Grew up in a village in the mountains|non-smoker",
 "62|F|widow|Dora, Baghdad|Noisy breathing at night and a choking feeling; long-standing neck mass|أختنگ بالليل، والجوتر عندي من زمان|HTN|non-smoker",
@@ -151,8 +151,8 @@ X("neuro","weak","Carpal tunnel syndrome",[
 "58|M|carpenter|Tal Afar, Nineveh|Weak thumb grip and wasting at the base of the thumb|خدران بإيدي، وصارت ضعيفة|T2DM|smokes",
 "49|F|housewife|Karbala|Hand numbness on waking and morning stiffness of the fingers|ميتة إيدي الصبح، وأصابعي تخدر|Rheumatoid arthritis on methotrexate|non-smoker"])
 
-# ---------------- Haematology ----------------
-X("haem","head","Polycythaemia vera",[
+# ---------------- Hematology ----------------
+X("haem","head","Polycythemia vera",[
 "58|M|retired officer|Karrada, Baghdad|Headaches, red face and itching after hot showers for months|وجهي مدموم، وجسمي يحكني بعد الحمام|HTN|ex-smoker",
 "62|M|farmer|Diwaniyah|Dizziness, burning red fingers and toes, and headaches|دوخة، وأصابعي حمر وتحرگ|None|hookah",
 "55|F|teacher|Bashiqa, Nineveh|Fatigue, blurred vision and itching; a clinic told her that her blood is thick|قالولي دمي ثخين، وعيوني تغوش|None|non-smoker",
@@ -178,12 +178,12 @@ X("id","fev","Measles in an unvaccinated adult",[
 "19|M|university student|Sadr City, Baghdad|Fever, cough, red eyes and runny nose for 4 days, now a red rash starting on the face and spreading down|حرارة وعيوني حمر، وطلع طفح من وجهي|Missed childhood vaccines|non-smoker",
 "22|F|housewife|Abu al-Khaseeb, Basra|Fever and rash after her sister's children were ill with the same|صخونة وحبوب حمر، وجهال أختي نفس الشي|Not vaccinated|non-smoker",
 "25|M|soldier|Ramadi, Anbar|Fever and cough, then breathlessness as the rash fades|حرارة وقحّة ونهجة|Not vaccinated|smokes",
-"18|F|student|Kut, Wasit|Fever and diarrhoea with a rash; white spots inside the mouth|حرارة وبطني تمشي، وحلگي بي حبوب بيض|Not vaccinated|non-smoker",
+"18|F|student|Kut, Wasit|Fever and diarrhea with a rash; white spots inside the mouth|حرارة وبطني تمشي، وحلگي بي حبوب بيض|Not vaccinated|non-smoker",
 "28|F|teacher|Hilla, Babylon|20 weeks pregnant with fever and rash after an outbreak at her school|حامل، وطلعلي طفح وحرارة|Pregnancy, vaccination history unknown|non-smoker"])
 
 X("id","fev","Mumps with complications (orchitis or pancreatitis)",[
 "21|M|university student|Adhamiya, Baghdad|Swelling in front of both ears for 5 days, then a painful swollen right testicle and fever|أبو كعب، وهسه خصيتي منفوخة وتوجعني|Not vaccinated|non-smoker",
-"24|M|labourer|Nasiriyah, Dhi Qar|Fever and testicular pain; swollen jaw last week|أبو دغيم الأسبوع الفات، وهسه وجع من تحت|None|smokes",
+"24|M|laborer|Nasiriyah, Dhi Qar|Fever and testicular pain; swollen jaw last week|أبو دغيم الأسبوع الفات، وهسه وجع من تحت|None|smokes",
 "19|M|soldier|Hamdaniya, Nineveh|Fever, headache and painful swelling at the angle of the jaw; colleagues in the barracks ill too|حنكي منفوخ ويوجعني، وسخونة|None|smokes",
 "27|M|teacher|Karbala|Lower abdominal and testicular pain with fever; mild cheek swelling he ignored|وجع بالخصية وحرارة|None|non-smoker",
 "30|M|engineer|Fallujah, Anbar|Fever, vomiting and upper abdominal pain during a mumps outbreak in his family|نكاف، وهسه بطني توجعني وأقذف|None|non-smoker"])
@@ -199,7 +199,7 @@ X("id","skin","Scabies",[
 "35|F|housewife|Sadr City, Baghdad|Intense itching worse at night for 3 weeks; her children and husband are itchy too|جسمي يحكني بالليل، والجهال كلهم نفس الشي|None|non-smoker; crowded house",
 "22|M|soldier|Zubair, Basra|Itchy spots between the fingers and on the wrists after staying in the barracks|حكة بين أصابعي، وتزيد بالليل|None|smokes",
 "70|F|care-home resident|Karrada, Baghdad|Crusted itchy rash on the hands and trunk; the carers are itchy too|جلدها مقشر ويحكها|Dementia|relative gives history",
-"40|M|labourer|Fallujah, Anbar|Itching with pustules from scratching; creams from the pharmacy did nothing|حكة، وطلعت دمامل من الحك|None|smokes",
+"40|M|laborer|Fallujah, Anbar|Itching with pustules from scratching; creams from the pharmacy did nothing|حكة، وطلعت دمامل من الحك|None|smokes",
 "29|F|teacher|Hilla, Babylon|Itchy nodules in the armpits and groin, husband also itchy; embarrassed to explain|حكة بأماكن حساسة، وتزيد بالليل|None|non-smoker"])
 
 # ---------------- Rheumatology & bone ----------------
@@ -211,8 +211,8 @@ X("rheum","back","Osteoporotic vertebral fracture",[
 "70|F|widow|Ramadi, Anbar|Back pain with weight loss over 2 months|ظهري يوجعني، ووزني نازل|Previous wrist fracture after a fall|non-smoker"])
 
 X("rheum","back","Osteomalacia from vitamin D deficiency",[
-"34|F|housewife|Sadr City, Baghdad|Generalised bone pain and difficulty climbing stairs; fully covered outdoors and rarely in the sun|عظامي كلها توجعني، وما أگدر أصعد الدرج|4 pregnancies, breastfeeding now|non-smoker",
-"28|F|teacher|Kufa, Najaf|Pelvic and thigh pain with a waddling walk|وركي يوجعني، وأمشي بصعوبة|Untreated coeliac disease|non-smoker",
+"34|F|housewife|Sadr City, Baghdad|Generalized bone pain and difficulty climbing stairs; fully covered outdoors and rarely in the sun|عظامي كلها توجعني، وما أگدر أصعد الدرج|4 pregnancies, breastfeeding now|non-smoker",
+"28|F|teacher|Kufa, Najaf|Pelvic and thigh pain with a waddling walk|وركي يوجعني، وأمشي بصعوبة|Untreated celiac disease|non-smoker",
 "45|F|housewife|Qurna, Basra|Muscle weakness, cramps and tingling|عضلاتي ضعيفة وتتشنج، وبطة رجلي تعصبني|Poor diet|non-smoker",
 "60|M|retired clerk|Bashiqa, Nineveh|Bone pain for years; on anti-epileptic tablets long term|عظامي توجعني من سنين|Epilepsy on phenytoin|non-smoker",
 "52|F|widow|Amarah, Maysan|Rib pain after a minor coughing fit|ضلعي يوجعني من گحيت|CKD stage 4|non-smoker"])
@@ -221,12 +221,12 @@ X("rheum","joint","Frozen shoulder (adhesive capsulitis)",[
 "54|F|housewife|Hilla, Babylon|Painful stiff left shoulder for 4 months; cannot comb her hair|كتفي جامد، وما أگدر أمشط شعري|T2DM 10 y|non-smoker",
 "58|M|accountant|Karrada, Baghdad|Night pain in the shoulder and restricted movement|كتفي يوجعني بالليل وما يتحرك|T2DM, hypothyroidism|ex-smoker",
 "49|F|teacher|Zubair, Basra|Shoulder pain since a minor fall, with worsening stiffness|كتفي من وگعت صار جامد|None|non-smoker",
-"61|M|retired clerk|Fallujah, Anbar|Shoulder stiffness after a heart attack and a long hospital stay|كتفي مگفل من رقدت بالمستشفى|Ischaemic heart disease with a stent|ex-smoker",
+"61|M|retired clerk|Fallujah, Anbar|Shoulder stiffness after a heart attack and a long hospital stay|كتفي مگفل من رقدت بالمستشفى|Ischemic heart disease with a stent|ex-smoker",
 "56|F|housewife|Kirkuk|Both shoulders stiff, with fatigue and weight gain|كتافي الثنتين جامدة، وتعبانة|Never had thyroid tests|non-smoker"])
 
 X("rheum","skin","Systemic sclerosis",[
 "38|F|teacher|Mansour, Baghdad|Fingers turning white then blue in the cold, and tightening skin of the hands for a year|أصابعي تبيض وتزرگ بالبرد، وجلد إيدي مشدود|None|non-smoker",
 "45|F|housewife|Abu al-Khaseeb, Basra|Difficulty swallowing and heartburn, with hard skin on the hands and face|اللگمة توگف بصدري، وجلدي يابس|None|non-smoker",
-"52|F|seamstress|Hamdaniya, Nineveh|Breathlessness on exertion, dry cough and ulcers on the fingertips|نهجة وقحّة، وأصابعي بيها جروح|Fingers change colour in cold for years|non-smoker",
+"52|F|seamstress|Hamdaniya, Nineveh|Breathlessness on exertion, dry cough and ulcers on the fingertips|نهجة وقحّة، وأصابعي بيها جروح|Fingers change color in cold for years|non-smoker",
 "41|M|farmer|Diwaniyah|Skin thickening of the arms, stiff joints and weight loss|جلدي صار يابس ومشدود|None|smokes",
 "48|F|housewife|Kut, Wasit|Severe headache, very high blood pressure and passing little urine; known skin hardening|ضغطي صاعد وراسي يطگ، وبولي قليل|Systemic sclerosis, no treatment|non-smoker"])

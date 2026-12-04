@@ -8,13 +8,13 @@ X("gi","vom","Upper GI bleeding from peptic ulcer",[
 
 X("gi","vom","Variceal bleeding in HCV cirrhosis",[
 "50|M|ex-blood donor|Baghdad|Vomited large amounts of fresh blood suddenly|استفرغت دم أحمر هواية مرة وحدة|HCV discovered at blood donation 10 y ago, untreated|non-smoker",
-"58|F|housewife|Kut, Wasit|Haematemesis and confusion|استفرغت دم وصارت تخربط|HCV from transfusion during childbirth 1990s|relative gives history",
+"58|F|housewife|Kut, Wasit|Hematemesis and confusion|استفرغت دم وصارت تخربط|HCV from transfusion during childbirth 1990s|relative gives history",
 "45|M|dialysis patient|Hilla, Babylon|Vomited blood and black stools|استفرغت دم وخروجي أسود|HCV acquired on dialysis|non-smoker",
-"62|M|farmer|Amarah, Maysan|Abdominal swelling then haematemesis|بطني منفوخ واستفرغت دم|Schistosomiasis in youth (bilharzia), HCV|smoker",
+"62|M|farmer|Amarah, Maysan|Abdominal swelling then hematemesis|بطني منفوخ واستفرغت دم|Schistosomiasis in youth (bilharzia), HCV|smoker",
 "40|M|barber|Sadr City, Baghdad|First bleed, didn't know he had liver disease, fatigue for months|ما أدري عندي كبد|Shared razors, tattoos|smoker"])
 
 X("gi","dist","Decompensated HBV cirrhosis with ascites",[
-"55|M|merchant|Baghdad|Abdominal swelling and leg oedema for 1 month|بطني يكبر ورجلي متورمة|HBV carrier, never followed|non-smoker",
+"55|M|merchant|Baghdad|Abdominal swelling and leg edema for 1 month|بطني يكبر ورجلي متورمة|HBV carrier, never followed|non-smoker",
 "48|M|dentist|Basra|Yellow eyes, swelling of abdomen|عيوني صفر وبطني منفوخ|HBV, stopped tenofovir|non-smoker",
 "60|F|housewife|Najaf|Drowsiness and confusion with abdominal swelling|نعسانة وتخربط|HBV, constipated 1 week|relative gives history",
 "42|M|clerk|Mosul|Fever and abdominal pain with ascites|بطني يوجعني ومنفوخ وحرارة|HBV cirrhosis|non-smoker",
@@ -22,7 +22,7 @@ X("gi","dist","Decompensated HBV cirrhosis with ascites",[
 
 X("gi","jau","Acute hepatitis A",[
 "19|M|student|Baghdad|Yellow eyes and dark urine for 3 days after fever and nausea|عيوني صفرت وبولي مثل الچاي|Healthy|eats street food",
-"24|F|teacher|Hilla, Babylon|Jaundice, itching and fatigue|جسمي يحكني وصفار|Healthy|neighbourhood outbreak",
+"24|F|teacher|Hilla, Babylon|Jaundice, itching and fatigue|جسمي يحكني وصفار|Healthy|neighborhood outbreak",
 "30|M|soldier|Tikrit, Salahuddin|Fever, vomiting then jaundice|استفرغت وبعدين صفرت|Healthy|drank tank water",
 "45|M|chef|Basra|Jaundice and confusion|يخربط وأصفر|HBV carrier|non-smoker",
 "22|F|student|Mosul|Dark urine and pale stools but no obvious jaundice|بولي غامج وخروجي أبيض|Healthy|travel to village"])
@@ -43,15 +43,15 @@ X("gi","jau","Carcinoma of the head of pancreas",[
 
 X("gi","abd","Acute pancreatitis",[
 "45|F|housewife|Baghdad|Severe epigastric pain radiating to back with vomiting after big meal|معدتي تنشگ لظهري|Gallstones|obese",
-"40|M|labourer|Basra|Severe abdominal pain after drinking binge|بعد الشرب بطني يوجعني|Alcohol|heavy drinker",
-"35|F|teacher|Najaf|Abdominal pain, very high triglycerides|بطني يوجعني بقوة|Hypertriglyceridaemia|non-smoker",
+"40|M|laborer|Basra|Severe abdominal pain after drinking binge|بعد الشرب بطني يوجعني|Alcohol|heavy drinker",
+"35|F|teacher|Najaf|Abdominal pain, very high triglycerides|بطني يوجعني بقوة|Hypertriglyceridemia|non-smoker",
 "60|M|retired|Mosul|Abdominal pain and breathlessness|بطني ونفسي|Gallstones|smoker",
 "28|M|student|Erbil|Abdominal pain after starting new epilepsy drug|من بدأت الدوا الجديد بطني يوجعني|Epilepsy on valproate|non-smoker"])
 
 X("gi","fev","Typhoid fever",[
 "20|M|student|Baghdad|Stepwise fever for 10 days, headache and constipation|حرارة تزيد يوم بعد يوم|Healthy|drinks unfiltered water",
 "30|F|teacher|Basra|Fever, abdominal pain and rose spots|حرارة وبطني يوجعني|Healthy|local outbreak",
-"15|M|student|Kut, Wasit|Fever and diarrhoea, relative bradycardia|حرارة وإسهال|Healthy|school outbreak",
+"15|M|student|Kut, Wasit|Fever and diarrhea, relative bradycardia|حرارة وإسهال|Healthy|school outbreak",
 "40|M|soldier|Diwaniyah|Fever and confusion after 2 weeks|يخربط وحرارة|Healthy|field deployment",
 "25|F|housewife|Najaf|Prolonged fever, partially treated with antibiotics at pharmacy|أخذت مضاد من الصيدلية وما راحت|Healthy|self-medication"])
 
@@ -63,34 +63,34 @@ X("gi","abd","Hydatid cyst of the liver",[
 "45|M|farmer|Najaf|Itching and urticaria after abdominal trauma|بعد ما انضربت ببطني جسمي حكني|Rural|smoker"])
 
 X("gi","bow","Ulcerative colitis",[
-"28|F|pharmacist|Baghdad|Bloody diarrhoea 6 times daily for 3 weeks|إسهال وية دم|Healthy|non-smoker",
+"28|F|pharmacist|Baghdad|Bloody diarrhea 6 times daily for 3 weeks|إسهال وية دم|Healthy|non-smoker",
 "35|M|engineer|Basra|Urgency and mucus with blood, cramps|أركض للحمام ووية دم ومخاط|Quit smoking 6 months ago|ex-smoker",
-"22|M|student|Mosul|Bloody diarrhoea and joint pains|إسهال ومفاصلي توجعني|Eye redness last year|non-smoker",
+"22|M|student|Mosul|Bloody diarrhea and joint pains|إسهال ومفاصلي توجعني|Eye redness last year|non-smoker",
 "40|F|teacher|Najaf|Flare after stopping mesalazine|وقفت الدوا ورجع الإسهال|UC on mesalazine|non-smoker",
-"30|M|clerk|Hilla, Babylon|Fever, abdominal distension and bloody diarrhoea|بطني منفوخ وحرارة|UC|non-smoker"])
+"30|M|clerk|Hilla, Babylon|Fever, abdominal distension and bloody diarrhea|بطني منفوخ وحرارة|UC|non-smoker"])
 
-X("gi","bow","Coeliac disease",[
-"25|F|teacher|Baghdad|Chronic diarrhoea, bloating and anaemia|بطني منفوخ وإسهال وفقر دم|Iron deficiency not responding to tablets|non-smoker",
+X("gi","bow","Celiac disease",[
+"25|F|teacher|Baghdad|Chronic diarrhea, bloating and anemia|بطني منفوخ وإسهال وفقر دم|Iron deficiency not responding to tablets|non-smoker",
 "30|M|clerk|Basra|Weight loss and fatigue, loose bulky stools|خروجي كثير ودهني|Type 1 diabetes|non-smoker",
 "18|F|student|Najaf|Short stature, delayed periods, abdominal pain|الدورة ما جت|None|non-smoker",
 "40|F|housewife|Mosul|Itchy blistering rash on elbows|حبوب تحك بالكوع|Hypothyroidism|non-smoker",
-"35|M|engineer|Erbil|Only anaemia and fatigue|بس تعبان|None|non-smoker"])
+"35|M|engineer|Erbil|Only anemia and fatigue|بس تعبان|None|non-smoker"])
 
 X("gi","vom","Acute gastroenteritis with dehydration",[
-"30|M|labourer|Baghdad|Profuse watery diarrhoea and vomiting for 1 day after eating at a wedding|إسهال واستفراغ من عزيمة|Healthy|non-smoker",
-"70|F|grandmother|Najaf|Vomiting and diarrhoea, dizzy and less urine|دايخة وما تبول|HTN on diuretic|relative gives history",
-"25|F|teacher|Basra|Diarrhoea with fever after shawarma|من أكلت شاورما صار عندي إسهال|Healthy|street food",
-"40|M|diabetic|Mosul|Vomiting, diarrhoea, high sugars|السكر صاعد وأستفرغ|T2DM on metformin and SGLT2|non-smoker",
-"35|M|soldier|Ramadi, Anbar|Diarrhoea outbreak in unit, mild symptoms|كل الوحدة صار عندهم إسهال|Healthy|smoker"])
+"30|M|laborer|Baghdad|Profuse watery diarrhea and vomiting for 1 day after eating at a wedding|إسهال واستفراغ من عزيمة|Healthy|non-smoker",
+"70|F|grandmother|Najaf|Vomiting and diarrhea, dizzy and less urine|دايخة وما تبول|HTN on diuretic|relative gives history",
+"25|F|teacher|Basra|Diarrhea with fever after shawarma|من أكلت شاورما صار عندي إسهال|Healthy|street food",
+"40|M|diabetic|Mosul|Vomiting, diarrhea, high sugars|السكر صاعد وأستفرغ|T2DM on metformin and SGLT2|non-smoker",
+"35|M|soldier|Ramadi, Anbar|Diarrhea outbreak in unit, mild symptoms|كل الوحدة صار عندهم إسهال|Healthy|smoker"])
 
 X("gi","bow","Carcinoma of the colon",[
 "62|M|retired|Baghdad|Change in bowel habit with blood mixed with stool for 2 months|خروجي تغير ووية دم|Father had colon cancer|smoker",
-"58|F|housewife|Najaf|Anaemia and fatigue, no GI symptoms|بس تعبانة ووجهي أصفر|None|non-smoker",
+"58|F|housewife|Najaf|Anemia and fatigue, no GI symptoms|بس تعبانة ووجهي أصفر|None|non-smoker",
 "70|M|retired|Basra|Abdominal distension and constipation for 1 week|بطني منفوخ وما أطلع|None|smoker",
 "50|M|teacher|Mosul|Weight loss and right lower abdominal mass|ضعفت وبطني بيه شي|UC 15 y|non-smoker",
 "45|F|nurse|Erbil|Rectal bleeding she attributed to piles|أظنها بواسير|Family history|non-smoker"])
 
-X("gi","dys","Oesophageal carcinoma",[
+X("gi","dys","Esophageal carcinoma",[
 "65|M|retired|Baghdad|Progressive difficulty swallowing solids then liquids, weight loss|الأكل يعلگ بصدري|Smoker, drinks very hot tea|60 pack-years",
 "60|M|farmer|Diwaniyah|Dysphagia and regurgitation|الأكل يرجع|GERD long|smoker",
 "70|F|housewife|Najaf|Weight loss and hoarse voice|صوتي مبحوح|None|non-smoker",
@@ -104,14 +104,14 @@ X("gi","dys","Achalasia",[
 "25|M|student|Mosul|Recurrent chest infections and dysphagia|كحة والأكل يعلگ|None|non-smoker",
 "50|F|nurse|Erbil|Dysphagia diagnosed as anxiety by others|گالولي نفسي|None|non-smoker"])
 
-X("gi","fev","Amoebic liver abscess",[
-"35|M|labourer|Baghdad|Fever and right upper abdominal pain for 2 weeks|حرارة وجنبي اليمين يوجعني|Dysentery 2 months ago|non-smoker",
+X("gi","fev","Amebic liver abscess",[
+"35|M|laborer|Baghdad|Fever and right upper abdominal pain for 2 weeks|حرارة وجنبي اليمين يوجعني|Dysentery 2 months ago|non-smoker",
 "40|M|farmer|Amarah, Maysan|High fever and right shoulder pain|كتفي اليمين يوجعني وحرارة|Drinks river water|smoker",
 "30|F|housewife|Basra|Fever, weight loss and abdominal pain|ضعفت وحرارة|None|non-smoker",
-"50|M|driver|Najaf|Cough and right chest pain with fever|صدري اليمين يوجعني|Diarrhoea history|smoker",
+"50|M|driver|Najaf|Cough and right chest pain with fever|صدري اليمين يوجعني|Diarrhea history|smoker",
 "25|M|soldier|Diwaniyah|Prolonged fever with mild hepatomegaly|حرارة طويلة|Field deployment|smoker"])
 
-X("gi","chest","Gastro-oesophageal reflux disease",[
+X("gi","chest","Gastro-esophageal reflux disease",[
 "40|M|office worker|Baghdad|Heartburn after meals and lying down|حرگة بصدري بعد الأكل|Obesity|smoker",
 "35|F|pregnant|Najaf|Burning chest and sour taste|حموضة وطعم حامض|Pregnant 30 weeks|non-smoker",
 "50|M|driver|Basra|Chronic cough and hoarseness at night|بالليل أكح وصوتي مبحوح|None|smoker",
@@ -127,9 +127,9 @@ X("renal","oed","Chronic kidney disease from diabetic nephropathy",[
 "70|F|grandmother|Mosul|Fatigue only, found high creatinine|بس تعبانة|T2DM, on NSAIDs|relative gives history"])
 
 X("renal","uri","Acute kidney injury after dehydration and NSAIDs",[
-"65|M|retired|Baghdad|Reduced urine after diarrhoea and ibuprofen|البول قل بعد الإسهال|HTN on ACE inhibitor|non-smoker",
+"65|M|retired|Baghdad|Reduced urine after diarrhea and ibuprofen|البول قل بعد الإسهال|HTN on ACE inhibitor|non-smoker",
 "70|F|housewife|Basra|Confusion and no urine for a day|ما بالت|Diuretics|relative gives history",
-"40|M|labourer|Ramadi, Anbar|Dark urine and muscle pain after work in 50°C heat|بولي أسود وعضلاتي توجعني|Healthy|outdoor work in summer",
+"40|M|laborer|Ramadi, Anbar|Dark urine and muscle pain after work in 50°C heat|بولي أسود وعضلاتي توجعني|Healthy|outdoor work in summer",
 "55|M|diabetic|Najaf|Less urine after contrast CT|من سويت سونار بالصبغة البول قل|T2DM, metformin|non-smoker",
 "30|M|bodybuilder|Erbil|Dark urine after intense workout|بعد التمرين بولي غامج|Supplements|non-smoker"])
 
@@ -141,7 +141,7 @@ X("renal","fev","Acute pyelonephritis",[
 "70|F|grandmother|Kut, Wasit|Only confusion and falls|بس تخربط|Catheter|relative gives history"])
 
 X("renal","abd","Renal colic from ureteric stone",[
-"35|M|labourer|Baghdad|Severe colicky loin pain radiating to groin|خاصرتي تمغص وتنزل للفخذ|Previous stones|works outdoors in heat",
+"35|M|laborer|Baghdad|Severe colicky loin pain radiating to groin|خاصرتي تمغص وتنزل للفخذ|Previous stones|works outdoors in heat",
 "40|M|driver|Basra|Pain with blood in urine|وجع ودم بالبول|Low water intake|smoker",
 "30|F|teacher|Najaf|Colicky pain with vomiting|أستفرغ من الوجع|None|non-smoker",
 "50|M|engineer|Mosul|Pain with fever|وجع وحرارة|Stones|non-smoker",
@@ -155,11 +155,11 @@ X("renal","oed","Nephrotic syndrome",[
 "55|M|retired|Erbil|Swelling and weight loss|تورم وضعفت|Possible malignancy|smoker"])
 
 X("renal","hem","Post-streptococcal glomerulonephritis",[
-"18|M|student|Baghdad|Cola-coloured urine and facial swelling 2 weeks after sore throat|بولي مثل البيبسي|Sore throat 2 weeks ago|non-smoker",
+"18|M|student|Baghdad|Cola-colored urine and facial swelling 2 weeks after sore throat|بولي مثل البيبسي|Sore throat 2 weeks ago|non-smoker",
 "20|F|student|Najaf|Smoky urine and headache|بولي مدخن وراسي يوجعني|Skin infection 3 weeks ago|non-smoker",
 "16|M|student|Basra|Swelling and reduced urine|البول قل|Throat infection|non-smoker",
-"22|M|soldier|Mosul|High BP and haematuria|ضغطي عالي ودم بالبول|Impetigo|smoker",
-"19|F|student|Erbil|Mild haematuria only|بس لون البول غامج|Sore throat|non-smoker"])
+"22|M|soldier|Mosul|High BP and hematuria|ضغطي عالي ودم بالبول|Impetigo|smoker",
+"19|F|student|Erbil|Mild hematuria only|بس لون البول غامج|Sore throat|non-smoker"])
 
 X("renal","uri","Benign prostatic hyperplasia with urinary retention",[
 "70|M|retired|Baghdad|Cannot pass urine since morning, painful bladder|ما أگدر أبول من الصبح|Nocturia for years|non-smoker",
@@ -169,21 +169,21 @@ X("renal","uri","Benign prostatic hyperplasia with urinary retention",[
 "80|M|grandfather|Mosul|Confusion and overflow incontinence|يخربط ويبلل|BPH|relative gives history"])
 
 X("renal","hem","Bladder cancer",[
-"65|M|retired|Baghdad|Painless visible haematuria|دم بالبول بدون وجع|Smoker|50 pack-years",
-"60|M|dye factory worker|Basra|Haematuria and frequency|دم وأبول هواية|Aniline dye exposure|smoker",
-"70|M|farmer|Amarah, Maysan|Haematuria with history of bilharzia|دم بالبول|Schistosomiasis childhood|smoker",
-"55|F|housewife|Najaf|Recurrent UTIs and haematuria|التهابات ودم|None|non-smoker",
+"65|M|retired|Baghdad|Painless visible hematuria|دم بالبول بدون وجع|Smoker|50 pack-years",
+"60|M|dye factory worker|Basra|Hematuria and frequency|دم وأبول هواية|Aniline dye exposure|smoker",
+"70|M|farmer|Amarah, Maysan|Hematuria with history of bilharzia|دم بالبول|Schistosomiasis childhood|smoker",
+"55|F|housewife|Najaf|Recurrent UTIs and hematuria|التهابات ودم|None|non-smoker",
 "75|M|retired|Mosul|Clot retention|البول وگف من الجلطات|Smoker|smoker"])
 
 X("renal","uri","Lower urinary tract infection",[
 "25|F|teacher|Baghdad|Burning urine and frequency for 2 days|حرگة بول وأبول هواية|Newly married|non-smoker",
 "30|F|pregnant|Najaf|Dysuria and urgency|أركض للحمام|Pregnant|non-smoker",
 "60|F|diabetic|Basra|Recurrent cystitis|كل شهر التهاب|T2DM|non-smoker",
-"45|F|housewife|Mosul|Dysuria with haematuria|حرگة ودم|None|non-smoker",
+"45|F|housewife|Mosul|Dysuria with hematuria|حرگة ودم|None|non-smoker",
 "70|F|grandmother|Erbil|Confusion only|بس تخربط|None|relative gives history"])
 
 X("renal","hem","Autosomal dominant polycystic kidney disease",[
-"35|M|engineer|Baghdad|Haematuria and loin pain, father on dialysis|دم بالبول وأبوي على الديلزة|Father ADPKD|non-smoker",
+"35|M|engineer|Baghdad|Hematuria and loin pain, father on dialysis|دم بالبول وأبوي على الديلزة|Father ADPKD|non-smoker",
 "40|F|teacher|Najaf|High BP and flank pain|ضغط وخاصرة|Mother ADPKD|non-smoker",
 "30|M|clerk|Basra|Severe headache, family history of brain bleed|راسي يوجعني بقوة|Uncle SAH|non-smoker",
 "45|M|driver|Mosul|Abdominal fullness and UTI|بطني ثگيل والتهاب|ADPKD|smoker",
