@@ -28,7 +28,7 @@ X("haem","joint","Sickle cell crisis",[
 "30|M|clerk|Basra|Sudden weakness one side|نصي ثگل|SCD|smoker"])
 
 X("haem","lump","Hodgkin lymphoma",[
-"25|M|student|Baghdad|Painless neck lump for 2 months, night sweats|كتلة بركبتي ما توجع وأعرگ|None|non-smoker",
+"25|M|student|Baghdad|Painless neck lump for 2 months, night sweats|كتلة برگبتي ما توجع وأعرگ|None|non-smoker",
 "30|F|teacher|Najaf|Itching and weight loss|جسمي يحكني وضعفت|None|non-smoker",
 "20|M|student|Basra|Neck lump painful after alcohol|بعد الشرب الكتلة توجع|None|smoker",
 "35|M|engineer|Mosul|Cough and chest mass on X-ray|كحة|None|smoker",
@@ -50,7 +50,7 @@ X("haem","skin","Immune thrombocytopenia",[
 
 X("haem","pal","Vitamin B12 deficiency",[
 "55|F|housewife|Baghdad|Fatigue, tingling feet and sore tongue|رجلي تنمل ولساني يحرگ|Hypothyroid|non-smoker",
-"40|M|vegetarian|Najaf|Pallor and memory problems|أنسى|Vegan|non-smoker",
+"40|M|accountant|Najaf|Pallor, tingling feet and forgetfulness for months|أنسى ورجلي تنمل|Strict vegan diet for 8 years, no supplements|non-smoker",
 "60|M|diabetic|Basra|Numbness on metformin 10 y|تنميل|Metformin|non-smoker",
 "50|F|teacher|Mosul|Unsteady walking in dark|بالظلام ما أگدر أمشي|Gastrectomy|non-smoker",
 "70|M|retired|Erbil|Confusion and anemia|يخربط|None|relative gives history"])
@@ -99,7 +99,7 @@ X("id","skin","Cutaneous leishmaniasis (Baghdad boil)",[
 "20|F|student|Mosul|Ulcer on nose|خشمي|None|travel"])
 
 X("id","lump","Tuberculous lymphadenitis",[
-"25|F|teacher|Baghdad|Painless neck lumps for 2 months, now one discharging|ركبتي بيها عقد وحدة تطلع قيح|TB contact|non-smoker",
+"25|F|teacher|Baghdad|Painless neck lumps for 2 months, now one discharging|رگبتي بيها عقد، وحدة تطلع قيح|TB contact|non-smoker",
 "30|M|laborer|Najaf|Fever and neck lumps|حرارة وعقد|None|smoker",
 "20|F|student|Basra|Matted lymph nodes|عقد ملتصقة|None|non-smoker",
 "40|M|diabetic|Mosul|Axillary lump|تحت إبطي|T2DM|smoker",
@@ -108,7 +108,7 @@ X("id","lump","Tuberculous lymphadenitis",[
 X("id","fev","Malaria in a returning traveler",[
 "30|M|engineer|Baghdad|Fever every 2 days with rigors after work in Africa|حرارة يوم بعد يوم وأرجف|Returned from Nigeria|non-smoker",
 "35|M|businessman|Basra|Fever and confusion|حرارة ويخربط|Returned from India|smoker",
-"40|M|pilgrim|Najaf|Fever after travel|حرارة بعد السفر|Travel|non-smoker",
+"40|M|trader|Najaf|Fever with rigors and sweats 10 days after a business trip to Uganda|حرارة ورجفة من رجعت من السفر|Returned from Uganda 10 days ago, took no prophylaxis|non-smoker",
 "25|M|student|Erbil|Fever and jaundice|حرارة وصفار|Travel|non-smoker",
 "45|M|worker|Kirkuk|Fever, no prophylaxis|ما أخذت دوا وقائي|Travel|smoker"])
 
@@ -222,5 +222,5 @@ X("rheum","joint","Osteoarthritis of the knee",[
 "60|F|housewife|Baghdad|Bilateral knee pain worse on stairs and prayer kneeling|ركبتي توجعني من أصلي وأصعد الدرج|Obesity|non-smoker",
 "65|M|retired|Najaf|Stiffness and crepitus|ركبتي تطگطگ|Old injury|non-smoker",
 "70|F|grandmother|Basra|Knee swelling|ركبتي منفوخة|OA|non-smoker",
-"55|F|teacher|Mosul|Hand OA|أصابعي|None|non-smoker",
-"75|M|retired|Erbil|Hip pain|حوضي|OA|smoker"])
+"55|F|teacher|Mosul|Knee pain at the end of the day and stiffness for a few minutes after sitting; knees look bigger|ركبتي توجعني آخر النهار، ومن أگعد تتيبس شوية|Obesity, early menopause|non-smoker",
+"75|M|retired|Erbil|Right knee pain for years, now giving way and bowing of the legs; walks with a stick|ركبتي اليمين توجعني وتخونني، ورجلي صارت مقوسة|Old football knee injury|smoker"])

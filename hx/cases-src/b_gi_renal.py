@@ -31,7 +31,7 @@ X("gi","jau","Obstructive jaundice from common bile duct stones",[
 "45|F|housewife|Baghdad|Colicky right upper pain then jaundice and dark urine|جنبي اليمين يمغص وصفرت|Gallstones known|obese, 5 children",
 "55|F|teacher|Najaf|Fever with rigors, jaundice and pain|ترجف وحرارة وصفار|Gallstones|non-smoker",
 "60|M|merchant|Basra|Jaundice and itching, intermittent pain|جسمي يحكني وصفار يروح ويجي|Diabetes|non-smoker",
-"38|F|nurse|Erbil|Recurrent pain after fatty meals, now yellow eyes|من آكل دهن بطني يوجعني|Sickle trait|non-smoker",
+"38|F|nurse|Erbil|Recurrent pain after fatty meals, now yellow eyes|من آكل دهن بطني يوجعني|Gallstones seen on ultrasound last year|non-smoker",
 "70|F|grandmother|Diwaniyah|Confusion, fever and jaundice|تخربط وحرارة|Gallstones|relative gives history"])
 
 X("gi","jau","Carcinoma of the head of pancreas",[
@@ -130,7 +130,7 @@ X("renal","uri","Acute kidney injury after dehydration and NSAIDs",[
 "65|M|retired|Baghdad|Reduced urine after diarrhea and ibuprofen|البول قل بعد الإسهال|HTN on ACE inhibitor|non-smoker",
 "70|F|housewife|Basra|Confusion and no urine for a day|ما بالت|Diuretics|relative gives history",
 "40|M|laborer|Ramadi, Anbar|Dark urine and muscle pain after work in 50°C heat|بولي أسود وعضلاتي توجعني|Healthy|outdoor work in summer",
-"55|M|diabetic|Najaf|Less urine after contrast CT|من سويت سونار بالصبغة البول قل|T2DM, metformin|non-smoker",
+"55|M|diabetic|Najaf|Less urine after contrast CT|من سويت مفراس بالصبغة البول قل|T2DM, metformin|non-smoker",
 "30|M|bodybuilder|Erbil|Dark urine after intense workout|بعد التمرين بولي غامج|Supplements|non-smoker"])
 
 X("renal","fev","Acute pyelonephritis",[
