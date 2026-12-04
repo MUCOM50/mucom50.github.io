@@ -70,7 +70,7 @@ function fileRows(all) {
     const ar = rest.filter((x) => AR.test(x.s) && x !== grp);
     const gt = ar.filter((x) => atG(x) && x.s.split(" ").length <= 3), nm = ar.filter((x) => !gt.includes(x)).sort((a, b) => b.x - a.x);
     // نجمع قطع الاسم حسب مكانها: القطع الملتصقة بدون فراغ (مثل «مصطف» + «ى»)
-    let name = ""; nm.forEach((x, i) => { const prev = nm[i - 1]; name += !prev ? x.raw : (prev.x - (x.x + x.w) < 1.2 ? "" : " ") + x.raw; });
+    let name = ""; nm.forEach((x, i) => { const prev = nm[i - 1]; name += !prev ? x.raw : (prev.x - (x.x + x.w) < 1.2 && !/\s$/.test(prev.raw) && !/^\s/.test(x.raw) && /[\u064B\u064C]|^.$/.test(x.raw + prev.raw.slice(-1)) ? "" : " ") + x.raw; });
     name = cleanCell(name);
     let gtext = !nums.length && gt.length ? gt.map((x) => x.s).join(" ") : "";
     if (/^غ$/.test(gtext)) gtext = "غائب";
