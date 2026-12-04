@@ -116,3 +116,17 @@ function bindImport(box) {
     } catch (e) { toast(e.message || "الملف مو صحيح", "err"); }
   };
 }
+
+// 📥 رابط التركيب السريع للممثلية: #semimport=<مفتاح> — الملف مشفّر بالمستودع، والمفتاح بالرابط بس (ما يوصل للسيرفر)
+export async function importFromLink(k) {
+  if (!isStaff()) return toast("هذا الرابط للممثلية فقط", "err");
+  try {
+    const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+    const raw = b64((await (await fetch(`data/sem-import.enc?v=${Date.now()}`, { cache: "no-store" })).text()).trim());
+    const key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]);
+    const j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))));
+    const rows = (j.rows || []).map((r) => ({ c: String(r.c), t: String(r.t), r: String(r.r || ""), n: r.n.map(String) }));
+    await S.api.set(DOC, { kind: "seminars", active: false, title: j.title || "السمنارات", subj: j.subj || "", src: j.src || "", rows, at: NOW, by: S.user.uid });
+    DATA = null; toast(`✓ انرفع جدول السمنارات (${rows.length} سمنار)`); refresh(); openSeminars();
+  } catch (e) { console.error(e); toast("تعذر التركيب — الرابط ناقص أو انتهى", "err"); }
+}
