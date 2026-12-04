@@ -1782,3 +1782,5 @@ details.ds>summary h2{font-size:1rem}
 .sem-gw{margin:0 0 8px;font-size:.86rem;color:var(--ink-2)}
 
 .sem-fmt{font-size:.9rem;background:color-mix(in srgb,var(--accent,#7c3aed) 8%,transparent);border-radius:10px;padding:6px 10px;margin:6px 0}
+
+.gr-miss ul{margin:6px 0;padding-inline-start:18px}.gr-miss li{margin:2px 0}.gr-miss small{display:block}
