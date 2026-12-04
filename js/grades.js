@@ -289,7 +289,7 @@ function mapTable(b, table, src, done) {
     const xs = $$("[data-gx]", b).filter((x) => x.checked).map((x) => +x.dataset.gx);
     const byCode = /كود|code/i.test(head[ic]);
     const codes = new Map(S.roster.map((r) => [String(r.code || "").toUpperCase(), r]));
-    const used = new Map(), miss = [], dup = [], over = [], fz = [];
+    const used = new Map(), miss = [], missNo = [], dup = [], over = [], fz = [];
     R = [];
     body.forEach((row) => {
       const id = String(row[ic] || "").trim(); if (!id) return;
@@ -302,7 +302,7 @@ function mapTable(b, table, src, done) {
         if (!r && pick[id] && pick[id] !== "-") r = codes.get(String(pick[id]).toUpperCase()) || null;
         if (!r && !pick[id]) { const top = fuzzyTop(id, S.roster); if (top[0] && top[0].s >= 0.9 && (!top[1] || top[0].s - top[1].s >= 0.2)) { r = top[0].x; fz.push({ id, r }); } }
       }
-      if (!r || !r.code) { miss.push(id); return; }
+      if (!r || !r.code) { if (num(String(row[mi] ?? "").trim()) != null) miss.push(id); else missNo.push(id); return; }
       if (used.has(r.code)) { dup.push(id); return; }
       const raw = String(row[mi] ?? "").trim(), mark = num(raw);
       if (mark != null && (mark < 0 || mark > max)) { over.push(`${id}: ${raw}`); return; } // ما تنشر — صحّحها وارفعها بعدين
@@ -314,10 +314,11 @@ function mapTable(b, table, src, done) {
       <p>✅ <strong>${R.length}</strong> طالب انطابق${R.filter((x) => x.mark == null).length ? ` · ${R.filter((x) => x.mark == null).length} بدون رقم (مثل «غائب»)` : ""}</p>
       ${st ? `<p class="muted small">المعدل ${fmt(st.avg)} · أعلى ${fmt(st.hi)} · أقل ${fmt(st.lo)} · نجاح ${Math.round((st.passN / st.n) * 100)}%</p>` : ""}
       ${fz.length ? `<details class="gr-fz"><summary>🔎 انطابقوا تقريبياً (${fz.length}) — تأكد منهم</summary>${fz.map((f) => `<div class="gr-mm"><span>${esc(f.id)}</span><b>← ${esc(f.r.name)}</b><button class="btn sm ghost" data-gno="${esc(f.id)}">مو هو</button></div>`).join("")}</details>` : ""}
-      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ ما انطابقوا (${miss.length}) — اختار الطالب الصحيح، أو خليه «تجاهل» إذا مو موجود بالمنصة:</p><p class="muted small">إذا الطالب حقيقي بس مو بالقائمة الرسمية: ضيفه من الإدارة ← القائمة الرسمية، وبعدين ارفع الملف مرة ثانية.</p>${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
+      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ عدهم درجة بس ما انطابقوا (${miss.length}) — اختار الطالب الصحيح أو أضفه. اللي تتركه ما ينشر إله شي:</p><p class="muted small">إذا الطالب حقيقي بس مو بالقائمة الرسمية: ضيفه من الإدارة ← القائمة الرسمية، وبعدين ارفع الملف مرة ثانية.</p>${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
         if (none) { const f = nameTokens(id)[0]; top = S.roster.filter((x) => x.code && nameTokens(x.name)[0] === f).slice(0, 25).map((x) => ({ x })); }
         return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select>
           <span class="gr-add"><select data-gaddg="${esc(id)}"><option value="">➕ أضفه للقائمة الرسمية — اختار كروبه</option>${GROUPS.map((g) => `<option>${g}</option>`).join("")}</select></span></label>`; }).join("")}</div>` : ""}
+      ${missNo.length ? `<details class="gr-fz"><summary>💤 ما انطابقوا وماعدهم درجة (${missNo.length}) — غائب/فارغ، يتجاهلون تلقائياً</summary><p class="muted small">${esc(missNo.join("، "))}</p></details>` : ""}
       ${dup.length ? `<p class="warn-t">⚠️ مكرر (${dup.length}): ${esc(dup.slice(0, 5).join("، "))}</p>` : ""}
       ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة (${over.length}) — ما راح تنشر لهذولة: ${esc(over.slice(0, 5).join("، "))}. إذا الدرجة الكاملة غلط صحّحها فوك.</p>` : ""}
       ${R[0] ? `<p class="muted small">مثال: ${esc(R[0].name)} ← ${esc(R[0].mark != null ? fmt(R[0].mark) : R[0].markText)}</p>` : ""}</div>`;
