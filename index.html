@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" as="image" href="icons/logo-160.webp">
+<link rel="preload" as="image" href="icons/logo-512.webp">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,9 +28,19 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="app" aria-live="polite">
-  <div class="boot"><img class="boot-logo" src="icons/logo-320.webp" alt="MUCOM 50" width="120" height="120"></div>
+<div id="splash" class="splash" role="img" aria-label="MUCOM 50 — جاري التحميل">
+  <div class="sp-in">
+    <div class="sp-seal">
+      <svg class="sp-ring" viewBox="0 0 200 200" aria-hidden="true"><circle class="t" cx="100" cy="100" r="96"/><circle class="a" cx="100" cy="100" r="96"/></svg>
+      <img src="icons/logo-512.webp" alt="" width="240" height="240" decoding="async" fetchpriority="high">
+    </div>
+    <p class="sp-name">MUCOM <b>50</b></p>
+    <p class="sp-sub">المنصة الرسمية للدفعة</p>
+    <p class="sp-uni">كلية الطب · الجامعة المستنصرية</p>
+  </div>
+  <div class="sp-bar" aria-hidden="true"><i></i></div>
 </div>
+<div id="app" aria-live="polite"></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
