@@ -23,7 +23,7 @@ X("endo","skin","Diabetic foot infection",[
 X("endo","palp","Graves disease",[
 "30|F|teacher|Baghdad|Palpitations, weight loss and heat intolerance for 2 months|گلبي يدگ وضعفت وأحس بالحر|None|non-smoker",
 "25|F|student|Basra|Prominent eyes and tremor|عيوني طالعة وإيدي ترجف|Mother hypothyroid|non-smoker",
-"35|M|engineer|Najaf|Weight loss and diarrhoea|ضعفت وإسهال|None|smoker",
+"35|M|engineer|Najaf|Weight loss and diarrhea|ضعفت وإسهال|None|smoker",
 "40|F|housewife|Mosul|AF and breathlessness|گلبي مخربط|None|non-smoker",
 "60|M|retired|Erbil|Apathy and weight loss only|بس ضعفت وما عنده نفس|None|smoker"])
 
@@ -34,11 +34,11 @@ X("endo","wt","Hypothyroidism",[
 "30|F|nurse|Mosul|Infertility and fatigue|ما أحبل|None|non-smoker",
 "70|F|grandmother|Erbil|Confusion and hypothermia in winter|تخربط وبردانة|Stopped levothyroxine|relative gives history"])
 
-X("endo","diz","Hypoglycaemia on a sulfonylurea",[
+X("endo","diz","Hypoglycemia on a sulfonylurea",[
 "68|M|retired|Baghdad|Sweating, confusion and shaking before breakfast|أعرگ وأرجف الصبح|T2DM on glibenclamide|non-smoker",
 "70|F|housewife|Najaf|Found unconscious, poor appetite for days|لگوها ما تحس|T2DM on gliclazide, CKD|relative gives history",
 "55|M|merchant|Basra|Dizzy during Ramadan fasting|بالصيام أدوخ|T2DM on glimepiride|non-smoker",
-"60|M|retired|Mosul|Strange behaviour at night|بالليل يتصرف غريب|T2DM, new antibiotic|non-smoker",
+"60|M|retired|Mosul|Strange behavior at night|بالليل يتصرف غريب|T2DM, new antibiotic|non-smoker",
 "75|F|grandmother|Erbil|Recurrent falls|تطيح هواية|T2DM|relative gives history"])
 
 X("endo","wt","Addison disease",[
@@ -48,7 +48,7 @@ X("endo","wt","Addison disease",[
 "50|M|clerk|Mosul|Fatigue after stopping prednisolone|وقفت الكورتيزون وتعبت|Asthma on steroids|non-smoker",
 "25|M|student|Erbil|Collapse with infection|طاح وحرارة|TB history|non-smoker"])
 
-X("endo","weak","Hyperosmolar hyperglycaemic state",[
+X("endo","weak","Hyperosmolar hyperglycemic state",[
 "75|M|retired|Baghdad|Drowsy, very dehydrated after a week of thirst and urination|نعسان ويبول هواية|T2DM|relative gives history",
 "70|F|grandmother|Najaf|Confusion after UTI|تخربط بعد التهاب البول|T2DM|relative gives history",
 "65|M|retired|Basra|Weakness and seizure|ضعف ونوبة|T2DM, steroids|non-smoker",
@@ -64,27 +64,27 @@ X("endo","wt","Iatrogenic Cushing syndrome",[
 
 X("endo","poly","New-onset type 1 diabetes",[
 "18|M|student|Baghdad|Thirst, polyuria and 7 kg weight loss in a month|عطشان وأبول هواية وضعفت|None|non-smoker",
-"20|F|student|Najaf|Fatigue and blurred vision|تعبانة وعيوني مغبشة|Coeliac disease|non-smoker",
+"20|F|student|Najaf|Fatigue and blurred vision|تعبانة وعيوني مغبشة|Celiac disease|non-smoker",
 "25|M|soldier|Basra|Recurrent boils and weight loss|دمامل وضعفت|None|smoker",
 "16|F|school student|Mosul|Bedwetting again and thirst|رجعت تبلل الفراش|None|relative gives history",
 "30|F|teacher|Erbil|Slow onset over 6 months, thought type 2|قالولي سكر نوع ثاني|None|non-smoker"])
 
 # ---------------- Neurology ----------------
-X("neuro","weak","Ischaemic stroke",[
+X("neuro","weak","Ischemic stroke",[
 "68|M|retired|Baghdad|Sudden weakness of right arm and leg and slurred speech 2 h ago|إيدي ورجلي اليمين ثگلت وحچيي تغير|HTN, T2DM|smoker",
 "72|F|housewife|Najaf|Woke with left-sided weakness|گعدت الصبح ونصي اليسار ما يتحرك|AF not anticoagulated|relative gives history",
 "55|M|merchant|Basra|Sudden loss of vision in one eye then recovered|عيني انطفت شوية ورجعت|HTN|smoker",
 "60|M|teacher|Mosul|Dizziness, vomiting and unsteadiness|دايخ وأستفرغ وما أگدر أمشي|HTN|smoker",
 "45|F|nurse|Erbil|Sudden aphasia, no weakness|ما أگدر أحچي|Migraine with aura, on pill|non-smoker"])
 
-X("neuro","head","Intracerebral haemorrhage",[
+X("neuro","head","Intracerebral hemorrhage",[
 "60|M|retired|Baghdad|Sudden headache, vomiting and left weakness|راسي انفجر ونصي اليسار|Uncontrolled HTN|smoker",
 "70|F|grandmother|Najaf|Collapse and drowsy|طاحت ونعسانة|Warfarin|relative gives history",
 "50|M|driver|Basra|Headache and confusion|راسي ويخربط|HTN, alcohol|smoker",
 "65|M|retired|Mosul|Seizure then weakness|نوبة وبعدين ضعف|HTN|non-smoker",
-"40|M|labourer|Erbil|Headache after amphetamine use|راسي بعد الحبوب|Drug use|smoker"])
+"40|M|laborer|Erbil|Headache after amphetamine use|راسي بعد الحبوب|Drug use|smoker"])
 
-X("neuro","head","Subarachnoid haemorrhage",[
+X("neuro","head","Subarachnoid hemorrhage",[
 "45|F|teacher|Baghdad|Sudden worst headache of life during exercise|راسي انفجر فجأة أسوء وجع بحياتي|HTN|smoker",
 "50|M|engineer|Najaf|Thunderclap headache and neck stiffness|راسي وركبتي مشدودة|ADPKD in family|non-smoker",
 "35|F|housewife|Basra|Headache and vomiting, photophobia|الضو يزعجني|None|non-smoker",
@@ -96,21 +96,21 @@ X("neuro","fev","Bacterial meningitis",[
 "60|M|retired|Basra|Confusion and fever|يخربط وحرارة|Diabetes|relative gives history",
 "25|F|teacher|Najaf|Fever and rash|حرارة وطفح|None|non-smoker",
 "30|M|soldier|Mosul|Fever after head trauma with nasal leak|بعد الضربة خشمي ينزل مي|Head injury|smoker",
-"40|M|labourer|Erbil|Fever and seizure|حرارة ونوبة|Alcohol|smoker"])
+"40|M|laborer|Erbil|Fever and seizure|حرارة ونوبة|Alcohol|smoker"])
 
 X("neuro","seiz","Breakthrough seizures from non-adherence",[
-"25|M|student|Baghdad|Generalised seizure after missing tablets for a week|وقفت الحبوب وجتني نوبة|Epilepsy on valproate|non-smoker",
+"25|M|student|Baghdad|Generalized seizure after missing tablets for a week|وقفت الحبوب وجتني نوبة|Epilepsy on valproate|non-smoker",
 "30|F|teacher|Najaf|Seizure during sleep deprivation|ما نمت وجتني نوبة|Epilepsy|non-smoker",
 "35|M|driver|Basra|Seizure after alcohol|بعد الشرب نوبة|Epilepsy|smoker",
 "20|F|student|Mosul|Seizure after starting new antibiotic|دوا جديد ونوبة|Epilepsy|non-smoker",
 "40|M|clerk|Erbil|Seizure, ran out of meds due to cost|خلص الدوا|Epilepsy|non-smoker"])
 
 X("neuro","weak","Guillain-Barré syndrome",[
-"30|M|teacher|Baghdad|Ascending leg weakness and tingling 2 weeks after diarrhoea|رجلي ضعفت وصعد الضعف|Diarrhoea 2 weeks ago|non-smoker",
+"30|M|teacher|Baghdad|Ascending leg weakness and tingling 2 weeks after diarrhea|رجلي ضعفت وصعد الضعف|Diarrhea 2 weeks ago|non-smoker",
 "25|F|student|Najaf|Weakness and breathlessness|ضعف ونفسي ضيج|URTI|non-smoker",
 "40|M|engineer|Basra|Facial weakness both sides|وجهي ما يتحرك|Flu|smoker",
 "35|M|clerk|Mosul|Back pain and leg weakness|ظهري ورجلي|Recent vaccine|non-smoker",
-"50|F|housewife|Erbil|Rapid paralysis|ما تگدر تتحرك|Recent Campylobacter diarrhoea|relative gives history"])
+"50|F|housewife|Erbil|Rapid paralysis|ما تگدر تتحرك|Recent Campylobacter diarrhea|relative gives history"])
 
 X("neuro","weak","Myasthenia gravis",[
 "30|F|teacher|Baghdad|Drooping eyelids and double vision worse in evening|عيوني تنزل بالليل وأشوف شيئين|None|non-smoker",
@@ -148,7 +148,7 @@ X("neuro","weak","Bell's palsy",[
 "60|M|retired|Erbil|Facial weakness sparing forehead plus arm weakness|وجهي وإيدي|HTN|smoker"])
 
 X("neuro","head","Tuberculous meningitis",[
-"30|M|labourer|Baghdad|Headache and fever for 3 weeks, personality change|راسي من 3 أسابيع ويتصرف غريب|TB contact|smoker",
+"30|M|laborer|Baghdad|Headache and fever for 3 weeks, personality change|راسي من 3 أسابيع ويتصرف غريب|TB contact|smoker",
 "25|F|housewife|Najaf|Headache, vomiting and double vision|أشوف شيئين|None|non-smoker",
 "40|M|prisoner|Basra|Drowsiness and fever|نعسان وحرارة|Prison|smoker",
 "35|M|diabetic|Mosul|Chronic headache and weight loss|راسي وضعفت|T2DM|smoker",

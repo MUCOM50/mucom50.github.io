@@ -6,7 +6,7 @@ def X(sp, cc, dx, vs): D.append((sp, cc, dx, vs))
 # ---------------- Cardiology ----------------
 X("cvs","chest","NSTEMI",[
 "58|M|taxi driver|Sadr City, Baghdad|Central crushing chest pain for 3 h at rest, radiating to left arm, sweating|صدري ضايگ مثل حجارة عليه|T2DM 10 y on metformin, HTN; father died of heart attack at 60|30 pack-years, hookah at weekends",
-"64|M|retired teacher|Hilla, Babylon|Pressing chest pain on climbing stairs for 2 weeks, now 40 min at rest this morning|صدري ينعصر وينزل على إيدي|HTN, dyslipidaemia on atorvastatin he stopped 3 months ago|ex-smoker, quit 5 y ago",
+"64|M|retired teacher|Hilla, Babylon|Pressing chest pain on climbing stairs for 2 weeks, now 40 min at rest this morning|صدري ينعصر وينزل على إيدي|HTN, dyslipidemia on atorvastatin he stopped 3 months ago|ex-smoker, quit 5 y ago",
 "55|F|housewife|Kut, Wasit|Epigastric and lower chest heaviness with nausea since dawn, thought it was indigestion|معدتي حارگتني ونفسي لايعة|T2DM 15 y on insulin, obese; mother had CABG|non-smoker, passive smoke from husband",
 "71|M|shop owner|Najaf|Breathlessness and fatigue for 6 h, only mild chest tightness; diabetic with neuropathy|نفسي ما يطلع وحيلي مهدود|T2DM 20 y with neuropathy, CKD stage 3, previous PCI 4 y ago|smoked 40 pack-years, quit after PCI",
 "47|M|construction worker|Basra|Chest pain 2 days ago that eased, now recurrent burning episodes; attributes it to heavy lifting|عضلة صدري مشدودة من الشغل|No known disease, never checked; brother had MI at 45|20 cigarettes/day, energy drinks daily"])
@@ -21,15 +21,15 @@ X("cvs","chest","Inferior STEMI",[
 X("cvs","chest","Unstable angina",[
 "62|M|government employee|Karrada, Baghdad|Chest tightness with less effort over 1 week, now at rest for 10 min episodes|صدري يضوج حتى وآني گاعد|Known stable angina 2 y on nitrates, HTN|ex-smoker",
 "68|F|housewife|Samawah, Muthanna|Chest heaviness when sweeping the house, now even at night|من أكنس صدري يتعب|T2DM, HTN, hypothyroid|cooks on gas, no smoking",
-"59|M|bakery owner|Kirkuk|Episodes of chest pain near the hot oven, increasing frequency|صدري يحمى ويثگل جنب التنور|Dyslipidaemia, obesity|hookah 2 sessions/day",
+"59|M|bakery owner|Kirkuk|Episodes of chest pain near the hot oven, increasing frequency|صدري يحمى ويثگل جنب التنور|Dyslipidemia, obesity|hookah 2 sessions/day",
 "74|M|retired soldier|Baqubah, Diyala|Recurrent jaw and arm aching on walking to mosque, recently at rest|حنچي وإيدي توجعني من أمشي|CABG 8 y ago, AF on warfarin|ex-smoker 50 pack-years",
 "53|F|school teacher|Adhamiya, Baghdad|Atypical sharp-and-pressure chest discomfort with fatigue for 10 days|تعب وضيج بصدري ما أعرف شنو|T2DM 8 y, PCOS history|non-smoker, stressful job"])
 
 X("cvs","chest","Stable angina",[
-"56|M|accountant|Mansour, Baghdad|Central chest tightness on brisk walking for 3 months, relieved by rest in 5 min|من أمشي سريع صدري يتشد|HTN, dyslipidaemia|15 cigarettes/day",
+"56|M|accountant|Mansour, Baghdad|Central chest tightness on brisk walking for 3 months, relieved by rest in 5 min|من أمشي سريع صدري يتشد|HTN, dyslipidemia|15 cigarettes/day",
 "61|M|tailor|Erbil|Chest pressure climbing to his 2nd floor shop, goes after resting|من أصعد الدرج صدري يضوج|T2DM 6 y|hookah",
 "67|F|housewife|Fallujah, Anbar|Breathless and chest heaviness carrying shopping, 2 months|من أشيل الأغراض نفسي ينگطع|HTN, obesity, knee OA limits walking|non-smoker",
-"58|M|lawyer|Basra|Exertional chest pain worse after heavy meals and in cold mornings|بالبرد والأكل صدري يثگل|Dyslipidaemia, father CABG|ex-smoker",
+"58|M|lawyer|Basra|Exertional chest pain worse after heavy meals and in cold mornings|بالبرد والأكل صدري يثگل|Dyslipidemia, father CABG|ex-smoker",
 "50|M|gym trainer|Zayouna, Baghdad|Left arm aching during workouts, no chest pain at all|إيدي اليسرى توجعني بالتمرين|Uses anabolic steroids, no checkups|non-smoker, protein supplements"])
 
 X("cvs","sob","Decompensated heart failure",[
@@ -48,10 +48,10 @@ X("cvs","palp","Atrial fibrillation with rheumatic mitral stenosis",[
 
 X("cvs","fev","Infective endocarditis",[
 "34|M|unemployed|Basra|Fever and night sweats for 3 weeks after dental extraction|حرارة كل ليلة وأعرگ|Rheumatic MR known since teens|smoker",
-"28|M|labourer|Sadr City, Baghdad|Fever for 2 weeks, fatigue, painful red spots on fingers|أصابعي بيها حبوب توجع|Congenital VSD never repaired|non-smoker",
+"28|M|laborer|Sadr City, Baghdad|Fever for 2 weeks, fatigue, painful red spots on fingers|أصابعي بيها حبوب توجع|Congenital VSD never repaired|non-smoker",
 "55|M|retired|Mosul|Low grade fever 1 month, weight loss and back pain|حرارة خفيفة وظهري يوجعني|Prosthetic aortic valve 3 y ago on warfarin|ex-smoker",
 "41|F|hairdresser|Karbala|Fever, breathless and new murmur noted at clinic, 10 days|نفسي ضاج وحرارة|Mitral valve prolapse|non-smoker",
-"66|M|on dialysis|Hilla, Babylon|Fevers with rigors during dialysis sessions, joint pains, 2 weeks|ترجف بالديلزة وحرارة|ESRD on haemodialysis via catheter|non-smoker"])
+"66|M|on dialysis|Hilla, Babylon|Fevers with rigors during dialysis sessions, joint pains, 2 weeks|ترجف بالديلزة وحرارة|ESRD on hemodialysis via catheter|non-smoker"])
 
 X("cvs","head","Hypertensive emergency",[
 "54|M|bus driver|Kadhimiya, Baghdad|Severe occipital headache and blurred vision since morning|راسي من ورا ينفجر وعيوني مغبشة|HTN stopped amlodipine 2 months|smoker",
@@ -69,7 +69,7 @@ X("cvs","chest","Acute pericarditis",[
 
 X("cvs","sob","Pulmonary embolism",[
 "45|F|housewife|Karbala|Sudden breathlessness and sharp chest pain 3 days after long bus trip from pilgrimage|فجأة نفسي انگطع وصدري يطعن|On combined pill|walked long distances, then 12 h bus",
-"62|M|retired|Basra|Breathless since orthopaedic surgery 10 days ago, calf swelling|من سويت العملية نفسي يضيج|Hip fracture fixed|immobile in bed",
+"62|M|retired|Basra|Breathless since orthopedic surgery 10 days ago, calf swelling|من سويت العملية نفسي يضيج|Hip fracture fixed|immobile in bed",
 "33|F|postpartum 2 weeks|Mosul|Sudden chest pain, palpitations and coughed blood once|أكح دم وگلبي يدگ|C-section|smoker",
 "57|M|shop owner|Baghdad|Progressive breathlessness 2 weeks, fainted once; recent weight loss|دخت وطحت ونفسي ضيج|Weight loss, change in bowel habit 2 months|smoker",
 "70|F|widow|Diwaniyah|Mild breathlessness and fast heartbeat only, bedbound after stroke|بس نفسها سريع|Stroke 3 weeks ago, bedbound|relative gives history"])
@@ -108,7 +108,7 @@ X("resp","cough","Community-acquired pneumonia",[
 "70|F|housewife|Kut, Wasit|Confusion, fever and cough for 2 days|تخربط وحرارة وكحة|T2DM, HTN|relative gives history",
 "32|F|teacher|Najaf|Fever and dry cough, headache and myalgia for 1 week|كحة ناشفة وجسمي مكسر|Healthy|non-smoker",
 "60|M|retired|Basra|Fever and cough with breathlessness after influenza|بعد الانفلونزا صار عندي كحة وحرارة|COPD|smoker",
-"55|M|alcoholic labourer|Sadr City, Baghdad|Cough with foul sputum after a night drunk and vomiting|بلغمي ريحته خايسة|Alcohol dependence|heavy drinker"])
+"55|M|alcoholic laborer|Sadr City, Baghdad|Cough with foul sputum after a night drunk and vomiting|بلغمي ريحته خايسة|Alcohol dependence|heavy drinker"])
 
 X("resp","sob","COPD exacerbation",[
 "66|M|retired baker|Hilla, Babylon|Worsening breathlessness and green sputum for 3 days|نفسي ضيج وبلغمي أخضر|COPD on inhalers|cigarettes 40 pack-years and hookah",
@@ -125,7 +125,7 @@ X("resp","sob","Acute asthma",[
 "35|F|nurse|Erbil|Breathlessness after aspirin for headache|من أخذت أسبرين نفسي ضاج|Nasal polyps, asthma|non-smoker"])
 
 X("resp","cough","Pulmonary tuberculosis",[
-"35|M|labourer|Sadr City, Baghdad|Cough for 6 weeks, haemoptysis, night sweats and weight loss|كحة شهر ونص وأعرگ بالليل|Contact with cousin on TB treatment|smoker",
+"35|M|laborer|Sadr City, Baghdad|Cough for 6 weeks, hemoptysis, night sweats and weight loss|كحة شهر ونص وأعرگ بالليل|Contact with cousin on TB treatment|smoker",
 "28|F|housewife|Basra|Cough and fever for 2 months, lost 6 kg|ضعفت ستة كيلو وكحة|Crowded home|non-smoker",
 "60|M|prisoner released|Baghdad|Cough with blood-streaked sputum, fatigue|أكح دم شوية|Imprisoned 5 y|smoker",
 "45|M|diabetic farmer|Diwaniyah|Cough 1 month, poor diabetes control|السكر مخربط وكحة|T2DM poorly controlled|smoker",
@@ -133,20 +133,20 @@ X("resp","cough","Pulmonary tuberculosis",[
 
 X("resp","cough","Bronchiectasis",[
 "40|F|teacher|Baghdad|Daily large amounts of sputum for years, worse mornings|كل صبح أطلع بلغم هواية|Childhood whooping cough|non-smoker",
-"33|M|clerk|Hilla, Babylon|Recurrent chest infections and haemoptysis|كل شهر عندي التهاب بالصدر|Previous TB treated|non-smoker",
+"33|M|clerk|Hilla, Babylon|Recurrent chest infections and hemoptysis|كل شهر عندي التهاب بالصدر|Previous TB treated|non-smoker",
 "50|F|housewife|Najaf|Cough with foul sputum, finger clubbing noticed|بلغمي ريحته مو زينة|Recurrent sinusitis|non-smoker",
 "21|M|student|Basra|Lifelong cough, infertile brother, salty sweat|من صغري أكح|Cystic fibrosis suspected in family|non-smoker",
 "60|M|retired|Kirkuk|Cough and breathlessness, recurrent pneumonias in same lobe|نفس المكان كل مرة يلتهب|Childhood measles pneumonia|ex-smoker"])
 
 X("resp","wt","Lung cancer",[
-"65|M|retired|Baghdad|Cough for 3 months, haemoptysis, weight loss 8 kg|أكح دم وضعفت|COPD|60 pack-years",
+"65|M|retired|Baghdad|Cough for 3 months, hemoptysis, weight loss 8 kg|أكح دم وضعفت|COPD|60 pack-years",
 "58|M|oil refinery worker|Basra|Hoarse voice and cough for 2 months|صوتي مبحوح وكحة|Asbestos exposure|smoker",
 "70|M|farmer|Diwaniyah|Bone pain in back and weight loss, mild cough|ظهري يوجعني وضعفت|None|hookah and cigarettes",
 "55|F|housewife|Mosul|Facial swelling and headache worse bending|وجهي منفوخ|None|passive smoking",
 "62|M|tailor|Najaf|Confusion and vomiting with mild cough, family worried|يخربط ويستفرغ|COPD|smoker"])
 
 X("resp","sob","Tuberculous pleural effusion",[
-"30|M|labourer|Sadr City, Baghdad|Breathless and right chest pain for 3 weeks, evening fever|جنبي يوجعني ونفسي ضيج|TB contact|smoker",
+"30|M|laborer|Sadr City, Baghdad|Breathless and right chest pain for 3 weeks, evening fever|جنبي يوجعني ونفسي ضيج|TB contact|smoker",
 "25|F|student|Basra|Pleuritic chest pain and fever, weight loss|من أتنفس جنبي يطعن|Crowded dorm|non-smoker",
 "40|M|driver|Hilla, Babylon|Breathlessness on lying left side|من أنام على جنب نفسي يضيج|Diabetes|smoker",
 "50|M|construction worker|Kirkuk|Fever and breathlessness, chest heaviness|صدري ثگيل|HIV status unknown|smoker",
@@ -161,7 +161,7 @@ X("resp","chest","Spontaneous pneumothorax",[
 
 X("resp","cough","Hydatid cyst of the lung",[
 "28|M|shepherd|Rutba, Anbar|Cough and chest pain, coughed salty fluid|أكح وطلع مي مالح|Lives with dogs and sheep|rural",
-"35|F|farmer's wife|Diwaniyah|Chronic cough and haemoptysis|أكح من شهور|Raises sheep|rural",
+"35|F|farmer's wife|Diwaniyah|Chronic cough and hemoptysis|أكح من شهور|Raises sheep|rural",
 "40|M|butcher|Baghdad|Chest pain and fever|صدري يوجعني وحرارة|Liver hydatid operated 5 y ago|non-smoker",
 "18|M|student|Mosul|Incidental chest X-ray finding after mild cough|بس كحة خفيفة|Owns dogs|non-smoker",
 "50|M|farmer|Najaf|Itchy rash after coughing bout|بعد الكحة جسمي حكني|Rural|smoker"])

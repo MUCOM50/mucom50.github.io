@@ -25,7 +25,7 @@
 /* VOICE work tool, clinical and calm
    IDEA the ward clerking sheet: a ruled case sheet that folds itself to the complaint
    PICTURE the live sheet itself, with a coverage meter of what is still unasked
-   COLOUR white paper, hospital navy, red for positive findings, slate for negatives
+   COLOR white paper, hospital navy, red for positive findings, slate for negatives
    TYPE IBM Plex Sans + IBM Plex Sans Arabic
    LAYOUT step rail on the left on iPad, step strip on top on phone; pad as a bottom sheet */
 :root{color-scheme:light dark;--bg:#ffffff;--paper:#f5f7fa;--ink:#13202c;--mut:#5b6b7a;--line:#d9e0e8;--navy:#12355b;--navyf:#12355b;--pos:#c2311f;--posb:#fdebe8;--neg:#3d5a73;--negb:#e7eef4;--rel:#e9a91c}
@@ -319,7 +319,7 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:var(--sage);box-s
 details.dt summary,details.tip summary,.ivc summary,details.intro summary{color:var(--navy)}
 details.dt summary::before,details.tip summary::before{border-color:var(--sage);color:var(--sage)}
 .legend{background:var(--mint);border:0;border-radius:16px}
-/* yes / no — clearly different colour and icon */
+/* yes / no — clearly different color and icon */
 .yn{border-radius:14px}
 .chips>.yn{background:var(--paper);border-color:var(--line)}
 .ynl small{color:var(--sage)}
@@ -524,7 +524,7 @@ details.dt>summary,details.tip>summary{direction:ltr}
 .dpb h3{padding-right:44px;color:var(--navy)}.dpl{padding:0}.dpl .de{border-bottom:1px solid var(--line)}
 @media(min-width:900px){.dpop{align-items:center}.dpb{border-radius:18px}}
 
-/* ===== v5 — academic look: serif titles, flat surfaces, one accent colour, gold from the MUCOM 50 seal ===== */
+/* ===== v5 — academic look: serif titles, flat surfaces, one accent color, gold from the MUCOM 50 seal ===== */
 :root{--fs:"Source Serif 4","Lora",Georgia,"IBM Plex Sans Arabic",serif;--gold:#A9843A;--goldl:#E8DCC0;--sh:0 1px 2px rgba(17,40,30,.05)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--gold:#D2B26A;--goldl:#3A3322}}
 :root[data-theme=dark]{--gold:#D2B26A;--goldl:#3A3322}
@@ -695,6 +695,39 @@ body[data-st=sheet] .toast,body[data-st=iv] .toast{bottom:86px}
 /* install button: in the browser it replaces Refresh on phones (the browser has its own reload) */
 body.inbrowser #bInst{display:grid}
 @media(max-width:480px){body.inbrowser #bRef{display:none}}
+
+/* ===== Paper only: the blank college sheet ===== */
+body[data-st=paper] #bar #seg{display:flex}body[data-st=paper] #bar #saved{display:inline}
+@media(max-width:700px){body[data-st=paper] #bar{flex-wrap:wrap;row-gap:8px;overflow:visible;padding:8px 12px}body[data-st=paper] #bar::after{content:"";order:19;flex-basis:100%;height:0}}
+@media(min-width:701px) and (max-width:1180px){body[data-st=paper] #bar{flex-wrap:wrap;row-gap:8px;overflow:visible;padding:8px 16px}body[data-st=paper] #bar::after{content:"";order:19;flex-basis:100%;height:0}}
+@media(max-width:520px){#bar #meter{display:none!important}#bar #seg button{padding:7px 6px;font-size:13.5px}}
+.pmh{font-size:15px;line-height:1.55;color:var(--mut);margin:0 4px 12px}.pmh .hl{display:block}
+.pdoc{background:#fff;color:#16201b;border-radius:6px;box-shadow:0 18px 40px -24px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.06);padding:28px 30px 34px;max-width:900px;margin:0 auto;font-family:"IBM Plex Sans",Arial,sans-serif;text-align:left}
+.pdhd{font-size:13px;line-height:1.45;color:#333;border-bottom:1.5px solid #222;padding-bottom:6px}
+.pdoc h1{font-family:"IBM Plex Sans",Arial,sans-serif!important;font-size:24px;font-weight:700;text-align:center;margin:16px 0 8px;color:#111}
+.psec{margin-top:20px}.psec h2{font-family:"IBM Plex Sans",Arial,sans-serif!important;font-size:17px;font-weight:700;color:#111;background:#f1f1ee;border-left:4px solid #11473A;padding:6px 10px;margin:0 0 10px;letter-spacing:0}
+.psec h3,.psys h3,.psoc h3{font-family:"IBM Plex Sans",Arial,sans-serif!important;font-size:15px;font-weight:700;color:#111;margin:12px 0 6px;letter-spacing:0}
+.pwi{margin:0;padding-left:22px;font-size:14.5px;line-height:1.6;color:#222}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}.pgrid.one{grid-template-columns:1fr;margin-top:8px}
+.pf{display:flex;align-items:baseline;gap:8px;font-size:15px;color:#111}.pf.full{grid-column:1/-1}.pf>span{font-weight:600;white-space:nowrap}
+.pf input,.pf select,.ptab input{flex:1;min-width:0;border:0;border-bottom:1.5px dotted #8d8778;background:transparent;font:inherit;color:#0d3d31;padding:4px 2px;border-radius:0;outline:none}
+.pf input:focus,.pf select:focus,.ptab input:focus,.pta:focus{border-color:#11473A;background:#f7fbf9}
+.pta{display:block;width:100%;border:0;resize:vertical;font:15px/30px "IBM Plex Sans",Arial,sans-serif;color:#0d3d31;padding:0 4px;background:transparent repeating-linear-gradient(transparent 0,transparent 29px,#c9c3b5 29px,#c9c3b5 30px);background-attachment:local;outline:none;min-height:60px}
+.phpi{display:grid;grid-template-columns:1fr 190px;gap:14px;align-items:start}
+.pguide{font-size:13px;color:#333;border-left:1px solid #ddd;padding-left:12px}.pguide b{display:block;font-size:13px;margin:4px 0}.pguide ol{list-style:none;margin:0 0 8px;padding:0}.pguide li{line-height:1.6}.pguide i{font-style:normal;font-weight:700;display:inline-block;width:18px}
+@media(max-width:620px){.pdoc{padding:20px 16px 26px}.pgrid{grid-template-columns:1fr}.phpi{grid-template-columns:1fr}.pguide{border-left:0;padding-left:0;display:grid;grid-template-columns:1fr 1fr;gap:0 12px;order:-1}}
+.phint{font-size:13.5px;color:#555;margin:2px 0 8px}
+.pmks{display:flex;flex-wrap:wrap;gap:8px}
+.pmk{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfc9bb;background:#fff;color:#1d2a24;border-radius:999px;padding:6px 12px;min-height:38px;font:14.5px "IBM Plex Sans",Arial,sans-serif}
+.pmk i{font-style:normal;font-weight:800;width:14px;text-align:center}
+.pmk.p{border-color:#c2311f;background:#fff1ee;color:#9a2414}.pmk.n{border-color:#3b5f86;background:#eef4fb;color:#2c4b6d}
+.pfa{font-size:14px;font-weight:600;color:#333;margin:10px 0 0}
+.psys{padding:6px 0 10px;border-bottom:1px dashed #e2ddd1}.psys:last-of-type{border-bottom:0}
+.ptab{width:100%;border-collapse:collapse;font-size:14px}.ptab th{text-align:left;font-weight:700;border-bottom:1.5px solid #222;padding:6px 6px}.ptab td{padding:4px 6px}
+.pdrugs{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px}@media(max-width:620px){.pdrugs{grid-template-columns:1fr}}
+.pdoc .ink{margin-top:12px}
+.pact{margin:16px auto 0;max-width:900px}
+:root[data-theme=dark] .pdoc,:root:not([data-theme=light]) .pdoc{color-scheme:light}
 </style>
 </head>
 <body>
@@ -710,7 +743,7 @@ body.inbrowser #bInst{display:grid}
  <span class="aist ar" id="aiSt"></span>
  <div class="meter" id="meter"></div>
  <span class="saved" id="saved" aria-live="polite"></span>
- <div class="seg" id="seg" role="group" aria-label="View"><button data-mode="sheet" title="The whole college case sheet on one page"><span class="sgl">Full sheet</span><span class="sgs">Sheet</span></button><button data-mode="sec" title="One section on the screen, with Back and Next"><span class="sgl">One section</span><span class="sgs">Section</span></button><button data-mode="iv" title="One question on the screen at a time"><span class="sgl">One question</span><span class="sgs">Question</span></button></div>
+ <div class="seg" id="seg" role="group" aria-label="View"><button data-mode="sheet" title="The whole college case sheet on one page"><span class="sgl">Full sheet</span><span class="sgs">Sheet</span></button><button data-mode="sec" title="One section on the screen, with Back and Next"><span class="sgl">One section</span><span class="sgs">Section</span></button><button data-mode="iv" title="One question on the screen at a time"><span class="sgl">One question</span><span class="sgs">Question</span></button><button data-mode="paper" title="The blank college sheet: you write everything yourself"><span class="sgl">Paper only</span><span class="sgs">Paper</span></button></div>
  <button class="ibtn ib2" id="bSearch" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
  <button class="ibtn ib2" id="bInst" aria-label="Install Hx50 as an app" title="Install Hx50 as an app" hidden><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7m-3-3 3 3 3-3"/><path d="M10.5 18.5h3"/></svg></button>
  <button class="ibtn ib2" id="bRef" aria-label="تحديث" title="تحديث"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
@@ -727,8 +760,8 @@ body.inbrowser #bInst{display:grid}
 <button id="bCop" class="fab" title="Checks your history as you go"><span>Checker</span><i>…</i></button>
 <aside class="drawer" id="drawer"><div class="hd"><img class="lgd" src="logo.png" alt="Hx50" height="24"><img class="lgl" src="logo-light.png" alt="" height="24"><button class="btn sm" id="bMx">Close</button></div>
 <div class="mtools"><a class="mi mih" href="../"><img src="../icons/logo-160.webp" alt="" width="28" height="28"><span>MUCOM 50 — official platform <small class="hl">رجوع لمنصة الدفعة</small></span></a><button class="mi" id="bInstall">Install Hx50 as an app <small class="hl">ضيفها للشاشة الرئيسية</small></button><button class="mi" data-go="home">Home <small class="hl">الرئيسية</small></button>
-<div class="lbl">Take a history <small class="hl">هستري حقيقي</small></div><button class="mi" data-mode="sheet">Full case sheet <small class="hl">الورقة كاملة بصفحة وحدة</small></button><button class="mi" data-mode="sec">One section at a time <small class="hl">قسم قسم</small></button><button class="mi" data-mode="iv">One question at a time <small class="hl">سؤال بسؤال</small></button><button class="mi" data-go="cases">My cases <small class="hl">حالاتي والنسخة الاحتياطية</small></button><button class="mi" id="bPad">Drawing pad <small class="hl">اكتب أو ارسم بالقلم</small></button>
-<div class="lbl">Practise <small class="hl">تدريب</small></div><button class="mi" data-go="sim">Virtual patient <small class="hl">مريض افتراضي</small></button><button class="mi" data-go="pc">PC & one-liner drill <small class="hl">صياغة الشكوى</small></button><button class="mi" data-go="prog">My progress <small class="hl">تطوري</small></button>
+<div class="lbl">Take a history <small class="hl">هستري حقيقي</small></div><button class="mi" data-mode="sheet">Full case sheet <small class="hl">الورقة كاملة بصفحة وحدة</small></button><button class="mi" data-mode="sec">One section at a time <small class="hl">قسم قسم</small></button><button class="mi" data-mode="iv">One question at a time <small class="hl">سؤال بسؤال</small></button><button class="mi" data-mode="paper">Paper only <small class="hl">ورقة فاضية، تكتب كلشي بنفسك</small></button><button class="mi" data-go="cases">My cases <small class="hl">حالاتي والنسخة الاحتياطية</small></button><button class="mi" id="bPad">Drawing pad <small class="hl">اكتب أو ارسم بالقلم</small></button>
+<div class="lbl">Practice <small class="hl">تدريب</small></div><button class="mi" data-go="sim">Virtual patient <small class="hl">مريض افتراضي</small></button><button class="mi" data-go="pc">PC & one-liner drill <small class="hl">صياغة الشكوى</small></button><button class="mi" data-go="prog">My progress <small class="hl">تطوري</small></button>
 <div class="lbl">Learn <small class="hl">تعلّم</small></div><button class="mi" data-go="fc">Flashcards <small class="hl">بطاقات الحفظ</small></button><button class="mi" data-go="gl">Patient dictionary <small class="hl">قاموس المريض</small></button><button class="mi" data-go="start">Start here <small class="hl">ابدأ من هنا</small></button><button class="mi" data-go="help">Help <small class="hl">التعليمات</small></button>
 <div class="lbl">More <small class="hl">أكثر</small></div><button class="mi" data-go="set">Settings <small class="hl">الخط، الحجم، الـ AI، البيانات</small></button><button class="mi" id="bFeed">Send feedback <small class="hl">ملاحظاتك للممثلية</small></button><button class="mi" id="bIns" data-go="ins" hidden>Class insights <small class="hl">إحصائيات الدفعة</small></button></div>
 <p class="ddev">Developed by <b>Hassan Raaed Saadoun</b></p><div hidden aria-hidden="true"><button id="bAuto"></button><div id="bQuota"></div><select id="hxProvOld"></select><button id="bFont"></button><button id="bInk"></button><button id="bLearn"></button><button id="bNew"></button><div id="cases"></div><button id="bExp"></button><input type="file" id="fImp" hidden></div></aside>
