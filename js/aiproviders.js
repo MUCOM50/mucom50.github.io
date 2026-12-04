@@ -27,11 +27,15 @@ export function providersOf(c) {
 }
 
 const err = (status, message) => { const e = new Error(message); e.status = status; e.code = status === 429 ? "rate_limited" : "error"; return e; };
-const retryable = (e) => !e.status || e.status === 429 || e.status >= 500 || e.status === 404 || /demand|overload|unavailable|not found|quota|rate|Failed to fetch|NetworkError/i.test(e.message);
+const retryable = (e) => !e.status || /timeout/.test(e.message) || e.status === 429 || e.status >= 500 || e.status === 404 || /demand|overload|unavailable|not found|quota|rate|Failed to fetch|NetworkError/i.test(e.message);
+
+// كل محاولة إلها وقت: إذا الموديل علگ، ننتقل للي بعده بدل ما الطالب يبقى ينتظر
+const tfetch = (url, opt, ms) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(url, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)).catch((e) => { throw err(0, e.name === "AbortError" ? "timeout" : (e.message || "Failed to fetch")); }); };
 
 // req: { text, system, images: [{mime, data(base64)}], json, max, temperature, history: [{role:"user"|"assistant", text}] }
 export async function callProvider(p, req) {
-  const { text, system = "", images = [], json = false, max = 1400, temperature = 0.4, history = [], fast = false } = req;
+  const { text, system = "", images = [], json = false, max = 1400, temperature = 0.4, history = [], fast = false, onText = null } = req;
+  const MS = json ? 70000 : fast ? 12000 : 45000;
   if (p.kind === "gemini") {
     const parts = [{ text }, ...images.map((im) => ({ inlineData: { mimeType: im.mime, data: im.data } }))];
     const body = { contents: [...history.map((h) => ({ role: h.role === "assistant" ? "model" : "user", parts: [{ text: h.text }] })), { role: "user", parts }], generationConfig: { temperature, maxOutputTokens: max, ...(json ? { responseMimeType: "application/json" } : {}) }, ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}) };
@@ -39,11 +43,30 @@ export async function callProvider(p, req) {
     const fastBody = fast ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingBudget: 0 } } } : null;
     let first;
     for (const m of [p.model, ...GEM_FALLBACK.filter((x) => x !== p.model)]) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(p.key)}`;
-      const post = (b) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
-      let r = await post(fastBody || body);
-      let j = await r.json().catch(() => ({}));
-      if (!r.ok && fastBody && r.status === 400) { r = await post(body); j = await r.json().catch(() => ({})); }
+      // onText: نبث الجواب كلمة كلمة (stream) حتى الطالب يشوف رد المريض يطلع فوراً
+      const st = !!onText && !json;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${st ? "streamGenerateContent?alt=sse&" : "generateContent?"}key=${encodeURIComponent(p.key)}`;
+      const post = (b) => tfetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }, MS);
+      let r, j = {};
+      try {
+        r = await post(fastBody || body);
+        if (!r.ok && fastBody && r.status === 400) r = await post(body);
+        if (r.ok && st && r.body) {
+          const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", out = "";
+          const stall = () => new Promise((_, rej) => setTimeout(() => rej(err(0, "timeout")), 15000));
+          for (;;) {
+            const { done, value } = await Promise.race([rd.read(), stall()]);
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+              if (!line.startsWith("data:")) continue;
+              try { const d = JSON.parse(line.slice(5)); const t = ((d.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join(""); if (t) { out += t; try { onText(out); } catch {} } } catch {} }
+          }
+          if (out.trim()) return out.trim();
+          throw err(0, "empty stream");
+        }
+        j = await r.json().catch(() => ({}));
+      } catch (e) { if (!first) first = e; if (!retryable(e)) throw e; continue; }
       if (r.ok) return ((j.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join("").trim();
       const e = err(r.status, String((j.error && j.error.message) || r.status)); if (!first) first = e;
       if (!retryable(e)) throw e;
@@ -52,8 +75,8 @@ export async function callProvider(p, req) {
   }
   if (p.kind === "anthropic") {
     const content = [...images.map((im) => ({ type: "image", source: { type: "base64", media_type: im.mime, data: im.data } })), { type: "text", text }];
-    const r = await fetch(p.url || PRESETS.claude.url, { method: "POST", headers: { "content-type": "application/json", "x-api-key": p.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: p.model, max_tokens: max, temperature, ...(system ? { system } : {}), messages: [...history.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.text })), { role: "user", content }] }) });
+    const r = await tfetch(p.url || PRESETS.claude.url, { method: "POST", headers: { "content-type": "application/json", "x-api-key": p.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: p.model, max_tokens: max, temperature, ...(system ? { system } : {}), messages: [...history.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.text })), { role: "user", content }] })  }, MS);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw err(r.status, String((j.error && (j.error.message || j.error.type)) || r.status));
     const t = (j.content || []).map((x) => x.text || "").join("").trim();
@@ -63,8 +86,8 @@ export async function callProvider(p, req) {
   const user = images.length && p.vision ? [{ type: "text", text }, ...images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.data}` } }))] : text;
   const messages = [...(system ? [{ role: "system", content: system }] : []), ...history.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.text })), { role: "user", content: user }];
   const call = async (rf) => {
-    const r = await fetch(p.url, { method: "POST", headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: p.model, messages, temperature, max_tokens: max, ...(rf ? { response_format: { type: "json_object" } } : {}) }) });
+    const r = await tfetch(p.url, { method: "POST", headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: p.model, messages, temperature, max_tokens: max, ...(rf ? { response_format: { type: "json_object" } } : {}) })  }, MS);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw err(r.status, String((j.error && (j.error.message || j.error)) || r.status));
     return ((j.choices || [])[0]?.message?.content || "").trim();
