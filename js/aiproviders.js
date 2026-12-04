@@ -29,6 +29,20 @@ export function providersOf(c) {
 const err = (status, message) => { const e = new Error(message); e.status = status; e.code = status === 429 ? "rate_limited" : "error"; return e; };
 const retryable = (e) => !e.status || /timeout/.test(e.message) || e.status === 429 || e.status >= 500 || e.status === 404 || /demand|overload|unavailable|not found|quota|rate|Failed to fetch|NetworkError/i.test(e.message);
 
+// ذاكرة «الضغط»: إذا نموذج رجّع 429 نأجّله (دقيقة، أو لحد تصفير الحد اليومي) ونجرب غيره أول، حتى ما نضيع وقت الطالب على نموذج خلصان
+const CK = "mucom50.aicool"; let COOL = {};
+try { COOL = JSON.parse(localStorage.getItem(CK) || "{}") || {}; } catch {}
+const ckey = (key, model) => String(key || "").slice(-8) + "|" + model;
+const cooled = (key, model) => (COOL[ckey(key, model)] || 0) > Date.now();
+const nextPT = () => { const d = new Date(); const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8, 5); return t > Date.now() ? t : t + 864e5; };  // منتصف ليل كاليفورنيا تقريباً
+function cool(key, model, e) {
+  const day = /per ?day|perday|daily|RPD/i.test(String(e && e.message || ""));
+  COOL[ckey(key, model)] = day ? nextPT() : Date.now() + 65e3;
+  for (const k in COOL) if (COOL[k] < Date.now()) delete COOL[k];
+  try { localStorage.setItem(CK, JSON.stringify(COOL)); } catch {}
+}
+const byCool = (arr, isC) => [...arr.filter((x) => !isC(x)), ...arr.filter((x) => isC(x))];   // المؤجّل يروح للآخر، ما ينحذف
+
 // كل محاولة إلها وقت: إذا الموديل علگ، ننتقل للي بعده بدل ما الطالب يبقى ينتظر
 const tfetch = (url, opt, ms) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(url, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)).catch((e) => { throw err(0, e.name === "AbortError" ? "timeout" : (e.message || "Failed to fetch")); }); };
 
@@ -42,7 +56,7 @@ export async function callProvider(p, req) {
     // fast: نطفي «التفكير» حتى الجواب يجي أسرع (المحادثة ويا المريض الافتراضي). إذا الموديل ما يقبل، نعيد بدونه
     const fastBody = fast ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingBudget: 0 } } } : null;
     let first;
-    for (const m of [p.model, ...GEM_FALLBACK.filter((x) => x !== p.model)]) {
+    for (const m of byCool([p.model, ...GEM_FALLBACK.filter((x) => x !== p.model)], (m) => cooled(p.key, m))) {
       // onText: نبث الجواب كلمة كلمة (stream) حتى الطالب يشوف رد المريض يطلع فوراً
       const st = !!onText && !json;
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${st ? "streamGenerateContent?alt=sse&" : "generateContent?"}key=${encodeURIComponent(p.key)}`;
@@ -66,9 +80,10 @@ export async function callProvider(p, req) {
           throw err(0, "empty stream");
         }
         j = await r.json().catch(() => ({}));
-      } catch (e) { if (!first) first = e; if (!retryable(e)) throw e; continue; }
+      } catch (e) { if (!first) first = e; if (!retryable(e)) throw e; if (e.status === 429) cool(p.key, m, e); continue; }
       if (r.ok) return ((j.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join("").trim();
       const e = err(r.status, String((j.error && j.error.message) || r.status)); if (!first) first = e;
+      if (r.status === 429) cool(p.key, m, e);
       if (!retryable(e)) throw e;
     }
     throw first;
@@ -102,9 +117,9 @@ export async function callChain(list, req, onUsed) {
   const L = list.filter((p) => !need || p.vision);
   if (!L.length) throw err(0, need ? "no-vision" : "no-provider");
   let first;
-  for (const p of L) {
+  for (const p of byCool(L, (p) => p.kind === "gemini" ? [p.model, ...GEM_FALLBACK].every((m) => cooled(p.key, m)) : cooled(p.key, p.model))) {
     try { const t = await callProvider(p, req); if (onUsed) onUsed(p); return t; }
-    catch (e) { if (!first) first = e; if (!retryable(e) && L.length === 1) throw e; console.warn(`${p.name} فشل:`, e.message); }
+    catch (e) { if (!first) first = e; if (e.status === 429 && p.kind !== "gemini") cool(p.key, p.model, e); if (!retryable(e) && L.length === 1) throw e; console.warn(`${p.name} فشل:`, e.message); }
   }
   throw first;
 }
