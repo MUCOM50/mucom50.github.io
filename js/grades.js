@@ -293,7 +293,7 @@ function mapTable(b, table, src, done) {
       if (!r || !r.code) { miss.push(id); return; }
       if (used.has(r.code)) { dup.push(id); return; }
       const raw = String(row[mi] ?? "").trim(), mark = num(raw);
-      if (mark != null && (mark < 0 || mark > max)) over.push(`${id}: ${raw}`);
+      if (mark != null && (mark < 0 || mark > max)) { over.push(`${id}: ${raw}`); return; } // ما تنشر — صحّحها وارفعها بعدين
       used.set(r.code, 1);
       R.push({ code: r.code, name: r.name, mark, markText: mark == null ? raw : "", values: Object.fromEntries(xs.map((c) => [head[c], String(row[c] ?? "")])) });
     });
@@ -307,7 +307,7 @@ function mapTable(b, table, src, done) {
         return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select>
           <span class="gr-add"><select data-gaddg="${esc(id)}"><option value="">➕ أضفه للقائمة الرسمية — اختار كروبه</option>${GROUPS.map((g) => `<option>${g}</option>`).join("")}</select></span></label>`; }).join("")}</div>` : ""}
       ${dup.length ? `<p class="warn-t">⚠️ مكرر (${dup.length}): ${esc(dup.slice(0, 5).join("، "))}</p>` : ""}
-      ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة: ${esc(over.slice(0, 5).join("، "))} — صحّح الدرجة الكاملة أو الملف</p>` : ""}
+      ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة (${over.length}) — ما راح تنشر لهذولة: ${esc(over.slice(0, 5).join("، "))}. إذا الدرجة الكاملة غلط صحّحها فوك.</p>` : ""}
       ${R[0] ? `<p class="muted small">مثال: ${esc(R[0].name)} ← ${esc(R[0].mark != null ? fmt(R[0].mark) : R[0].markText)}</p>` : ""}</div>`;
     $$("[data-gpick]", b).forEach((x) => (x.onchange = () => { if (x.value) { pick[x.dataset.gpick] = x.value; run(); } }));
     $$("[data-gaddg]", b).forEach((x) => (x.onchange = async () => {
@@ -333,7 +333,6 @@ function mapTable(b, table, src, done) {
     const url = $("#gu", b).value.trim(); if (url && !/^https:\/\//.test(url)) return toast("رابط الـ PDF لازم يبدأ بـ https://", "err");
     const { st, over, max } = run();
     if (!R.length) return toast("ماكو طلاب انطابقوا", "err");
-    if (over.length) return toast("اكو درجات أكبر من الكاملة — صحّحها أول", "err");
     const pass = +$("#gp", b).value || max / 2, rank = $("#grk", b).checked;
     if (rank) { const ms = R.map((x) => x.mark).filter((x) => x != null).sort((a, c) => c - a);
       R.forEach((x) => { if (x.mark == null) return; x.rank = ms.indexOf(x.mark) + 1; x.of = ms.length; x.ties = ms.filter((m) => m === x.mark).length - 1; }); }
