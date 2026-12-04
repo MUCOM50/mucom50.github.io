@@ -2,7 +2,7 @@
 // البيانات: personalInfo/{id} بنوع kind:"grade"، والصفوف personalInfo/{id}/rows/{code}
 import { NOW } from "./data.js";
 import { S, audit, cGet, cSet, getSubjects, currentStage, cachedDoc, isStaff } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, parseCSV } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, nameTokens, parseCSV } from "./ui.js";
 
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 // سلّم التقديرات العراقي (نسبة مئوية)
@@ -147,6 +147,24 @@ export async function gradesContext() {
 }
 
 /* =================== الإدارة: رفع النتائج =================== */
+// مطابقة تقريبية للأسماء اللي ما انطابقت: ترتيب مختلف، فراغ ناقص/زايد، حرف غلط، اسم ناقص/زايد
+const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+function fuzzyScore(a, b) {
+  const A = nameTokens(a), B = nameTokens(b); if (!A.length || !B.length) return 0;
+  if (A.join("") === B.join("")) return 0.98; // فراغ ناقص أو زايد
+  if (A[0] !== B[0] && !(A[0].length !== B[0].length && lev(A[0], B[0]) <= 1)) return 0; // الاسم الأول لازم يتطابق (أو حرف واحد غلط)
+  const used = new Set(); let hit = 0;
+  A.forEach((t) => {
+    let bi = B.findIndex((u, i) => !used.has(i) && u === t);
+    if (bi < 0) { bi = B.findIndex((u, i) => !used.has(i) && t.length > 2 && t.length !== u.length && lev(t, u) <= 1); if (bi >= 0) hit -= 0.25; } // حرف زايد/ناقص بس (مو تبديل: محمد≠احمد)
+    if (bi >= 0) { used.add(bi); hit += 1; }
+  });
+  return hit / Math.max(A.length, B.length);
+}
+function fuzzyTop(id, roster, n = 3) {
+  return roster.map((x) => ({ x, s: fuzzyScore(id, x.name) })).filter((c) => c.s >= 0.5).sort((a, b) => b.s - a.s).slice(0, n);
+}
 const num = (v) => { const t = String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g, ".").replace(",", ".").trim(); return /^-?\d+(\.\d+)?$/.test(t) ? +t : null; };
 function statsOf(marks, max, pass) {
   const m = marks.filter((x) => x != null).sort((a, b) => a - b), n = m.length; if (!n) return null;
@@ -240,12 +258,13 @@ function mapTable(b, table, src, done) {
     <label class="switch"><input type="checkbox" id="grk"><i></i><span>أظهر لكل طالب ترتيبه</span></label>
     <div id="gprev"></div><button class="btn primary block mt" id="gsave">نشر النتيجة</button>`;
   let R = [];
+  const pick = {}; // اختيار يدوي: الاسم بالملف ← كود الطالب ("-" = تجاهل)
   const run = () => {
     const ic = +$("#gid", b).value, mi = +$("#gmc", b).value, max = +$("#gm", b).value || 100;
     const xs = $$("[data-gx]", b).filter((x) => x.checked).map((x) => +x.dataset.gx);
     const byCode = /كود|code/i.test(head[ic]);
     const codes = new Map(S.roster.map((r) => [String(r.code || "").toUpperCase(), r]));
-    const used = new Map(), miss = [], dup = [], over = [];
+    const used = new Map(), miss = [], dup = [], over = [], fz = [];
     R = [];
     body.forEach((row) => {
       const id = String(row[ic] || "").trim(); if (!id) return;
@@ -255,6 +274,8 @@ function mapTable(b, table, src, done) {
         const exact = S.roster.filter((x) => nameScore(id, x.name) === 1);
         const near = exact.length ? exact : S.roster.filter((x) => nameScore(id, x.name) >= 0.75 || (nameKey(id) && nameKey(id) === nameKey(x.name)));
         r = near.length === 1 ? near[0] : null;
+        if (!r && pick[id] && pick[id] !== "-") r = codes.get(String(pick[id]).toUpperCase()) || null;
+        if (!r && !pick[id]) { const top = fuzzyTop(id, S.roster); if (top[0] && top[0].s >= 0.9 && (!top[1] || top[0].s - top[1].s >= 0.2)) { r = top[0].x; fz.push({ id, r }); } }
       }
       if (!r || !r.code) { miss.push(id); return; }
       if (used.has(r.code)) { dup.push(id); return; }
@@ -267,10 +288,14 @@ function mapTable(b, table, src, done) {
     $("#gprev", b).innerHTML = `<div class="preview">
       <p>✅ <strong>${R.length}</strong> طالب انطابق${R.filter((x) => x.mark == null).length ? ` · ${R.filter((x) => x.mark == null).length} بدون رقم (مثل «غائب»)` : ""}</p>
       ${st ? `<p class="muted small">المعدل ${fmt(st.avg)} · أعلى ${fmt(st.hi)} · أقل ${fmt(st.lo)} · نجاح ${Math.round((st.passN / st.n) * 100)}%</p>` : ""}
-      ${miss.length ? `<p class="warn-t">⚠️ ما انطابقوا (${miss.length}) — ما راح يشوفون درجتهم: ${esc(miss.slice(0, 8).join("، "))}${miss.length > 8 ? "…" : ""}</p>` : ""}
+      ${fz.length ? `<details class="gr-fz"><summary>🔎 انطابقوا تقريبياً (${fz.length}) — تأكد منهم</summary>${fz.map((f) => `<div class="gr-mm"><span>${esc(f.id)}</span><b>← ${esc(f.r.name)}</b><button class="btn sm ghost" data-gno="${esc(f.id)}">مو هو</button></div>`).join("")}</details>` : ""}
+      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ ما انطابقوا (${miss.length}) — اختار الطالب الصحيح، أو خليه «تجاهل» إذا مو موجود بالمنصة:</p>${miss.map((id) => { const top = fuzzyTop(id, S.roster, 4);
+        return `<label class="gr-mm"><span>${esc(id)}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select></label>`; }).join("")}</div>` : ""}
       ${dup.length ? `<p class="warn-t">⚠️ مكرر (${dup.length}): ${esc(dup.slice(0, 5).join("، "))}</p>` : ""}
       ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة: ${esc(over.slice(0, 5).join("، "))} — صحّح الدرجة الكاملة أو الملف</p>` : ""}
       ${R[0] ? `<p class="muted small">مثال: ${esc(R[0].name)} ← ${esc(R[0].mark != null ? fmt(R[0].mark) : R[0].markText)}</p>` : ""}</div>`;
+    $$("[data-gpick]", b).forEach((x) => (x.onchange = () => { if (x.value) { pick[x.dataset.gpick] = x.value; run(); } }));
+    $$("[data-gno]", b).forEach((x) => (x.onclick = (e) => { e.preventDefault(); pick[x.dataset.gno] = "-"; run(); }));
     return { st, over, max };
   };
   $$("#gid, #gmc, [data-gx], #gm, #gp", b).forEach((x) => (x.onchange = run)); run();
