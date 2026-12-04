@@ -17,7 +17,8 @@ export const DEFAULT_ASSESS = {
     { id: "mid1", label: "امتحان فصلي أول", w: 3, count: 1 },
     { id: "mid2", label: "امتحان فصلي ثاني", w: 3, count: 1 },
     { id: "pq", label: "كوزات عملي", w: 2, count: 3, best: 2 },
-    { id: "tq", label: "كوزات نظري", w: 2 }] }
+    { id: "tqo", label: "كوزات نظري — د. علا", w: 1, count: 3, best: 1 },
+    { id: "tqh", label: "كوزات نظري — د. هالة", w: 1, count: 1 }] }
 };
 const skey = (x) => String(x || "").trim().toLowerCase();
 export async function assessCfg() {
