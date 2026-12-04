@@ -1005,7 +1005,7 @@ if(/[A-Za-z]{3,}/.test(x.replace(/\([^)]*\)/g,'')))why.push('it used English wor
 if(MSA.filter(w=>x.includes(w)).length>=2)why.push('it sounded like formal Arabic (فصحى); use everyday Iraqi dialect');
 if(/(ذكاء اصطناعي|نموذج لغوي|مريض افتراضي|محاكاة|as an ai|language model)/i.test(x))why.push('it broke character');
 const fb=(sim.cs.forbidden_ar||[]).filter(w=>w&&String(w).length>2&&x.includes(w));if(fb.length)why.push('it revealed the hidden diagnosis ('+fb[0]+')');
-if(x.length>(sim.pers==='talk'?700:420))why.push('it was too long; keep to 1–3 short sentences');return {t:x,why:why.join('; ')}};
+const lim=sim.pers==='talk'?700:420;if(x.length>lim){const ss=x.match(/[^.!؟?…\n]+[.!؟?…]*/g)||[x];let y='';for(const z of ss){if((y+z).length>lim)break;y+=z}x=(y||x.slice(0,lim)).trim()}return {t:x,why:why.join('; ')}};
 const simRules=(sim,extra)=>{const pers=PERS.find(p=>p[0]===sim.pers)||PERS[0],dia=DIA.find(d=>d[0]===sim.dia)||DIA[0],setx=SETS.find(x=>x[0]===(sim.set||'ward'))||SETS[0];const rel=['rel','cons','contra'].includes(sim.pers);
 const caseTxt=JSON.stringify({...sim.cs,exam:undefined,inv:undefined,teach:undefined,key_questions:undefined,key_investigations:undefined,chart:undefined,papers:undefined,forbidden_ar:undefined,ddx:undefined});
 return `You are role-playing a patient${rel?' and their accompanying relative':''} during history-taking practice for medical students in Iraq. Stay fully in character.
@@ -1017,10 +1017,13 @@ async function simSend(){const inp=$('#simIn');const q=inp.value.trim();if(!q)re
 const n=sTurns(sim);let extra='';
 if(!sim.asked&&n>=(sim.askAt||10)){extra+=' In THIS reply, after answering, also ask the student anxiously what is wrong with you or whether it is serious (for example «شنو عندي دكتور؟ خطير؟»).';sim.asked=n}
 if(n>24)extra+=' You are getting tired now: very short answers; you may sigh or ask how much longer.';
-try{if(sim.cs.pending)await simGenCase();const base=`${simRules(sim,extra)}\n\nCONVERSATION SO FAR:\n${prev||'(none)'}\n\nStudent: ${q}\nPatient:`;
-const r=await sample(base,{modelTier:'default',cache:false,fast:true,onText:({text})=>{if(b)b.textContent=text}});
+const GRT=/^(ال)?سلام|^مرحب|^هلو|^هلا|^صباح|^مساء|^اسمي|^آني|^اني|^انا|^أنا/;
+if(sim.cs.pending&&!prev&&q.length<90&&!/[؟?]/.test(q)&&GRT.test(q)){const t=(/سلام/.test(q)?'وعليكم السلام دكتور، ':'هلا بيك دكتور، ')+['تفضل.','تفضل، اسأل.','أهلاً، تفضل اگعد.'][Math.floor(Math.random()*3)];if(b)b.textContent=t;sim.msgs.push({r:'p',t});save();$('#simSend').disabled=false;return}
+if(sim.cs.pending&&b){b.textContent='… المريض دا يتهيأ (أول رد ياخذ ثواني)';b.classList.add('wait')}
+try{if(sim.cs.pending)await simGenCase();if(b){b.textContent='…';b.classList.remove('wait')}const base=`${simRules(sim,extra)}\n\nCONVERSATION SO FAR:\n${prev||'(none)'}\n\nStudent: ${q}\nPatient:`;
+const r=await sample(base,{modelTier:'default',cache:false,fast:true,onText:({text})=>{if(!b)return;const fb=(sim.cs.forbidden_ar||[]).some(w=>w&&String(w).length>2&&text.includes(w));if(!fb)b.textContent=fx(String(text).replace(/^\s*(Patient|المريض)\s*:\s*/i,''))}});
 let g=simGuard(fx(r.text),sim);
-if(g.why){try{const r2=await sample(`${base}\n\n(Your previous draft was rejected because ${g.why}. Rejected draft: «${g.t.slice(0,300)}». Write the patient's reply again, following every rule.)\nPatient:`,{modelTier:'default',cache:false,fast:true,free:true});const g2=simGuard(r2.text,sim);if(!g2.why||g2.why.length<g.why.length)g=g2}catch(e){}}
+if(g.why&&/empty|broke character|revealed|English/.test(g.why)){try{const r2=await sample(`${base}\n\n(Your previous draft was rejected because ${g.why}. Rejected draft: «${g.t.slice(0,300)}». Write the patient's reply again, following every rule.)\nPatient:`,{modelTier:'default',cache:false,fast:true,free:true});const g2=simGuard(r2.text,sim);if(!g2.why||g2.why.length<g.why.length)g=g2}catch(e){}}
 const t=g.t||'…';if(b)b.innerHTML=linkDict(t);sim.msgs.push({r:'p',t});
 if((sim.evAt||[]).length&&n>=sim.evAt[0]&&(sim.evList||[]).length){sim.evAt.shift();const ev=sim.evList.shift();sim.msgs.push({r:'e',t:ev});pushB('e',ev)}
 save();if(S.simVoice&&simTTS){simTTS.speak(t.replace(/\([^)]*\)/g,'')).catch(()=>{})}}
