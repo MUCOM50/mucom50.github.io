@@ -37,7 +37,7 @@ function registerSW() {
 })();
 (async function boot() {
   try { S.api = await createApi(); }
-  catch (e) { console.error(e); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
+  catch (e) { console.error(e); hideSplash(); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
   registerSW();
   watchContentWrites(S.api);
   S.api.onAuth(async (u) => {
@@ -150,8 +150,15 @@ function notifyNew(a) {
 }
 
 /* ---------- التوجيه ---------- */
+// شاشة التحميل: تختفي بنعومة أول ما تجهز أول شاشة حقيقية
+export function hideSplash() {
+  const sp = document.getElementById("splash"); if (!sp || sp.classList.contains("out")) return;
+  sp.classList.add("out"); setTimeout(() => sp.remove(), 700);
+}
+setTimeout(hideSplash, 15000); // أمان: ما تبقى عالقة إذا صار خطأ
 export function render() {
   const app = $("#app");
+  if (!(S.user && !S.guest && S.profile === undefined)) requestAnimationFrame(hideSplash);
   if (!S.user) return renderLanding(app, doLogin, enterGuest);
   if (S.guest) { app.innerHTML = viewShell(); bindShell(); renderTab(); return; }
   if (S.profile === undefined) return (app.innerHTML = `<div class="boot"><img class="boot-logo" src="icons/logo-320.webp" alt="" width="120" height="120"></div>`);
