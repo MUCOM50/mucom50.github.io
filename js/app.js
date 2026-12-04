@@ -169,7 +169,7 @@ export function render() {
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
   try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role), name: S.user.displayName || "" })); } catch {}
-  if (/^#(lec|lecture|ann|hub)\//.test(location.hash)) setTimeout(routeHash, 50);
+  if (/^#(lec|lecture|ann|hub)\/|^#sem\b/.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
 }
@@ -479,6 +479,7 @@ async function routeHash() {
     if (S.anns.some((x) => x.id === m[1])) openAnn(m[1]);
     return;
   }
+  if (/^#sem\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).openSeminars(); }
   if ((m = h.match(/^#hub\/([\w-]+)(?:\/(\w+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./examhub.js")).openHub(m[2] || "info"); }
   if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return openLectureById(m[1]); }
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
@@ -507,7 +508,7 @@ function updateBadge() {
 function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
     ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${greeting()}
-    ${notifBanner()}<div id="hubcard"></div>`}
+    ${notifBanner()}<div id="hubcard"></div><div id="semcard"></div>`}
     <div class="search">${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
     <div class="cats" role="tablist">
       ${[["all", "الكل"], ...(S.guest ? [] : [["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"]]), ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
@@ -516,7 +517,7 @@ function renderFeed() {
     ${S.guest ? "" : `<div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
-  else { bindNotifBanner(); renderFun(); startPresence(); import("./examhub.js").then((m) => m.hubCard($("#hubcard"))).catch((e) => console.warn(e)); }
+  else { bindNotifBanner(); renderFun(); startPresence(); import("./examhub.js").then((m) => m.hubCard($("#hubcard"))).catch((e) => console.warn(e)); import("./seminars.js").then((m) => m.semCard($("#semcard"))).catch((e) => console.warn(e)); }
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
