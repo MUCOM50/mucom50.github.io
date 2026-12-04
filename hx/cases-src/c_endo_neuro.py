@@ -45,7 +45,7 @@ X("endo","wt","Addison disease",[
 "35|F|teacher|Baghdad|Fatigue, weight loss and darkening skin|جلدي اسود وضعفت|Hypothyroidism|non-smoker",
 "40|M|engineer|Basra|Dizziness on standing and salt craving|أدوخ من أوگف وأشتهي الملح|None|non-smoker",
 "30|F|housewife|Najaf|Vomiting and abdominal pain|أستفرغ وبطني|Vitiligo|non-smoker",
-"50|M|clerk|Mosul|Fatigue after stopping prednisolone|وقفت الكورتيزون وتعبت|Asthma on steroids|non-smoker",
+"50|M|clerk|Mosul|Fatigue, nausea and darkening of the gums and palm creases for months|تعبان ولثتي صارت سودة|Type 1 diabetes, vitiligo in his sister|non-smoker",
 "25|M|student|Erbil|Collapse with infection|طاح وحرارة|TB history|non-smoker"])
 
 X("endo","weak","Hyperosmolar hyperglycemic state",[
@@ -60,7 +60,7 @@ X("endo","wt","Iatrogenic Cushing syndrome",[
 "50|M|asthmatic|Basra|Weight gain and high sugars|سمنت والسكر صعد|Long-term prednisolone|non-smoker",
 "35|F|teacher|Najaf|Acne, hirsutism and weakness|حب ووجهي بيه شعر|Unknown herbal remedy|non-smoker",
 "60|M|retired|Mosul|Fractures and weakness|عظامي ضعيفة|RA on steroids|smoker",
-"30|F|nurse|Erbil|Depression and weight gain|زهگانة وسمنت|None|non-smoker"])
+"30|F|nurse|Erbil|Low mood, weight gain and thin skin that bruises easily|زهگانة وسمنت وجلدي يزرگ بسرعة|Uses a strong steroid skin-lightening cream from the market every day for 3 years|non-smoker"])
 
 X("endo","poly","New-onset type 1 diabetes",[
 "18|M|student|Baghdad|Thirst, polyuria and 7 kg weight loss in a month|عطشان وأبول هواية وضعفت|None|non-smoker",
@@ -73,7 +73,7 @@ X("endo","poly","New-onset type 1 diabetes",[
 X("neuro","weak","Ischemic stroke",[
 "68|M|retired|Baghdad|Sudden weakness of right arm and leg and slurred speech 2 h ago|إيدي ورجلي اليمين ثگلت وحچيي تغير|HTN, T2DM|smoker",
 "72|F|housewife|Najaf|Woke with left-sided weakness|گعدت الصبح ونصي اليسار ما يتحرك|AF not anticoagulated|relative gives history",
-"55|M|merchant|Basra|Sudden loss of vision in one eye then recovered|عيني انطفت شوية ورجعت|HTN|smoker",
+"55|M|merchant|Basra|Sudden loss of the right half of vision in both eyes since this morning; keeps bumping into things on the right|نص الشوف من اليمين راح، وأدگ بالأغراض|HTN|smoker",
 "60|M|teacher|Mosul|Dizziness, vomiting and unsteadiness|دايخ وأستفرغ وما أگدر أمشي|HTN|smoker",
 "45|F|nurse|Erbil|Sudden aphasia, no weakness|ما أگدر أحچي|Migraine with aura, on pill|non-smoker"])
 
@@ -86,7 +86,7 @@ X("neuro","head","Intracerebral hemorrhage",[
 
 X("neuro","head","Subarachnoid hemorrhage",[
 "45|F|teacher|Baghdad|Sudden worst headache of life during exercise|راسي انفجر فجأة أسوء وجع بحياتي|HTN|smoker",
-"50|M|engineer|Najaf|Thunderclap headache and neck stiffness|راسي وركبتي مشدودة|ADPKD in family|non-smoker",
+"50|M|engineer|Najaf|Thunderclap headache and neck stiffness|راسي انفجر ورگبتي مشدودة|ADPKD in family|non-smoker",
 "35|F|housewife|Basra|Headache and vomiting, photophobia|الضو يزعجني|None|non-smoker",
 "60|M|retired|Mosul|Collapse after headache|طاح بعد الوجع|HTN|smoker",
 "40|F|nurse|Erbil|Sentinel headache a week ago, now severe|من أسبوع راسي وجعني وهسة أكثر|None|smoker"])
@@ -131,7 +131,7 @@ X("neuro","weak","Parkinson disease",[
 "72|M|farmer|Diwaniyah|Shuffling gait and falls|يمشي خطوات صغيرة ويطيح|Pesticide exposure|smoker",
 "65|F|housewife|Najaf|Stiffness and small handwriting|إيدي مشدودة وخطي صغر|None|non-smoker",
 "70|M|retired|Basra|Constipation, low mood and smell loss|زهگان وما أشم|None|non-smoker",
-"60|M|teacher|Mosul|Tremor after starting anti-sickness drug|بعد دوا الاستفراغ صار رجفة|Metoclopramide|non-smoker"])
+"60|M|teacher|Mosul|Left hand tremor at rest for a year, his students say his voice became soft|إيدي اليسرى ترجف وأني گاعد، وصوتي صار واطي|None|non-smoker"])
 
 X("neuro","weak","Multiple sclerosis",[
 "28|F|teacher|Baghdad|Blurred painful vision in one eye|عيني توجعني ومغبشة|None|non-smoker",
@@ -144,8 +144,8 @@ X("neuro","weak","Bell's palsy",[
 "35|M|teacher|Baghdad|Woke with right facial droop and unable to close eye|وجهي اليمين ماله|None|non-smoker",
 "30|F|pregnant|Najaf|Facial weakness third trimester|وجهي انلوى|Pregnant|non-smoker",
 "40|M|diabetic|Basra|Facial weakness and ear pain|إذني توجعني ووجهي|T2DM|smoker",
-"25|F|student|Mosul|Facial droop with vesicles in ear|حبوب بإذني|None|non-smoker",
-"60|M|retired|Erbil|Facial weakness sparing forehead plus arm weakness|وجهي وإيدي|HTN|smoker"])
+"25|F|student|Mosul|Facial droop since yesterday with food tasting strange and sounds too loud in one ear|وجهي انلوى، والأكل طعمه تغير، والأصوات عالية بإذني|None|non-smoker",
+"60|M|retired|Erbil|Left face weak including the forehead, came on over a day after a cold; cannot whistle|نص وجهي اليسار ماله حتى الجبهة|HTN|smoker"])
 
 X("neuro","head","Tuberculous meningitis",[
 "30|M|laborer|Baghdad|Headache and fever for 3 weeks, personality change|راسي من 3 أسابيع ويتصرف غريب|TB contact|smoker",
