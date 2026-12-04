@@ -164,7 +164,7 @@ function start(u, ok) {
     async stat(d) { const a = await getApi(); if (!a) return; await withTimeout(authP, 12000); await a.add("hxstats", { ...d, at: NOW }); },
     async stats() { const a = await getApi(); if (!a) throw new Error("offline"); await withTimeout(authP, 12000); return a.query("hxstats", { orderBy: [["at", "desc"]], limit: 2000 }); }
   };
-  const s = document.createElement("script"); s.src = "app.js?v=30"; document.body.appendChild(s);
+  const s = document.createElement("script"); s.src = "app.js?v=31"; document.body.appendChild(s);
 }
 
 /* ---------- التشغيل: بعد ما كل التعريفات فوق تجهز ---------- */
