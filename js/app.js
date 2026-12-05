@@ -609,7 +609,7 @@ async function apkSheet() {
   const mb = v ? (v.size / 1048576).toFixed(1) + " MB" : "";
   openSheet(`<div class="detail"><h2>📱 تطبيق MUCOM 50 للأندرويد</h2>
     <p>نفس المنصة بس كتطبيق حقيقي: أيقونة بقائمة التطبيقات، يفتح بملء الشاشة، والإشعارات توصلك باسم التطبيق. أي تحديث بالمنصة يوصله تلقائياً — ما تحتاج تنزّله مرة ثانية.</p>
-    ${v ? `<a class="btn primary block" href="app/mucom50.apk" download="MUCOM50.apk">⬇️ تحميل التطبيق${mb ? ` (${mb})` : ""}</a><p class="fine" style="text-align:center">النسخة 1.0.${esc(String(v.vc))}</p>` : `<p class="warn">التطبيق ديتجهّز — جرّب بعد شوية.</p>`}
+    ${v ? `<a class="btn primary block" style="text-decoration:none" href="app/mucom50.apk" download="MUCOM50.apk">⬇️ تحميل التطبيق${mb ? ` <bdi dir="ltr">(${mb})</bdi>` : ""}</a><p class="fine" style="text-align:center">النسخة 1.0.${esc(String(v.vc))}</p>` : `<p class="warn">التطبيق ديتجهّز — جرّب بعد شوية.</p>`}
     <h3>طريقة التثبيت</h3>
     <ol class="steps"><li>اضغط <b>تحميل</b> وانتظر يكمل.</li>
     <li>افتح الملف <b>MUCOM50.apk</b> من الإشعار أو من «التنزيلات».</li>
