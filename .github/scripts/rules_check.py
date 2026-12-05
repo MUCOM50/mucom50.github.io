@@ -26,9 +26,13 @@ try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كرو
     firebase_admin.initialize_app(credentials.Certificate(info)); db = firestore.client()
     ut = (R.get("updateTime") or "").rstrip("Z"); b, _, frac = ut.partition(".")
     since = datetime.fromisoformat(b + ("." + frac[:6].ljust(6, "0") if frac else "") + "+00:00") if ut else None
-    weeks = list(db.collection("league").order_by("__name__", direction=firestore.Query.DESCENDING).limit(2).stream())
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo("Asia/Baghdad")).date(); fri = today - timedelta(days=(today.weekday() - 4) % 7)   # الأسبوع يبدي الجمعة (نفس js/zgame.js)
     lg = []
-    for w in weeks:
+    for wk in (fri, fri - timedelta(days=7)):
+        w = db.document(f"league/{wk.isoformat()}").get()
+        if not w.exists: lg.append({"wk": w.id, "exists": False}); continue
         d = w.to_dict() or {}; m = w.reference.collection("m")
         tot = m.count().get()[0][0].value
         new_ = m.where(filter=FieldFilter("at", ">", since)).count().get()[0][0].value if since else None
@@ -36,6 +40,6 @@ try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كرو
     out["league"] = lg
 except Exception as e: out["leagueErr"] = f"{type(e).__name__}: {str(e)[:160]}"
 print(json.dumps({k: v for k, v in out.items() if k not in ("league",)}, ensure_ascii=False))
-print("league weeks:", [(x["wk"], x["members"], x["membersSinceRules"]) for x in out.get("league", [])])
+print("league weeks:", [(x["wk"], x.get("members"), x.get("membersSinceRules")) for x in out.get("league", [])])
 if os.environ.get("OUT"):
     json.dump(out, open(os.path.join(os.environ["OUT"], "live.json"), "w"), ensure_ascii=False, indent=1, default=str)
