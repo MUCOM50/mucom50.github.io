@@ -1,0 +1,101 @@
+# 🚀 ينشر قواعد Firestore بأمان — نقلتين بس مسموحة، وكل وحدة مقفولة بالبصمة:
+#   league-v3 : المنشور هسة لازم يكون v1 بالضبط → نبدّل قسم «دوري الكروبات» بس بنسخة v3 (نفس LEAGUE_RULES بـ js/zgame.js)
+#               والناتج لازم يطلع v3 بالضبط (نفس الملف اللي عند الممثل) — أي اختلاف = ما نلمس شي
+#   rollback  : يرجّع آخر نسخة v1 محفوظة بسيرفر Firebase (Firebase يحتفظ بكل النسخ القديمة)
+# القواعد ما تنحفظ بالمستودع (بيها إيميل المالك): تنقرا من السيرفر نفسه، وما ينطبع منها ولا سطر — التقرير الكامل يتشفّر
+import json, os, re, sys, hashlib
+from google.oauth2 import service_account
+from google.auth.transport.requests import AuthorizedSession
+
+V1 = "dbbd87747ae53977dad4dff00f417435a6358c43d89cdebfdb53f9bbbc0b3816"
+V3 = "11f6d1759f94c2e5a77aa60298470364395e619ea704ab1984405a4e0761bda8"
+NAME = {V1: "v1", V3: "v3"}
+API = "https://firebaserules.googleapis.com/v1"
+ROOT = os.environ.get("GITHUB_WORKSPACE", ".")
+OUT = os.environ.get("OUT", "")
+action = (os.environ.get("ACTION") or json.load(open(os.path.join(ROOT, ".github/rules/publish.json")))["action"]).strip()
+info = json.loads(os.environ["SA"]); pid = info["project_id"]
+ses = AuthorizedSession(service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/firebase"]))
+REL = f"projects/{pid}/releases/cloud.firestore"
+rep = {"action": action, "log": []}
+
+def say(msg, **secret):           # السطر العام بالـ log (بدون أي نص قواعد) + التفاصيل للتقرير المشفّر بس
+    print(msg); rep["log"].append({"msg": msg, **secret})
+def done(code=0, **kw):
+    rep.update(kw)
+    if OUT:
+        os.makedirs(OUT, exist_ok=True); json.dump(rep, open(os.path.join(OUT, "publish.json"), "w"), ensure_ascii=False, indent=1)
+    sys.exit(code)
+def norm(t): return "\n".join(l.rstrip() for l in t.replace("\r\n", "\n").strip().split("\n"))
+def sha(t): return hashlib.sha256(norm(t).encode()).hexdigest()
+def label(h): return NAME.get(h, "غير معروفة")
+def get_ruleset(name):
+    r = ses.get(f"{API}/{name}", timeout=30)
+    if r.status_code != 200: say(f"قراءة النسخة فشلت: {r.status_code}", body=r.text[:600]); done(1)
+    files = r.json().get("source", {}).get("files", [])
+    if len(files) != 1: say(f"عدد ملفات القواعد غير متوقع: {len(files)}"); done(1)
+    return files[0]
+def live():
+    r = ses.get(f"{API}/{REL}", timeout=30)
+    if r.status_code != 200: say(f"قراءة الإصدار المنشور فشلت: {r.status_code}", body=r.text[:600]); done(1)
+    R = r.json(); f = get_ruleset(R["rulesetName"])
+    return R, f
+def point_release(ruleset_name):
+    r = ses.patch(f"{API}/{REL}", json={"release": {"name": REL, "rulesetName": ruleset_name}}, timeout=30)
+    if r.status_code != 200:
+        say(f"تبديل الإصدار المنشور رُفض: {r.status_code}" + (" (الحساب ما عنده صلاحية نشر القواعد)" if r.status_code == 403 else ""), body=r.text[:800]); done(1)
+def league_span(lines):
+    s = [i for i, l in enumerate(lines) if l.startswith("    // ⚡ الزون — دوري الكروبات")]
+    if len(s) != 1: return None
+    m = [i for i in range(s[0], len(lines)) if lines[i].strip().startswith("match /league/{wk}")]
+    if not m: return None
+    d = 0
+    for e in range(m[0], len(lines)):
+        d += lines[e].count("{") - lines[e].count("}")
+        if d == 0: return s[0], e
+    return None
+
+R0, f0 = live(); h0 = sha(f0["content"])
+rep["before"] = {"ruleset": R0["rulesetName"], "updated": R0.get("updateTime"), "sha": h0}
+say(f"المنشور هسة: {label(h0)} (بصمة {h0[:12]}، آخر نشر {R0.get('updateTime', '?')})")
+
+if action == "league-v3":
+    if h0 == V3: say("v3 منشورة أصلاً — ما يحتاج شي ✅"); done(0, result="already")
+    if h0 != V1: say("⛔ المنشور مو v1 ولا v3 — ما راح ألمس القواعد. (أحد نشر نسخة ثانية؟ لازم تتراجع يدوياً)"); done(1, result="unknown-live")
+    zg = open(os.path.join(ROOT, "js/zgame.js"), encoding="utf-8").read()
+    m = re.search(r"LEAGUE_RULES\s*=\s*`([^`]*)`", zg)
+    if not m: say("⛔ ما لگيت LEAGUE_RULES بـ js/zgame.js"); done(1)
+    L = norm(f0["content"]).split("\n"); sp = league_span(L)
+    if not sp: say("⛔ ما لگيت قسم الدوري بالقواعد المنشورة بشكل واضح"); done(1)
+    new = "\n".join(L[:sp[0]] + m.group(1).split("\n") + L[sp[1] + 1:]) + "\n"
+    h1 = sha(new)
+    if h1 != V3: say(f"⛔ الناتج مو v3 بالضبط (بصمة {h1[:12]}) — ما نشرت شي"); done(1, result="mismatch")
+    say(f"الناتج = v3 بالضبط ✅ (بدّلت الأسطر {sp[0] + 1}–{sp[1] + 1} بس، والباقي حرفياً نفس المنشور)")
+    r = ses.post(f"{API}/projects/{pid}/rulesets", json={"source": {"files": [{"name": f0.get("name") or "firestore.rules", "content": new}]}}, timeout=60)
+    if r.status_code != 200:
+        say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}" + (" — الحساب ما عنده صلاحية" if r.status_code == 403 else " — خطأ ترجمة القواعد"), body=r.text[:1500]); done(1, result="create-failed")
+    rs = r.json()["name"]; say("انحفظت النسخة الجديدة بالسيرفر (بعدها مو منشورة)", ruleset=rs)
+    point_release(rs)
+elif action == "rollback":
+    if h0 == V1: say("v1 منشورة أصلاً — ما يحتاج رجوع"); done(0, result="already")
+    tok, target = "", None
+    for _ in range(5):   # Firebase يرتبهن من الأحدث للأقدم
+        r = ses.get(f"{API}/projects/{pid}/rulesets", params={"pageSize": 50, **({"pageToken": tok} if tok else {})}, timeout=30)
+        if r.status_code != 200: say(f"قائمة النسخ فشلت: {r.status_code}", body=r.text[:600]); done(1)
+        J = r.json()
+        for it in J.get("rulesets", []):
+            if it["name"] == R0["rulesetName"]: continue
+            if sha(get_ruleset(it["name"])["content"]) == V1: target = it["name"]; break
+        tok = J.get("nextPageToken", "")
+        if target or not tok: break
+    if not target: say("⛔ ما لگيت نسخة v1 محفوظة بالسيرفر"); done(1, result="no-v1")
+    say("لگيت آخر نسخة v1 — راح أرجعها", ruleset=target); point_release(target)
+else:
+    say(f"⛔ أمر غير معروف: {action}"); done(1)
+
+R1, f1 = live(); h1 = sha(f1["content"])
+want = V3 if action == "league-v3" else V1
+rep["after"] = {"ruleset": R1["rulesetName"], "updated": R1.get("updateTime"), "sha": h1}
+ok = h1 == want
+say(("✅ " if ok else "⛔ ") + f"المنشور هسة: {label(h1)} (بصمة {h1[:12]})" + ("" if ok else " — مو اللي متوقع!"))
+done(0 if ok else 1, result="published" if ok else "verify-failed", rollbackTo=R0["rulesetName"])
