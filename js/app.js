@@ -479,6 +479,7 @@ async function routeHash() {
     if (S.anns.some((x) => x.id === m[1])) openAnn(m[1]);
     return;
   }
+  if ((m = h.match(/^#grimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./grades.js")).importGradesLink(m[1]); }
   if ((m = h.match(/^#semimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).importFromLink(m[1]); }
   if (/^#sem\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).openSeminars(); }
   if ((m = h.match(/^#hub\/([\w-]+)(?:\/(\w+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./examhub.js")).openHub(m[2] || "info"); }
