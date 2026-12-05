@@ -8,7 +8,7 @@ import { getSubjects, getLecturesOf } from "./state.js";
 export async function openCompose({ ann = null, draft = null } = {}) {
   const src = ann || draft || {};
   const editing = !!ann, fromDraft = draft && !draft.isTemplate;
-  const targets = isStaff() ? TARGETS : [S.profile.leaderOf];
+  const targets = isStaff() ? [...TARGETS, "D"] : [S.profile.leaderOf]; // D = 🧪 تجربة: ما ينتمي إلها أي طالب، وتروح لقناة التجربة
   const title = editing ? "تعديل التبليغ" : fromDraft ? "مسودة" : "تبليغ جديد";
   const body = openSheet(`<form id="cmp" class="form">
     <h2>${title}</h2>

@@ -25,7 +25,7 @@ export function parseNum(v) {
   return { number: a || null, numTo: b > a ? b : null };
 }
 export const numLabel = (l) => (!l || !l.number ? "" : l.numTo && l.numTo > l.number ? (l.numTo - l.number === 1 ? `${l.number}+${l.numTo}` : `${l.number}–${l.numTo}`) : String(l.number));
-export const targetLabel = (t) => (t === "all" ? "كل الدفعة" : t.length === 1 ? `مجموعة ${t}` : `كروب ${t}`);
+export const targetLabel = (t) => (t === "D" ? "🧪 تجربة (الكادر بس)" : t === "all" ? "كل الدفعة" : t.length === 1 ? `مجموعة ${t}` : `كروب ${t}`);
 
 export function toast(msg, kind = "") {
   const t = $("#toast"); t.textContent = msg; t.className = "show " + kind;
