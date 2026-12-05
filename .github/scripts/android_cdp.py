@@ -1,8 +1,13 @@
 # يسوق المنصة داخل التطبيق عبر Chrome DevTools: دخول تجريبي، تنقل، وضع الدراسة، الموسيقى، الرجوع، الإعدادات
 import json, subprocess, sys, time, requests, websocket
 OUT = sys.argv[1]
-def adb(*a): return subprocess.run(["adb", *a], capture_output=True, text=True).stdout
-def shot(n): open(f"{OUT}/{n}.png", "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+def adb(*a, t=60):
+    # كل أمر adb إله حد أقصى للوقت — حتى ما يعلّك الفحص إذا أندرويد ما رجّع جواب (صار بأندرويد 16 ويا am start -W)
+    try: return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=t).stdout
+    except subprocess.TimeoutExpired: print(f"  ⚠️ adb timeout: {' '.join(a)[:80]}"); return ""
+def shot(n):
+    try: open(f"{OUT}/{n}.png", "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout)
+    except subprocess.TimeoutExpired: pass
 def page():
     for _ in range(20):
         try:
@@ -85,13 +90,13 @@ if s3["logged"]:
 y0 = p.ev("scrollY"); adb("shell", "input", "swipe", "540", "1800", "540", "700", "300"); time.sleep(1.5); y1 = p.ev("scrollY")
 ok("السحب باللمس يمرّر الصفحة", (y1 or 0) > (y0 or 0), f"{y0} → {y1}"); shot("24-scrolled")
 # 🛡️ هجوم: تطبيق ثاني يحاول يفتح موقع غريب (صفحة دخول مزيفة مثلاً) داخل تطبيقنا
-adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "https://example.com/fake-login?evil=1",
+adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "https://example.com/fake-login?evil=1",
     "-n", "com.mucom50.app/com.google.androidbrowserhelper.trusted.LauncherActivity"); time.sleep(12)
 urls = [t.get("url", "") for t in requests.get("http://localhost:9222/json/list", timeout=5).json() if t.get("type") == "page"]
 shot("25-foreign-url")
 ok("رابط موقع غريب من تطبيق ثاني ينرفض", not any("example.com" in u for u in urls) and any("mucom50.github.io" in u for u in urls), " | ".join(urls)[:220])
 # رابط شرعي لصفحة داخلية (Hx50) لازم ينفتح بالتطبيق
-adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "https://mucom50.github.io/hx/",
+adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "https://mucom50.github.io/hx/",
     "-n", "com.mucom50.app/com.google.androidbrowserhelper.trusted.LauncherActivity"); time.sleep(10)
 urls = [t.get("url", "") for t in requests.get("http://localhost:9222/json/list", timeout=5).json() if t.get("type") == "page"]
 shot("26-hx-deeplink")
