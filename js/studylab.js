@@ -36,10 +36,10 @@ const head = (t, s = "") => { $("#sl-t", R).textContent = t; $("#sl-s", R).inner
 const body = (h) => { const b = $("#sl-b", R); b.innerHTML = h; b.scrollTop = 0; return b; };
 
 /* ====================== 🔬 المايكروسكوب الحي ====================== */
-const ID_K = ["adult", "egg", "scolex", "mature", "gravid", "cyst", "sand", "cercaria"]; // مو بطاقات ولا دورات حياة (بيها الجواب مكتوب)
+const ID_K = ["adult", "male", "female", "egg", "scolex", "mature", "gravid", "cyst", "sand", "cercaria"]; // مو بطاقات ولا دورات حياة (بيها الجواب مكتوب)
 let TM = null;
 // أسماء عامة للمراحل بالاختيارات (حتى الاختيار الصح ما ينكشف من اسمه)
-const STG = { adult: "Adult", egg: "Egg / Ovum", scolex: "Scolex", mature: "Mature segment", gravid: "Gravid segment", cyst: "Cyst (larval stage)", sand: "Hydatid sand", cercaria: "Cercaria" };
+const STG = { adult: "Adult", male: "Adult male", female: "Adult female", egg: "Egg / Ovum", scolex: "Scolex", mature: "Mature segment", gravid: "Gravid segment", cyst: "Cyst (larval stage)", sand: "Hydatid sand", cercaria: "Cercaria" };
 // صور المايكروسكوب: مجموعة منتقاة يدوياً — كل صورة سلايد وحدة (مو كولاج)، بدون أي كتابة تكشف الجواب، ومربّعة ومتوسّطة
 let MIC = null;
 const micSet = () => (MIC = MIC || fetch("data/para2/mic.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}))); 
