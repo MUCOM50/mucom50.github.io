@@ -600,14 +600,30 @@ const isStandalone = () => matchMedia("(display-mode: standalone)").matches || n
 const apkVer = () => { try { return localStorage.getItem("mucom50.apk") || ""; } catch { return ""; } };
 const isAndroid = () => /android/i.test(navigator.userAgent);
 function apkRow() {
-  if (apkVer()) return `<div class="me-row"><i>📱</i><span><strong>تطبيق الأندرويد</strong><small class="ok">شغّال من التطبيق ✓ · 1.0.${esc(apkVer())}</small></span></div>`;
+  if (apkVer()) { setTimeout(apkCheckRow, 0); return `<div class="me-row" id="apk-row"><i>📱</i><span><strong>تطبيق الأندرويد</strong><small class="ok" id="apk-st">شغّال من التطبيق ✓ · 1.0.${esc(apkVer())}</small></span></div>`; }
   if (!isAndroid()) return "";
   return `<div class="me-row"><i>📱</i><span><strong>تطبيق الأندرويد</strong><small>نزّله وثبّته مباشرة — بدون Google Play</small></span><button class="btn sm primary" id="apk">تحميل</button></div>`;
 }
+// تحديثات التطبيق: النسخة المثبّتة توصلنا من رابط الفتح (?v=)؛ إذا اكو أحدث نعرض «تحديث»
+async function apkLatest() { try { return await (await fetch("app/version.json", { cache: "no-store" })).json(); } catch { return null; } }
+async function apkCheckRow() {
+  const v = await apkLatest(), mine = +apkVer() || 0, row = document.getElementById("apk-row");
+  if (!v || !row || !(v.vc > mine)) return;
+  const st = document.getElementById("apk-st"); if (st) { st.className = "warn"; st.textContent = `نسختك 1.0.${mine} · متوفر تحديث 1.0.${v.vc} (أمان أعلى)`; }
+  if (!document.getElementById("apk")) { const b = document.createElement("button"); b.className = "btn sm primary"; b.id = "apk"; b.textContent = "تحديث"; b.onclick = apkSheet; row.appendChild(b); }
+}
+async function apkNudge() {
+  const mine = +apkVer() || 0; if (!mine || !navigator.onLine) return;
+  const v = await apkLatest(); if (!v || !(v.vc > mine)) return;
+  try { if (localStorage.getItem("mucom50.apkNudge") === String(v.vc)) return; localStorage.setItem("mucom50.apkNudge", String(v.vc)); } catch {}
+  toast("📱 متوفر تحديث أمان لتطبيق الأندرويد — من «حسابي» ← الإعدادات");
+}
+setTimeout(apkNudge, 6000);
 async function apkSheet() {
-  let v = null; try { v = await (await fetch("app/version.json", { cache: "no-store" })).json(); } catch {}
+  const v = await apkLatest(), mine = +apkVer() || 0;
   const mb = v ? (v.size / 1048576).toFixed(1) + " MB" : "";
   openSheet(`<div class="detail"><h2>📱 تطبيق MUCOM 50 للأندرويد</h2>
+    ${mine && v && v.vc > mine ? `<p class="warn">عندك النسخة 1.0.${mine}. التحديث يتثبت فوقها مباشرة وكل بياناتك تبقى.</p>` : ""}
     <p>نفس المنصة بس كتطبيق حقيقي: أيقونة بقائمة التطبيقات، يفتح بملء الشاشة، والإشعارات توصلك باسم التطبيق. أي تحديث بالمنصة يوصله تلقائياً — ما تحتاج تنزّله مرة ثانية.</p>
     ${v ? `<a class="btn primary block" style="text-decoration:none" href="app/mucom50.apk" download="MUCOM50.apk">⬇️ تحميل التطبيق${mb ? ` <bdi dir="ltr">(${mb})</bdi>` : ""}</a><p class="fine" style="text-align:center">النسخة 1.0.${esc(String(v.vc))} · يحتاج أندرويد ${esc(String(v.minAndroid || 7))} أو أحدث</p>` : `<p class="warn">التطبيق ديتجهّز — جرّب بعد شوية.</p>`}
     <div class="apk-sec"><b>🔐 الأمان</b>
