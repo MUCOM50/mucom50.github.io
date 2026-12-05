@@ -18,12 +18,18 @@ jobs:
         with: { python-version: "3.12" }
       - name: Compile lock (no secrets here)
         run: |
-          python -m pip install -q pip-tools==7.4.1
-          pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url \
-            -o .github/requirements.lock .github/requirements.in
-          # تأكد إن القفل ينصّب فعلاً بالبصمات
-          python -m venv /tmp/v && /tmp/v/bin/pip install -q --require-hashes --no-deps -r .github/requirements.lock
-          /tmp/v/bin/python -c "import firebase_admin, cryptography; print('ok', firebase_admin.__version__, cryptography.__version__)"
+          set -o pipefail; mkdir -p "$RUNNER_TEMP/log"
+          {
+            python -m pip install -q "pip==24.3.1" "pip-tools==7.4.1"
+            pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url \
+              -o .github/requirements.lock .github/requirements.in
+            # تأكد إن القفل ينصّب فعلاً بالبصمات وبدون أي شي زايد
+            python -m venv /tmp/v && /tmp/v/bin/pip install -q --require-hashes --no-deps -r .github/requirements.lock
+            /tmp/v/bin/python -c "import firebase_admin, cryptography, google.cloud.firestore; print('ok', firebase_admin.__version__, cryptography.__version__)"
+          } 2>&1 | tee "$RUNNER_TEMP/log/lock.txt"
+      - name: Seal log
+        if: always()
+        run: bash .github/scripts/seal.sh pack "$RUNNER_TEMP/log" "$RUNNER_TEMP/sealed" lock && bash .github/scripts/seal.sh push "$RUNNER_TEMP/sealed" ci/deps-lock
       - name: Commit
         run: |
           git config user.name "mucom50-bot"; git config user.email "actions@users.noreply.github.com"
