@@ -1,0 +1,206 @@
+// 📄 ملازمي — أي طالب يرفع أي ملف PDF (مو بس ملازم المنصة) ومحرّك الزون يشتغل عليه:
+// خلاصة منظمة ← قراءة أو استذكار نشط ← «اشرحلي هالقسم» ← أدوات المساعد ← مراجعة متباعدة
+//  • الملف نفسه يبقى بتلفون الطالب (IndexedDB) — ما يترفع على Firebase. ينبعث بس للمساعد الذكي حتى يقراه مرة وحدة.
+//  • الخلاصة تنحفظ بنفس مكان «الملف اللي اخترته» (mucom50.mdg.<id>) فكل أدوات المساعد تشتغل عليها مباشرة.
+//  • الملف الصغير (≤ 18MB و ≤ 40 صفحة) ينقرا كامل حتى لو مصوّر. الكبير يتقسّم لأجزاء (~30 صفحة) من نصّه.
+import { $, $$, esc, toast, openSheet, closeSheet } from "./ui.js";
+import * as Z from "./zonecore.js";
+import { SUBJ } from "./mysubjects.js";
+
+const PDFJS = new URL("../vendor/pdfjs/pdf.min.mjs", import.meta.url).href;
+const WORKER = new URL("../vendor/pdfjs/pdf.worker.min.mjs", import.meta.url).href;
+const MB = 1048576, INLINE_MAX = 18 * MB, INLINE_PAGES = 40, PART_PAGES = 30, PART_CHARS = 60000, MAX_PARTS = 10, MAX_ITEMS = 60;
+const LSK = (id) => "mucom50.mdg." + id;
+const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return v === undefined ? null : false; } };
+const SUBJS = SUBJ.filter((s) => s.k !== "surgery");
+
+/* ---------- البيانات ---------- */
+export const items = () => (Z.zone().mine = Z.zone().mine || []);
+export const get = (id) => items().find((m) => m.id === id);
+const subjOf = (m) => SUBJ.find((s) => s.k === m.subj);
+// شكل «محاضرة» حتى شاشة الدراسة والمساعد يتعاملون وياها مثل أي محاضرة
+export const asLecture = (m) => ({ id: m.id, title: m.title, kind: "theory", section: m.n > 1 ? `جزء ${m.k} من ${m.n}` : "", subject: "_mine", links: [], mine: true, topics: m.topics || [] });
+export const lectures = () => items().filter((m) => m.ok).map(asLecture);
+export async function doneSet() { return new Set(items().filter((m) => m.done).map((m) => m.id)); }
+export function markDone(id) { const m = get(id); if (!m) return; m.done = Date.now(); Z.enroll({ [id]: m.done }); Z.save(); }
+// «مادة» افتراضية للزون: أجزاء نفس الملف سوا
+export function subjectFor(id) {
+  const m = get(id); if (!m) return null;
+  const grp = items().filter((x) => x.g === m.g && x.ok).sort((a, b) => a.k - b.k), s = subjOf(m);
+  return { c: { k: "_mine", en: s ? s.en : "ملازمي", ar: m.base || m.title, ic: "📄", hue: s ? s.hue : 42 }, lec: grp.map(asLecture), fin: grp.filter((x) => x.done).length, mine: true };
+}
+export const planFor = (d) => ({ order: d.lec.map((l) => ({ id: l.id, mins: 25 })), how: { t: "", s: [] }, mins: 60, mine: true });
+
+/* ---------- تخزين الملف الأصلي بالتلفون (IndexedDB) ---------- */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open("mucom50-mine", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const tx = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction("f", mode), q = fn(t.objectStore("f")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+const putFile = (g, blob) => tx("readwrite", (s) => s.put(blob, g)).catch(() => null);
+const getFile = (g) => tx("readonly", (s) => s.get(g)).catch(() => null);
+const delFile = (g) => tx("readwrite", (s) => s.delete(g)).catch(() => null);
+export async function openOriginal(id) {
+  const m = get(id), f = m && (await getFile(m.g));
+  if (!f) return toast("الملف الأصلي مو محفوظ بهالتلفون", "err");
+  const u = URL.createObjectURL(f); window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+
+/* ---------- قراءة الـ PDF بالتلفون ---------- */
+async function pdfInfo(file, wantText) {
+  try {
+    const pdfjs = await import(PDFJS); pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/cmaps/", cMapPacked: true }).promise;
+    const pages = [];
+    if (wantText) for (let i = 1; i <= doc.numPages; i++) { const c = await (await doc.getPage(i)).getTextContent(); pages.push(c.items.map((x) => x.str).join(" ").replace(/\s+/g, " ").trim()); }
+    return { n: doc.numPages, pages };
+  } catch (e) { console.warn("pdf", e); return { n: 0, pages: [] }; }
+}
+// الأجزاء: كل جزء لحد 30 صفحة أو 60 ألف حرف
+function partsOf(pages) {
+  const out = []; let cur = null;
+  pages.forEach((t, i) => {
+    if (!cur || cur.to - cur.from + 1 >= PART_PAGES || cur.chars + t.length > PART_CHARS) { cur = { from: i + 1, to: i + 1, chars: 0, text: [] }; out.push(cur); }
+    cur.to = i + 1; cur.chars += t.length; cur.text.push(`[page ${i + 1}] ${t}`);
+  });
+  return out;
+}
+
+/* ---------- الخلاصة بالمساعد ---------- */
+const ASK = (title) => `This is study material a medical student uploaded: "${title}".
+1) "digest": rewrite ALL of its educational content as dense structured study notes in English (headings with #, bullet points, keep every fact, number, drug name, classification, mechanism, table (as rows "a | b | c") and clinical point; skip decoration). Max ~2500 words. Do not add facts that are not in the material.
+2) "topics": 3-7 main topics (short textbook phrases).
+JSON only: {"digest":"...","topics":["..."]}`;
+async function digest(title, part) {
+  const ai = await import("./ai.js");
+  if (!(await ai.aiReady())) throw new Error("off");
+  ai.useQuota();
+  const parts = part.blob ? [{ inlineData: { mimeType: "application/pdf", data: await b64(part.blob) } }, { text: ASK(title) }] : [{ text: `${ASK(title)}\n\nMATERIAL (pages ${part.from}-${part.to}):\n${part.text.join("\n").slice(0, PART_CHARS + 4000)}` }];
+  const out = await ai.geminiRaw([{ role: "user", parts }], "Reply with JSON only.", { json: true, max: 9000 });
+  const j = JSON.parse(String(out).replace(/^```json|```$/g, "").trim());
+  if (!j.digest || j.digest.length < 150) throw new Error("empty");
+  return { text: String(j.digest).slice(0, 30000), topics: (j.topics || []).map(String).slice(0, 7) };
+}
+const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+const errMsg = (e) => (e && e.message === "off" ? "المساعد الذكي مو مفعّل هسة" : e && e.message === "daily" ? "خلصت طاقة المساعد اليوم — الباقي يكمل باچر من «ملازمي»" : e && e.message === "empty" ? "ما گدر يطلع محتوى من الملف — يمكن محمي أو فارغ" : e && e.message === "space" ? "ذاكرة التلفون للمنصة امتلت — احذف ملزمة قديمة من «ملازمي»" : "صار خطأ بالقراءة — جرّب مرة ثانية");
+
+/* ---------- الرفع ---------- */
+export async function upload(onDone) {
+  if (items().length >= MAX_ITEMS) return toast("وصلت الحد (60 جزء) — احذف ملازم قديمة أول", "err");
+  const { pickPdf } = await import("./lecai.js");
+  const file = await pickPdf(); if (!file) return;
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("لازم يكون ملف PDF", "err");
+  const base = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 90) || "ملزمتي";
+  const b = openSheet(`<div class="form mn-up">
+    <h2>📄 ملزمة جديدة للزون</h2>
+    <p class="muted small" dir="auto">${esc(file.name)} · ${file.size < MB ? Math.max(1, Math.round(file.size / 1024)) + " KB" : (file.size / MB).toFixed(1) + " MB"}</p>
+    <label class="field"><span>الاسم</span><input id="mn-t" value="${esc(base)}" maxlength="90" dir="auto"></label>
+    <label class="field"><span>المادة <small class="muted">(اختياري — حتى ينحسب وقتك عليها)</small></span><div class="chips" id="mn-s">${SUBJS.map((s) => `<button type="button" class="chip" data-s="${s.k}">${s.ic} ${esc(s.en)}</button>`).join("")}<button type="button" class="chip on" data-s="">📎 غير ذلك</button></div></label>
+    <p class="muted small">🔒 الملف يبقى بتلفونك وما يترفع للمنصة. المساعد يقراه مرة وحدة ويطلّع منه خلاصة تدرس منها بالزون.</p>
+    <button class="btn primary block" id="mn-go">⚡ خلي الزون يشتغل عليها</button>
+    <div class="mn-prog" id="mn-p" hidden></div></div>`);
+  let subj = "";
+  $$("#mn-s [data-s]", b).forEach((x) => (x.onclick = () => { subj = x.dataset.s; $$("#mn-s .chip", b).forEach((y) => y.classList.toggle("on", y === x)); }));
+  $("#mn-go", b).onclick = async () => {
+    const title = $("#mn-t", b).value.trim() || base, go = $("#mn-go", b), pr = $("#mn-p", b);
+    go.disabled = true; pr.hidden = false;
+    const step = (t) => { pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
+    try {
+      step("يفحص الملف…");
+      const small = file.size <= INLINE_MAX;
+      let info = await pdfInfo(file, false);
+      let plan;
+      if (small && (!info.n || info.n <= INLINE_PAGES)) plan = [{ from: 1, to: info.n || 0, blob: file }];
+      else {
+        step(`الملف ${info.n ? info.n + " صفحة" : "كبير"} — يقرا النص حتى يقسّمه لأجزاء…`);
+        info = await pdfInfo(file, true);
+        const chars = info.pages.reduce((a, t) => a + t.length, 0);
+        if (info.n && chars < info.n * 80) { if (small) plan = [{ from: 1, to: info.n, blob: file }]; else throw new Error("scan"); }
+        else plan = partsOf(info.pages);
+        if (plan.length > MAX_PARTS) throw new Error("big");
+      }
+      const g = "my_" + Date.now().toString(36), n = plan.length, made = [];
+      if (file.size <= 40 * MB) await putFile(g, file);
+      for (let k = 0; k < n; k++) {
+        const p = plan[k], id = n > 1 ? `${g}_${k + 1}` : g;
+        const m = { id, g, k: k + 1, n, base: title, title: n > 1 ? `${title} — ${k + 1}/${n}` : title, subj, at: Date.now(), size: file.size, pages: p.to ? [p.from, p.to] : null, ok: false };
+        items().push(m); made.push(m);
+        if (!p.blob) m.pend = { from: p.from, to: p.to };
+      }
+      Z.save();
+      await process(made, plan, title, step);
+      const ok = made.filter((m) => m.ok).length;
+      closeSheet();
+      toast(ok === n ? `⚡ جاهزة — ${n > 1 ? `${n} أجزاء` : "افتحها وابدأ"}` : `جهز ${ok} من ${n} — الباقي يكمل من «ملازمي»`, ok ? "ok" : "err");
+      if (onDone) onDone(made.find((m) => m.ok) || null);
+    } catch (e) {
+      console.error(e);
+      go.disabled = false;
+      pr.innerHTML = `<p class="err-t">${e.message === "scan" ? "الملف مصوّر (صور بدون نص) وأكبر من 18MB — قسّمه لملفات أصغر وارفعها." : e.message === "big" ? "الملف كلش كبير (أكثر من 300 صفحة تقريباً) — ارفع الفصل اللي تحتاجه بس." : errMsg(e)}</p>`;
+    }
+  };
+}
+// يقرا الأجزاء وحدة وحدة. إذا خلصت الطاقة بالنص، الباقي يبقى «يكمل» ويرجع يشتغل من الملف المحفوظ
+async function process(made, plan, title, step) {
+  for (let k = 0; k < made.length; k++) {
+    const m = made[k], p = plan[k];
+    step(made.length > 1 ? `يقرا الجزء ${k + 1} من ${made.length} (صفحات ${p.from}–${p.to})…` : "المساعد يقرا الملزمة ويطلّع الخلاصة… (دقيقة تقريباً)");
+    try {
+      const d = await digest(title, p);
+      if (!LS(LSK(m.id), { text: d.text })) throw new Error("space");
+      Object.assign(m, { ok: true, topics: d.topics }); delete m.pend; delete m.err; Z.save();
+    } catch (e) { m.err = e.message; Z.save(); if (e.message === "daily" || e.message === "off" || e.message === "space") break; }
+  }
+}
+// إكمال الأجزاء اللي ما خلصت (من الملف المحفوظ بالتلفون)
+export async function resume(g, onDone) {
+  const grp = items().filter((m) => m.g === g && !m.ok); if (!grp.length) return;
+  const f = await getFile(g); if (!f) return toast("الملف الأصلي مو محفوظ — احذفها وارفعها من جديد", "err");
+  const b = openSheet(`<div class="form"><h2>⚡ يكمل الملزمة</h2><div class="mn-prog" id="mn-p"></div></div>`);
+  const step = (t) => { const pr = $("#mn-p", b); if (pr) pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
+  try {
+    let plan;
+    if (grp.length === 1 && grp[0].n === 1) plan = [{ from: 1, to: 0, blob: f }];
+    else { step("يقرا النص…"); const info = await pdfInfo(f, true); plan = grp.map((m) => { const pg = m.pend || (m.pages ? { from: m.pages[0], to: m.pages[1] } : { from: 1, to: info.n }); return { from: pg.from, to: pg.to, text: info.pages.slice(pg.from - 1, pg.to).map((t, i) => `[page ${pg.from + i}] ${t}`) }; }); }
+    await process(grp, plan, grp[0].base || grp[0].title, step);
+  } catch (e) { console.error(e); }
+  closeSheet();
+  const left = grp.filter((m) => !m.ok).length;
+  toast(left ? `باقي ${left} — ${errMsg({ message: grp.find((m) => !m.ok).err })}` : "⚡ كملت", left ? "err" : "ok");
+  if (onDone) onDone();
+}
+export async function remove(g) {
+  const ids = items().filter((m) => m.g === g).map((m) => m.id), z = Z.zone();
+  ids.forEach((id) => { LS(LSK(id), null); delete z.rec[id]; });
+  z.mine = items().filter((m) => m.g !== g); if (z.last && ids.includes(z.last.id)) z.last = null;
+  Z.save(); await delFile(g);
+}
+
+/* ---------- القسم داخل خانة الزون ---------- */
+export function render(el, open) {
+  if (!el) return;
+  const groups = []; items().forEach((m) => { let gr = groups.find((x) => x.g === m.g); if (!gr) groups.push((gr = { g: m.g, base: m.base || m.title, subj: m.subj, at: m.at, parts: [] })); gr.parts.push(m); });
+  groups.sort((a, b) => b.at - a.at);
+  const z = Z.zone();
+  el.innerHTML = `<div class="mn-row">
+    <button class="mn-add" id="mn-add"><b>＋</b><span>ارفع أي ملزمة</span><small>PDF من تلفونك</small></button>
+    ${groups.map((gr) => { const s = SUBJ.find((x) => x.k === gr.subj), ok = gr.parts.filter((m) => m.ok), dn = gr.parts.filter((m) => m.done).length, ps = ok.map((m) => z.rec[m.id] && z.rec[m.id].p).filter((p) => p != null), rc = ps.length ? Math.round((ps.reduce((a, x) => a + x, 0) / ps.length) * 100) : null, pend = gr.parts.length - ok.length;
+      return `<div class="mn-card" style="--h:${s ? s.hue : 42}"><button class="mn-open" data-g="${esc(gr.g)}"><span class="mn-ic">${s ? s.ic : "📄"}</span><b dir="auto">${esc(gr.base)}</b><small>${s ? esc(s.en) : "ملزمتي"}${gr.parts.length > 1 ? ` · ${gr.parts.length} أجزاء` : ""}</small>
+        <div class="sx-bar"><i style="width:${Math.round((dn / Math.max(1, gr.parts.length)) * 100)}%"></i></div><em>${pend ? `⏳ باقي ${pend} — اضغط حتى يكمل` : `${dn}/${gr.parts.length} خلصت${rc != null ? ` · 🧠 ${rc}%` : ""}`}</em></button>
+        <button class="mn-more" data-more="${esc(gr.g)}" aria-label="خيارات">⋯</button></div>`; }).join("")}
+  </div>`;
+  const rerender = () => render(el, open);
+  $("#mn-add", el).onclick = () => upload((m) => { rerender(); if (m) open({ mine: m.id }); });
+  $$("[data-g]", el).forEach((b) => (b.onclick = () => {
+    const parts = items().filter((m) => m.g === b.dataset.g), ok = parts.filter((m) => m.ok);
+    if (ok.length < parts.length && (!ok.length || confirm("باقي أجزاء ما انقرت — تريد يكمل قراءتها هسه؟"))) return resume(b.dataset.g, rerender);
+    const nx = ok.find((m) => !m.done) || ok[0]; if (nx) open({ mine: nx.id });
+  }));
+  $$("[data-more]", el).forEach((b) => (b.onclick = () => {
+    const g = b.dataset.more, m = items().find((x) => x.g === g);
+    const s = openSheet(`<div class="form"><h2 dir="auto">${esc(m.base || m.title)}</h2>
+      <button class="btn block" id="mn-of">📄 افتح الملف الأصلي</button>
+      <button class="btn block" id="mn-rn">✏️ غيّر الاسم</button>
+      <button class="btn block danger" id="mn-rm">🗑️ احذفها من تلفوني</button></div>`);
+    $("#mn-of", s).onclick = () => openOriginal(m.id);
+    $("#mn-rn", s).onclick = () => { const t = prompt("الاسم الجديد", m.base || m.title); if (!t) return; items().filter((x) => x.g === g).forEach((x) => { x.base = t.trim().slice(0, 90); x.title = x.n > 1 ? `${x.base} — ${x.k}/${x.n}` : x.base; }); Z.save(); closeSheet(); rerender(); };
+    $("#mn-rm", s).onclick = async () => { if (!confirm("تنحذف الملزمة وخلاصتها وتقدّمك بيها من هالتلفون. متأكد؟")) return; await remove(g); closeSheet(); rerender(); toast("انحذفت"); };
+  }));
+}

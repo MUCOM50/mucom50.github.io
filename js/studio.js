@@ -54,6 +54,11 @@ export async function openStudio(opt = {}) {
   drawTimer();
   requestAnimationFrame(() => R && R.classList.add("in"));
   if (opt.review) return reviewRun(opt.review);
+  if (opt.subject === "_mine" && opt.lec) opt.mine = opt.lec;
+  if (opt.mine) { // 📄 ملزمة رفعها الطالب
+    const M = await import("./mine.js"), d = M.subjectFor(opt.mine);
+    if (d) { show("home", home); return read(d, M.planFor(d), opt.mine); }
+  }
   if (opt.subject) {
     const L = await subjects(); const d = L.find((x) => x.c.k === opt.subject);
     if (d && opt.lec) { const P = D.plans[d.c.k] || { order: d.lec.map((l) => ({ id: l.id, mins: 25 })), how: howOf(d.c), mins: 60 }; show("home", home); show("plan", () => planView(d, D.plans[d.c.k] || P)); return read(d, P, opt.lec); }
@@ -231,8 +236,8 @@ Reply JSON only:
 async function planView(d, P) {
   if (!NAV.length) show("home", home);
   if (NAV[NAV.length - 1].key === "setup") NAV.pop(); // بعد ما تنسوّى الخطة: الرجوع يودي للمواد مو لفورم الإعداد
-  show("plan", () => planView(d, D.plans[d.c.k] || P)); CURS = d.c.en;
-  const done = await doneSet().catch(() => new Set());
+  show("plan", () => planView(d, (d.mine ? null : D.plans[d.c.k]) || P)); CURS = d.c.en;
+  const done = await (d.mine ? import("./mine.js").then((m) => m.doneSet()) : doneSet()).catch(() => new Set());
   const byId = new Map(d.lec.map((l) => [l.id, l]));
   const items = P.order.filter((o) => byId.has(o.id));
   const left = items.filter((o) => !done.has(o.id)), totM = left.reduce((a, o) => a + o.mins, 0);
@@ -250,11 +255,11 @@ async function planView(d, P) {
         <small>${kindAr(l.kind)}${l.section ? ` · <span dir="auto">${esc(l.section)}</span>` : ""} · ${o.mins} د${r ? ` · 🧠 ${Math.round(r.p * 100)}%` : ""}</small>
         ${o.why && !dn ? `<em dir="auto">${esc(o.why)}</em>` : ""}${o.focus && o.focus.length ? `<span class="st-fc">${o.focus.map((f) => `<u dir="ltr">${esc(f)}</u>`).join("")}</span>` : ""}</div></button></li>`; }).join("")}</ol>
     ${P.traps && P.traps.length ? `<div class="st-how trap"><b>🪤 فخاخ الامتحان</b><ul>${P.traps.map((x) => `<li dir="auto">${esc(x)}</li>`).join("")}</ul></div>` : ""}
-    <div class="st-row"><button class="sm-btn" id="st-re">🔄 خطة جديدة</button><button class="sm-btn" id="st-home">كل المواد</button></div>
+    <div class="st-row">${d.c.k[0] === "_" ? "" : `<button class="sm-btn" id="st-re">🔄 خطة جديدة</button>`}<button class="sm-btn" id="st-home">كل المواد</button></div>
   </section>`);
   const go = $("#st-go", R); if (go) go.onclick = () => { if (!F.current()) toggleRun(); read(d, P, nx.id); };
   $$("[data-lec]", R).forEach((b) => (b.onclick = () => read(d, P, b.dataset.lec)));
-  $("#st-re", R).onclick = () => subjectView(d, true);
+  const re = $("#st-re", R); if (re) re.onclick = () => subjectView(d, true);
   $("#st-home", R).onclick = home;
 }
 
@@ -271,7 +276,8 @@ async function read(d, P, id) {
   CUR = id; if (d.c.k !== "_review") CURS = d.c.en; const ord = P.order.filter((o) => byId.has(o.id)).map((o) => o.id), k = ord.indexOf(id), o = P.order.find((x) => x.id === id) || {};
   stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`);
   const LA = await import("./lecai.js");
-  const [dg, done, qn] = await Promise.all([LA.getDigest(l).catch(() => null), doneSet().catch(() => new Set()), import("./qbank.js").then((m) => m.lectureQCount(l)).catch(() => 0)]);
+  const M = l.mine ? await import("./mine.js") : null;
+  const [dg, done, qn] = await Promise.all([LA.getDigest(l).catch(() => null), (M ? M.doneSet() : doneSet()).catch(() => new Set()), M ? 0 : import("./qbank.js").then((m) => m.lectureQCount(l)).catch(() => 0)]);
   if (!R || CUR !== id) return;
   const rc = !!D.recall, secs = dg ? sections(dg.text) : [], r = D.rec[id] || { s: {} };
   D.last = { subj: d.c.k, id, t: lecName(l), at: Date.now(), ic: d.c.ic }; sv();
@@ -290,6 +296,7 @@ async function read(d, P, id) {
       <button id="st-ai"><span>🤖</span>المساعد الدراسي<small>شرح · ملخص · فلاش كاردز · اختبرني</small></button>
       ${qn ? `<button id="st-qb"><span>❓</span>أسئلة المحاضرة<small>${qn} سؤال من البنك</small></button>` : ""}
       ${(l.links || []).length ? `<button id="st-f"><span>📄</span>الملف<small>${esc((l.links[0].label || "افتح").slice(0, 30))}</small></button>` : ""}
+      ${l.mine ? `<button id="st-of"><span>📄</span>الملف الأصلي<small>من تلفونك</small></button>` : ""}
     </div>
     <div class="st-nav"><button class="sm-btn" id="st-pv" ${k > 0 ? "" : "disabled"}>→ السابقة</button>
       <button class="sm-cta" id="st-dn">${done.has(id) ? "✓ خلصتها — الجاية ←" : "✓ خلصتها"}</button>
@@ -311,11 +318,15 @@ async function read(d, P, id) {
   $("#st-ai", R).onclick = () => LA.openLectureAI(l);
   const qb = $("#st-qb", R); if (qb) qb.onclick = async () => (await import("./qbank.js")).openTopic((l.section || "").trim() || "عام", [l], l.subject, l.kind, l.id);
   const f = $("#st-f", R); if (f) f.onclick = () => window.open(l.links[0].url, "_blank", "noopener");
+  const of = $("#st-of", R); if (of) of.onclick = () => M.openOriginal(l.id);
   $("#st-pv", R).onclick = () => read(d, P, ord[k - 1]);
   $("#st-nx", R).onclick = () => read(d, P, ord[k + 1]);
   $("#st-pl", R).onclick = () => planView(d, P);
   $("#st-dn", R).onclick = async () => {
-    if (!done.has(id)) { try { await setDone(id, true); d.fin++; toast("✓ عاشت إيدك"); } catch { toast("ما انحفظ — جرّب مرة ثانية", "err"); return; } }
+    if (!done.has(id)) {
+      if (M) { M.markDone(id); d.fin++; toast("✓ عاشت إيدك — راح ترجعلك للمراجعة"); } // ملزمة شخصية: تنحفظ بالتلفون بس
+      else { try { await setDone(id, true); d.fin++; toast("✓ عاشت إيدك"); } catch { toast("ما انحفظ — جرّب مرة ثانية", "err"); return; } }
+    }
     if (k < ord.length - 1) read(d, P, ord[k + 1]); else { toast("🎉 خلصت الخطة كلها!"); planView(d, P); }
   };
 }
@@ -347,7 +358,8 @@ const dueList = () => Z.dueList().map((x) => x.id);
 const weakList = (n = 2) => Z.weakList(n);
 async function reviewRun(kind) {
   const L = await subjects(); if (!R) return;
-  const all = L.flatMap((d) => d.lec.map((l) => ({ l, d })));
+  const mineL = await import("./mine.js").then((m) => m.lectures()).catch(() => []);
+  const all = [...L.flatMap((d) => d.lec.map((l) => ({ l, d }))), ...mineL.map((l) => ({ l }))];
   const ids = (kind === "quick" ? (dueList().length ? dueList() : weakList(2)).slice(0, 2) : dueList()).filter((id) => all.some((x) => x.l.id === id));
   if (!ids.length) { toast("ماكو شي مستحق للمراجعة هسة 👌"); return home(); }
   const d = { c: { k: "_review", en: kind === "quick" ? "⚡ جلسة سريعة" : "📅 مراجعة اليوم", ar: "", ic: kind === "quick" ? "⚡" : "📅", hue: 200 }, lec: all.filter((x) => ids.includes(x.l.id)).map((x) => x.l), fin: 0 };
@@ -373,6 +385,8 @@ export async function renderStudyTab(v) {
       <button class="sx-tile ${due.length ? "hot" : ""}" id="sx-due"><span>📅</span><b>مراجعة اليوم</b><small>${due.length ? `${pl(due.length, "محاضرة")} مستحقة` : "ماكو شي مستحق 👌"}</small></button>
       <button class="sx-tile" id="sx-quick"><span>⚡</span><b>جلسة 10 دقايق</b><small>أضعف شي عندك</small></button>
     </div>
+    <h3 class="sx-h">📄 ملازمي <small class="sx-hs">ارفع أي PDF والزون يشتغل عليه</small></h3>
+    <div id="sx-mine"></div>
     <div id="sx-hub"></div>
     <h3 class="sx-h">📚 اختار مادة</h3>
     <div class="sx-grid" id="sx-grid"><div class="skel"></div><div class="skel"></div></div>
@@ -384,7 +398,8 @@ export async function renderStudyTab(v) {
   const open = (o) => openStudio(o);
   $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
   $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
-  const c = $("#sx-cont", v); if (c) c.onclick = () => open({ subject: last.subj, lec: last.id });
+  const c = $("#sx-cont", v); if (c) c.onclick = () => open(last.subj === "_mine" ? { mine: last.id } : { subject: last.subj, lec: last.id });
+  import("./mine.js").then((M) => M.render($("#sx-mine", v), open)).catch((e) => console.error(e));
   $("#sx-due", v).onclick = () => (due.length ? open({ review: "due" }) : toast("ماكو شي مستحق للمراجعة هسة — ادرس محاضرة بوضع الاستذكار وراح تنجدول وحدها"));
   $("#sx-quick", v).onclick = () => (weakList(1).length || due.length ? open({ review: "quick" }) : toast("أول شي ادرس محاضرة بوضع 🧠 الاستذكار حتى نعرف أضعف شي عندك"));
   $$("[data-sx]", v).forEach((b) => (b.onclick = () => (b.dataset.sx === "qbank" ? window.__goTab && window.__goTab("qbank") : open({}))));
