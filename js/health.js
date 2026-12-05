@@ -40,7 +40,7 @@ function checksView(box, H) {
   if (!C.length) { box.innerHTML = `<p class="muted small">أول فحص يصير خلال ساعة.</p>`; return; }
   const A = H.alerts || {};
   box.innerHTML = C.map((c) => `<div class="hl-row"><span>${c.ok ? "✅" : "🔴"}</span><div><b>${esc(c.msg.split(":")[0])}</b><small>${esc(c.msg.split(":").slice(1).join(":") || (c.ok ? "شغّال" : ""))}${!c.ok && A[c.k] ? " · من " + ago(new Date(A[c.k].since).getTime()) : ""}</small></div></div>`).join("")
-    + `<small class="muted">آخر فحص ${H.at ? ago(H.at) : "—"} · أي مشكلة أو رجوع للطبيعي يوصلك بالتلگرام</small>`;
+    + `<small class="muted">آخر فحص ${H.at ? ago(H.at) : "—"} · أي مشكلة أو رجوع للطبيعي يوصلك إشعار على تلفونك</small>`;
 }
 
 // 🚨 أزرار تطفّي الأشياء الثقيلة فوراً إذا صار ضغط (توصل لكل الأجهزة خلال دقايق)
@@ -59,7 +59,6 @@ function emergency(box) {
   }));
 }
 
-const TGERR = (e) => /chat not found/i.test(e) ? "القناة ما انلگت: رقم القناة بالإعدادات غلط أو البوت مو أدمن بيها" : /bot was kicked|not enough rights|need administrator/i.test(e) ? "البوت مو أدمن بالقناة أو انشال منها" : /Unauthorized/i.test(e) ? "توكن البوت غلط أو انلغى" : e;
 async function live(box, H) {
   const rows = [];
   const t0 = performance.now();
@@ -73,8 +72,6 @@ async function live(box, H) {
     const age = Date.now() - (j.at || 0), min = Math.round(age / 6e4);
     rows.push([age < 40 * 6e4 ? "✅" : "⚠️", "النسخة الثابتة للتبليغات", `آخر تحديث قبل ${min < 1 ? "أقل من دقيقة" : min + " دقيقة"} — ${j.list ? j.list.length : 0} تبليغ (بدون أي قراءة من Firestore)`]);
   } catch { rows.push(["⚠️", "النسخة الثابتة للتبليغات", "ما گدرت أقراها"]); }
-  const T = H && H.tg;
-  if (T && T.last) rows.push([T.ok ? "✅" : "⚠️", "آخر نشر للتلگرام", `${ago(T.last)}${!T.ok && T.err ? " — " + esc(TGERR(T.err)) : " — وصل"}`]);
   let ver = ""; try { ver = ((await caches.keys()).find((k) => /^mucom50-v\d+$/.test(k)) || "").replace("mucom50-", ""); } catch {}
   rows.push(["ℹ️", "نسخة التطبيق بهذا الجهاز", ver || "—"]);
   box.innerHTML = rows.map(([i, t, d]) => `<div class="hl-row"><span>${i}</span><div><b>${t}</b><small>${d}</small></div></div>`).join("");
@@ -86,7 +83,7 @@ function use(box, H) {
   if (!U && /billing/i.test(H.usageErr || "")) {
     box.innerHTML = `<p class="muted small">Google يطلب تفعيل الفوترة (Blaze) حتى يعطي هالأرقام آلياً — ما نحتاجه. الاستهلاك الحقيقي تشوفه من
       <a href="https://console.firebase.google.com/project/mucom50/firestore/usage" target="_blank" rel="noopener">Firebase ← Firestore ← Usage</a>.
-      وإذا الحصة خلصت فعلاً، المنصة تكشفها وحدها من تلفونات الطلبة ويوصلك تنبيه بالتلگرام.</p>`;
+      وإذا الحصة خلصت فعلاً، المنصة تكشفها وحدها من تلفونات الطلبة ويوصلك إشعار على تلفونك.</p>`;
     return;
   }
   if (!U) {
@@ -102,7 +99,7 @@ function use(box, H) {
     <div><b>قراءة</b>${bar(U.read, L.read)}</div>
     <div><b>كتابة</b>${bar(U.write, L.write)}</div>
     <div><b>حذف</b>${bar(U.delete, L.delete)}</div></div>
-    <small class="muted">من 11:00 صباحاً ببغداد (بداية يوم Firestore) · آخر فحص ${H.at ? ago(H.at) : "—"} · إذا وصل 70% أو 90% يوصلك تنبيه بالتلگرام</small>`;
+    <small class="muted">من 11:00 صباحاً ببغداد (بداية يوم Firestore) · آخر فحص ${H.at ? ago(H.at) : "—"} · إذا وصل 70% أو 90% يوصلك إشعار على تلفونك</small>`;
 }
 
 async function errs(box) {
@@ -114,7 +111,7 @@ async function errs(box) {
   box.innerHTML = `<div class="hl-errs">${[...g.values()].sort((a, b) => b.last - a.last).map((e) => `<div class="hl-e ${e.kind}">
       <div><span class="tag">${KIND[e.kind] || e.kind}</span> <b dir="auto">${esc(e.msg)}</b></div>
       <small class="muted">${e.n}× · ${e.u.size} طالب · ${ago(e.last)}${e.tab ? " · خانة " + esc(e.tab) : ""}${e.src ? ` · <span dir="ltr">${esc(e.src)}</span>` : ""}${e.ua ? ` · <span dir="ltr">${esc(e.ua)}</span>` : ""}${e.ver ? " · " + esc(e.ver) : ""}</small></div>`).join("")}</div>
-    <p class="muted small mt">تنحذف وحدها بعد 7 أيام. ملخص كل ساعة يوصلك بالتلگرام إذا صار شي جديد.</p>`;
+    <p class="muted small mt">تنحذف وحدها بعد 7 أيام. ملخص كل ساعة يوصلك إشعار إذا صار شي جديد.</p>`;
 }
 
 function needRules(el) {

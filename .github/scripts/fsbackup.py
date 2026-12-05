@@ -3,7 +3,6 @@
 #   backup:  python3 fsbackup.py backup <daily|weekly> <outdir>
 #   restore: python3 fsbackup.py restore <bundle.tar> [--only users,roster] [--prefix users/abc] [--apply] [--code-file F | --sa-key]
 #   verify:  python3 fsbackup.py verify <bundle.tar> --sa-key        (يفك ويتأكد من البصمة بدون ما يكتب شي)
-#   tg:      python3 fsbackup.py tg <bundle.tar>                     (نسخة خارج GitHub: ملف مشفّر لمحادثة الأدمن بالتلكرام)
 #
 # التشفير: مفتاح AES عشوائي لكل نسخة، ملفوف مرتين:
 #   (1) بمفتاح الاسترجاع العام android/recovery/recovery-pub.pem  ← ينفك برمز الاسترجاع (عند الممثل)
@@ -151,24 +150,11 @@ def restore(path, only=None, prefix=None, apply=False, code_file=None, use_sa=Fa
     for k in sorted(todo): print(f"   {k}: {todo[k]}")
     return todo
 
-def tg(path):
-    pv = client().document("config/private").get().to_dict() or {}
-    tok, chat = (pv.get("tgToken") or "").strip(), str(pv.get("tgAdmin") or "").strip()
-    if not tok or not chat: print("tg: ما مضبوط (tgToken/tgAdmin) — تخطّي"); return
-    man = json.load(tarfile.open(path).extractfile("manifest.json"))
-    import requests
-    cap = (f"💾 نسخة احتياطية {('أسبوعية كاملة' if man['mode'] == 'weekly' else 'يومية')} — {man['at'][:10]}\n"
-           f"{man['docs']} وثيقة · مشفّرة: تنفك برمز الاسترجاع بس. احتفظ بيها، لا تدزها لأحد.")
-    with open(path, "rb") as f:
-        r = requests.post(f"https://api.telegram.org/bot{tok}/sendDocument", data={"chat_id": chat, "caption": cap}, files={"document": (os.path.basename(path), f)}, timeout=120)
-    print("tg:", r.status_code, (r.json().get("description") or "ok") if r.headers.get("content-type", "").startswith("application/json") else "")
-
 if __name__ == "__main__":
     a = sys.argv[1:]
     opt = lambda k: (a[a.index(k) + 1] if k in a else None)
     if a[0] == "backup": backup(a[1], a[2])
     elif a[0] == "verify":
         man, raw = open_bundle(a[1], opt("--code-file"), "--sa-key" in a); os.remove(raw); print("✅ النسخة سليمة وتنفك:", man["docs"], "وثيقة", man["mode"], man["at"])
-    elif a[0] == "tg": tg(a[1])
     elif a[0] == "restore":
         restore(a[1], set(opt("--only").split(",")) if opt("--only") else None, opt("--prefix"), "--apply" in a, opt("--code-file"), "--sa-key" in a, opt("--project"))

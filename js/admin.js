@@ -3,12 +3,12 @@ import { GROUPS, SERIES, ROLES, NOW, STAGE_NAMES } from "./data.js";
 import { STAGES, DEFAULT_SUBJECTS } from "./config.js";
 import { S, isAdmin, isStaff, isLeader, audit, getUsers, currentStage, getSubjects } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDateTime, ago, icon, normName, nameScore, cleanName, nameKey, readTable, guessCol, downloadCSV, today, targetLabel } from "./ui.js";
-import { openCompose, publish, mirrorToTelegram } from "./compose.js";
+import { openCompose, publish } from "./compose.js";
 import { secSite } from "./site.js";
 
 const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["ops", "🤖 مساعد الإدارة"], ["health", "🩺 صحة المنصة"], ["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
 // سطر يشرح كل قسم بكلام واضح
-const HINT = { health: "هل المنصة شغالة زين؟ شكد استهلكنا من الخطة المجانية اليوم؟ وشنو الأخطاء اللي صارت بتلفونات الطلبة (تنكشف وحدها، ويوصلك ملخص بالتلگرام).", yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
+const HINT = { health: "هل المنصة شغالة زين؟ شكد استهلكنا من الخطة المجانية اليوم؟ وشنو الأخطاء اللي صارت بتلفونات الطلبة (تنكشف وحدها، ويوصلك إشعار على تلفونك).", yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
 let V;
 export async function renderAdmin(v) {
   V = v;
@@ -527,16 +527,9 @@ async function secSettings() {
     <label class="field"><span>Client ID <em>(من Google Cloud ← Credentials ← Web client)</em></span><input name="dci" dir="ltr" autocomplete="off" value="${esc(priv?.driveClientId || "")}" placeholder="123456-abc.apps.googleusercontent.com"></label>
     <label class="field"><span>إيميل حساب الرفع</span><input name="dem" dir="ltr" type="email" value="${esc(priv?.driveEmail || "")}" placeholder="norvixa.studio0@gmail.com"></label>
     <label class="field"><span>🛰 رابط وسيط الرفع <em>(Apps Script — حتى رافعي الملازم يرفعون على Drive الدفعة بدون ربط)</em></span><input name="upr" dir="ltr" autocomplete="off" value="${esc(pub?.upRelay || "")}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-    <h3 class="mt">ربط قناة التلگرام</h3>
-    <p class="muted small">كل تبليغ تنشره ينرسل تلقائياً لقناة الدفعة، والتلگرام يوصّل الإشعار للطلاب حتى والمنصة مسكّرة.</p>
-    <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
-    <label class="field"><span>معرّف القناة</span><input name="tgc" dir="ltr" value="${esc(priv?.tgChat || "")}" placeholder="@mucom50_channel"></label>
-    <p class="muted small">التوكن يشوفه الممثل والمساعدين فقط. لازم البوت يكون مشرف (Admin) بالقناة وعنده صلاحية نشر <b>وتعديل وحذف</b> الرسائل.</p>
-    <label class="field mt"><span>🧪 معرّف قناة التجربة <em>(اختياري)</em></span><input name="tgtc" dir="ltr" value="${esc(priv?.tgTestChat || "")}" placeholder="@mucom50_test"></label>
-    <p class="muted small">التبليغ اللي تختار إله «🧪 تجربة (الكادر بس)» يروح لقناة التجربة بس، وما يشوفه أي طالب ولا يوصله إشعار. واللي تنشره بقناة التجربة ينزل بالمنصة كتبليغ تجربة.</p>
-    <label class="switch mt"><input type="checkbox" name="tgin" ${priv?.tgInbound === false ? "" : "checked"}><i></i><span>اللي ينشر مباشرة بالقناة ينزل تبليغ بالمنصة تلقائياً</span></label>
-    <p class="muted small">🔁 النشر صار موحّد: التبليغ من المنصة ينزل بالقناة، وتعديله أو حذفه بالمنصة يتعدّل أو ينحذف بالقناة. والمنشور بالقناة ينزل بالمنصة (ويوصل إشعار للطلاب)، وتعديله بالقناة يتعدّل بالمنصة.</p>
-    <h3 class="mt">📲 تنبيه الطلبات على واتساب</h3>
+    <h3 class="mt">🔔 تنبيهات الإدارة</h3>
+    <p class="muted small">مشاكل المنصة (صحة المنصة) والطلبات الجديدة من الطلاب توصلك <b>إشعار على تلفونك تلقائياً</b> — بس خلي الإشعارات مفعّلة بالمنصة على تلفونك. ما تحتاج تربط أي شي.</p>
+    <h3 class="mt">📲 تنبيه الطلبات على واتساب <small class="muted">(اختياري — الإشعار يوصلك أصلاً)</small></h3>
     <p class="muted small">كل طلب جديد من الطلاب توصلك رسالة واتساب بيها نوعه وكروبه وموضوعه (بدون اسم الطالب ونص الطلب). تتأخر لحد 5–15 دقيقة.</p>
     <details class="small"><summary class="muted small">شلون أجيب المفتاح؟</summary><ol class="muted small">
       <li>افتح <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">صفحة CallMeBot</a> واحفظ رقم البوت المكتوب بيها (الرقم يتغير أحياناً).</li>
@@ -545,39 +538,15 @@ async function secSettings() {
     <div class="two"><label class="field"><span>رقمك (دولي)</span><input name="wap" dir="ltr" inputmode="tel" value="${esc(priv?.waPhone || "")}" placeholder="+9647XXXXXXXXX"></label>
       <label class="field"><span>APIKEY</span><input name="wak" dir="ltr" autocomplete="off" value="${esc(priv?.waKey || "")}" placeholder="123456"></label></div>
     <button class="btn block" type="button" id="watest">📲 رسالة تجربة على واتساب</button>
-    <h3 class="mt">✈️ تنبيه الطلبات برسالة خاصة على تلگرام</h3>
-    <p class="muted small">أضمن من الواتساب ومجاني: بوت الدفعة يدزلك نفس التنبيه برسالة خاصة. (1) افتح البوت مالتكم بالتلگرام واضغط Start. (2) اضغط «🔎 جيب معرّفي» تحت — يلقى حسابك تلقائياً (إذا ما لكاه، انتظر 5 دقايق وجرّب).</p>
-    <div class="two"><label class="field"><span>معرّف حسابك (chat id)</span><input name="tga" dir="ltr" inputmode="numeric" value="${esc(priv?.tgAdmin || "")}" placeholder="123456789"></label>
-      <div class="field"><span>&nbsp;</span><button class="btn block" type="button" id="tgfind">🔎 جيب معرّفي</button></div></div>
-    <button class="btn block" type="button" id="tgatest">✈️ رسالة تجربة على تلگرام</button>
     <details class="mt"><summary class="muted small">متقدم: Webhook (n8n)</summary>
     <label class="field"><span>رابط Webhook</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label></details>
-    <div class="row-actions"><button class="btn primary" type="submit">حفظ</button><button class="btn" type="button" id="twh">إرسال رسالة تجربة للقناة</button></div></form>`;
+    <div class="row-actions"><button class="btn primary" type="submit">حفظ</button></div></form>`;
   const f = $("#sf");
   $("#watest").onclick = () => {
     const wap = f.wap.value.replace(/[\s-]/g, ""), wak = f.wak.value.trim();
     if (!/^\+\d{9,15}$/.test(wap) || !wak) return toast("اكتب رقمك والـ APIKEY أول", "err");
     const u = `https://api.callmebot.com/whatsapp.php?${new URLSearchParams({ phone: wap, apikey: wak, text: "✅ تجربة من منصة MUCOM 50 — تنبيه الطلبات يشتغل" })}`;
     fetch(u, { mode: "no-cors" }).then(() => toast("انرسلت — إذا ما وصلتك خلال دقيقة تأكد من الرقم والمفتاح", "ok")).catch(() => window.open(u, "_blank"));
-  };
-  const tgcall = async (m, body) => { const tk = f.tgt.value.trim(); if (!tk) throw new Error("notoken");
-    const r = await fetch(`https://api.telegram.org/bot${tk}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }); return r.json(); };
-  $("#tgfind").onclick = async () => {
-    try { let j = {}; try { j = await tgcall("getUpdates", { limit: 50 }); } catch (e) { if (e.message === "notoken") throw e; }
-      let me = (j.result || []).map((u) => u.message && u.message.chat).filter((c) => c && c.type === "private").pop();
-      if (!me) { // بوت الإشعارات يسحب رسائل البوت كل 5 دقايق ويحفظ آخر من راسله
-        const pv = await S.api.get("config/private").catch(() => null);
-        const s = ((pv && pv.tgSeen) || []).filter((x) => x && x.kind === "user").sort((a, b) => (b.at || 0) - (a.at || 0))[0];
-        if (s) me = { id: s.id, first_name: (s.name || "") + (s.username ? ` @${s.username}` : "") };
-      }
-      if (!me) return toast("ما لكيت — افتح البوت بالتلگرام واضغط Start، انتظر 5 دقايق وجرّب مرة ثانية", "err");
-      f.tga.value = me.id; toast(`لكيته ✓ ${me.first_name || ""} — تأكد إنه حسابك واضغط حفظ`, "ok");
-    } catch (e) { toast(e.message === "notoken" ? "حط توكن البوت أول" : "تعذر الاتصال بالتلگرام", "err"); }
-  };
-  $("#tgatest").onclick = async () => {
-    const id = f.tga.value.trim(); if (!id) return toast("جيب معرّفك أول", "err");
-    try { const j = await tgcall("sendMessage", { chat_id: id, text: "✅ تجربة من منصة MUCOM 50 — تنبيه الطلبات يوصلك هنا" }); toast(j.ok ? "انرسلت ✓ شوف التلگرام" : (j.description || "ما انرسلت"), j.ok ? "ok" : "err"); }
-    catch (e) { toast("تعذر الإرسال", "err"); }
   };
   const XM = await import("./aiproviders.js");
   const provEditor = (rootSel, addSel, init) => {
@@ -638,19 +607,12 @@ async function secSettings() {
       S.pub.upRelay = upr;
       S.pub.vapidKey = vap;
       S.pub.currentStage = +f.stage.value;
-      const tgt = f.tgt.value.trim(), tgc = f.tgc.value.trim();
-      if (tgt && !/^\d+:[\w-]{20,}$/.test(tgt)) return toast("التوكن شكله مو صحيح", "err");
-      if (tgc && !/^(@\w{4,}|-?\d{5,})$/.test(tgc)) return toast("معرّف القناة لازم يبدأ بـ @", "err");
       const dci = f.dci.value.trim(), dem = f.dem.value.trim();
       if (dci && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(dci)) return toast("الـ Client ID لازم ينتهي بـ apps.googleusercontent.com", "err");
       const wap = f.wap.value.replace(/[\s-]/g, ""), wak = f.wak.value.trim();
       if (wap && !/^\+\d{9,15}$/.test(wap)) return toast("رقم الواتساب لازم بالصيغة الدولية مثل +9647…", "err");
       if (wak && !/^[\w-]{4,40}$/.test(wak)) return toast("الـ APIKEY شكله مو صحيح", "err");
-      const tga = f.tga.value.trim();
-      if (f.tgtc.value.trim() && !/^(@\w{4,}|-?\d{5,})$/.test(f.tgtc.value.trim())) return toast("معرّف قناة التجربة لازم يبدأ بـ @ أو رقم", "err");
-      if (tga && !/^-?\d{4,20}$/.test(tga)) return toast("معرّف التلگرام لازم أرقام بس", "err");
-      await S.api.set("config/private", { waPhone: wap, waKey: wak, tgAdmin: tga, tgInbound: !!f.tgin.checked, tgTestChat: f.tgtc.value.trim() }, true);
-      await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
+      await S.api.set("config/private", { waPhone: wap, waKey: wak, webhookUrl: wh, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
       const ytk = f.ytk.value.trim();
@@ -689,5 +651,4 @@ async function secSettings() {
     try { const t = await (await import("./ai.js")).fbChat({ url: f.fbu.value.trim(), key, model: f.fbm.value.trim() }, [{ role: "user", parts: [{ text: "جاوب بكلمة وحدة بالعربي: يشتغل" }] }], "", { max: 20 }); toast(`الاحتياطي يشتغل ✓ «${t.slice(0, 30)}» — اضغط حفظ`); }
     catch (e) { toast("ما اشتغل: " + String(e.message).slice(0, 90), "err"); } finally { b.disabled = false; }
   };
-  $("#twh").onclick = () => mirrorToTelegram({ title: "تجربة ربط", body: "هذي رسالة تجريبية من منصة MUCOM 50.", category: "general", target: "all", links: [] }, true);
 }

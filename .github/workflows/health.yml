@@ -5,7 +5,7 @@ on:
     - cron: "41 * * * *"
   workflow_dispatch:
     inputs:
-      test: { description: "أرسل رسالة تجربة للتلگرام", type: boolean, default: true }
+      test: { description: "أرسل إشعار تجربة لتلفونك", type: boolean, default: true }
   push:
     branches: [main]
     paths: [".github/scripts/health.py", ".github/workflows/health.yml"]
@@ -36,8 +36,6 @@ jobs:
         env:
           SA: "${{ secrets.FIREBASE_SA }}"
           GH_TOKEN: "${{ github.token }}"
-          TG_TOKEN: "${{ secrets.TG_TOKEN }}"   # اختياري — بدونها يستخدم .github/tg-alert.enc (يكتبها tg-doctor)
-          TG_CHAT: "${{ secrets.TG_CHAT }}"
           HEALTH_OUT: "${{ github.event_name == 'push' && format('{0}/hout', runner.temp) || '' }}"
           TEST_ALERT: "${{ ((github.event_name == 'workflow_dispatch' && inputs.test) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[test-alert]'))) && '1' || '' }}"
         run: python3 .github/scripts/health.py

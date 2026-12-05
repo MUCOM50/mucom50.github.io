@@ -36,7 +36,6 @@ export async function openCompose({ ann = null, draft = null } = {}) {
       </div>
     </div>
     ${!editing && isStaff() ? `
-      <label class="switch"><input type="checkbox" name="tg" checked><i></i><span>إرسال للتلگرام (إذا مربوط)</span></label>
       <details class="more" ${fromDraft && draft.publishAt ? "open" : ""}><summary>جدولة / حفظ</summary>
         <label class="field"><span>نشر بموعد <em>(يحتاج الإعدادات المتقدمة)</em></span><input type="datetime-local" name="at" value="${toLocalInput(fromDraft ? draft.publishAt : null, true)}"></label>
         <div class="row-actions">
@@ -192,26 +191,25 @@ export async function openCompose({ ann = null, draft = null } = {}) {
         let ip = {};
         if (imgChanged) { const n = await saveImgs(ann.id, IM.imgCount(ann)); ip = { img: n > 0, imgs: n }; }
         await S.api.update(`announcements/${ann.id}`, { ...patch, ...ip, expiresAt: ts(patch.expiresAt), updatedAt: NOW });
-        audit("ann_edit", ann.id, d.title); toast("تم الحفظ"); tgSync(ann.id, "edit");
+        audit("ann_edit", ann.id, d.title); toast("تم الحفظ");
       } else {
-        await publish({ ...d, saveImgs: imgs.length ? saveImgs : null }, fromDraft ? draft.id : null, f.tg && f.tg.checked);
+        await publish({ ...d, saveImgs: imgs.length ? saveImgs : null }, fromDraft ? draft.id : null);
       }
       closeSheet();
     } catch (err) { console.error(err); toast("تعذر النشر — تأكد من صلاحياتك", "err"); btn.disabled = false; }
   };
 }
 
-export async function publish(d, draftId = null, mirror = true) {
+export async function publish(d, draftId = null) {
   const data = { title: d.title, body: d.body, category: d.category, target: d.target, pinned: !!d.pinned, requireAck: !!d.requireAck, public: !!d.public && isStaff(),
     links: d.links || [], expiresAt: ts(d.expiresAt), createdBy: S.user.uid, authorName: S.profile.name, createdAt: NOW };
   const id = S.api.newId("announcements");
-  // الصورة تنحفظ قبل التبليغ حتى الإشعار والتلگرام يلگونها جاهزة
+  // الصورة تنحفظ قبل التبليغ حتى الإشعار يلگاها جاهزة
   if (d.saveImgs && isStaff()) { const n = await d.saveImgs(id, 0); if (n) { data.img = true; data.imgs = n; } }
   await S.api.set(`announcements/${id}`, data);
   if (draftId) await S.api.del(`drafts/${draftId}`).catch(() => {});
   audit("ann_create", id, `${d.title} → ${d.target}`);
   toast("تم النشر");
-  if (mirror && isStaff()) mirrorToTelegram({ ...d, id });
   if (isStaff()) kickPush();
   return id;
 }
@@ -234,24 +232,6 @@ export async function kickPush() {
     setTimeout(() => run("anns.yml").catch(() => {}), 20000); // بعد ما ينحفظ التبليغ: نحدّث النسخة الثابتة هم
   } catch (e) { console.warn("kickPush", e); }
 }
-// النشر بقناة التلگرام صار من سيرفر GitHub (لأن api.telegram.org محجوب على بعض شبكات العراق):
-// المنصة تحط التبليغ بطابور «tgq»، والمرسل ينشره بالقناة خلال دقايق
-export async function mirrorToTelegram(a, loud = false) {
-  try {
-    if (S.api.demo) { if (loud) toast("(تجريبي) انضاف لطابور التلگرام"); return true; }
-    const id = a.id || "_test";
-    await S.api.set(`tgq/${id}`, { at: NOW, by: S.user.uid, ...(a.id ? {} : { test: true, title: a.title, body: a.body }) });
-    kickPush();
-    if (loud) toast(a.id ? "انضاف للإرسال ✓ يوصل القناة خلال 5–15 دقيقة" : "انرسلت رسالة التجربة للطابور ✓ تطلع بالقناة خلال 5–15 دقيقة");
-    return true;
-  } catch (e) { console.warn(e); if (loud) toast("فشل: " + (e.message || "").slice(0, 80), "err"); return false; }
-}
-
-// تعديل/حذف تبليغ بالمنصة ← نفس الرسالة بالقناة تتعدّل/تنحذف (عن طريق نفس الطابور)
-export async function tgSync(id, op) {
-  try { if (S.api.demo || !isStaff()) return; await S.api.set(`tgq/${id}`, { at: NOW, by: S.user.uid, op }); kickPush(); } catch (e) { console.warn("tgSync", e); }
-}
-
 /* ---------- اختيار مكان بالمحاضرات حتى نسويله زر ---------- */
 const KN = { theory: "نظري", practical: "عملي" };
 // رابط بدون https → نضيفها؛ http → https

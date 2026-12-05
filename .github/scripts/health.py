@@ -1,40 +1,30 @@
 # 🩺 صحة المنصة — يشتغل كل ساعة من GitHub Actions (health.yml)
 #  1) استهلاك Firestore اليوم (قراءة/كتابة/حذف) من Cloud Monitoring — إذا الحساب عنده صلاحية
-#  2) الأخطاء اللي صارت بتلفونات الطلبة (diag) → ملخص للممثل على التلگرام إذا اكو شي جديد
+#  2) الأخطاء اللي صارت بتلفونات الطلبة (diag) → إشعار للممثل إذا اكو شي جديد
 #  3) تنبيه إذا الاستهلاك قرّب من حد الخطة المجانية
 #  النتيجة تنكتب بـ config/health ويشوفها الكادر بلوحة «🩺 صحة المنصة»
 import os, json, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 import firebase_admin
-from firebase_admin import credentials, firestore
+from firebase_admin import credentials, firestore, messaging
 
 info = json.loads(os.environ["SA"])
 firebase_admin.initialize_app(credentials.Certificate(info))
 db = firestore.client()
 now = datetime.now(timezone.utc)
-# 📨 طريق التنبيه الاحتياطي (يشتغل حتى لو Firestore واقف): أسرار GitHub إذا مضبوطة، وإلا النسخة المشفّرة
-#    .github/tg-alert.enc اللي يكتبها «فحص التلگرام» اليومي (tg_doctor.py) — مفتاحها مشتق من حساب الخدمة فما تنفك إلا هنا
-ENV_TG = (os.environ.get("TG_TOKEN") or "").strip(), (os.environ.get("TG_CHAT") or "").strip()
-def _tg_file():
+# 🔔 التنبيهات توصل «إشعار» على تلفون الممثل: موضوع FCM اسمه t_ops (أجهزة حساب الإدارة تشترك بيه تلقائياً تحت).
+#    ما يحتاج أي ربط أو بوت، ويوصل حتى لو حصة Firestore خالصة (الإشعارات ما تمر بـ Firestore).
+SITE = "https://mucom50.github.io/"
+def notify(title, body, tag="health", renotify=True):
     try:
-        import base64, hashlib
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        j = json.load(open(os.path.join(os.environ.get("GITHUB_WORKSPACE", "."), ".github/tg-alert.enc")))
-        k = hashlib.sha256(("mucom50-tg-v1:" + info["private_key_id"] + info["private_key"]).encode()).digest()
-        d = json.loads(AESGCM(k).decrypt(base64.b64decode(j["n"]), base64.b64decode(j["c"]), b"mucom50-tg-alert"))
-        return (d.get("t") or "").strip(), str(d.get("a") or "").strip()
-    except FileNotFoundError: return "", ""
-    except Exception as e: print("tg backup file:", type(e).__name__); return "", ""
-FILE_TG = _tg_file()
-BK_TG, BK_SRC = (ENV_TG, "أسرار GitHub") if all(ENV_TG) else (FILE_TG, "النسخة الاحتياطية المشفّرة") if all(FILE_TG) else (("", ""), "")
-def send(tk, to, text):
-    if not (tk and to): return False
-    try:
-        body = json.dumps({"chat_id": to, "text": text, "disable_web_page_preview": True}).encode()
-        urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tk}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20); return True
-    except Exception as e: print("telegram send failed:", str(e)[:80]); return False
-def dm_env(text): return send(*BK_TG, text)
+        messaging.send(messaging.Message(topic="t_ops", webpush=messaging.WebpushConfig(
+            headers={"Urgency": "high", "TTL": "86400"},
+            notification=messaging.WebpushNotification(title=title, body=body[:700], icon=SITE + "icons/icon-192.png", badge=SITE + "icons/badge-96.png",
+                                                       tag=tag, renotify=renotify, direction="rtl", language="ar"),
+            fcm_options=messaging.WebpushFCMOptions(link=SITE))))
+        return True
+    except Exception as e: print("notify failed:", type(e).__name__, str(e)[:120]); return False
 # ---------- 0) هل Firestore يرد؟ (إذا الحصة اليومية خلصت، ما نكدر نقرا ولا نكتب شي) ----------
 try:
     db.document("config/public").get()
@@ -43,7 +33,7 @@ except Exception as e:
     quota_out = "429" in msg or "RESOURCE_EXHAUSTED" in msg.upper() or "Quota exceeded" in msg
     txt = ("⛔ حصة Firestore اليومية خلصت — المنصة هسة تشتغل من النسخ المحفوظة بتلفونات الطلبة وبالنسخة الثابتة.\n"
            "تتجدد الساعة 11:00 صباحاً ببغداد (10:00 بالصيف). إذا تكرر: فعّل «وضع الطوارئ» من الإدارة ← 🩺 صحة المنصة.") if quota_out else f"⚠️ Firestore ما يرد للفحص الآلي: {msg[:160]}"
-    print(txt); sent = dm_env("🩺 صحة منصة MUCOM 50\n\n" + txt); print("alert sent:", sent)
+    print(txt); sent = notify("⛔ حصة Firestore خلصت" if quota_out else "⚠️ Firestore ما يرد", txt, tag="quota", renotify=False); print("alert sent:", sent)   # نفس الإشعار يتحدّث بهدوء كل ساعة بدل ما يرن
     raise SystemExit(0)
 LIMITS = {"read": 50000, "write": 20000, "delete": 20000}
 
@@ -92,11 +82,12 @@ try:
 except Exception as e:
     print("diag clean:", e)
 
-# ---------- 3) تنبيه الممثل ----------
-pv = db.document("config/private").get().to_dict() or {}
-tok, admin = (pv.get("tgToken") or "").strip(), str(pv.get("tgAdmin") or "").strip()
-def dm(text):   # إعدادات المنصة أولاً، وإذا فشلت → الطريق الاحتياطي
-    return send(tok, admin, text) or dm_env(text)
+# ---------- 3) تنبيه الممثل: إشعار على تلفونه ----------
+def dm(text): return notify("🩺 صحة المنصة", text)
+# أجهزة حساب الإدارة تشترك بموضوع t_ops وحدها (push.yml لمن الممثل يفتح المنصة والإشعارات مفعّلة) — هنا بس نشوف إذا اشترك جهاز
+ops = {}
+try: ops = db.document("config/push").get().to_dict() or {}
+except Exception as e: print("push state:", e)
 
 # ---------- 4) مراقبة تلقائية: الأتمتة + الموقع + ربط التطبيق ----------
 import re
@@ -110,7 +101,7 @@ def gh(path):
     return json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{REPO}/{path}", headers=hd), timeout=20))
 # جدولة GitHub المجانية تتأخر (كل 5 دقايق بالاسم، فعلياً كل 40–90 دقيقة) — فالحد 150 دقيقة حتى ما تجيك تنبيهات كاذبة.
 # التبليغ الجديد ما ينتظر الجدولة: المنصة تشغّل الإرسال فوراً (رمز «الإرسال الفوري» بالإعدادات).
-WATCH = [("push.yml", "الإشعارات ونشر التلگرام", 150), ("anns.yml", "النسخة الثابتة للتبليغات والمحتوى", 150),
+WATCH = [("push.yml", "الإشعارات", 150), ("anns.yml", "النسخة الثابتة للتبليغات والمحتوى", 150),
          ("backup.yml", "النسخ الاحتياطي اليومي", 27 * 60), ("news.yml", "الأخبار الطبية", 27 * 60)]
 for wf, label, maxmin in WATCH:
     try:
@@ -136,12 +127,9 @@ try:
     al = fetch("https://mucom50.github.io/.well-known/assetlinks.json")
     chk("assetlinks", "8B:09:A7:19:12:F8" in al, "ربط تطبيق الأندرويد بالموقع" + ("" if "8B:09:A7:19:12:F8" in al else " مفقود — التطبيق راح يطلع بيه شريط رابط"))
 except Exception as e: chk("assetlinks", False, f"ملف ربط التطبيق ما ينقرا: {str(e)[:60]}")
-# التنبيه الاحتياطي جاهز؟
-if not (tok and admin): chk("tgbackup", True, "تنبيهات التلگرام: البوت أو حسابك مو مضبوط بالإعدادات")
-elif all(ENV_TG): chk("tgbackup", True, "تنبيهات الطوارئ جاهزة (أسرار GitHub)")
-elif FILE_TG == (tok, admin): chk("tgbackup", True, "تنبيهات الطوارئ جاهزة — توصلك حتى لو Firestore واقف")
-else: chk("tgbackup", False, ("نسخة تنبيهات الطوارئ قديمة (تغيّر التوكن أو حسابك)" if all(FILE_TG) else "تنبيهات الطوارئ مو جاهزة بعد")
-          + " — «فحص التلگرام» (كل 3 ساعات) يحدّثها تلقائياً. إذا بقت هيج: شوف Actions ← tg-doctor", once=True, grace=8)
+# تنبيهات الإدارة توصل؟ (لازم جهاز واحد على الأقل من حساب الإدارة مفعّل الإشعارات)
+chk("ops", bool(ops.get("opsAt")), "إشعارات الإدارة: تلفونك يستلم التنبيهات" if ops.get("opsAt") else
+    "إشعارات الإدارة: تلفونك بعده ما مشترك — افتح المنصة من تلفونك وخلي الإشعارات مفعّلة", once=True, grace=24)
 # قواعد Firestore: أي نسخة منشورة؟ وإذا تغيّرت نبلغ الممثل مرة وحدة (حماية من نشر قديم بالغلط أو تلاعب)
 notes, rules_sha = [], H.get("rulesSha")
 try:
@@ -176,10 +164,8 @@ for k in [k for k in alerts if k not in bad]:
     if alerts[k].get("notified"): alert_lines.append("🟢 رجع طبيعي: " + next((c["msg"] for c in checks if c["k"] == k), k))
     alerts.pop(k)
 
-if os.environ.get("TEST_ALERT"):  # يتأكد إن التنبيهات توصل من الطريقين
-    b = send(tok, admin, "✅ تجربة 1/2: تنبيهات منصة MUCOM 50 توصلك عن طريق إعدادات المنصة.")
-    a = dm_env(f"✅ تجربة 2/2: وصلتك عن طريق {BK_SRC} — هذا الطريق يشتغل حتى لو Firestore واقف.") if all(BK_TG) else False
-    print("test alert — platform settings:", b, "| backup path:", a, "(secrets)" if all(ENV_TG) else "(encrypted file)" if all(FILE_TG) else "(none)")
+if os.environ.get("TEST_ALERT"):  # يتأكد إن التنبيهات توصل
+    print("test alert sent:", notify("✅ تجربة: تنبيهات المنصة", "تنبيهات «صحة المنصة» والطلبات الجديدة صارت توصلك هنا كإشعار — بدون تلگرام.", tag="test"), "| admin device subscribed:", bool(ops.get("opsAt")))
 lines = notes + list(alert_lines)
 quota = {k: n for k, n in groups.items() if k[0] == "quota"}
 bugs = {k: n for k, n in groups.items() if k[0] != "quota"}
@@ -198,20 +184,13 @@ if usage:
             lines.insert(0, f"📊 استهلاك {'القراءة' if k == 'read' else 'الكتابة' if k == 'write' else 'الحذف'} اليوم وصل {int(pct * 100)}% ({usage[k]:,} من {lim:,}). يتجدد الساعة 11:00 صباحاً ببغداد.")
             warned[f"{day}:{k}"] = lvl
 if lines:
-    dm("🩺 صحة منصة MUCOM 50\n\n" + "\n\n".join(lines) + "\n\nالتفاصيل: الإدارة ← 🩺 صحة المنصة")
+    dm("\n".join(lines) + "\nالتفاصيل: الإدارة ← 🩺 صحة المنصة")
 
 top = [{"kind": k[0], "msg": k[1], "n": g["n"], "users": len(g["users"]), "src": g["src"][:120], "tab": g["tab"], "ver": g["ver"]} for k, g in sorted(groups.items(), key=lambda kv: -kv[1]["n"])[:12]]
 recent = (H.get("recent") or [])
 if top: recent = (top + recent)[:20]
 warned = {k: v for k, v in warned.items() if k.startswith(day)}
-# آخر نشر للتلگرام (config/push ما ينقرا من تلفون الكادر، فننسخ الحالة هنا)
-tgs = {}
-try:
-    pp = db.document("config/push").get().to_dict() or {}
-    if pp.get("tgLast"): tgs = {"last": pp.get("tgLast"), "ok": bool(pp.get("tgLastOk", True)), "err": str(pp.get("tgLastErr") or "")[:200]}
-except Exception as e:
-    print("push state:", e)
-href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": tgs or None, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
+href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": firestore.DELETE_FIELD, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
           "lastHour": top, "recent": recent, "warned": warned, "checks": checks, "alerts": alerts, "rulesSha": rules_sha}, merge=True)
 print("health ok", len(errs), "errors")
 if os.environ.get("HEALTH_OUT"):  # نسخة للتأكد بعد تعديل الفحص نفسه (تنحفظ مشفّرة)

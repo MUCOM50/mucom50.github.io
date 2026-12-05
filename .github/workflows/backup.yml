@@ -40,8 +40,3 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: "${{ steps.b.outputs.name }}", path: "${{ runner.temp }}/bk/", retention-days: 90, compression-level: 0, if-no-files-found: error }
-      - name: Off-site copy (Telegram, weekly)
-        if: steps.b.outputs.mode == 'weekly'
-        continue-on-error: true
-        env: { SA: "${{ secrets.FIREBASE_SA }}" }
-        run: python3 .github/scripts/fsbackup.py tg "$RUNNER_TEMP"/bk/*.tar
