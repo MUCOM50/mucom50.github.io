@@ -8,7 +8,7 @@ import { $, $$, esc, toast, openSheet } from "./ui.js";
 import * as Z from "./zonecore.js";
 import { zi } from "./zicons.js";
 import { S } from "./state.js";
-import { INC } from "./data.js";
+import { INC, NOW } from "./data.js";
 
 const DAY = 864e5;
 export const RANKS = [
@@ -163,10 +163,26 @@ export async function leagueSync() {
   z.lg = z.lg && z.lg.wk === wk ? z.lg : { wk, pushed: 0, at: 0 };
   if (z.lg.off && Date.now() - z.lg.off < DAY) return { off: true };
   const ws = weekStart(), weekSecs = Array.from({ length: 7 }, (_, i) => ws + i * DAY).reduce((a, t) => a + Z.daySecs(t), 0);
-  let delta = Math.min(14400, Math.floor(weekSecs - z.lg.pushed));
+  // ما نرسل أكثر من الوقت اللي مضى فعلاً من آخر إرسال (نفس حد القواعد v3) — حتى ما ينرفض الإرسال
+  const since = z.lg.at ? Math.floor((Date.now() - z.lg.at) / 1000) + 240 : 14400;
+  let delta = Math.min(14400, since, Math.floor(weekSecs - z.lg.pushed));
   if (delta >= 300 && Date.now() - (z.lg.at || 0) > 2 * 36e5) {
-    try { await S.api.set(`league/${wk}`, { [sub]: INC(delta), [sub[0]]: INC(delta) }, true); z.lg.pushed += delta; z.lg.at = Date.now(); delete z.lg.off; z.lgc = null; Z.save(); }
-    catch (e) { console.warn("league", e); if (/permission/i.test(String(e && (e.code || e.message)))) { z.lg.off = Date.now(); Z.save(); return { off: true }; } }
+    const g = { op: "set", path: `league/${wk}`, data: { [sub]: INC(delta), [sub[0]]: INC(delta) }, merge: true };
+    const perm = (e) => /permission/i.test(String(e && (e.code || e.message)));
+    try {
+      // v3: الكروب + سجل الطالب بنفس الدفعة — القواعد ترفض التكرار السريع والأرقام الوهمية
+      try { await S.api.batch([g, { op: "set", path: `league/${wk}/m/${S.user.uid}`, data: { t: INC(delta), at: NOW }, merge: true }]); }
+      catch (e) { if (!perm(e)) throw e; await S.api.set(g.path, g.data, true); } // قواعد أقدم (قبل v3) ما تعرف السجل
+      z.lg.pushed += delta; z.lg.at = Date.now(); z.lg.ok = 1; delete z.lg.off; z.lgc = null; Z.save();
+    } catch (e) {
+      console.warn("league", e);
+      if (perm(e)) {
+        // رفض مؤقت (مثلاً جهاز ثاني لنفس الطالب أرسل قبل شوي) ≠ الدوري مطفي: نعيد بعد ساعتين
+        const live = z.lg.ok || (await S.api.get(`league/${wk}`).catch(() => null));
+        if (live) { z.lg.at = Date.now(); Z.save(); }
+        else { z.lg.off = Date.now(); Z.save(); return { off: true }; }
+      }
+    }
   }
   if (z.lgc && z.lgc.wk === wk && Date.now() - z.lgc.t < 36e5) return { d: z.lgc.d, sub };
   const d = await S.api.get(`league/${wk}`).catch(() => null);
@@ -183,15 +199,39 @@ export function leagueHtml(L) {
       <p class="zl-n">وقتك ينضاف لكروب ${L.sub} تلقائياً من تدرس بالزون. ماكو أسماء — بس مجموع كل كروب.</p></div>`;
 }
 // للكادر: قاعدة Firestore اللازمة حتى يشتغل الدوري
-export const LEAGUE_RULES = `    // ⚡ الزون — دوري الكروبات: كل طالب مقبول يضيف وقته لكروبه بس (زيادة ≤ 4 ساعات بكل كتابة، وما ينقص)
+export const LEAGUE_RULES = `    // ⚡ الزون — دوري الكروبات (v3 مشدّد)
+    // 🛡️ الطالب يكتب بس على كروبه (الرئيسي + الفرعي) وبنفس المقدار، وما يكدر يمسح أو يزيد كروب غيره.
+    //    وكل زيادة لازم تنسجل بنفس الكتابة بسجله league/{wk}/m/{uid}: ما تتجاوز الوقت الحقيقي اللي مضى من آخر مرة،
+    //    و4 ساعات كحد أقصى بالمرة، و70 ساعة بالأسبوع. (التكرار السريع والأرقام الوهمية ترفض)
     function lgKeys() { return ['A','B','A1','A2','A3','A4','A5','A6','B1','B2','B3','B4','B5','B6']; }
     function lgOld(k) { return resource != null && k in resource.data ? resource.data[k] : 0; }
     function lgOk(k) { return !(k in nd()) || (nd()[k] is int && nd()[k] >= lgOld(k) && nd()[k] <= lgOld(k) + 14400); }
+    function lgMine() { return [me().mainGroup, me().subgroup]; }
+    function lgFair() {
+      return (resource == null ? nd().keys() : nd().diff(resource.data).affectedKeys()).hasOnly(lgMine())
+        && (resource == null || nd().keys().hasAll(resource.data.keys()))
+        && nd().get(me().subgroup, 0) - lgOld(me().subgroup) == nd().get(me().mainGroup, 0) - lgOld(me().mainGroup);
+    }
+    function lgG(wk) { return /databases/$(database)/documents/league/$(wk); }
+    function lgM(wk) { return /databases/$(database)/documents/league/$(wk)/m/$(request.auth.uid); }
+    function lgMDelta(wk) { return getAfter(lgM(wk)).data.t - (exists(lgM(wk)) ? get(lgM(wk)).data.t : 0); }
+    function lgGDelta(wk) { return getAfter(lgG(wk)).data.get(me().subgroup, 0) - (exists(lgG(wk)) ? get(lgG(wk)).data.get(me().subgroup, 0) : 0); }
     match /league/{wk} {
       allow read: if canRead();
       allow create, update: if canRead() && wk.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && nd().keys().hasOnly(lgKeys())
-        && lgOk('A') && lgOk('B') && lgOk('A1') && lgOk('A2') && lgOk('A3') && lgOk('A4') && lgOk('A5') && lgOk('A6')
-        && lgOk('B1') && lgOk('B2') && lgOk('B3') && lgOk('B4') && lgOk('B5') && lgOk('B6');
+        && lgFair() && lgOk(me().mainGroup) && lgOk(me().subgroup)
+        && existsAfter(lgM(wk)) && getAfter(lgM(wk)).data.at == request.time
+        && lgMDelta(wk) == nd().get(me().subgroup, 0) - lgOld(me().subgroup);
+      match /m/{u} {
+        allow read: if signedIn() && u == uid();
+        allow create, update: if canRead() && u == uid() && wk.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && nd().keys().hasOnly(['t', 'at']) && nd().at == request.time && nd().t is int && nd().t <= 252000
+          && (resource == null
+              ? (nd().t > 0 && nd().t <= 14400)
+              : (nd().t > resource.data.t && nd().t - resource.data.t <= 14400
+                 && (nd().t - resource.data.t) * 1000 <= request.time.toMillis() - resource.data.at.toMillis() + 300000))
+          && lgGDelta(wk) == nd().t - (resource == null ? 0 : resource.data.t);
+      }
     }`;
 
 /* ================= المبارزة 1 ضد 1 (بالرابط — صفر قراءات) =================
