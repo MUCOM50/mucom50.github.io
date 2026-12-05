@@ -20,6 +20,7 @@ export const SUBJ = [
 const DAY = 864e5;
 const exOf = (L, c) => L.filter((x) => (x.title || "").toLowerCase().startsWith(c.en.toLowerCase().split(" ")[0]));
 
+export const collectSubjects = () => collect();
 async function collect() {
   const [A, cfg, abs, ex, subs] = await Promise.all([
     G.allGrades().catch(() => []), G.assessCfg().catch(() => ({})), absenceAll().catch(() => []), examsFor().catch(() => []),
@@ -72,6 +73,7 @@ export function openSubject(d, refresh) {
   const exRow = (x) => `<button class="ms-g ${x.endAt < now ? "off" : ""}" data-ex="${d.exams.indexOf(x)}"><span><strong dir="ltr" style="text-align:right">${esc(x.title)}</strong><small>${esc(fmtExamWhen(x))}</small></span><b class="ms-when">${x.endAt < now ? "خلص" : dleft(x.at)}</b></button>`;
   const b = openSheet(`<div class="detail ms-d" style="--h:${c.hue}">
     <header class="ms-hero"><span class="ms-hic">${c.ic}</span><div><h2 dir="ltr">${esc(c.en)}</h2><p>${esc(c.ar)}</p></div></header>
+    ${d.lec.length ? `<button class="ms-study" id="ms-study">🎧 ادرس ${esc(c.en)} بوضع الدراسة<small>المساعد يرتّبلك خطة حسب المادة وامتحانك</small></button>` : ""}
     <div class="ms-stats">
       <button class="ms-st" id="ms-sy" ${d.saay ? "" : "disabled"}><small>السعي</small><b>${d.saay && d.saay.decided ? `${G.fmt(d.saay.got)}<i>/${G.fmt(d.saay.total)}</i>` : "—"}</b></button>
       <div class="ms-st"><small>الامتحان الجاي</small><b>${up[0] ? dleft(up[0].at) : "—"}</b></div>
@@ -87,6 +89,7 @@ export function openSubject(d, refresh) {
   </div>`);
   const sy = () => d.saay && G.openSaay(d.conf, d.saay);
   ["#ms-sy", "#ms-sy2"].forEach((q) => { const e = $(q, b); if (e) e.onclick = sy; });
+  { const st = $("#ms-study", b); if (st) st.onclick = () => { closeSheet(); setTimeout(() => import("./studio.js").then((m) => m.openStudio({ subject: c.k })), 240); }; }
   $$("[data-gi]", b).forEach((x) => (x.onclick = () => { const it = d.g[+x.dataset.gi]; G.markSeen(it.s.id); G.openGrade(it.s, it.r); refresh && refresh(); }));
   $$("[data-seen]", b).forEach((a) => a.addEventListener("click", () => { G.markSeen(a.dataset.seen); refresh && refresh(); }));
   $$("[data-ex]", b).forEach((x) => (x.onclick = () => openExamScope(d.exams[+x.dataset.ex], fmtExamWhen)));

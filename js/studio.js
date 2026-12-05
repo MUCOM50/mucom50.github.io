@@ -1,0 +1,281 @@
+// 🎧 وضع الدراسة لكل المواد — شاشة تركيز مستقلة
+// تختار المادة ← الذكاء الاصطناعي يرتّب خطة حسب طبيعة المادة + امتحانك الجاي + اللي خلصته ← تدرس كل محاضرة
+// من «خلاصة الملف» (قراءة أو استذكار نشط) ويا أدوات المساعد وأسئلة البنك.
+// التقدّم والخطة والإعدادات بتلفون الطالب (صفر كتابات)؛ «خلصتها» بس تنحفظ بحسابه مثل باقي المنصة.
+import { S, setDone, doneSet, isStaff, targetsMe } from "./state.js";
+import { $, $$, esc, toast } from "./ui.js";
+
+const DAY = 864e5;
+let R = null, D = null, CUR = null, T = null, RUN = false, LEFT = 0, WL = null, AUD = null, SESS = 0;
+const LK = () => `mucom50.studio.${(S.user && S.user.uid) || "x"}`;
+const ld = () => { try { return { theme: "dark", pom: 25, sound: false, plans: {}, rec: {}, secs: 0, days: {}, ...(JSON.parse(localStorage.getItem(LK()) || "{}")) }; } catch { return { theme: "dark", pom: 25, plans: {}, rec: {}, secs: 0, days: {} }; } };
+const sv = () => { try { localStorage.setItem(LK(), JSON.stringify(D)); } catch {} };
+const today = () => new Date().toISOString().slice(0, 10);
+const fmtM = (s) => (s < 3600 ? `${Math.round(s / 60)} د` : `${Math.floor(s / 3600)}س ${Math.round((s % 3600) / 60)}د`);
+const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
+
+// قالب الدراسة لكل مادة (يمشي حتى إذا المساعد طافي — وهو اللي ينطى للذكاء حتى يرتّب على أساسه)
+const HOW = {
+  pharmacology: { t: "كل دواء بنفس القالب", s: ["Class → Mechanism of action → Pharmacokinetics → Uses → Adverse effects → Contraindications & interactions", "سوّي جدول مقارنة لكل مجموعة أدوية (بالفروقات بس)", "الأعراض الجانبية المميّزة والـ drug of choice = أكثر شي ينسأل"] },
+  pathology: { t: "كل مرض بنفس السلسلة", s: ["Definition → Etiology → Pathogenesis → Morphology (gross / microscopic) → Clinical features → Complications", "ركّز على الـ pathogenesis كسلسلة سبب ← نتيجة، مو حفظ", "العملي: شكل السلايد والـ key microscopic features"] },
+  microbiology: { t: "كل كائن بنفس البطاقة", s: ["Morphology & Gram → Culture → Virulence factors → Disease → Lab diagnosis → Treatment & prevention", "قارن الكائنات المتشابهة بجدول (الاختبارات اللي تفرّقها)", "العملي: الصبغة، شكل المستعمرة، والفحوصات الكيميائية"] },
+  parasitology: { t: "كل طفيلي بالفروع التسعة", s: ["Infective stage → Life cycle → Habitat → Diagnostic stage & methods → Main features → Mode of transmission → Disease → Intermediate host", "ارسم دورة الحياة من راسك", "العملي: ميّز السلايدات المتشابهة"] },
+  "community medicine": { t: "تعاريف + أرقام + مستويات", s: ["التعريف الحرفي لكل مصطلح (ينسأل كما هو)", "المعادلات والحسابات: حل مثال بإيدك", "Levels of prevention ومؤشرات الصحة"] },
+  "internal medicine": { t: "من القصة للعلاج", s: ["History → Examination → Differential diagnosis → Investigations → Management", "فكّر كحالة سريرية مو كفصل", "الـ red flags وأسباب كل علامة"] },
+  surgery: { t: "من القصة للعلاج", s: ["Presentation → Examination → Investigations → Management (conservative / surgical) → Complications", "قارن الحالات المتشابهة بالعرض", "الـ emergencies أولاً"] }
+};
+const howOf = (c) => HOW[c.k] || { t: "قالب عام", s: ["اقرا ← سكّر وتذكّر ← قيّم نفسك ← راجع اللي نسيته", "اربط كل معلومة بسؤال محتمل"] };
+
+/* ---------- الفتح والغلق ---------- */
+export async function openStudio(opt = {}) {
+  if (document.querySelector("#study")) return;
+  D = ld();
+  R = document.createElement("div"); R.id = "study"; R.className = `sm th-${D.theme}`;
+  R.innerHTML = `<header class="sm-top">
+      <button class="sm-ib" id="st-x" aria-label="خروج">✕</button>
+      <button class="sm-tm" id="st-tm" aria-label="المؤقت"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" id="st-ring"/></svg><b id="st-tt">▶</b></button>
+      <span class="sm-pg" id="st-h">🎧 وضع الدراسة</span>
+      <button class="sm-ib" id="st-snd" aria-label="ضوضاء هادئة">🌧️</button>
+      <button class="sm-ib" id="st-th" aria-label="المظهر">🌗</button></header>
+    <main class="sm-stage" id="st-st"></main>`;
+  document.body.appendChild(R); document.body.classList.add("study-on"); document.documentElement.classList.add("locked");
+  try { history.pushState({ studio: 1 }, ""); } catch {}
+  $("#st-x", R).onclick = () => close(true);
+  $("#st-tm", R).onclick = toggleRun;
+  $("#st-snd", R).onclick = () => sound(!D.sound);
+  $("#st-th", R).onclick = () => { D.theme = { dark: "sepia", sepia: "light", light: "dark" }[D.theme] || "dark"; R.className = `sm th-${D.theme} in`; sv(); };
+  import("./ui.js").then((u) => u.touchScroll && u.touchScroll($("#st-st", R)));
+  T = setInterval(tick, 1000); wake(true); if (D.sound) sound(true);
+  LEFT = (D.pom || 25) * 60; drawTimer();
+  requestAnimationFrame(() => R && R.classList.add("in"));
+  if (opt.subject) { const L = await subjects(); const d = L.find((x) => x.c.k === opt.subject); if (d) return subjectView(d); }
+  home();
+}
+function close(fromBtn) {
+  if (!R) return; const r = R; R = null; clearInterval(T); RUN = false; wake(false); sound(false, true); sv();
+  r.classList.remove("in"); setTimeout(() => r.remove(), 220);
+  document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
+  if (fromBtn && history.state && history.state.studio) { window.__navHandled = true; try { history.back(); } catch {} }
+  if (SESS >= 60) toast(`📊 درست ${fmtM(SESS)} — عاشت إيدك`, "ok"); SESS = 0;
+}
+addEventListener("popstate", () => {
+  if (!R || window.__navHandled) return;
+  if (document.querySelector("#sheet-root.open") || document.querySelector(".img-zoom")) return;
+  window.__navHandled = true; close(false);
+});
+const stage = (h) => { const s = $("#st-st", R); s.innerHTML = h; s.scrollTop = 0; return s; };
+
+/* ---------- المؤقت والصوت وإبقاء الشاشة ---------- */
+function tick() {
+  if (!R) return;
+  if (!document.hidden) { D.secs++; SESS++; D.days[today()] = (D.days[today()] || 0) + 1; if (SESS % 30 === 0) sv(); }
+  if (RUN) { LEFT--; if (LEFT <= 0) { RUN = false; LEFT = (D.pom || 25) * 60; chime(); toast("⏸️ خلصت الجلسة — 5 دقايق راحة، قوم اتمشى واشرب مي 🤍"); } drawTimer(); }
+}
+function toggleRun() { RUN = !RUN; drawTimer(); }
+function drawTimer() {
+  if (!R) return; const tot = (D.pom || 25) * 60, ring = $("#st-ring", R);
+  if (ring) ring.style.strokeDashoffset = String(97.4 * (1 - LEFT / tot));
+  $("#st-tt", R).textContent = RUN ? `${Math.floor(LEFT / 60)}:${String(LEFT % 60).padStart(2, "0")}` : "▶";
+}
+function chime() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(0.15, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.2); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 1.2); } catch {} }
+function sound(on, quiet = false) {
+  if (!quiet) { D.sound = on; sv(); }
+  const b = R && $("#st-snd", R); if (b) b.classList.toggle("on", on);
+  if (!on) { if (AUD) { try { AUD.close(); } catch {} AUD = null; } return; }
+  if (AUD) return;
+  try {
+    AUD = new AudioContext(); const len = AUD.sampleRate * 4, buf = AUD.createBuffer(1, len, AUD.sampleRate), d = buf.getChannelData(0); let last = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; }
+    const src = AUD.createBufferSource(), g = AUD.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0.22; src.connect(g).connect(AUD.destination); src.start();
+  } catch {}
+}
+async function wake(on) { try { if (on && "wakeLock" in navigator && !WL) { WL = await navigator.wakeLock.request("screen"); WL.addEventListener("release", () => (WL = null)); } else if (!on && WL) { WL.release(); WL = null; } } catch {} }
+
+/* ---------- البيانات ---------- */
+let SUBS = null;
+async function subjects() {
+  if (!SUBS) SUBS = import("./mysubjects.js").then((m) => m.collectSubjects()).catch(() => []);
+  return SUBS;
+}
+const lecName = (l) => `${l.number ? `${l.number}. ` : ""}${l.title}`;
+const kindAr = (k) => (k === "practical" ? "عملي" : "نظري");
+
+/* ---------- الرئيسية: كل المواد ---------- */
+async function home() {
+  $("#st-h", R).textContent = "🎧 وضع الدراسة";
+  stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div></div>`);
+  const [L, hub] = await Promise.all([subjects(), import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null)]);
+  if (!R) return;
+  const td = D.days[today()] || 0, now = Date.now();
+  const up = L.flatMap((d) => (d.exams || []).filter((x) => x.endAt >= now).map((x) => ({ x, d }))).sort((a, b) => a.x.at - b.x.at).slice(0, 3);
+  stage(`<section class="st-home">
+    <p class="sm-k">🎧 وضع الدراسة</p><h1>شنو تدرس اليوم؟</h1>
+    <p class="st-sub">اختار مادة — المساعد يرتّبلك خطة حسب طبيعتها، امتحانك الجاي، واللي خلصته.</p>
+    <div class="st-kv"><div><b>${fmtM(td)}</b><small>اليوم</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div><div><b>${Object.keys(D.plans).length}</b><small>خطط</small></div></div>
+    ${hub ? `<button class="st-hub" id="st-hub"><span>🔬</span><div><b>${esc(hub.title)}</b><small>وضع امتحان متخصص: مايكروسكوب حي، توأم مخادع، دورات حياة…</small></div><i>←</i></button>` : ""}
+    ${up.length ? `<h3 class="sm-h">📅 امتحاناتك الجاية</h3><div class="st-up">${up.map(({ x, d }) => `<button data-subj="${esc(d.c.k)}"><span>${d.c.ic}</span><div><b dir="ltr">${esc(x.title)}</b><small>${dleft(x.at)}</small></div></button>`).join("")}</div>` : ""}
+    <h3 class="sm-h">📚 موادك</h3>
+    <div class="st-grid">${L.filter((d) => d.sub || d.lec.length).map((d) => { const p = d.lec.length ? Math.round((d.fin / d.lec.length) * 100) : 0, nx = (d.exams || []).find((x) => x.endAt >= now), has = D.plans[d.c.k];
+      return `<button class="st-card" data-subj="${esc(d.c.k)}" style="--h:${d.c.hue}"><span class="st-ic">${d.c.ic}</span><b dir="ltr">${esc(d.c.en)}</b><small>${esc(d.c.ar)}</small>
+        <div class="st-bar"><i style="width:${p}%"></i></div><em>${d.fin}/${d.lec.length} محاضرة${nx ? ` · ⏳ ${dleft(nx.at)}` : ""}</em>${has ? `<u>📋 خطة</u>` : ""}</button>`; }).join("") || `<p class="sm-muted">ماكو مواد منشورة بعد.</p>`}</div>
+  </section>`);
+  $$("[data-subj]", R).forEach((b) => (b.onclick = () => subjectView(L.find((d) => d.c.k === b.dataset.subj))));
+  const h = $("#st-hub", R); if (h) h.onclick = async () => { close(true); setTimeout(() => import("./examhub.js").then((m) => m.openHub("info")), 260); };
+}
+const dleft = (t) => { const d = Math.ceil((t - Date.now()) / DAY); return d <= 0 ? "اليوم" : d === 1 ? "باچر" : `بعد ${d} يوم`; };
+
+/* ---------- المادة: إعداد الخطة أو عرضها ---------- */
+async function subjectView(d, force = false) {
+  if (!d) return home();
+  $("#st-h", R).textContent = `${d.c.ic} ${d.c.en}`;
+  const P = D.plans[d.c.k];
+  if (P && !force) return planView(d, P);
+  const now = Date.now(), nx = (d.exams || []).filter((x) => x.endAt >= now).sort((a, b) => a.at - b.at)[0];
+  let scope = null; if (nx) { try { scope = await (await import("./examscope.js")).scopeStatus(nx); } catch {} }
+  const th = d.lec.filter((l) => l.kind !== "practical"), pr = d.lec.filter((l) => l.kind === "practical"), how = howOf(d.c);
+  const opts = [
+    ...(scope && scope.total ? [["exam", `📅 مادة امتحان ${nx.title}`, `${scope.total} محاضرة · ${dleft(nx.at)}`]] : []),
+    ...(th.length ? [["th", "📖 النظري", `${th.length} محاضرة`]] : []),
+    ...(pr.length ? [["pr", "🧪 العملي", `${pr.length} محاضرة`]] : []),
+    ...(d.lec.length ? [["all", "📚 كل المادة", `${d.lec.length} محاضرة`]] : [])
+  ];
+  stage(`<section class="st-setup">
+    <div class="st-hero" style="--h:${d.c.hue}"><span>${d.c.ic}</span><div><h1 dir="ltr">${esc(d.c.en)}</h1><p>${esc(d.c.ar)} · خلصت ${d.fin}/${d.lec.length}</p></div></div>
+    ${!opts.length ? `<p class="sm-muted">ماكو محاضرات منشورة لهالمادة بعد.</p><button class="sm-btn" id="st-back">رجوع</button>` : `
+    <h3 class="sm-h">1) شنو تريد تدرس؟</h3><div class="st-opts" id="st-sc">${opts.map(([k, t, s], n) => `<button data-k="${k}" class="${n ? "" : "on"}"><b>${t}</b><small dir="auto">${esc(s)}</small></button>`).join("")}</div>
+    <h3 class="sm-h">2) شنو هدفك؟</h3><div class="st-opts g3" id="st-gl">${[["learn", "🌱 أفهم من الصفر"], ["review", "🔁 مراجعة"], ["cram", "⚡ ليلة امتحان"]].map(([k, t], n) => `<button data-k="${k}" class="${n === (nx && nx.at - now < 2 * DAY ? 2 : 0) ? "on" : ""}"><b>${t}</b></button>`).join("")}</div>
+    <h3 class="sm-h">3) شكد عندك باليوم؟</h3><div class="st-opts g4" id="st-mn">${[30, 60, 120, 180].map((m, n) => `<button data-k="${m}" class="${n === 1 ? "on" : ""}"><b>${m < 60 ? `${m} د` : `${m / 60} س`}</b></button>`).join("")}</div>
+    <div class="st-how"><b>🧭 ${esc(how.t)}</b><ul>${how.s.map((x) => `<li dir="auto">${esc(x)}</li>`).join("")}</ul></div>
+    <button class="sm-cta" id="st-make">🤖 رتّبلي الخطة</button>
+    <p class="sm-muted st-mini">المساعد يرتّب المحاضرات حسب الأهمية والامتحان واللي خلصته (يحسب طلب وحد من حدّك اليومي). إذا المساعد طافي ترتّب تلقائياً.</p>`}
+  </section>`);
+  const back = $("#st-back", R); if (back) back.onclick = home;
+  if (!opts.length) return;
+  const sel = (id) => $(`#${id} .on`, R).dataset.k;
+  $$(".st-opts", R).forEach((g) => $$("button", g).forEach((b) => (b.onclick = () => { $$("button", g).forEach((x) => x.classList.toggle("on", x === b)); })));
+  $("#st-make", R).onclick = async () => {
+    const k = sel("st-sc"), goal = sel("st-gl"), mins = +sel("st-mn");
+    let lecs = k === "exam" ? scope.groups.flatMap((g) => g.lecs) : k === "th" ? th : k === "pr" ? pr : d.lec;
+    lecs = lecs.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "practical" ? 1 : -1) || (a.number || 999) - (b.number || 999));
+    const btn = $("#st-make", R); btn.disabled = true; btn.textContent = "🤖 يرتّب…";
+    const plan = await makePlan(d, lecs, { goal, mins, exam: k === "exam" || nx ? nx : null });
+    D.plans[d.c.k] = plan; sv(); planView(d, plan);
+  };
+}
+
+/* ---------- الخطة بالذكاء الاصطناعي (ومع بديل تلقائي) ---------- */
+async function makePlan(d, lecs, { goal, mins, exam }) {
+  const done = await doneSet().catch(() => new Set());
+  const rec = (id) => (D.rec[id] ? Math.round(D.rec[id].p * 100) : null);
+  const base = { at: Date.now(), goal, mins, exam: exam ? { title: exam.title, at: exam.at } : null, how: howOf(d.c) };
+  const fallback = () => {
+    const order = lecs.slice().sort((a, b) => (done.has(a.id) - done.has(b.id)) || ((rec(a.id) ?? 101) - (rec(b.id) ?? 101)));
+    return { ...base, ai: false, strategy: base.how.s, order: order.map((l) => ({ id: l.id, mins: goal === "cram" ? 15 : 30, why: done.has(l.id) ? "خلصتها — مراجعة سريعة" : "ما خلصتها بعد", focus: [] })), traps: [] };
+  };
+  try {
+    const m = await import("./ai.js");
+    if (!(await m.aiReady())) return fallback();
+    m.useQuota();
+    const days = exam ? Math.max(0, Math.ceil((exam.at - Date.now()) / DAY)) : null;
+    const list = lecs.map((l, n) => `L${n + 1} | ${kindAr(l.kind) === "عملي" ? "practical" : "theory"} | ${l.section || "-"} | ${lecName(l)} | ${done.has(l.id) ? "DONE" : "not done"}${rec(l.id) != null ? ` | recall ${rec(l.id)}%` : ""}`).join("\n");
+    const prompt = `You are an expert medical-school study coach (3rd year, Mustansiriyah College of Medicine, Iraq).
+Subject: ${d.c.en}. Student goal: ${goal === "learn" ? "learn from scratch" : goal === "review" ? "review" : "night-before-exam cram"}. Daily time: ${mins} minutes.${exam ? ` Upcoming exam: "${exam.title}" in ${days} day(s).` : ""}
+Lectures (key | kind | section | title | status | self-recall):
+${list}
+
+Build a study plan that fits THIS subject's nature (${base.how.t}: ${base.how.s.join("; ")}).
+Rules: put not-done and weak (low recall) lectures first, but respect prerequisites (basics before what builds on them); for cram keep only the highest-yield items and short times; estimate minutes per lecture realistically.
+Reply JSON only:
+{"strategy":["3-4 short tips in Iraqi Arabic dialect (medical terms in English) specific to studying ${d.c.en} like this"],
+ "order":[{"k":"L3","mins":30,"why":"short reason in Iraqi Arabic","focus":["2-3 high-yield points to focus on, English"]}],
+ "traps":["2-4 classic exam traps for these lectures, Iraqi Arabic with English terms"]}`;
+    const out = await m.geminiRaw([{ role: "user", parts: [{ text: prompt }] }], "Reply with valid JSON only.", { json: true, max: 3500 });
+    const j = JSON.parse(String(out).replace(/^```json|```$/g, "").trim());
+    const seen = new Set(), order = [];
+    (j.order || []).forEach((o) => { const n = +String(o.k || "").replace(/\D/g, "") - 1, l = lecs[n]; if (l && !seen.has(l.id)) { seen.add(l.id); order.push({ id: l.id, mins: Math.max(10, Math.min(120, +o.mins || 30)), why: String(o.why || "").slice(0, 140), focus: (o.focus || []).map(String).slice(0, 3) }); } });
+    lecs.forEach((l) => { if (!seen.has(l.id)) order.push({ id: l.id, mins: 25, why: done.has(l.id) ? "خلصتها — مراجعة" : "", focus: [] }); });
+    return { ...base, ai: true, strategy: (j.strategy || []).map(String).slice(0, 4), order, traps: (j.traps || []).map(String).slice(0, 4) };
+  } catch (e) {
+    if (e && e.message === "daily") toast("خلص حدّك اليومي من المساعد — رتّبتها تلقائياً");
+    return fallback();
+  }
+}
+
+/* ---------- عرض الخطة ---------- */
+async function planView(d, P) {
+  const done = await doneSet().catch(() => new Set());
+  const byId = new Map(d.lec.map((l) => [l.id, l]));
+  const items = P.order.filter((o) => byId.has(o.id));
+  const left = items.filter((o) => !done.has(o.id)), totM = left.reduce((a, o) => a + o.mins, 0);
+  const days = Math.max(1, Math.ceil(totM / (P.mins || 60)));
+  const nx = left[0] || items[0];
+  stage(`<section class="st-plan">
+    <div class="st-hero" style="--h:${d.c.hue}"><span>${d.c.ic}</span><div><h1 dir="ltr">${esc(d.c.en)}</h1><p>${P.ai ? "🤖 خطة المساعد" : "📋 خطة تلقائية"} · ${items.length - left.length}/${items.length} خلصت</p></div></div>
+    <div class="st-kv"><div><b>${fmtM(totM * 60)}</b><small>الباقي</small></div><div><b>${pl(days, "يوم")}</b><small>بمعدّل ${P.mins} د باليوم</small></div><div><b>${P.exam ? dleft(P.exam.at) : "—"}</b><small>${P.exam ? "الامتحان" : "ماكو امتحان"}</small></div></div>
+    ${P.exam && days > Math.ceil((P.exam.at - Date.now()) / DAY) ? `<div class="st-warn">⚠️ الوقت ما يكفي بهالمعدّل — زيد وقتك اليومي أو خلّيها «ليلة امتحان» حتى يختصر.</div>` : ""}
+    ${nx ? `<button class="sm-cta" id="st-go">▶ ${done.has(nx.id) ? "راجع" : "ابدأ"}: <span dir="ltr">${esc(lecName(byId.get(nx.id)))}</span></button>` : ""}
+    <div class="st-how"><b>🧭 شلون تدرس ${esc(d.c.en)}</b><ul>${(P.strategy && P.strategy.length ? P.strategy : P.how.s).map((x) => `<li dir="auto">${esc(x)}</li>`).join("")}</ul></div>
+    <h3 class="sm-h">🗺️ المسار</h3>
+    <ol class="st-path">${items.map((o, n) => { const l = byId.get(o.id), dn = done.has(o.id), r = D.rec[o.id];
+      return `<li class="${dn ? "dn" : ""} ${o === nx ? "cur" : ""}"><button data-lec="${esc(o.id)}"><i>${dn ? "✓" : n + 1}</i><div><b dir="ltr">${esc(lecName(l))}</b>
+        <small>${kindAr(l.kind)}${l.section ? ` · <span dir="auto">${esc(l.section)}</span>` : ""} · ${o.mins} د${r ? ` · 🧠 ${Math.round(r.p * 100)}%` : ""}</small>
+        ${o.why && !dn ? `<em dir="auto">${esc(o.why)}</em>` : ""}${o.focus && o.focus.length ? `<span class="st-fc">${o.focus.map((f) => `<u dir="ltr">${esc(f)}</u>`).join("")}</span>` : ""}</div></button></li>`; }).join("")}</ol>
+    ${P.traps && P.traps.length ? `<div class="st-how trap"><b>🪤 فخاخ الامتحان</b><ul>${P.traps.map((x) => `<li dir="auto">${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    <div class="st-row"><button class="sm-btn" id="st-re">🔄 خطة جديدة</button><button class="sm-btn" id="st-home">كل المواد</button></div>
+  </section>`);
+  const go = $("#st-go", R); if (go) go.onclick = () => { if (!RUN) toggleRun(); read(d, P, nx.id); };
+  $$("[data-lec]", R).forEach((b) => (b.onclick = () => read(d, P, b.dataset.lec)));
+  $("#st-re", R).onclick = () => subjectView(d, true);
+  $("#st-home", R).onclick = home;
+}
+
+/* ---------- دراسة محاضرة: الخلاصة بقراءة أو استذكار نشط ---------- */
+function sections(text) {
+  const out = []; let cur = null;
+  String(text || "").split("\n").forEach((ln) => { const m = ln.match(/^#{1,3}\s+(.*)/); if (m) { cur = { h: m[1].trim(), b: [] }; out.push(cur); } else { if (!cur) { cur = { h: "Overview", b: [] }; out.push(cur); } cur.b.push(ln); } });
+  return out.filter((s) => s.b.join("").trim() || s.h);
+}
+async function read(d, P, id) {
+  const byId = new Map(d.lec.map((l) => [l.id, l])), l = byId.get(id); if (!l) return;
+  CUR = id; const ord = P.order.filter((o) => byId.has(o.id)).map((o) => o.id), k = ord.indexOf(id), o = P.order.find((x) => x.id === id) || {};
+  stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`);
+  const LA = await import("./lecai.js");
+  const [dg, done, qn] = await Promise.all([LA.getDigest(l).catch(() => null), doneSet().catch(() => new Set()), import("./qbank.js").then((m) => m.lectureQCount(l)).catch(() => 0)]);
+  if (!R || CUR !== id) return;
+  const rc = !!D.recall, secs = dg ? sections(dg.text) : [], r = D.rec[id] || { s: {} };
+  stage(`<article class="st-rd">
+    <div class="sm-rh"><span class="sm-chip">${kindAr(l.kind)}${l.section ? ` · ${esc(l.section)}` : ""}</span><span class="sm-muted">${k + 1} من ${ord.length}</span></div>
+    <h1 class="st-lt" dir="ltr">${esc(lecName(l))}</h1>
+    ${o.focus && o.focus.length ? `<div class="st-fc big">🎯 ${o.focus.map((f) => `<u dir="ltr">${esc(f)}</u>`).join("")}</div>` : ""}
+    ${secs.length ? `<div class="sm-mode"><button class="${rc ? "" : "on"}" data-rc="0">📖 قراءة</button><button class="${rc ? "on" : ""}" data-rc="1">🧠 استذكار</button></div>
+      ${rc ? `<p class="sm-hint">العناوين بس قدامك: تذكّر شنو تحت كل عنوان براسك، اضغط حتى ينكشف، وقيّم نفسك بصراحة.</p>` : ""}
+      <div class="st-secs">${secs.map((s, n) => `<section class="st-sec ${rc ? "hid" : ""} ${r.s[n] === 1 ? "k1" : r.s[n] === 0 ? "k0" : ""}" data-sn="${n}"><h4 dir="ltr">${esc(s.h)}${r.s[n] === 1 ? " ✓" : r.s[n] === 0 ? " ✗" : ""}</h4>
+        <div class="st-sb" dir="ltr">${LA.mdx(s.b.join("\n"))}</div>${rc ? `<div class="st-grade"><button data-g="1">✓ تذكّرت</button><button data-g="0">✗ نسيت</button></div>` : ""}</section>`).join("")}</div>`
+      : `<div class="st-empty"><b>📄 ماكو خلاصة جاهزة لهالمحاضرة بعد</b><small>افتح الملف وادرس منه، أو خلي المساعد يقراه ويطلعلك خلاصة وأدوات.</small></div>`}
+    <div class="st-tools">
+      <button id="st-ai"><span>🤖</span>المساعد الدراسي<small>شرح · ملخص · فلاش كاردز · اختبرني</small></button>
+      ${qn ? `<button id="st-qb"><span>❓</span>أسئلة المحاضرة<small>${qn} سؤال من البنك</small></button>` : ""}
+      ${(l.links || []).length ? `<button id="st-f"><span>📄</span>الملف<small>${esc((l.links[0].label || "افتح").slice(0, 30))}</small></button>` : ""}
+    </div>
+    <div class="st-nav"><button class="sm-btn" id="st-pv" ${k > 0 ? "" : "disabled"}>→ السابقة</button>
+      <button class="sm-cta" id="st-dn">${done.has(id) ? "✓ خلصتها — الجاية ←" : "✓ خلصتها"}</button>
+      <button class="sm-btn" id="st-nx" ${k < ord.length - 1 ? "" : "disabled"}>الجاية ←</button></div>
+    <button class="sm-btn" id="st-pl">🗺️ الخطة</button>
+  </article>`);
+  $$("[data-rc]", R).forEach((b) => (b.onclick = () => { D.recall = b.dataset.rc === "1"; sv(); read(d, P, id); }));
+  $$(".st-sec.hid h4", R).forEach((h) => (h.onclick = () => h.parentElement.classList.remove("hid")));
+  $$(".st-sec [data-g]", R).forEach((b) => (b.onclick = () => {
+    const sec = b.closest(".st-sec"), n = +sec.dataset.sn; r.s[n] = +b.dataset.g; sec.classList.remove("hid", "k0", "k1"); sec.classList.add(r.s[n] ? "k1" : "k0");
+    const v = Object.values(r.s); r.p = v.reduce((a, x) => a + x, 0) / Math.max(1, secs.length); r.at = Date.now(); D.rec[id] = r; sv();
+  }));
+  $("#st-ai", R).onclick = () => LA.openLectureAI(l);
+  const qb = $("#st-qb", R); if (qb) qb.onclick = async () => (await import("./qbank.js")).openTopic((l.section || "").trim() || "عام", [l], l.subject, l.kind, l.id);
+  const f = $("#st-f", R); if (f) f.onclick = () => window.open(l.links[0].url, "_blank", "noopener");
+  $("#st-pv", R).onclick = () => read(d, P, ord[k - 1]);
+  $("#st-nx", R).onclick = () => read(d, P, ord[k + 1]);
+  $("#st-pl", R).onclick = () => planView(d, P);
+  $("#st-dn", R).onclick = async () => {
+    if (!done.has(id)) { try { await setDone(id, true); d.fin++; toast("✓ عاشت إيدك"); } catch { toast("ما انحفظ — جرّب مرة ثانية", "err"); return; } }
+    if (k < ord.length - 1) read(d, P, ord[k + 1]); else { toast("🎉 خلصت الخطة كلها!"); planView(d, P); }
+  };
+}
