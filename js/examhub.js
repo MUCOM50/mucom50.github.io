@@ -213,9 +213,20 @@ function mat(el) {
 
 /* ---------- 🖼️ صور السلايدات (يرفعها الطلبة) ---------- */
 let PICS = null, PF = "";
-async function loadPics(force = false) {
+// كاش على الجهاز (Cache API، مساحته كبيرة) — حتى فتح الصفحة مرة ثانية ما يرجع يقرا كل الصور من Firestore
+const PC = "mucom50-data", PTTL = 30 * 60e3, pkey = () => `/__cache/hubpics-${HUB.id}`;
+async function picsLocal() {
+  try { if (!self.caches) return null; const r = await (await caches.open(PC)).match(pkey()); if (!r) return null; const j = await r.json(); return Date.now() - j.t < PTTL ? j.d : null; } catch { return null; }
+}
+function picsSave(d) { try { self.caches && caches.open(PC).then((c) => c.put(pkey(), new Response(JSON.stringify({ t: Date.now(), d }), { headers: { "content-type": "application/json" } }))).catch(() => {}); } catch {} }
+async function loadPics(force = false, localOnly = false) {
   if (PICS && !force) return PICS;
-  PICS = (await S.api.query("hubpics", { where: [["hub", "==", HUB.id]] }).catch((e) => { console.warn(e); return []; })).sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (!force) { const c = await picsLocal(); if (c) return (PICS = c); }
+  if (localOnly) return null;
+  let ok = true;
+  const L = await S.api.query("hubpics", { where: [["hub", "==", HUB.id]] }).catch((e) => { console.warn(e); ok = false; return []; });
+  PICS = L.sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (ok) picsSave(PICS);
   return PICS;
 }
 async function thumb(file) {
@@ -244,7 +255,7 @@ async function pics(el) {
   const f = $("#hb-form", el); let files = [];
   const spSel = () => { f.sp.innerHTML = P(f.p.value).sp.map((x) => `<option value="${esc(x.n)}">${esc(x.n)}</option>`).join("") + `<option value="Other">Other / غيرها</option>`; };
   f.p.onchange = spSel; if (PF) f.p.value = PF; spSel();
-  $("#hb-smart", el).onclick = () => import("./slides.js").then((m) => m.openSmartSlides({ para: PF, onDone: () => { PICS = null; openHub("pics"); } }));
+  $("#hb-smart", el).onclick = () => import("./slides.js").then((m) => m.openSmartSlides({ para: PF, onDone: async () => { await loadPics(true); openHub("pics"); } }));
   $("#hb-add", el).onclick = () => { f.hidden = false; f.scrollIntoView({ block: "center", behavior: "smooth" }); };
   $("#hb-cx", el).onclick = () => { f.hidden = true; files = []; $("#hb-prev", el).innerHTML = ""; };
   f.f.onchange = () => { files = [...f.f.files].slice(0, 6); $("#hb-prev", el).innerHTML = files.map((x) => `<img src="${URL.createObjectURL(x)}" alt="">`).join(""); };

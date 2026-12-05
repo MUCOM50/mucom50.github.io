@@ -204,14 +204,18 @@ function read(i) {
   $$("[data-ai]", R).forEach((b) => (b.onclick = () => aiAsk(i, b.dataset.ai, b)));
   $("#sm-qs", R).onclick = () => miniQuiz(i);
 }
-async function strip(i) {
+async function strip(i, net = false) {
   const el = $("#sm-strip", R); if (!el) return;
-  const L = (await K.loadPics().catch(() => [])).filter((x) => x.para === i);
+  // الصور تنقرا من السيرفر بس إذا ضغط الطالب — وإذا موجودة بالكاش تطلع مباشرة بلا أي قراءة
+  const A = await K.loadPics(false, !net).catch(() => []);
+  if (!R || CUR !== i) return;
+  if (!A) { el.innerHTML = `<button class="sm-ph sm-load" id="sm-ld">🖼️ اعرض صور سلايدات المختبر</button>`; $("#sm-ld", el).onclick = () => { el.innerHTML = `<div class="sm-ph">🖼️ يحمّل…</div>`; strip(i, true); }; return; }
+  const L = A.filter((x) => x.para === i);
   if (!R || CUR !== i) return;
   el.innerHTML = L.length ? L.slice(0, 12).map((x, k) => `<button class="sm-th" data-z="${k}"><img src="${x.t}" alt=""><span dir="ltr">${esc(x.sp || "")}</span></button>`).join("")
     : `<div class="sm-ph">ماكو صور سلايدات لهذا الطفيلي بعد — <button class="lnk" id="sm-up">ارفع صورة من المختبر</button></div>`;
   $$("[data-z]", el).forEach((b) => (b.onclick = () => import("./slides.js").then((m) => m.zoomSlides(L, +b.dataset.z))));
-  const u = $("#sm-up", el); if (u) u.onclick = () => import("./slides.js").then((m) => m.openSmartSlides({ para: i, onDone: () => strip(i) }));
+  const u = $("#sm-up", el); if (u) u.onclick = () => import("./slides.js").then((m) => m.openSmartSlides({ para: i, onDone: () => K.loadPics(true).then(() => strip(i)) }));
 }
 
 /* ---------- المساعد ---------- */
