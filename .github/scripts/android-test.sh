@@ -5,13 +5,18 @@ shot(){ adb exec-out screencap -p > $OUT/$1.png; }
 log(){ echo "$@" | tee -a $OUT/report.txt; }
 log "== device: Android $(adb shell getprop ro.build.version.release | tr -d '\r') · $(adb shell getprop ro.product.model | tr -d '\r')"
 log "== chrome: $(adb shell dumpsys package com.android.chrome | grep -m1 versionName | tr -d '\r ')"
-# بدون شاشة الترحيب مال Chrome (أول تشغيل) حتى الفحص يكون تلقائي
-adb logcat -c
-adb shell am set-debug-app --persistent com.android.chrome
-adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
-adb shell am force-stop com.android.chrome
 log "== install: $(adb install -r app/mucom50.apk 2>&1 | tail -1)"
 log "== package: $(adb shell dumpsys package com.mucom50.app | grep -m1 versionName | tr -d '\r ')"
+# 🧪 أول فتح على تلفون جديد (Chrome عمره ما انفتح، بدون أي تعديل) — مثل طالب أول مرة
+adb shell monkey -p com.mucom50.app -c android.intent.category.LAUNCHER 1 >/dev/null
+for t in 5 15 30 45; do sleep $([ $t = 5 ] && echo 5 || echo 15); shot 00-fresh-${t}s; adb shell uiautomator dump /sdcard/f.xml >/dev/null 2>&1; adb pull -q /sdcard/f.xml $OUT/00-fresh-${t}s.xml >/dev/null 2>&1; done
+log "== fresh first launch top: $(adb shell dumpsys activity activities | grep -m1 topResumedActivity | tr -d '\r' | sed 's/^ *//')"
+log "== fresh: texts on screen: $(grep -o 'text="[^"]\{2,40\}"' $OUT/00-fresh-45s.xml | head -8 | tr '\n' ' ')"
+adb logcat -d -v brief | grep -iE "androidbrowserhelper|TwaLauncher|LauncherActivity|TrustedWeb|cr_FirstRun|FirstRun|cr_CustomTabs|AndroidRuntime" | tail -60 > $OUT/logcat-fresh.txt
+adb shell am force-stop com.mucom50.app; adb shell am force-stop com.android.chrome
+# بعدها: نوكف شاشة الترحيب حتى باقي الفحص يكون تلقائي
+adb shell am set-debug-app --persistent com.android.chrome
+adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
 adb shell pm verify-app-links --re-verify com.mucom50.app; sleep 8
 # تشغيل بارد + وقت الفتح
 log "== cold start: $(adb shell am start -W -n com.mucom50.app/com.google.androidbrowserhelper.trusted.LauncherActivity | grep -E 'TotalTime|Status' | tr -d '\r' | tr '\n' ' ')"
