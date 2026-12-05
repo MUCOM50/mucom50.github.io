@@ -95,12 +95,13 @@ function back() {
 // وقت الشاشة الظاهرة ينحسب للزون بس إذا ماكو جلسة مؤقت شغالة (المؤقت يسجّل وقته بنفسه) — حتى ما ينحسب مرتين
 function tick() {
   if (!R) return;
-  if (!document.hidden) { SESS++; if (!F.current()) Z.addTime(1, CURS); }
-  drawTimer();
+  const r = F.current(); // قراءة وحدة بالثانية
+  if (!document.hidden) { SESS++; if (!r) Z.addTime(1, CURS); }
+  drawTimer(r);
 }
 function toggleRun() { const r = F.current(); if (r) F.pauseToggle(); else F.start(CURS || "الزون", D.pom || 25, (D.pom || 25) >= 45 ? 10 : 5); drawTimer(); }
-function drawTimer() {
-  if (!R) return; const r = F.current(), ring = $("#st-ring", R), tt = $("#st-tt", R);
+function drawTimer(r = F.current()) {
+  if (!R) return; const ring = $("#st-ring", R), tt = $("#st-tt", R);
   if (!r) { if (ring) ring.style.strokeDashoffset = "0"; tt.textContent = "▶"; return; }
   const lf = Math.max(0, F.leftOf(r)), s = Math.ceil(lf / 1000);
   if (ring) ring.style.strokeDashoffset = String(97.4 * (1 - lf / (r.dur * 60e3)));

@@ -1888,7 +1888,7 @@ button.ms-st:not([disabled]){cursor:pointer}
 
 /* ================= 🎧 وضع الدراسة ================= */
 body.study-on{overflow:hidden}
-#study{--bg:#0e1a17;--bg2:#13231f;--ink:#ece7da;--mut:#9fb0a8;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--acc:#d6b46c;--ok:#5cc48a;--no:#e37a6b;--rv:#e7b84d;
+#study{--bg:var(--z-bg2);--bg2:var(--z-surface2);--ink:var(--z-ink);--mut:var(--z-muted);--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--acc:var(--z-gold);--ok:var(--z-ok);--no:var(--z-no);--rv:var(--z-warn);
   position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;background:radial-gradient(120% 60% at 50% -10%,#1d3a33 0%,var(--bg) 60%);color:var(--ink);
   font-size:calc(16px * var(--fs,1));opacity:0;transform:scale(.985);transition:opacity .22s,transform .22s}
 #study.in{opacity:1;transform:none}
@@ -2220,8 +2220,20 @@ body.tab-admin .fab{display:none}
 .apk-sec p{margin:6px 0 0;font-size:.84rem;line-height:1.7}
 .apk-sec .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem}
 
+/* ===== ⚡ نظام تصميم الزون — المرجع الوحيد للألوان والحركة والأشكال (أي ميزة جديدة تستخدم هاي بس) ===== */
+:root{
+  --z-bg:#09110E;--z-bg2:#0E1A17;--z-surface:#111C18;--z-surface2:#16231E;--z-line:#1F2F29;--z-glow:#173229;
+  --z-ink:#ECE6D8;--z-ink2:#C9C2B2;--z-muted:#8D9C93;
+  --z-gold:#D6B46C;--z-gold-hi:#F4E2B0;--z-gold-lo:#8C6A2E;--z-gold-soft:rgba(214,180,108,.14);
+  --z-gold-grad:linear-gradient(100deg,#8C6A2E 0%,#D6B46C 30%,#F4E2B0 46%,#D6B46C 58%,#8C6A2E 100%);
+  --z-ok:#5CC48A;--z-no:#E37A6B;--z-warn:#E7B84D;
+  /* لون كل مادة (يستخدم خفيف: خلفية البطاقة، شريط التقدّم، توهّج الشاشة) */
+  --z-patho:#B5475A;--z-pharma:#2FA39A;--z-micro:#8B6FD1;--z-para:#8A9A4B;--z-comm:#C2A57A;--z-med:#4A6FB5;
+  --z-r-lg:22px;--z-r:18px;--z-r-sm:12px;--z-r-pill:99px;
+  --z-ease:cubic-bezier(.2,.8,.2,1);--z-ease-io:cubic-bezier(.76,0,.24,1);--z-t-fast:.18s;--z-t:.4s;--z-t-slow:.7s;
+}
 /* ===== ⚡ الزون — خانة شبه مستقلة: عالمها الداكن الخاص + بوابة دخول ===== */
-body.tab-study{--paper:#09110E;--card:#111C18;--ink:#ECE6D8;--ink-2:#C9C2B2;--muted:#8D9C93;--line:#1F2F29;--general-soft:#16231E;--gold:#D6B46C;--accent:#D6B46C;--accent-soft:#2A281B;--accent-ink:#09110E;color-scheme:dark;background:radial-gradient(130% 55% at 50% -8%,#173229 0%,rgba(23,50,41,0) 62%),#09110E;background-attachment:fixed}
+body.tab-study{--paper:var(--z-bg);--card:var(--z-surface);--ink:var(--z-ink);--ink-2:var(--z-ink2);--muted:var(--z-muted);--line:var(--z-line);--general-soft:var(--z-surface2);--gold:var(--z-gold);--accent:var(--z-gold);--accent-soft:#2A281B;--accent-ink:var(--z-bg);color-scheme:dark;background:radial-gradient(130% 55% at 50% -8%,var(--z-glow) 0%,rgba(23,50,41,0) 62%),var(--z-bg);background-attachment:fixed}
 body.tab-study .top,body.tab-study .fab{display:none}
 body.tab-study #view{padding-top:calc(8px + var(--safe-t))}
 body.tab-study .tabs{background:rgba(9,17,14,.9);border-top-color:#1F2F29}
@@ -2268,7 +2280,7 @@ body.zone-arrive{--zd:.62s}
 @keyframes zpTurn{from{transform:rotate(-30deg) scale(.9)}to{transform:none}}
 @keyframes zpStar{from{transform:rotate(-22.5deg)}to{transform:rotate(0)}}
 .zp-mark{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1}
-.zp-mark b{font-size:clamp(2.6rem,13vw,3.4rem);font-weight:800;padding:.1em .08em .05em;color:#E9D29B;background:linear-gradient(100deg,#8C6A2E 0%,#D6B46C 30%,#FFF4D6 46%,#D6B46C 58%,#8C6A2E 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 6px 22px rgba(214,180,108,.28));animation:zpIn .8s .5s cubic-bezier(.2,.8,.2,1) both,zpShine 1.6s .7s ease-in-out both}
+.zp-mark b{font-size:clamp(2.6rem,13vw,3.4rem);font-weight:800;padding:.1em .08em .05em;color:#E9D29B;background:var(--z-gold-grad);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 6px 22px rgba(214,180,108,.28));animation:zpIn .8s .5s cubic-bezier(.2,.8,.2,1) both,zpShine 1.6s .7s ease-in-out both}
 .zp-rule{display:flex;align-items:center;gap:8px;margin:12px 0 9px;animation:zpFadeIn .6s .8s ease both}
 .zp-rule i{display:block;width:42px;height:1px;background:linear-gradient(90deg,rgba(214,180,108,0),#D6B46C);transform-origin:right;animation:zpLine .7s .85s cubic-bezier(.2,.8,.2,1) both}
 .zp-rule i:last-child{transform:scaleX(-1);transform-origin:left;animation-name:zpLineR}
