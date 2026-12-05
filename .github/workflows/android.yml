@@ -4,7 +4,8 @@
 #  1) build  — بدون أي سر، صلاحية قراءة فقط، بدون توكن محفوظ. Gradle من الـ wrapper ببصمة رسمية.
 #  2) sign   — المفتاح ينفك هنا فقط. ماكو أي action خارجي بهالمرحلة (بس actions/* الرسمية من GitHub).
 #              توقيع v2+v3، ثم بوابة أمان: أي صلاحية/مكوّن مكشوف/إعداد غلط أو بصمة مفتاح مختلفة = ما ينشر.
-#  3) test   — نفس الملف الموقّع ينفحص عملياً على محاكي أندرويد 14 و16 (بدون أسرار، قراءة فقط). أي فشل = ما ينشر.
+#  3) test   — نفس الملف الموقّع ينفحص عملياً على محاكي أندرويد 13 و14 (بدون أسرار، قراءة فقط). أي فشل = ما ينشر.
+#     test-extra — أندرويد 15 و16 للمعلومات فقط (محاكياتهم بـ CI غير مستقرة)، والنشر ما ينتظرهم.
 #  4) publish — يتأكد إن الملف نفسه (نفس البصمة) هو اللي انفحص، وبعدها فقط ينشر.
 #  5) report — السجلات تتشفّر وتنحفظ بفرع منفصل (ci/android-build) بدل ما تبقى مكشوفة.
 # كل action مثبّت على commit SHA (ما يتغيّر حتى لو انسرق حساب صاحبه).
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml", ".github/scripts/apk_gate.py", ".github/scripts/android-test.sh", ".github/scripts/android_cdp.py"]
+    paths: ["android/**"]   # بس كود التطبيق — تعديل الفحوصات ما يطلّع نسخة جديدة للطلاب
 permissions: {}
 concurrency: { group: android, cancel-in-progress: false }
 env:
@@ -107,11 +108,10 @@ jobs:
   test:
     name: emulator test (API ${{ matrix.api }})
     needs: sign
-    # أندرويد 13 و14 يحددون النشر. 15 و16 معلومات إضافية (محاكياتهم على سيرفرات GitHub غير مستقرة)
-    continue-on-error: ${{ matrix.api >= 35 }}
+    # أندرويد 13 و14 يحددون النشر
     strategy:
       fail-fast: false
-      matrix: { api: [33, 34, 35, 36] }
+      matrix: { api: [33, 34] }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: { contents: read }
@@ -147,11 +147,55 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: "sealed-test-api${{ matrix.api }}", path: "${{ runner.temp }}/sealed/", retention-days: 1 }
-      - name: Verdict (any ❌ blocks publishing; API 35/36 informational)
+      - name: Verdict (any ❌ blocks publishing)
         run: |
           cat out/report.txt
           grep -q "✅ بملء الشاشة بدون شريط رابط" out/report.txt || { echo "⛔ التطبيق ما فتح المنصة"; exit 1; }
           N=$(grep -c "❌" out/report.txt || true); [ "$N" = "0" ] || { echo "⛔ $N فحص فشل"; exit 1; }
+
+  test-extra:
+    name: extra emulator test (API ${{ matrix.api }}, info only)
+    needs: sign
+    # أندرويد 15 و16: معلومات إضافية فقط — محاكياتهم على سيرفرات GitHub غير مستقرة، فالنشر ما ينتظرهم
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: { api: [35, 36] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: signed-apk, path: "${{ runner.temp }}/apk" }
+      - name: Same file that was signed
+        run: echo "${{ needs.sign.outputs.sha }}  $RUNNER_TEMP/apk/mucom50.apk" | sha256sum -c -
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: pip install websocket-client==1.8.0 requests==2.32.3
+      - name: Run on emulator (API ${{ matrix.api }})
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env: { APK: "${{ runner.temp }}/apk/mucom50.apk" }
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/android-test.sh
+      - name: Seal results
+        if: always()
+        run: mkdir -p out && bash .github/scripts/seal.sh pack out "$RUNNER_TEMP/sealed" "test-api${{ matrix.api }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: "sealed-test-api${{ matrix.api }}", path: "${{ runner.temp }}/sealed/", retention-days: 1 }
 
   publish:
     needs: [build, sign, test]
@@ -198,7 +242,7 @@ jobs:
         with: { name: sealed-live, path: "${{ runner.temp }}/sealed/", retention-days: 1, if-no-files-found: ignore }
 
   report:
-    needs: [build, sign, test, publish]
+    needs: [build, sign, test, test-extra, publish]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
