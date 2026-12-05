@@ -46,10 +46,12 @@ export function addTime(secs, subj, at = Date.now()) {
   DIRTY = true;
 }
 export const daySecs = (t = Date.now()) => zone().days[dayKey(t)] || 0;
+// يوم دراسة = 20 دقيقة، أو يوم «مجمّد» ببطاقة التجميد الأسبوعية
+const studyDay = (t) => daySecs(t) >= STREAK_SECS || !!(zone().frozen || {})[dayKey(t)];
 export function streak() {
   let t = sod(), n = 0;
-  if (daySecs(t) < STREAK_SECS) t -= DAY;           // اليوم بعده ما خلص: ما يكسر السلسلة
-  while (daySecs(t) >= STREAK_SECS && n < 400) { n++; t -= DAY; }
+  if (!studyDay(t)) t -= DAY;           // اليوم بعده ما خلص: ما يكسر السلسلة
+  while (studyDay(t) && n < 400) { n++; t -= DAY; }
   return n;
 }
 export function week() {
