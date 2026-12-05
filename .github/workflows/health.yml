@@ -9,7 +9,7 @@ permissions:
 concurrency: { group: health, cancel-in-progress: true }
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check secret
@@ -20,7 +20,11 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - if: steps.chk.outputs.ok == '1'
-        run: pip install -q firebase-admin==6.5.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - if: steps.chk.outputs.ok == '1'
+        name: Install locked deps (hash-verified)
+        run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
       - if: steps.chk.outputs.ok == '1'
         name: Health
         env: { SA: "${{ secrets.FIREBASE_SA }}" }

@@ -7,11 +7,11 @@ on:
   repository_dispatch:
     types: [push]
   workflow_dispatch:
-permissions: {}   # ما يحتاج أي صلاحية على الريبو (يشتغل على Firebase فقط)
+permissions: { contents: read }   # قراءة فقط (حتى ياخذ ملف القفل)
 concurrency: { group: push, cancel-in-progress: false }
 jobs:
   send:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - name: Check secret
@@ -19,7 +19,14 @@ jobs:
         env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; echo "FIREBASE_SA missing"; else echo "ok=1" >> $GITHUB_OUTPUT; fi
       - if: steps.chk.outputs.ok == '1'
-        run: pip install -q firebase-admin==6.5.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, sparse-checkout: .github }
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - if: steps.chk.outputs.ok == '1'
+        name: Install locked deps (hash-verified)
+        run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
       - if: steps.chk.outputs.ok == '1'
         name: Send
         env: { SA: "${{ secrets.FIREBASE_SA }}" }

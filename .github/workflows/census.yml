@@ -1,0 +1,39 @@
+# 📊 جرد Firestore (قراءة فقط) — حجم كل قسم + حسابات الكادر. النتيجة مشفّرة بفرع ci/census
+name: census
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/scripts/census.py", ".github/workflows/census.yml"]
+permissions: {}
+jobs:
+  census:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - name: Census
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: python3 .github/scripts/census.py "$RUNNER_TEMP/out" 2>&1 | tee "$RUNNER_TEMP/out.log"; cp "$RUNNER_TEMP/out.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
+      - name: Seal
+        if: always()
+        run: mkdir -p "$RUNNER_TEMP/out" && bash .github/scripts/seal.sh pack "$RUNNER_TEMP/out" "$RUNNER_TEMP/sealed" census
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: sealed-census, path: "${{ runner.temp }}/sealed/", retention-days: 1 }
+  report:
+    needs: census
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: sealed-census, path: "${{ runner.temp }}/sealed" }
+      - run: bash .github/scripts/seal.sh push "$RUNNER_TEMP/sealed" ci/census
