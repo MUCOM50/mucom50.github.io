@@ -7,6 +7,7 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, icon, ago } fro
 const KN = { theory: "نظري", practical: "عملي" };
 const SRC = { past: "من امتحان سابق", handout: "من الملزمة", student: "من طالب", ai: "مولّد بالمساعد الذكي", staff: "من الكادر" };
 const L = ["A", "B", "C", "D", "E", "F"];
+const LVN = { 1: "سهل", 2: "متوسط", 3: "صعب" }; // صعوبة السؤال (أسئلة الملازم)
 const canReview = () => isStaff() || isLeader() || canLectures();
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const TTL = 3 * 36e5; // الحزم تنحفظ بالتلفون 3 ساعات
@@ -129,13 +130,16 @@ export async function openTopic(sec, lecs, subj = nav.subj, kind = nav.kind, onl
   const bundle = await getBundle(id);
   const qs = bundle.qs || [];
   lecs = lecs.slice().sort((a, c) => (a.number || 999) - (c.number || 999));
-  let pick = onlyLec || "all";
+  let pick = onlyLec || "all", lvp = 0;
   const draw = () => {
-    const pool = pick === "all" ? qs : qs.filter((q) => q.lecId === pick);
+    const base = pick === "all" ? qs : qs.filter((q) => q.lecId === pick);
+    const hasLv = base.some((q) => q.lv);
+    const pool = lvp && hasLv ? base.filter((q) => q.lv === lvp) : base;
     const m = mastery(pool);
     $(".qt", b).innerHTML = `<p class="muted small" dir="auto">${esc(KN[kind])} · بنك الأسئلة</p><h2 dir="auto">${esc(sec)}</h2>
       <div class="chips qt-lecs"><button class="chip ${pick === "all" ? "on" : ""}" data-l="all">كل الموضوع (${qs.length})</button>
         ${lecs.map((l) => `<button class="chip ${pick === l.id ? "on" : ""}" data-l="${esc(l.id)}">${esc(l.title)} (${qs.filter((q) => q.lecId === l.id).length})</button>`).join("")}</div>
+      ${hasLv ? `<div class="chips qt-lv">${[0, 1, 2, 3].map((l) => `<button class="chip ${(lvp && hasLv ? lvp : 0) === l ? "on" : ""}" data-lv="${l}">${l ? `<i class="lv-dot l${l}"></i>${LVN[l]}` : "كل المستويات"} (${l ? base.filter((q) => q.lv === l).length : base.length})</button>`).join("")}</div>` : ""}
       ${pool.length ? `<div class="qt-stat"><div><b>${pool.length}</b><small>سؤال</small></div><div><b>${m.seen}</b><small>حليت</small></div><div><b>${m.seen ? Math.round((m.ok / m.seen) * 100) : 0}%</b><small>صح</small></div></div>
         <div class="row-actions"><button class="btn primary" id="qt-go">▶ تدرّب (${pl(Math.min(pool.length, 10), "سؤال")})</button><button class="btn" id="qt-all">كل الأسئلة (${pool.length})</button><button class="btn" id="qt-new" ${pool.some((q) => !prog().q[q.id]) ? "" : "disabled"}>بس الجديدة</button></div>`
         : `<div class="empty"><p>ماكو أسئلة هنا بعد.</p></div>`}
@@ -143,6 +147,7 @@ export async function openTopic(sec, lecs, subj = nav.subj, kind = nav.kind, onl
       <button class="btn primary-soft block mt" id="qt-add">${icon.plus.replace(/24/g, "16")} أضف سؤال MCQ</button>
       ${canReview() ? `<div class="row-actions"><button class="btn sm" id="qt-ai">✨ ولّد أسئلة بالمساعد الذكي</button><button class="btn sm" id="qt-paste">📋 لصق أسئلة</button>${qs.length ? `<button class="btn sm ghost" id="qt-manage">إدارة الأسئلة</button>` : ""}</div>` : ""}`;
     $$("[data-l]", b).forEach((x) => (x.onclick = () => { pick = x.dataset.l; draw(); }));
+    $$("[data-lv]", b).forEach((x) => (x.onclick = () => { lvp = +x.dataset.lv; draw(); }));
     const go = (list, n) => quiz(shuffle(list).slice(0, n), { title: sec, bid: id, practice: true });
     const g = $("#qt-go", b); if (g) g.onclick = () => go(pool, 10);
     const a = $("#qt-all", b); if (a) a.onclick = () => go(pool, pool.length);
@@ -183,7 +188,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
     $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
       <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
-      ${q.lecTitle || q.paper || q.rep ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${q.rep ? ` <span class="rep-tag">🔁 تكرر ×${q.rep + 1}</span>` : ""}</p>` : ""}
+      ${q.lecTitle || q.paper || q.rep || q.lv ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${q.rep ? ` <span class="rep-tag">🔁 تكرر ×${q.rep + 1}</span>` : ""}</p>` : ""}
       ${q.img ? `<div class="qz-img" data-qimg="${esc(q.img)}"><div class="skel"></div></div>` : ""}
       <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
       <div class="qz-opts">${it.order.map((oi, k) => {

@@ -2643,3 +2643,8 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
 .st-sb h4{font-size:.9rem;margin:12px 0 4px;color:var(--ink)}
 .st-sb ol{padding-left:20px}.st-sb ol>li{padding:3px 0}
 @media (max-width:360px){.st-sb li.kv{grid-template-columns:1fr;gap:2px}}
+
+/* صعوبة السؤال (أسئلة الملازم) */
+.lv-tag{display:inline-block;font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:999px;margin-inline-start:4px}
+.lv-tag.l1{background:color-mix(in srgb,#2E8B57 14%,transparent);color:#2E7D4F}.lv-tag.l2{background:color-mix(in srgb,#C98A00 16%,transparent);color:#8A5A00}.lv-tag.l3{background:color-mix(in srgb,#B4432F 14%,transparent);color:#B4432F}
+.qt-lv{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.qt-lv .chip{flex:none}.lv-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}.lv-dot.l1{background:#2E8B57}.lv-dot.l2{background:#C98A00}.lv-dot.l3{background:#B4432F}
