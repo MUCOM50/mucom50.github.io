@@ -451,10 +451,13 @@ function missions(L, exs, done, byId) {
 
 export async function renderStudyTab(v) {
   D = ld();
+  const G = await import("./zgame.js");
+  if (G.autoFreeze()) setTimeout(() => toast("❄️ البارحة ما درست — استخدمنا بطاقة التجميد وسلسلتك محفوظة"), 900);
   const open = (o) => openStudio(o), td = Z.daySecs(), streak = Z.streak(), week = Z.week(), mx = Math.max(Z.STREAK_SECS, ...week.map((x) => x.s));
   const { zi } = await import("./zicons.js");
   v.innerHTML = `<section class="sx">
     <header class="zx-top"><button class="zx-b" id="zx-x" aria-label="اطلع من الزون">✕</button><div class="zx-mark"><b>الزون</b><small>THE ZONE</small></div><button class="zx-b" id="zx-hlp" aria-label="تعليمات">؟</button></header>
+    <div class="zx-rk-row">${G.rankChip()}</div>
     <div class="zx-stat" id="zx-stat" role="button" tabindex="0" aria-label="إحصائياتي ومؤقتي">
       <div class="zx-st"><b>${fmtM(td)}</b><small>اليوم</small></div>
       <div class="zx-wk">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(3, Math.round((x.s / mx) * 30))}px" class="${x.s >= Z.STREAK_SECS ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
@@ -478,6 +481,7 @@ export async function renderStudyTab(v) {
   </section>`;
   $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
   $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
+  $("#zx-rank", v).onclick = () => G.profile();
   const ok = $("#sx-ok", v); if (ok) ok.onclick = () => { D.seenHow = 1; sv(); $("#sx-how", v).remove(); };
   // «مذاكرتي» صارت هنا: الهدف اليومي، وقتك لكل مادة، والمؤقت
   $("#zx-stat", v).onclick = async () => { const { openSheet } = await import("./ui.js"); const b = openSheet(`<div class="form"><h2>إحصائياتي</h2><div id="zs-f"><div class="skel sm"></div></div></div>`); F.renderFocus(b.querySelector("#zs-f"), { zone: true }); };
@@ -517,6 +521,10 @@ export async function renderStudyTab(v) {
   $$("[data-ex]", v).forEach((b) => (b.onclick = () => { const e = exs[+b.dataset.ex], nx = e.lecs.find((l) => !done.has(l.id)) || e.lecs.slice().sort((a, c) => lecScore(a.id, done) - lecScore(c.id, done))[0]; open(nx ? { subject: e.d.c.k, lec: nx.id } : { subject: e.d.c.k }); }));
 
   ZCTX = { L, exs, done, byId, open };
+  // الأوسمة الجديدة + الترقية (بعد ما ترجع من جلسة)
+  { const eve = td >= 3600 && exs.some((e) => e.x.at - Date.now() < 36 * 36e5 && e.x.at > Date.now());
+    G.checkBadges({ eve }).forEach((bd, i) => setTimeout(() => toast(`${bd.i} وسام جديد: ${bd.n} — ${bd.d}`, "ok"), 1200 + i * 2600));
+    setTimeout(() => G.celebrate(), 600); }
   import("./zcoach.js").then(async (m) => { const e = await m.energy(), el = $("#zx-en", v); if (el && e.ready) el.textContent = `⚡ ${e.left} طاقة`; }).catch(() => {});
   // «المهمة الجاية» — إذا المدرّب رتّب اليوم، أول جلسة ما خلصت بخطته تصير المهمة
   const M = missions(L, exs, done, byId); let mi = 0;
