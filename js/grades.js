@@ -191,13 +191,55 @@ function statsOf(marks, max, pass) {
   const hist = Array(10).fill(0); m.forEach((x) => hist[Math.max(0, Math.min(9, Math.floor((x / max) * 10)))]++);
   return { n, avg: +avg.toFixed(2), med, hi: m[n - 1], lo: m[0], passN: m.filter((x) => x >= pass).length, hist };
 }
+// تعديل يدوي لدرجة طالب واحد بنتيجة معينة (تصحيح خطأ، اعتراض مقبول، طالب ما انطابق)
+function editOne(s, done) {
+  const b = openSheet(`<div class="form"><h2>✏️ تعديل درجة طالب</h2><p class="muted small">${esc(s.subject || "")} · ${esc(s.title)} · من ${fmt(s.max)}</p>
+    <label class="field"><span>ابحث بالاسم أو الكود</span><input id="ge-q" placeholder="مثلاً: علي حسن أو A305" autocomplete="off"></label>
+    <div id="ge-list" class="clist"></div><div id="ge-form"></div></div>`);
+  const L = S.roster || [];
+  const list = () => {
+    const q = $("#ge-q", b).value.trim(); if (q.length < 2) return ($("#ge-list", b).innerHTML = "");
+    const qc = q.toUpperCase().replace(/\s/g, "");
+    const hits = L.filter((r) => r.code && (r.code.toUpperCase() === qc || nameScore(q, r.name) > 0 || nameTokens(r.name).join(" ").includes(nameTokens(q).join(" ")))).slice(0, 8);
+    $("#ge-list", b).innerHTML = hits.map((r) => `<button class="crow ge-pick" data-c="${esc(r.code)}"><div><strong>${esc(r.name)}</strong><small>${esc(r.subgroup || "")} · <span dir="ltr">${esc(r.code)}</span></small></div></button>`).join("") || `<p class="muted small">ما لگيت أحد بهالاسم بالقائمة الرسمية.</p>`;
+    $$(".ge-pick", b).forEach((x) => (x.onclick = () => pick(L.find((r) => r.code === x.dataset.c))));
+  };
+  const pick = async (r) => {
+    $("#ge-list", b).innerHTML = "";
+    const cur = await S.api.get(`personalInfo/${s.id}/rows/${r.code}`).catch(() => null);
+    const was = cur ? (cur.mark != null ? fmt(cur.mark) : cur.markText || "—") : "ما عنده درجة بهالنتيجة";
+    $("#ge-form", b).innerHTML = `<div class="note-card"><strong>${esc(r.name)}</strong> <small dir="ltr">${esc(r.code)}</small><br><small>الدرجة الحالية: <b>${esc(was)}</b></small></div>
+      <label class="field"><span>الدرجة الجديدة (من ${fmt(s.max)}) — أو نص مثل «غائب»</span><input id="ge-m" inputmode="decimal" value="${cur && cur.mark != null ? fmt(cur.mark) : ""}"></label>
+      <p class="muted small">معدل الدفعة والتوزيع يبقون مثل ما انحسبوا وكت الرفع.</p>
+      <button class="btn primary block" id="ge-s">حفظ</button>${cur ? `<button class="btn ghost block mt" id="ge-d">شيل درجته من هالنتيجة</button>` : ""}`;
+    $("#ge-s", b).onclick = async () => {
+      const raw = $("#ge-m", b).value.trim(); if (!raw) return toast("اكتب الدرجة", "err");
+      const n = Number(raw.replace(/[٫,]/, ".").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+      const isNum = raw !== "" && !isNaN(n);
+      if (isNum && (n < 0 || n > s.max)) return toast(`الدرجة لازم بين 0 و ${fmt(s.max)}`, "err");
+      if (!confirm(`${r.name}\n${was} ← ${isNum ? fmt(n) : raw}`)) return;
+      try {
+        await S.api.set(`personalInfo/${s.id}/rows/${r.code}`, { ...(cur || { values: {} }), mark: isNum ? n : null, markText: isNum ? "" : raw, edited: Date.now() });
+        if (!cur) await S.api.update(`personalInfo/${s.id}`, { rowCount: (s.rowCount || 0) + 1 });
+        audit("grade_edit", s.id, `${s.subject} · ${s.title} · ${r.code}: ${was} ← ${isNum ? fmt(n) : raw}`);
+        closeSheet(); toast("انعدلت ✓ يشوفها الطالب من يحدّث الصفحة"); done && done();
+      } catch (e) { console.error(e); toast("تعذر الحفظ", "err"); }
+    };
+    if (cur) confirmClick($("#ge-d", b), async () => {
+      await S.api.del(`personalInfo/${s.id}/rows/${r.code}`); await S.api.update(`personalInfo/${s.id}`, { rowCount: Math.max(0, (s.rowCount || 1) - 1) });
+      audit("grade_edit", s.id, `${s.subject} · ${s.title} · ${r.code}: ${was} ← حذف`); closeSheet(); toast("انشالت"); done && done();
+    });
+  };
+  $("#ge-q", b).oninput = list; setTimeout(() => $("#ge-q", b).focus(), 100);
+}
+
 export async function secGrades(el, ensure) {
   await ensure();
   const sets = (await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
   el.innerHTML = `<div class="note-card"><strong>شلون تشتغل؟</strong> ترفع نتيجة امتحان (ملف Excel أو تلصق الجدول)، والمنصة تطابق كل سطر ويا الطالب بالكود أو بالاسم. كل طالب يشوف درجته بس بـ«دراستي ← درجاتي»، ويا معدل الدفعة والتوزيع بدون أسماء.</div>
     <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button><button class="btn" id="saayc">⚙️ تقسيم السعي</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.subject || "")} · ${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${s.url ? "📄 PDF · " : ""}${s.rowCount ? `${s.rowCount} طالب` : "ملف بس"}${s.stats ? ` · المعدل ${fmt(s.stats.avg)}/${fmt(s.max)}` : ""}</small></div>
-      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gpart="${esc(s.id)}">السعي</button><button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
+      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gpart="${esc(s.id)}">السعي</button><button class="btn sm" data-gedit="${esc(s.id)}">✏️ تعديل درجة</button><button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
   $("#newg", el).onclick = () => newGrade(() => secGrades(el, ensure));
   $("#saayc", el).onclick = () => editAssess();
   $$("[data-gpart]", el).forEach((x) => (x.onclick = async () => {
@@ -208,6 +250,7 @@ export async function secGrades(el, ensure) {
       <button class="btn primary block mt" id="gps">حفظ</button></div>`);
     $("#gps", b).onclick = async () => { await S.api.update(`personalInfo/${s.id}`, { part: $("#gpp", b).value }); closeSheet(); toast("انحفظ"); secGrades(el, ensure); };
   }));
+  $$("[data-gedit]", el).forEach((x) => (x.onclick = () => editOne(sets.find((y) => y.id === x.dataset.gedit), () => secGrades(el, ensure))));
   $$("[data-gact]", el).forEach((x) => (x.onchange = async () => { await S.api.update(`personalInfo/${x.dataset.gact}`, { active: x.checked }); toast(x.checked ? "صارت ظاهرة للطلاب" : "انخفت عن الطلاب"); }));
   $$("[data-gurl]", el).forEach((x) => (x.onclick = () => {
     const s = sets.find((y) => y.id === x.dataset.gurl);
