@@ -2458,6 +2458,10 @@ body.study-on #focus-pill{display:none}
 .zg-wr{margin:18px auto 0;justify-content:center;width:100%}
 .zup{cursor:pointer}.zup .zp-mark small{font-family:var(--font);letter-spacing:0;margin:6px 0 0;font-size:.95rem;color:#CDB27A;animation:zpFadeIn .6s .6s both}
 .zup .zp-mark b{font-family:var(--display);letter-spacing:.05em}
+/* الرتب صارت بمصطلحات الطلاب (عربي): خط المنصة العربي وبدون تباعد حروف — التباعد يقطّع الحروف العربية */
+.zx-rank b,.zg-rk b,.zg-hero h2,.zup .zp-mark b{font-family:var(--font);letter-spacing:0;font-weight:800}
+.zg-rk b{font-size:1rem}.zx-rank b{font-size:.9rem}.zg-hero h2{font-size:1.65rem}
+.zup .zp-mark b{font-size:clamp(1.9rem,9.5vw,2.6rem);white-space:nowrap}
 
 /* ===== ⚡ دوري الكروبات + المبارزة ===== */
 .zl{padding:12px 14px;border-radius:var(--z-r);border:1px solid var(--z-line);background:var(--z-surface)}

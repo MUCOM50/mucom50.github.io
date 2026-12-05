@@ -1,6 +1,6 @@
 // ⚡ الزون — المرحلة 3: التحفيز (كله محسوب بالتلفون من بيانات الزون — صفر قراءات)
 //  • نقاط الزون XP: من التركيز الفعلي والاستذكار الصح والإتقان — مو من فتح التطبيق
-//  • الرتب: دماغك يبني شبكته — Neuron → Synapse → Pathway → Network → Cortex → Mind (بدون ألقاب مهنية مبالغ بيها)
+//  • الرتب بمصطلحات الطلاب: توّه بلّش → مداوم → بصّام → دافور → سچاچ → السچاچ الأعظم
 //  • بطاقة تجميد وحدة بالأسبوع: يوم مرض ما يكسر السلسلة
 //  • الأوسمة: مخفية لحد ما تنفتح
 //  • ملخص الأسبوع: بطاقة فخمة تنحفظ صورة وتنشر ستوري
@@ -12,12 +12,12 @@ import { INC, NOW } from "./data.js";
 
 const DAY = 864e5;
 export const RANKS = [
-  { k: "intern", n: "Neuron", ar: "خلية عصبية", xp: 0 },
-  { k: "resident", n: "Synapse", ar: "مشبك عصبي", xp: 300 },
-  { k: "registrar", n: "Pathway", ar: "مسار عصبي", xp: 1200 },
-  { k: "specialist", n: "Network", ar: "شبكة عصبية", xp: 3000 },
-  { k: "consultant", n: "Cortex", ar: "القشرة الدماغية", xp: 6000 },
-  { k: "professor", n: "Mind", ar: "العقل", xp: 12000, streak: 30 }   // k ثابتة (حتى ما تتأثر البيانات المحفوظة) — الاسم بس تغيّر
+  { k: "intern", n: "توّه بلّش", ar: "أول الطريق", xp: 0 },
+  { k: "resident", n: "مداوم", ar: "صار يجي للزون", xp: 300 },
+  { k: "registrar", n: "بصّام", ar: "يحفظ ويطلّع", xp: 1200 },
+  { k: "specialist", n: "دافور", ar: "الملزمة ما تطلع من إيده", xp: 3000 },
+  { k: "consultant", n: "سچاچ", ar: "مستوى ثاني", xp: 6000 },
+  { k: "professor", n: "السچاچ الأعظم", ar: "ماكو فوگه", xp: 12000, streak: 30 }   // k ثابتة (حتى ما تتأثر البيانات المحفوظة) — الاسم بس تغيّر
 ];
 // XP = دقيقة تركيز (1) + كل قسم قيّمته بالاستذكار (2) + كل قسم تذكّرته (3) + كل محاضرة متقنة ≥80% (25) + نتيجة الفايفا (÷10)
 export function xpOf(z = Z.zone()) {
@@ -138,7 +138,8 @@ export async function wrapped() {
   T("THE ZONE", W / 2, 160, "700 34px Cinzel", "#CDB27A", "center", "ltr"); T("أسبوعي بالزون", W / 2, 250, "700 56px 'IBM Plex Sans Arabic'", "#ECE6D8");
   T(`${Math.floor(secs / 3600)}:${String(Math.round((secs % 3600) / 60)).padStart(2, "0")}`, W / 2, 680, "800 150px 'IBM Plex Sans Arabic'", gold, "center", "ltr");
   T("ساعة تركيز هالأسبوع", W / 2, 760, "500 40px 'IBM Plex Sans Arabic'", "#8D9C93");
-  const tile = (x, y, v, l) => { g.fillStyle = "rgba(255,255,255,.05)"; g.beginPath(); g.roundRect(x, y, 440, 220, 36); g.fill(); T(v, x + 220, y + 115, "800 76px 'IBM Plex Sans Arabic'", "#ECE6D8"); T(l, x + 220, y + 175, "500 34px 'IBM Plex Sans Arabic'", "#8D9C93"); };
+  const fit = (t, px) => { g.font = `800 ${px}px 'IBM Plex Sans Arabic'`; while (px > 36 && g.measureText(String(t)).width > 400) { px -= 4; g.font = `800 ${px}px 'IBM Plex Sans Arabic'`; } return px; }; // اسم الرتبة الطويل يصغر حتى يدخل بالبطاقة
+  const tile = (x, y, v, l) => { g.fillStyle = "rgba(255,255,255,.05)"; g.beginPath(); g.roundRect(x, y, 440, 220, 36); g.fill(); T(v, x + 220, y + 115, `800 ${fit(v, 76)}px 'IBM Plex Sans Arabic'`, "#ECE6D8"); T(l, x + 220, y + 175, "500 34px 'IBM Plex Sans Arabic'", "#8D9C93"); };
   tile(80, 1000, st ? `🔥 ${st}` : "—", "سلسلة أيام"); tile(560, 1000, rcp != null ? `${rcp}%` : "—", "نسبة التذكّر");
   tile(80, 1260, best ? best[0].replace(/(^|\s)\S/g, (m) => m.toUpperCase()).split(" ")[0] : "—", "أقوى مادة"); tile(560, 1260, r.cur.n, `${x.total} XP`);
   // أعمدة الأسبوع
