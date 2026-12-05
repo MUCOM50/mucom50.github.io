@@ -16,13 +16,13 @@ let ticker = null;
 
 // أقسام «دراستي» — تنطوي، والطالب يكدر يخفيها أو يغيّر ترتيبها (تنحفظ بتلفونه)
 const SECS = [
-  { k: "subs", tab: "subj", t: "موادي", open: 1, body: `<p class="sec-hint">اضغط على المادة: درجاتك، السعي، امتحاناتها، غياباتك ومحاضراتها بمكان واحد.</p><div id="subs"><div class="skel"></div></div>` },
+  { k: "subs", tab: "subj", t: "موادي", open: 1, body: `<div id="subs"><div class="ms-grid">${"<div class=\"ms sk\"></div>".repeat(4)}</div></div>` },
   { k: "attn", tab: "today", t: "يحتاج انتباهك", open: 1, body: `<div id="attn"><div class="skel sm"></div></div>` },
   { k: "focus", tab: "today", t: "⏱️ مذاكرتي", open: 1, body: `<div id="focus"><div class="skel sm"></div></div>` },
   { k: "tt", tab: "today", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div>` },
   { k: "exams", tab: "subj", t: "الامتحانات الفصلية", body: `<div id="exams"><div class="skel sm"></div></div>` },
   { k: "grades", tab: "subj", t: "الدرجات", body: `<div id="grades"><div class="skel sm"></div></div>` },
-  { k: "absence", tab: "subj", t: "غياباتي (المختبرات)", body: `<div id="absence"><div class="skel sm"></div></div>` },
+  { k: "absence", tab: "subj", t: "غياباتي ✍️ (تسجيلي)", body: `<div id="absence"><div class="skel sm"></div></div>` },
   { k: "progress", tab: "subj", t: "تقدّمي بالمواد", extra: `<span id="streak"></span>`, body: `<div id="progress"><div class="skel"></div></div>` },
   { k: "saved", tab: "tools", t: "المحاضرات المحفوظة", body: `<div id="saved"><div class="skel sm"></div></div>` },
   { k: "notes", tab: "tools", t: "ملاحظاتي الخاصة", extra: () => `<button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة</button>`, body: `<p class="sec-hint">محد يشوفها غيرك.</p><div id="notes"><div class="skel sm"></div></div>` },
@@ -55,7 +55,7 @@ export async function renderInfo(v) {
   v.innerHTML = `<section class="info space">
     <nav class="dtabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-dtab="${k}" class="${k === tab ? "on" : ""}">${t}<i class="dt-b" id="dtb-${k}"></i></button>`).join("")}</nav>
     ${tab === "today" ? `<div id="idcard">${idCard()}</div><div id="count"></div><div id="myday"></div>` : ""}
-    ${secs.map((x) => `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
+    ${secs.map((x) => x.k === "subs" ? `<div class="ms-wrap" id="ds-subs">${x.body}</div>${secs.length > 1 ? `<p class="ms-sep"><span>أو حسب النوع</span></p>` : ""}` : `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
     <p class="muted small" style="text-align:center"><button class="lnk" data-custom>⚙️ ترتيب وإخفاء الأقسام</button></p>
     ${[...hidden].length ? `<p class="muted small" style="text-align:center">${pl([...hidden].length, "قسم")} مخفي — <button class="lnk" data-custom>إظهار</button></p>` : ""}
   </section>`;
@@ -78,7 +78,7 @@ export async function renderInfo(v) {
     if (att.ack) rows.push(`<button class="attn-row" data-go="ack"><i>✋</i><span><strong>${att.ack} تبليغ يحتاج تأكيدك</strong><small>اضغط وأكّد إنك اطّلعت</small></span><b>←</b></button>`);
     if (att.polls) rows.push(`<button class="attn-row" data-go="polls"><i>🗳</i><span><strong>${att.polls} استبيان ينتظر صوتك</strong><small>تحت بهالصفحة</small></span><b>←</b></button>`);
     (att.grades || []).forEach(({ s }) => rows.push(`<button class="attn-row" data-go="grades"><i>📊</i><span><strong>نزلت نتيجة: ${esc(s.subject || "")} · ${esc(s.title)}</strong><small>اضغط وشوف درجتك</small></span><b>←</b></button>`));
-    (att.abs || []).forEach(({ s, n, st }) => rows.push(`<button class="attn-row" data-go="abs"><i>${st.cur && st.cur.fail ? "⛔" : "⚠️"}</i><span><strong>${esc(s.name)}: ${n} غياب${st.cur ? " — " + esc(st.cur.t) : ""}</strong><small>${st.next ? `باقي ${st.left} لـ${esc(st.next.t)}` : "وصلت الحد"}</small></span><b>←</b></button>`));
+    (att.abs || []).forEach(({ s, n, st }) => rows.push(`<button class="attn-row" data-go="abs"><i>${st.cur && st.cur.fail ? "⛔" : "⚠️"}</i><span><strong>${esc(s.name)}: ${n} غياب${st.cur ? " — " + esc(st.cur.t) : ""}</strong><small>${st.next ? `باقي ${st.left} لـ${esc(st.next.t)}` : "وصلت الحد"} · حسب تسجيلك</small></span><b>←</b></button>`));
     att.replies.forEach((t) => rows.push(`<button class="attn-row" data-go="tickets" data-tk="${esc(t.id)}"><i>💬</i><span><strong>وصلك رد على: ${esc(t.subject)}</strong><small>${t.repliedAt ? ago(t.repliedAt) : ""}</small></span><b>←</b></button>`));
     el.innerHTML = rows.length ? `<div class="attn">${rows.join("")}</div>` : `<div class="attn-ok">كلشي تمام ✓ ماكو شي ينتظرك</div>`;
     $$("[data-go]", el).forEach((x) => (x.onclick = () => {
