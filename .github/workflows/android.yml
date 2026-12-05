@@ -54,6 +54,19 @@ jobs:
           git add app/mucom50.apk app/version.json .well-known/assetlinks.json android/keystore.enc
           git commit -m "Android app 1.0.$APP_VC" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+      - name: Verify live (Pages + Digital Asset Links)
+        continue-on-error: true
+        run: |
+          sleep 150
+          {
+            echo "== assetlinks"; curl -s "https://mucom50.github.io/.well-known/assetlinks.json?t=$RANDOM"; echo
+            echo "== version"; curl -s "https://mucom50.github.io/app/version.json?t=$RANDOM"; echo
+            echo "== apk"; curl -sI "https://mucom50.github.io/app/mucom50.apk" | grep -iE "^HTTP|content-type|content-length"
+            echo "== google check"; curl -s "https://digitalassetlinks.googleapis.com/v1/assetlinks:check?source.web.site=https://mucom50.github.io&relation=delegate_permission/common.handle_all_urls&target.android_app.package_name=com.mucom50.app&target.android_app.certificate.sha256_fingerprint=$FP"
+          } > $RUNNER_TEMP/verify.txt 2>&1
+          git fetch -q origin ci-log 2>/dev/null || true
+          git checkout -q --orphan ci-log-new; git rm -rfq . ; cp $RUNNER_TEMP/verify.txt verify.txt
+          git add verify.txt; git commit -qm "verify ${{ github.run_number }}"; git push -fq origin HEAD:ci-log
       - name: Failure log
         if: failure()
         run: |
