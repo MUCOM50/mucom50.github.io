@@ -27,7 +27,10 @@ export async function openLab(kind, kit, opt = {}) {
   ({ mic: micSetup, cycle: cycSetup, twin: twinRun, plan: planView })[kind](opt);
 }
 function close(fromBtn) {
-  if (!R) return; const r = R; R = null; clearInterval(TM); r.classList.remove("in"); setTimeout(() => r.remove(), 200);
+  if (!R) return;
+  if (fromBtn && EXAM && EXAM.res.length < EXAM.L.length && !confirm("تطلع من الامتحان؟ راح ينلغي.")) return;
+  const r = R; R = null; EXAM = null; clearInterval(TM); r.classList.remove("in"); setTimeout(() => r.remove(), 200);
+  if (SC) { SC.dispose(); SC = null; } import("./scope3d.js").then((m) => m.destroyScope()).catch(() => {});
   if (fromBtn && history.state && history.state.slab) { window.__navHandled = true; try { history.back(); } catch {} }
   if (onExit) onExit();
 }
@@ -36,154 +39,311 @@ const head = (t, s = "") => { $("#sl-t", R).textContent = t; $("#sl-s", R).inner
 const body = (h) => { const b = $("#sl-b", R); b.innerHTML = h; b.scrollTop = 0; return b; };
 
 /* ====================== 🔬 المايكروسكوب الحي ====================== */
+// مايكروسكوب واقعي (scope3d.js — WebGL): coarse/fine focus، عدسات 4x·10x·40x بألوانها الحقيقية، ضوء هالوجين و iris،
+// منصة تتحرك بكل الاتجاهات، والعيّنة إلها عمق (كل طبقة تتوضح بفوكس). وضعين:
+//  🎓 امتحان حقيقي: جرس ببداية كل محطة، وقت ينتهي بجرس وينقلك لحاله، بدون رجوع ولا تصحيح لحد الأخير — مثل القاعة
+//  🧪 تدريب: السلايد يبدي مضبّب وبعيد عن النص والضوء واطي — تتعلم تضبطه — وتصحيح بعد كل محطة
 const ID_K = ["adult", "male", "female", "egg", "scolex", "mature", "gravid", "cyst", "sand", "cercaria"]; // مو بطاقات ولا دورات حياة (بيها الجواب مكتوب)
-let TM = null;
+let TM = null, SC = null, EXAM = null;
 // أسماء عامة للمراحل بالاختيارات (حتى الاختيار الصح ما ينكشف من اسمه)
 const STG = { adult: "Adult", male: "Adult male", female: "Adult female", egg: "Egg / Ovum", scolex: "Scolex", mature: "Mature segment", gravid: "Gravid segment", cyst: "Cyst (larval stage)", sand: "Hydatid sand", cercaria: "Cercaria" };
 // صور المايكروسكوب: مجموعة منتقاة يدوياً — كل صورة سلايد وحدة (مو كولاج)، بدون أي كتابة تكشف الجواب، ومربّعة ومتوسّطة
 let MIC = null;
-const micSet = () => (MIC = MIC || fetch("data/para2/mic.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}))); 
+const micSet = () => (MIC = MIC || fetch("data/para2/mic.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
 const MIMG = (f) => `data/para2/mic/${f}`;
 async function pool() {
   const M = await micSet();
   return K.IDS.flatMap((i) => (M[i] || []).map((x) => ({ ...x, i })));
 }
-// شرائح Schistosoma (بالغات/بيوض/سركاريا) وبيضة Taenia: الامتحان يقبل الجنس (ما تتميّز على مستوى النوع إلا بالشوكة)
+// صور على مستوى الجنس (Schistosoma / Taenia / Hymenolepis spp.): الجواب الصحيح اسم الجنس
 const nameOf = (x) => (x.gen ? `${K.P(x.i).n.split(" ")[0]} spp.` : K.P(x.i).n);
 const genNote = (x) => (!x.gen ? "" : x.i.startsWith("h") ? "الـ mature segment مال H. nana و H. diminuta نفس الشكل (wider than long، 3 globose testes) — الفرق بالحجم بس، فـ Hymenolepis spp. يكفي." : x.i.startsWith("s") ? (x.k === "egg" ? "شوف الشوكة: terminal = S. haematobium · lateral = S. mansoni · knob صغير = S. japonicum." : "البالغات والسركاريا ما تتميّز على مستوى النوع — يكفي Schistosoma spp.") : "بيضة T. saginata و T. solium ما تتميّز — اكتب Taenia spp. egg.");
-// غبار وفقاعات صغيرة على الـ coverslip (طبقة فوق العيّنة بفوكس ثاني) — عشوائية بكل سلايد
-function dustSvg() {
-  let c = ""; for (let i = 0; i < 26; i++) { const x = Math.random() * 400, y = Math.random() * 400, r = Math.random() < 0.2 ? 3 + Math.random() * 5 : 0.6 + Math.random() * 1.6; c += Math.random() < 0.25 ? `<circle cx='${x.toFixed(0)}' cy='${y.toFixed(0)}' r='${(r + 2).toFixed(1)}' fill='none' stroke='rgba(40,40,30,.35)' stroke-width='.8'/>` : `<circle cx='${x.toFixed(0)}' cy='${y.toFixed(0)}' r='${r.toFixed(1)}' fill='rgba(30,25,15,.4)'/>`; }
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'>${c}</svg>`)}")`;
+// المرحلة من نص الجواب نفسه (مثل ورقة الامتحان: «Egg of Genus species»)
+function stageOf(t) {
+  t = ` ${String(t || "").toLowerCase()} `;
+  if (/copula|male\s*(&|and)\s*female/.test(t)) return "adult";
+  if (/female/.test(t)) return "female";
+  if (/\bmale\b/.test(t)) return "male";
+  if (/gravid/.test(t)) return "gravid";
+  if (/mature|segment|proglottid/.test(t)) return "mature";
+  if (/scole[xc]|\bhead\b/.test(t)) return "scolex";
+  if (/cercari/.test(t)) return "cercaria";
+  if (/\bsand\b|protoscol/.test(t)) return "sand";
+  if (/cysticerc(us|ous|i)\b|\bcyst\b|hydatid/.test(t)) return "cyst";
+  if (/\beggs?\b|\bova\b|\bovum\b|capsule|packet/.test(t)) return "egg";
+  if (/adult|worm|whole/.test(t)) return "adult";
+  return "";
 }
-const AVG = {};
-function avgColor(u) {
-  if (AVG[u]) return Promise.resolve(AVG[u]);
-  return new Promise((res) => { const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 12; const g = c.getContext("2d"); g.drawImage(im, 0, 0, 12, 12); const d = g.getImageData(0, 0, 12, 12).data; let r = 0, gg = 0, bb = 0, n = 0; for (let i = 0; i < d.length; i += 4) { const edge = (i / 4) % 12 < 2 || (i / 4) % 12 > 9 || i / 4 < 24 || i / 4 > 119; if (!edge) continue; r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; } res((AVG[u] = `rgb(${(r / n) | 0},${(gg / n) | 0},${(bb / n) | 0})`)); } catch { res(null); } }; im.onerror = () => res(null); im.src = u; });
+// الاسم: نفس فاحص الامتحان + أسماء الأطوار اليرقية اللي هي بحد ذاتها تشخيص
+function nameOk(x, p, ans) {
+  const t = String(ans || "").toLowerCase();
+  if (x.k === "cyst" && x.i === "tso" && /cysticerc\w*\s+cell?ulos/.test(t)) return { ok: true, caps: "" };
+  if (x.k === "cyst" && x.i === "tsa" && /cysticerc\w*\s+bovis/.test(t)) return { ok: true, caps: "" };
+  if (x.i === "eg" && (x.k === "cyst" || x.k === "sand") && /hydatid/.test(t)) return { ok: true, caps: "" };
+  return K.checkA(ans, p.n, p.gen || x.gen);
 }
+// أصوات المختبر (تتولّد بالتلفون): جرس المحطة، نقرة برج العدسات، تكّات آخر 10 ثواني — تتبع إعداد «المؤثرات»
+let FXON = null;
+async function sfx(kind) {
+  try {
+    if (FXON === null) FXON = await import("./ambient.js").then((m) => m.settings().fx !== false).catch(() => true);
+    if (!FXON) return;
+    const SND = await import("./soundscape.js"), c = SND.audio(), t = c.currentTime + 0.01, out = c.createGain(); out.gain.value = 0.8; out.connect(c.destination);
+    if (kind === "bell" || kind === "bell2") {
+      const ring = (t0) => [[880, 0.2, 1.9], [1318.5, 0.1, 1.4], [2093, 0.045, 0.9], [2794, 0.025, 0.5]].forEach(([hz, v, dur]) => { const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g).connect(out); o.start(t0); o.stop(t0 + dur + 0.05); });
+      ring(t); if (kind === "bell2") ring(t + 0.34);
+      return;
+    }
+    const len = Math.floor(c.sampleRate * 0.03), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+    const hit = (t0, hz, v) => { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = buf; f.type = "bandpass"; f.frequency.value = hz; f.Q.value = 2.2; g.gain.value = v; n.connect(f).connect(g).connect(out); n.start(t0); };
+    if (kind === "click") { hit(t, 2400, 0.9); hit(t + 0.05, 1700, 0.55); } else if (kind === "tick") hit(t, 3600, 0.16); else hit(t, 1150, 0.45);
+  } catch {}
+}
+const buzz = (ms) => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch {} };
+
 async function micSetup() {
   head("🔬 المايكروسكوب الحي");
   const P = await pool(), d = ld(), miss = P.filter((x) => d.mic[x.f] === 0);
+  let M = d.mode === "train" ? "train" : "exam", N = d.n === 10 ? 10 : 5, T = d.t != null ? d.t : 90;
+  if (M === "exam" && !T) T = 90;
   const b = body(`<div class="sl-intro">
     <div class="sl-scope-ico"></div>
     <h2>محطة امتحان… بس بتلفونك</h2>
-    <p>السلايد يطلع <b>مضبّب</b> مثل ما تحطه تحت المايكروسكوب: دوّر <b>الفوكس</b> لحد ما يوضح، غيّر <b>التكبير</b> واسحب السلايد. وبعدين جاوب مثل المحطة: <b dir="ltr">Q A: Identify</b> + <b dir="ltr">Q B</b> — والوقت يمشي.</p>
-    <div class="sl-opts"><span>عدد المحطات</span><div class="sl-seg" id="sl-n">${[5, 10].map((n) => `<button data-n="${n}" class="${n === 5 ? "on" : ""}">${n}</button>`).join("")}</div></div>
-    <div class="sl-opts"><span>وقت المحطة</span><div class="sl-seg" id="sl-tm">${[[60, "1 د"], [90, "1.5 د"], [0, "بدون"]].map(([v, t]) => `<button data-v="${v}" class="${v === 90 ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <p>مايكروسكوب حقيقي: <b dir="ltr">Coarse</b> و <b dir="ltr">Fine focus</b>، عدسات <b dir="ltr">4x · 10x · 40x</b>، ضوء و <b dir="ltr">iris</b>، وتحرّك السلايد بإيدك. العيّنة إلها <b>عمق</b> — كل طبقة تتوضح بفوكس، مثل المختبر.</p>
+    <div class="sl-modes" id="sl-md">
+      <button data-m="exam" class="${M === "exam" ? "on" : ""}"><b>🎓 امتحان حقيقي</b><small>جرس ووقت، بدون رجوع، والدرجة بالأخير</small></button>
+      <button data-m="train" class="${M === "train" ? "on" : ""}"><b>🧪 تدريب</b><small>تضبط السلايد بنفسك + تصحيح بعد كل محطة</small></button>
+    </div>
+    <div class="sl-opts"><span>عدد المحطات</span><div class="sl-seg" id="sl-n">${[5, 10].map((n) => `<button data-n="${n}" class="${n === N ? "on" : ""}">${n}</button>`).join("")}</div></div>
+    <div class="sl-opts"><span>وقت المحطة</span><div class="sl-seg" id="sl-tm">${[[60, "1 د"], [90, "1.5 د"], [0, "بدون"]].map(([v, t]) => `<button data-v="${v}" class="${v === T ? "on" : ""}" ${v === 0 && M === "exam" ? "disabled" : ""}>${t}</button>`).join("")}</div></div>
     <button class="sl-cta" id="sl-go">▶ ابدأ المحطات</button>
     ${miss.length ? `<button class="sl-btn" id="sl-miss">🔁 بس السلايدات اللي غلطت بيها (${miss.length})</button>` : ""}
-    <p class="sl-mini">${P.length} سلايد حقيقي من الملف الشامل · Genus بحرف Capital والـ species small (قاعدة الفرع)</p></div>`);
-  let N = 5, T = 90;
-  $$("#sl-n button", b).forEach((x) => (x.onclick = () => { N = +x.dataset.n; $$("#sl-n button", b).forEach((y) => y.classList.toggle("on", y === x)); }));
-  $$("#sl-tm button", b).forEach((x) => (x.onclick = () => { T = +x.dataset.v; $$("#sl-tm button", b).forEach((y) => y.classList.toggle("on", y === x)); }));
+    <p class="sl-mini">${P.length} سلايد حقيقي من المختبر والملف الشامل · Genus بحرف Capital والـ species small (قاعدة الفرع)</p></div>`);
+  const seg = (sel, attr, set) => $$(`${sel} button`, b).forEach((x) => (x.onclick = () => { if (x.disabled) return; set(x.dataset[attr]); $$(`${sel} button`, b).forEach((y) => y.classList.toggle("on", y === x)); }));
+  seg("#sl-n", "n", (v) => (N = +v));
+  seg("#sl-tm", "v", (v) => (T = +v));
+  $$("#sl-md button", b).forEach((x) => (x.onclick = () => {
+    M = x.dataset.m; $$("#sl-md button", b).forEach((y) => y.classList.toggle("on", y === x));
+    const none = $('#sl-tm [data-v="0"]', b); none.disabled = M === "exam";
+    if (M === "exam" && !T) { T = 90; $$("#sl-tm button", b).forEach((y) => y.classList.toggle("on", y.dataset.v === "90")); }
+  }));
   // محطات متنوعة: طفيلي مختلف بكل محطة قدر الإمكان (مثل الامتحان)
   const build = (src) => { const by = {}; shuffle(src).forEach((x) => (by[x.i] = by[x.i] || []).push(x)); const ids = shuffle(Object.keys(by)); const out = []; let r = 0; while (out.length < N && r < 20) { ids.forEach((i) => { if (out.length < N && by[i][r]) out.push(by[i][r]); }); r++; } return out; };
-  $("#sl-go", b).onclick = () => micRun(build(P), T, []);
-  const m = $("#sl-miss", b); if (m) m.onclick = () => micRun(shuffle(miss).slice(0, N), T, []);
+  const go = (L) => { const dd = ld(); dd.mode = M; dd.n = N; dd.t = T; sv(dd); micStart(L, T, M); };
+  $("#sl-go", b).onclick = () => go(build(P));
+  const m = $("#sl-miss", b); if (m) m.onclick = () => go(shuffle(miss).slice(0, N));
 }
-function micRun(L, T, res) {
-  const k = res.length; if (k >= L.length) return micEnd(L, res);
-  const x = L[k], p = K.P(x.i), br = pick(K.HUB.branches);
-  const focusAt = 25 + Math.random() * 50, lightAt = 50;
-  head("🔬 المايكروسكوب الحي", `<span dir="ltr">${k + 1}/${L.length}</span>`);
-  const b = body(`<div class="sl-mic">
-    <div class="sl-eye" id="sl-eye"><div class="sl-3d" id="sl-3d"><div class="sl-fd" id="sl-fd">
-      <div class="sl-sp back" style="background-image:url('${MIMG(x.f)}')"></div>
-      <div class="sl-sp" id="sl-sl" style="background-image:url('${MIMG(x.f)}')"></div>
-      <div class="sl-dust" id="sl-du"></div></div></div>
-      <i class="sl-vig"></i><i class="sl-lens"></i><i class="sl-ptr"></i></div>
+function micStart(L, T, M) {
+  const S = { L, T, M, res: [], at: Date.now() };
+  EXAM = M === "exam" ? S : null;
+  import("./scope3d.js").then((m) => L[0] && m.prefetch(MIMG(L[0].f))).catch(() => {});
+  micRun(S);
+}
+
+// دخول المحطة: رقمها + السلايد ينحط على المنصة (3D) + الجرس — وبعدين تحط عينك بالعدسة
+function intro(S, k, x) {
+  return new Promise((res) => {
+    if (!R || matchMedia("(prefers-reduced-motion: reduce)").matches) { if (S.M === "exam") sfx("bell"); return res(); }
+    const exam = S.M === "exam", o = document.createElement("div"); o.className = "sx";
+    o.innerHTML = `<div class="sx-h"><small>STATION</small><b>${k + 1}</b><em>/ ${S.L.length}</em></div>
+      <div class="sx-sc"><div class="sx-st"><i class="sx-lt"></i><i class="sx-cl a"></i><i class="sx-cl b"></i>
+        <div class="sx-sl"><span class="sx-cv" style="background-image:url('${MIMG(x.f)}')"></span><span class="sx-lb">?</span></div></div></div>
+      <p class="sx-tip">${exam ? "🔔 الوقت يبدي من تشوف العيّنة" : "حط عينك بالعدسة…"}</p>`;
+    R.appendChild(o); if (exam) sfx("bell");
+    let done = false; const fin = () => { if (done) return; done = true; o.classList.add("go"); setTimeout(() => { o.remove(); res(); }, 380); };
+    o.onclick = fin; setTimeout(fin, exam ? 1500 : 1150);
+  });
+}
+
+// نسخة بسيطة إذا التلفون ما يدعم WebGL (نفس الأزرار، بدون العمق)
+function cssScope(host, src, init) {
+  const el = document.createElement("div"); el.className = "sl-slide"; el.style.backgroundImage = `url('${src}')`; host.appendChild(el);
+  const Z = [1, 1.9, 3.2], KB = [6, 13, 26], best = 0.21, st = { f: best, l: 0.62, a: 0.75, o: 0, px: 0, py: 0, ...init };
+  const paint = () => { const w = host.clientWidth || 300, bl = Math.min(9, Math.abs(st.f - best) * KB[st.o]); el.style.filter = `blur(${bl.toFixed(2)}px) brightness(${(0.35 + st.l * 0.95).toFixed(2)})`; el.style.transform = `translate(${(-st.px * w * Z[st.o]).toFixed(1)}px,${(st.py * w * Z[st.o]).toFixed(1)}px) scale(${Z[st.o]})`; };
+  const api = { st, best, set(p) { Object.assign(st, p); paint(); }, pan(dx, dy) { const k = 1 / ((host.clientWidth || 300) * Z[st.o]); st.px -= dx * k; st.py += dy * k; paint(); }, fling() {}, objective(o, done) { st.o = o; paint(); if (done) done(); }, blurPx() { return Math.abs(st.f - best) * KB[st.o]; }, sharp() { return api.blurPx() < 0.9; }, redraw: paint, dispose() {} };
+  paint(); return api;
+}
+
+async function micRun(S) {
+  const k = S.res.length; if (k >= S.L.length) return micEnd(S);
+  const x = S.L[k], p = K.P(x.i), br = pick(K.HUB.branches), exam = S.M === "exam", T = S.T, last = k + 1 >= S.L.length;
+  const SM = await import("./scope3d.js").catch(() => null);
+  if (!R) return;
+  if (SC) { SC.dispose(); SC = null; }
+  head(exam ? "🎓 امتحان المايكروسكوب" : "🔬 المايكروسكوب الحي", `<span dir="ltr">Station ${k + 1}/${S.L.length}</span>`);
+  if (SM && S.L[k + 1]) SM.prefetch(MIMG(S.L[k + 1].f));
+  // الامتحان: الأستاذ ضابط السلايد (قريب من الفوكس، العيّنة بنص الحقل، البيوض على 10x). التدريب: تضبطه انت من الصفر
+  const small = ["egg", "sand", "cercaria"].includes(x.k);
+  const init = exam ? { o: small ? 1 : 0, l: 0.62, a: 0.72, px: 0, py: 0 } : { o: 0, l: 0.3, a: 0.9, px: (Math.random() - 0.5) * 0.36, py: (Math.random() - 0.5) * 0.36 };
+  const b = body(`<div class="sl-mic v2 ${exam ? "exam" : ""}">
+    <div class="sc-eye" id="sc-eye"><i class="sc-ptr"></i><i class="sc-cup"></i></div>
+    ${exam ? "" : `<p class="sc-tip" id="sc-tip"></p>`}
     ${T ? `<div class="sl-time"><i id="sl-tb"></i><span id="sl-tt"></span></div>` : ""}
-    <div class="sl-ctl">
-      <label><span>🎯 فوكس</span><input type="range" id="sl-f" min="0" max="100" value="${Math.random() < 0.5 ? 2 : 98}"></label>
-      <label><span>💡 إضاءة</span><input type="range" id="sl-l" min="20" max="100" value="45"></label>
-      <div class="sl-move"><div class="sl-joy" id="sl-joy" aria-label="حرّك السلايد"><b></b><i class="n"></i><i class="e"></i><i class="s"></i><i class="w"></i></div><p>حرّك السلايد<small>بالعصا أو بسحب الصورة · بكل الاتجاهات</small></p></div>
-      <div class="sl-obj" id="sl-obj">${[[1, "4x"], [1.9, "10x"], [3.2, "40x"]].map(([z, t], n) => `<button data-z="${z}" class="${n ? "" : "on"}">${t}</button>`).join("")}</div>
+    <div class="sc-pan">
+      <div class="sc-obj" id="sc-obj">${["4x", "10x", "40x"].map((t, n) => `<button data-o="${n}" class="o${n} ${n === init.o ? "on" : ""}" aria-label="عدسة ${t}"><i></i><b dir="ltr">${t}</b></button>`).join("")}<button class="sc-c" id="sc-c" aria-label="رجّع السلايد لنص الحقل">⌖</button></div>
+      <div class="sc-row">
+        <div class="sc-whl" id="sc-co" role="slider" aria-label="Coarse focus"><div class="sc-cyl"></div><span dir="ltr">COARSE</span></div>
+        <div class="sc-whl" id="sc-fi" role="slider" aria-label="Fine focus"><div class="sc-cyl fine"></div><span dir="ltr">FINE</span></div>
+      </div>
+      <div class="sc-row">
+        <div class="sc-whl" id="sc-li" role="slider" aria-label="الضوء"><div class="sc-cyl lt"></div><span>💡 LIGHT</span></div>
+        <label class="sc-ir"><span dir="ltr">IRIS</span><input type="range" id="sc-ir" min="10" max="100" value="${Math.round(init.a * 100)}"></label>
+        <div class="sl-joy sc-joy" id="sl-joy" aria-label="حرّك السلايد"><b></b><i class="n"></i><i class="e"></i><i class="s"></i><i class="w"></i></div>
+      </div>
     </div>
-    <div class="sl-q">
-      <p class="sl-qh"><b dir="ltr">Q A — Identify</b><small>(اسم الطفيلي + المرحلة)</small></p>
-      <input id="sl-a" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Taenia solium">
-      <div class="sl-stg" id="sl-stg">${shuffle([...new Set([x.k, ...shuffle(ID_K.filter((y) => y !== x.k)).slice(0, 3)])]).map((y) => `<button data-k="${y}" dir="ltr">${esc(STG[y])}</button>`).join("")}</div>
-      <p class="sl-qh"><b dir="ltr">Q B — ${esc(br[1])}</b><small>جاوب براسك أو اكتب</small></p>
-      <textarea id="sl-qb" rows="2" dir="auto" placeholder="اختياري…"></textarea>
-      <button class="sl-cta" id="sl-ok">✓ سلّم المحطة</button>
-    </div></div>`);
-  // الفوكس والإضاءة والتكبير والتحريك (منصة ميكانيكية بكل الاتجاهات) + عمق ثلاثي الأبعاد:
-  // ثلاث طبقات على مستويات مختلفة: ظل العيّنة (تحت) · العيّنة · غبار الـ coverslip (فوق) — كل وحدة تتوضح بفوكس مختلف وتتحرك بـ parallax
-  const sl = $("#sl-sl", b), fd = $("#sl-fd", b), d3 = $("#sl-3d", b), du = $("#sl-du", b), bk = $(".sl-sp.back", b), f = $("#sl-f", b), l = $("#sl-l", b), eye = $("#sl-eye", b);
-  let z = 1, px = 0, py = 0, tx = 0, ty = 0, gx = 0, gy = 0;
-  const dustAt = (focusAt + 38) % 100;
-  du.style.backgroundImage = dustSvg();
-  // لون الزجاج حول العيّنة = متوسط لون الصورة (حتى الحافة تذوب طبيعي)
-  avgColor(MIMG(x.f)).then((c) => { if (c && fd.isConnected) fd.style.backgroundColor = c; });
-  const lim = () => { const w = eye.clientWidth || 300; return w * (0.42 + 0.55 * (z - 1)); };
-  const paint = () => {
-    const fv = +f.value, blur = Math.min(9, Math.abs(fv - focusAt) * 0.16), dblur = Math.min(6, Math.abs(fv - dustAt) * 0.12);
-    const br2 = 0.45 + (+l.value / 100) * 0.9 - Math.abs(+l.value - lightAt - 25) / 260;
-    const flt = `brightness(${br2.toFixed(2)}) contrast(${(1 + blur / 30).toFixed(2)})`;
-    sl.style.filter = `blur(${blur.toFixed(2)}px)`; bk.style.filter = `blur(${(blur + 3).toFixed(2)}px)`; du.style.filter = `blur(${dblur.toFixed(2)}px)`;
-    fd.style.filter = flt;
-    fd.style.transform = `translate(${px}px,${py}px) scale(${z})`;
-    d3.style.transform = `rotateX(${(-ty - gy).toFixed(2)}deg) rotateY(${(tx + gx).toFixed(2)}deg)`;
-    eye.classList.toggle("sharp", blur < 0.8);
+    <div class="sc-sheet">
+      <div class="sc-sh"><b dir="ltr">Station ${k + 1}</b><span>${exam ? "ورقة الجواب" : "جاوب مثل المحطة"}</span></div>
+      <label class="sc-q" dir="ltr" for="sl-a">Q A — Identify:</label>
+      <input id="sl-a" class="pen" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Egg of Genus species">
+      ${exam ? "" : `<div class="sl-stg" id="sl-stg">${shuffle([...new Set([x.k, ...shuffle(ID_K.filter((y) => y !== x.k)).slice(0, 3)])]).map((y) => `<button data-k="${y}" dir="ltr">${esc(STG[y])}</button>`).join("")}</div>`}
+      <label class="sc-q" dir="ltr" for="sl-qb">Q B — ${esc(br[1])}?</label>
+      <textarea id="sl-qb" class="pen" rows="2" dir="auto" placeholder="${exam ? "" : "اختياري…"}"></textarea>
+    </div>
+    <button class="sl-cta" id="sl-ok">${exam ? (last ? "سلّم الورقة ←" : "سلّم وانتقل للمحطة الجاية ←") : "✓ سلّم المحطة"}</button>
+    ${exam ? `<p class="sl-mini">مثل القاعة: ما تكدر ترجع لمحطة سابقة، ومن يخلص الوقت يدك الجرس وينقلك لحاله.</p>` : ""}
+  </div>`);
+  const eye = $("#sc-eye", b), tip = $("#sc-tip", b);
+  // السلايد ينحط ويا مشهد الدخول، والمايكروسكوب يتحضّر بنفس الوقت
+  const [sc] = await Promise.all([
+    (SM ? SM.mountScope(eye, MIMG(x.f), init).catch((e) => (console.warn(e), null)) : Promise.resolve(null)).then((s) => s || (eye.isConnected ? cssScope(eye, MIMG(x.f), init) : null)),
+    intro(S, k, x)
+  ]);
+  if (!sc || !eye.isConnected || !R) { if (sc) sc.dispose(); return; }
+  SC = sc; eye.classList.add("in");
+  // الأستاذ يحط أكثف شي بالعيّنة تحت المؤشر (بالـ 10x)؛ بالتدريب السلايد مزحوح وانت تلكاه
+  const tg = sc.tgt || { px: 0, py: 0 }, at = init.o ? tg : { px: 0, py: 0 };
+  if (!exam) sc.set({ f: sc.best + (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.35), px: at.px + init.px, py: at.py + init.py });
+  else sc.set({ f: sc.best + (Math.random() - 0.5) * 0.06, px: at.px, py: at.py });
+  if (exam) import("./soundscape.js").then((m) => m.duck(0.12, (T || 90) + 6)).catch(() => {});
+  const upd = () => {
+    eye.classList.toggle("sharp", !exam && sc.sharp());
+    if (!tip) return;
+    const bp = sc.blurPx(), l = sc.st.l;
+    const [t, ok] = l < 0.34 ? ["💡 الضوء واطي — زيده من LIGHT", 0] : l > 0.9 ? ["الضوء كلش عالي — يغسل العيّنة الشفافة، نزّله شوية", 0] : bp > 5 ? ["دوّر الـ COARSE لحد ما تبين العيّنة", 0] : bp > 0.9 ? ["قرّبت — كمّل بالـ FINE", 0] : ["✓ واضح — دوّر الـ FINE شوية فوك وجوّا حتى تشوف الطبقات", 1];
+    tip.textContent = t; tip.classList.toggle("ok", !!ok);
   };
-  const move = (dx, dy) => { const m = lim(); px = Math.max(-m, Math.min(m, px + dx)); py = Math.max(-m, Math.min(m, py + dy)); tx = Math.max(-7, Math.min(7, dx * 0.6)); ty = Math.max(-7, Math.min(7, dy * 0.6)); paint(); settle(); };
-  let st = null; const settle = () => { clearTimeout(st); st = setTimeout(() => { tx = ty = 0; paint(); }, 140); };
-  f.oninput = paint; l.oninput = paint;
-  $$("#sl-obj button", b).forEach((y) => (y.onclick = () => { z = +y.dataset.z; move(0, 0); $$("#sl-obj button", b).forEach((q) => q.classList.toggle("on", q === y)); if (navigator.vibrate) try { navigator.vibrate(8); } catch {} paint(); }));
-  // سحب الصورة نفسها
+  upd();
+  // عجلات المايكروسكوب (تسحبها يمين/يسار): الـ coarse سريع، الـ fine بطيء ودقيق، والضوء
+  const wheel = (el, onD, tickEvery) => { const cyl = el.firstElementChild; let lx = null, rot = 0, acc = 0;
+    el.onpointerdown = (e) => { lx = e.clientX; el.setPointerCapture(e.pointerId); el.classList.add("on"); };
+    el.onpointermove = (e) => { if (lx == null) return; const dx = e.clientX - lx; lx = e.clientX; rot += dx; cyl.style.backgroundPosition = `0 0,${rot.toFixed(1)}px 0`; onD(dx); upd(); if (tickEvery) { acc += Math.abs(dx); if (acc > tickEvery) { acc = 0; sfx("tick"); buzz(2); } } };
+    el.onpointerup = el.onpointercancel = () => { lx = null; el.classList.remove("on"); };
+  };
+  wheel($("#sc-co", b), (dx) => sc.set({ f: sc.st.f + dx * 0.0085 }), 16);
+  wheel($("#sc-fi", b), (dx) => sc.set({ f: sc.st.f + dx * 0.0009 }));
+  wheel($("#sc-li", b), (dx) => sc.set({ l: Math.max(0.05, Math.min(1, sc.st.l + dx * 0.0035)) }));
+  $("#sc-ir", b).oninput = (e) => { sc.set({ a: +e.target.value / 100 }); upd(); };
+  eye.addEventListener("wheel", (e) => { e.preventDefault(); sc.set({ f: sc.st.f - e.deltaY * 0.0004 }); upd(); }, { passive: false });
+  // العدسات: البرج يدور (نقرة + الحقل يعتم لحظة)
+  $$("#sc-obj [data-o]", b).forEach((y) => (y.onclick = () => { const o = +y.dataset.o; if (o === sc.st.o) return; sfx("click"); buzz(10); sc.objective(o, upd); $$("#sc-obj [data-o]", b).forEach((q) => q.classList.toggle("on", q === y)); }));
+  $("#sc-c", b).onclick = () => { const t = sc.st.o && sc.tgt ? sc.tgt : { px: 0, py: 0 }; sc.set({ px: t.px, py: t.py }); upd(); };
+  // سحب الصورة نفسها (ويكمل يتزحلق شوية من تترك)
   let drag = null;
-  eye.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; eye.setPointerCapture(e.pointerId); eye.classList.add("grab"); };
-  eye.onpointermove = (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; move(dx, dy); };
-  eye.onpointerup = eye.onpointercancel = () => { drag = null; eye.classList.remove("grab"); };
-  // عصا المنصة الميكانيكية: كل ما تبعدها أكثر، السلايد يمشي أسرع — بأي اتجاه
+  eye.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 }; eye.setPointerCapture(e.pointerId); eye.classList.add("grab"); };
+  eye.onpointermove = (e) => { if (!drag) return; const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(8, now - drag.t); drag.vx = dx / dt * 16; drag.vy = dy / dt * 16; drag.x = e.clientX; drag.y = e.clientY; drag.t = now; sc.pan(dx, dy); };
+  eye.onpointerup = eye.onpointercancel = () => { if (drag && performance.now() - drag.t < 60) sc.fling(drag.vx, drag.vy); drag = null; eye.classList.remove("grab"); };
+  // المنصة الميكانيكية: الصورة تمشي عكس العصا (مثل المايكروسكوب الحقيقي، العدسات تقلب الصورة)
   const joy = $("#sl-joy", b), knob = joy.firstElementChild; let jv = null, raf = 0;
-  const loop = () => { if (!jv) return; move(-jv.x * 0.16 * (0.6 + z * 0.4), -jv.y * 0.16 * (0.6 + z * 0.4)); raf = requestAnimationFrame(loop); };
-  const jset = (e) => { const r = joy.getBoundingClientRect(), R = r.width / 2 - 22; let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } jv = { x: dx, y: dy }; knob.style.transform = `translate(${dx}px,${dy}px)`; };
-  joy.onpointerdown = (e) => { joy.setPointerCapture(e.pointerId); jset(e); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); if (navigator.vibrate) try { navigator.vibrate(6); } catch {} };
+  const loop = () => { if (!jv || !SC) return; sc.pan(-jv.x * 0.09, -jv.y * 0.09); raf = requestAnimationFrame(loop); };
+  const jset = (e) => { const r = joy.getBoundingClientRect(), RR = r.width / 2 - 16; let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const dd = Math.hypot(dx, dy); if (dd > RR) { dx *= RR / dd; dy *= RR / dd; } jv = { x: dx, y: dy }; knob.style.transform = `translate(${dx}px,${dy}px)`; };
+  joy.onpointerdown = (e) => { joy.setPointerCapture(e.pointerId); jset(e); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); buzz(6); };
   joy.onpointermove = (e) => { if (jv) jset(e); };
   joy.onpointerup = joy.onpointercancel = () => { jv = null; cancelAnimationFrame(raf); knob.style.transform = ""; };
-  // إمالة التلفون تحرّك العمق شوية (parallax)
-  const tilt = (e) => { if (!eye.isConnected) return removeEventListener("deviceorientation", tilt); if (e.gamma == null) return; gx = Math.max(-6, Math.min(6, e.gamma / 6)); gy = Math.max(-6, Math.min(6, (e.beta - 45) / 8)); paint(); };
+  // إمالة التلفون = عينك تتحرك على العدسة: ظل هلالي من جهة، والغبار يتحرك غير العيّنة (عمق)
+  const dz = (v, z) => (Math.abs(v) < z ? 0 : v - Math.sign(v) * z);
+  const tilt = (e) => { if (!eye.isConnected) return removeEventListener("deviceorientation", tilt); if (e.gamma == null) return; sc.set({ ex: Math.max(-1, Math.min(1, dz(e.gamma, 14) / 26)), ey: Math.max(-1, Math.min(1, -dz(e.beta - 50, 18) / 26)) }); };
   addEventListener("deviceorientation", tilt);
-  paint();
   let stg = null; $$("#sl-stg button", b).forEach((y) => (y.onclick = () => { stg = y.dataset.k; $$("#sl-stg button", b).forEach((q) => q.classList.toggle("on", q === y)); }));
-  // التايمر
-  clearInterval(TM); const t0 = Date.now();
-  if (T) { TM = setInterval(() => { const left = Math.max(0, T - (Date.now() - t0) / 1000); const tb = $("#sl-tb", b); if (!tb) return clearInterval(TM); tb.style.width = `${(left / T) * 100}%`; $("#sl-tt", b).textContent = `${Math.ceil(left)} ث`; tb.parentElement.classList.toggle("hot", left < 15); if (left <= 0) { clearInterval(TM); toast("⏰ خلص وقت المحطة — انتقل"); submit(true); } }, 250); }
+  // الوقت: آخر 10 ثواني تكّات، وبالصفر الجرس ينقلك
+  clearInterval(TM); const t0 = Date.now(); let lastSec = -1, sent = false;
   const submit = (late = false) => {
-    clearInterval(TM);
-    const ans = $("#sl-a", b).value.trim(), chk = K.checkA(ans, p.n, p.gen || x.gen), stOk = stg === x.k;
-    const r = { x, ans, ok: chk.ok, caps: chk.caps, stOk, br, qb: $("#sl-qb", b).value.trim(), late, secs: Math.round((Date.now() - t0) / 1000) };
+    if (sent) return; sent = true; clearInterval(TM);
+    const ans = $("#sl-a", b).value.trim(), chk = nameOk(x, p, ans), kk = stg || stageOf(ans), stOk = kk === x.k;
+    const r = { x, ans, ok: chk.ok, caps: chk.caps, stOk, stg: kk, br, qb: $("#sl-qb", b).value.trim(), late, secs: Math.round((Date.now() - t0) / 1000), foc: SC ? SC.sharp() : null, g: null };
     const d = ld(); d.mic[x.f] = chk.ok && stOk ? 1 : 0; sv(d);
-    micReveal(L, T, res.concat(r));
+    removeEventListener("deviceorientation", tilt);
+    S.res.push(r);
+    if (exam) micRun(S); else micReveal(S);
   };
+  if (T) TM = setInterval(() => {
+    const left = Math.max(0, T - (Date.now() - t0) / 1000), tb = $("#sl-tb", b); if (!tb) return clearInterval(TM);
+    tb.style.width = `${(left / T) * 100}%`; $("#sl-tt", b).textContent = `${Math.ceil(left)} ث`; tb.parentElement.classList.toggle("hot", left < 15);
+    const sec = Math.ceil(left); if (exam && sec <= 10 && sec > 0 && sec !== lastSec) { lastSec = sec; sfx("tock"); }
+    if (left <= 0) { clearInterval(TM); sfx("bell2"); buzz([60, 80, 60]); const f = document.createElement("div"); f.className = "sx-up"; f.innerHTML = "<b>⏰</b><span>الوقت!</span>"; R && R.appendChild(f); setTimeout(() => f.remove(), 900); setTimeout(() => submit(true), exam ? 650 : 300); }
+  }, 250);
   $("#sl-ok", b).onclick = () => submit(false);
   $("#sl-a", b).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#sl-qb", b).focus(); } };
 }
-function micReveal(L, T, res) {
-  const r = res[res.length - 1], p = K.P(r.x.i);
+// التدريب: تصحيح المحطة مباشرة
+function micReveal(S) {
+  const r = S.res[S.res.length - 1], p = K.P(r.x.i), sp = p.sp.find((s) => s.k === r.x.k) || {};
+  if (SC) { SC.dispose(); SC = null; }
   const b = body(`<div class="sl-mic">
     <div class="sl-eye sharp done"><div class="sl-slide" style="background-image:url('${MIMG(r.x.f)}')"></div><i class="sl-vig"></i></div>
     <div class="sl-rev ${r.ok && r.stOk ? "ok" : "no"}">
-      <h3>${r.ok && r.stOk ? "✓ صح" : r.ok ? "½ الطفيلي صح — المرحلة غلط" : "✗ غلط"}</h3>
+      <h3>${r.ok && r.stOk ? "✓ صح" : r.ok ? "½ الطفيلي صح — المرحلة غلط أو ناقصة" : "✗ غلط"}</h3>
       <p class="sl-ans">${sci(nameOf(r.x))} — <b dir="ltr">${esc(K.kName(r.x.i, r.x.k))}</b></p>${genNote(r.x) ? `<p class="sl-mine">ℹ️ ${esc(genNote(r.x))}</p>` : ""}
-      ${r.ans ? `<p class="sl-mine">جوابك: <span dir="ltr">${esc(r.ans)}</span></p>` : ""}
+      ${r.ans ? `<p class="sl-mine">جوابك: <span dir="ltr">${esc(r.ans)}</span>${r.stg && r.stg !== r.x.k ? ` <small>(فهمته: ${esc(STG[r.stg] || r.stg)})</small>` : ""}</p>` : ""}
       ${r.caps ? `<p class="sl-warn">⚠️ ${esc(r.caps)}</p>` : ""}
-      ${!r.x.gen && (p.sp.find((s) => s.k === r.x.k) || {}).d ? `<p class="sl-key">🔑 <span dir="ltr">${esc(p.sp.find((s) => s.k === r.x.k).d)}</span></p>` : ""}
+      ${r.foc === false ? `<p class="sl-warn">🎯 ما ضبطت الفوكس على العيّنة — بالامتحان هاي أول خطوة.</p>` : ""}
+      ${!r.x.gen && sp.d ? `<p class="sl-key">🔑 <span dir="ltr">${esc(sp.d)}</span></p>` : ""}
       <details class="sl-qbm" open><summary dir="ltr">Q B — ${esc(r.br[1])}</summary><p dir="ltr">${esc(p.f[r.br[0]] || "").replace(/\n/g, "<br>")}</p>
         <div class="sl-sg"><span>قيّم جوابك:</span><button data-g="1">✓ صح</button><button data-g="0.5">½</button><button data-g="0">✗</button></div></details>
-      <button class="sl-cta" id="sl-nx">${res.length >= L.length ? "النتيجة ←" : "المحطة الجاية ←"}</button>
+      <button class="sl-cta" id="sl-nx">${S.res.length >= S.L.length ? "النتيجة ←" : "المحطة الجاية ←"}</button>
     </div></div>`);
-  r.g = null; $$("[data-g]", b).forEach((y) => (y.onclick = () => { r.g = +y.dataset.g; $$("[data-g]", b).forEach((q) => q.classList.toggle("on", q === y)); }));
-  $("#sl-nx", b).onclick = () => micRun(L, T, res);
+  $$("[data-g]", b).forEach((y) => (y.onclick = () => { r.g = +y.dataset.g; $$("[data-g]", b).forEach((q) => q.classList.toggle("on", q === y)); }));
+  $("#sl-nx", b).onclick = () => micRun(S);
 }
-function micEnd(L, res) {
-  const qa = res.reduce((a, r) => a + (r.ok ? (r.stOk ? 1 : 0.5) : 0), 0), qb = res.reduce((a, r) => a + (r.g || 0), 0), N = res.length;
-  const d = ld(); (d.hist = d.hist || []).push({ at: Date.now(), qa, qb, n: N }); d.hist = d.hist.slice(-20); sv(d);
-  head("🔬 النتيجة");
-  const b = body(`<div class="sl-end"><div class="sl-score"><b>${Math.round(((qa + qb) / (2 * N)) * 100)}%</b><small>Identify ${qa}/${N} · Q B ${qb}/${N}</small></div>
-    <div class="sl-list">${res.map((r) => `<div class="${r.ok && r.stOk ? "ok" : "no"}"><img src="${MIMG(r.x.f)}" alt=""><div>${sci(nameOf(r.x))}<small dir="ltr">${esc(K.kName(r.x.i, r.x.k))}${r.ans ? ` · «${esc(r.ans)}»` : ""}</small></div><i>${r.ok && r.stOk ? "✓" : r.ok ? "½" : "✗"}</i></div>`).join("")}</div>
+// النتيجة: بالامتحان «ورقة مصححة» — كل محطة: جوابك بالقلم الأزرق، الصحيح، والميزة. والـ Q B تصححه انت أو المساعد
+function micEnd(S) {
+  EXAM = null; clearInterval(TM); if (SC) { SC.dispose(); SC = null; }
+  const res = S.res, N = res.length, exam = S.M === "exam";
+  const qa = () => res.reduce((a, r) => a + (r.ok ? (r.stOk ? 1 : 0.5) : 0), 0), qb = () => res.reduce((a, r) => a + (r.g || 0), 0);
+  const d = ld(); (d.hist = d.hist || []).push({ at: Date.now(), qa: qa(), qb: qb(), n: N, m: S.M }); d.hist = d.hist.slice(-20); sv(d);
+  const saveHist = () => { const dd = ld(); const h = (dd.hist || [])[dd.hist.length - 1]; if (h) { h.qb = qb(); sv(dd); } };
+  head(exam ? "🎓 ورقة الامتحان" : "🔬 النتيجة");
+  const mark = (r) => (r.ok && r.stOk ? "1" : r.ok ? "½" : "0");
+  const b = body(`<div class="sl-end">
+    <div class="sc-paper"><div class="sc-ph"><b dir="ltr">Parasitology — Practical</b><span>${exam ? "امتحان المايكروسكوب" : "تدريب المايكروسكوب"} · ${N} محطات</span></div>
+      <div class="sl-score"><b id="sc-pct">—</b><small id="sc-sub"></small></div></div>
+    ${exam ? `<div class="sc-aig" id="sc-aig" hidden><button class="sl-btn" id="sc-ai">🤖 خلي المساعد يصحح الـ Q B</button><small>يقارن جوابك بالملزمة ويحط درجة لكل محطة (طلب واحد من طاقتك)</small></div>` : ""}
+    <div class="sc-res">${res.map((r, n) => { const p = K.P(r.x.i), sp = p.sp.find((s) => s.k === r.x.k) || {}; return `<div class="sc-rc ${r.ok && r.stOk ? "ok" : r.ok ? "mid" : "no"}" data-n="${n}">
+      <div class="h"><img src="${MIMG(r.x.f)}" alt="" loading="lazy"><div><small dir="ltr">Station ${n + 1}${r.late ? " · ⏰" : ""}</small>${sci(nameOf(r.x))}<em dir="ltr">${esc(K.kName(r.x.i, r.x.k))}</em></div><i class="m">${mark(r)}</i></div>
+      <p class="a" dir="ltr"><span>Q A:</span> <u>${r.ans ? esc(r.ans) : "—"}</u></p>
+      ${r.caps ? `<p class="w">⚠️ ${esc(r.caps)}</p>` : ""}${genNote(r.x) ? `<p class="w">ℹ️ ${esc(genNote(r.x))}</p>` : ""}
+      ${!r.x.gen && sp.d ? `<p class="k" dir="ltr">🔑 ${esc(sp.d)}</p>` : ""}
+      ${exam ? `<details class="qb"><summary dir="ltr">Q B — ${esc(r.br[1])}? <b class="scg" id="gq-${n}">${r.g == null ? "" : r.g}</b></summary>
+        <p class="a" dir="auto"><span>جوابك:</span> <u>${r.qb ? esc(r.qb) : "—"}</u></p>
+        <p class="k" dir="ltr">${esc(p.f[r.br[0]] || "").replace(/\n/g, "<br>")}</p><p class="ain" id="ain-${n}"></p>
+        <div class="sl-sg"><span>درجتك:</span><button data-g="1" data-r="${n}">✓</button><button data-g="0.5" data-r="${n}">½</button><button data-g="0" data-r="${n}">✗</button></div></details>` : ""}
+    </div>`; }).join("")}</div>
     <button class="sl-cta" id="sl-again">🔁 جولة ثانية</button><button class="sl-btn" id="sl-out">رجوع</button></div>`);
+  const tot = () => {
+    const a = qa(), q = qb(), graded = res.filter((r) => r.g != null).length;
+    $("#sc-pct", b).textContent = `${Math.round(((a + q) / (2 * N)) * 100)}%`;
+    $("#sc-sub", b).textContent = `Identify ${a}/${N} · Q B ${q}/${N}${exam && graded < N ? ` (صحّحت ${graded}/${N})` : ""}`;
+  };
+  const setG = (n, g, note) => { const r = res[n]; r.g = g; const q = $(`#gq-${n}`, b); if (q) q.textContent = g; $$(`[data-r="${n}"]`, b).forEach((y) => y.classList.toggle("on", +y.dataset.g === g)); if (note) { const e = $(`#ain-${n}`, b); if (e) e.textContent = `🤖 ${note}`; } tot(); saveHist(); };
+  $$("[data-r]", b).forEach((y) => (y.onclick = () => setG(+y.dataset.r, +y.dataset.g)));
+  tot();
+  if (exam) import("./ai.js").then(async (ai) => {
+    if (!(await ai.aiReady().catch(() => false)) || !res.some((r) => r.qb)) return;
+    const box = $("#sc-aig", b); if (!box) return; box.hidden = false;
+    $("#sc-ai", b).onclick = async () => {
+      const btn = $("#sc-ai", b);
+      try { ai.useQuota(); } catch (e) { return toast(e.message === "daily" ? "خلصت طاقة المساعد لليوم" : "المساعد مطفّى هسه", "err"); }
+      btn.disabled = true; btn.textContent = "يصحح…";
+      try {
+        const items = res.map((r, n) => ({ n: n + 1, parasite: K.P(r.x.i).n, question: r.br[1], model: String(K.P(r.x.i).f[r.br[0]] || "").slice(0, 700), student: r.qb || "" }));
+        const out = await ai.geminiRaw([{ role: "user", parts: [{ text: `You are a fair parasitology practical examiner (Iraqi medical college). For each station, grade the student's answer to Q B against the model answer from the course handout. s = 1 (correct and enough for full mark), 0.5 (partly correct / incomplete), 0 (wrong or empty). Minor spelling mistakes are fine. note = what was missing or wrong, in Iraqi Arabic, max 14 words (keep English medical terms).\nJSON only: {"g":[{"n":1,"s":1,"note":"..."}]}\n\n${JSON.stringify(items)}` }] }], "Reply with JSON only.", { json: true, max: 1800 });
+        const j = JSON.parse(String(out).replace(/^```json|```$/g, "").trim());
+        (j.g || []).forEach((x) => { const n = (+x.n || 0) - 1; if (res[n] && [0, 0.5, 1].includes(+x.s)) setG(n, +x.s, String(x.note || "").slice(0, 120)); });
+        $$(".sc-rc details.qb", b).forEach((e) => (e.open = true));
+        btn.textContent = "✓ صحّح — تكدر تعدّل أي درجة";
+      } catch (e) { console.error(e); btn.disabled = false; btn.textContent = "🤖 خلي المساعد يصحح الـ Q B"; toast("ما ضبط التصحيح — جرّب مرة ثانية", "err"); }
+    };
+  }).catch(() => {});
   $("#sl-again", b).onclick = () => micSetup(); $("#sl-out", b).onclick = () => close(true);
 }
 

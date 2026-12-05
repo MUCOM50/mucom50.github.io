@@ -144,7 +144,7 @@ async function home() {
     ${weak.length ? `<button class="sm-btn" id="sm-weak">⭐ راجع الأضعف أول (${weak.length})</button>` : ""}
     <div class="sm-pom"><span>⏱️ جلسة التركيز</span><div class="sm-seg">${[[25, "25 د"], [45, "45 د"], [60, "60 د"], [0, "بدون"]].map(([v, t]) => `<button data-pom="${v}" class="${D.pom === v ? "on" : ""}">${t}</button>`).join("")}</div></div>
     <h3 class="sm-h">🧪 مختبر الدراسة <small>جديد</small></h3>
-    <div class="sm-lab4">${[["mic", "🔬", "المايكروسكوب الحي", "محطة امتحان: فوكس، تكبير، تايمر"], ["cycle", "🧬", "ركّب دورة الحياة", "رتّب المراحل + infective/diagnostic"], ["twin", "👯", "التوأم المخادع", "سلايدين يتشابهون — ميّز"], ["plan", "⏳", "خطتي لحد الموعد", "جلسات على وقت امتحانك وضعفك"]].map(([k, i, t, d]) => `<button data-lab="${k}"><span>${i}</span><b>${t}</b><small>${d}</small></button>`).join("")}</div>
+    <div class="sm-lab4">${[["mic", "🔬", "المايكروسكوب الحي", "امتحان حقيقي: جرس، فوكس، عدسات، وعمق 3D"], ["cycle", "🧬", "ركّب دورة الحياة", "رتّب المراحل + infective/diagnostic"], ["twin", "👯", "التوأم المخادع", "سلايدين يتشابهون — ميّز"], ["plan", "⏳", "خطتي لحد الموعد", "جلسات على وقت امتحانك وضعفك"]].map(([k, i, t, d]) => `<button data-lab="${k}"><span>${i}</span><b>${t}</b><small>${d}</small></button>`).join("")}</div>
     <h3 class="sm-h">🗺️ المسار</h3>${path()}
     <h3 class="sm-h">🧰 الأدوات</h3>
     <div class="sm-tools">${[["mock", "🎯", "امتحان تجريبي"], ["cards", "🃏", "بطاقات"], ["quick", "⚡", "أسئلة سريعة"], ["pics", "🖼️", "صور السلايدات"], ["ask", "🤖", "اسأل المساعد"], ["info", "📋", "تفاصيل الامتحان"]].map(([k, i, t]) => `<button data-tool="${k}"><i>${i}</i><span>${t}</span></button>`).join("")}</div>
