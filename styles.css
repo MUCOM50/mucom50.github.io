@@ -2507,7 +2507,6 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
 .amb-g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
 .amb-g button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 .amb-g button span{font-size:1.3rem}.amb-g button b{font-size:.68rem}.amb-g button.on{border-color:var(--gold,#c9a764);background:color-mix(in srgb,var(--gold,#c9a764) 14%,var(--card))}
-<<<<<<< Updated upstream
 
 /* ===== 🏝️ جزيرة الكنز (js/zisland.js) ===== */
 .isl{--ic:var(--z-gold)}
@@ -2576,7 +2575,6 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
 .zx-tabs button.on{background:var(--z-gold-grad);background-size:220% 100%;color:#1d1710}
 .zx-pane[hidden]{display:none!important}
 .zg-in{margin-top:12px}
-=======
 /* ===== Live microscope — mechanical stage + 3D depth ===== */
 .sl-eye{perspective:520px;background:#050607;box-shadow:0 0 0 10px #15191d,0 0 0 12px #2c3338,inset 0 0 0 3px #000,0 18px 50px rgba(0,0,0,.6)}
 .sl-eye.grab{cursor:grabbing}
@@ -2602,4 +2600,3 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
 .sl-joy .n{left:50%;top:6px;margin-left:-5px;border-bottom-color:var(--acc)}.sl-joy .s{left:50%;bottom:6px;margin-left:-5px;border-top-color:var(--acc)}
 .sl-joy .e{top:50%;right:6px;margin-top:-5px;border-left-color:var(--acc)}.sl-joy .w{top:50%;left:6px;margin-top:-5px;border-right-color:var(--acc)}
 @media (prefers-reduced-motion:reduce){.sl-3d{transition:none;transform:none!important}}
->>>>>>> Stashed changes
