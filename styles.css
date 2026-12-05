@@ -2208,3 +2208,10 @@ body.tab-admin .fab{display:none}
 .snd-v{display:flex;align-items:center;gap:8px;margin:12px 2px 8px}
 .snd-v input{flex:1;accent-color:var(--acc,#d6b46c)}
 .snd-off{width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--mut,var(--muted));font:inherit;font-size:.8rem}
+/* شريط الأقسام السفلي — أوضح */
+.tabs button:not(.home){color:var(--ink-2)}
+.tabs button:not(.home) svg{stroke-width:2}
+.tabs button:not(.home) span{font-weight:700}
+.tabs button.on:not(.home){color:var(--accent);background:var(--accent-soft)}
+.tabs button.on:not(.home) svg{stroke-width:2.4}
+.tabs button.on:not(.home)::before{background:var(--accent)}
