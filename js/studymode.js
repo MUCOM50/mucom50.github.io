@@ -59,7 +59,7 @@ function close(fromBtn) {
 }
 addEventListener("popstate", () => {
   if (!R || window.__navHandled) return;
-  if (document.querySelector("#sheet-root.open") || document.querySelector(".img-zoom")) return;
+  if (document.querySelector("#sheet-root.open") || document.querySelector(".img-zoom") || document.querySelector("#slab")) return;
   window.__navHandled = true; close(false);
 });
 const keys = (e) => { if (!R || document.querySelector("#sheet-root.open") || /input|textarea/i.test(e.target.tagName)) return;
@@ -149,6 +149,8 @@ async function home() {
     <button class="sm-cta" id="sm-go">▶ ${D.cur || SESS.seen.size ? "كمّل من" : "ابدأ بـ"} <span dir="ltr">${esc(K.P(nx).n)}</span></button>
     ${weak.length ? `<button class="sm-btn" id="sm-weak">⭐ راجع الأضعف أول (${weak.length})</button>` : ""}
     <div class="sm-pom"><span>⏱️ جلسة التركيز</span><div class="sm-seg">${[[25, "25 د"], [45, "45 د"], [60, "60 د"], [0, "بدون"]].map(([v, t]) => `<button data-pom="${v}" class="${D.pom === v ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <h3 class="sm-h">🧪 مختبر الدراسة <small>جديد</small></h3>
+    <div class="sm-lab4">${[["mic", "🔬", "المايكروسكوب الحي", "محطة امتحان: فوكس، تكبير، تايمر"], ["cycle", "🧬", "ركّب دورة الحياة", "رتّب المراحل + infective/diagnostic"], ["twin", "👯", "التوأم المخادع", "سلايدين يتشابهون — ميّز"], ["plan", "⏳", "خطتي لحد الموعد", "جلسات على وقت امتحانك وضعفك"]].map(([k, i, t, d]) => `<button data-lab="${k}"><span>${i}</span><b>${t}</b><small>${d}</small></button>`).join("")}</div>
     <h3 class="sm-h">🗺️ المسار</h3>${path()}
     <h3 class="sm-h">🧰 الأدوات</h3>
     <div class="sm-tools">${[["mock", "🎯", "امتحان تجريبي"], ["cards", "🃏", "بطاقات"], ["quick", "⚡", "أسئلة سريعة"], ["pics", "🖼️", "صور السلايدات"], ["ask", "🤖", "اسأل المساعد"], ["info", "📋", "تفاصيل الامتحان"]].map(([k, i, t]) => `<button data-tool="${k}"><i>${i}</i><span>${t}</span></button>`).join("")}</div>
@@ -157,6 +159,7 @@ async function home() {
   const w = $("#sm-weak", R); if (w) w.onclick = () => read(weak[0]);
   $$("[data-pom]", R).forEach((b) => (b.onclick = () => { D.pom = +b.dataset.pom; CYC = 0; RUN = false; sv(); $$("[data-pom]", R).forEach((x) => x.classList.toggle("on", x === b)); drawTimer(); }));
   bindPath();
+  $$("[data-lab]", R).forEach((b) => (b.onclick = () => import("./studylab.js").then((m) => m.openLab(b.dataset.lab, K, { sd: D, read: (i) => read(i), onExit: () => { if (R && V === "home") home(); } }))));
   $$("[data-tool]", R).forEach((b) => (b.onclick = () => { const t = b.dataset.tool; ({ mock: () => K.open("train", "mock"), cards: () => K.open("train", "cards"), quick: () => K.open("train", "quick"), pics: () => K.open("pics"), ask: () => K.open("ask"), info: () => K.open("info") })[t](); }));
 }
 function path() {
@@ -210,7 +213,7 @@ async function strip(i, net = false) {
   // 1) صور الملف الشامل: ملفات ثابتة (ما تصرف أي قراءة من السيرفر) — تطلع فوراً
   const M = await K.fileImgs().catch(() => ({}));
   const order = ["adult", "scolex", "mature", "gravid", "cyst", "sand", "cercaria", "egg", "life", "card"];
-  const F = (M[i] || []).slice().sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k)).map((x) => ({ ...x, cap: `${K.P(i).n} — ${K.kName(i, x.k)}` }));
+  const F = (M[i] || []).filter((x) => !x.crop).sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k)).map((x) => ({ ...x, cap: `${K.P(i).n} — ${K.kName(i, x.k)}` }));
   // 2) صور الطلاب من المختبر: من السيرفر بس إذا ضغط (أو إذا موجودة بالكاش)
   const A = await K.loadPics(false, !net).catch(() => []);
   if (!R || CUR !== i) return;

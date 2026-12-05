@@ -316,7 +316,7 @@ export function zoomList(L, i) {
 async function fileGallery(box, pf) {
   if (!box) return;
   const M = await fileImgs(), ids = pf ? [pf] : IDS;
-  const L = ids.flatMap((i) => (M[i] || []).map((x) => ({ ...x, i, cap: `${P(i).n} — ${kName(i, x.k)}` })));
+  const L = ids.flatMap((i) => (M[i] || []).filter((x) => !x.crop).map((x) => ({ ...x, i, cap: `${P(i).n} — ${kName(i, x.k)}` })));
   if (!L.length) { box.innerHTML = ""; return; }
   const order = ["life", "adult", "male", "female", "scolex", "mature", "gravid", "cyst", "sand", "cercaria", "egg", "card"];
   L.sort((a, b) => ids.indexOf(a.i) - ids.indexOf(b.i) || order.indexOf(a.k) - order.indexOf(b.k));
@@ -703,6 +703,6 @@ export const hubKit = {
   open: (tab, then) => { openHub(tab, { classic: true }).then(() => { if (then === "cards") cardsSetup($("#hb-body", B)); else if (then === "quick") pickScope($("#hb-body", B), "⚡ أسئلة سريعة", (ids) => quick($("#hb-body", B), ids)); else if (then === "mock") mockSetup($("#hb-body", B)); }); },
   cardsFor: (ids) => openHub("train", { classic: true }).then(() => cards($("#hb-body", B), ids)),
   q18For: (ids) => openHub("train", { classic: true }).then(() => q18($("#hb-body", B), ids)),
-  fileImgs, kName, zoomList,
+  fileImgs, kName, zoomList, checkA,
   quickFor: (ids) => openHub("train", { classic: true }).then(() => quick($("#hb-body", B), ids))
 };
