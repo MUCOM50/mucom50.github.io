@@ -6,6 +6,7 @@ log(){ echo "$@" | tee -a $OUT/report.txt; }
 log "== device: Android $(adb shell getprop ro.build.version.release | tr -d '\r') · $(adb shell getprop ro.product.model | tr -d '\r')"
 log "== chrome: $(adb shell dumpsys package com.android.chrome | grep -m1 versionName | tr -d '\r ')"
 # بدون شاشة الترحيب مال Chrome (أول تشغيل) حتى الفحص يكون تلقائي
+adb logcat -c
 adb shell am set-debug-app --persistent com.android.chrome
 adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
 adb shell am force-stop com.android.chrome
@@ -20,6 +21,20 @@ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull -q /sdcard/u
 log "== foreground: $(adb shell dumpsys activity activities | grep -m2 -E 'topResumedActivity|mResumedActivity' | tr -d '\r' | sed 's/^ *//' | tr '\n' ' ')"
 log "== url bar visible: $(grep -c -E 'url_bar|title_url|location_bar|toolbar' $OUT/02-ui.xml 2>/dev/null)"
 log "== app links:"; adb shell pm get-app-links com.mucom50.app | tr -d '\r' | tee -a $OUT/report.txt
+adb logcat -d -v brief > $OUT/logcat-1.txt
+grep -iE "TrustedWebActivity|TwaLauncher|androidbrowserhelper|LauncherActivity|CustomTabs|AndroidRuntime|FATAL|cr_|chromium|SplashScreen|FileProvider" $OUT/logcat-1.txt | tail -120 > $OUT/logcat-twa-1.txt
+log "== chrome processes: $(adb shell pidof com.android.chrome | tr -d '\r')"
+if [ "$(grep -c -E 'url_bar' $OUT/02-ui.xml)" = "0" ] && ! adb shell pidof com.android.chrome >/dev/null; then
+  log "== Chrome not running after launch → warm-up Chrome then relaunch app"
+  adb shell am force-stop com.mucom50.app
+  adb shell am start -a android.intent.action.VIEW -d about:blank -n com.android.chrome/com.google.android.apps.chrome.Main; sleep 12; shot 02b-chrome-warm
+  adb shell am force-stop com.android.chrome; sleep 2
+  adb logcat -c
+  adb shell monkey -p com.mucom50.app -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 20; shot 02c-relaunch
+  adb logcat -d -v brief > $OUT/logcat-2.txt
+  grep -iE "TrustedWebActivity|TwaLauncher|androidbrowserhelper|LauncherActivity|CustomTabs|AndroidRuntime|FATAL|cr_|chromium|SplashScreen|FileProvider" $OUT/logcat-2.txt | tail -120 > $OUT/logcat-twa-2.txt
+  log "== chrome after relaunch: $(adb shell pidof com.android.chrome | tr -d '\r')"
+fi
 adb forward tcp:9222 localabstract:chrome_devtools_remote
 python3 .github/scripts/android_cdp.py $OUT 2>&1 | tee -a $OUT/report.txt
 # رابط المنصة من برّا (مثلاً من التلكرام): لازم ينفتح بالتطبيق
