@@ -176,7 +176,7 @@ function openGrade(s, r) {
     ${s.url ? `<a class="btn primary block mt" href="${esc(s.url)}" target="_blank" rel="noopener">📄 القائمة الرسمية (PDF)</a>` : ""}
     <button class="btn block mt" id="gr-obj">اعتراض على الدرجة</button></div>`);
   $("#gr-obj", b).onclick = async () => {
-    closeSheet(); const t = document.querySelector('[data-tab="tickets"]'); if (t) t.click();
+    closeSheet(); if (window.__goTab) window.__goTab("tickets");
     setTimeout(async () => (await import("./tickets.js")).openNew({ type: "grade", subject: `اعتراض على درجة ${s.subject || ""} — ${s.title}`.slice(0, 120) }), 250);
   };
 }

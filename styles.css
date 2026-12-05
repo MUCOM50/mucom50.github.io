@@ -2188,3 +2188,9 @@ body.tab-admin .fab{display:none}
 .st-exb{margin-top:8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);font-size:.84rem;line-height:1.8}
 .st-exb details{margin-top:6px}.st-exb summary{cursor:pointer;font-weight:700}.st-exb small{display:block;color:var(--mut);font-size:.68rem;margin-top:6px}
 #study .sm-pg{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+
+/* زر الطلبات الصغير بالرئيسية + بطاقته بدراستي */
+.hello-tk{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
+.tk-dot{position:absolute;top:2px;inset-inline-end:2px;width:9px;height:9px;border-radius:50%;background:#c4553f;box-shadow:0 0 0 2px var(--paper)}
+.tk-entry{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.tk-entry>span{font-size:1.4rem}.tk-entry div{flex:1}.tk-entry b{display:block;font-size:.9rem}.tk-entry small{color:var(--muted);font-size:.74rem}.tk-entry i{font-style:normal;color:var(--muted)}
