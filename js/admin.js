@@ -525,6 +525,8 @@ async function secSettings() {
     <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
     <label class="field"><span>معرّف القناة</span><input name="tgc" dir="ltr" value="${esc(priv?.tgChat || "")}" placeholder="@mucom50_channel"></label>
     <p class="muted small">التوكن يشوفه الممثل والمساعدين فقط. لازم البوت يكون مشرف (Admin) بالقناة وعنده صلاحية نشر <b>وتعديل وحذف</b> الرسائل.</p>
+    <label class="field mt"><span>🧪 معرّف قناة التجربة <em>(اختياري)</em></span><input name="tgtc" dir="ltr" value="${esc(priv?.tgTestChat || "")}" placeholder="@mucom50_test"></label>
+    <p class="muted small">التبليغ اللي تختار إله «🧪 تجربة (الكادر بس)» يروح لقناة التجربة بس، وما يشوفه أي طالب ولا يوصله إشعار. واللي تنشره بقناة التجربة ينزل بالمنصة كتبليغ تجربة.</p>
     <label class="switch mt"><input type="checkbox" name="tgin" ${priv?.tgInbound === false ? "" : "checked"}><i></i><span>اللي ينشر مباشرة بالقناة ينزل تبليغ بالمنصة تلقائياً</span></label>
     <p class="muted small">🔁 النشر صار موحّد: التبليغ من المنصة ينزل بالقناة، وتعديله أو حذفه بالمنصة يتعدّل أو ينحذف بالقناة. والمنشور بالقناة ينزل بالمنصة (ويوصل إشعار للطلاب)، وتعديله بالقناة يتعدّل بالمنصة.</p>
     <h3 class="mt">📲 تنبيه الطلبات على واتساب</h3>
@@ -632,8 +634,9 @@ async function secSettings() {
       if (wap && !/^\+\d{9,15}$/.test(wap)) return toast("رقم الواتساب لازم بالصيغة الدولية مثل +9647…", "err");
       if (wak && !/^[\w-]{4,40}$/.test(wak)) return toast("الـ APIKEY شكله مو صحيح", "err");
       const tga = f.tga.value.trim();
+      if (f.tgtc.value.trim() && !/^(@\w{4,}|-?\d{5,})$/.test(f.tgtc.value.trim())) return toast("معرّف قناة التجربة لازم يبدأ بـ @ أو رقم", "err");
       if (tga && !/^-?\d{4,20}$/.test(tga)) return toast("معرّف التلگرام لازم أرقام بس", "err");
-      await S.api.set("config/private", { waPhone: wap, waKey: wak, tgAdmin: tga, tgInbound: !!f.tgin.checked }, true);
+      await S.api.set("config/private", { waPhone: wap, waKey: wak, tgAdmin: tga, tgInbound: !!f.tgin.checked, tgTestChat: f.tgtc.value.trim() }, true);
       await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");

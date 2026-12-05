@@ -44,14 +44,15 @@ jobs:
           q = list(db.collection("tgq").limit(20).stream())
           if q:
               pv = db.document("config/private").get().to_dict() or {}
-              tok, chat = (pv.get("tgToken") or "").strip(), (pv.get("tgChat") or "").strip()
+              tok, chat0 = (pv.get("tgToken") or "").strip(), (pv.get("tgChat") or "").strip()
+              tchat = (pv.get("tgTestChat") or "").strip(); chat = chat0
               def tg(meth, data):
                   try: return json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/{meth}", data=urllib.parse.urlencode(data).encode()), timeout=20).read())
                   except urllib.error.HTTPError as e: return json.loads(e.read() or b"{}")
               for it in q:
                   d = it.to_dict() or {}
                   if not (tok and chat): print("telegram not configured"); break
-                  op = d.get("op") or "post"
+                  op = d.get("op") or "post"; chat = chat0
                   mref = db.document(f"tgmap/{it.id}"); mp = mref.get().to_dict() if not d.get("test") else None
                   if d.get("test"): a = {"title": d.get("title", "تجربة"), "body": d.get("body", ""), "category": "general", "target": "all", "links": []}
                   else:
@@ -64,6 +65,9 @@ jobs:
                               mref.delete()
                           it.reference.delete(); continue
                       a = s_.to_dict()
+                  if a.get("target") == "D":   # 🧪 تبليغ تجربة ← قناة التجربة بس
+                      if not tchat: print("test ann but no test channel", it.id); it.reference.delete(); continue
+                      chat = tchat
                   L = [p for p in map(plink, a.get("links") or []) if p][:8]
                   kb = [[{"text": (lb or ("📚 افتح بالمنصة" if "#lec" in u else "🔗 فتح الرابط"))[:60], "url": u}] for lb, u in L] + [[{"text": "🌐 فتح المنصة", "url": SITE}]]
                   text = f"{EMO.get(a.get('category'), '📢')} <b>{H.escape(a.get('title', ''))}</b>\n<i>{H.escape(CAT.get(a.get('category'), ''))} · {H.escape(tlabel(a.get('target', 'all')))}</i>\n\n{H.escape(a.get('body', ''))}"
@@ -122,9 +126,9 @@ jobs:
                       r = json.loads(e.read() or b"{}"); ok = False
                   print("telegram", it.id, "ok" if ok else r.get("description"))
                   if ok and not d.get("test"):
-                      mid = (r.get("result") or {}).get("message_id")
-                      mref.set({"chat": chat, "text": mid, "photos": d.get("photoIds") or [], "at": datetime.now(timezone.utc)})
-                      for x in [mid] + list(d.get("photoIds") or []): db.document(f"tgin/{x}").set({"ann": it.id})
+                      res_ = r.get("result") or {}; mid = res_.get("message_id"); cid = (res_.get("chat") or {}).get("id", chat)
+                      mref.set({"chat": cid, "text": mid, "photos": d.get("photoIds") or [], "at": datetime.now(timezone.utc)})
+                      for x in [mid] + list(d.get("photoIds") or []): db.document(f"tgin/{cid}_{x}").set({"ann": it.id})
                   if ok: it.reference.delete()
                   else:
                       n = (d.get("tries") or 0) + 1
@@ -136,6 +140,7 @@ jobs:
           try:
               pv3 = db.document("config/private").get().to_dict() or {}
               tok3, chat3 = (pv3.get("tgToken") or "").strip(), (pv3.get("tgChat") or "").strip()
+              tchat3 = (pv3.get("tgTestChat") or "").strip()
               if tok3 and chat3 and pv3.get("tgInbound", True):
                   sref = db.document("config/tgState"); off = (sref.get().to_dict() or {}).get("offset")
                   def tgj(meth, data):
@@ -145,7 +150,8 @@ jobs:
                   if off == 0: off = -1
                   if not up.get("ok"): print("tg inbound", up.get("description"))
                   ups = up.get("result") or []
-                  mine = lambda c: str(c.get("id")) == chat3 or ("@" + (c.get("username") or "")).lower() == chat3.lower()
+                  same = lambda c, ch: bool(ch) and (str(c.get("id")) == ch or ("@" + (c.get("username") or "")).lower() == ch.lower())
+                  mine = lambda c: same(c, chat3) or same(c, tchat3)
                   groups = {}
                   if off is None:   # أول تشغيل: نبدأ من هسة وما نسحب منشورات قديمة (حتى ما تتكرر)
                       ups_first = ups; ups = []
@@ -153,7 +159,7 @@ jobs:
                   for u in ups:
                       m = u.get("channel_post") or u.get("edited_channel_post")
                       if not m or not mine(m.get("chat") or {}): continue
-                      if db.document(f"tgin/{m['message_id']}").get().exists and u.get("channel_post"): continue   # رسالة نشرناها احنا
+                      if db.document(f"tgin/{m['chat']['id']}_{m['message_id']}").get().exists and u.get("channel_post"): continue   # رسالة نشرناها احنا
                       key = m.get("media_group_id") or f"m{m['message_id']}"
                       groups.setdefault(key, {"edit": bool(u.get("edited_channel_post")), "msgs": []})["msgs"].append(m)
                   def photo_of(m):
@@ -167,12 +173,13 @@ jobs:
                       t = (t or "").strip(); lines = [x for x in t.split("\n")]
                       first = re.sub(r"^[\W_]+", "", lines[0]).strip() if lines else ""
                       title = (first or "تبليغ من القناة")[:110]; body = "\n".join(lines[1:]).strip() if len(lines) > 1 else ""
+                      if not body: body = t or "📷"
                       return title, body
                   for key, g in groups.items():
                       ms = sorted(g["msgs"], key=lambda m: m["message_id"]); txt = next((m.get("text") or m.get("caption") for m in ms if (m.get("text") or m.get("caption"))), "")
-                      title, body = split(txt)
+                      title, body = split(txt); test = same(ms[0]["chat"], tchat3)
                       if g["edit"]:
-                          ex = db.document(f"tgin/{ms[0]['message_id']}").get()
+                          ex = db.document(f"tgin/{ms[0]['chat']['id']}_{ms[0]['message_id']}").get()
                           if ex.exists and txt:
                               aid = ex.to_dict()["ann"]; db.document(f"announcements/{aid}").update({"title": title, "body": body, "updatedAt": firestore.SERVER_TIMESTAMP}); print("tg inbound edit", aid)
                           continue
@@ -184,10 +191,10 @@ jobs:
                                   du = photo_of(m)
                                   if du: db.document(f"annimg/{ref.id}" + (f"__{n}" if n else "")).set({"d": du}); n += 1
                               except Exception as e: print("tg photo dl", e)
-                      ref.set({"title": title, "body": body, "category": "general", "target": "all", "pinned": False, "requireAck": False, "public": True, "links": [], "expiresAt": None,
+                      ref.set({"title": title, "body": body, "category": "general", "target": "D" if test else "all", "pinned": False, "requireAck": False, "public": not test, "links": [], "expiresAt": None,
                                "createdBy": "telegram", "authorName": "قناة التلگرام", "src": "tg", **({"img": True, "imgs": n} if n else {}), "createdAt": firestore.SERVER_TIMESTAMP})
-                      db.document(f"tgmap/{ref.id}").set({"chat": chat3, "text": None if any(m.get("photo") for m in ms) else ms[0]["message_id"], "photos": [m["message_id"] for m in ms if m.get("photo")], "src": "tg", "at": datetime.now(timezone.utc)})
-                      for m in ms: db.document(f"tgin/{m['message_id']}").set({"ann": ref.id})
+                      db.document(f"tgmap/{ref.id}").set({"chat": ms[0]["chat"]["id"], "text": None if any(m.get("photo") for m in ms) else ms[0]["message_id"], "photos": [m["message_id"] for m in ms if m.get("photo")], "src": "tg", "at": datetime.now(timezone.utc)})
+                      for m in ms: db.document(f"tgin/{m['chat']['id']}_{m['message_id']}").set({"ann": ref.id})
                       print("tg inbound new", ref.id, title[:40], n)
                   if ups: sref.set({"offset": ups[-1]["update_id"] + 1, "at": datetime.now(timezone.utc)}, merge=True)
           except Exception as e: print("tg inbound error", e)
