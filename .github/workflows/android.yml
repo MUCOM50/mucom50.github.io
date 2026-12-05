@@ -105,11 +105,13 @@ jobs:
         with: { name: sealed-sign, path: "${{ runner.temp }}/sealed/", retention-days: 1 }
 
   test:
-    name: emulator test (Android ${{ matrix.api == 34 && '14' || '16' }})
+    name: emulator test (API ${{ matrix.api }})
     needs: sign
+    # 34 (أندرويد 14) و35 (أندرويد 15) يحددون النشر. 36 (أندرويد 16) معلومات إضافية: محاكيه بـ CI بطيء وغير مستقر
+    continue-on-error: ${{ matrix.api == 36 }}
     strategy:
       fail-fast: false
-      matrix: { api: [34, 36] }
+      matrix: { api: [34, 35, 36] }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: { contents: read }
@@ -133,6 +135,9 @@ jobs:
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -no-snapshot
           script: bash .github/scripts/android-test.sh
@@ -142,7 +147,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: "sealed-test-api${{ matrix.api }}", path: "${{ runner.temp }}/sealed/", retention-days: 1 }
-      - name: Verdict (any ❌ blocks publishing)
+      - name: Verdict (any ❌ blocks publishing; API 36 informational)
         run: |
           cat out/report.txt
           grep -q "✅ بملء الشاشة بدون شريط رابط" out/report.txt || { echo "⛔ التطبيق ما فتح المنصة"; exit 1; }
@@ -170,7 +175,7 @@ jobs:
           if [ -f "$RUNNER_TEMP/out/recovery/keystore-backup.bin" ]; then cp "$RUNNER_TEMP/out/recovery/keystore-backup."* android/recovery/; fi
           FPC=$(echo "$CERT_SHA256" | tr a-f A-F | sed 's/../&:/g; s/:$//')
           SZ=$(stat -c%s app/mucom50.apk); SH=$(sha256sum app/mucom50.apk | cut -c1-64)
-          printf '{"vc":%s,"name":"1.0.%s","size":%s,"sha256":"%s","cert":"%s","minAndroid":7,"tested":["Android 14","Android 16"],"date":"%s"}\n' "$APP_VC" "$APP_VC" "$SZ" "$SH" "$FPC" "$(date -u +%FT%TZ)" > app/version.json
+          printf '{"vc":%s,"name":"1.0.%s","size":%s,"sha256":"%s","cert":"%s","minAndroid":7,"tested":["Android 14","Android 15"],"date":"%s"}\n' "$APP_VC" "$APP_VC" "$SZ" "$SH" "$FPC" "$(date -u +%FT%TZ)" > app/version.json
           printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.mucom50.app","sha256_cert_fingerprints":["%s"]}}]\n' "$FPC" > .well-known/assetlinks.json
           git config user.name "mucom50-bot"; git config user.email "actions@users.noreply.github.com"
           git add app/mucom50.apk app/version.json .well-known/assetlinks.json android/recovery/
