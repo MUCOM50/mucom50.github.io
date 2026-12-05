@@ -33,9 +33,10 @@ function settle() {
   return load();
 }
 function done(kind, r) {
+  try { dispatchEvent(new CustomEvent("focus:done", { detail: { kind, r } })); } catch {} // الزون يطلّع بطاقة نهاية الجلسة
   try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
   try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = kind === "focus" ? 880 : 660; g.gain.setValueAtTime(0.15, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.8); o.start(); o.stop(a.currentTime + 0.8); } catch {}
-  toast(kind === "focus" ? `عاشت ايدك 👏 خلصت ${r.dur} دقيقة ${r.subj} — هسه استراحة ${r.brk || 5} دقايق` : "خلصت الاستراحة — يلا نرجع؟ ⏱️");
+  if (!document.body.classList.contains("study-on")) toast(kind === "focus" ? `عاشت ايدك 👏 خلصت ${r.dur} دقيقة ${r.subj} — هسه استراحة ${r.brk || 5} دقايق` : "خلصت الاستراحة — يلا نرجع؟ ⏱️");
   try { if (Notification.permission === "granted" && document.hidden) navigator.serviceWorker.ready.then((s) => s.showNotification(kind === "focus" ? "خلصت جلسة المذاكرة 👏" : "خلصت الاستراحة", { body: kind === "focus" ? "خذلك استراحة قصيرة" : "يلا نرجع للمذاكرة", icon: "icons/icon-192.png", tag: "focus" })); } catch {}
 }
 function loop() {
@@ -107,7 +108,7 @@ export async function openTimer() {
 }
 
 /* ---------- قسم «مذاكرتي» بدراستي ---------- */
-export async function renderFocus(el) {
+export async function renderFocus(el, opt = {}) {
   if (!el) return;
   const st = settle();
   const days = [...Array(7)].map((_, i) => sod() - (6 - i) * DAY);
@@ -128,23 +129,23 @@ export async function renderFocus(el) {
     <div class="fo-week">${days.map((t, i) => `<div class="${i === 6 ? "today" : ""}"><i style="height:${Math.max(3, (vals[i] / max) * 100)}%" title="${mm(vals[i])}"></i><small>${DN[new Date(t).getDay()]}</small></div>`).join("")}</div>
     <div class="fo-sum"><div><b>${mm(week)}</b><span>مذاكرة بالأسبوع</span></div><div><b>${lecs}</b><span>محاضرة خلصتها</span></div><div><b>${qs}</b><span>سؤال حليته${qs ? ` (${Math.round((ok / qs) * 100)}% صح)` : ""}</span></div></div>
     ${subsSorted.length ? `<div class="fo-subs">${subsSorted.map(([k, v]) => `<div><span dir="auto">${esc(k)}</span><i><u style="width:${(v / subsSorted[0][1]) * 100}%"></u></i><b>${mm(v)}</b></div>`).join("")}</div>` : `<p class="muted small">ما سجّلت أي جلسة هالأسبوع. ابدأ بـ 25 دقيقة بس 💪</p>`}
-    <div class="fo-cal"><span>📅 أضف للتقويم مالتك:</span><button class="btn sm" id="ics-ex">الامتحانات</button><button class="btn sm" id="ics-tt">محاضراتي</button></div>
+    ${opt.zone ? "" : `<div class="fo-cal"><span>📅 أضف للتقويم مالتك:</span><button class="btn sm" id="ics-ex">الامتحانات</button><button class="btn sm" id="ics-tt">محاضراتي</button></div>`}
   </div>`;
   $("#fo-start", el).onclick = () => openTimer();
   $("#fo-goal", el).onclick = () => {
     const bb = openSheet(`<div class="form"><h2>هدفك اليومي</h2><div class="chips">${[60, 90, 120, 180, 240, 300].map((g) => `<button class="chip ${g === goal ? "on" : ""}" data-g="${g}">${mm(g)}</button>`).join("")}</div></div>`);
-    $$("[data-g]", bb).forEach((x) => (x.onclick = () => { Z.zone().goal = +x.dataset.g; Z.save(); closeSheet(); renderFocus(el); }));
+    $$("[data-g]", bb).forEach((x) => (x.onclick = () => { Z.zone().goal = +x.dataset.g; Z.save(); closeSheet(); renderFocus(el, opt); }));
   };
-  $("#ics-ex", el).onclick = () => exportICS("exams");
-  $("#ics-tt", el).onclick = () => exportICS("classes");
-  const f = (s) => { if (!document.body.contains(el)) { onChange = onChange.filter((y) => y !== f); return; } if (!s.run) { onChange = onChange.filter((y) => y !== f); renderFocus(el); } };
+  const ie = $("#ics-ex", el); if (ie) ie.onclick = () => exportICS("exams");
+  const it = $("#ics-tt", el); if (it) it.onclick = () => exportICS("classes");
+  const f = (s) => { if (!document.body.contains(el)) { onChange = onChange.filter((y) => y !== f); return; } if (!s.run) { onChange = onChange.filter((y) => y !== f); renderFocus(el, opt); } };
   if (st.run) onChange.push(f);
 }
 
 /* ---------- تصدير ICS ---------- */
 const icsDate = (d) => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const icsEsc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
-async function exportICS(kind) {
+export async function exportICS(kind) {
   const T = await import("./timetable.js");
   let ev = [];
   if (kind === "exams") ev = (await T.examsFor()).filter((x) => x.endAt > Date.now()).map((x) => ({ title: `📝 ${x.title}`, desc: T.fmtExamWhen(x), start: x.at, end: x.endAt, allDay: !x.my, en: x.en, alarm: true }));
