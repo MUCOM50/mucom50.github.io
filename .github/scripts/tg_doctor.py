@@ -20,7 +20,7 @@ def ok(k, good, msg): verdict.append({"k": k, "ok": bool(good), "msg": msg}); pr
 pv = db.document("config/private").get().to_dict() or {}
 tok = (pv.get("tgToken") or "").strip(); chat = str(pv.get("tgChat") or "").strip()
 test = str(pv.get("tgTestChat") or "").strip(); admin = str(pv.get("tgAdmin") or "").strip()
-rep["set"] = {"token": bool(tok), "chat": chat, "test": test, "admin": admin, "inbound": pv.get("tgInbound", True), "linkUsed": bool(pv.get("tgLinkUsed"))}
+rep["set"] = {"token": bool(tok), "chat": chat, "test": test, "admin": admin, "inbound": pv.get("tgInbound", True), "linkUsed": bool(pv.get("tgLinkUsed")), "instantPush": bool((pv.get("ghDispatch") or "").strip())}
 rep["seen"] = pv.get("tgSeen") or []
 pp = db.document("config/push").get().to_dict() or {}
 rep["lastPost"] = {"at": str(pp.get("tgLast") or ""), "ok": pp.get("tgLastOk"), "err": str(pp.get("tgLastErr") or "")[:200]}

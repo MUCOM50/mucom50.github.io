@@ -108,7 +108,9 @@ def gh(path):
     hd = {"Accept": "application/vnd.github+json", "User-Agent": "mucom50-health"}
     if GH: hd["Authorization"] = f"Bearer {GH}"
     return json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{REPO}/{path}", headers=hd), timeout=20))
-WATCH = [("push.yml", "الإشعارات ونشر التلگرام", 60), ("anns.yml", "النسخة الثابتة للتبليغات والمحتوى", 60),
+# جدولة GitHub المجانية تتأخر (كل 5 دقايق بالاسم، فعلياً كل 40–90 دقيقة) — فالحد 150 دقيقة حتى ما تجيك تنبيهات كاذبة.
+# التبليغ الجديد ما ينتظر الجدولة: المنصة تشغّل الإرسال فوراً (رمز «الإرسال الفوري» بالإعدادات).
+WATCH = [("push.yml", "الإشعارات ونشر التلگرام", 150), ("anns.yml", "النسخة الثابتة للتبليغات والمحتوى", 150),
          ("backup.yml", "النسخ الاحتياطي اليومي", 27 * 60), ("news.yml", "الأخبار الطبية", 27 * 60)]
 for wf, label, maxmin in WATCH:
     try:
