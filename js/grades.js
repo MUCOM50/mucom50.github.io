@@ -474,7 +474,7 @@ export async function importGradesLink(k) {
   const show = async () => {
     const ex = await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => []);
     const same = (p) => ex.filter((x) => x.subject === p.subject && x.title === p.title);
-    const b = openSheet(`<div class="form"><h2>📥 نتائج جاهزة للنشر</h2><p class="muted small">كل وحدة: تفتح المعاينة والمطابقة، وانت تتأكد وتضغط «نشر». الأسماء والدرجات ما تطلع لأي خدمة خارجية.</p>
+    const b = openSheet(`<div class="form"><h2>📥 نتائج جاهزة للنشر</h2><p class="muted small">${J.sets.length} نتائج · كل وحدة: تفتح المعاينة والمطابقة، وانت تتأكد وتضغط «نشر». الأسماء والدرجات ما تطلع لأي خدمة خارجية.</p>
       <div class="clist">${J.sets.map((p, i) => { const s2 = same(p); return `<div class="crow"><div><strong>${D.has(p.key) ? "✅ " : ""}${esc(p.subject)} · ${esc(p.title)}</strong><small>${p.table.length - 1} طالب · من ${fmt(p.max)}${p.note ? " · " + esc(p.note) : ""}</small>
         ${s2.length ? `<small class="warn-t">⚠️ أكو نتيجة منشورة بنفس الاسم — احذفها من «الدرجات والنتائج» قبل حتى ما تنحسب مرتين</small>` : ""}</div>
         <div class="u-side"><button class="btn sm ${D.has(p.key) ? "" : "primary"}" data-gi="${i}">${D.has(p.key) ? "إعادة" : "رفع"}</button></div></div>`; }).join("")}</div></div>`);
