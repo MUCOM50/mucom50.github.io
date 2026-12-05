@@ -41,9 +41,9 @@ export async function detective() {
     const ta = $("#zdt-t", b), mb = $("#zdt-mic", b);
     if (mb) mb.onclick = () => { const r = new SR(); r.lang = "en-US"; r.interimResults = true; const base = ta.value ? ta.value + " " : ""; r.onresult = (e) => { let t = ""; for (const q of e.results) t += q[0].transcript; ta.value = base + t; }; r.onend = () => mb.classList.remove("on"); try { r.start(); mb.classList.add("on"); } catch {} };
     const reveal = (extra = "") => {
-      const nOk = $("#zdt-n", b).value === x.id, kOk = k === x.k;
+      const sel = $("#zdt-n", b).value, nOk = sel === x.id || (!!x.gen && !!HUB.P[sel] && HUB.P[sel].n.split(" ")[0] === P.n.split(" ")[0]), kOk = k === x.k;
       st.n++; if (nOk && kOk) st.ok++; LS("mucom50.det", st); $("#zdt-sc", b).textContent = `${st.ok}/${st.n}`;
-      $("#zdt-out", b).innerHTML = `<div class="zf-l ${nOk && kOk ? "ok" : nOk ? "mid" : "no"}"><b>${nOk ? "✓" : "✗"} ${esc(P.n)} — ${kOk ? "✓" : "✗"} ${esc(sp.n)}</b><p dir="ltr" class="zdt-d">${esc(sp.d)}</p>${extra}</div>
+      $("#zdt-out", b).innerHTML = `<div class="zf-l ${nOk && kOk ? "ok" : nOk ? "mid" : "no"}"><b>${nOk ? "✓" : "✗"} ${esc(x.gen ? P.n.split(" ")[0] + " spp." : P.n)} — ${kOk ? "✓" : "✗"} ${esc(sp.n)}</b><p dir="ltr" class="zdt-d">${esc(sp.d)}</p>${extra}</div>
         <button class="zx-go zdt-nx" id="zdt-nx">${zi("play", 18)}<span>السلايد الجاي</span></button>`;
       $("#zdt-go", b).disabled = true; $("#zdt-rev", b).disabled = true;
       $("#zdt-nx", b).onclick = next;

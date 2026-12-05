@@ -49,8 +49,8 @@ async function pool() {
   return K.IDS.flatMap((i) => (M[i] || []).map((x) => ({ ...x, i })));
 }
 // شرائح Schistosoma (بالغات/بيوض/سركاريا) وبيضة Taenia: الامتحان يقبل الجنس (ما تتميّز على مستوى النوع إلا بالشوكة)
-const nameOf = (x) => (x.gen ? (x.i.startsWith("s") ? "Schistosoma spp." : "Taenia spp.") : K.P(x.i).n);
-const genNote = (x) => (!x.gen ? "" : x.i.startsWith("s") ? (x.k === "egg" ? "شوف الشوكة: terminal = S. haematobium · lateral = S. mansoni · knob صغير = S. japonicum." : "البالغات والسركاريا ما تتميّز على مستوى النوع — يكفي Schistosoma spp.") : "بيضة T. saginata و T. solium ما تتميّز — اكتب Taenia spp. egg.");
+const nameOf = (x) => (x.gen ? `${K.P(x.i).n.split(" ")[0]} spp.` : K.P(x.i).n);
+const genNote = (x) => (!x.gen ? "" : x.i.startsWith("h") ? "الـ mature segment مال H. nana و H. diminuta نفس الشكل (wider than long، 3 globose testes) — الفرق بالحجم بس، فـ Hymenolepis spp. يكفي." : x.i.startsWith("s") ? (x.k === "egg" ? "شوف الشوكة: terminal = S. haematobium · lateral = S. mansoni · knob صغير = S. japonicum." : "البالغات والسركاريا ما تتميّز على مستوى النوع — يكفي Schistosoma spp.") : "بيضة T. saginata و T. solium ما تتميّز — اكتب Taenia spp. egg.");
 // غبار وفقاعات صغيرة على الـ coverslip (طبقة فوق العيّنة بفوكس ثاني) — عشوائية بكل سلايد
 function dustSvg() {
   let c = ""; for (let i = 0; i < 26; i++) { const x = Math.random() * 400, y = Math.random() * 400, r = Math.random() < 0.2 ? 3 + Math.random() * 5 : 0.6 + Math.random() * 1.6; c += Math.random() < 0.25 ? `<circle cx='${x.toFixed(0)}' cy='${y.toFixed(0)}' r='${(r + 2).toFixed(1)}' fill='none' stroke='rgba(40,40,30,.35)' stroke-width='.8'/>` : `<circle cx='${x.toFixed(0)}' cy='${y.toFixed(0)}' r='${r.toFixed(1)}' fill='rgba(30,25,15,.4)'/>`; }
