@@ -481,6 +481,7 @@ function updBack() { const b = $("#t-back"); if (b) b.hidden = !canBack(); }
 addEventListener("navchange", updBack);
 
 function renderTab() {
+  document.body.className = document.body.className.replace(/\btab-\w+/g, "").trim() + " tab-" + S.tab;
   { const tm = document.getElementById("t-me"); if (tm) tm.classList.toggle("on", S.tab === "me"); }
   setTimeout(updBack, 0);
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";

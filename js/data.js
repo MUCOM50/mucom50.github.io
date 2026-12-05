@@ -170,6 +170,14 @@ async function firebaseApi(firebaseConfig, opts = {}) {
         if (s.val() !== true) return;
         D.onDisconnect(mine).remove().then(() => D.set(mine, D.serverTimestamp())).catch((e) => console.warn("presence", e));
       });
+      // الخطة المجانية تتحمل 100 اتصال بنفس الوقت: الصفحة المخفية (تاب بالخلفية/تطبيق مصغّر) تفك اتصالها بعد دقيقة
+      // وترجع تتصل أول ما الطالب يرجعلها — هيچ الأماكن تبقى للي فاتحين المنصة فعلاً
+      let offT = null;
+      document.addEventListener("visibilitychange", () => {
+        clearTimeout(offT);
+        if (document.hidden) offT = setTimeout(() => { try { D.goOffline(rdb); } catch {} }, 60e3);
+        else try { D.goOnline(rdb); } catch {}
+      });
       return D.onValue(D.ref(rdb, "presence"), (s) => { let u = 0, d = 0; s.forEach((c) => { u++; d += c.size; }); cb({ users: u, devices: d }); }, (e) => console.warn("presence read", e));
     },
     async enablePush(vapidKey, swReg) {
