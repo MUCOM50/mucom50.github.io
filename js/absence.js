@@ -86,3 +86,9 @@ export async function quickAbsent(labSubj) {
   const rules = await loadRules(); const s = rules && rules.subjects.find((x) => x.lab === labSubj); if (!s) return;
   await loadMine(); openSubject(s.id, () => { const el = document.querySelector("#absence"); if (el) renderAbsence(el); });
 }
+
+// كل مواد الغياب ويا عدد غياباتي وحالتي — لصفحة «موادي»
+export async function absenceAll() {
+  const [rules, mine] = await Promise.all([loadRules(), loadMine()]); if (!rules) return [];
+  return rules.subjects.map((s) => { const n = (mine[s.id] || []).length; return { s, n, st: statusOf(s, n) }; });
+}

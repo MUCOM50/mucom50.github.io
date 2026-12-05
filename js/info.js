@@ -16,20 +16,24 @@ let ticker = null;
 
 // أقسام «دراستي» — تنطوي، والطالب يكدر يخفيها أو يغيّر ترتيبها (تنحفظ بتلفونه)
 const SECS = [
-  { k: "attn", t: "يحتاج انتباهك", open: 1, body: `<div id="attn"><div class="skel sm"></div></div>` },
-  { k: "focus", t: "⏱️ مذاكرتي", open: 1, body: `<div id="focus"><div class="skel sm"></div></div>` },
-  { k: "tt", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div>` },
-  { k: "exams", t: "الامتحانات الفصلية", open: 1, body: `<div id="exams"><div class="skel sm"></div></div>` },
-  { k: "grades", t: "الدرجات", open: 1, body: `<div id="grades"><div class="skel sm"></div></div>` },
-  { k: "absence", t: "غياباتي (المختبرات)", open: 1, body: `<div id="absence"><div class="skel sm"></div></div>` },
-  { k: "progress", t: "تقدّمي بالمواد", extra: `<span id="streak"></span>`, body: `<div id="progress"><div class="skel"></div></div>` },
-  { k: "saved", t: "المحاضرات المحفوظة", body: `<div id="saved"><div class="skel sm"></div></div>` },
-  { k: "notes", t: "ملاحظاتي الخاصة", extra: () => `<button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة</button>`, body: `<p class="sec-hint">محد يشوفها غيرك.</p><div id="notes"><div class="skel sm"></div></div>` },
-  { k: "events", t: "المواعيد القادمة", extra: () => (isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""), body: `<div id="events"><div class="skel sm"></div></div>` },
-  { k: "cards", t: "معلومات تخصّك", body: `<p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p><div id="cards"><div class="skel"></div></div>` },
-  { k: "polls", t: "الاستبيانات", extra: () => (isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""), body: `<div id="polls"><div class="skel sm"></div></div>` }
+  { k: "subs", tab: "subj", t: "موادي", open: 1, body: `<p class="sec-hint">اضغط على المادة: درجاتك، السعي، امتحاناتها، غياباتك ومحاضراتها بمكان واحد.</p><div id="subs"><div class="skel"></div></div>` },
+  { k: "attn", tab: "today", t: "يحتاج انتباهك", open: 1, body: `<div id="attn"><div class="skel sm"></div></div>` },
+  { k: "focus", tab: "today", t: "⏱️ مذاكرتي", open: 1, body: `<div id="focus"><div class="skel sm"></div></div>` },
+  { k: "tt", tab: "today", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div>` },
+  { k: "exams", tab: "subj", t: "الامتحانات الفصلية", body: `<div id="exams"><div class="skel sm"></div></div>` },
+  { k: "grades", tab: "subj", t: "الدرجات", body: `<div id="grades"><div class="skel sm"></div></div>` },
+  { k: "absence", tab: "subj", t: "غياباتي (المختبرات)", body: `<div id="absence"><div class="skel sm"></div></div>` },
+  { k: "progress", tab: "subj", t: "تقدّمي بالمواد", extra: `<span id="streak"></span>`, body: `<div id="progress"><div class="skel"></div></div>` },
+  { k: "saved", tab: "tools", t: "المحاضرات المحفوظة", body: `<div id="saved"><div class="skel sm"></div></div>` },
+  { k: "notes", tab: "tools", t: "ملاحظاتي الخاصة", extra: () => `<button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة</button>`, body: `<p class="sec-hint">محد يشوفها غيرك.</p><div id="notes"><div class="skel sm"></div></div>` },
+  { k: "events", tab: "today", t: "المواعيد القادمة", extra: () => (isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""), body: `<div id="events"><div class="skel sm"></div></div>` },
+  { k: "cards", tab: "tools", t: "معلومات تخصّك", body: `<p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p><div id="cards"><div class="skel"></div></div>` },
+  { k: "polls", tab: "tools", t: "الاستبيانات", extra: () => (isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""), body: `<div id="polls"><div class="skel sm"></div></div>` }
 ];
 const JUMP = { focus: "⏱️ مذاكرتي", tt: "🗓 جدولي", exams: "📝 الامتحانات", grades: "📊 الدرجات", absence: "⚠️ غياباتي", progress: "📈 تقدّمي", notes: "🗒 ملاحظاتي", cards: "📌 معلوماتي", polls: "🗳 الاستبيانات" };
+const TABS = [["today", "اليوم"], ["subj", "موادي"], ["tools", "أدواتي"]];
+const curTab = () => { const t = LS("mucom50.dtab"); return TABS.some((x) => x[0] === t) ? t : "today"; };
+let lastV = null;
 const layout = () => { try { return JSON.parse(LS("mucom50.dlay") || "null") || {}; } catch { return {}; } };
 const saveLayout = (x) => LS("mucom50.dlay", JSON.stringify(x));
 function orderedSecs() {
@@ -37,6 +41,8 @@ function orderedSecs() {
   return [...SECS].sort((a, b) => ((ord.indexOf(a.k) + 1) || 99 + SECS.indexOf(a)) - ((ord.indexOf(b.k) + 1) || 99 + SECS.indexOf(b)));
 }
 export function openSec(k, block = "start") {
+  const sec = SECS.find((x) => x.k === k);
+  if (sec && sec.tab !== curTab() && lastV) { LS("mucom50.dtab", sec.tab); return renderInfo(lastV).then(() => setTimeout(() => openSec(k, block), 60)); }
   const d = document.getElementById("ds-" + k); if (!d) return;
   d.open = true; const L = layout(); (L.open = L.open || {})[k] = 1; saveLayout(L);
   const y = d.getBoundingClientRect().top + scrollY - 110; scrollTo({ top: y, behavior: "smooth" });
@@ -44,21 +50,23 @@ export function openSec(k, block = "start") {
 
 export async function renderInfo(v) {
   const L = layout(), hidden = new Set(L.hidden || []), op = L.open || {};
-  const secs = orderedSecs().filter((x) => !hidden.has(x.k));
+  lastV = v; const tab = curTab();
+  const secs = orderedSecs().filter((x) => !hidden.has(x.k) && x.tab === tab);
   v.innerHTML = `<section class="info space">
-    <div id="idcard">${idCard()}</div>
-    <div id="count"></div>
-    <div id="myday"></div>
-    <nav class="jump">${secs.filter((x) => JUMP[x.k]).map((x) => `<button data-jump="${x.k}">${JUMP[x.k]}</button>`).join("")}<button data-custom>⚙️ ترتيب</button></nav>
+    <nav class="dtabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-dtab="${k}" class="${k === tab ? "on" : ""}">${t}<i class="dt-b" id="dtb-${k}"></i></button>`).join("")}</nav>
+    ${tab === "today" ? `<div id="idcard">${idCard()}</div><div id="count"></div><div id="myday"></div>` : ""}
     ${secs.map((x) => `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
+    <p class="muted small" style="text-align:center"><button class="lnk" data-custom>⚙️ ترتيب وإخفاء الأقسام</button></p>
     ${[...hidden].length ? `<p class="muted small" style="text-align:center">${pl([...hidden].length, "قسم")} مخفي — <button class="lnk" data-custom>إظهار</button></p>` : ""}
   </section>`;
   // تذكّر الفتح والطي، والأزرار داخل العنوان ما تطوي القسم
   $$("details.ds", v).forEach((d) => d.addEventListener("toggle", () => { const L2 = layout(); (L2.open = L2.open || {})[d.id.slice(3)] = d.open ? 1 : 0; saveLayout(L2); }));
   $$("summary .ds-x button", v).forEach((b) => b.addEventListener("click", (e) => e.preventDefault()));
-  $$("[data-jump]", v).forEach((b) => (b.onclick = () => openSec(b.dataset.jump)));
+  $$("[data-dtab]", v).forEach((b) => (b.onclick = () => { LS("mucom50.dtab", b.dataset.dtab); renderInfo(v); scrollTo(0, 0); }));
+  const badge = (k, n) => { const e = $("#dtb-" + k, v); if (e) e.textContent = n ? n : ""; };
   $$("[data-custom]", v).forEach((b) => (b.onclick = () => customize(v)));
-  import("./study.js").then((m) => m.renderMyDay($("#myday"))).catch((e) => console.error(e));
+  if ($("#myday")) import("./study.js").then((m) => m.renderMyDay($("#myday"))).catch((e) => console.error(e));
+  if ($("#subs")) import("./mysubjects.js").then((m) => m.renderSubjects($("#subs"))).catch((e) => console.error(e));
   import("./focus.js").then((m) => m.renderFocus($("#focus"))).catch((e) => console.error(e));
   const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
   const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
@@ -85,11 +93,13 @@ export async function renderInfo(v) {
   att.ack = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && a.requireAck && !(S.reads.get(a.id) || {}).ack).length;
   drawAttn();
   loadReplies().then((r) => { att.replies = r; drawAttn(); });
-  loadPolls().then((n) => { att.polls = n || 0; drawAttn(); });
+  loadPolls().then((n) => { att.polls = n || 0; drawAttn(); badge("tools", n || 0); hideEmpty("polls"); });
   renderToday($("#tt-today")); loadExamsList(); renderAbsence($("#absence")); renderGrades($("#grades"));
-  gradeAlerts().then((L) => { att.grades = L; drawAttn(); }).catch(() => {});
-  absenceAlerts().then((L) => { att.abs = L; drawAttn(); }).catch(() => {});
-  loadEvents(); loadCards(); loadProgress(); loadSaved(); loadNotes();
+  Promise.all([gradeAlerts().catch(() => []), absenceAlerts().catch(() => [])]).then(([g, a]) => { att.grades = g; att.abs = a; drawAttn(); badge("subj", g.length + a.filter((x) => x.st.lvl > 0).length); });
+  // الأقسام الفارغة تنخفي (للطالب) حتى الصفحة تبقى قصيرة
+  const hideEmpty = (k) => { if (isStaff()) return; const el = document.getElementById(k), d = document.getElementById("ds-" + k); if (!el || !d) return;
+    const f = el.firstElementChild; if (el.children.length === 1 && f.matches("p.muted, .empty") && /ماكو|ما عندك|لا يوجد/.test(el.textContent)) d.hidden = true; };
+  Promise.resolve(loadEvents()).then(() => hideEmpty("events")); Promise.resolve(loadCards()).then(() => hideEmpty("cards")); loadProgress(); Promise.resolve(loadSaved()).then(() => hideEmpty("saved")); loadNotes();
 }
 
 /* ---------- بطاقة الطالب ---------- */
