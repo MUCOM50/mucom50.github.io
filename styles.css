@@ -2150,3 +2150,4 @@ body.tab-admin .fab{display:none}
 .st-load{display:grid;gap:10px;padding-top:10px}.st-load .skel{height:90px;border-radius:16px}
 #st-snd.on{border-color:var(--acc)}
 .st-sb th,.st-sb td{background:transparent!important;color:var(--ink)!important}.st-sb tr:first-child td,.st-sb th{font-weight:800;background:var(--card)!important}
+.st-bk{font-weight:800;font-size:1.15rem}

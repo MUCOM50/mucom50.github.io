@@ -33,6 +33,7 @@ export async function openStudio(opt = {}) {
   R = document.createElement("div"); R.id = "study"; R.className = `sm th-${D.theme}`;
   R.innerHTML = `<header class="sm-top">
       <button class="sm-ib" id="st-x" aria-label="خروج">✕</button>
+      <button class="sm-ib st-bk" id="st-bk" aria-label="رجوع" hidden>→</button>
       <button class="sm-tm" id="st-tm" aria-label="المؤقت"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" id="st-ring"/></svg><b id="st-tt">▶</b></button>
       <span class="sm-pg" id="st-h">🎧 وضع الدراسة</span>
       <button class="sm-ib" id="st-snd" aria-label="ضوضاء هادئة">🌧️</button>
@@ -41,6 +42,8 @@ export async function openStudio(opt = {}) {
   document.body.appendChild(R); document.body.classList.add("study-on"); document.documentElement.classList.add("locked");
   try { history.pushState({ studio: 1 }, ""); } catch {}
   $("#st-x", R).onclick = () => close(true);
+  $("#st-bk", R).onclick = back;
+  NAV = [];
   $("#st-tm", R).onclick = toggleRun;
   $("#st-snd", R).onclick = () => sound(!D.sound);
   $("#st-th", R).onclick = () => { D.theme = { dark: "sepia", sepia: "light", light: "dark" }[D.theme] || "dark"; R.className = `sm th-${D.theme} in`; sv(); };
@@ -61,9 +64,23 @@ function close(fromBtn) {
 addEventListener("popstate", () => {
   if (!R || window.__navHandled) return;
   if (document.querySelector("#sheet-root.open") || document.querySelector(".img-zoom")) return;
-  window.__navHandled = true; close(false);
+  window.__navHandled = true;
+  if (NAV.length > 1) { try { history.pushState({ studio: 1 }, ""); } catch {} back(); } else close(false);
 });
 const stage = (h) => { const s = $("#st-st", R); s.innerHTML = h; s.scrollTop = 0; return s; };
+/* ---------- الرجوع داخل وضع الدراسة ----------
+   كل شاشة تنحفظ بمكدّس؛ زر «→ رجوع» (وزر الرجوع بالتلفون) يرجع شاشة وحدة — وبالرئيسية بس يسد */
+let NAV = [];
+function show(key, fn) {
+  const top = NAV[NAV.length - 1];
+  if (top && top.key === key) NAV[NAV.length - 1] = { key, fn };
+  else { const i = NAV.findIndex((x) => x.key === key); if (i >= 0) NAV = NAV.slice(0, i + 1); else NAV.push({ key, fn }); NAV[NAV.length - 1].fn = fn; }
+  const bk = R && $("#st-bk", R); if (bk) bk.hidden = NAV.length < 2;
+}
+function back() {
+  if (NAV.length < 2) return close(true);
+  NAV.pop(); const p = NAV.pop(); p.fn();
+}
 
 /* ---------- المؤقت والصوت وإبقاء الشاشة ---------- */
 function tick() {
@@ -102,6 +119,7 @@ const kindAr = (k) => (k === "practical" ? "عملي" : "نظري");
 
 /* ---------- الرئيسية: كل المواد ---------- */
 async function home() {
+  NAV = []; show("home", home);
   $("#st-h", R).textContent = "🎧 وضع الدراسة";
   stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div></div>`);
   const [L, hub] = await Promise.all([subjects(), import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null)]);
@@ -130,6 +148,8 @@ async function subjectView(d, force = false) {
   $("#st-h", R).textContent = `${d.c.ic} ${d.c.en}`;
   const P = D.plans[d.c.k];
   if (P && !force) return planView(d, P);
+  if (!NAV.length) show("home", home);
+  show("setup", () => subjectView(d, true));
   const now = Date.now(), nx = (d.exams || []).filter((x) => x.endAt >= now).sort((a, b) => a.at - b.at)[0];
   let scope = null; if (nx) { try { scope = await (await import("./examscope.js")).scopeStatus(nx); } catch {} }
   const th = d.lec.filter((l) => l.kind !== "practical"), pr = d.lec.filter((l) => l.kind === "practical"), how = howOf(d.c);
@@ -203,6 +223,9 @@ Reply JSON only:
 
 /* ---------- عرض الخطة ---------- */
 async function planView(d, P) {
+  if (!NAV.length) show("home", home);
+  if (NAV[NAV.length - 1].key === "setup") NAV.pop(); // بعد ما تنسوّى الخطة: الرجوع يودي للمواد مو لفورم الإعداد
+  show("plan", () => planView(d, D.plans[d.c.k] || P));
   const done = await doneSet().catch(() => new Set());
   const byId = new Map(d.lec.map((l) => [l.id, l]));
   const items = P.order.filter((o) => byId.has(o.id));
@@ -237,6 +260,8 @@ function sections(text) {
 }
 async function read(d, P, id) {
   const byId = new Map(d.lec.map((l) => [l.id, l])), l = byId.get(id); if (!l) return;
+  if (!NAV.some((x) => x.key === "plan")) show("plan", () => planView(d, D.plans[d.c.k] || P));
+  show("read", () => read(d, P, id));
   CUR = id; const ord = P.order.filter((o) => byId.has(o.id)).map((o) => o.id), k = ord.indexOf(id), o = P.order.find((x) => x.id === id) || {};
   stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`);
   const LA = await import("./lecai.js");
