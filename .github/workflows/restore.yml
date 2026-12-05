@@ -1,0 +1,40 @@
+# ♻️ استرجاع من نسخة احتياطية — يدوي فقط (Actions ← restore ← Run workflow)
+#   1) أول مرة خليه «تجربة» (اترك apply فارغ) وشوف شنو راح ينكتب
+#   2) إذا كلشي صح، أعد التشغيل واكتب RESTORE بخانة apply
+# ما يمسح أي وثيقة — بس يكتب نسخة الوثائق من النسخة الاحتياطية فوق الموجود
+name: restore
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { description: "رقم تشغيلة backup (من رابطها بصفحة Actions)", required: true }
+      only: { description: "أقسام محددة مفصولة بفاصلة، مثلاً users,roster (فارغ = الكل)", default: "" }
+      prefix: { description: "مسار يبدي بـ (مثلاً users/abc123) — اختياري", default: "" }
+      apply: { description: "اكتب RESTORE حتى ينكتب فعلاً (غيرها = تجربة بدون كتابة)", default: "" }
+permissions: {}
+concurrency: { group: restore, cancel-in-progress: false }
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}", pattern: "mucom50-backup-*", path: "${{ runner.temp }}/bk", merge-multiple: true }
+      - name: Restore
+        env:
+          SA: "${{ secrets.FIREBASE_SA }}"
+          ONLY: "${{ inputs.only }}"
+          PREFIX: "${{ inputs.prefix }}"
+          APPLY: "${{ inputs.apply }}"
+        run: |
+          set -euo pipefail
+          args=(restore "$(ls "$RUNNER_TEMP"/bk/*.tar | head -1)" --sa-key)
+          [ -n "$ONLY" ] && args+=(--only "$ONLY")
+          [ -n "$PREFIX" ] && args+=(--prefix "$PREFIX")
+          [ "$APPLY" = "RESTORE" ] && args+=(--apply)
+          python3 .github/scripts/fsbackup.py "${args[@]}"

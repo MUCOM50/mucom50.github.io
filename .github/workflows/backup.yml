@@ -1,0 +1,47 @@
+# 💾 نسخ احتياطي مشفّر لـ Firestore
+#   يومي 4:37 الصبح بغداد (~1,600 قراءة): كلشي ما عدا الثقيل، والدرجات بس للنتائج اللي تغيّرت
+#   أسبوعي كامل الجمعة 12:17 الظهر بغداد (~12,600 قراءة) بعد تصفير حصة Firebase، ونسخة منه لتلكرام الأدمن
+# النسخ مشفّرة: تنفك بمفتاح GitHub (للاسترجاع التلقائي) أو برمز الاسترجاع اللي عند الممثل. تبقى 90 يوم.
+name: backup
+on:
+  schedule:
+    - cron: "37 1 * * *"
+    - cron: "17 9 * * 5"
+  workflow_dispatch:
+    inputs:
+      mode: { description: "daily أو weekly", default: "daily" }
+  push:            # أي تعديل على هذا الملف = نسخة يومية فورية للتأكد
+    branches: [main]
+    paths: [".github/workflows/backup.yml"]
+permissions: {}
+concurrency: { group: backup, cancel-in-progress: false }
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - name: Backup + verify
+        id: b
+        env:
+          SA: "${{ secrets.FIREBASE_SA }}"
+          MODE: "${{ github.event_name == 'schedule' && (github.event.schedule == '17 9 * * 5' && 'weekly' || 'daily') || inputs.mode || 'daily' }}"
+        run: |
+          set -euo pipefail
+          case "$MODE" in daily|weekly) ;; *) echo "bad mode"; exit 1;; esac
+          python3 .github/scripts/fsbackup.py backup "$MODE" "$RUNNER_TEMP/bk"
+          python3 .github/scripts/fsbackup.py verify "$RUNNER_TEMP"/bk/*.tar --sa-key
+          echo "name=$(basename "$RUNNER_TEMP"/bk/*.tar .tar)" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "${{ steps.b.outputs.name }}", path: "${{ runner.temp }}/bk/", retention-days: 90, compression-level: 0, if-no-files-found: error }
+      - name: Off-site copy (Telegram, weekly)
+        if: steps.b.outputs.mode == 'weekly'
+        continue-on-error: true
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: python3 .github/scripts/fsbackup.py tg "$RUNNER_TEMP"/bk/*.tar
