@@ -524,7 +524,9 @@ async function secSettings() {
     <p class="muted small">كل تبليغ تنشره ينرسل تلقائياً لقناة الدفعة، والتلگرام يوصّل الإشعار للطلاب حتى والمنصة مسكّرة.</p>
     <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
     <label class="field"><span>معرّف القناة</span><input name="tgc" dir="ltr" value="${esc(priv?.tgChat || "")}" placeholder="@mucom50_channel"></label>
-    <p class="muted small">التوكن يشوفه الممثل والمساعدين فقط. لازم البوت يكون مشرف (Admin) بالقناة وعنده صلاحية نشر الرسائل.</p>
+    <p class="muted small">التوكن يشوفه الممثل والمساعدين فقط. لازم البوت يكون مشرف (Admin) بالقناة وعنده صلاحية نشر <b>وتعديل وحذف</b> الرسائل.</p>
+    <label class="switch mt"><input type="checkbox" name="tgin" ${priv?.tgInbound === false ? "" : "checked"}><i></i><span>اللي ينشر مباشرة بالقناة ينزل تبليغ بالمنصة تلقائياً</span></label>
+    <p class="muted small">🔁 النشر صار موحّد: التبليغ من المنصة ينزل بالقناة، وتعديله أو حذفه بالمنصة يتعدّل أو ينحذف بالقناة. والمنشور بالقناة ينزل بالمنصة (ويوصل إشعار للطلاب)، وتعديله بالقناة يتعدّل بالمنصة.</p>
     <h3 class="mt">📲 تنبيه الطلبات على واتساب</h3>
     <p class="muted small">كل طلب جديد من الطلاب توصلك رسالة واتساب بيها نوعه وكروبه وموضوعه (بدون اسم الطالب ونص الطلب). تتأخر لحد 5–15 دقيقة.</p>
     <details class="small"><summary class="muted small">شلون أجيب المفتاح؟</summary><ol class="muted small">
@@ -631,7 +633,7 @@ async function secSettings() {
       if (wak && !/^[\w-]{4,40}$/.test(wak)) return toast("الـ APIKEY شكله مو صحيح", "err");
       const tga = f.tga.value.trim();
       if (tga && !/^-?\d{4,20}$/.test(tga)) return toast("معرّف التلگرام لازم أرقام بس", "err");
-      await S.api.set("config/private", { waPhone: wap, waKey: wak, tgAdmin: tga }, true);
+      await S.api.set("config/private", { waPhone: wap, waKey: wak, tgAdmin: tga, tgInbound: !!f.tgin.checked }, true);
       await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");

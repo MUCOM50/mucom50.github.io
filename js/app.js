@@ -3,7 +3,7 @@ import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
 import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
 import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
-import { openCompose, mirrorToTelegram } from "./compose.js";
+import { openCompose, mirrorToTelegram, tgSync } from "./compose.js";
 import { renderInfo } from "./info.js";
 import { renderTickets, openNew as openTicketForm } from "./tickets.js";
 import { renderAdmin } from "./admin.js";
@@ -685,7 +685,7 @@ async function openAnn(id) {
       try { await S.api.update(`announcements/${id}`, { expiresAt: ended ? null : NOW, ...(ended ? {} : { pinned: false }), updatedAt: NOW }); audit(ended ? "ann_reopen" : "ann_end", id, a.title); closeSheet(); toast(ended ? "رجع التبليغ فعّال ✓" : "انتهى التبليغ ✓ — نزل لأسفل القائمة"); }
       catch (e) { console.error(e); toast("تعذر", "err"); }
     }, ended ? "يرجع فعّال — اضغط للتأكيد" : "ينتهي هسة — اضغط للتأكيد");
-    confirmClick($("#del", b), async () => { await S.api.del(`announcements/${id}`); audit("ann_delete", id, a.title); closeSheet(); toast("تم الحذف"); });
+    confirmClick($("#del", b), async () => { await S.api.del(`announcements/${id}`); audit("ann_delete", id, a.title); closeSheet(); toast("تم الحذف — وينحذف من قناة التلگرام هم"); tgSync(id, "delete"); });
     const tg = $("#tg", b); if (tg) tg.onclick = () => mirrorToTelegram(a, true);
   }
   if (isStaff()) loadStats(a, b);
