@@ -26,7 +26,7 @@ export async function renderAbsence(el) {
   if (!el) return;
   const [rules, mine] = await Promise.all([loadRules(), loadMine()]);
   if (!rules) { el.innerHTML = ""; return; }
-  el.innerHTML = `<div class="ab-grid">${rules.subjects.map((s) => {
+  el.innerHTML = `<div class="ab-manual">✍️ <b>تسجيل يدوي منك.</b> المنصة ما تعرف غياباتك من الكلية — كل غياب لازم تسجّله إنت بزر «غبت»، والعدّاد يحسب الإنذارات حسب الضوابط.</div><div class="ab-grid">${rules.subjects.map((s) => {
     const n = (mine[s.id] || []).length, st = statusOf(s, n), pct = Math.min(100, (n / st.fail.n) * 100);
     const tone = st.cur && st.cur.fail ? "fail" : st.lvl >= s.levels.length - 1 ? "red" : st.lvl ? "warn" : "ok";
     return `<button class="ab ${tone}" data-s="${esc(s.id)}">
@@ -35,7 +35,7 @@ export async function renderAbsence(el) {
       <small>${st.cur ? esc(st.cur.t) : "سليم ✓"}${st.next ? ` · باقي ${st.left} لـ${esc(st.next.t)}` : ""}</small>
       ${s.tentative ? `<span class="ab-t">غير نهائي</span>` : ""}</button>`;
   }).join("")}</div>
-  <p class="muted small">متابعة شخصية إلك بس، محد يشوفها غيرك، وما تغني عن سجل الفرع الرسمي. ${esc(rules.note)}</p>`;
+  <p class="muted small">متابعة شخصية إلك بس، محد يشوفها غيرك، وما تغني عن سجل الفرع الرسمي — المعتمد هو سجل الفرع. ${esc(rules.note)}</p>`;
   $$("[data-s]", el).forEach((b) => (b.onclick = () => openSubject(b.dataset.s, () => renderAbsence(el))));
 }
 

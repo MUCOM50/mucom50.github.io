@@ -32,5 +32,5 @@ export const STAGES = [1, 2, 3, 4, 5, 6];
 
 // المواد الافتراضية (تنضاف بضغطة من الإدارة ← المواد). بعدها كل التعديل من التطبيق
 export const DEFAULT_SUBJECTS = {
-  3: ["Pathology", "Pharmacology", "Microbiology", "Parasitology", "Community Medicine", "Internal Medicine", "Clinical Skills", "اللغة العربية"]
+  3: ["Pathology", "Pharmacology", "Microbiology", "Parasitology", "Community Medicine", "Internal Medicine", "Surgery", "اللغة العربية"]
 };
