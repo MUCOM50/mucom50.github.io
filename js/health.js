@@ -1,6 +1,6 @@
 // 🩺 لوحة «صحة المنصة» للكادر: هل كلشي شغال؟ شكد استهلكنا اليوم؟ شنو الأخطاء اللي صارت بتلفونات الطلبة؟
 import { pressureKind } from "./data.js";
-import { S } from "./state.js";
+import { S, isAdmin } from "./state.js";
 import { $, esc, ago, toast } from "./ui.js";
 
 const RULES = `    // 🩺 صحة المنصة: أخطاء تلفونات الطلبة (بدون بيانات شخصية) + ملخص GitHub
@@ -19,6 +19,8 @@ const bar = (v, max) => { const p = Math.min(100, Math.round(((v || 0) / max) * 
 export async function secHealth(el) {
   el.innerHTML = `<div class="hl">
     <div class="hl-card"><h3>الحالة هسة</h3><div id="hl-live" class="hl-live"><div class="skel sm"></div></div></div>
+    <div class="hl-card"><h3>🛡️ المراقبة الآلية (كل ساعة)</h3><div id="hl-chk"><div class="skel sm"></div></div></div>
+    <div class="hl-card"><h3>🚨 وضع الطوارئ</h3><div id="hl-emg"></div></div>
     <div class="hl-card"><h3>📊 استهلاك Firestore اليوم</h3><div id="hl-use"><div class="skel sm"></div></div></div>
     <div class="hl-card"><h3>🐞 أخطاء بتلفونات الطلبة</h3><div id="hl-err"><div class="skel sm"></div></div></div>
   </div>`;
@@ -28,7 +30,33 @@ export async function secHealth(el) {
   if (H === null && !denied) { try { await S.api.query("diag", { limit: 1 }); } catch (e) { denied = /permission/.test(e.code || ""); } }
   if (denied) return needRules(el);
   use($("#hl-use", el), H || {});
+  checksView($("#hl-chk", el), H || {});
+  emergency($("#hl-emg", el));
   errs($("#hl-err", el));
+}
+
+function checksView(box, H) {
+  const C = H.checks || [];
+  if (!C.length) { box.innerHTML = `<p class="muted small">أول فحص يصير خلال ساعة.</p>`; return; }
+  const A = H.alerts || {};
+  box.innerHTML = C.map((c) => `<div class="hl-row"><span>${c.ok ? "✅" : "🔴"}</span><div><b>${esc(c.msg.split(":")[0])}</b><small>${esc(c.msg.split(":").slice(1).join(":") || (c.ok ? "شغّال" : ""))}${!c.ok && A[c.k] ? " · من " + ago(new Date(A[c.k].since).getTime()) : ""}</small></div></div>`).join("")
+    + `<small class="muted">آخر فحص ${H.at ? ago(H.at) : "—"} · أي مشكلة أو رجوع للطبيعي يوصلك بالتلگرام</small>`;
+}
+
+// 🚨 أزرار تطفّي الأشياء الثقيلة فوراً إذا صار ضغط (توصل لكل الأجهزة خلال دقايق)
+const EMG = [["presence", "🟢 عدّاد «المتصلين هسة»", "اتصال مباشر من كل جهاز — أول شي يطفّى بالضغط"],
+             ["league", "🏆 دوري الكروبات", "كتابات الدوري (كل ساعتين من كل طالب)"],
+             ["ai", "✨ المساعد الذكي", "يوقف طلبات الذكاء الاصطناعي للطلاب"]];
+function emergency(box) {
+  const E = (S.pub && S.pub.emg) || {}, admin = isAdmin(), on = EMG.filter(([k]) => E[k]).length;
+  box.innerHTML = `<p class="small ${on ? "warn" : "muted"}">${on ? `مفعّل: ${on} من ${EMG.length} مطفية هسة` : "كلشي شغّال طبيعي"}. استعمله بس إذا المنصة تحت ضغط أو الحصة قربت تخلص.</p>
+    ${EMG.map(([k, t, d]) => `<label class="hl-row hl-sw"><span><input type="checkbox" data-emg="${k}" ${E[k] ? "checked" : ""} ${admin ? "" : "disabled"}></span><div><b>إطفاء ${t}</b><small>${d}</small></div></label>`).join("")}
+    ${admin ? "" : `<small class="muted">بس الأدمن يكدر يغيّرها.</small>`}`;
+  box.querySelectorAll("[data-emg]").forEach((cb) => (cb.onchange = async () => {
+    const emg = { ...((S.pub && S.pub.emg) || {}), [cb.dataset.emg]: cb.checked }; // false صريح (الدمج ما يمسح المفاتيح)
+    try { await S.api.set("config/public", { emg }, true); S.pub = { ...(S.pub || {}), emg }; toast(cb.checked ? "انطفى ✓ — يوصل لكل الأجهزة خلال دقايق" : "رجع يشتغل ✓"); emergency(box); }
+    catch (e) { cb.checked = !cb.checked; toast("ما انحفظ: " + (e.code || e.message), "err"); }
+  }));
 }
 
 const TGERR = (e) => /chat not found/i.test(e) ? "القناة ما انلگت: رقم القناة بالإعدادات غلط أو البوت مو أدمن بيها" : /bot was kicked|not enough rights|need administrator/i.test(e) ? "البوت مو أدمن بالقناة أو انشال منها" : /Unauthorized/i.test(e) ? "توكن البوت غلط أو انلغى" : e;

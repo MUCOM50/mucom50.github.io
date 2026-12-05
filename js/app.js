@@ -702,6 +702,7 @@ function bindNotifBanner() {
 const onlineText = (o) => `${o.users} ${o.users === 1 ? "شخص متصل" : "متصل"} هسة${o.devices > o.users ? ` · ${pl(o.devices, "جهاز")}` : ""}`;
 function startPresence() {
   if (S._pres || S.guest || !S.user || !S.profile) return;
+  if (S.pub && S.pub.emg && S.pub.emg.presence) return; // 🚨 وضع الطوارئ
   if (S.profile.status !== "approved" && !isStaff()) return;
   S._pres = true;
   const url = (S.pub && S.pub.rtdbUrl) || "https://mucom50-default-rtdb.firebaseio.com";

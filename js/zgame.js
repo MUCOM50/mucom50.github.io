@@ -160,6 +160,7 @@ const LG_KEYS = ["A", "B", ...["A", "B"].flatMap((g) => [1, 2, 3, 4, 5, 6].map((
 const mySub = () => { const s = String((S.profile && S.profile.subgroup) || "").toUpperCase().replace(/\s/g, ""); return /^[AB][1-6]$/.test(s) ? s : ""; };
 export async function leagueSync() {
   const z = Z.zone(), wk = weekKey(), sub = mySub(); if (!sub || S.guest || !S.api) return null;
+  if (S.pub && S.pub.emg && S.pub.emg.league) return null; // 🚨 وضع الطوارئ: الدوري موقوف مؤقتاً
   z.lg = z.lg && z.lg.wk === wk ? z.lg : { wk, pushed: 0, at: 0 };
   if (z.lg.off && Date.now() - z.lg.off < DAY) return { off: true };
   const ws = weekStart(), weekSecs = Array.from({ length: 7 }, (_, i) => ws + i * DAY).reduce((a, t) => a + Z.daySecs(t), 0);

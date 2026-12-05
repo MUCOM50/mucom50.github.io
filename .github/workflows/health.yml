@@ -4,8 +4,12 @@ on:
   schedule:
     - cron: "41 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/scripts/health.py", ".github/workflows/health.yml"]
 permissions:
   contents: read
+  actions: read     # يفحص حالة الـ workflows الثانية (الإشعارات، النسخ الاحتياطي…)
 concurrency: { group: health, cancel-in-progress: true }
 jobs:
   check:
@@ -27,5 +31,9 @@ jobs:
         run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
       - if: steps.chk.outputs.ok == '1'
         name: Health
-        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        env:
+          SA: "${{ secrets.FIREBASE_SA }}"
+          GH_TOKEN: "${{ github.token }}"
+          TG_TOKEN: "${{ secrets.TG_TOKEN }}"   # اختياري: تنبيهات تشتغل حتى لو Firestore واقف
+          TG_CHAT: "${{ secrets.TG_CHAT }}"
         run: python3 .github/scripts/health.py

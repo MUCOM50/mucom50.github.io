@@ -222,6 +222,7 @@ export async function openAssistant(prefill = "") {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const q = f.q.value.trim(); if (!q) return;
+    if (emgAI()) return toast("المساعد موقوف مؤقتاً بسبب ضغط على المنصة — جرّب بعد شوية 🙏", "err");
     const qt = quota(); if (qt.left <= 0) return toast("خلصت أسئلة اليوم — ارجع باجر 🌙", "err");
     $("#ai-sug", b)?.remove(); // بعد أول سؤال ما يبقى شريط الاقتراحات (كان يسبب خطأ ويوكف الإرسال)
     chat.push({ role: "user", text: q }); f.q.value = ""; draw();
@@ -250,6 +251,7 @@ export async function polishAnnouncement(title, body) {
 }
 // شرح خبر طبي باللهجة العراقية — من العنوان والمقتطف بس
 export async function explainNews(it) {
+  if (emgAI()) throw new Error("off");
   const qt = quota(); if (qt.left <= 0) throw new Error("daily");
   if (!(await aiReady())) throw new Error("nokey");
   const txt = await gemini([{ role: "user", parts: [{ text: `المصدر: ${it.s}\nالعنوان: ${it.t}\nالمقتطف: ${it.x || "-"}` }] }],
@@ -263,5 +265,6 @@ export function resetAI() { CFG = null; IDX = null; }
 // حصة الطالب اليومية من المساعد (نفس العداد)
 export function quotaLeft() { return Math.max(0, quota().left); } // طاقة الطالب اليوم (للزون)
 export const DAILY_AI = () => DAILY;
-export function useQuota() { const q = quota(); if (q.left <= 0) throw new Error("daily"); q.use(); }
+const emgAI = () => !!(S.pub && S.pub.emg && S.pub.emg.ai && !isStaff()); // 🚨 وضع الطوارئ: المساعد موقوف للطلاب
+export function useQuota() { if (emgAI()) throw new Error("off"); const q = quota(); if (q.left <= 0) throw new Error("daily"); q.use(); }
 export async function ytKey() { return (await aiCfg()).ytKey || ""; }

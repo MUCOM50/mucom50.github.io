@@ -13,6 +13,23 @@ info = json.loads(os.environ["SA"])
 firebase_admin.initialize_app(credentials.Certificate(info))
 db = firestore.client()
 now = datetime.now(timezone.utc)
+ENV_TG = (os.environ.get("TG_TOKEN") or "").strip(), (os.environ.get("TG_CHAT") or "").strip()   # أسرار GitHub (تشتغل حتى لو Firestore واقف)
+def dm_env(text):
+    if not all(ENV_TG): return False
+    try:
+        body = json.dumps({"chat_id": ENV_TG[1], "text": text, "disable_web_page_preview": True}).encode()
+        urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{ENV_TG[0]}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20); return True
+    except Exception as e: print("dm_env failed", e); return False
+# ---------- 0) هل Firestore يرد؟ (إذا الحصة اليومية خلصت، ما نكدر نقرا ولا نكتب شي) ----------
+try:
+    db.document("config/public").get()
+except Exception as e:
+    msg = str(e)
+    quota_out = "429" in msg or "RESOURCE_EXHAUSTED" in msg.upper() or "Quota exceeded" in msg
+    txt = ("⛔ حصة Firestore اليومية خلصت — المنصة هسة تشتغل من النسخ المحفوظة بتلفونات الطلبة وبالنسخة الثابتة.\n"
+           "تتجدد الساعة 11:00 صباحاً ببغداد (10:00 بالصيف). إذا تكرر: فعّل «وضع الطوارئ» من الإدارة ← 🩺 صحة المنصة.") if quota_out else f"⚠️ Firestore ما يرد للفحص الآلي: {msg[:160]}"
+    print(txt); sent = dm_env("🩺 صحة منصة MUCOM 50\n\n" + txt); print("alert sent:", sent)
+    raise SystemExit(0)
 LIMITS = {"read": 50000, "write": 20000, "delete": 20000}
 
 # ---------- 1) الاستهلاك (اليوم يبدي منتصف الليل بتوقيت المحيط الهادي = 11:00 صباحاً ببغداد) ----------
@@ -64,6 +81,7 @@ except Exception as e:
 pv = db.document("config/private").get().to_dict() or {}
 tok, admin = (pv.get("tgToken") or "").strip(), str(pv.get("tgAdmin") or "").strip()
 def dm(text):
+    if all(ENV_TG): return dm_env(text)
     if not (tok and admin): return False
     try:
         body = json.dumps({"chat_id": admin, "text": text, "disable_web_page_preview": True}).encode()
@@ -72,7 +90,52 @@ def dm(text):
     except Exception as e:
         print("dm failed", e); return False
 
-lines = []
+# ---------- 4) مراقبة تلقائية: الأتمتة + الموقع + ربط التطبيق ----------
+import re
+checks = []
+def chk(key, ok, msg): checks.append({"k": key, "ok": bool(ok), "msg": msg})
+GH, REPO = os.environ.get("GH_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "MUCOM50/mucom50.github.io")
+def gh(path):
+    hd = {"Accept": "application/vnd.github+json", "User-Agent": "mucom50-health"}
+    if GH: hd["Authorization"] = f"Bearer {GH}"
+    return json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{REPO}/{path}", headers=hd), timeout=20))
+WATCH = [("push.yml", "الإشعارات ونشر التلگرام", 60), ("anns.yml", "النسخة الثابتة للتبليغات والمحتوى", 60),
+         ("backup.yml", "النسخ الاحتياطي اليومي", 27 * 60), ("news.yml", "الأخبار الطبية", 27 * 60)]
+for wf, label, maxmin in WATCH:
+    try:
+        runs = gh(f"actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true").get("workflow_runs", [])
+        done = [r for r in runs if r.get("status") == "completed"]
+        okr = [r for r in done if r.get("conclusion") == "success"]
+        last_ok = datetime.fromisoformat(okr[0]["updated_at"].replace("Z", "+00:00")) if okr else None
+        fails = 0
+        for r in done:
+            if r.get("conclusion") == "success": break
+            if r.get("conclusion") in ("failure", "timed_out", "startup_failure"): fails += 1
+        age = int((now - last_ok).total_seconds() / 60) if last_ok else None
+        msg = (f"آخر نجاح قبل {age} دقيقة" if age is not None and age < 120 else f"آخر نجاح قبل {age // 60} ساعة" if age is not None else "ماكو تشغيل ناجح بعد") + (f" · {fails} فشل متتالي" if fails else "")
+        chk(f"wf:{wf}", last_ok is not None and age <= maxmin and fails < 2, f"{label}: {msg}")
+    except Exception as e:
+        print("gh check", wf, e)
+def fetch(u): return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mucom50-health"}), timeout=20).read().decode("utf-8", "replace")
+try:
+    v = re.search(r"mucom50-v(\d+)", fetch(f"https://mucom50.github.io/sw.js?h={int(now.timestamp())}"))
+    chk("site", True, f"الموقع يفتح (نسخة v{v.group(1) if v else '?'})")
+except Exception as e: chk("site", False, f"الموقع ما يفتح: {str(e)[:80]}")
+try:
+    al = fetch("https://mucom50.github.io/.well-known/assetlinks.json")
+    chk("assetlinks", "8B:09:A7:19:12:F8" in al, "ربط تطبيق الأندرويد بالموقع" + ("" if "8B:09:A7:19:12:F8" in al else " مفقود — التطبيق راح يطلع بيه شريط رابط"))
+except Exception as e: chk("assetlinks", False, f"ملف ربط التطبيق ما ينقرا: {str(e)[:60]}")
+alerts = dict(H.get("alerts") or {}); bad = {c["k"]: c for c in checks if not c["ok"]}
+alert_lines, ts = [], now.isoformat()
+for k, c in bad.items():
+    a = alerts.get(k)
+    if not a: alerts[k] = {"since": ts, "notified": ts}; alert_lines.append("🔴 " + c["msg"])
+    elif (now - datetime.fromisoformat(a["notified"])).total_seconds() > 12 * 3600:
+        a["notified"] = ts; alert_lines.append("🔴 (مستمر) " + c["msg"])
+for k in [k for k in alerts if k not in bad]:
+    alert_lines.append("🟢 رجع طبيعي: " + next((c["msg"] for c in checks if c["k"] == k), k)); alerts.pop(k)
+
+lines = list(alert_lines)
 quota = {k: n for k, n in groups.items() if k[0] == "quota"}
 bugs = {k: n for k, n in groups.items() if k[0] != "quota"}
 if quota:
@@ -104,5 +167,5 @@ try:
 except Exception as e:
     print("push state:", e)
 href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": tgs or None, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
-          "lastHour": top, "recent": recent, "warned": warned}, merge=True)
+          "lastHour": top, "recent": recent, "warned": warned, "checks": checks, "alerts": alerts}, merge=True)
 print("health ok", len(errs), "errors")
