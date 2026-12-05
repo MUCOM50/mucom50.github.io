@@ -473,11 +473,20 @@ function zonePortal(from) {
   const el = document.createElement("div"); el.className = "zp"; el.setAttribute("aria-hidden", "true");
   el.style.setProperty("--x", `${r ? r.left + r.width / 2 : innerWidth / 2}px`);
   el.style.setProperty("--y", `${r ? r.top + r.height / 2 : innerHeight / 2}px`);
-  el.innerHTML = `<i class="zp-ring"></i><i class="zp-ring r2"></i><div class="zp-mark"><b>الزون</b><small>THE ZONE</small></div>`;
+  el.innerHTML = `<div class="zp-stage">
+    <svg class="zp-seal" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="zpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4E2B0"/><stop offset=".5" stop-color="#C9A35C"/><stop offset="1" stop-color="#7E5F2A"/></linearGradient></defs>
+      <circle class="d1" cx="100" cy="100" r="96" pathLength="1"/>
+      <circle class="d2" cx="100" cy="100" r="90" pathLength="1"/>
+      <g class="zp-star"><rect class="d3" x="38" y="38" width="124" height="124" pathLength="1"/><rect class="d3 b" x="38" y="38" width="124" height="124" pathLength="1" transform="rotate(45 100 100)"/></g>
+      <circle class="d4" cx="100" cy="100" r="58" pathLength="1"/>
+      <g class="zp-ticks">${Array.from({ length: 8 }, (_, i) => `<path d="M100 2.5v7" transform="rotate(${i * 45} 100 100)"/>`).join("")}</g></svg>
+    <div class="zp-mark"><b>الزون</b><span class="zp-rule"><i></i><em>✦</em><i></i></span><small>THE ZONE</small></div>
+  </div><p class="zp-foot">DEEP FOCUS · MUCOM 50</p>`;
   document.body.appendChild(el); document.body.classList.add("zone-arrive");
   try { navigator.vibrate && navigator.vibrate(15); } catch {}
-  setTimeout(() => el.classList.add("out"), 1000);
-  setTimeout(() => { el.remove(); document.body.classList.remove("zone-arrive"); }, 1500);
+  // تختفي وحدها، أو بلمسة إذا الطالب مستعجل
+  let gone = false; const end = () => { if (gone) return; gone = true; el.classList.add("out"); setTimeout(() => { el.remove(); document.body.classList.remove("zone-arrive"); }, 500); };
+  el.addEventListener("click", end); setTimeout(end, 1550);
 }
 window.__enterZone = (from) => { if (S.tab !== "study") zonePortal(from); window.__goTab("study"); };
 function zoneTheme(on) {

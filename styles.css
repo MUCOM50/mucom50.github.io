@@ -2236,7 +2236,7 @@ body.tab-study .sx-hero{border:1px solid #1F3A31}
 .zx-b:active{transform:scale(.92)}
 .zx-mark{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .zx-mark::before{content:"";position:absolute;inset:-18px -34px;border-radius:50%;background:radial-gradient(closest-side,rgba(214,180,108,.2),rgba(214,180,108,0));animation:zxBreath 5s ease-in-out infinite;pointer-events:none}
-.zx-mark b{position:relative;font-size:1.7rem;font-weight:800;color:#F3EFE4;letter-spacing:.01em}
+.zx-mark b{position:relative;font-size:1.7rem;font-weight:800;padding:.08em .06em 0;color:#E9D29B;background:linear-gradient(100deg,#A8803A,#F4E2B0 48%,#C9A35C);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .zx-mark small{position:relative;margin-top:3px;font-family:var(--display);font-size:.62rem;font-weight:700;letter-spacing:.42em;margin-inline-start:.42em;color:#D6B46C;direction:ltr}
 @keyframes zxBreath{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
 
@@ -2246,17 +2246,40 @@ body.tab-study .sx-hero{border:1px solid #1F3A31}
 body.zone-arrive{--zd:.62s}
 @keyframes zxIn{from{opacity:0;transform:translateY(16px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
 
-/* البوابة */
-.zp{position:fixed;inset:0;z-index:300;display:grid;place-items:center;pointer-events:none;background:radial-gradient(120% 80% at 50% 45%,#1b3a31 0%,#0d1916 52%,#070d0b 100%);clip-path:circle(0 at var(--x) var(--y));animation:zpOpen .62s cubic-bezier(.7,0,.2,1) forwards;transition:opacity .45s ease}
+/* البوابة — نسخة فخمة: ختم هندسي (نجمة ثمانية) يرسم نفسه بالذهب + اسم بذهب لامع + حبيبات فيلم */
+.zp{position:fixed;inset:0;z-index:300;display:grid;place-items:center;overflow:hidden;background:radial-gradient(70% 45% at 50% 46%,#16302A 0%,#0A1512 55%,#040807 100%);clip-path:circle(0 at var(--x) var(--y));animation:zpOpen .7s cubic-bezier(.76,0,.24,1) forwards;transition:opacity .5s ease}
+.zp::before{content:"";position:absolute;inset:-50%;opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.zp::after{content:"";position:absolute;inset:0;background:radial-gradient(closest-side at 50% 46%,rgba(214,180,108,.16),rgba(214,180,108,0) 70%);animation:zpGlow 1.6s .35s ease both}
 .zp.out{opacity:0}
 @keyframes zpOpen{to{clip-path:circle(150vmax at var(--x) var(--y))}}
-.zp-ring{position:absolute;top:50%;left:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:1.5px solid #D6B46C;opacity:0;animation:zpRing 1s .28s cubic-bezier(.2,.8,.2,1) forwards}
-.zp-ring.r2{animation-delay:.46s}
-@keyframes zpRing{0%{opacity:.9;transform:scale(.35)}100%{opacity:0;transform:scale(2.8)}}
-.zp-mark{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.1;animation:zpMark .75s .22s cubic-bezier(.2,.8,.2,1) both}
-.zp-mark b{font-size:3rem;font-weight:800;color:#F3EFE4;text-shadow:0 0 30px rgba(214,180,108,.35)}
-.zp-mark small{margin-top:6px;font-family:var(--display);font-size:.8rem;font-weight:700;letter-spacing:.5em;margin-inline-start:.5em;color:#D6B46C;direction:ltr;animation:zpTrack .9s .3s cubic-bezier(.2,.8,.2,1) both}
-.zp.out .zp-mark{transform:scale(1.12);filter:blur(6px);transition:transform .45s ease,filter .45s ease}
-@keyframes zpMark{0%{opacity:0;transform:scale(.86);filter:blur(10px)}60%{opacity:1;transform:scale(1.04);filter:none}100%{opacity:1;transform:scale(1)}}
-@keyframes zpTrack{from{opacity:0;letter-spacing:1.4em}to{opacity:1;letter-spacing:.5em}}
+@keyframes zpGlow{0%{opacity:0;transform:scale(.7)}100%{opacity:1;transform:scale(1)}}
+.zp-stage{position:relative;z-index:1;width:min(78vw,340px);aspect-ratio:1;display:grid;place-items:center}
+.zp-seal{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:zpTurn 1.3s cubic-bezier(.2,.8,.2,1) both}
+.zp-seal circle,.zp-seal rect{fill:none;stroke:url(#zpg);stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round}
+.zp-seal .d1{stroke-width:.7;opacity:.55;animation:zpDraw 1.1s .25s cubic-bezier(.65,0,.35,1) forwards}
+.zp-seal .d2{stroke-width:1.4;animation:zpDraw 1.1s .32s cubic-bezier(.65,0,.35,1) forwards}
+.zp-seal .d3{stroke-width:.9;opacity:.8;animation:zpDraw 1s .45s cubic-bezier(.65,0,.35,1) forwards}
+.zp-seal .d3.b{animation-delay:.55s}
+.zp-seal .d4{stroke-width:.6;opacity:.3;animation:zpDraw .9s .6s cubic-bezier(.65,0,.35,1) forwards}
+.zp-ticks path{stroke:#D6B46C;stroke-width:1.2;stroke-linecap:round;opacity:0;animation:zpFade .5s .9s ease forwards}
+.zp-star{transform-origin:100px 100px;animation:zpStar 1.1s .3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes zpDraw{to{stroke-dashoffset:0}}
+@keyframes zpFade{to{opacity:.9}}
+@keyframes zpTurn{from{transform:rotate(-30deg) scale(.9)}to{transform:none}}
+@keyframes zpStar{from{transform:rotate(-22.5deg)}to{transform:rotate(0)}}
+.zp-mark{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1}
+.zp-mark b{font-size:clamp(2.6rem,13vw,3.4rem);font-weight:800;padding:.1em .08em .05em;color:#E9D29B;background:linear-gradient(100deg,#8C6A2E 0%,#D6B46C 30%,#FFF4D6 46%,#D6B46C 58%,#8C6A2E 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 6px 22px rgba(214,180,108,.28));animation:zpIn .8s .5s cubic-bezier(.2,.8,.2,1) both,zpShine 1.6s .7s ease-in-out both}
+.zp-rule{display:flex;align-items:center;gap:8px;margin:12px 0 9px;animation:zpFadeIn .6s .8s ease both}
+.zp-rule i{display:block;width:42px;height:1px;background:linear-gradient(90deg,rgba(214,180,108,0),#D6B46C);transform-origin:right;animation:zpLine .7s .85s cubic-bezier(.2,.8,.2,1) both}
+.zp-rule i:last-child{transform:scaleX(-1);transform-origin:left;animation-name:zpLineR}
+.zp-rule em{font-style:normal;font-size:.55rem;color:#D6B46C}
+.zp-mark small{font-family:var(--display);font-size:.72rem;font-weight:700;letter-spacing:.62em;margin-inline-start:.62em;color:#CDB27A;direction:ltr;animation:zpTrack 1s .85s cubic-bezier(.2,.8,.2,1) both}
+.zp-foot{position:absolute;bottom:calc(34px + var(--safe-b));z-index:1;font-family:var(--display);font-size:.56rem;letter-spacing:.5em;margin-inline-start:.5em;color:rgba(205,178,122,.55);direction:ltr;animation:zpFadeIn .8s 1s ease both}
+.zp.out .zp-stage{transform:scale(1.08);filter:blur(5px);transition:transform .5s cubic-bezier(.4,0,.2,1),filter .5s ease}
+@keyframes zpIn{from{opacity:0;transform:translateY(6px) scale(.94);filter:blur(8px) drop-shadow(0 6px 22px rgba(214,180,108,0))}to{opacity:1;transform:none}}
+@keyframes zpShine{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes zpFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes zpLine{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes zpLineR{from{transform:scaleX(0)}to{transform:scaleX(-1)}}
+@keyframes zpTrack{from{opacity:0;letter-spacing:1.3em}to{opacity:1;letter-spacing:.62em}}
 @media (prefers-reduced-motion:reduce){.zp{display:none}.sx>*,.zx-mark::before{animation:none!important}}
