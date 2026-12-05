@@ -1,6 +1,6 @@
 // ⚡ الزون — المرحلة 3: التحفيز (كله محسوب بالتلفون من بيانات الزون — صفر قراءات)
 //  • نقاط الزون XP: من التركيز الفعلي والاستذكار الصح والإتقان — مو من فتح التطبيق
-//  • الرتب الطبية: Intern → Resident → Registrar → Specialist → Consultant → Professor
+//  • الرتب: دماغك يبني شبكته — Neuron → Synapse → Pathway → Network → Cortex → Mind (بدون ألقاب مهنية مبالغ بيها)
 //  • بطاقة تجميد وحدة بالأسبوع: يوم مرض ما يكسر السلسلة
 //  • الأوسمة: مخفية لحد ما تنفتح
 //  • ملخص الأسبوع: بطاقة فخمة تنحفظ صورة وتنشر ستوري
@@ -12,12 +12,12 @@ import { INC, NOW } from "./data.js";
 
 const DAY = 864e5;
 export const RANKS = [
-  { k: "intern", n: "Intern", ar: "طبيب مقيم دوري", xp: 0 },
-  { k: "resident", n: "Resident", ar: "مقيم", xp: 300 },
-  { k: "registrar", n: "Registrar", ar: "مقيم أقدم", xp: 1200 },
-  { k: "specialist", n: "Specialist", ar: "اختصاص", xp: 3000 },
-  { k: "consultant", n: "Consultant", ar: "استشاري", xp: 6000 },
-  { k: "professor", n: "Professor", ar: "بروفيسور", xp: 12000, streak: 30 }
+  { k: "intern", n: "Neuron", ar: "خلية عصبية", xp: 0 },
+  { k: "resident", n: "Synapse", ar: "مشبك عصبي", xp: 300 },
+  { k: "registrar", n: "Pathway", ar: "مسار عصبي", xp: 1200 },
+  { k: "specialist", n: "Network", ar: "شبكة عصبية", xp: 3000 },
+  { k: "consultant", n: "Cortex", ar: "القشرة الدماغية", xp: 6000 },
+  { k: "professor", n: "Mind", ar: "العقل", xp: 12000, streak: 30 }   // k ثابتة (حتى ما تتأثر البيانات المحفوظة) — الاسم بس تغيّر
 ];
 // XP = دقيقة تركيز (1) + كل قسم قيّمته بالاستذكار (2) + كل قسم تذكّرته (3) + كل محاضرة متقنة ≥80% (25) + نتيجة الفايفا (÷10)
 export function xpOf(z = Z.zone()) {
