@@ -9,6 +9,7 @@ android {
     targetSdk 34
     versionCode vc
     versionName "1.0." + vc
+    manifestPlaceholders = [appVc: vc.toString()]
   }
   signingConfigs {
     release {
