@@ -522,3 +522,6 @@ export async function importGradesLink(k) {
   };
   show();
 }
+
+// أدوات لصفحة «موادي» بدراستي
+export const gradeKit = { allGrades: () => allGrades(), assessCfg, calcSaay, openSaay, openGrade, markSeen: (id) => markSeen(id), seen: () => seen(), skey, fmt, pctOf: (s, m) => pctOf(s, m), band };
