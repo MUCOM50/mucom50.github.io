@@ -1,0 +1,22 @@
+    // 🏝️ جزيرة الكنز (v4) — التقدّم والترتيب يكتبهم السيرفر بس (GitHub بمفتاح الإدارة).
+    //    التلفون يرسل بس: لقبه، وأجوبة تحدي اليوم (مرة وحدة باليوم، وخلال 15 دقيقة من فتحه). أجوبة التحدي مقفولة.
+    match /isle/{d} { allow read: if canRead(); allow write: if false; }
+    match /isleQ/{day} { allow read: if canRead(); allow write: if false; }
+    match /isleK/{day} { allow read, write: if false; }
+    match /isleP/{u} { allow read: if signedIn() && u == uid(); allow write: if false; }
+    match /isleU/{u} {
+      allow read: if signedIn() && u == uid();
+      allow create, update: if canRead() && u == uid() && nd().keys().hasOnly(['nm', 'at'])
+        && nd().nm is string && nd().nm.size() >= 2 && nd().nm.size() <= 24 && nd().at == request.time
+        && (resource == null || request.time > resource.data.at + duration.value(1, 'm'));
+    }
+    match /isleS/{id} {
+      allow read: if signedIn() && id.split('_')[0] == uid();
+      allow create: if canRead() && nd().keys().hasOnly(['uid', 'day', 'start']) && nd().uid == uid()
+        && nd().day is string && nd().day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && id == uid() + '_' + nd().day
+        && nd().start == request.time && exists(/databases/$(database)/documents/isleQ/$(nd().day));
+      allow update: if canRead() && resource.data.uid == uid() && !('sub' in resource.data)
+        && nd().diff(resource.data).affectedKeys().hasOnly(['ans', 'sub']) && nd().sub == request.time
+        && request.time < resource.data.start + duration.value(15, 'm') && nd().ans is list && nd().ans.size() <= 20;
+    }
+    match /isleMod/{pid} { allow read: if false; allow create: if isStaff() && nd().keys().hasOnly(['at']) && nd().at == request.time; }
