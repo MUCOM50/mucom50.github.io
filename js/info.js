@@ -54,11 +54,13 @@ export async function renderInfo(v) {
   const secs = orderedSecs().filter((x) => !hidden.has(x.k) && x.tab === tab);
   v.innerHTML = `<section class="info space">
     <nav class="dtabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-dtab="${k}" class="${k === tab ? "on" : ""}">${t}<i class="dt-b" id="dtb-${k}"></i></button>`).join("")}</nav>
-    ${tab === "today" ? `<div id="idcard">${idCard()}</div><div id="count"></div><div id="myday"></div>` : ""}
+    ${tab === "today" ? `<div id="idcard">${idCard()}</div><button class="st-entry" id="st-entry"><span>🎧</span><div><b>وضع الدراسة</b><small>اختار أي مادة — المساعد يرتّبلك خطة حسبها وحسب امتحانك</small></div><i>←</i></button><div id="count"></div><div id="myday"></div>` : ""}
+    ${tab === "subj" ? `<button class="st-entry" id="st-entry"><span>🎧</span><div><b>وضع الدراسة لكل المواد</b><small>شاشة تركيز + خطة ذكية + استذكار نشط</small></div><i>←</i></button>` : ""}
     ${secs.map((x) => x.k === "subs" ? `<div class="ms-wrap" id="ds-subs">${x.body}</div>${secs.length > 1 ? `<p class="ms-sep"><span>أو حسب النوع</span></p>` : ""}` : `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
     <p class="muted small" style="text-align:center"><button class="lnk" data-custom>⚙️ ترتيب وإخفاء الأقسام</button></p>
     ${[...hidden].length ? `<p class="muted small" style="text-align:center">${pl([...hidden].length, "قسم")} مخفي — <button class="lnk" data-custom>إظهار</button></p>` : ""}
   </section>`;
+  { const se = $("#st-entry", v); if (se) se.onclick = () => import("./studio.js").then((m) => m.openStudio()); }
   // تذكّر الفتح والطي، والأزرار داخل العنوان ما تطوي القسم
   $$("details.ds", v).forEach((d) => d.addEventListener("toggle", () => { const L2 = layout(); (L2.open = L2.open || {})[d.id.slice(3)] = d.open ? 1 : 0; saveLayout(L2); }));
   $$("summary .ds-x button", v).forEach((b) => b.addEventListener("click", (e) => e.preventDefault()));

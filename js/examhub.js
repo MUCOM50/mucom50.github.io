@@ -22,6 +22,7 @@ const nl = (t) => String(t).split("\n").map((l) => (/^📘/.test(l.trim()) ? `<s
 // اسم العيّنة: السلايدات العامة بالملزمة (Schistosoma spp. / Taenia spp.)
 export const specLabel = (i, sp) => (sp && sp.gen ? `${sp.n} — ${P(i).n.split(" ")[0]} spp.` : `${sp ? sp.n : ""} of ${P(i).n}`);
 
+export const studyHubActive = () => (hubActive() ? { title: HUB.title } : null);
 export const hubActive = () => Date.now() < new Date(HUB.ends).getTime() && !S.guest && !!S.profile;
 
 /* ---------- التقدّم (بتلفون الطالب) ---------- */
