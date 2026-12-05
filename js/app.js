@@ -13,6 +13,8 @@ import { openSearch, openAssistant } from "./ai.js";
 import { renderBank, bankHome } from "./qbank.js";
 
 /* ---------- الإقلاع ---------- */
+// فتح من تطبيق الأندرويد (?src=apk&v=رقم النسخة): نحفظها وننظّف الرابط
+try { const q = new URLSearchParams(location.search); if (q.get("src") === "apk") { localStorage.setItem("mucom50.apk", q.get("v") || "1"); q.delete("src"); q.delete("v"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); } } catch {}
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; });
 function registerSW() {
   if (!("serviceWorker" in navigator) || DEMO) return;
@@ -594,6 +596,28 @@ function nowStrip() {
 // شريط تفعيل الإشعارات — يطلع بالصفحة الرئيسية لحد ما الطالب يفعّلها
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+// 📱 تطبيق الأندرويد (APK) — يتنزّل من المنصة نفسها
+const apkVer = () => { try { return localStorage.getItem("mucom50.apk") || ""; } catch { return ""; } };
+const isAndroid = () => /android/i.test(navigator.userAgent);
+function apkRow() {
+  if (apkVer()) return `<div class="me-row"><i>📱</i><span><strong>تطبيق الأندرويد</strong><small class="ok">شغّال من التطبيق ✓ · 1.0.${esc(apkVer())}</small></span></div>`;
+  if (!isAndroid()) return "";
+  return `<div class="me-row"><i>📱</i><span><strong>تطبيق الأندرويد</strong><small>نزّله وثبّته مباشرة — بدون Google Play</small></span><button class="btn sm primary" id="apk">تحميل</button></div>`;
+}
+async function apkSheet() {
+  let v = null; try { v = await (await fetch("app/version.json", { cache: "no-store" })).json(); } catch {}
+  const mb = v ? (v.size / 1048576).toFixed(1) + " MB" : "";
+  openSheet(`<div class="detail"><h2>📱 تطبيق MUCOM 50 للأندرويد</h2>
+    <p>نفس المنصة بس كتطبيق حقيقي: أيقونة بقائمة التطبيقات، يفتح بملء الشاشة، والإشعارات توصلك باسم التطبيق. أي تحديث بالمنصة يوصله تلقائياً — ما تحتاج تنزّله مرة ثانية.</p>
+    ${v ? `<a class="btn primary block" href="app/mucom50.apk" download="MUCOM50.apk">⬇️ تحميل التطبيق${mb ? ` (${mb})` : ""}</a><p class="fine" style="text-align:center">النسخة 1.0.${esc(String(v.vc))}</p>` : `<p class="warn">التطبيق ديتجهّز — جرّب بعد شوية.</p>`}
+    <h3>طريقة التثبيت</h3>
+    <ol class="steps"><li>اضغط <b>تحميل</b> وانتظر يكمل.</li>
+    <li>افتح الملف <b>MUCOM50.apk</b> من الإشعار أو من «التنزيلات».</li>
+    <li>إذا طلب إذن <b>«تثبيت تطبيقات غير معروفة»</b> ← الإعدادات ← فعّل <b>السماح من هذا المصدر</b> ← ارجع واضغط <b>تثبيت</b>.</li>
+    <li>إذا طلع تنبيه <b>Play Protect</b> ← «تفاصيل أكثر» ← <b>تثبيت على أي حال</b>. (يطلع لأن التطبيق مو من المتجر، مو لأن بيه شي.)</li>
+    <li>افتحه، سجّل دخول، وفعّل الإشعارات.</li></ol>
+    <p class="fine">يحتاج Google Chrome مثبّت بالتلفون (موجود بأغلب الأجهزة).</p></div>`);
+}
 function notifBanner() {
   let snooze = 0; try { snooze = +localStorage.getItem("mucom50.nbSnooze") || 0; } catch {}
   const later = `<button class="btn sm ghost" id="nb-later">لاحقاً</button>`;
@@ -844,6 +868,7 @@ function renderMe() {
       <div class="me-row"><i>🔔</i><span><strong>الإشعارات</strong><small class="${nState[0]}">${nState[1]}</small></span>
         ${nState[2] === "notif" ? `<button class="btn sm primary" id="notif">تفعيل</button>` : nState[2] === "test" ? `<button class="btn sm ghost" id="ntest">تجربة</button>` : nState[2] === "install" ? `<button class="btn sm primary" id="install2">شلون؟</button>` : nState[2] === "help" ? `<button class="btn sm ghost" id="nhelp">شلون؟</button>` : ""}</div>
       ${!standalone ? `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="warn">مو مضاف للشاشة الرئيسية</small></span><button class="btn sm primary" id="install">إضافة</button></div>` : `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="ok">مضاف للشاشة الرئيسية ✓</small></span></div>`}
+      ${apkRow()}
       <div class="me-row"><i>✏️</i><span><strong>بياناتي</strong><small>${p.status === "pending" ? "تكدر تعدّلها قبل القبول" : "لتعديل الاسم أو الكروب قدّم طلب"}</small></span>${p.status === "pending" ? `<button class="btn sm" id="edit">تعديل</button>` : `<button class="btn sm ghost" id="req">طلب تعديل</button>`}</div>
       <div class="me-row"><i>🔄</i><span><strong>تحديث المنصة</strong><small>إذا شي ما يطلع صح</small></span><button class="btn sm ghost" id="hard">تحديث</button></div>
     </div>
@@ -880,6 +905,7 @@ function renderMe() {
   };
   const nh = $("#nhelp"); if (nh) nh.onclick = () => openSheet(`<div class="detail"><h2>تفعيل الإشعارات</h2><p><strong>أندرويد (Chrome):</strong> اضغط 🔒 يم الرابط ← الأذونات ← الإشعارات ← سماح، وبعدها حدّث الصفحة.</p><p><strong>آيفون:</strong> الإعدادات ← الإشعارات ← MUCOM 50 ← سماح.</p></div>`);
   const i1 = $("#install"); if (i1) i1.onclick = installHelp;
+  const ap = $("#apk"); if (ap) ap.onclick = apkSheet;
   const i2 = $("#install2"); if (i2) i2.onclick = installHelp;
   $("#hard").onclick = async () => {
     try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {}

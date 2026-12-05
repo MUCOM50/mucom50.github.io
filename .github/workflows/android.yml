@@ -21,6 +21,8 @@ jobs:
         env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: |
           set -e
+          # دايماً ناخذ المفتاح من آخر نسخة بالفرع (حتى لو هالتشغيل بدأ قبل ما ينحفظ)
+          git fetch -q origin "${{ github.ref_name }}" && git checkout -q FETCH_HEAD -- android/keystore.enc 2>/dev/null || true
           K=$(printf 'mucom50-apk-v1:%s' "$SA" | sha256sum | cut -c1-64)
           P=$(printf 'mucom50-ks-v1:%s' "$SA" | sha256sum | cut -c1-32)
           echo "::add-mask::$K"; echo "::add-mask::$P"
