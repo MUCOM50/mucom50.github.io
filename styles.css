@@ -2600,3 +2600,20 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
 .sl-joy .n{left:50%;top:6px;margin-left:-5px;border-bottom-color:var(--acc)}.sl-joy .s{left:50%;bottom:6px;margin-left:-5px;border-top-color:var(--acc)}
 .sl-joy .e{top:50%;right:6px;margin-top:-5px;border-left-color:var(--acc)}.sl-joy .w{top:50%;left:6px;margin-top:-5px;border-right-color:var(--acc)}
 @media (prefers-reduced-motion:reduce){.sl-3d{transition:none;transform:none!important}}
+/* ===== Header quick buttons: never cover the title (phone) + bigger on tablet ===== */
+/* الأزرار السريعة فوق (جنب الشعار الدائري الصغير) والإدارة تحتها — حتى ما تغطي اسم المنصة */
+.top2 .top-start{flex-direction:column-reverse;align-items:flex-start}
+.top-q{align-self:flex-start;gap:6px}
+@media (max-width:699px){.tq{width:38px;min-width:38px;height:38px;padding:0;border-radius:12px}}
+@media (max-width:340px){.tq{width:34px;min-width:34px;height:34px}.top-q{gap:4px}}
+@media (min-width:700px){
+  .tq{height:50px;min-width:50px;width:50px;padding:0;gap:8px;border-radius:15px;font-size:.92rem}.tq b{display:none}
+  .tq .ic-yt{width:30px;height:22px}.tq .ic-g{width:25px;height:25px}.tq-mu svg{width:24px;height:24px}
+  .top-q{gap:8px}
+  .top2 .top-start{flex-direction:row;align-items:center;gap:8px}
+  .top2 .top-admin{height:48px;padding:0 16px;font-size:.95rem}.top2 .top-admin svg{width:21px;height:21px}
+  .top-me{height:54px;padding:0 14px 0 7px}.top-me .tm-av{width:40px;height:40px;font-size:1.1rem}.top-me b{font-size:.95rem}.top-me small{font-size:.8rem}
+  .top-tools{max-width:640px}.top-tools>.tool,.top-tools .top-ref,.top-tools .top-back{min-height:52px;font-size:1rem}
+  .top-tools svg{width:22px;height:22px}
+}
+@media (min-width:1100px){.tq{width:auto;padding:0 16px}.tq b{display:inline}}
