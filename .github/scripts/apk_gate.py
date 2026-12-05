@@ -4,7 +4,9 @@ usage: apk_gate.py manifest.xml apksigner-verify.txt expected_cert_sha256"""
 import sys, re, xml.etree.ElementTree as ET
 A = "{http://schemas.android.com/apk/res/android}"
 man, ver, want = sys.argv[1], sys.argv[2], sys.argv[3].lower().replace(":", "")
-root = ET.parse(man).getroot(); app = root.find("application"); bad = []; rep = []
+# apkanalyzer يطبع "&" بدون escape داخل القيم — نصلّحها قبل القراءة
+txt = re.sub(r"&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)", "&amp;", open(man, encoding="utf-8").read())
+root = ET.fromstring(txt); app = root.find("application"); bad = []; rep = []
 def chk(name, ok, detail=""):
     rep.append(("✅" if ok else "❌") + " " + name + (f" — {detail}" if detail else ""))
     if not ok: bad.append(name)
@@ -38,7 +40,7 @@ for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
         exp.append(name.split(".")[-1])
         if tag == "provider": chk(f"provider مكشوف: {name}", False); continue
         if name in OK_EXPORTED: continue
-        chk(f"مكوّن مكشوف غير متوقع: {name}", c.get(A + "permission") in SYS_PERMS, c.get(A + "permission") or "بدون حماية")
+        chk(f"مكوّن مكشوف ({name.split('.')[-1]}) لازم يكون محمي بصلاحية نظام", c.get(A + "permission") in SYS_PERMS, c.get(A + "permission") or "بدون حماية!")
 chk("المكوّنات المكشوفة", True, ", ".join(exp))
 
 # 4) الروابط: نطاق المنصة فقط
@@ -53,8 +55,8 @@ v = open(ver).read()
 chk("توقيع v2", "Verified using v2 scheme (APK Signature Scheme v2): true" in v)
 chk("توقيع v3 (يسمح بتدوير المفتاح مستقبلاً)", "Verified using v3 scheme (APK Signature Scheme v3): true" in v)
 chk("بدون توقيع v1 القديم", "Verified using v1 scheme (JAR signing): false" in v)
-m = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)", v)
-chk("بصمة الشهادة = مفتاح MUCOM 50 الرسمي", bool(m) and m.group(1) == want, m.group(1) if m else "?")
+digs = set(re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", v))
+chk("بصمة الشهادة = مفتاح MUCOM 50 الرسمي", digs == {want}, ", ".join(sorted(digs)) or "?")
 chk("موقّع واحد فقط", "Number of signers: 1" in v)
 
 print("\n".join(rep))
