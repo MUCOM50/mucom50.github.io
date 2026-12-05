@@ -73,6 +73,7 @@ function close(fromBtn) {
   removeEventListener("focus:done", onFocusDone);
   r.classList.remove("in"); setTimeout(() => r.remove(), 220);
   document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
+  import("./ambient.js").then((m) => m.resume()).catch(() => {}); // ترجع موسيقى المنصة
   if (fromBtn && history.state && history.state.studio) { window.__navHandled = true; try { history.back(); } catch {} }
   if (SESS >= 60) toast(`📊 درست ${fmtM(SESS)} — عاشت إيدك`, "ok"); SESS = 0;
   if (S.tab === "study") { const v = document.getElementById("view"); if (v) setTimeout(() => renderStudyTab(v), 240); } // تحديث إحصائيات التبويب

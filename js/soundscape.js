@@ -14,6 +14,10 @@ export const SOUNDS = [
 let C = null, M = null, CUR = "", VOL = 0.6, live = [], timers = [];
 const ctx = () => { if (!C) { C = new (window.AudioContext || window.webkitAudioContext)(); M = C.createGain(); M.gain.value = VOL; M.connect(C.destination); } if (C.state === "suspended") C.resume(); return C; };
 export const playing = () => CUR;
+// للمؤثرات وموسيقى المنصة (ambient.js)
+export const audio = () => ctx();
+export function suspend(on) { try { if (!C) return; if (on) C.suspend(); else C.resume(); } catch {} }
+export function duck(level = 0.3, secs = 2) { if (!M || !C) return; const t = C.currentTime; M.gain.cancelScheduledValues(t); M.gain.setTargetAtTime(VOL * level, t, 0.08); M.gain.setTargetAtTime(VOL, t + secs, 0.4); }
 export function setVol(v) { VOL = Math.max(0, Math.min(1, v)); if (M) M.gain.setTargetAtTime(VOL, C.currentTime, 0.1); }
 export function stop() {
   timers.forEach((t) => clearInterval(t)); timers = [];

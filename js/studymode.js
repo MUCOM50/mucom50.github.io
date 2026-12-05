@@ -56,6 +56,7 @@ function close(fromBtn) {
   removeEventListener("keydown", keys); document.removeEventListener("visibilitychange", vis);
   const s = SESS; R.classList.remove("in"); const r = R; R = null; setTimeout(() => r.remove(), 220);
   document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
+  import("./ambient.js").then((m) => m.resume()).catch(() => {}); // ترجع موسيقى المنصة
   if (fromBtn && history.state && history.state.study) { window.__navHandled = true; try { history.back(); } catch {} }
   if (s && s.secs >= 60) toast(`📊 درست ${fmtM(s.secs)}${s.done.size ? ` · خلصت ${pl(s.done.size, "طفيلي")}` : ""}${s.rn ? ` · تذكّرت ${Math.round((s.rk / s.rn) * 100)}%` : ""}`, "ok");
   K.refresh();

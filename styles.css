@@ -2492,3 +2492,14 @@ body.study-on #focus-pill{display:none}
 .zx-aut{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;margin:6px 0 4px;border-radius:var(--z-r);border:1px dashed rgba(214,180,108,.6);background:var(--z-gold-soft);color:var(--z-ink);font:inherit;text-align:start;cursor:pointer}
 .zx-aut svg{color:var(--z-gold);flex:none}.zx-aut div{flex:1}.zx-aut b{display:block;font-size:.86rem}.zx-aut small{font-size:.7rem;color:var(--z-muted)}.zx-aut i{font-style:normal;color:var(--z-gold)}
 a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
+
+/* ===== 🎶 موسيقى المنصة ===== */
+.tq-mu.on{color:var(--gold,#c9a764);border-color:var(--gold,#c9a764);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold,#c9a764) 18%,transparent)}
+.tq-mu.on svg{animation:ambPulse 2.4s ease-in-out infinite}
+@keyframes ambPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.amb .amb-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.amb .amb-row span{display:flex;flex-direction:column}.amb .amb-row small{color:var(--muted);font-size:.72rem}
+.amb .amb-row input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold,#c9a764)}
+.amb-g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
+.amb-g button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.amb-g button span{font-size:1.3rem}.amb-g button b{font-size:.68rem}.amb-g button.on{border-color:var(--gold,#c9a764);background:color-mix(in srgb,var(--gold,#c9a764) 14%,var(--card))}

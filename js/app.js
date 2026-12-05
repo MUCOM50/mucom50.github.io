@@ -390,7 +390,7 @@ function viewShell() {
       <div class="top-side">${S.guest ? `<button class="code top-code guest-in" id="t-login"><span>🔑 دخول</span></button>` : `<button class="top-me ${S.tab === "me" ? "on" : ""}" id="t-me" aria-label="حسابي ومعلوماتي"><span class="tm-av">${esc((p.officialName || p.name || "?").trim()[0])}</span><span class="tm-t"><b>حسابي</b><small dir="ltr">${esc(p.code || p.subgroup || "")}</small></span></button>${badges(p)}`}
 </div>
       <div class="top-start">${canManage() ? `<button class="top-admin ${S.tab === "admin" ? "on" : ""}" data-tab="admin" aria-label="الإدارة">${icon.panel}<span>الإدارة</span></button>` : ""}
-        ${S.guest ? "" : `<div class="top-q"><button class="tq" id="t-yt" aria-label="شرح يوتيوب" title="شرح يوتيوب"><svg class="ic-yt" viewBox="0 0 28 20" width="22" height="16" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#FF0033"/><path d="M11.2 6.1v7.8l6.7-3.9z" fill="#fff"/></svg><b>يوتيوب</b></button><button class="tq" id="t-g" aria-label="بحث كوكل" title="بحث كوكل"><svg class="ic-g" viewBox="0 0 48 48" width="19" height="19" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.3 5.6c4.3-4 7-9.9 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.6c-2 1.4-4.8 2.4-8.6 2.4-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg><b>كوكل</b></button></div>`}</div>
+        ${S.guest ? "" : `<div class="top-q"><button class="tq" id="t-yt" aria-label="شرح يوتيوب" title="شرح يوتيوب"><svg class="ic-yt" viewBox="0 0 28 20" width="22" height="16" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#FF0033"/><path d="M11.2 6.1v7.8l6.7-3.9z" fill="#fff"/></svg><b>يوتيوب</b></button><button class="tq tq-mu" id="t-mu" aria-label="موسيقى هادئة" title="موسيقى هادئة"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><b>موسيقى</b></button><button class="tq" id="t-g" aria-label="بحث كوكل" title="بحث كوكل"><svg class="ic-g" viewBox="0 0 48 48" width="19" height="19" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.3 5.6c4.3-4 7-9.9 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.6c-2 1.4-4.8 2.4-8.6 2.4-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg><b>كوكل</b></button></div>`}</div>
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="62" height="62"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <div class="top-tools">
         <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
@@ -430,10 +430,12 @@ function bindShell() {
   $("#t-search").onclick = () => openSearch(openAnn);
   const ty = $("#t-yt"); if (ty) ty.onclick = () => import("./youtube.js").then((m) => m.openYtSearch());
   const tg = $("#t-g"); if (tg) tg.onclick = openGoogle;
+  const tm = $("#t-mu"); if (tm) tm.onclick = () => import("./ambient.js").then((m) => m.panel());
   $("#t-me").onclick = () => { if (S.tab !== "me") { NAV.push(S.tab); try { history.pushState({ tab: "me" }, ""); } catch {} } S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
   }
   import("./focus.js").then((m) => m.initFocus()).catch(() => {});
+  if (!window.__amb) { window.__amb = 1; import("./ambient.js").then((m) => m.initAmbient()).catch(() => {}); } // 🎶 موسيقى المنصة
   setTimeout(() => registerPush(), 4000);
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
   const view = $("#view");
@@ -483,6 +485,7 @@ function zonePortal(from) {
     <div class="zp-mark"><b>الزون</b><span class="zp-rule"><i></i><em>✦</em><i></i></span><small>THE ZONE</small></div>
   </div><p class="zp-foot">DEEP FOCUS · MUCOM 50</p>`;
   document.body.appendChild(el); document.body.classList.add("zone-arrive");
+  import("./ambient.js").then((m) => m.zoneFx()).catch(() => {}); // 🔊 صوت البوابة
   try { navigator.vibrate && navigator.vibrate(15); } catch {}
   // تختفي وحدها، أو بلمسة إذا الطالب مستعجل
   let gone = false; const end = () => { if (gone) return; gone = true; el.classList.add("out"); setTimeout(() => { el.remove(); document.body.classList.remove("zone-arrive"); }, 500); };
