@@ -1655,7 +1655,7 @@ details.ds>summary h2{font-size:1rem}
 @media (max-width:420px){.ss-pv>img{width:100%;height:180px}}
 /* ===== خانة الامتحان v2: هيدر مضغوط + تبويبات أيقونات + بطاقات + مقارنات ===== */
 .hb-hero{padding:16px 16px 14px}
-.hb-h1{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hb-h1{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-inline-end:46px} /* مكان زر الإغلاق ✕ حتى ما يغطي «باقي X أيام» */
 .hb-hero h2{margin:8px 0 8px;font-size:1.12rem}
 .hb-hero .hb-me{display:block;margin-top:0;padding:9px 12px;font-size:.88rem;line-height:1.7}
 .hb-hero .hb-me strong{display:inline;font-size:.95rem}.hb-hero .hb-me small{opacity:.8}
@@ -2005,3 +2005,9 @@ html.locked, html:has(body.locked), html:has(body.study-on), html:has(.img-zoom)
 .hl-e small{display:block;margin-top:3px;font-size:.74rem;line-height:1.6}.hl-e.quota{border-color:#d19a2e66}
 .hl-pre{white-space:pre-wrap;word-break:break-word;font-size:.68rem;line-height:1.5;background:#1d1a16;color:#efe6d4;padding:10px;border-radius:10px;max-height:240px;overflow:auto;text-align:left}
 .hl-how summary{cursor:pointer;font-weight:700;font-size:.85rem}.hl-how ol{font-size:.82rem;padding-inline-start:18px}
+
+/* الإدارة ← الدرجات: العنوان سطر كامل والأزرار تنزل تحته (بالتلفون كانت تعصر العنوان بعمود ضيق) */
+.crow.gsrow{flex-wrap:wrap;align-items:flex-start}.crow.gsrow>div:first-child{flex:1 1 100%;min-width:0}
+.crow.gsrow .u-side{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin-top:8px}
+/* زر «تبليغ جديد» ما يطلع بالإدارة — كان يغطي زر الإرسال مال مساعد الإدارة والحقول */
+body.tab-admin .fab{display:none}

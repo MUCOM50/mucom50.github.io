@@ -115,7 +115,7 @@ async function hero() {
   const x = await mySlot();
   $("#hb-hero", B).innerHTML = `<div class="hb-h1"><span class="hb-badge">🔬 Parasitology · Labs 6–10</span>${countdown(x)}</div>
     <h2>${esc(HUB.title)}</h2>
-    <div class="hb-me">📍 ${x ? `موعدك <strong>${whenTxt(x)}</strong> <small>(${esc(x.sub)}${x.moved ? ` · ⚠️ ${esc(x.note)}` : ""})</small>` : `<strong>كل كروب بوقت مختبره</strong> <small>(شوف «التفاصيل»)</small>`}</div>`;
+    <div class="hb-me">📍 ${x ? `موعدك <strong>${whenTxt(x)}</strong> <small><bdi dir="ltr">${esc(x.sub)}</bdi>${x.moved ? ` · ⚠️ ${esc(x.note)}` : ""}</small>` : `<strong>كل كروب بوقت مختبره</strong> <small>(شوف «التفاصيل»)</small>`}</div>`;
   drawSteps();
 }
 let STEPS_OPEN = false;

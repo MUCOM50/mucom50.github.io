@@ -53,10 +53,15 @@ async function react(id, e, root) {
     if (S.api.demo) { const cur = (await S.api.get("stats/rx")) || { a: {} }; cur.a = { ...(cur.a || {}), [id]: c }; await S.api.set("stats/rx", { a: cur.a, last }); }
     else {
       const inc = {}; if (old) inc[old] = INC(-1); if (nw) inc[nw] = INC(1);
-      await S.api.batch([
+      const ops = [
         nw ? { op: "set", path: `announcements/${id}/reacts/${uid}`, data: { e: nw, at: NOW } } : { op: "delete", path: `announcements/${id}/reacts/${uid}` },
         { op: "set", path: "stats/rx", data: { a: { [id]: inc }, last }, merge: true }
-      ]);
+      ];
+      // وثيقة العداد وحدة للكل: إذا مئات تفاعلوا بنفس الثانية (بعد تبليغ مهم) ممكن السيرفر يرفض مؤقتاً — نعيد وحدنا بفواصل عشوائية
+      for (let k = 0; ; k++) {
+        try { await S.api.batch(ops); break; }
+        catch (e) { if (k >= 2 || !/aborted|unavailable|deadline|resource-exhausted/.test(e.code || "")) throw e; await new Promise((r) => setTimeout(r, 500 * 3 ** k + Math.random() * 700)); }
+      }
     }
   } catch (err) {
     console.error(err);
