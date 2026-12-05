@@ -32,7 +32,7 @@ jobs:
         env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: |
           python3 - <<'PY'
-          import json, os, re, base64, time
+          import json, os, re, base64, time, hashlib
           from datetime import datetime, timezone
           import firebase_admin
           from firebase_admin import credentials, firestore, messaging, exceptions
@@ -154,12 +154,17 @@ jobs:
               pv3 = PRIV()
               tok3, chat3 = (pv3.get("tgToken") or "").strip(), (pv3.get("tgChat") or "").strip()
               tchat3 = (pv3.get("tgTestChat") or "").strip()
-              if tok3 and chat3 and pv3.get("tgInbound", True):
+              inb3 = bool(chat3 or tchat3) and pv3.get("tgInbound", True)
+              # 🔗 ربط حساب الممثل برابط لمرة وحدة: t.me/<البوت>?start=<رمز> — بالمستودع بس بصمة الرمز (.github/tg-link.json)
+              try: LINK = json.load(open(".github/tg-link.json"))
+              except Exception: LINK = {}
+              link_on = bool(LINK.get("sha")) and str(LINK.get("exp", "")) >= datetime.now(timezone.utc).strftime("%Y-%m-%d") and pv3.get("tgLinkUsed") != LINK.get("sha")
+              if tok3 and (inb3 or link_on):
                   sref = db.document("config/tgState"); off = (sref.get().to_dict() or {}).get("offset")
                   def tgj(meth, data):
                       try: return json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok3}/{meth}", data=urllib.parse.urlencode(data).encode()), timeout=25).read())
                       except urllib.error.HTTPError as e: return json.loads(e.read() or b"{}")
-                  up = tgj("getUpdates", {"timeout": 0, "limit": 100, "allowed_updates": json.dumps(["channel_post", "edited_channel_post"]), **({"offset": off} if off else {})})
+                  up = tgj("getUpdates", {"timeout": 0, "limit": 100, "allowed_updates": json.dumps(["channel_post", "edited_channel_post", "message", "my_chat_member"]), **({"offset": off} if off else {})})
                   if off == 0: off = -1
                   if not up.get("ok"): print("tg inbound", up.get("description"))
                   ups = up.get("result") or []
@@ -169,9 +174,27 @@ jobs:
                   if off is None:   # أول تشغيل: نبدأ من هسة وما نسحب منشورات قديمة (حتى ما تتكرر)
                       ups_first = ups; ups = []
                       sref.set({"offset": (ups_first[-1]["update_id"] + 1) if ups_first else 0, "at": datetime.now(timezone.utc)}, merge=True); print("tg inbound initialized")
+                  seen = {}   # 🔎 مين راسل البوت ووين انضاف مشرف — لزر «جيب معرّفي» وتصليح معرّف القناة تلقائياً (tg-doctor)
                   for u in ups:
+                      pm, mc = u.get("message") or {}, u.get("my_chat_member") or {}
+                      pc, mcc = pm.get("chat") or {}, mc.get("chat") or {}
+                      if pc.get("type") == "private" and pc.get("id"):
+                          seen[f"u{pc['id']}"] = {"kind": "user", "id": pc["id"], "name": (pc.get("first_name", "") + " " + pc.get("last_name", "")).strip()[:40], "username": pc.get("username", ""), "at": int(pm.get("date") or 0)}
+                          t = (pm.get("text") or "").strip()
+                          if link_on and t.startswith("/start ") and hashlib.sha256(t[7:].strip().encode()).hexdigest() == LINK["sha"]:
+                              who = seen[f"u{pc['id']}"]; link_on = False
+                              db.document("config/private").set({"tgAdmin": str(pc["id"]), "tgLinkUsed": LINK["sha"]}, merge=True)
+                              db.collection("audit").add({"actor": "system", "actorName": "🤖 بوت التلگرام", "action": "settings", "target": "tgAdmin",
+                                                          "detail": f"انربط حساب الممثل بالتلگرام: {who['name']}" + (f" (@{who['username']})" if who["username"] else ""), "at": firestore.SERVER_TIMESTAMP})
+                              tgj("sendMessage", {"chat_id": pc["id"], "text": "✅ انربط حسابك بمنصة MUCOM 50.\nمن هسة توصلك هنا تنبيهات «صحة المنصة» والطلبات الجديدة من الطلاب.\n(الرابط كان لمرة وحدة وانتهى.)"})
+                              print("tg admin linked")
+                      if mcc.get("type") in ("channel", "supergroup") and mcc.get("id"):
+                          nm = mc.get("new_chat_member") or {}
+                          seen[f"c{mcc['id']}"] = {"kind": "chat", "id": mcc["id"], "title": (mcc.get("title") or "")[:60], "username": mcc.get("username", ""), "status": nm.get("status", ""), "post": bool(nm.get("can_post_messages")), "at": int(mc.get("date") or 0)}
                       m = u.get("channel_post") or u.get("edited_channel_post")
-                      if not m or not mine(m.get("chat") or {}): continue
+                      if m and not mine(m.get("chat") or {}) and (m.get("chat") or {}).get("id"):
+                          c = m["chat"]; seen.setdefault(f"c{c['id']}", {"kind": "chat", "id": c["id"], "title": (c.get("title") or "")[:60], "username": c.get("username", ""), "status": "posts", "at": int(m.get("date") or 0)})
+                      if not inb3 or not m or not mine(m.get("chat") or {}): continue
                       if db.document(f"tgin/{m['chat']['id']}_{m['message_id']}").get().exists and u.get("channel_post"): continue   # رسالة نشرناها احنا
                       key = m.get("media_group_id") or f"m{m['message_id']}"
                       groups.setdefault(key, {"edit": bool(u.get("edited_channel_post")), "msgs": []})["msgs"].append(m)
@@ -209,6 +232,10 @@ jobs:
                       db.document(f"tgmap/{ref.id}").set({"chat": ms[0]["chat"]["id"], "text": None if any(m.get("photo") for m in ms) else ms[0]["message_id"], "photos": [m["message_id"] for m in ms if m.get("photo")], "src": "tg", "at": datetime.now(timezone.utc)})
                       for m in ms: db.document(f"tgin/{m['chat']['id']}_{m['message_id']}").set({"ann": ref.id})
                       print("tg inbound new", ref.id, title[:40], n)
+                  if seen:
+                      prev = {(("u" if x.get("kind") == "user" else "c") + str(x.get("id"))): x for x in (pv3.get("tgSeen") or []) if isinstance(x, dict)}
+                      prev.update(seen)
+                      db.document("config/private").set({"tgSeen": sorted(prev.values(), key=lambda x: -int(x.get("at") or 0))[:8]}, merge=True); print("tg seen", len(seen))
                   if ups: sref.set({"offset": ups[-1]["update_id"] + 1, "at": datetime.now(timezone.utc)}, merge=True)
           except Exception as e: print("tg inbound error", e)
           # ---------- 1ب) الطلبات الجديدة ← واتساب الممثل (CallMeBot) ----------

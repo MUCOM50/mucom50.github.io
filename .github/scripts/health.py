@@ -13,13 +13,28 @@ info = json.loads(os.environ["SA"])
 firebase_admin.initialize_app(credentials.Certificate(info))
 db = firestore.client()
 now = datetime.now(timezone.utc)
-ENV_TG = (os.environ.get("TG_TOKEN") or "").strip(), (os.environ.get("TG_CHAT") or "").strip()   # أسرار GitHub (تشتغل حتى لو Firestore واقف)
-def dm_env(text):
-    if not all(ENV_TG): return False
+# 📨 طريق التنبيه الاحتياطي (يشتغل حتى لو Firestore واقف): أسرار GitHub إذا مضبوطة، وإلا النسخة المشفّرة
+#    .github/tg-alert.enc اللي يكتبها «فحص التلگرام» اليومي (tg_doctor.py) — مفتاحها مشتق من حساب الخدمة فما تنفك إلا هنا
+ENV_TG = (os.environ.get("TG_TOKEN") or "").strip(), (os.environ.get("TG_CHAT") or "").strip()
+def _tg_file():
     try:
-        body = json.dumps({"chat_id": ENV_TG[1], "text": text, "disable_web_page_preview": True}).encode()
-        urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{ENV_TG[0]}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20); return True
-    except Exception as e: print("dm_env failed", e); return False
+        import base64, hashlib
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        j = json.load(open(os.path.join(os.environ.get("GITHUB_WORKSPACE", "."), ".github/tg-alert.enc")))
+        k = hashlib.sha256(("mucom50-tg-v1:" + info["private_key_id"] + info["private_key"]).encode()).digest()
+        d = json.loads(AESGCM(k).decrypt(base64.b64decode(j["n"]), base64.b64decode(j["c"]), b"mucom50-tg-alert"))
+        return (d.get("t") or "").strip(), str(d.get("a") or "").strip()
+    except FileNotFoundError: return "", ""
+    except Exception as e: print("tg backup file:", type(e).__name__); return "", ""
+FILE_TG = _tg_file()
+BK_TG, BK_SRC = (ENV_TG, "أسرار GitHub") if all(ENV_TG) else (FILE_TG, "النسخة الاحتياطية المشفّرة") if all(FILE_TG) else (("", ""), "")
+def send(tk, to, text):
+    if not (tk and to): return False
+    try:
+        body = json.dumps({"chat_id": to, "text": text, "disable_web_page_preview": True}).encode()
+        urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tk}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20); return True
+    except Exception as e: print("telegram send failed:", str(e)[:80]); return False
+def dm_env(text): return send(*BK_TG, text)
 # ---------- 0) هل Firestore يرد؟ (إذا الحصة اليومية خلصت، ما نكدر نقرا ولا نكتب شي) ----------
 try:
     db.document("config/public").get()
@@ -80,20 +95,14 @@ except Exception as e:
 # ---------- 3) تنبيه الممثل ----------
 pv = db.document("config/private").get().to_dict() or {}
 tok, admin = (pv.get("tgToken") or "").strip(), str(pv.get("tgAdmin") or "").strip()
-def dm(text):
-    if all(ENV_TG): return dm_env(text)
-    if not (tok and admin): return False
-    try:
-        body = json.dumps({"chat_id": admin, "text": text, "disable_web_page_preview": True}).encode()
-        urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20)
-        return True
-    except Exception as e:
-        print("dm failed", e); return False
+def dm(text):   # إعدادات المنصة أولاً، وإذا فشلت → الطريق الاحتياطي
+    return send(tok, admin, text) or dm_env(text)
 
 # ---------- 4) مراقبة تلقائية: الأتمتة + الموقع + ربط التطبيق ----------
 import re
 checks = []
-def chk(key, ok, msg): checks.append({"k": key, "ok": bool(ok), "msg": msg})
+def chk(key, ok, msg, once=False, grace=0):   # once = نبّه مرة وحدة بس · grace = لا تنبّه إلا إذا المشكلة طوّلت هالكد ساعة (تتصلح وحدها عادة)
+    checks.append({"k": key, "ok": bool(ok), "msg": msg, **({"once": True} if once else {}), **({"grace": grace} if grace else {})})
 GH, REPO = os.environ.get("GH_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "MUCOM50/mucom50.github.io")
 def gh(path):
     hd = {"Accept": "application/vnd.github+json", "User-Agent": "mucom50-health"}
@@ -125,26 +134,51 @@ try:
     al = fetch("https://mucom50.github.io/.well-known/assetlinks.json")
     chk("assetlinks", "8B:09:A7:19:12:F8" in al, "ربط تطبيق الأندرويد بالموقع" + ("" if "8B:09:A7:19:12:F8" in al else " مفقود — التطبيق راح يطلع بيه شريط رابط"))
 except Exception as e: chk("assetlinks", False, f"ملف ربط التطبيق ما ينقرا: {str(e)[:60]}")
+# التنبيه الاحتياطي جاهز؟
+if not (tok and admin): chk("tgbackup", True, "تنبيهات التلگرام: البوت أو حسابك مو مضبوط بالإعدادات")
+elif all(ENV_TG): chk("tgbackup", True, "تنبيهات الطوارئ جاهزة (أسرار GitHub)")
+elif FILE_TG == (tok, admin): chk("tgbackup", True, "تنبيهات الطوارئ جاهزة — توصلك حتى لو Firestore واقف")
+else: chk("tgbackup", False, ("نسخة تنبيهات الطوارئ قديمة (تغيّر التوكن أو حسابك)" if all(FILE_TG) else "تنبيهات الطوارئ مو جاهزة بعد")
+          + " — «فحص التلگرام» (كل 3 ساعات) يحدّثها تلقائياً. إذا بقت هيج: شوف Actions ← tg-doctor", once=True, grace=8)
+# قواعد Firestore: أي نسخة منشورة؟ وإذا تغيّرت نبلغ الممثل مرة وحدة (حماية من نشر قديم بالغلط أو تلاعب)
+notes, rules_sha = [], H.get("rulesSha")
+try:
+    import hashlib
+    from google.oauth2 import service_account as _sa
+    from google.auth.transport.requests import AuthorizedSession as _AS
+    RV = {"dbbd87747ae53977dad4dff00f417435a6358c43d89cdebfdb53f9bbbc0b3816": "v1", "cfe1e246139dda10541f99a766d92314a65f559a2164bce747aaedbdc45f1cc6": "v2",
+          "11f6d1759f94c2e5a77aa60298470364395e619ea704ab1984405a4e0761bda8": "v3"}
+    rses = _AS(_sa.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/firebase.readonly"]))
+    rel = rses.get(f"https://firebaserules.googleapis.com/v1/projects/{info['project_id']}/releases/cloud.firestore", timeout=30).json()
+    src = "\n".join(f.get("content", "") for f in rses.get(f"https://firebaserules.googleapis.com/v1/{rel['rulesetName']}", timeout=30).json().get("source", {}).get("files", []))
+    rh = hashlib.sha256("\n".join(l.rstrip() for l in src.replace("\r\n", "\n").strip().split("\n")).encode()).hexdigest()
+    lab = RV.get(rh, "نسخة جديدة"); old_league = lab in ("v1", "v2")
+    chk("rules", not old_league, f"قواعد Firestore: {lab}" + (" — قسم الدوري القديم رجع (يتجمد لمن تمتلي الكروبات ويتلاعب بيه). رجّع v3 من Actions ← rules-publish" if old_league else " ✓"), once=True)
+    if rules_sha and rules_sha != rh:
+        upd = (rel.get("updateTime") or "")[:16].replace("T", " ")
+        notes.append(f"📝 قواعد Firestore تغيّرت: صارت {lab} (نُشرت {upd} UTC). إذا مو انت أو الفريق نشرها، افتح Firebase ← Firestore ← Rules وراجع فوراً.")
+    rules_sha = rh
+except Exception as e: print("rules check:", type(e).__name__)
 alerts = dict(H.get("alerts") or {}); bad = {c["k"]: c for c in checks if not c["ok"]}
 alert_lines, ts = [], now.isoformat()
 for k, c in bad.items():
     a = alerts.get(k)
-    if not a: alerts[k] = {"since": ts, "notified": ts}; alert_lines.append("🔴 " + c["msg"])
-    elif (now - datetime.fromisoformat(a["notified"])).total_seconds() > 12 * 3600:
+    if not a:
+        alerts[k] = a = {"since": ts, "notified": ""}
+    if not a.get("notified"):
+        if (now - datetime.fromisoformat(a["since"])).total_seconds() >= c.get("grace", 0) * 3600:
+            a["notified"] = ts; alert_lines.append("🔴 " + c["msg"])
+    elif not c.get("once") and (now - datetime.fromisoformat(a["notified"])).total_seconds() > 12 * 3600:
         a["notified"] = ts; alert_lines.append("🔴 (مستمر) " + c["msg"])
 for k in [k for k in alerts if k not in bad]:
-    alert_lines.append("🟢 رجع طبيعي: " + next((c["msg"] for c in checks if c["k"] == k), k)); alerts.pop(k)
+    if alerts[k].get("notified"): alert_lines.append("🟢 رجع طبيعي: " + next((c["msg"] for c in checks if c["k"] == k), k))
+    alerts.pop(k)
 
-if os.environ.get("TEST_ALERT"):  # زر «Run workflow» بـ Actions ← health: يتأكد إن التنبيهات توصل من الطريقين
-    a = dm_env("✅ تجربة: هذا تنبيه منصة MUCOM 50 وصلك عن طريق أسرار GitHub (يشتغل حتى لو Firestore واقف).")
-    b = bool(tok and admin) and dm("✅ تجربة: هذا تنبيه منصة MUCOM 50 وصلك عن طريق إعدادات المنصة.") if not all(ENV_TG) else None
-    if all(ENV_TG) and tok and admin:
-        try:
-            body = json.dumps({"chat_id": admin, "text": "✅ تجربة: وصلك أيضاً عن طريق إعدادات المنصة (tgAdmin)."}).encode()
-            urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20); b = True
-        except Exception as e: print("config path failed", e); b = False
-    print("test alert — github secrets:", a, "| platform settings:", b)
-lines = list(alert_lines)
+if os.environ.get("TEST_ALERT"):  # يتأكد إن التنبيهات توصل من الطريقين
+    b = send(tok, admin, "✅ تجربة 1/2: تنبيهات منصة MUCOM 50 توصلك عن طريق إعدادات المنصة.")
+    a = dm_env(f"✅ تجربة 2/2: وصلتك عن طريق {BK_SRC} — هذا الطريق يشتغل حتى لو Firestore واقف.") if all(BK_TG) else False
+    print("test alert — platform settings:", b, "| backup path:", a, "(secrets)" if all(ENV_TG) else "(encrypted file)" if all(FILE_TG) else "(none)")
+lines = notes + list(alert_lines)
 quota = {k: n for k, n in groups.items() if k[0] == "quota"}
 bugs = {k: n for k, n in groups.items() if k[0] != "quota"}
 if quota:
@@ -176,7 +210,7 @@ try:
 except Exception as e:
     print("push state:", e)
 href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": tgs or None, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
-          "lastHour": top, "recent": recent, "warned": warned, "checks": checks, "alerts": alerts}, merge=True)
+          "lastHour": top, "recent": recent, "warned": warned, "checks": checks, "alerts": alerts, "rulesSha": rules_sha}, merge=True)
 print("health ok", len(errs), "errors")
 if os.environ.get("HEALTH_OUT"):  # نسخة للتأكد بعد تعديل الفحص نفسه (تنحفظ مشفّرة)
     os.makedirs(os.environ["HEALTH_OUT"], exist_ok=True)

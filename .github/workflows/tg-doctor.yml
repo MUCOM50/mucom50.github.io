@@ -1,10 +1,10 @@
-# 🤖 فحص بوت التلگرام يومياً — شوف .github/scripts/tg_doctor.py
+# 🤖 فحص بوت التلگرام كل 3 ساعات — شوف .github/scripts/tg_doctor.py
 #  قراءة بس (ما ينشر بقناة الطلبة)، يصلّح معرّف القناة إذا كان غلط بشكل واضح،
 #  ويحدّث .github/tg-alert.enc (نسخة مشفّرة حتى تنبيهات «صحة المنصة» توصل حتى لو Firestore واقف)
 name: tg-doctor
 on:
   schedule:
-    - cron: "23 2 * * *"     # 05:23 صباحاً ببغداد
+    - cron: "23 */3 * * *"   # كل 3 ساعات (رخيص: قراءتين من Firestore)
   workflow_dispatch:
   push:
     branches: [main]

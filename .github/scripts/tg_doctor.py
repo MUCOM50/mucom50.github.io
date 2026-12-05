@@ -1,4 +1,4 @@
-# 🤖 فحص بوت التلگرام — يومي + عند الطلب (tg-doctor.yml)
+# 🤖 فحص بوت التلگرام — كل 3 ساعات + عند الطلب (tg-doctor.yml)
 #  - يتأكد: التوكن شغّال، القناة صحيحة والبوت مشرف بيها ويكدر ينشر، حساب الممثل يستلم رسائل البوت
 #  - يصلّح «معرّف القناة» تلقائياً بس إذا القديم ما يشتغل وأكو بديل واحد واضح يشتغل (ويسجلها بسجل العمليات)
 #  - ما ينشر ولا رسالة بقناة الطلبة — كله قراءة بس
@@ -20,7 +20,8 @@ def ok(k, good, msg): verdict.append({"k": k, "ok": bool(good), "msg": msg}); pr
 pv = db.document("config/private").get().to_dict() or {}
 tok = (pv.get("tgToken") or "").strip(); chat = str(pv.get("tgChat") or "").strip()
 test = str(pv.get("tgTestChat") or "").strip(); admin = str(pv.get("tgAdmin") or "").strip()
-rep["set"] = {"token": bool(tok), "chat": chat, "test": test, "admin": admin, "inbound": pv.get("tgInbound", True)}
+rep["set"] = {"token": bool(tok), "chat": chat, "test": test, "admin": admin, "inbound": pv.get("tgInbound", True), "linkUsed": bool(pv.get("tgLinkUsed"))}
+rep["seen"] = pv.get("tgSeen") or []
 pp = db.document("config/push").get().to_dict() or {}
 rep["lastPost"] = {"at": str(pp.get("tgLast") or ""), "ok": pp.get("tgLastOk"), "err": str(pp.get("tgLastErr") or "")[:200]}
 
@@ -63,6 +64,8 @@ rep["bot"] = (me or {}).get("result", {}).get("username", "")
 if bot_id:
     wh = api("getWebhookInfo").get("result") or {}
     rep["webhook"] = {"url": bool(wh.get("url")), "pending": wh.get("pending_update_count"), "lastErr": wh.get("last_error_message", "")}
+    if test:
+        tg, td = channel(test); rep["testChat"] = td; rep["testChatId"] = td.get("id") if tg else None
     # --- القناة ---
     if not chat: ok("channel", False, "معرّف القناة فارغ بالإعدادات")
     else:
@@ -70,16 +73,18 @@ if bot_id:
         if good: ok("channel", True, "القناة صحيحة والبوت مشرف ويكدر ينشر")
         else:
             fixed = None
-            if "err" in d:   # المعرّف نفسه ما ينقرا — نجرب صيغ ثانية لنفس المعرّف
-                cands = [(v, *channel(v)) for v in variants(chat)]
+            if "err" in d:   # المعرّف نفسه ما ينقرا — نجرب: (1) صيغ ثانية لنفس المعرّف (2) القنوات اللي البوت انضاف بيها مشرف (يسجلها push.yml)
+                test_id = str((rep.get("testChatId") or ""))
+                seen_ch = [str(x["id"]) for x in (pv.get("tgSeen") or []) if isinstance(x, dict) and x.get("kind") == "chat" and x.get("id")]
+                cands = [(v, *channel(v)) for v in list(dict.fromkeys(variants(chat) + seen_ch))]
                 rep["tried"] = [{"v": v, "good": g, **x} for v, g, x in cands]
-                goods = [(v, x) for v, g, x in cands if g]
+                goods = {str(x["id"]): x for v, g, x in cands if g and str(x.get("id")) != test_id}
                 if len(goods) == 1:
-                    fixed = str(goods[0][1]["id"])
+                    x = next(iter(goods.values())); fixed = str(x["id"])
                     db.document("config/private").set({"tgChat": fixed}, merge=True)
                     db.collection("audit").add({"actor": "system", "actorName": "🤖 الفحص الآلي", "action": "settings", "target": "tgChat",
-                                                "detail": "تصحيح معرّف قناة التلگرام تلقائياً (القديم ما كان يشتغل، والجديد هو نفس القناة بصيغة رقمية)", "at": firestore.SERVER_TIMESTAMP})
-                    rep["fixed"] = {"from": chat, "to": fixed}
+                                                "detail": f"تصحيح معرّف قناة التلگرام تلقائياً: «{x.get('title', '')}» (المعرّف القديم ما كان يشتغل، وهاي القناة الوحيدة اللي البوت مشرف بيها)", "at": firestore.SERVER_TIMESTAMP})
+                    rep["fixed"] = {"from": chat, "to": fixed, "title": x.get("title", "")}
                 elif not rep.get("webhook", {}).get("url"):   # نشوف القنوات اللي البوت شافها (بدون ما نأكّد أي تحديث — ما يأثر على النشر)
                     u = api("getUpdates", timeout=0, limit=100)
                     seen = {}
@@ -87,18 +92,17 @@ if bot_id:
                         m = x.get("channel_post") or x.get("edited_channel_post") or (x.get("my_chat_member") or {})
                         c = m.get("chat") or {}
                         if c.get("type") in ("channel", "supergroup"): seen[c["id"]] = {"id": c["id"], "title": c.get("title", ""), "username": c.get("username", "")}
-                    rep["seen"] = list(seen.values())
-            if fixed: ok("channel", True, "معرّف القناة كان غلط — تصحّح تلقائياً للصيغة الرقمية ✓")
+                    rep["seenUpdates"] = list(seen.values())
+            if fixed: ok("channel", True, "معرّف القناة ما كان يشتغل — تصحّح تلقائياً للقناة الوحيدة اللي البوت مشرف بيها ✓ (انسجل بسجل العمليات)")
             elif "err" in d: ok("channel", False, "معرّف القناة ما ينقرا — إما غلط أو البوت مو مضاف للقناة")
             elif d.get("status") == "administrator": ok("channel", False, "البوت مشرف بالقناة بس ما عنده صلاحية «نشر الرسائل»")
             else: ok("channel", False, "البوت مو مشرف بالقناة — لازم ينضاف «مشرف» وبصلاحية «نشر الرسائل»")
-    if test:
-        tg, td = channel(test); rep["testChat"] = td
-        ok("testChat", tg, "قناة التجربة شغّالة" if tg else "قناة التجربة: البوت ما يكدر ينشر بيها (مو ضروري)")
+    if test: ok("testChat", bool(rep.get("testChatId")), "قناة التجربة شغّالة" if rep.get("testChatId") else "قناة التجربة: البوت ما يكدر ينشر بيها (مو ضروري)")
     # --- حساب الممثل (التنبيهات الخاصة) ---
     if not admin: ok("admin", False, "معرّف حسابك (chat id) فارغ بالإعدادات")
     else:
-        a = api("getChat", chat_id=admin); rep["admin"] = {"ok": a.get("ok"), "type": (a.get("result") or {}).get("type"), "err": a.get("description", "")}
+        a = api("getChat", chat_id=admin); ar = a.get("result") or {}
+        rep["admin"] = {"ok": a.get("ok"), "type": ar.get("type"), "name": (ar.get("first_name", "") + " " + ar.get("last_name", "")).strip(), "username": ar.get("username", ""), "err": a.get("description", "")}
         ok("admin", a.get("ok"),
            "حسابك يستلم رسائل البوت" if a.get("ok") else "البوت ما يكدر يراسلك — افتح البوت بالتلگرام واضغط Start (أو معرّف حسابك غلط)")
 

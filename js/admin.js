@@ -546,7 +546,7 @@ async function secSettings() {
       <label class="field"><span>APIKEY</span><input name="wak" dir="ltr" autocomplete="off" value="${esc(priv?.waKey || "")}" placeholder="123456"></label></div>
     <button class="btn block" type="button" id="watest">📲 رسالة تجربة على واتساب</button>
     <h3 class="mt">✈️ تنبيه الطلبات برسالة خاصة على تلگرام</h3>
-    <p class="muted small">أضمن من الواتساب ومجاني: بوت الدفعة يدزلك نفس التنبيه برسالة خاصة. (1) افتح البوت مالتكم بالتلگرام واضغط Start. (2) اضغط «🔎 جيب معرّفي» تحت — يلقى حسابك تلقائياً.</p>
+    <p class="muted small">أضمن من الواتساب ومجاني: بوت الدفعة يدزلك نفس التنبيه برسالة خاصة. (1) افتح البوت مالتكم بالتلگرام واضغط Start. (2) اضغط «🔎 جيب معرّفي» تحت — يلقى حسابك تلقائياً (إذا ما لكاه، انتظر 5 دقايق وجرّب).</p>
     <div class="two"><label class="field"><span>معرّف حسابك (chat id)</span><input name="tga" dir="ltr" inputmode="numeric" value="${esc(priv?.tgAdmin || "")}" placeholder="123456789"></label>
       <div class="field"><span>&nbsp;</span><button class="btn block" type="button" id="tgfind">🔎 جيب معرّفي</button></div></div>
     <button class="btn block" type="button" id="tgatest">✈️ رسالة تجربة على تلگرام</button>
@@ -563,9 +563,15 @@ async function secSettings() {
   const tgcall = async (m, body) => { const tk = f.tgt.value.trim(); if (!tk) throw new Error("notoken");
     const r = await fetch(`https://api.telegram.org/bot${tk}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }); return r.json(); };
   $("#tgfind").onclick = async () => {
-    try { const j = await tgcall("getUpdates", { limit: 50 }); const me = (j.result || []).map((u) => u.message && u.message.chat).filter((c) => c && c.type === "private").pop();
-      if (!me) return toast("ما لكيت — افتح البوت بالتلگرام واضغط Start أو دزله أي رسالة، وبعدين جرّب", "err");
-      f.tga.value = me.id; toast(`لكيته ✓ ${me.first_name || ""} — اضغط حفظ`, "ok");
+    try { let j = {}; try { j = await tgcall("getUpdates", { limit: 50 }); } catch (e) { if (e.message === "notoken") throw e; }
+      let me = (j.result || []).map((u) => u.message && u.message.chat).filter((c) => c && c.type === "private").pop();
+      if (!me) { // بوت الإشعارات يسحب رسائل البوت كل 5 دقايق ويحفظ آخر من راسله
+        const pv = await S.api.get("config/private").catch(() => null);
+        const s = ((pv && pv.tgSeen) || []).filter((x) => x && x.kind === "user").sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+        if (s) me = { id: s.id, first_name: (s.name || "") + (s.username ? ` @${s.username}` : "") };
+      }
+      if (!me) return toast("ما لكيت — افتح البوت بالتلگرام واضغط Start، انتظر 5 دقايق وجرّب مرة ثانية", "err");
+      f.tga.value = me.id; toast(`لكيته ✓ ${me.first_name || ""} — تأكد إنه حسابك واضغط حفظ`, "ok");
     } catch (e) { toast(e.message === "notoken" ? "حط توكن البوت أول" : "تعذر الاتصال بالتلگرام", "err"); }
   };
   $("#tgatest").onclick = async () => {
