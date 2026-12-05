@@ -92,7 +92,14 @@ export function mdx(t) {
     if (tbl) flush();
     if (!s) { flush(); return; }
     if ((m = s.match(/^#{1,4}\s+(.+)/))) { flush(); h += `<h4 dir="auto">${inl(m[1])}</h4>`; return; }
-    if ((m = s.match(/^[-*•]\s+(.+)/))) { if (!list || list.t !== "ul") { flush(); list = { t: "ul", i: [] }; } list.i.push(`<li dir="auto">${inl(m[1])}</li>`); return; }
+    if ((m = s.match(/^>\s*(.+)/))) { flush(); const t = m[1], w = /^(⚠️|🪤|trap|pitfall|exam)/i.test(t); h += `<p class="md-co ${w ? "warn" : ""}" dir="auto">${inl(t)}</p>`; return; }
+    if ((m = s.match(/^[-*•]\s+(.+)/))) {
+      const it = m[1].replace(/^\*\*([^*]+?):\*\*\s*/, "$1: ").replace(/^\*\*([^*:]+?)\*\*\s*:\s*/, "$1: "), kv = it.match(/^([^:*]{2,48}?)\s*:\s*(.+)$/);
+      if (kv && /^(not (mentioned|applicable|stated|specified|provided)|n\/?a\b|none mentioned|unknown)/i.test(kv[2].replace(/\*/g, "").trim())) return; // سطور فارغة مثل "Vector: Not mentioned" — نشيلها
+      if (!list || list.t !== "ul") { flush(); list = { t: "ul", i: [] }; }
+      list.i.push(kv && kv[1].split(/\s+/).length <= 6 && !/[.;]/.test(kv[1]) ? `<li class="kv" dir="auto"><span class="k">${inl(kv[1].trim())}</span><span class="v">${inl(kv[2].trim())}</span></li>` : `<li dir="auto">${inl(it)}</li>`);
+      return;
+    }
     if ((m = s.match(/^\d+[.)]\s+(.+)/))) { if (!list || list.t !== "ol") { flush(); list = { t: "ol", i: [] }; } list.i.push(`<li dir="auto">${inl(m[1])}</li>`); return; }
     flush(); h += `<p dir="auto">${inl(s)}</p>`;
   });

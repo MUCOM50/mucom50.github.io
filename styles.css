@@ -2624,3 +2624,22 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
 .zx-up>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .zx-up b{font-size:.98rem;font-weight:800;line-height:1.35}.zx-up small{font-size:.74rem;color:var(--z-muted);line-height:1.5}
 .zx-up>em{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:1.35rem;color:var(--z-bg);background:var(--z-gold-grad);background-size:200% 100%;box-shadow:0 6px 16px -6px rgba(214,180,108,.7)}
+/* ===== قراءة الخلاصة: أوضح وأجذب (Label: value ← صفوف، > ← فكرة القسم، ⚠️ ← فخ) ===== */
+.st-sec{padding:14px 16px 12px}
+.st-sec h4{font-size:1.02rem;font-weight:800;letter-spacing:.01em;line-height:1.4;margin-bottom:8px}
+.st-sb{line-height:1.6}
+.st-sb ul{list-style:none;padding:0;margin:6px 0}
+.st-sb ul>li{position:relative;padding:5px 0 5px 14px}
+.st-sb ul>li::before{content:"";position:absolute;left:2px;top:.95em;width:5px;height:5px;border-radius:50%;background:var(--acc);opacity:.7}
+.st-sb ul>li+li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.st-sb li.kv{display:grid;grid-template-columns:minmax(84px,34%) 1fr;gap:10px;padding:7px 0;align-items:baseline}
+.st-sb li.kv::before{display:none}
+.st-sb li.kv .k{font-size:.72rem;font-weight:700;letter-spacing:.02em;color:var(--acc);opacity:.92;line-height:1.35}
+.st-sb li.kv .v{font-size:.92em;color:var(--ink);line-height:1.5}
+.st-sb b{color:#F2DDA6;font-weight:700}
+.md-co{margin:2px 0 10px;padding:9px 12px;border-radius:12px;font-weight:600;line-height:1.55;background:color-mix(in srgb,var(--acc) 12%,transparent);border-inline-start:3px solid var(--acc)}
+.md-co.warn{background:rgba(224,120,90,.10);border-inline-start-color:#E0785A;color:#F3D6CC;font-weight:500;font-size:.9em}
+.md-co{color:var(--ink)}
+.st-sb h4{font-size:.9rem;margin:12px 0 4px;color:var(--ink)}
+.st-sb ol{padding-left:20px}.st-sb ol>li{padding:3px 0}
+@media (max-width:360px){.st-sb li.kv{grid-template-columns:1fr;gap:2px}}

@@ -74,7 +74,14 @@ function partsOf(pages) {
 
 /* ---------- الخلاصة بالمساعد ---------- */
 const ASK = (title) => `This is study material a medical student uploaded: "${title}".
-1) "digest": rewrite ALL of its educational content as dense structured study notes in English (headings with #, bullet points, keep every fact, number, drug name, classification, mechanism, table (as rows "a | b | c") and clinical point; skip decoration). Max ~2500 words. Do not add facts that are not in the material.
+1) "digest": turn ALL of its educational content into engaging, exam-focused study notes in English that are a pleasure to read on a phone:
+ - One "# " heading per topic/organism/drug/disease (numbered like the material if it is numbered).
+ - Right under each heading, ONE line starting with "> " = the single most important idea of that section in plain words (the hook).
+ - Then short bullets (max ~14 words each). Use "- Label: value" for facts (e.g. "- Infective stage: **metacercaria**"). **Bold** the words an examiner looks for (names, stages, drugs, numbers, key signs).
+ - Comparisons/classifications as tables ("| a | b |" rows with a header row).
+ - If the material implies a classic exam trap or confusion, add a line "> ⚠️ Trap: ..." at the end of that section.
+ - NEVER write lines like "Not mentioned", "Not applicable" or "N/A" — just leave that point out. No filler, no decoration, no repeating.
+ - Keep every real fact, number, drug name, mechanism and clinical point from the material. Do not add facts that are not in the material. Max ~2500 words.
 2) "topics": 3-7 main topics (short textbook phrases).
 JSON only: {"digest":"...","topics":["..."]}`;
 // الملف المصوّر الكبير: نرسم الصفحات المطلوبة بس (وقت المعالجة، مو كلها مرة وحدة — حتى الذاكرة ما تنفجر)
@@ -234,13 +241,24 @@ export async function resume(g, onDone) {
   const step = (t) => { const pr = $("#mn-p", b); if (pr) pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
   try {
     let plan;
-    if (grp.length === 1 && grp[0].n === 1) plan = [{ from: 1, to: 0, blob: f }];
+    if (grp.length === 1 && grp[0].n === 1 && !grp[0].scan) plan = [{ from: 1, to: 0, blob: f }];
     else { step("يقرا النص…"); const info = grp.every((m) => m.scan) ? { pages: [] } : await pdfInfo(f, true); plan = grp.map((m) => { if (m.scan) { const pg = m.pend || { from: m.pages[0], to: m.pages[1] }; return { from: pg.from, to: pg.to, scan: f }; } const pg = m.pend || (m.pages ? { from: m.pages[0], to: m.pages[1] } : { from: 1, to: info.n }); return { from: pg.from, to: pg.to, text: info.pages.slice(pg.from - 1, pg.to).map((t, i) => `[page ${pg.from + i}] ${t}`) }; }); }
     await process(grp, plan, grp[0].base || grp[0].title, step);
   } catch (e) { console.error(e); }
   closeSheet();
   const left = grp.filter((m) => !m.ok).length;
   toast(left ? `باقي ${left} — ${errMsg({ message: grp.find((m) => !m.ok).err })}` : "⚡ كملت", left ? "err" : "ok");
+  if (onDone) onDone();
+}
+// ✨ يعيد صياغة الخلاصة بالشكل الجديد (من الملف المحفوظ بالتلفون). إذا فشل، الخلاصة القديمة تبقى
+export async function regen(g, onDone) {
+  const grp = items().filter((m) => m.g === g && m.ok); if (!grp.length) return;
+  if (!(await getFile(g))) return toast("الملف الأصلي مو محفوظ بهالتلفون — ارفعها من جديد", "err");
+  grp.forEach((m) => { m.ok = false; if (m.pages && !m.pend && (m.n > 1 || m.scan)) m.pend = { from: m.pages[0], to: m.pages[1] }; });
+  Z.save();
+  await resume(g, () => {});
+  let kept = 0; grp.forEach((m) => { if (!m.ok && LS(LSK(m.id))) { m.ok = true; delete m.pend; delete m.err; kept++; } });
+  Z.save(); if (kept) toast(`${kept} جزء بقى بالشكل القديم — جرّب بعدين`, "err");
   if (onDone) onDone();
 }
 export async function remove(g) {
@@ -274,9 +292,11 @@ export function render(el, open) {
     const g = b.dataset.more, m = items().find((x) => x.g === g);
     const s = openSheet(`<div class="form"><h2 dir="auto">${esc(m.base || m.title)}</h2>
       <button class="btn block" id="mn-of">📄 افتح الملف الأصلي</button>
+      ${m.photos ? "" : `<button class="btn block" id="mn-rg">✨ أعد صياغة الخلاصة <small class="muted">(بالشكل الجديد الأوضح)</small></button>`}
       <button class="btn block" id="mn-rn">✏️ غيّر الاسم</button>
       <button class="btn block danger" id="mn-rm">🗑️ احذفها من تلفوني</button></div>`);
     $("#mn-of", s).onclick = () => openOriginal(m.id);
+    const rg = $("#mn-rg", s); if (rg) rg.onclick = () => { const n = items().filter((x) => x.g === g && x.ok).length; if (!confirm(`تنعاد صياغة الخلاصة بالشكل الجديد — تستهلك ${n} من طاقة المساعد اليومية. نكمل؟`)) return; closeSheet(); regen(g, rerender); };
     $("#mn-rn", s).onclick = () => { const t = prompt("الاسم الجديد", m.base || m.title); if (!t) return; items().filter((x) => x.g === g).forEach((x) => { x.base = t.trim().slice(0, 90); x.title = x.n > 1 ? `${x.base} — ${x.k}/${x.n}` : x.base; }); Z.save(); closeSheet(); rerender(); };
     $("#mn-rm", s).onclick = async () => { if (!confirm("تنحذف الملزمة وخلاصتها وتقدّمك بيها من هالتلفون. متأكد؟")) return; await remove(g); closeSheet(); rerender(); toast("انحذفت"); };
   }));
