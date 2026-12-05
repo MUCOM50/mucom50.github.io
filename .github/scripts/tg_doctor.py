@@ -64,6 +64,9 @@ rep["bot"] = (me or {}).get("result", {}).get("username", "")
 if bot_id:
     wh = api("getWebhookInfo").get("result") or {}
     rep["webhook"] = {"url": bool(wh.get("url")), "pending": wh.get("pending_update_count"), "lastErr": wh.get("last_error_message", "")}
+    if not wh.get("url"):   # نفس أنواع التحديثات اللي push.yml يعالجها (رسائل الممثل + إضافة البوت مشرف) — بدون offset فما يأكّد/يضيّع أي تحديث
+        sf = api("getUpdates", timeout=0, limit=1, allowed_updates=json.dumps(["channel_post", "edited_channel_post", "message", "my_chat_member"]))
+        rep["filter"] = bool(sf.get("ok"))
     if test:
         tg, td = channel(test); rep["testChat"] = td; rep["testChatId"] = td.get("id") if tg else None
     # --- القناة ---
