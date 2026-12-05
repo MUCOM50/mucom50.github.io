@@ -503,6 +503,8 @@ function updateBadge() {
   const n = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length;
   b.textContent = n > 99 ? "99+" : n || "";
   const hb = $("#hb");
+  const fh = $("#fh-n"); if (fh && S.annsLoaded) { fh.textContent = n ? `🔵 ${n > 99 ? "99+" : n} ما قريتها` : "كلشي مقروء ✓"; fh.className = n ? "on" : "ok";
+    fh.onclick = () => { if (!n) return; S.cat = "unread"; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x.dataset.cat === "unread")); renderFeedList(); }; }
   if (hb && S.annsLoaded) { hb.hidden = false; hb.className = "hello-badge" + (n ? "" : " ok"); hb.textContent = n ? `${n > 99 ? "99+" : n} جديد` : "كلشي مقروء ✓"; }
 }
 
@@ -510,8 +512,9 @@ function updateBadge() {
 function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
     ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${greeting()}
-    ${notifBanner()}<div id="hubcard"></div><div id="semcard"></div>`}
-    <div class="search">${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
+    ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
+    <div class="feed-h"><h2>📣 التبليغات</h2><span class="fh-r"><button id="fh-n" type="button"></button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث في التبليغات">${icon.search}</button></span></div>
+    <div class="search" id="fsearch" ${S.q ? "" : "hidden"}>${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
     <div class="cats" role="tablist">
       ${[["all", "الكل"], ...(S.guest ? [] : [["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"]]), ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
@@ -519,10 +522,20 @@ function renderFeed() {
     ${S.guest ? "" : `<div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
-  else { bindNotifBanner(); renderFun(); startPresence(); import("./examhub.js").then((m) => m.hubCard($("#hubcard"))).catch((e) => console.warn(e)); import("./seminars.js").then((m) => m.semCard($("#semcard"))).catch((e) => console.warn(e)); }
+  else { bindNotifBanner(); renderFun(); startPresence();
+    Promise.allSettled([import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard")))]).then(nowStrip); }
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
+  $("#fh-q").onclick = () => { const f = $("#fsearch"); f.hidden = !f.hidden; if (!f.hidden) $("#q").focus(); else if (S.q) { S.q = ""; $("#q").value = ""; renderFeedList(); } };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
+}
+// «مهم هسة»: البطاقات المؤقتة (امتحان، سمنار…) بشريط أفقي مدمج حتى التبليغات تطلع بالشاشة الأولى
+function nowStrip() {
+  const st = $("#nowstrip"), dots = $("#nsdots"); if (!st) return;
+  const items = $$(".ns-i", st).filter((x) => x.innerHTML.trim()); $$(".ns-i", st).forEach((x) => (x.hidden = !x.innerHTML.trim()));
+  st.hidden = !items.length; st.classList.toggle("one", items.length === 1);
+  if (!dots) return; dots.innerHTML = items.length > 1 ? items.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : "";
+  st.onscroll = () => { const w = st.firstElementChild ? items[0].offsetWidth : 1, i = Math.round(Math.abs(st.scrollLeft) / (w + 10)); $$("i", dots).forEach((d, j) => d.classList.toggle("on", j === i)); };
 }
 // شريط تفعيل الإشعارات — يطلع بالصفحة الرئيسية لحد ما الطالب يفعّلها
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -591,7 +604,7 @@ function renderFeedList() {
   el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
   if (!S.guest && S.cat === "all" && !q) {
     const un = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length, na = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && needsAck(a)).length;
-    if (un || na) el.insertAdjacentHTML("afterbegin", `<div class="unbar">${un ? `<button data-go="unread">🔵 عندك <b>${pl(un, "تبليغ")}</b> ما قريته</button>` : ""}${na ? `<button data-go="ack" class="ak">✋ <b>${na}</b> يحتاج تأكيدك</button>` : ""}</div>`);
+    if (na) el.insertAdjacentHTML("afterbegin", `<div class="unbar">${""}${na ? `<button data-go="ack" class="ak">✋ <b>${na}</b> يحتاج تأكيدك</button>` : ""}</div>`);
     $$("[data-go]", el).forEach((b) => (b.onclick = () => { S.cat = b.dataset.go; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x.dataset.cat === S.cat)); renderFeedList(); }));
   }
   $$("[data-ann]", el).forEach((c) => (c.onclick = () => openAnn(c.dataset.ann)));
