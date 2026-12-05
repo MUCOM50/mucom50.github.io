@@ -534,6 +534,11 @@ async function secSettings() {
     <div class="two"><label class="field"><span>رقمك (دولي)</span><input name="wap" dir="ltr" inputmode="tel" value="${esc(priv?.waPhone || "")}" placeholder="+9647XXXXXXXXX"></label>
       <label class="field"><span>APIKEY</span><input name="wak" dir="ltr" autocomplete="off" value="${esc(priv?.waKey || "")}" placeholder="123456"></label></div>
     <button class="btn block" type="button" id="watest">📲 رسالة تجربة على واتساب</button>
+    <h3 class="mt">✈️ تنبيه الطلبات برسالة خاصة على تلگرام</h3>
+    <p class="muted small">أضمن من الواتساب ومجاني: بوت الدفعة يدزلك نفس التنبيه برسالة خاصة. (1) افتح البوت مالتكم بالتلگرام واضغط Start. (2) اضغط «🔎 جيب معرّفي» تحت — يلقى حسابك تلقائياً.</p>
+    <div class="two"><label class="field"><span>معرّف حسابك (chat id)</span><input name="tga" dir="ltr" inputmode="numeric" value="${esc(priv?.tgAdmin || "")}" placeholder="123456789"></label>
+      <div class="field"><span>&nbsp;</span><button class="btn block" type="button" id="tgfind">🔎 جيب معرّفي</button></div></div>
+    <button class="btn block" type="button" id="tgatest">✈️ رسالة تجربة على تلگرام</button>
     <details class="mt"><summary class="muted small">متقدم: Webhook (n8n)</summary>
     <label class="field"><span>رابط Webhook</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label></details>
     <div class="row-actions"><button class="btn primary" type="submit">حفظ</button><button class="btn" type="button" id="twh">إرسال رسالة تجربة للقناة</button></div></form>`;
@@ -543,6 +548,19 @@ async function secSettings() {
     if (!/^\+\d{9,15}$/.test(wap) || !wak) return toast("اكتب رقمك والـ APIKEY أول", "err");
     const u = `https://api.callmebot.com/whatsapp.php?${new URLSearchParams({ phone: wap, apikey: wak, text: "✅ تجربة من منصة MUCOM 50 — تنبيه الطلبات يشتغل" })}`;
     fetch(u, { mode: "no-cors" }).then(() => toast("انرسلت — إذا ما وصلتك خلال دقيقة تأكد من الرقم والمفتاح", "ok")).catch(() => window.open(u, "_blank"));
+  };
+  const tgcall = async (m, body) => { const tk = f.tgt.value.trim(); if (!tk) throw new Error("notoken");
+    const r = await fetch(`https://api.telegram.org/bot${tk}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }); return r.json(); };
+  $("#tgfind").onclick = async () => {
+    try { const j = await tgcall("getUpdates", { limit: 50 }); const me = (j.result || []).map((u) => u.message && u.message.chat).filter((c) => c && c.type === "private").pop();
+      if (!me) return toast("ما لكيت — افتح البوت بالتلگرام واضغط Start أو دزله أي رسالة، وبعدين جرّب", "err");
+      f.tga.value = me.id; toast(`لكيته ✓ ${me.first_name || ""} — اضغط حفظ`, "ok");
+    } catch (e) { toast(e.message === "notoken" ? "حط توكن البوت أول" : "تعذر الاتصال بالتلگرام", "err"); }
+  };
+  $("#tgatest").onclick = async () => {
+    const id = f.tga.value.trim(); if (!id) return toast("جيب معرّفك أول", "err");
+    try { const j = await tgcall("sendMessage", { chat_id: id, text: "✅ تجربة من منصة MUCOM 50 — تنبيه الطلبات يوصلك هنا" }); toast(j.ok ? "انرسلت ✓ شوف التلگرام" : (j.description || "ما انرسلت"), j.ok ? "ok" : "err"); }
+    catch (e) { toast("تعذر الإرسال", "err"); }
   };
   const XM = await import("./aiproviders.js");
   const provEditor = (rootSel, addSel, init) => {
@@ -611,7 +629,9 @@ async function secSettings() {
       const wap = f.wap.value.replace(/[\s-]/g, ""), wak = f.wak.value.trim();
       if (wap && !/^\+\d{9,15}$/.test(wap)) return toast("رقم الواتساب لازم بالصيغة الدولية مثل +9647…", "err");
       if (wak && !/^[\w-]{4,40}$/.test(wak)) return toast("الـ APIKEY شكله مو صحيح", "err");
-      await S.api.set("config/private", { waPhone: wap, waKey: wak }, true);
+      const tga = f.tga.value.trim();
+      if (tga && !/^-?\d{4,20}$/.test(tga)) return toast("معرّف التلگرام لازم أرقام بس", "err");
+      await S.api.set("config/private", { waPhone: wap, waKey: wak, tgAdmin: tga }, true);
       await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");

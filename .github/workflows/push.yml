@@ -102,7 +102,8 @@ jobs:
           try:
               pv2 = db.document("config/private").get().to_dict() or {}
               wp, wk = (pv2.get("waPhone") or "").strip(), (pv2.get("waKey") or "").strip()
-              if wp and wk:
+              tgk, tga = (pv2.get("tgToken") or "").strip(), str(pv2.get("tgAdmin") or "").strip()
+              if (wp and wk) or (tgk and tga):
                   wref = db.document("config/waState"); ws = (wref.get().to_dict() or {})
                   tks = list(db.collection("tickets").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(15).stream())
                   last = ws.get("last")
@@ -114,11 +115,17 @@ jobs:
                       for t in new:
                           d = t.to_dict()
                           txt = f"🔔 *طلب جديد بالمنصة*\n{TT.get(d.get('type'), '📝 طلب')} · كروب {d.get('subgroup', '')}{' · مجهول' if d.get('anonymous') else ''}\n«{(d.get('subject') or '')[:90]}»\n\nافتح المنصة ← الطلبات:\n{SITE}"
-                          u = "https://api.callmebot.com/whatsapp.php?" + urllib.parse.urlencode({"phone": wp, "text": txt, "apikey": wk})
-                          try:
-                              r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mucom50"}), timeout=25).read().decode("utf-8", "ignore")
-                              print("wa", t.id, "ok" if ("queued" in r.lower() or "sent" in r.lower()) else r[:160])
-                          except Exception as e: print("wa failed", t.id, e)
+                          if wp and wk:
+                              u = "https://api.callmebot.com/whatsapp.php?" + urllib.parse.urlencode({"phone": wp, "text": txt, "apikey": wk})
+                              try:
+                                  r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mucom50"}), timeout=25).read().decode("utf-8", "ignore")
+                                  print("wa", t.id, "ok" if ("queued" in r.lower() or "sent" in r.lower()) else r[:160])
+                              except Exception as e: print("wa failed", t.id, e)
+                          if tgk and tga:   # نفس التنبيه برسالة خاصة من بوت الدفعة لحساب الممثل
+                              try:
+                                  body = json.dumps({"chat_id": tga, "text": txt.replace("*", ""), "disable_web_page_preview": True}).encode()
+                                  urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tgk}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20); print("tg-admin", t.id, "ok")
+                              except Exception as e: print("tg-admin failed", t.id, e)
                           wref.set({"last": d["createdAt"]}, merge=True); time.sleep(4)
           except Exception as e: print("wa section error", e)
           # ---------- 2) إشعارات التلفون (FCM) عن طريق «مواضيع» ----------
