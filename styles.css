@@ -2011,3 +2011,18 @@ html.locked, html:has(body.locked), html:has(body.study-on), html:has(.img-zoom)
 .crow.gsrow .u-side{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin-top:8px}
 /* زر «تبليغ جديد» ما يطلع بالإدارة — كان يغطي زر الإرسال مال مساعد الإدارة والحقول */
 body.tab-admin .fab{display:none}
+
+/* 📄 الملف الشامل + صوره + الأسئلة الـ18 */
+.hb-file{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin:0 0 14px}
+.hb-file>span{font-size:1.6rem;line-height:1}.hb-file strong{display:block}.hb-file small{display:block;color:var(--muted);font-size:.78rem;line-height:1.6}
+.hb-file small.w{color:#a5672a;margin-top:2px}.hb-file .hb-row{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.hb-gh{margin:14px 2px 8px;font-size:.92rem}.hb-gh small{color:var(--muted);font-weight:500}
+.hb-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.hb-fgrid button{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid var(--line);padding:0;background:#111;cursor:zoom-in}
+.hb-fgrid img{width:100%;height:100%;object-fit:cover}
+.hb-fgrid span{position:absolute;inset-inline:0;bottom:0;padding:3px 6px;font-size:.64rem;line-height:1.35;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.78));text-align:left}
+.hb-fgrid span i{font-style:italic;opacity:.85}
+.hb-fix{margin-top:10px;padding:8px 10px;border-radius:10px;background:#fbeedd;color:#6b4316;font-size:.8rem;line-height:1.6;text-align:right;direction:rtl}
+#study .hb-fix{background:rgba(231,184,77,.12);color:var(--ink)}
+.sm-th.sm-more{background:var(--card);color:var(--ink);font-size:.72rem;line-height:1.5;cursor:pointer;display:grid;place-items:center;text-align:center}
+#sm-qz .sm-btn+.sm-btn{margin-top:8px}

@@ -182,7 +182,7 @@ function read(i) {
       <div class="sm-bx" dir="ltr">${K.nl(p.f[bk])}</div>${rc ? `<div class="sm-cv">👆 اضغط حتى تكشف</div><div class="sm-self"><button data-sf="1">✓ تذكّرتها</button><button data-sf="0">✗ ما تذكّرتها</button></div>` : ""}</section>`).join("")}
       <section class="sm-br"><h4>🧫 سلايدات الملزمة</h4><ul class="sm-bx" dir="ltr">${p.sp.map((x) => `<li><b>${esc(x.gen ? x.n + " (" + p.n.split(" ")[0] + " spp.)" : x.n)}:</b> ${esc(x.d)}</li>`).join("")}</ul></section></div>
     <section class="sm-ai"><h3>🤖 المساعد</h3><div class="sm-aib">${[["exp", "اشرحلي بالعراقي"], ["mn", "🧠 حيلة حفظ"], ["id", "🔬 شلون أميّزه بالمحطة"], ["q", "❓ اسألني سؤال محطة"]].map(([kk, t]) => `<button data-ai="${kk}">${t}</button>`).join("")}</div><div id="sm-aio">${AIC[i] ? AIC[i] : ""}</div></section>
-    <section class="sm-qz"><h3>⚡ اختبر نفسك</h3><div id="sm-qz"><button class="sm-btn" id="sm-qs">3 أسئلة سريعة على ${esc(p.n)}</button></div></section>
+    <section class="sm-qz"><h3>⚡ اختبر نفسك</h3><div id="sm-qz"><button class="sm-btn" id="sm-qs">3 أسئلة سريعة على ${esc(p.n)}</button><button class="sm-btn" id="sm-q18">🗂️ الأسئلة الـ18 (مصحّحة)</button></div></section>
     <section class="sm-note"><h3>📝 ملاحظتي</h3><textarea id="sm-nt" rows="3" maxlength="2000" placeholder="اكتب اللي تريد تتذكره — حيلة، مقارنة، شي غلطت بيه…" dir="auto">${esc(D.notes[i] || "")}</textarea></section>
     <div class="sm-end"><button class="sm-btn ${D.flag[i] ? "on" : ""}" id="sm-fl">⭐ ${D.flag[i] ? "شيلها من المراجعة" : "خليها للمراجعة"}</button>
       <button class="sm-cta" id="sm-dn">${done(i) ? (k + 1 < K.IDS.length ? "التالي ‹" : "إنهاء الجلسة") : `✓ خلصته${k + 1 < K.IDS.length ? " — التالي ‹" : ""}`}</button></div>
@@ -203,18 +203,26 @@ function read(i) {
   $("#sm-ask", R).onclick = () => $(".sm-ai", R).scrollIntoView({ behavior: "smooth", block: "start" });
   $$("[data-ai]", R).forEach((b) => (b.onclick = () => aiAsk(i, b.dataset.ai, b)));
   $("#sm-qs", R).onclick = () => miniQuiz(i);
+  $("#sm-q18", R).onclick = () => K.q18For([i]);
 }
 async function strip(i, net = false) {
   const el = $("#sm-strip", R); if (!el) return;
-  // الصور تنقرا من السيرفر بس إذا ضغط الطالب — وإذا موجودة بالكاش تطلع مباشرة بلا أي قراءة
+  // 1) صور الملف الشامل: ملفات ثابتة (ما تصرف أي قراءة من السيرفر) — تطلع فوراً
+  const M = await K.fileImgs().catch(() => ({}));
+  const order = ["adult", "scolex", "mature", "gravid", "cyst", "sand", "cercaria", "egg", "life", "card"];
+  const F = (M[i] || []).slice().sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k)).map((x) => ({ ...x, cap: `${K.P(i).n} — ${K.kName(i, x.k)}` }));
+  // 2) صور الطلاب من المختبر: من السيرفر بس إذا ضغط (أو إذا موجودة بالكاش)
   const A = await K.loadPics(false, !net).catch(() => []);
   if (!R || CUR !== i) return;
-  if (!A) { el.innerHTML = `<button class="sm-ph sm-load" id="sm-ld">🖼️ اعرض صور سلايدات المختبر</button>`; $("#sm-ld", el).onclick = () => { el.innerHTML = `<div class="sm-ph">🖼️ يحمّل…</div>`; strip(i, true); }; return; }
-  const L = A.filter((x) => x.para === i);
-  if (!R || CUR !== i) return;
-  el.innerHTML = L.length ? L.slice(0, 12).map((x, k) => `<button class="sm-th" data-z="${k}"><img src="${x.t}" alt=""><span dir="ltr">${esc(x.sp || "")}</span></button>`).join("")
-    : `<div class="sm-ph">ماكو صور سلايدات لهذا الطفيلي بعد — <button class="lnk" id="sm-up">ارفع صورة من المختبر</button></div>`;
+  const L = A ? A.filter((x) => x.para === i) : [];
+  const fh = F.map((x, k) => `<button class="sm-th" data-fz="${k}"><img src="data/para2/img/${x.f}" alt="" loading="lazy"><span dir="ltr">${esc(K.kName(i, x.k))}</span></button>`).join("");
+  const sh = L.slice(0, 12).map((x, k) => `<button class="sm-th" data-z="${k}"><img src="${x.t}" alt=""><span dir="ltr">📸 ${esc(x.sp || "")}</span></button>`).join("");
+  const more = !A ? `<button class="sm-th sm-more" id="sm-ld">📸<br>صور الطلاب<br>من المختبر</button>`
+    : !L.length ? `<button class="sm-th sm-more" id="sm-up">📸<br>ارفع صورة<br>من المختبر</button>` : "";
+  el.innerHTML = fh + sh + more || `<div class="sm-ph">ماكو صور لهذا الطفيلي بعد</div>`;
+  $$("[data-fz]", el).forEach((b) => (b.onclick = () => K.zoomList(F, +b.dataset.fz)));
   $$("[data-z]", el).forEach((b) => (b.onclick = () => import("./slides.js").then((m) => m.zoomSlides(L, +b.dataset.z))));
+  const ld = $("#sm-ld", el); if (ld) ld.onclick = () => { ld.textContent = "…"; strip(i, true); };
   const u = $("#sm-up", el); if (u) u.onclick = () => import("./slides.js").then((m) => m.openSmartSlides({ para: i, onDone: () => K.loadPics(true).then(() => strip(i)) }));
 }
 
