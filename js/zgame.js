@@ -8,6 +8,7 @@ import { $, $$, esc, toast, openSheet } from "./ui.js";
 import * as Z from "./zonecore.js";
 import { zi } from "./zicons.js";
 import { S } from "./state.js";
+import { INC } from "./data.js";
 
 const DAY = 864e5;
 export const RANKS = [
@@ -147,4 +148,123 @@ export async function wrapped() {
   const file = new File([blob], "zone-week.png", { type: "image/png" });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "أسبوعي بالزون" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   const u = URL.createObjectURL(blob), b = openSheet(`<div class="zc"><h2>ملخص أسبوعك</h2><img src="${u}" alt="ملخص الأسبوع" style="width:100%;border-radius:18px"><a class="zx-go" style="margin-top:12px;justify-content:center" href="${u}" download="zone-week.png">احفظ الصورة</a></div>`, "full");
+}
+
+/* ================= دوري الكروبات (أسبوعي — يتصفّر كل جمعة) =================
+   مستند واحد league/<أول يوم بالأسبوع> بيه مجموع ثواني التركيز لكل كروب (A, B, A1…B6)
+   الكتابة: كل طالب يضيف وقته الجديد لكروبه (مرة كل ساعتين على الأكثر، ≥ 5 دقايق)
+   القراءة: مرة كل ساعة (كاش بالتلفون) — يعني قراءات قليلة جداً */
+const LG_KEYS = ["A", "B", ...["A", "B"].flatMap((g) => [1, 2, 3, 4, 5, 6].map((n) => g + n))];
+const mySub = () => { const s = String((S.profile && S.profile.subgroup) || "").toUpperCase().replace(/\s/g, ""); return /^[AB][1-6]$/.test(s) ? s : ""; };
+export async function leagueSync() {
+  const z = Z.zone(), wk = weekKey(), sub = mySub(); if (!sub || S.guest || !S.api) return null;
+  z.lg = z.lg && z.lg.wk === wk ? z.lg : { wk, pushed: 0, at: 0 };
+  if (z.lg.off && Date.now() - z.lg.off < DAY) return { off: true };
+  const ws = weekStart(), weekSecs = Array.from({ length: 7 }, (_, i) => ws + i * DAY).reduce((a, t) => a + Z.daySecs(t), 0);
+  let delta = Math.min(14400, Math.floor(weekSecs - z.lg.pushed));
+  if (delta >= 300 && Date.now() - (z.lg.at || 0) > 2 * 36e5) {
+    try { await S.api.set(`league/${wk}`, { [sub]: INC(delta), [sub[0]]: INC(delta) }, true); z.lg.pushed += delta; z.lg.at = Date.now(); delete z.lg.off; z.lgc = null; Z.save(); }
+    catch (e) { console.warn("league", e); if (/permission/i.test(String(e && (e.code || e.message)))) { z.lg.off = Date.now(); Z.save(); return { off: true }; } }
+  }
+  if (z.lgc && z.lgc.wk === wk && Date.now() - z.lgc.t < 36e5) return { d: z.lgc.d, sub };
+  const d = await S.api.get(`league/${wk}`).catch(() => null);
+  z.lgc = { wk, t: Date.now(), d: d || {} }; Z.save();
+  return { d: d || {}, sub };
+}
+export function leagueHtml(L) {
+  if (!L || L.off || !L.d) return "";
+  const d = L.d, a = +d.A || 0, b = +d.B || 0, tot = a + b, subs = LG_KEYS.slice(2).map((k) => ({ k, s: +d[k] || 0 })).filter((x) => x.s > 0).sort((x, y) => y.s - x.s);
+  const left = Math.max(0, Math.ceil((weekStart() + 7 * DAY - Date.now()) / DAY)), h = (s) => (s >= 3600 ? `${Math.round(s / 360) / 10} س` : `${Math.round(s / 60)} د`);
+  return `<h3 class="sx-h">دوري الكروبات <small class="sx-hs">ساعات التركيز هالأسبوع · يتصفّر بعد ${left} ${left === 1 ? "يوم" : "أيام"}</small></h3>
+    <div class="zl"><div class="zl-ab"><b class="${a >= b ? "lead" : ""}">A<small>${h(a)}</small></b><div class="zl-bar"><i style="width:${tot ? (a / tot) * 100 : 50}%"></i></div><b class="${b > a ? "lead" : ""}">B<small>${h(b)}</small></b></div>
+      ${subs.length ? `<ol class="zl-sub">${subs.map((x, i) => `<li class="${x.k === L.sub ? "me" : ""}"><span>${i + 1}</span><b>${x.k}</b><i><u style="width:${(x.s / subs[0].s) * 100}%"></u></i><em>${h(x.s)}</em></li>`).join("")}</ol>` : `<p class="zc-s small">بعد محد سجّل وقت هالأسبوع — كن أول واحد لكروبك.</p>`}
+      <p class="zl-n">وقتك ينضاف لكروب ${L.sub} تلقائياً من تدرس بالزون. ماكو أسماء — بس مجموع كل كروب.</p></div>`;
+}
+// للكادر: قاعدة Firestore اللازمة حتى يشتغل الدوري
+export const LEAGUE_RULES = `    // ⚡ دوري الكروبات بالزون: كل طالب يضيف وقته لكروبه بس (زيادة ≤ 4 ساعات بكل كتابة)
+    function lgKeys() { return ['A','B','A1','A2','A3','A4','A5','A6','B1','B2','B3','B4','B5','B6']; }
+    function lgOld(k) { return resource != null && k in resource.data ? resource.data[k] : 0; }
+    function lgOk(k) { return !(k in request.resource.data) || (request.resource.data[k] is int && request.resource.data[k] >= lgOld(k) && request.resource.data[k] <= lgOld(k) + 14400); }
+    match /league/{wk} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(lgKeys())
+        && lgOk('A') && lgOk('B') && lgOk('A1') && lgOk('A2') && lgOk('A3') && lgOk('A4') && lgOk('A5') && lgOk('A6')
+        && lgOk('B1') && lgOk('B2') && lgOk('B3') && lgOk('B4') && lgOk('B5') && lgOk('B6');
+    }`;
+
+/* ================= المبارزة 1 ضد 1 (بالرابط — صفر قراءات) =================
+   المتحدّي يولّد 6 أسئلة من محاضرة (طاقة وحدة)، يحلها، ويرسل رابط فيه نفس الأسئلة ونتيجته.
+   صديقه يفتح الرابط، يحل نفس الأسئلة، ويطلع منو فاز — ويكدر يرجّع الرابط بالنتيجتين. */
+const b64e = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64d = (s) => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))));
+const me = () => ((S.profile && (S.profile.officialName || S.profile.name)) || "طالب").split(" ").slice(0, 2).join(" ");
+export async function duelNew(l, dg) {
+  if (!dg || !dg.text) return toast("المبارزة تحتاج خلاصة المحاضرة أول", "err");
+  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("arena", 16)} <span>مبارزة</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zd-b"><div class="zv-wait"><i class="spin-d"></i> يجهّز 6 أسئلة…</div></div></div>`, "full");
+  try {
+    const m = await import("./ai.js"); if (!(await m.aiReady())) throw new Error("off"); m.useQuota();
+    const out = await m.geminiRaw([{ role: "user", parts: [{ text: `Write 6 high-yield single-best-answer MCQs (4 options each) for 3rd-year medical students, ONLY from this lecture material. Short stems (max 25 words), short options. Mix recall, mechanism and clinical application.
+MATERIAL:
+${dg.text.slice(0, 12000)}
+JSON only: {"q":[{"q":"stem","o":["A","B","C","D"],"a":0}]}` }] }], "Reply with valid JSON only.", { json: true, max: 1600 });
+    const j = JSON.parse(String(out).replace(/^```json|```$/g, "").trim());
+    const Q = (j.q || []).filter((x) => x && x.q && Array.isArray(x.o) && x.o.length === 4 && x.a >= 0 && x.a < 4).slice(0, 6).map((x) => ({ q: String(x.q).slice(0, 220), o: x.o.map((y) => String(y).slice(0, 90)), a: +x.a }));
+    if (Q.length < 4) throw new Error("empty");
+    play(b, { t: l.title, q: Q }, null);
+  } catch (e) { $("#zd-b", b).innerHTML = `<p class="zc-s">${e.message === "off" ? "المساعد الذكي مو مفعّل هسة" : e.message === "daily" ? "خلصت طاقتك اليوم ⚡" : "ما گدر يجهّز الأسئلة — جرّب مرة ثانية"}</p>`; }
+}
+// يفتح من الرابط #duel/...
+export function duelOpen(code) {
+  let D; try { D = b64d(code); } catch { return toast("رابط المبارزة مو صحيح", "err"); }
+  if (!D || !Array.isArray(D.q)) return toast("رابط المبارزة مو صحيح", "err");
+  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("arena", 16)} <span>مبارزة</span></p><h2 dir="auto">${esc(D.t || "")}</h2></div><div id="zd-b"></div></div>`, "full");
+  if (D.r) return result(b, D); // رابط فيه النتيجتين
+  $("#zd-b", b).innerHTML = `<div class="zd-intro"><p class="zc-s"><b>${esc(D.n || "صديقك")}</b> يتحداك: ${D.q.length} أسئلة من نفس المحاضرة. جاوب بأسرع وقت — الأصح يفوز، وإذا تعادلتوا الأسرع.</p><button class="zx-go" id="zd-go">${zi("arena", 18)}<span>اقبل التحدي</span></button></div>`;
+  $("#zd-go", b).onclick = () => play(b, D, D);
+}
+function play(b, D, rival) {
+  let i = 0, ok = 0; const t0 = Date.now(), box = () => $("#zd-b", b);
+  const draw = () => {
+    if (i >= D.q.length) return done();
+    const q = D.q[i];
+    box().innerHTML = `<div class="zd-pr"><span>${i + 1}/${D.q.length}</span><i><u style="width:${(i / D.q.length) * 100}%"></u></i></div>
+      <p class="zd-q" dir="ltr">${esc(q.q)}</p><div class="zd-o">${q.o.map((o, n) => `<button data-o="${n}" dir="ltr">${esc(o)}</button>`).join("")}</div>`;
+    $$("[data-o]", b).forEach((x) => (x.onclick = () => {
+      const n = +x.dataset.o, right = n === q.a; if (right) ok++;
+      $$("[data-o]", b).forEach((y) => { y.disabled = true; if (+y.dataset.o === q.a) y.classList.add("ok"); });
+      if (!right) x.classList.add("no");
+      try { navigator.vibrate && navigator.vibrate(right ? 12 : 40); } catch {}
+      setTimeout(() => { i++; draw(); }, 650);
+    }));
+  };
+  const done = () => {
+    const mine = { n: me(), s: ok, ms: Date.now() - t0 };
+    if (!rival) { const link = `${location.origin}${location.pathname}#duel/${b64e({ v: 1, t: D.t, q: D.q, n: mine.n, s: mine.s, ms: mine.ms })}`; return share(b, mine, link, D.q.length); }
+    result(b, { ...D, r: mine });
+  };
+  draw();
+}
+const sec = (ms) => `${Math.round(ms / 1000)} ث`;
+function share(b, mine, link, n) {
+  $("#zd-b", b).innerHTML = `<div class="zv-end"><div class="zx-rg" style="--p:${Math.round((mine.s / n) * 100)}"><b>${mine.s}<small>/${n}</small></b></div><p>خلصت بـ ${sec(mine.ms)} — هسه دز الرابط لصديقك يحل نفس الأسئلة.</p>
+    <button class="zx-go" id="zd-sh">${zi("link", 18)}<span>دز التحدي</span></button></div>`;
+  $("#zd-sh", b).onclick = async () => {
+    const text = `⚔️ أتحداك بمبارزة الزون — جبت ${mine.s}/${n} بـ ${sec(mine.ms)}. اقدر تغلبني؟`;
+    try { if (navigator.share) { await navigator.share({ title: "مبارزة الزون", text, url: link }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(`${text}\n${link}`); toast("انسخ الرابط ✓ دزه لصديقك"); } catch { prompt("انسخ الرابط", link); }
+  };
+}
+function result(b, D) {
+  const n = D.q.length, a = { n: D.n, s: D.s, ms: D.ms }, r = D.r;
+  const win = r.s > a.s || (r.s === a.s && r.ms < a.ms), tie = r.s === a.s && Math.abs(r.ms - a.ms) < 1000;
+  $("#zd-b", b).innerHTML = `<div class="zd-res"><p class="zd-v">${tie ? "تعادل 🤝" : win ? `${esc(r.n)} فاز 🏆` : `${esc(a.n)} فاز 🏆`}</p>
+    <div class="zd-vs"><div class="${!win && !tie ? "w" : ""}"><b>${esc(a.n)}</b><span>${a.s}/${n}</span><small>${sec(a.ms)}</small></div><i>VS</i><div class="${win && !tie ? "w" : ""}"><b>${esc(r.n)}</b><span>${r.s}/${n}</span><small>${sec(r.ms)}</small></div></div>
+    <details class="zd-ans"><summary>شوف الأجوبة</summary>${D.q.map((q, i) => `<p dir="ltr"><b>${i + 1}.</b> ${esc(q.q)}<br>✓ ${esc(q.o[q.a])}</p>`).join("")}</details>
+    <button class="zx-go" id="zd-back">${zi("link", 18)}<span>رجّع النتيجة</span></button></div>`;
+  $("#zd-back", b).onclick = async () => {
+    const link = `${location.origin}${location.pathname}#duel/${b64e({ v: 1, t: D.t, q: D.q, n: a.n, s: a.s, ms: a.ms, r })}`;
+    const text = `⚔️ نتيجة المبارزة: ${a.n} ${a.s}/${n} — ${r.n} ${r.s}/${n}`;
+    try { if (navigator.share) { await navigator.share({ title: "مبارزة الزون", text, url: link }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(`${text}\n${link}`); toast("انسخ الرابط ✓"); } catch { prompt("انسخ الرابط", link); }
+  };
 }

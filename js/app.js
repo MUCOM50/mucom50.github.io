@@ -221,7 +221,7 @@ export function render() {
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
   try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role), name: S.user.displayName || "" })); } catch {}
-  if (/^#(lec|lecture|ann|hub)\/|^#sem|^#grimport/.test(location.hash)) setTimeout(routeHash, 50);
+  if (/^#(lec|lecture|ann|hub|duel)\/|^#sem|^#grimport/.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
 }
@@ -566,6 +566,7 @@ async function routeHash() {
   if ((m = h.match(/^#grimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./grades.js")).importGradesLink(m[1]); }
   if ((m = h.match(/^#semimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).importFromLink(m[1]); }
   if (/^#sem\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).openSeminars(); }
+  if ((m = (location.hash || "").match(/^#duel\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./zgame.js")).duelOpen(m[1]); } // ⚔️ مبارزة الزون
   if ((m = h.match(/^#hub\/([\w-]+)(?:\/(\w+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./examhub.js")).openHub(m[2] || "info"); }
   if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return openLectureById(m[1]); }
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
