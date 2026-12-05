@@ -336,7 +336,8 @@ async function read(d, P, id) {
       <button id="st-ai"><span class="zt-ic">${ZI.zi("coach", 22)}</span>المساعد الدراسي<small>شرح · ملخص · فلاش كاردز · اختبرني</small></button>
       ${dg ? `<button id="st-viva"><span class="zt-ic">${ZI.zi("voice", 22)}</span>الفايفا<small>يسألك شفهي ويقيّمك</small></button>
       <button id="st-fey"><span class="zt-ic">${ZI.zi("chain", 22)}</span>اشرحها إلي<small>انت تشرح وهو يصحح</small></button>
-      <button id="st-chn"><span class="zt-ic">${ZI.zi("link", 22)}</span>باني الآلية<small>رتّب السلسلة</small></button>` : ""}
+      <button id="st-chn"><span class="zt-ic">${ZI.zi("link", 22)}</span>باني الآلية<small>رتّب السلسلة</small></button>
+      <button id="st-duel"><span class="zt-ic">${ZI.zi("arena", 22)}</span>مبارزة<small>تحدّى صديق بنفس الأسئلة</small></button>` : ""}
       ${qn ? `<button id="st-qb"><span class="zt-ic">${ZI.zi("arena", 22)}</span>أسئلة المحاضرة<small>${qn} سؤال من البنك</small></button>` : ""}
       ${(l.links || []).length ? `<button id="st-f"><span class="zt-ic">${ZI.zi("file", 22)}</span>الملف<small>${esc((l.links[0].label || "افتح").slice(0, 30))}</small></button>` : ""}
       ${l.mine ? `<button id="st-of"><span class="zt-ic">${ZI.zi("file", 22)}</span>الملف الأصلي<small>من تلفونك</small></button>` : ""}
@@ -361,6 +362,7 @@ async function read(d, P, id) {
   $("#st-ai", R).onclick = () => LA.openLectureAI(l);
   const zc = (f) => () => import("./zcoach.js").then((m) => m[f](l, dg));
   [["#st-viva", "viva"], ["#st-fey", "feynman"], ["#st-chn", "chain"]].forEach(([s, f]) => { const x = $(s, R); if (x) x.onclick = zc(f); });
+  { const x = $("#st-duel", R); if (x) x.onclick = () => import("./zgame.js").then((m) => m.duelNew(l, dg)); }
   const qb = $("#st-qb", R); if (qb) qb.onclick = async () => (await import("./qbank.js")).openTopic((l.section || "").trim() || "عام", [l], l.subject, l.kind, l.id);
   const f = $("#st-f", R); if (f) f.onclick = () => window.open(l.links[0].url, "_blank", "noopener");
   const of = $("#st-of", R); if (of) of.onclick = () => M.openOriginal(l.id);
@@ -473,6 +475,7 @@ export async function renderStudyTab(v) {
       <button data-room="arena"><i>${zi("arena", 26)}</i><b>الساحة</b><small>أسئلة وتحديات</small></button>
       <button data-room="coach"><i>${zi("coach", 26)}</i><b>المدرّب</b><small id="zx-en">خطة يومك</small></button>
     </div>
+    <div id="zx-lg"></div>
     <h3 class="sx-h">خريطة الإتقان <small class="sx-hs">كل مربع محاضرة — يذهّب كل ما تتقنها</small></h3>
     <div class="zx-map" id="zx-map"><div class="skel"></div></div>
     <h3 class="sx-h">ملازمي <small class="sx-hs">ارفع أي PDF والزون يشتغل عليه</small></h3>
@@ -521,6 +524,8 @@ export async function renderStudyTab(v) {
   $$("[data-ex]", v).forEach((b) => (b.onclick = () => { const e = exs[+b.dataset.ex], nx = e.lecs.find((l) => !done.has(l.id)) || e.lecs.slice().sort((a, c) => lecScore(a.id, done) - lecScore(c.id, done))[0]; open(nx ? { subject: e.d.c.k, lec: nx.id } : { subject: e.d.c.k }); }));
 
   ZCTX = { L, exs, done, byId, open };
+  // دوري الكروبات (قراءة وحدة بالساعة)
+  G.leagueSync().then((Lg) => { const el = $("#zx-lg", v); if (!el) return; if (Lg && Lg.off && isStaff()) { el.innerHTML = `<div class="zl zl-off"><b>دوري الكروبات مو مفعّل</b><p class="zc-s small">يحتاج قاعدة Firestore وحدة. انسخها وحطها داخل <code>match /databases/{database}/documents</code> بقواعد Firestore.</p><button class="btn sm" id="zl-cp">انسخ القاعدة</button></div>`; $("#zl-cp", el).onclick = () => navigator.clipboard.writeText(G.LEAGUE_RULES).then(() => toast("انسخت ✓")); } else el.innerHTML = G.leagueHtml(Lg); }).catch(() => {});
   // الأوسمة الجديدة + الترقية (بعد ما ترجع من جلسة)
   { const eve = td >= 3600 && exs.some((e) => e.x.at - Date.now() < 36 * 36e5 && e.x.at > Date.now());
     G.checkBadges({ eve }).forEach((bd, i) => setTimeout(() => toast(`${bd.i} وسام جديد: ${bd.n} — ${bd.d}`, "ok"), 1200 + i * 2600));
