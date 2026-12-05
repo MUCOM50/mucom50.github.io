@@ -16,7 +16,7 @@ android {
       // R8: يشيل أي كود مو مستعمل من المكتبات — أصغر وأقل سطح هجوم
       minifyEnabled true
       shrinkResources true
-      proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+      proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
       // بدون توقيع هنا: التوقيع يصير بخطوة معزولة ما يوصلها أي كود خارجي (.github/workflows/android.yml)
     }
   }

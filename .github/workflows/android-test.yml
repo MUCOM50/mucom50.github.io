@@ -1,19 +1,13 @@
-# 🧪 فحص عملي للتطبيق المنشور على محاكيات أندرويد حقيقية (14 و16) بعد كل بناء ناجح
+# 🧪 فحص عملي للنسخة المنشورة حالياً على محاكيات أندرويد (14 و16) — تشغيل يدوي.
+#    (كل نسخة جديدة تنفحص تلقائياً قبل النشر داخل android.yml، وما تنشر إذا فشلت)
 # 🛡️ المحاكي (action خارجي) يشتغل بصلاحية قراءة فقط وبدون توكن؛ النتائج تتشفّر قبل الرفع وتنحفظ بفرع ci/android-test
 name: android-test
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: [android-app]
-    types: [completed]
-  push:
-    branches: [main]
-    paths: [".github/workflows/android-test.yml", ".github/scripts/android-test.sh", ".github/scripts/android_cdp.py"]
 permissions: {}
 concurrency: { group: android-test, cancel-in-progress: true }
 jobs:
   test:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     strategy:
       fail-fast: false
       matrix: { api: [34, 36] }
@@ -46,7 +40,7 @@ jobs:
         with: { name: "sealed-api${{ matrix.api }}", path: "${{ runner.temp }}/sealed/", retention-days: 1 }
   report:
     needs: test
-    if: always() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }

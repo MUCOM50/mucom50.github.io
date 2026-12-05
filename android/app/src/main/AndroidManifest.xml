@@ -18,6 +18,7 @@
       android:label="@string/app_name"
       android:supportsRtl="true"
       android:theme="@style/AppTheme"
+      android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
       tools:targetApi="31">
     <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
 
@@ -47,6 +48,14 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="https" android:host="mucom50.github.io"/>
       </intent-filter>
+    </activity>
+
+    <!-- «إدارة البيانات» من إعدادات أندرويد + اختصار «إعدادات الموقع»: يفتح إعدادات المنصة بـ Chrome (الإشعارات، المسح).
+         المكتبة تفعّله/تعطّله بالاسم، فلازم يكون معرّف. غير مكشوف لبقية التطبيقات. -->
+    <activity
+        android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+        android:exported="false">
+      <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://mucom50.github.io/"/>
     </activity>
 
     <provider
