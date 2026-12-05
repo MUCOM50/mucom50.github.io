@@ -34,6 +34,10 @@ export function weekOf(date = new Date()) {
   }
   return null;
 }
+// العطل الرسمية: data/timetable.json → holidays {"YYYY-MM-DD": "السبب"}
+const dkey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const holidayOf = (d) => (T && T.holidays && T.holidays[dkey(d)]) || "";
+const holHtml = (h) => `<div class="tt-hol">🏖️ <b>${esc(h)}</b><small>ماكو دوام بهاليوم</small></div>`;
 function slotsFor(sub, wk, day, other = false) {
   const g = sub[0], th = theoryOf(sub), oth = th[0] + (th[1] === "1" ? "2" : "1");
   return T.slots.filter((x) => x.g === g && x.day === day && (x.wk === wk || x.wk === "both")
@@ -63,7 +67,7 @@ export async function renderToday(el) {
   if (dow > 4 || now.getHours() >= 14) { do { d = new Date(d.getTime() + DAY); } while (d.getDay() > 4); }
   const w = weekOf(d);
   if (!w) { el.innerHTML = `<div class="attn-ok">انتهت أسابيع الجدول الحالي (العشرة). الجدول الجديد ينضاف هنا أول ما ينزل.</div>`; return; }
-  const day = d.getDay(), list = slotsFor(sub, w.type, day);
+  const day = d.getDay(), hol = holidayOf(d), list = hol ? [] : slotsFor(sub, w.type, day);
   const isToday = ymd(now).getTime() === d.getTime();
   const label = isToday ? "اليوم" : ymd(new Date(now.getTime() + DAY)).getTime() === d.getTime() ? "باجر" : DAYS[day];
   const h = now.getHours() + now.getMinutes() / 60;
@@ -76,7 +80,7 @@ export async function renderToday(el) {
   el.innerHTML = `<div class="tt-card">
     <header><div><strong>جدولك ${label}</strong><small>${DAYS[day]} ${fmt(d)} · الأسبوع ${semWeek(w)} (${w.type === "odd" ? "فردي" : "زوجي"})</small></div>
       <span class="tt-me">نظري ${esc(theoryOf(sub))} · كروب ${esc(sub)}</span></header>
-    ${list.length ? `<ol class="tt-list">${items}</ol>` : `<p class="muted small pad">ماكو دوام إلك ${label} 🎉</p>`}
+    ${hol ? holHtml(hol) : list.length ? `<ol class="tt-list">${items}</ol>` : `<p class="muted small pad">ماكو دوام إلك ${label} 🎉</p>`}
     <button class="btn block" id="tt-open">📅 الجدول الأسبوعي الكامل</button></div>`;
   $("#tt-open", el).onclick = () => openWeek();
   $$("[data-abs]", el).forEach((b) => (b.onclick = async () => (await import("./absence.js")).quickAbsent(b.dataset.abs)));
@@ -88,7 +92,7 @@ export async function nextSlot() {
   const now = new Date(), h = now.getHours() + now.getMinutes() / 60;
   for (let i = 0; i < 8; i++) {
     const d = new Date(ymd(now).getTime() + i * DAY); if (d.getDay() > 4) continue;
-    const w = weekOf(d); if (!w || !w.inWeek) continue;
+    const w = weekOf(d); if (!w || !w.inWeek || holidayOf(d)) continue;
     const x = slotsFor(sub, w.type, d.getDay()).filter((y) => !y.optional).find((y) => i > 0 || h < y.e);
     if (x) return { name: nameOf(x), en: enOf(x), kind: KIND[x.k], tgt: x.tgt, time: `${hh(x.s)}–${hh(x.e)}`, now: i === 0 && h >= x.s, when: i === 0 ? "اليوم" : i === 1 ? "باجر" : DAYS[d.getDay()] };
   }
@@ -102,7 +106,7 @@ export async function classEvents(sub = S.profile && S.profile.subgroup) {
   const at = (d, h) => { const x = new Date(d); x.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return x; };
   for (let t = ymd(new Date()).getTime(); t <= last; t += DAY) {
     const d = new Date(t); if (d.getDay() > 4) continue;
-    const w = weekOf(d); if (!w || !w.inWeek) continue;
+    const w = weekOf(d); if (!w || !w.inWeek || holidayOf(d)) continue;
     slotsFor(sub, w.type, d.getDay()).filter((x) => !x.optional).forEach((x) => out.push({ title: `${nameOf(x)} — ${KIND[x.k]}`, desc: enOf(x), start: at(d, x.s), end: at(d, x.e) }));
   }
   return out;
@@ -118,15 +122,15 @@ export async function openWeek(start = null) {
   const b = openSheet(`<div class="tt-week"><h2>الجدول الأسبوعي</h2><div id="ttw"></div></div>`, "full");
   const draw = () => {
     const w = T.weeks[wi], st = parse(w.start), en = new Date(st.getTime() + 4 * DAY);
-    const list = slotsFor(sub, w.type, day, other);
+    const hol = holidayOf(new Date(st.getTime() + day * DAY)), list = hol ? [] : slotsFor(sub, w.type, day, other);
     $("#ttw", b).innerHTML = `
       <div class="tt-nav"><button class="btn sm" id="wp" ${wi ? "" : "disabled"}>→ السابق</button>
         <div><strong>الأسبوع ${semWeek(w)} · ${w.type === "odd" ? "فردي" : "زوجي"}</strong><small>${fmt(st)} – ${fmt(en)}${w.n === cur.n ? " · هذا الأسبوع" : ""}</small></div>
         <button class="btn sm" id="wn" ${wi < T.weeks.length - 1 ? "" : "disabled"}>اللاحق ←</button></div>
       <div class="two"><label class="field"><span>الكروب العملي</span><select id="tsub">${GROUPS.map((g) => `<option ${g === sub ? "selected" : ""}>${g}</option>`).join("")}</select></label>
         <div class="tt-gr"><small>مجموعتك النظرية</small><b>${esc(theoryOf(sub))}</b><small>(${esc(theoryMembers(theoryOf(sub)))} عملي)</small></div></div>
-      <div class="seg tt-days">${DAYS.map((n, i) => `<button class="seg-b ${i === day ? "on" : ""}" data-d="${i}">${n}<small>${fmt(new Date(st.getTime() + i * DAY))}</small></button>`).join("")}</div>
-      ${list.length ? `<ol class="tt-list">${list.map((x) => item(x)).join("")}</ol>` : `<p class="muted small pad">ماكو دوام بهاليوم.</p>`}
+      <div class="seg tt-days">${DAYS.map((n, i) => `<button class="seg-b ${i === day ? "on" : ""} ${holidayOf(new Date(st.getTime() + i * DAY)) ? "hol" : ""}" data-d="${i}">${n}<small>${holidayOf(new Date(st.getTime() + i * DAY)) ? "عطلة" : fmt(new Date(st.getTime() + i * DAY))}</small></button>`).join("")}</div>
+      ${hol ? holHtml(hol) : list.length ? `<ol class="tt-list">${list.map((x) => item(x)).join("")}</ol>` : `<p class="muted small pad">ماكو دوام بهاليوم.</p>`}
       <label class="switch mt"><input type="checkbox" id="toth" ${other ? "checked" : ""}><i></i><span>اعرض محاضرات المجموعة النظرية الثانية (حضورها اختياري)</span></label>
       <p class="muted small mt">${esc(T.place)}. المحاضرة ساعة، والمختبر والتدريب السريري ساعتين. الحضور والغياب والكوزات تنحسب على المجموعة المعنية بالمحاضرة بس.</p>`;
     $("#wp", b).onclick = () => { wi--; draw(); }; $("#wn", b).onclick = () => { wi++; draw(); };
@@ -143,7 +147,7 @@ export async function ttContext() {
   const sub = S.profile && S.profile.subgroup; if (!T || !sub) return "";
   const w = weekOf(new Date()); if (!w) return "";
   const idx = T.weeks.findIndex((x) => x.n === w.n), nxt = T.weeks[idx + 1];
-  const wk = (ww) => DAYS.map((n, i) => `${n}: ${slotsFor(sub, ww.type, i).map((x) => `${hh(x.s)}-${hh(x.e)} ${nameOf(x)}`).join("، ") || "ماكو"}`).join("\n");
+  const wk = (ww) => DAYS.map((n, i) => holidayOf(new Date(parse(ww.start).getTime() + i * DAY)) ? `${n}: ${holidayOf(new Date(parse(ww.start).getTime() + i * DAY))} — ماكو دوام` : `${n}: ${slotsFor(sub, ww.type, i).map((x) => `${hh(x.s)}-${hh(x.e)} ${nameOf(x)}`).join("، ") || "ماكو"}`).join("\n");
   return `[جدول الطالب — نظري ${theoryOf(sub)}، كروب ${sub}]\nالأسبوع ${semWeek(w)} (${w.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${w.start}:\n${wk(w)}${nxt ? `\nالأسبوع ${semWeek(nxt)} (${nxt.type === "odd" ? "فردي" : "زوجي"}) يبدأ ${nxt.start}:\n${wk(nxt)}` : ""}`;
 }
 
