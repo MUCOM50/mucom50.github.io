@@ -609,7 +609,12 @@ async function apkSheet() {
   const mb = v ? (v.size / 1048576).toFixed(1) + " MB" : "";
   openSheet(`<div class="detail"><h2>📱 تطبيق MUCOM 50 للأندرويد</h2>
     <p>نفس المنصة بس كتطبيق حقيقي: أيقونة بقائمة التطبيقات، يفتح بملء الشاشة، والإشعارات توصلك باسم التطبيق. أي تحديث بالمنصة يوصله تلقائياً — ما تحتاج تنزّله مرة ثانية.</p>
-    ${v ? `<a class="btn primary block" style="text-decoration:none" href="app/mucom50.apk" download="MUCOM50.apk">⬇️ تحميل التطبيق${mb ? ` <bdi dir="ltr">(${mb})</bdi>` : ""}</a><p class="fine" style="text-align:center">النسخة 1.0.${esc(String(v.vc))}</p>` : `<p class="warn">التطبيق ديتجهّز — جرّب بعد شوية.</p>`}
+    ${v ? `<a class="btn primary block" style="text-decoration:none" href="app/mucom50.apk" download="MUCOM50.apk">⬇️ تحميل التطبيق${mb ? ` <bdi dir="ltr">(${mb})</bdi>` : ""}</a><p class="fine" style="text-align:center">النسخة 1.0.${esc(String(v.vc))} · يحتاج أندرويد ${esc(String(v.minAndroid || 7))} أو أحدث</p>` : `<p class="warn">التطبيق ديتجهّز — جرّب بعد شوية.</p>`}
+    <div class="apk-sec"><b>🔐 الأمان</b>
+      <p>نزّله <b>بس من هنا</b> (mucom50.github.io). أي ملف APK يندزلك من مكان ثاني لا تثبّته.</p>
+      <p>التطبيق الأصلي يفتح المنصة <b>بملء الشاشة بدون شريط رابط</b>. إذا شفت شريط رابط فوك، فالنسخة مو أصلية: احذفها ونزّل من هنا.</p>
+      <p>ما يطلب غير إذن الإشعارات — ما يوصل لصورك ولا ملفاتك ولا جهات الاتصال ولا موقعك.</p>
+      ${v && v.cert ? `<p class="fine">بصمة الشهادة: <bdi dir="ltr" class="mono">${esc(v.cert.slice(0, 11))}…${esc(v.cert.slice(-8))}</bdi> · بصمة الملف: <bdi dir="ltr" class="mono">${esc(String(v.sha256).slice(0, 12))}…</bdi></p>` : ""}</div>
     <h3>طريقة التثبيت</h3>
     <ol class="steps"><li>اضغط <b>تحميل</b> وانتظر يكمل.</li>
     <li>افتح الملف <b>MUCOM50.apk</b> من الإشعار أو من «التنزيلات».</li>

@@ -7,6 +7,13 @@ log "== device: Android $(adb shell getprop ro.build.version.release | tr -d '\r
 log "== chrome: $(adb shell dumpsys package com.android.chrome | grep -m1 versionName | tr -d '\r ')"
 log "== install: $(adb install -r app/mucom50.apk 2>&1 | tail -1)"
 log "== package: $(adb shell dumpsys package com.mucom50.app | grep -m1 versionName | tr -d '\r ')"
+# 🛡️ فحص الصلاحيات والإعدادات على الجهاز نفسه
+DP=$(adb shell dumpsys package com.mucom50.app | tr -d '\r')
+log "== requested permissions: $(echo "$DP" | sed -n '/requested permissions:/,/install permissions:/p' | grep -v 'permissions:' | tr -d ' ' | tr '\n' ' ')"
+log "== INTERNET permission lines: $(echo "$DP" | grep -c 'android.permission.INTERNET') (expected 0)"
+log "== ALLOW_BACKUP flag lines: $(echo "$DP" | grep -c 'ALLOW_BACKUP') (expected 0)"
+log "== DEBUGGABLE flag lines: $(echo "$DP" | grep -c 'DEBUGGABLE') (expected 0)"
+log "== minSdk/targetSdk: $(echo "$DP" | grep -m1 -oE 'minSdk=[0-9]+ targetSdk=[0-9]+')"
 # 🧪 أول فتح على تلفون جديد (Chrome عمره ما انفتح، بدون أي تعديل) — مثل طالب أول مرة
 adb shell monkey -p com.mucom50.app -c android.intent.category.LAUNCHER 1 >/dev/null
 for t in 5 15 30 45; do sleep $([ $t = 5 ] && echo 5 || echo 15); shot 00-fresh-${t}s; adb shell uiautomator dump /sdcard/f.xml >/dev/null 2>&1; adb pull -q /sdcard/f.xml $OUT/00-fresh-${t}s.xml >/dev/null 2>&1; done
@@ -42,6 +49,8 @@ if [ "$(grep -c -E 'url_bar' $OUT/02-ui.xml)" = "0" ] && ! adb shell pidof com.a
 fi
 adb forward tcp:9222 localabstract:chrome_devtools_remote
 python3 .github/scripts/android_cdp.py $OUT 2>&1 | tee -a $OUT/report.txt
+log "== untrusted-URL rejections in logcat: $(adb logcat -d | grep -c -i 'Dropping untrusted Intent URI')"
+adb logcat -d | grep -i -E 'Dropping untrusted|LauncherActivity|TwaLauncher' | tail -20 > $OUT/logcat-rejections.txt
 # رابط المنصة من برّا (مثلاً من التلكرام): لازم ينفتح بالتطبيق
 adb shell am force-stop com.mucom50.app
 log "== deep link resolves to: $(adb shell am start -W -a android.intent.action.VIEW -d 'https://mucom50.github.io/' | grep -E 'Activity|Status' | tr -d '\r' | tr '\n' ' ')"

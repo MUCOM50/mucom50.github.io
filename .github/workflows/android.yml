@@ -1,75 +1,134 @@
-# يبني تطبيق الأندرويد (TWA) ويرفعه على المنصة: https://mucom50.github.io/app/mucom50.apk
-# مفتاح التوقيع: يتولّد أول مرة ويتخزن بالريبو مشفّر بمفتاح مشتق من سر FIREBASE_SA (ما ينقرأ بدونه).
+# 📱 بناء تطبيق الأندرويد (TWA) ونشره على https://mucom50.github.io/app/mucom50.apk
+#
+# 🛡️ تصميم أمني:
+#  1) build  — بدون أي سر، صلاحية قراءة فقط، بدون توكن محفوظ. Gradle من الـ wrapper ببصمة رسمية.
+#  2) sign   — المفتاح ينفك هنا فقط. ماكو أي action خارجي بهالمرحلة (بس actions/* الرسمية من GitHub).
+#              توقيع v2+v3، ثم بوابة أمان: أي صلاحية/مكوّن مكشوف/إعداد غلط أو بصمة مفتاح مختلفة = ما ينشر.
+#  3) report — السجلات تتشفّر وتنحفظ بفرع منفصل (ci/android-build) بدل ما تبقى مكشوفة.
+# كل action مثبّت على commit SHA (ما يتغيّر حتى لو انسرق حساب صاحبه).
 name: android-app
 on:
   workflow_dispatch:
   push:
-    paths: ["android/**", ".github/workflows/android.yml"]
-permissions:
-  contents: write
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml", ".github/scripts/apk_gate.py"]
+permissions: {}
 concurrency: { group: android, cancel-in-progress: false }
+env:
+  # بصمة شهادة MUCOM 50 الرسمية — أي APK بغير هالمفتاح ما ينشر
+  CERT_SHA256: 8b09a71912f8d799681cd4cd0cbc9a75067674d8b40a384dcd9930038b6a22b6
 jobs:
   build:
+    name: build (no secrets)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read }
+    outputs: { vc: "${{ steps.b.outputs.vc }}" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.9" }
-      - name: Signing key
-        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - name: Gradle wrapper jar = official
         run: |
-          set -e
-          # دايماً ناخذ المفتاح من آخر نسخة بالفرع (حتى لو هالتشغيل بدأ قبل ما ينحفظ)
-          git fetch -q origin "${{ github.ref_name }}" && git checkout -q FETCH_HEAD -- android/keystore.enc 2>/dev/null || true
+          set -euo pipefail; mkdir -p "$RUNNER_TEMP/log"
+          SUM=$(sha256sum android/gradle/wrapper/gradle-wrapper.jar | cut -d' ' -f1)
+          curl -fsSL https://services.gradle.org/versions/all | python3 -c "import json,sys; s=sys.argv[1]; ok=any(v.get('wrapperChecksum')==s for v in json.load(sys.stdin)); print('gradle-wrapper.jar', s, 'official:', ok); sys.exit(0 if ok else 1)" "$SUM" | tee "$RUNNER_TEMP/log/wrapper.txt"
+      - name: Build unsigned release
+        id: b
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          export APP_VC=${{ github.run_number }}; echo "vc=$APP_VC" >> "$GITHUB_OUTPUT"
+          cd android && ./gradlew --no-daemon --stacktrace assembleRelease 2>&1 | tee "$RUNNER_TEMP/log/build.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: unsigned-apk, path: android/app/build/outputs/apk/release/app-release-unsigned.apk, retention-days: 1, if-no-files-found: error }
+      - name: Seal log
+        if: always()
+        run: bash .github/scripts/seal.sh pack "$RUNNER_TEMP/log" "$RUNNER_TEMP/sealed" build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: sealed-build, path: "${{ runner.temp }}/sealed/", retention-days: 1 }
+
+  sign:
+    name: sign + security gate + publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: unsigned-apk, path: "${{ runner.temp }}/in" }
+      - name: Sign (isolated) + gate + publish
+        env:
+          SA: "${{ secrets.FIREBASE_SA }}"
+          APP_VC: "${{ needs.build.outputs.vc }}"
+        run: |
+          set -euo pipefail; umask 077
+          W="$RUNNER_TEMP/sign"; REP="$RUNNER_TEMP/report"; mkdir -p "$W" "$REP"
+          trap 'shred -u "$W"/ks.jks "$W"/ks.pass "$W"/aes.key "$W"/bundle.tar 2>/dev/null || true' EXIT
+          test -f android/keystore.enc || { echo "⛔ android/keystore.enc مفقود — ما نسوي مفتاح جديد تلقائياً (يكسر التحديثات)"; exit 1; }
           K=$(printf 'mucom50-apk-v1:%s' "$SA" | sha256sum | cut -c1-64)
-          P=$(printf 'mucom50-ks-v1:%s' "$SA" | sha256sum | cut -c1-32)
-          echo "::add-mask::$K"; echo "::add-mask::$P"
-          echo "KS_PASS=$P" >> $GITHUB_ENV; echo "KS_PATH=$RUNNER_TEMP/ks.jks" >> $GITHUB_ENV
-          if [ -f android/keystore.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$K" -in android/keystore.enc -out "$RUNNER_TEMP/ks.jks"
-          else
-            keytool -genkeypair -v -keystore "$RUNNER_TEMP/ks.jks" -storetype PKCS12 -alias mucom50 -keyalg RSA -keysize 4096 -validity 36500 \
-              -storepass "$P" -keypass "$P" -dname "CN=MUCOM 50, O=MUCOM 50, L=Baghdad, C=IQ"
-            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "pass:$K" -in "$RUNNER_TEMP/ks.jks" -out android/keystore.enc
+          KSP=$(printf 'mucom50-ks-v1:%s' "$SA" | sha256sum | cut -c1-32)
+          echo "::add-mask::$K"; echo "::add-mask::$KSP"; export K KSP; unset SA
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:K -in android/keystore.enc -out "$W/ks.jks"
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "build-tools: $BT" | tee "$REP/tools.txt"
+          "$BT/zipalign" -f -p 4 "$RUNNER_TEMP/in/app-release-unsigned.apk" "$W/aligned.apk"
+          "$BT/apksigner" sign --ks "$W/ks.jks" --ks-key-alias mucom50 --ks-pass env:KSP --key-pass env:KSP \
+            --min-sdk-version 24 --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
+            --out "$W/signed.apk" "$W/aligned.apk"
+          "$BT/apksigner" verify --verbose --print-certs --min-sdk-version 24 "$W/signed.apk" > "$REP/verify.txt"
+          AN=$( (ls "$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer "$ANDROID_HOME"/cmdline-tools/*/bin/apkanalyzer 2>/dev/null || true) | head -1 )
+          test -x "$AN" || { echo "⛔ apkanalyzer not found"; exit 1; }
+          "$AN" manifest print "$W/signed.apk" > "$REP/manifest.xml"
+          python3 .github/scripts/apk_gate.py "$REP/manifest.xml" "$REP/verify.txt" "$CERT_SHA256" | tee "$REP/gate.txt"
+
+          # 🔐 نسخة احتياطية مستقلة للمفتاح (مرة وحدة) — تنفك فقط برمز الاسترجاع عند الممثل
+          if [ ! -f android/recovery/keystore-backup.bin ]; then
+            printf '%s' "$KSP" > "$W/ks.pass"; tar -C "$W" -cf "$W/bundle.tar" ks.jks ks.pass
+            openssl rand -hex 32 > "$W/aes.key"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:"$W/aes.key" -in "$W/bundle.tar" -out android/recovery/keystore-backup.bin
+            openssl pkeyutl -encrypt -pubin -inkey android/recovery/recovery-pub.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$W/aes.key" -out android/recovery/keystore-backup.key
+            echo "recovery backup created" | tee -a "$REP/gate.txt"
           fi
-          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/ks.jks" -storepass "$P" -alias mucom50 | grep -m1 "SHA256:" | sed 's/.*SHA256: *//')
-          echo "FP=$FP" >> $GITHUB_ENV
-      - name: Build APK
-        run: |
-          set -o pipefail
-          export APP_VC=$(( ${{ github.run_number }} ))
-          echo "APP_VC=$APP_VC" >> $GITHUB_ENV
-          gradle -p android assembleRelease --no-daemon --stacktrace 2>&1 | tee $RUNNER_TEMP/build.log
-      - name: Publish
-        run: |
-          set -e
+
+          # النشر
           mkdir -p app .well-known
-          cp android/app/build/outputs/apk/release/app-release.apk app/mucom50.apk
+          cp "$W/signed.apk" app/mucom50.apk
+          FPC=$(echo "$CERT_SHA256" | tr a-f A-F | sed 's/../&:/g; s/:$//')
           SZ=$(stat -c%s app/mucom50.apk); SH=$(sha256sum app/mucom50.apk | cut -c1-64)
-          printf '{"vc":%s,"name":"1.0.%s","size":%s,"sha256":"%s","date":"%s"}\n' "$APP_VC" "$APP_VC" "$SZ" "$SH" "$(date -u +%FT%TZ)" > app/version.json
-          printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.mucom50.app","sha256_cert_fingerprints":["%s"]}}]\n' "$FP" > .well-known/assetlinks.json
+          printf '{"vc":%s,"name":"1.0.%s","size":%s,"sha256":"%s","cert":"%s","minAndroid":7,"date":"%s"}\n' "$APP_VC" "$APP_VC" "$SZ" "$SH" "$FPC" "$(date -u +%FT%TZ)" > app/version.json
+          printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.mucom50.app","sha256_cert_fingerprints":["%s"]}}]\n' "$FPC" > .well-known/assetlinks.json
           git config user.name "mucom50-bot"; git config user.email "actions@users.noreply.github.com"
-          git add app/mucom50.apk app/version.json .well-known/assetlinks.json android/keystore.enc
-          git commit -m "Android app 1.0.$APP_VC" || exit 0
+          git add app/mucom50.apk app/version.json .well-known/assetlinks.json android/recovery/
+          git commit -qm "Android app 1.0.$APP_VC (gate passed)" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
       - name: Verify live (Pages + Digital Asset Links)
         continue-on-error: true
         run: |
-          sleep 150
+          sleep 120
           {
             echo "== assetlinks"; curl -s "https://mucom50.github.io/.well-known/assetlinks.json?t=$RANDOM"; echo
             echo "== version"; curl -s "https://mucom50.github.io/app/version.json?t=$RANDOM"; echo
             echo "== apk"; curl -sI "https://mucom50.github.io/app/mucom50.apk" | grep -iE "^HTTP|content-type|content-length"
-            echo "== google check"; curl -s "https://digitalassetlinks.googleapis.com/v1/assetlinks:check?source.web.site=https://mucom50.github.io&relation=delegate_permission/common.handle_all_urls&target.android_app.package_name=com.mucom50.app&target.android_app.certificate.sha256_fingerprint=$FP"
-          } > $RUNNER_TEMP/verify.txt 2>&1
-          git fetch -q origin ci-log 2>/dev/null || true
-          git checkout -q --orphan ci-log-new; git rm -rfq . ; cp $RUNNER_TEMP/verify.txt verify.txt
-          git add verify.txt; git commit -qm "verify ${{ github.run_number }}"; git push -fq origin HEAD:ci-log
-      - name: Failure log
-        if: failure()
-        run: |
-          git config user.name "mucom50-bot"; git config user.email "actions@users.noreply.github.com"
-          git checkout --orphan ci-log; git rm -rfq . ; tail -c 60000 $RUNNER_TEMP/build.log > build.log 2>/dev/null || echo "no build log (failed before build)" > build.log
-          git add build.log; git commit -qm "android build log ${{ github.run_number }}"; git push -fq origin ci-log
+            echo "== live apk sha256"; curl -s "https://mucom50.github.io/app/mucom50.apk?t=$RANDOM" | sha256sum
+            echo "== google check"; curl -s "https://digitalassetlinks.googleapis.com/v1/assetlinks:check?source.web.site=https://mucom50.github.io&relation=delegate_permission/common.handle_all_urls&target.android_app.package_name=com.mucom50.app&target.android_app.certificate.sha256_fingerprint=$(echo "$CERT_SHA256" | tr a-f A-F | sed 's/../&:/g; s/:$//')"
+          } > "$RUNNER_TEMP/report/live.txt" 2>&1
+      - name: Seal report
+        if: always()
+        run: mkdir -p "$RUNNER_TEMP/report" && bash .github/scripts/seal.sh pack "$RUNNER_TEMP/report" "$RUNNER_TEMP/sealed" sign
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: sealed-sign, path: "${{ runner.temp }}/sealed/", retention-days: 1 }
+
+  report:
+    needs: [build, sign]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { pattern: "sealed-*", path: "${{ runner.temp }}/sealed", merge-multiple: true }
+      - run: bash .github/scripts/seal.sh push "$RUNNER_TEMP/sealed" ci/android-build

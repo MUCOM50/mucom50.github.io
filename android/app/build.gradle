@@ -2,29 +2,28 @@ plugins { id "com.android.application" }
 def vc = (System.getenv("APP_VC") ?: "1") as int
 android {
   namespace "com.mucom50.app"
-  compileSdk 34
+  compileSdk 36
   defaultConfig {
     applicationId "com.mucom50.app"
-    minSdk 21
-    targetSdk 34
+    minSdk 24          // أندرويد 7+: التحقق من التوقيع يصير بنظام v2 (يسد ثغرة Janus مال الأنظمة الأقدم)
+    targetSdk 35
     versionCode vc
     versionName "1.0." + vc
     manifestPlaceholders = [appVc: vc.toString()]
   }
-  signingConfigs {
+  buildTypes {
     release {
-      storeFile file(System.getenv("KS_PATH") ?: "none.jks")
-      storePassword System.getenv("KS_PASS")
-      keyAlias "mucom50"
-      keyPassword System.getenv("KS_PASS")
+      // R8: يشيل أي كود مو مستعمل من المكتبات — أصغر وأقل سطح هجوم
+      minifyEnabled true
+      shrinkResources true
+      proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+      // بدون توقيع هنا: التوقيع يصير بخطوة معزولة ما يوصلها أي كود خارجي (.github/workflows/android.yml)
     }
   }
-  buildTypes {
-    release { minifyEnabled false; signingConfig signingConfigs.release }
-  }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  dependenciesInfo { includeInApk = false; includeInBundle = false }
 }
 dependencies {
-  implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
-  implementation "androidx.appcompat:appcompat:1.6.1"
+  // 2.8.0 (Nov 2026): يرفض أي رابط من تطبيقات ثانية إذا مو من نطاق المنصة
+  implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
 }

@@ -84,4 +84,16 @@ if s3["logged"]:
     tap('.tabs [data-tab="feed"]'); time.sleep(2.5)
 y0 = p.ev("scrollY"); adb("shell", "input", "swipe", "540", "1800", "540", "700", "300"); time.sleep(1.5); y1 = p.ev("scrollY")
 ok("السحب باللمس يمرّر الصفحة", (y1 or 0) > (y0 or 0), f"{y0} → {y1}"); shot("24-scrolled")
+# 🛡️ هجوم: تطبيق ثاني يحاول يفتح موقع غريب (صفحة دخول مزيفة مثلاً) داخل تطبيقنا
+adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "https://example.com/fake-login?evil=1",
+    "-n", "com.mucom50.app/com.google.androidbrowserhelper.trusted.LauncherActivity"); time.sleep(12)
+urls = [t.get("url", "") for t in requests.get("http://localhost:9222/json/list", timeout=5).json() if t.get("type") == "page"]
+shot("25-foreign-url")
+ok("رابط موقع غريب من تطبيق ثاني ينرفض", not any("example.com" in u for u in urls) and any("mucom50.github.io" in u for u in urls), " | ".join(urls)[:220])
+# رابط شرعي لصفحة داخلية (Hx50) لازم ينفتح بالتطبيق
+adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "https://mucom50.github.io/hx/",
+    "-n", "com.mucom50.app/com.google.androidbrowserhelper.trusted.LauncherActivity"); time.sleep(10)
+urls = [t.get("url", "") for t in requests.get("http://localhost:9222/json/list", timeout=5).json() if t.get("type") == "page"]
+shot("26-hx-deeplink")
+ok("رابط داخلي شرعي (/hx/) ينفتح بالتطبيق", any("mucom50.github.io/hx" in u for u in urls), " | ".join(urls)[:220])
 print("== JS errors:", len(ERR)); [print("   ·", e) for e in ERR[:15]]

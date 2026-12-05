@@ -7,6 +7,7 @@ on:
   repository_dispatch:
     types: [push]
   workflow_dispatch:
+permissions: {}   # ما يحتاج أي صلاحية على الريبو (يشتغل على Firebase فقط)
 concurrency: { group: push, cancel-in-progress: false }
 jobs:
   send:
