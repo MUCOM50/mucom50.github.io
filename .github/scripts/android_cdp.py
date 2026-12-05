@@ -37,6 +37,7 @@ info = p.ev("""({title:document.title, standalone:matchMedia('(display-mode: sta
   sw:!!navigator.serviceWorker && !!navigator.serviceWorker.controller, notif:('Notification' in window)?Notification.permission:'none', w:innerWidth, h:innerHeight, ua:navigator.userAgent.slice(0,120)})""")
 print("== live page:", json.dumps(info, ensure_ascii=False))
 ok("الصفحة الحقيقية انفتحت داخل التطبيق", bool(info and "mucom50.github.io" in info["url"]))
+ok("بملء الشاشة بدون شريط رابط (Chrome اعتبره التطبيق الأصلي)", bool(info and info.get("standalone")))
 ok("التطبيق عرّف نفسه للمنصة (?src=apk)", bool(info and info.get("apk")), f"النسخة {info and info.get('apk')}")
 def tap(sel, text=None):
     """لمسة حقيقية (Touch) على عنصر — مثل إصبع الطالب، مو أمر برمجي"""
