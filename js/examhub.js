@@ -96,14 +96,18 @@ const refreshCard = () => { const c = $("#hubcard"); if (c) hubCard(c); };
 
 /* ---------- الخانة ---------- */
 let B = null, TAB = "info", timerId = 0;
-export async function openHub(tab = "info") {
+export async function openHub(tab = "info", opt = {}) {
   if (needMember()) return;
+  // 🎧 وضع الدراسة يفتح تلقائياً من تدخل للمادة/التفاصيل (الطالب يكدر يطفيه)
+  if (!opt.classic && (tab === "info" || tab === "mat") && studyAuto()) return (await import("./studymode.js")).openStudy();
   TAB = tab;
   B = openSheet(`<div class="hb"><div class="hb-hero" id="hb-hero"></div>
+    <button class="hb-sm" id="hb-sm">🎧 <b>وضع الدراسة</b><small>تركيز، استذكار، مؤقت، ومساعد — كلشي بشاشة وحدة</small><i>←</i></button>
     <div class="hb-steps" id="hb-steps"></div>
     <nav class="hb-tabs" role="tablist">${[["info", "📋", "التفاصيل"], ["mat", "🧫", "المادة"], ["pics", "🖼️", "الصور"], ["train", "🎯", "التدريب"], ["ask", "🤖", "اسأل"]].map(([k, i, v]) => `<button data-tab-h="${k}"><i>${i}</i><span>${v}</span></button>`).join("")}</nav>
     <div id="hb-body" class="hb-body"></div></div>`, "full hbs");
   await hero();
+  $("#hb-sm", B).onclick = () => import("./studymode.js").then((m) => m.openStudy());
   $$("[data-tab-h]", B).forEach((b) => (b.onclick = () => go(b.dataset.tabH)));
   if (tab === "cards") { go("train"); cardsSetup($("#hb-body", B)); } else go(tab);
 }
@@ -607,3 +611,14 @@ async function askSend(q) {
   } catch (e) { CHAT[CHAT.length - 1].text = aiErr(e); }
   drawChat();
 }
+
+// أدوات «وضع الدراسة» (studymode.js) — نفس بيانات الخانة وتقدّمها
+export const studyAuto = () => { try { return localStorage.getItem("mucom50.study.auto") !== "0"; } catch { return true; } };
+export const hubKit = {
+  HUB, IDS, P, labOf, sci, nl, st, upd, makeQuick, SYS, aiErr, loadPics, mySlot, whenTxt, atOf, pct,
+  ai: (c, s, o) => ai(c, s, o),
+  refresh: () => { refreshCard(); if (B && document.body.contains(B)) drawSteps(); },
+  open: (tab, then) => { openHub(tab, { classic: true }).then(() => { if (then === "cards") cardsSetup($("#hb-body", B)); else if (then === "quick") pickScope($("#hb-body", B), "⚡ أسئلة سريعة", (ids) => quick($("#hb-body", B), ids)); else if (then === "mock") mockSetup($("#hb-body", B)); }); },
+  cardsFor: (ids) => openHub("train", { classic: true }).then(() => cards($("#hb-body", B), ids)),
+  quickFor: (ids) => openHub("train", { classic: true }).then(() => quick($("#hb-body", B), ids))
+};
