@@ -14,6 +14,13 @@ const LSK = (id) => "mucom50.mdg." + id;
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return v === undefined ? null : false; } };
 const SUBJS = SUBJ.filter((s) => s.k !== "surgery");
 
+// نخمّن المادة من اسم الملف (الطالب يكدر يغيّرها وهي تشتغل)
+const RX = { pharmacology: /pharm|ادوي|أدوي|دوائ/i, pathology: /patho|امراض|أمراض|باثو/i, microbiology: /micro|bacter|viro|immun|مايكرو|احياء|أحياء/i, parasitology: /parasit|طفيل|بارا/i, "community medicine": /commun|epidem|مجتمع|كوميونتي/i, "internal medicine": /internal|medicine|باطني/i };
+const guessSubj = (n) => (Object.keys(RX).find((k) => RX[k].test(n || "")) || "");
+const chipsHtml = (on) => `<div class="chips" id="mn-s">${SUBJS.map((x) => `<button type="button" class="chip ${x.k === on ? "on" : ""}" data-s="${x.k}">${x.ic} ${esc(x.en)}</button>`).join("")}<button type="button" class="chip ${on ? "" : "on"}" data-s="">📎 غير ذلك</button></div>`;
+// الاسم والمادة ينعدلون وقت المعالجة — ونثبّتهم بالأخير
+const finalize = (made, b, title0, subj) => { const t = ($("#mn-t", b) || {}).value; const title = (t && t.trim().slice(0, 90)) || title0; made.forEach((m) => { m.subj = subj; m.base = title; m.title = m.n > 1 ? `${title} — ${m.k}/${m.n}` : title; }); Z.save(); };
+
 /* ---------- البيانات ---------- */
 export const items = () => (Z.zone().mine = Z.zone().mine || []);
 export const get = (id) => items().find((m) => m.id === id);
@@ -86,7 +93,8 @@ const errMsg = (e) => (e && e.message === "off" ? "المساعد الذكي م�
 const MAX_PHOTOS = 10;
 const pickFiles = () => new Promise((res) => {
   const i = document.createElement("input"); i.type = "file"; i.accept = "application/pdf,image/*"; i.multiple = true;
-  i.onchange = () => res([...(i.files || [])]); addEventListener("focus", () => setTimeout(() => !i.files.length && res([]), 900), { once: true }); i.click();
+  // بدون مهلة "focus": بالأندرويد الملف (خصوصاً من Drive/واتساب) يوصل متأخر وكان ينضيع
+  i.onchange = () => res([...(i.files || [])]); i.oncancel = () => res([]); i.click();
 });
 // نصغّر الصورة (أطول ضلع 1600) حتى الطلب يكون خفيف
 async function shrink(f) {
@@ -100,27 +108,25 @@ async function shrink(f) {
 }
 async function uploadPhotos(imgs, onDone) {
   const d = new Date(), base = `صفحات مصوّرة ${d.getDate()}/${d.getMonth() + 1}`;
-  const b = openSheet(`<div class="form mn-up"><h2>📷 صوّر وادرس</h2><p class="muted small">${imgs.length} ${imgs.length === 1 ? "صورة" : "صور"} — رتّبها بنفس ترتيب الصفحات (الحد ${MAX_PHOTOS})</p>
+  let subj = guessSubj(base);
+  const b = openSheet(`<div class="form mn-up"><h2>⚡ الزون يقرا صفحاتك…</h2><p class="muted small">${imgs.length} ${imgs.length === 1 ? "صورة" : "صور"} · أول ما تخلص تنفتح بالزون مباشرة</p>
+    <div class="mn-prog" id="mn-p"></div>
     <label class="field"><span>الاسم</span><input id="mn-t" value="${esc(base)}" maxlength="90" dir="auto"></label>
-    <label class="field"><span>المادة <small class="muted">(اختياري)</small></span><div class="chips" id="mn-s">${SUBJS.map((s) => `<button type="button" class="chip" data-s="${s.k}">${s.ic} ${esc(s.en)}</button>`).join("")}<button type="button" class="chip on" data-s="">📎 غير ذلك</button></div></label>
-    <p class="muted small">🔒 الصور ما تنحفظ ولا تترفع للمنصة — المساعد يقراها مرة وحدة (حتى خط الإيد) ويطلّع منها خلاصة.</p>
-    <button class="btn primary block" id="mn-go">⚡ خلي الزون يشتغل عليها</button><div class="mn-prog" id="mn-p" hidden></div></div>`);
-  let subj = "";
+    <label class="field"><span>المادة <small class="muted">(اختياري — تكدر تغيّرها هسه)</small></span>${chipsHtml(subj)}</label>
+    <p class="muted small">🔒 الصور ما تنحفظ ولا تترفع للمنصة — المساعد يقراها مرة وحدة (حتى خط الإيد) ويطلّع منها خلاصة.</p></div>`);
   $$("#mn-s [data-s]", b).forEach((x) => (x.onclick = () => { subj = x.dataset.s; $$("#mn-s .chip", b).forEach((y) => y.classList.toggle("on", y === x)); }));
-  $("#mn-go", b).onclick = async () => {
-    const title = $("#mn-t", b).value.trim() || base, go = $("#mn-go", b), pr = $("#mn-p", b);
-    go.disabled = true; pr.hidden = false;
-    const step = (t) => { pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
-    try {
-      step("يجهّز الصور…");
-      const data = []; for (const f of imgs) data.push(await shrink(f));
-      const g = "my_" + Date.now().toString(36), m = { id: g, g, k: 1, n: 1, base: title, title, subj, at: Date.now(), size: 0, pages: [1, imgs.length], ok: false, photos: imgs.length };
-      items().push(m); Z.save();
-      await process([m], [{ from: 1, to: imgs.length, imgs: data }], title, (t) => step(t.replace("الملزمة", "الصفحات")));
-      if (!m.ok) { const e = m.err; await remove(g); throw new Error(e || "empty"); }
-      closeSheet(); toast("⚡ جاهزة — افتحها وابدأ", "ok"); if (onDone) onDone(m);
-    } catch (e) { console.error(e); go.disabled = false; pr.innerHTML = `<p class="err-t">${errMsg(e)}</p>`; }
-  };
+  const pr = $("#mn-p", b);
+  const step = (t) => { pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
+  try {
+    step("يجهّز الصور…");
+    const data = []; for (const f of imgs) data.push(await shrink(f));
+    const g = "my_" + Date.now().toString(36), m = { id: g, g, k: 1, n: 1, base, title: base, subj, at: Date.now(), size: 0, pages: [1, imgs.length], ok: false, photos: imgs.length };
+    items().push(m); Z.save();
+    await process([m], [{ from: 1, to: imgs.length, imgs: data }], base, (t) => step(t.replace("الملزمة", "الصفحات")));
+    if (!m.ok) { const e = m.err; await remove(g); throw new Error(e || "empty"); }
+    finalize([m], b, base, subj);
+    closeSheet(); toast("⚡ جاهزة — داخل الزون", "ok"); if (onDone) onDone(m);
+  } catch (e) { console.error(e); pr.innerHTML = `<p class="err-t">${errMsg(e)}</p>`; }
 }
 
 /* ---------- الرفع ---------- */
@@ -132,54 +138,57 @@ export async function upload(onDone) {
   const file = files[0];
   if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("لازم يكون ملف PDF أو صور", "err");
   const base = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 90) || "ملزمتي";
+  let subj = guessSubj(file.name);
   const b = openSheet(`<div class="form mn-up">
-    <h2>📄 ملزمة جديدة للزون</h2>
-    <p class="muted small" dir="auto">${esc(file.name)} · ${file.size < MB ? Math.max(1, Math.round(file.size / 1024)) + " KB" : (file.size / MB).toFixed(1) + " MB"}</p>
+    <h2>⚡ الزون يشتغل على ملزمتك…</h2>
+    <p class="muted small" dir="auto">${esc(file.name)} · ${file.size < MB ? Math.max(1, Math.round(file.size / 1024)) + " KB" : (file.size / MB).toFixed(1) + " MB"} · أول ما تخلص تنفتح بالزون مباشرة</p>
+    <div class="mn-prog" id="mn-p"></div>
     <label class="field"><span>الاسم</span><input id="mn-t" value="${esc(base)}" maxlength="90" dir="auto"></label>
-    <label class="field"><span>المادة <small class="muted">(اختياري — حتى ينحسب وقتك عليها)</small></span><div class="chips" id="mn-s">${SUBJS.map((s) => `<button type="button" class="chip" data-s="${s.k}">${s.ic} ${esc(s.en)}</button>`).join("")}<button type="button" class="chip on" data-s="">📎 غير ذلك</button></div></label>
-    <p class="muted small">🔒 الملف يبقى بتلفونك وما يترفع للمنصة. المساعد يقراه مرة وحدة ويطلّع منه خلاصة تدرس منها بالزون.</p>
-    <button class="btn primary block" id="mn-go">⚡ خلي الزون يشتغل عليها</button>
-    <div class="mn-prog" id="mn-p" hidden></div></div>`);
-  let subj = "";
+    <label class="field"><span>المادة <small class="muted">(اختياري — تكدر تغيّرها هسه)</small></span>${chipsHtml(subj)}</label>
+    <p class="muted small">🔒 الملف يبقى بتلفونك وما يترفع للمنصة. المساعد يقراه مرة وحدة ويطلّع منه خلاصة تدرس منها بالزون.</p></div>`);
   $$("#mn-s [data-s]", b).forEach((x) => (x.onclick = () => { subj = x.dataset.s; $$("#mn-s .chip", b).forEach((y) => y.classList.toggle("on", y === x)); }));
-  $("#mn-go", b).onclick = async () => {
-    const title = $("#mn-t", b).value.trim() || base, go = $("#mn-go", b), pr = $("#mn-p", b);
-    go.disabled = true; pr.hidden = false;
-    const step = (t) => { pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
-    try {
-      step("يفحص الملف…");
-      const small = file.size <= INLINE_MAX;
-      let info = await pdfInfo(file, false);
-      let plan;
-      if (small && (!info.n || info.n <= INLINE_PAGES)) plan = [{ from: 1, to: info.n || 0, blob: file }];
-      else {
-        step(`الملف ${info.n ? info.n + " صفحة" : "كبير"} — يقرا النص حتى يقسّمه لأجزاء…`);
-        info = await pdfInfo(file, true);
-        const chars = info.pages.reduce((a, t) => a + t.length, 0);
-        if (info.n && chars < info.n * 80) { if (small) plan = [{ from: 1, to: info.n, blob: file }]; else throw new Error("scan"); }
-        else plan = partsOf(info.pages);
-        if (plan.length > MAX_PARTS) throw new Error("big");
-      }
-      const g = "my_" + Date.now().toString(36), n = plan.length, made = [];
-      if (file.size <= 40 * MB) await putFile(g, file);
-      for (let k = 0; k < n; k++) {
-        const p = plan[k], id = n > 1 ? `${g}_${k + 1}` : g;
-        const m = { id, g, k: k + 1, n, base: title, title: n > 1 ? `${title} — ${k + 1}/${n}` : title, subj, at: Date.now(), size: file.size, pages: p.to ? [p.from, p.to] : null, ok: false };
-        items().push(m); made.push(m);
-        if (!p.blob) m.pend = { from: p.from, to: p.to };
-      }
-      Z.save();
-      await process(made, plan, title, step);
-      const ok = made.filter((m) => m.ok).length;
-      closeSheet();
-      toast(ok === n ? `⚡ جاهزة — ${n > 1 ? `${n} أجزاء` : "افتحها وابدأ"}` : `جهز ${ok} من ${n} — الباقي يكمل من «ملازمي»`, ok ? "ok" : "err");
-      if (onDone) onDone(made.find((m) => m.ok) || null);
-    } catch (e) {
-      console.error(e);
-      go.disabled = false;
-      pr.innerHTML = `<p class="err-t">${e.message === "scan" ? "الملف مصوّر (صور بدون نص) وأكبر من 18MB — قسّمه لملفات أصغر وارفعها." : e.message === "big" ? "الملف كلش كبير (أكثر من 300 صفحة تقريباً) — ارفع الفصل اللي تحتاجه بس." : errMsg(e)}</p>`;
+  const pr = $("#mn-p", b), title = base;
+  const step = (t) => { pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
+  try {
+    step("يفحص الملف…");
+    const small = file.size <= INLINE_MAX;
+    let info = await pdfInfo(file, false);
+    let plan;
+    if (small && (!info.n || info.n <= INLINE_PAGES)) plan = [{ from: 1, to: info.n || 0, blob: file }];
+    else {
+      step(`الملف ${info.n ? info.n + " صفحة" : "كبير"} — يقرا النص حتى يقسّمه لأجزاء…`);
+      info = await pdfInfo(file, true);
+      const chars = info.pages.reduce((a, t) => a + t.length, 0);
+      if (info.n && chars < info.n * 80) { if (small) plan = [{ from: 1, to: info.n, blob: file }]; else throw new Error("scan"); }
+      else plan = partsOf(info.pages);
+      if (plan.length > MAX_PARTS) throw new Error("big");
     }
-  };
+    const g = "my_" + Date.now().toString(36), n = plan.length, made = [];
+    if (file.size <= 40 * MB) await putFile(g, file);
+    for (let k = 0; k < n; k++) {
+      const p = plan[k], id = n > 1 ? `${g}_${k + 1}` : g;
+      const m = { id, g, k: k + 1, n, base: title, title: n > 1 ? `${title} — ${k + 1}/${n}` : title, subj, at: Date.now(), size: file.size, pages: p.to ? [p.from, p.to] : null, ok: false };
+      items().push(m); made.push(m);
+      if (!p.blob) m.pend = { from: p.from, to: p.to };
+    }
+    Z.save();
+    // الجزء الأول أول — أول ما يجهز تنفتح الزون، والباقي يكمل من «ملازمي»
+    await process(made.slice(0, 1), plan.slice(0, 1), title, step);
+    finalize(made, b, title, subj);
+    if (!made[0].ok) { const e = made[0].err; await remove(g); throw new Error(e || "empty"); }
+    closeSheet();
+    toast(n > 1 ? `⚡ الجزء 1 جاهز — داخل الزون · الباقي (${n - 1}) يكمل بالخلفية` : "⚡ جاهزة — داخل الزون", "ok");
+    if (onDone) onDone(made[0]);
+    if (n > 1) { // باقي الأجزاء بالخلفية وانت تدرس
+      await process(made.slice(1), plan.slice(1), made[0].base, () => {});
+      made.forEach((m) => (m.subj = made[0].subj)); Z.save();
+      const left = made.filter((m) => !m.ok).length;
+      toast(left ? `ملزمتك: باقي ${left} أجزاء — اضغطها من «ملازمي» حتى تكمل` : `✓ كل أجزاء «${made[0].base}» جاهزة`, left ? "err" : "ok");
+    }
+  } catch (e) {
+    console.error(e);
+    pr.innerHTML = `<p class="err-t">${e.message === "scan" ? "الملف مصوّر (صور بدون نص) وأكبر من 18MB — قسّمه لملفات أصغر وارفعها." : e.message === "big" ? "الملف كلش كبير (أكثر من 300 صفحة تقريباً) — ارفع الفصل اللي تحتاجه بس." : errMsg(e)}</p>`;
+  }
 }
 // يقرا الأجزاء وحدة وحدة. إذا خلصت الطاقة بالنص، الباقي يبقى «يكمل» ويرجع يشتغل من الملف المحفوظ
 async function process(made, plan, title, step) {
