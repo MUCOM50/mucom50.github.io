@@ -36,4 +36,21 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
           TG_TOKEN: "${{ secrets.TG_TOKEN }}"   # اختياري: تنبيهات تشتغل حتى لو Firestore واقف
           TG_CHAT: "${{ secrets.TG_CHAT }}"
+          HEALTH_OUT: "${{ github.event_name == 'push' && format('{0}/hout', runner.temp) || '' }}"
         run: python3 .github/scripts/health.py
+      - if: github.event_name == 'push'
+        run: mkdir -p "$RUNNER_TEMP/hout" && bash .github/scripts/seal.sh pack "$RUNNER_TEMP/hout" "$RUNNER_TEMP/sealed" health
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: sealed-health, path: "${{ runner.temp }}/sealed/", retention-days: 1 }
+  report:
+    needs: check
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: sealed-health, path: "${{ runner.temp }}/sealed" }
+      - run: bash .github/scripts/seal.sh push "$RUNNER_TEMP/sealed" ci/health

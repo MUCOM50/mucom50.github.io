@@ -169,3 +169,6 @@ except Exception as e:
 href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": tgs or None, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
           "lastHour": top, "recent": recent, "warned": warned, "checks": checks, "alerts": alerts}, merge=True)
 print("health ok", len(errs), "errors")
+if os.environ.get("HEALTH_OUT"):  # نسخة للتأكد بعد تعديل الفحص نفسه (تنحفظ مشفّرة)
+    os.makedirs(os.environ["HEALTH_OUT"], exist_ok=True)
+    json.dump({"checks": checks, "alerts": alerts, "lines": lines, "usageErr": uerr[:120], "errs": len(errs)}, open(os.path.join(os.environ["HEALTH_OUT"], "health.json"), "w"), ensure_ascii=False, indent=1)
