@@ -237,11 +237,12 @@ export async function secGrades(el, ensure) {
   await ensure();
   const sets = (await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
   el.innerHTML = `<div class="note-card"><strong>شلون تشتغل؟</strong> ترفع نتيجة امتحان (ملف Excel أو تلصق الجدول)، والمنصة تطابق كل سطر ويا الطالب بالكود أو بالاسم. كل طالب يشوف درجته بس بـ«دراستي ← درجاتي»، ويا معدل الدفعة والتوزيع بدون أسماء.</div>
-    <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button><button class="btn" id="saayc">⚙️ تقسيم السعي</button></div>
+    <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button><button class="btn" id="saayc">⚙️ تقسيم السعي</button><button class="btn" id="grimp">📥 نتائج جاهزة</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.subject || "")} · ${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${s.url ? "📄 PDF · " : ""}${s.rowCount ? `${s.rowCount} طالب` : "ملف بس"}${s.stats ? ` · المعدل ${fmt(s.stats.avg)}/${fmt(s.max)}` : ""}</small></div>
       <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gpart="${esc(s.id)}">السعي</button><button class="btn sm" data-gedit="${esc(s.id)}">✏️ تعديل درجة</button><button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
   $("#newg", el).onclick = () => newGrade(() => secGrades(el, ensure));
   $("#saayc", el).onclick = () => editAssess();
+  $("#grimp", el).onclick = () => { const v = prompt("الصق رابط النتائج الجاهزة (اللي يبدي بـ https://mucom50.github.io/#grimport=)"); const m = v && v.match(/grimport=([\w-]+)/); if (m) importGradesLink(m[1]); else if (v) toast("الرابط مو صحيح", "err"); };
   $$("[data-gpart]", el).forEach((x) => (x.onclick = async () => {
     const s = sets.find((y) => y.id === x.dataset.gpart), cfg = (await assessCfg())[skey(s.subject)];
     if (!cfg) return toast(`ماكو تقسيم سعي لمادة ${s.subject} — سوّيه من «⚙️ تقسيم السعي»`, "err");

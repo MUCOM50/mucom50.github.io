@@ -169,7 +169,7 @@ export function render() {
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
   try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role), name: S.user.displayName || "" })); } catch {}
-  if (/^#(lec|lecture|ann|hub)\/|^#sem/.test(location.hash)) setTimeout(routeHash, 50);
+  if (/^#(lec|lecture|ann|hub)\/|^#sem|^#grimport/.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
 }
