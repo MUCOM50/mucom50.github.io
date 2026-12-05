@@ -2,7 +2,7 @@
 name: rules-check
 on:
   schedule:
-    - cron: "17 0 * * *"     # 03:17 ببغداد — لقطة يومية (النسخة المنشورة + نشاط الدوري)
+    - cron: "17 5 * * *"     # 08:17 ببغداد — لقطة يومية (النسخة المنشورة + نشاط الدوري)
   workflow_dispatch:
   push:
     branches: [main]
