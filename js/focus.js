@@ -2,6 +2,7 @@
 // كلشي محفوظ بتلفون الطالب — صفر قراءات
 import { S, getSubjects, currentStage, getDone } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet } from "./ui.js";
+import * as Z from "./zonecore.js"; // الوقت والهدف والسلسلة كلها بمحرّك الزون (مكان واحد للمنصة كلها)
 
 const DAY = 864e5;
 const K = () => `mucom50.focus.${S.user && S.user.uid}`;
@@ -13,10 +14,12 @@ const mm = (m) => (m >= 60 ? `${Math.floor(m / 60)}س${m % 60 ? ` ${m % 60}د` :
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 
 function logMin(st, subj, min, at = Date.now()) {
-  if (min < 1) return; const k = dkey(at); st.log[k] = st.log[k] || {}; st.log[k][subj] = (st.log[k][subj] || 0) + Math.round(min);
+  if (min < 1) return; Z.addTime(Math.round(min) * 60, subj, at); Z.save();
 }
-const dayTotal = (st, t) => Object.values(st.log[dkey(t)] || {}).reduce((a, b) => a + b, 0);
-function streak(st) { let t = sod(), n = 0; if (dayTotal(st, t) < 15) t -= DAY; while (dayTotal(st, t) >= 15 && n < 400) { n++; t -= DAY; } return n; }
+const dayTotal = (st, t) => Math.round(Z.daySecs(t) / 60);
+const streak = () => Z.streak();
+const goalOf = () => Z.zone().goal || 120;
+const subjLabel = (k) => String(k).replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
 /* ---------- محرّك المؤقت (يكمل حتى لو سديت التطبيق ورجعت) ---------- */
 let tick = null, onChange = [];
@@ -45,12 +48,15 @@ export function stop(keep = true) {
   if (keep && r.mode === "focus") logMin(st, r.subj, Math.min(r.dur, Math.floor((r.paused ? r.elapsed : Date.now() - r.start) / 60e3)));
   st.run = null; save(st); onChange.forEach((f) => f(st)); pill();
 }
-function pauseToggle() {
+export function pauseToggle() {
   const st = load(), r = st.run; if (!r) return;
   if (r.paused) { r.start = Date.now() - r.elapsed; r.paused = false; delete r.elapsed; } else { r.elapsed = Date.now() - r.start; r.paused = true; }
   save(st); loop(); onChange.forEach((f) => f(st));
 }
 const left = (r) => (r.paused ? r.dur * 60e3 - r.elapsed : r.start + r.dur * 60e3 - Date.now());
+// للزون: الجلسة الحالية (إذا اكو) والوقت الباقي — نفس المؤقت بكل مكان
+export const current = () => settle().run;
+export const leftOf = left;
 
 /* ---------- الشريط العائم (يبين بكل التبويبات وانت تذاكر) ---------- */
 export function pill() {
@@ -105,9 +111,9 @@ export async function renderFocus(el) {
   if (!el) return;
   const st = settle();
   const days = [...Array(7)].map((_, i) => sod() - (6 - i) * DAY);
-  const vals = days.map((t) => dayTotal(st, t)), max = Math.max(st.goal || 120, ...vals, 1);
+  const vals = days.map((t) => dayTotal(st, t)), max = Math.max(goalOf(), ...vals, 1);
   const week = vals.reduce((a, b) => a + b, 0), today = vals[6];
-  const bySub = {}; days.forEach((t) => Object.entries(st.log[dkey(t)] || {}).forEach(([k, v]) => (bySub[k] = (bySub[k] || 0) + v)));
+  const bySub = {}; Object.entries(Z.bySubject(7)).forEach(([k, v]) => { const m = Math.round(v / 60); if (m) bySub[subjLabel(k)] = m; });
   const subsSorted = Object.entries(bySub).sort((a, b) => b[1] - a[1]);
   // ملخص الأسبوع من بقية المنصة
   const wk0 = sod() - 6 * DAY;
@@ -115,7 +121,7 @@ export async function renderFocus(el) {
   const lecs = Object.values(D.m || {}).filter((t) => +t >= wk0).length;
   let qs = 0, ok = 0; try { const q = JSON.parse(localStorage.getItem("mucom50.qprog") || "{}").q || {}; Object.values(q).forEach((x) => { if (x.t >= wk0) { qs++; if (!x.wrong) ok++; } }); } catch {}
   const DN = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
-  const sk = streak(st), goal = st.goal || 120, gp = Math.min(100, (today / goal) * 100);
+  const sk = streak(), goal = goalOf(), gp = Math.min(100, (today / goal) * 100);
   el.innerHTML = `<div class="fo">
     <div class="fo-top"><div class="fo-today"><div class="fo-ring" style="--p:${gp}"><b>${mm(today)}</b></div><div><strong>اليوم</strong><small>هدفك ${mm(goal)} · <button class="lnk" id="fo-goal">غيّره</button></small>${sk ? `<small>🔥 ${sk} ${sk === 1 ? "يوم" : "أيام"} ورا بعض</small>` : ""}</div></div>
       <button class="btn primary" id="fo-start">${st.run ? "⏱️ الجلسة الحالية" : "▶︎ ابدأ جلسة"}</button></div>
@@ -127,7 +133,7 @@ export async function renderFocus(el) {
   $("#fo-start", el).onclick = () => openTimer();
   $("#fo-goal", el).onclick = () => {
     const bb = openSheet(`<div class="form"><h2>هدفك اليومي</h2><div class="chips">${[60, 90, 120, 180, 240, 300].map((g) => `<button class="chip ${g === goal ? "on" : ""}" data-g="${g}">${mm(g)}</button>`).join("")}</div></div>`);
-    $$("[data-g]", bb).forEach((x) => (x.onclick = () => { const s2 = load(); s2.goal = +x.dataset.g; save(s2); closeSheet(); renderFocus(el); }));
+    $$("[data-g]", bb).forEach((x) => (x.onclick = () => { Z.zone().goal = +x.dataset.g; Z.save(); closeSheet(); renderFocus(el); }));
   };
   $("#ics-ex", el).onclick = () => exportICS("exams");
   $("#ics-tt", el).onclick = () => exportICS("classes");

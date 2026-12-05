@@ -4,29 +4,16 @@ import { S, getDone, setDone, getSubjects, getLecturesIn, currentStage, isStaff,
 import { $, $$, esc, toast } from "./ui.js";
 import { nextSlot, examsFor, fmtExamWhen } from "./timetable.js";
 import { scopeStatus, openExamScope } from "./examscope.js";
+import * as Z from "./zonecore.js";
 
 const DAY = 864e5;
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const sod = (t = Date.now()) => new Date(t).setHours(0, 0, 0, 0);
 
-/* ---------- المراجعة المتباعدة: بعد 1، 3، 7، 21 يوم من آخر مرة ---------- */
-const STEPS = [1, 3, 7, 21];
-const revKey = () => `mucom50.rev.${S.user && S.user.uid}`;
-const revs = () => LS(revKey()) || {};
-export function dueReviews(doneMap) {
-  const R = revs(), now = Date.now(), out = [];
-  // المحاضرات اللي خلصها قبل تشغيل الميزة ما تتكدّس عليه مرة وحدة: نحسبها من يوم التشغيل
-  let start = LS(revKey() + ".s"); if (!start) { start = now; LS(revKey() + ".s", start); }
-  for (const [id, at] of Object.entries(doneMap || {})) {
-    const r = R[id] || { n: 0, t: Math.max(+at || now, start) };
-    if (r.n >= STEPS.length) continue;
-    const due = sod(r.t) + STEPS[r.n] * DAY;
-    if (due <= now) out.push({ id, n: r.n, late: Math.floor((now - due) / DAY) });
-  }
-  return out.sort((a, b) => b.late - a.late);
-}
-function markReviewed(id, at) { const R = revs(), r = R[id] || { n: 0, t: at }; R[id] = { n: r.n + 1, t: Date.now() }; LS(revKey(), R); }
-function snooze(id, at) { const R = revs(), r = R[id] || { n: 0, t: at }; R[id] = { n: r.n, t: r.t + DAY }; LS(revKey(), R); }
+/* ---------- المراجعة المتباعدة: نظام الزون الموحّد (zonecore) — نفس المواعيد بالزون وبـ«يومي» ---------- */
+export function dueReviews(doneMap) { Z.enroll(doneMap); return Z.dueList(); }
+const markReviewed = (id) => Z.reviewed(id);
+const snooze = (id) => Z.snooze(id);
 
 /* ---------- خطة الامتحان الجاي ---------- */
 async function examPlan() {
@@ -77,7 +64,7 @@ export async function renderMyDay(el) {
       ${!p.left.length || p.daysTo <= 2 ? `<button class="btn sm primary-soft block" id="md-mock">⏱️ امتحان تجريبي على المادة</button>` : ""}</div>`);
   }
   if (dueL.length) parts.push(`<div class="md-rev"><h4>🔁 مراجعات اليوم <small>حتى ما تنسى اللي درسته</small></h4>
-    ${dueL.map((d) => { const l = lecs.get(d.id); return `<div class="md-task"><button class="md-t" data-open="${esc(d.id)}"><strong dir="auto">${esc(l.title)}</strong><small>${esc(l.subjName)} · المراجعة ${d.n + 1} من ${STEPS.length}${d.late > 1 ? ` · متأخرة ${d.late} أيام` : ""}</small></button>
+    ${dueL.map((d) => { const l = lecs.get(d.id); return `<div class="md-task"><button class="md-t" data-open="${esc(d.id)}"><strong dir="auto">${esc(l.title)}</strong><small>${esc(l.subjName)} · المراجعة رقم ${d.n + 1}${d.p != null ? ` · تذكّرت ${Math.round(d.p * 100)}%` : ""}${d.late > 1 ? ` · متأخرة ${d.late} أيام` : ""}</small></button>
       <button class="btn sm" data-rev="${esc(d.id)}">راجعتها ✓</button><button class="lnk" data-snz="${esc(d.id)}">باجر</button></div>`; }).join("")}
     ${due.length > dueL.length ? `<p class="muted small">+${due.length - dueL.length} مراجعات ثانية</p>` : ""}</div>`);
   if (wrong) parts.push(`<button class="md-row md-btn" id="md-wrong"><i>🎯</i><div><small>بنك الأسئلة</small><strong>عندك ${pl(wrong, "سؤال")} غلطت بيه</strong><span>راجعهن هسه — هذا أسرع شي يرفع درجتك</span></div><b>←</b></button>`);
@@ -100,6 +87,7 @@ export async function renderMyDay(el) {
 
 // للمساعد الذكي
 export async function studyContext() {
-  const p = await examPlan().catch(() => null); if (!p || p.noScope) return "";
-  return `[خطة مذاكرة الطالب] الامتحان الجاي ${p.x.title} بعد ${p.daysTo} يوم · خلص ${p.st.fin}/${pl(p.st.total, "محاضرة")} · باقي ${p.left.length}: ${p.left.slice(0, 15).map(({ l }) => l.title).join("، ")}`;
+  const zs = (() => { try { return Z.zoneSummary() + "\n"; } catch { return ""; } })();
+  const p = await examPlan().catch(() => null); if (!p || p.noScope) return zs;
+  return zs + `[خطة مذاكرة الطالب] الامتحان الجاي ${p.x.title} بعد ${p.daysTo} يوم · خلص ${p.st.fin}/${pl(p.st.total, "محاضرة")} · باقي ${p.left.length}: ${p.left.slice(0, 15).map(({ l }) => l.title).join("، ")}`;
 }

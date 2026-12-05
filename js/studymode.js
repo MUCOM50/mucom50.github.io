@@ -4,6 +4,8 @@ import { S } from "./state.js";
 import { $, $$, esc, toast, touchScroll } from "./ui.js";
 import * as SND from "./soundscape.js";
 import { hubKit as K, studyAuto } from "./examhub.js";
+import * as ZC from "./zonecore.js";
+import { current as focusRun } from "./focus.js";
 
 const DAY = 864e5;
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
@@ -73,7 +75,7 @@ function tick() {
   if (!R) return;
   const active = document.visibilityState === "visible";
   if (BRK > 0) { BRK--; if (V === "break") { const e = $("#sm-bt", R); if (e) e.textContent = fmtT(BRK); } if (!BRK) { chime(2); breakEnd(); } return drawTimer(); }
-  if (active && (RUN || !D.pom)) { SESS.secs++; D.secs++; D.days[today()] = (D.days[today()] || 0) + 1; if (RUN) CYC++; if (D.secs % 30 === 0) persist(); }
+  if (active && (RUN || !D.pom)) { SESS.secs++; D.secs++; D.days[today()] = (D.days[today()] || 0) + 1; if (!focusRun()) ZC.addTime(1, "parasitology"); if (RUN) CYC++; if (D.secs % 30 === 0) persist(); }
   if (RUN && D.pom && CYC >= D.pom * 60) { RUN = false; CYC = 0; chime(3); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {} brk(); }
   drawTimer();
 }
