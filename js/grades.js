@@ -267,7 +267,7 @@ export async function secGrades(el, ensure) {
   }, "متأكد؟ تنحذف لكل الطلاب"));
 }
 
-async function newGrade(done) {
+async function newGrade(done, preset) {
   const subs = (await getSubjects().catch(() => [])).filter((x) => x.stage === currentStage()).map((x) => x.name);
   const b = openSheet(`<div class="form"><h2>رفع نتيجة امتحان</h2>
     <div class="two"><label class="field"><span>المادة</span><input id="gs" list="gsl" maxlength="60" placeholder="Pathology"><datalist id="gsl">${subs.map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>
@@ -287,6 +287,11 @@ async function newGrade(done) {
   const fillParts = () => { const c = cfgAll[skey($("#gs", b).value)];
     $("#gpart", b).innerHTML = c ? `<option value="">— ما ينحسب بالسعي —</option>${c.parts.map((p) => `<option value="${esc(p.id)}">${esc(p.label)} (${fmt(p.w)} من ${fmt(c.total)})</option>`).join("")}` : `<option value="">ماكو تقسيم سعي لهالمادة</option>`; };
   $("#gs", b).addEventListener("input", fillParts); fillParts();
+  if (preset) {
+    $("#gs", b).value = preset.subject; $("#gt", b).value = preset.title; $("#gm", b).value = preset.max; $("#gp", b).value = preset.pass;
+    fillParts(); if (preset.part) $("#gpart", b).value = preset.part;
+    mapTable(b, preset.table, preset.title, done);
+  }
   $("#gonly", b).onclick = async () => {
     const subject = $("#gs", b).value.trim(), title = $("#gt", b).value.trim(), url = $("#gu", b).value.trim();
     if (!subject || !title) return toast("اكتب المادة واسم الامتحان", "err");
@@ -432,4 +437,29 @@ async function editAssess() {
     await S.api.set("site/assess", { subjects: { ...(d.subjects || {}), [skey(name)]: { name, total, parts } }, updatedAt: NOW });
     audit("assess_edit", skey(name), `${name} · ${parts.length} أجزاء`); closeSheet(); toast("انحفظ تقسيم السعي");
   };
+}
+
+// 📥 رفع جاهز من رابط الممثلية: #grimport=<مفتاح> — الملف مشفّر بالمستودع والمفتاح بالرابط بس
+export async function importGradesLink(k) {
+  if (!isStaff()) return toast("هذا الرابط للممثلية فقط", "err");
+  let J;
+  try {
+    const b64 = (x) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
+    const raw = b64((await (await fetch(`data/gr-import.enc?v=${Date.now()}`, { cache: "no-store" })).text()).trim());
+    const key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]);
+    J = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))));
+  } catch (e) { console.error(e); return toast("تعذر فتح الرابط — ناقص أو انتهى", "err"); }
+  await (await import("./admin.js")).ensure();
+  const doneK = "mucom50.grimp.done", D = new Set(JSON.parse(localStorage.getItem(doneK) || "[]"));
+  const show = async () => {
+    const ex = await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => []);
+    const same = (p) => ex.filter((x) => x.subject === p.subject && x.title === p.title);
+    const b = openSheet(`<div class="form"><h2>📥 نتائج جاهزة للنشر</h2><p class="muted small">كل وحدة: تفتح المعاينة والمطابقة، وانت تتأكد وتضغط «نشر». الأسماء والدرجات ما تطلع لأي خدمة خارجية.</p>
+      <div class="clist">${J.sets.map((p, i) => { const s2 = same(p); return `<div class="crow"><div><strong>${D.has(p.key) ? "✅ " : ""}${esc(p.subject)} · ${esc(p.title)}</strong><small>${p.table.length - 1} طالب · من ${fmt(p.max)}${p.note ? " · " + esc(p.note) : ""}</small>
+        ${s2.length ? `<small class="warn-t">⚠️ أكو نتيجة منشورة بنفس الاسم — احذفها من «الدرجات والنتائج» قبل حتى ما تنحسب مرتين</small>` : ""}</div>
+        <div class="u-side"><button class="btn sm ${D.has(p.key) ? "" : "primary"}" data-gi="${i}">${D.has(p.key) ? "إعادة" : "رفع"}</button></div></div>`; }).join("")}</div></div>`);
+    $$("[data-gi]", b).forEach((x) => (x.onclick = () => { const p = J.sets[+x.dataset.gi]; closeSheet();
+      newGrade(() => { D.add(p.key); localStorage.setItem(doneK, JSON.stringify([...D])); setTimeout(show, 300); }, p); }));
+  };
+  show();
 }
