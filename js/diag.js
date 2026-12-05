@@ -12,7 +12,7 @@ const short = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
 function ua() {
   const u = navigator.userAgent || "";
   const os = (u.match(/Android [\d.]+|iPhone OS [\d_]+|iPad; CPU OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || [""])[0].replace(/_/g, ".");
-  const br = (u.match(/SamsungBrowser\/\d+|EdgA?\/\d+|Firefox\/\d+|CriOS\/\d+|Chrome\/\d+|Version\/[\d.]+(?= Mobile\/\S+ Safari)/) || [""])[0];
+  const br = (u.match(/SamsungBrowser\/\d+|EdgA?\/\d+|Firefox\/\d+|CriOS\/\d+|Chrome\/\d+|Version\/[\d.]+(?=.*Safari)/) || [""])[0];
   const pwa = matchMedia && matchMedia("(display-mode: standalone)").matches ? " · تطبيق" : "";
   return short(`${os} · ${br}${pwa}`, 90);
 }
@@ -30,7 +30,8 @@ export function report(kind, msg, src = "") {
   msg = short(msg, 300); src = short(src, 200);
   if (!msg) return;
   // أخطاء مو منّا: إضافات المتصفح، سكربتات خارجية، أخطاء عامة بلا تفاصيل
-  if (/ResizeObserver loop|^Script error\.?$|extension:\/\/|chrome-extension|moz-extension|safari-extension|gstatic\.com\/recaptcha/.test(msg + " " + src)) return;
+  // «Script error.» = خطأ من سكربت خارجي (مكتبات Google/Firebase) والمتصفح يخفي تفاصيله — ما نكدر نسوي بيه شي
+  if (/^Script error\.?$/i.test(msg) || /ResizeObserver loop|extension:\/\/|chrome-extension|moz-extension|safari-extension|gstatic\.com\/recaptcha/.test(msg + " " + src)) return;
   if (kind !== "quota" && src && !/^(js\/|[\w-]+\.js|sw\.js|hx\/)/.test(src) && !/mucom50/.test(src)) return;
   try { const L = localLog(); L.unshift({ t: Date.now(), kind, msg, src, tab: S.tab || "" }); localStorage.setItem(LOG, JSON.stringify(L.slice(0, 30))); } catch {}
   const day = new Date().toDateString(), x = st();
