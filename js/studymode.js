@@ -2,6 +2,7 @@
 // ضوضاء هادئة، ملاحظاتك، أسئلة سريعة، ومساعد يشرح بالعراقي. كل التقدّم ينحفظ بتلفون الطالب.
 import { S } from "./state.js";
 import { $, $$, esc, toast, touchScroll } from "./ui.js";
+import * as SND from "./soundscape.js";
 import { hubKit as K, studyAuto } from "./examhub.js";
 
 const DAY = 864e5;
@@ -29,7 +30,7 @@ export async function openStudy(id = "") {
       <button class="sm-ib" id="sm-x" aria-label="خروج">✕</button>
       <button class="sm-tm" id="sm-tm" aria-label="المؤقت"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" id="sm-ring"/></svg><b id="sm-tt">▶</b></button>
       <span class="sm-pg" id="sm-pg"></span>
-      <button class="sm-ib" id="sm-snd" aria-label="ضوضاء هادئة">🌧️</button>
+      <button class="sm-ib" id="sm-snd" data-sndbtn aria-label="موسيقى وأصوات الدراسة">🎵</button>
       <button class="sm-ib" id="sm-set" aria-label="الإعدادات">⚙️</button></header>
     <main class="sm-stage" id="sm-st"></main>
     <nav class="sm-dock" id="sm-dk"></nav>`;
@@ -37,19 +38,19 @@ export async function openStudy(id = "") {
   try { history.pushState({ study: 1 }, ""); } catch {}
   $("#sm-x", R).onclick = () => close(true);
   $("#sm-tm", R).onclick = () => toggleRun();
-  $("#sm-snd", R).onclick = () => sound(!D.sound);
+  $("#sm-snd", R).onclick = () => SND.picker(R, { cur: SND.playing() || "", vol: D.vol ?? 0.6, onChange: (k, v) => { D.sound = k || false; D.vol = v; sv(); sndBtn(); } });
   $("#sm-set", R).onclick = settings;
   swipe($("#sm-st", R)); touchScroll($("#sm-st", R));
   addEventListener("keydown", keys);
   document.addEventListener("visibilitychange", vis);
-  wake(true); if (D.sound) sound(true, true);
+  wake(true); if (D.sound) sound(true);
   T = setInterval(tick, 1000);
   requestAnimationFrame(() => R.classList.add("in"));
   if (id) read(id); else home();
 }
 function close(fromBtn) {
   if (!R) return;
-  persist(); clearInterval(T); T = null; RUN = false; wake(false); sound(false, true);
+  persist(); clearInterval(T); T = null; RUN = false; wake(false); sound(false);
   removeEventListener("keydown", keys); document.removeEventListener("visibilitychange", vis);
   const s = SESS; R.classList.remove("in"); const r = R; R = null; setTimeout(() => r.remove(), 220);
   document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
@@ -99,21 +100,11 @@ function brk() {
 function breakEnd() { V = "read"; read(CUR); toast("يلا نرجع 💪 — اضغط المؤقت حتى تبدي جولة جديدة"); }
 
 /* ---------- الصوت: ضوضاء هادئة (بدون ملفات) + تنبيه ---------- */
-function sound(on, quiet = false) {
-  D.sound = on; if (!quiet) sv();
-  const b = R && $("#sm-snd", R); if (b) b.classList.toggle("on", on);
-  try {
-    if (on) {
-      if (!AUD) {
-        const ac = new (window.AudioContext || window.webkitAudioContext)(), n = ac.sampleRate * 4, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); let last = 0;
-        for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; } // brown noise
-        const src = ac.createBufferSource(); src.buffer = buf; src.loop = true; const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900; const g = ac.createGain(); g.gain.value = 0;
-        src.connect(f).connect(g).connect(ac.destination); src.start(); g.gain.linearRampToValueAtTime(0.35, ac.currentTime + 1.5); AUD = { ac, g };
-      } else AUD.ac.resume();
-      if (!quiet) toast("🌧️ ضوضاء هادئة تساعد على التركيز — حط سماعات");
-    } else if (AUD) { const a = AUD; AUD = null; a.g.gain.linearRampToValueAtTime(0, a.ac.currentTime + 0.4); setTimeout(() => a.ac.close(), 500); }
-  } catch {}
+function sound(on) {
+  if (on) { if (D.sound === true) D.sound = "rain"; if (D.sound) SND.play(D.sound, D.vol ?? 0.6); } else SND.stop();
+  sndBtn();
 }
+function sndBtn() { const b = R && $("#sm-snd", R); if (!b) return; const k = SND.playing(), it = SND.SOUNDS.find((x) => x.k === k); b.textContent = it ? it.i : "🎵"; b.classList.toggle("on", !!k); }
 function chime(n = 1) {
   try { const ac = new (window.AudioContext || window.webkitAudioContext)(); [0, 1, 2].slice(0, n).forEach((k) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = [660, 880, 990][k]; o.connect(g).connect(ac.destination);
     const t = ac.currentTime + k * 0.22; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.start(t); o.stop(t + 0.55); }); setTimeout(() => ac.close(), 1500); } catch {}

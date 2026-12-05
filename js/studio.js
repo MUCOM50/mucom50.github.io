@@ -4,6 +4,7 @@
 // التقدّم والخطة والإعدادات بتلفون الطالب (صفر كتابات)؛ «خلصتها» بس تنحفظ بحسابه مثل باقي المنصة.
 import { S, setDone, doneSet, isStaff, targetsMe } from "./state.js";
 import { $, $$, esc, toast } from "./ui.js";
+import * as SND from "./soundscape.js";
 
 const DAY = 864e5;
 let R = null, D = null, CUR = null, T = null, RUN = false, LEFT = 0, WL = null, AUD = null, SESS = 0;
@@ -36,7 +37,7 @@ export async function openStudio(opt = {}) {
       <button class="sm-ib st-bk" id="st-bk" aria-label="رجوع" hidden>→</button>
       <button class="sm-tm" id="st-tm" aria-label="المؤقت"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" id="st-ring"/></svg><b id="st-tt">▶</b></button>
       <span class="sm-pg" id="st-h">🎧 وضع الدراسة</span>
-      <button class="sm-ib" id="st-snd" aria-label="ضوضاء هادئة">🌧️</button>
+      <button class="sm-ib" id="st-snd" data-sndbtn aria-label="موسيقى وأصوات الدراسة">🎵</button>
       <button class="sm-ib" id="st-th" aria-label="المظهر">🌗</button></header>
     <main class="sm-stage" id="st-st"></main>`;
   document.body.appendChild(R); document.body.classList.add("study-on"); document.documentElement.classList.add("locked");
@@ -45,7 +46,7 @@ export async function openStudio(opt = {}) {
   $("#st-bk", R).onclick = back;
   NAV = [];
   $("#st-tm", R).onclick = toggleRun;
-  $("#st-snd", R).onclick = () => sound(!D.sound);
+  $("#st-snd", R).onclick = () => SND.picker(R, { cur: SND.playing() || "", vol: D.vol ?? 0.6, onChange: (k, v) => { D.sound = k || false; D.vol = v; sv(); sndBtn(); } });
   $("#st-th", R).onclick = () => { D.theme = { dark: "sepia", sepia: "light", light: "dark" }[D.theme] || "dark"; R.className = `sm th-${D.theme} in`; sv(); };
   import("./ui.js").then((u) => u.touchScroll && u.touchScroll($("#st-st", R)));
   T = setInterval(tick, 1000); wake(true); if (D.sound) sound(true);
@@ -60,7 +61,7 @@ export async function openStudio(opt = {}) {
   home();
 }
 function close(fromBtn) {
-  if (!R) return; const r = R; R = null; clearInterval(T); RUN = false; wake(false); sound(false, true); sv();
+  if (!R) return; const r = R; R = null; clearInterval(T); RUN = false; wake(false); sound(false); sv();
   r.classList.remove("in"); setTimeout(() => r.remove(), 220);
   document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
   if (fromBtn && history.state && history.state.studio) { window.__navHandled = true; try { history.back(); } catch {} }
@@ -101,17 +102,11 @@ function drawTimer() {
   $("#st-tt", R).textContent = RUN ? `${Math.floor(LEFT / 60)}:${String(LEFT % 60).padStart(2, "0")}` : "▶";
 }
 function chime() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(0.15, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.2); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 1.2); } catch {} }
-function sound(on, quiet = false) {
-  if (!quiet) { D.sound = on; sv(); }
-  const b = R && $("#st-snd", R); if (b) b.classList.toggle("on", on);
-  if (!on) { if (AUD) { try { AUD.close(); } catch {} AUD = null; } return; }
-  if (AUD) return;
-  try {
-    AUD = new AudioContext(); const len = AUD.sampleRate * 4, buf = AUD.createBuffer(1, len, AUD.sampleRate), d = buf.getChannelData(0); let last = 0;
-    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; }
-    const src = AUD.createBufferSource(), g = AUD.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0.22; src.connect(g).connect(AUD.destination); src.start();
-  } catch {}
+function sound(on) {
+  if (on) { if (D.sound === true) D.sound = "rain"; if (D.sound) SND.play(D.sound, D.vol ?? 0.6); } else SND.stop();
+  sndBtn();
 }
+function sndBtn() { const b = R && $("#st-snd", R); if (!b) return; const k = SND.playing(), it = SND.SOUNDS.find((x) => x.k === k); b.textContent = it ? it.i : "🎵"; b.classList.toggle("on", !!k); }
 async function wake(on) { try { if (on && "wakeLock" in navigator && !WL) { WL = await navigator.wakeLock.request("screen"); WL.addEventListener("release", () => (WL = null)); } else if (!on && WL) { WL.release(); WL = null; } } catch {} }
 
 /* ---------- البيانات ---------- */

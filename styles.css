@@ -2194,3 +2194,17 @@ body.tab-admin .fab{display:none}
 .tk-dot{position:absolute;top:2px;inset-inline-end:2px;width:9px;height:9px;border-radius:50%;background:#c4553f;box-shadow:0 0 0 2px var(--paper)}
 .tk-entry{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
 .tk-entry>span{font-size:1.4rem}.tk-entry div{flex:1}.tk-entry b{display:block;font-size:.9rem}.tk-entry small{color:var(--muted);font-size:.74rem}.tk-entry i{font-style:normal;color:var(--muted)}
+/* 🎵 منتقي أصوات الدراسة */
+.snd-pop{position:fixed;z-index:50;color:var(--ink,inherit);background-color:var(--bg2,var(--bg))!important;background-image:linear-gradient(var(--card),var(--card));inset-inline:12px;top:calc(env(safe-area-inset-top) + 62px);max-width:420px;margin-inline:auto;border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:sndIn .18s ease-out}
+@keyframes sndIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.snd-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+.snd-h small{color:var(--mut,var(--muted));font-size:.7rem}
+.snd-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.snd-g button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit;transition:border-color .15s,background .15s}
+.snd-g button span{font-size:1.35rem;line-height:1.2}
+.snd-g button b{font-size:.74rem;font-weight:600}
+.snd-g button small{font-size:.6rem;color:var(--mut,var(--muted))}
+.snd-g button.on{border-color:var(--acc,#d6b46c);background:color-mix(in srgb,var(--acc,#d6b46c) 14%,transparent)}
+.snd-v{display:flex;align-items:center;gap:8px;margin:12px 2px 8px}
+.snd-v input{flex:1;accent-color:var(--acc,#d6b46c)}
+.snd-off{width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--mut,var(--muted));font:inherit;font-size:.8rem}
