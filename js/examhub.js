@@ -436,13 +436,17 @@ function mockSetup(el) {
     <button class="btn primary" id="hb-go">ابدأ ←</button></div>`;
   el.prepend(backBtn(el));
   $("#hb-go", el).onclick = async () => {
-    const list = await loadPics().catch(() => []);
-    // نفضّل الطفيليات اللي إلها سلايدات حقيقية من مختبرنا
-    const has = new Set(list.map((x) => x.para));
+    const [list, MIC] = await Promise.all([loadPics().catch(() => []), fetch("data/para2/mic.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
+    // صور المجهر الحقيقية الثابتة (المختبر): إذا ماكو صورة طلاب للطفيلي، نطلّع وحدة منها بدل الوصف
+    const micOf = (i) => (MIC[i] || []).filter((m) => !m.gen && P(i).sp.some((x) => x.k === m.k));
+    // نفضّل الطفيليات اللي إلها سلايدات حقيقية (من مختبرنا أو من صور المجهر)
+    const has = new Set([...list.map((x) => x.para), ...IDS.filter((i) => micOf(i).length)]);
     const ids = shuffle([...shuffle(IDS.filter((i) => has.has(i))), ...shuffle(IDS.filter((i) => !has.has(i)))].slice(0, HUB.stations));
     const S2 = ids.map((i, n) => {
-      const imgs = list.filter((x) => x.para === i), pic = imgs.length ? imgs[Math.floor(Math.random() * imgs.length)] : null;
-      const spc = pic ? (P(i).sp.find((x) => x.n === pic.sp) || P(i).sp[0]) : P(i).sp[Math.floor(Math.random() * P(i).sp.length)];
+      const imgs = list.filter((x) => x.para === i), mc = micOf(i);
+      let pic = imgs.length && (!mc.length || Math.random() < 0.6) ? imgs[Math.floor(Math.random() * imgs.length)] : null, spc;
+      if (!pic && mc.length) { const m = mc[Math.floor(Math.random() * mc.length)]; pic = { t: `data/para2/mic/${m.f}`, n: 1, st: 1 }; spc = P(i).sp.find((x) => x.k === m.k); }
+      spc = spc || (pic ? (P(i).sp.find((x) => x.n === pic.sp) || P(i).sp[0]) : P(i).sp[Math.floor(Math.random() * P(i).sp.length)]);
       const br = HUB.branches[Math.floor(Math.random() * HUB.branches.length)][0];
       return { n: n + 1, i, pic, spc, br, kind: pic ? "🖼️ Lab Slide" : spc.k === "egg" ? "🔬 Microscope" : "🖼️ Lab Slide", A: "", B: "", g: null };
     });
@@ -460,7 +464,8 @@ function station(el, L, k, sec) {
     <label class="field"><span dir="ltr">Q B: ${esc(x.br === "feat" ? "Main features of this slide" : BR[x.br])}?</span><textarea id="hb-b" rows="3" dir="ltr" placeholder="Your answer…">${esc(x.B)}</textarea></label>
     <div class="hb-row"><button class="btn primary" id="hb-next">${k + 1 < L.length ? "المحطة الجاية ←" : "سلّم الورقة"}</button>${k ? `<button class="btn ghost" id="hb-prev">→ السابقة</button>` : ""}</div></div>`;
   const keep = () => { x.A = $("#hb-a", el).value.trim(); x.B = $("#hb-b", el).value.trim(); };
-  if (x.pic) import("./slides.js").then((SL) => {
+  if (x.pic && x.pic.st) { const im = $("#hb-sp-img", el); if (im) im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${x.pic.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }; }
+  else if (x.pic) import("./slides.js").then((SL) => {
     let j = 0; const im = $("#hb-sp-img", el); if (!im) return;
     const show = async () => { const d = await SL.slideSrc(j ? `${x.pic.id}__${j}` : x.pic.id); if (d && document.body.contains(im)) im.src = d; $$("[data-ph]", el).forEach((b) => b.classList.toggle("on", +b.dataset.ph === j)); };
     im.onclick = () => SL.zoomSlides([x.pic], 0, true, j);
