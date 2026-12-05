@@ -55,6 +55,12 @@ async function live(box, H) {
 function use(box, H) {
   const U = H.usage, L = H.limits || { read: 50000, write: 20000, delete: 20000 };
   if (!H.at) { box.innerHTML = `<p class="muted small">أول فحص يصير خلال ساعة (GitHub يشغّله وحده).</p>`; return; }
+  if (!U && /billing/i.test(H.usageErr || "")) {
+    box.innerHTML = `<p class="muted small">Google يطلب تفعيل الفوترة (Blaze) حتى يعطي هالأرقام آلياً — ما نحتاجه. الاستهلاك الحقيقي تشوفه من
+      <a href="https://console.firebase.google.com/project/mucom50/firestore/usage" target="_blank" rel="noopener">Firebase ← Firestore ← Usage</a>.
+      وإذا الحصة خلصت فعلاً، المنصة تكشفها وحدها من تلفونات الطلبة ويوصلك تنبيه بالتلگرام.</p>`;
+    return;
+  }
   if (!U) {
     box.innerHTML = `<p class="muted small">الأرقام الدقيقة تحتاج صلاحية قراءة الإحصائيات لحساب الخدمة.</p>
       <details class="hl-how"><summary>شلون أفعّلها؟ (دقيقة وحدة)</summary><ol>
