@@ -39,7 +39,7 @@ const getFile = (g) => tx("readonly", (s) => s.get(g)).catch(() => null);
 const delFile = (g) => tx("readwrite", (s) => s.delete(g)).catch(() => null);
 export async function openOriginal(id) {
   const m = get(id), f = m && (await getFile(m.g));
-  if (!f) return toast("الملف الأصلي مو محفوظ بهالتلفون", "err");
+  if (!f) return toast(m && m.photos ? "الصور ما تنحفظ — الخلاصة بس" : "الملف الأصلي مو محفوظ بهالتلفون", "err");
   const u = URL.createObjectURL(f); window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 
@@ -72,7 +72,8 @@ async function digest(title, part) {
   const ai = await import("./ai.js");
   if (!(await ai.aiReady())) throw new Error("off");
   ai.useQuota();
-  const parts = part.blob ? [{ inlineData: { mimeType: "application/pdf", data: await b64(part.blob) } }, { text: ASK(title) }] : [{ text: `${ASK(title)}\n\nMATERIAL (pages ${part.from}-${part.to}):\n${part.text.join("\n").slice(0, PART_CHARS + 4000)}` }];
+  const parts = part.imgs ? [...part.imgs.map((x) => ({ inlineData: { mimeType: "image/jpeg", data: x } })), { text: ASK(title) + "\nThese are photos of pages (handout, notes or book) in order; read handwriting carefully." }]
+    : part.blob ? [{ inlineData: { mimeType: "application/pdf", data: await b64(part.blob) } }, { text: ASK(title) }] : [{ text: `${ASK(title)}\n\nMATERIAL (pages ${part.from}-${part.to}):\n${part.text.join("\n").slice(0, PART_CHARS + 4000)}` }];
   const out = await ai.geminiRaw([{ role: "user", parts }], "Reply with JSON only.", { json: true, max: 9000 });
   const j = JSON.parse(String(out).replace(/^```json|```$/g, "").trim());
   if (!j.digest || j.digest.length < 150) throw new Error("empty");
@@ -81,12 +82,55 @@ async function digest(title, part) {
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
 const errMsg = (e) => (e && e.message === "off" ? "المساعد الذكي مو مفعّل هسة" : e && e.message === "daily" ? "خلصت طاقة المساعد اليوم — الباقي يكمل باچر من «ملازمي»" : e && e.message === "empty" ? "ما گدر يطلع محتوى من الملف — يمكن محمي أو فارغ" : e && e.message === "space" ? "ذاكرة التلفون للمنصة امتلت — احذف ملزمة قديمة من «ملازمي»" : "صار خطأ بالقراءة — جرّب مرة ثانية");
 
+/* ---------- صوّر وادرس: صور صفحات (ملزمة، دفتر، كتاب) ---------- */
+const MAX_PHOTOS = 10;
+const pickFiles = () => new Promise((res) => {
+  const i = document.createElement("input"); i.type = "file"; i.accept = "application/pdf,image/*"; i.multiple = true;
+  i.onchange = () => res([...(i.files || [])]); addEventListener("focus", () => setTimeout(() => !i.files.length && res([]), 900), { once: true }); i.click();
+});
+// نصغّر الصورة (أطول ضلع 1600) حتى الطلب يكون خفيف
+async function shrink(f) {
+  const url = URL.createObjectURL(f);
+  try {
+    const im = await new Promise((res, rej) => { const x = new Image(); x.onload = () => res(x); x.onerror = rej; x.src = url; });
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.82).split(",")[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadPhotos(imgs, onDone) {
+  const d = new Date(), base = `صفحات مصوّرة ${d.getDate()}/${d.getMonth() + 1}`;
+  const b = openSheet(`<div class="form mn-up"><h2>📷 صوّر وادرس</h2><p class="muted small">${imgs.length} ${imgs.length === 1 ? "صورة" : "صور"} — رتّبها بنفس ترتيب الصفحات (الحد ${MAX_PHOTOS})</p>
+    <label class="field"><span>الاسم</span><input id="mn-t" value="${esc(base)}" maxlength="90" dir="auto"></label>
+    <label class="field"><span>المادة <small class="muted">(اختياري)</small></span><div class="chips" id="mn-s">${SUBJS.map((s) => `<button type="button" class="chip" data-s="${s.k}">${s.ic} ${esc(s.en)}</button>`).join("")}<button type="button" class="chip on" data-s="">📎 غير ذلك</button></div></label>
+    <p class="muted small">🔒 الصور ما تنحفظ ولا تترفع للمنصة — المساعد يقراها مرة وحدة (حتى خط الإيد) ويطلّع منها خلاصة.</p>
+    <button class="btn primary block" id="mn-go">⚡ خلي الزون يشتغل عليها</button><div class="mn-prog" id="mn-p" hidden></div></div>`);
+  let subj = "";
+  $$("#mn-s [data-s]", b).forEach((x) => (x.onclick = () => { subj = x.dataset.s; $$("#mn-s .chip", b).forEach((y) => y.classList.toggle("on", y === x)); }));
+  $("#mn-go", b).onclick = async () => {
+    const title = $("#mn-t", b).value.trim() || base, go = $("#mn-go", b), pr = $("#mn-p", b);
+    go.disabled = true; pr.hidden = false;
+    const step = (t) => { pr.innerHTML = `<div class="mn-step"><i class="spin-d"></i><span>${t}</span></div>`; };
+    try {
+      step("يجهّز الصور…");
+      const data = []; for (const f of imgs) data.push(await shrink(f));
+      const g = "my_" + Date.now().toString(36), m = { id: g, g, k: 1, n: 1, base: title, title, subj, at: Date.now(), size: 0, pages: [1, imgs.length], ok: false, photos: imgs.length };
+      items().push(m); Z.save();
+      await process([m], [{ from: 1, to: imgs.length, imgs: data }], title, (t) => step(t.replace("الملزمة", "الصفحات")));
+      if (!m.ok) { const e = m.err; await remove(g); throw new Error(e || "empty"); }
+      closeSheet(); toast("⚡ جاهزة — افتحها وابدأ", "ok"); if (onDone) onDone(m);
+    } catch (e) { console.error(e); go.disabled = false; pr.innerHTML = `<p class="err-t">${errMsg(e)}</p>`; }
+  };
+}
+
 /* ---------- الرفع ---------- */
 export async function upload(onDone) {
   if (items().length >= MAX_ITEMS) return toast("وصلت الحد (60 جزء) — احذف ملازم قديمة أول", "err");
-  const { pickPdf } = await import("./lecai.js");
-  const file = await pickPdf(); if (!file) return;
-  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("لازم يكون ملف PDF", "err");
+  const files = await pickFiles(); if (!files.length) return;
+  const imgs = files.filter((f) => /^image\//.test(f.type));
+  if (imgs.length) return uploadPhotos(imgs.slice(0, MAX_PHOTOS), onDone);
+  const file = files[0];
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("لازم يكون ملف PDF أو صور", "err");
   const base = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 90) || "ملزمتي";
   const b = openSheet(`<div class="form mn-up">
     <h2>📄 ملزمة جديدة للزون</h2>
@@ -180,7 +224,7 @@ export function render(el, open) {
   groups.sort((a, b) => b.at - a.at);
   const z = Z.zone();
   el.innerHTML = `<div class="mn-row">
-    <button class="mn-add" id="mn-add"><b>＋</b><span>ارفع أي ملزمة</span><small>PDF من تلفونك</small></button>
+    <button class="mn-add" id="mn-add"><b>＋</b><span>ارفع ملزمة أو صوّر</span><small>PDF أو صور صفحات</small></button>
     ${groups.map((gr) => { const s = SUBJ.find((x) => x.k === gr.subj), ok = gr.parts.filter((m) => m.ok), dn = gr.parts.filter((m) => m.done).length, ps = ok.map((m) => z.rec[m.id] && z.rec[m.id].p).filter((p) => p != null), rc = ps.length ? Math.round((ps.reduce((a, x) => a + x, 0) / ps.length) * 100) : null, pend = gr.parts.length - ok.length;
       return `<div class="mn-card" style="--h:${s ? s.hue : 42}"><button class="mn-open" data-g="${esc(gr.g)}"><span class="mn-ic">${s ? s.ic : "📄"}</span><b dir="auto">${esc(gr.base)}</b><small>${s ? esc(s.en) : "ملزمتي"}${gr.parts.length > 1 ? ` · ${gr.parts.length} أجزاء` : ""}</small>
         <div class="sx-bar"><i style="width:${Math.round((dn / Math.max(1, gr.parts.length)) * 100)}%"></i></div><em>${pend ? `⏳ باقي ${pend} — اضغط حتى يكمل` : `${dn}/${gr.parts.length} خلصت${rc != null ? ` · 🧠 ${rc}%` : ""}`}</em></button>

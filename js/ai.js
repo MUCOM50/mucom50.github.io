@@ -261,5 +261,7 @@ export async function explainNews(it) {
 }
 export function resetAI() { CFG = null; IDX = null; }
 // حصة الطالب اليومية من المساعد (نفس العداد)
+export function quotaLeft() { return Math.max(0, quota().left); } // طاقة الطالب اليوم (للزون)
+export const DAILY_AI = () => DAILY;
 export function useQuota() { const q = quota(); if (q.left <= 0) throw new Error("daily"); q.use(); }
 export async function ytKey() { return (await aiCfg()).ytKey || ""; }
