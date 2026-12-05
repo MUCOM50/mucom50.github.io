@@ -369,50 +369,143 @@ async function reviewRun(kind) {
   show("home", home); show("plan", () => reviewRun(kind));
   return read(d, P, ids[0]);
 }
+/* ---------- ⚡ خانة «الزون» (المرحلة 1): صفحة وحدة تنقرا كقصة ----------
+   الهيدر ← حالتك اليوم ← «المهمة الجاية» (زر واحد) ← امتحاناتك وجاهزيتك ← الغرف الخمس ← خريطة الإتقان ← ملازمي
+   كل الحسابات بالتلفون من بيانات موجودة (صفر قراءات إضافية) */
+const lecOrder = (a, b) => (a.kind === b.kind ? 0 : a.kind === "practical" ? 1 : -1) || (a.number || 999) - (b.number || 999);
+// جاهزية محاضرة: ما خلصتها = 0 · خلصتها بدون استذكار = نص · استذكرتها = نص + نص×نسبة التذكّر
+const lecScore = (id, done) => { const r = D.rec[id]; return r && r.p != null ? 0.5 + 0.5 * r.p : done.has(id) ? 0.5 : 0; };
+function readiness(lecs, done) {
+  if (!lecs.length) return null;
+  const cov = lecs.filter((l) => done.has(l.id)).length, gr = lecs.filter((l) => D.rec[l.id] && D.rec[l.id].p != null);
+  return { pct: Math.round((lecs.reduce((a, l) => a + lecScore(l.id, done), 0) / lecs.length) * 100), cov, tot: lecs.length, rc: gr.length ? Math.round((gr.reduce((a, l) => a + D.rec[l.id].p, 0) / gr.length) * 100) : null };
+}
+// «المهمة الجاية»: أهم شي يسويه الطالب هسه — بالترتيب: امتحان قريب ← مراجعات مستحقة ← يكمل اللي وقف بيه ← أضعف محاضرة ← خطته ← جلسة تركيز
+function missions(L, exs, done, byId) {
+  const out = [], now = Date.now(), dueN = dueList().length;
+  for (const e of exs) {
+    if (e.x.at - now > 10 * DAY || !e.lecs.length) continue;
+    const nx = e.lecs.find((l) => !done.has(l.id));
+    if (nx) { const d = byId.get(nx.id).d; out.push({ ic: "exam", k: `امتحان ${dleft(e.x.at)}`, t: lecName(nx), s: `${e.x.title} · باقي ${pl(e.lecs.length - e.r.cov, "محاضرة")}`, m: 30, go: { subject: d.c.k, lec: nx.id } }); }
+    else { const w = e.lecs.slice().sort((a, b) => lecScore(a.id, done) - lecScore(b.id, done))[0], d = byId.get(w.id).d; out.push({ ic: "review", k: `امتحان ${dleft(e.x.at)}`, t: lecName(w), s: `خلصت المادة 👏 هسه ثبّتها بالاستذكار — ${e.x.title}`, m: 20, go: { subject: d.c.k, lec: w.id } }); }
+    break;
+  }
+  if (dueN) out.push({ ic: "review", k: "مراجعة مستحقة", t: `مراجعة اليوم — ${pl(dueN, "محاضرة")}`, s: "قبل لا تنساها: الاستذكار هسه يثبّتها لأسابيع", m: Math.min(60, dueN * 10), go: { review: "due" } });
+  const last = D.last;
+  if (last && last.id && now - (last.at || 0) < 3 * DAY && !done.has(last.id) && (byId.has(last.id) || last.subj === "_mine")) out.push({ ic: "play", k: "كمّل", t: last.t, s: "كمّل من حيث وقفت", m: 25, go: last.subj === "_mine" ? { mine: last.id } : { subject: last.subj, lec: last.id } });
+  const w = weakList(1)[0];
+  if (w && D.rec[w].p < 0.6 && byId.has(w)) { const { l, d } = byId.get(w); out.push({ ic: "mission", k: "أضعف نقطة", t: lecName(l), s: `تذكّرت ${Math.round(D.rec[w].p * 100)}% بس — جلسة استذكار وحدة ترفعها`, m: 20, go: { subject: d.c.k, lec: w } }); }
+  for (const [k, P] of Object.entries(D.plans || {})) {
+    if (k[0] === "_") continue; const d = L.find((x) => x.c.k === k); if (!d) continue;
+    const o = (P.order || []).find((x) => byId.has(x.id) && !done.has(x.id));
+    if (o) { out.push({ ic: "map", k: `خطة ${d.c.en}`, t: lecName(byId.get(o.id).l), s: "الخطوة الجاية بخطتك", m: o.mins || 25, go: { subject: k, lec: o.id } }); break; }
+  }
+  out.push({ ic: "focus", k: "جلسة حرة", t: `جلسة تركيز ${D.pom || 25} دقيقة`, s: "اختار شنو تدرس جوة — المؤقت والأصوات جاهزين", m: D.pom || 25, go: {} });
+  return out;
+}
 
-/* ---------- ⚡ خانة «الزون» — عالم مستقل: ثيم داكن خاص وهيدر خاص (الستايل: body.tab-study) ---------- */
 export async function renderStudyTab(v) {
   D = ld();
-  const due = dueList(), td = Z.daySecs(), last = D.last, now = Date.now();
-  const week = Z.week(), mx = Math.max(Z.STREAK_SECS, ...week.map((x) => x.s)), streak = Z.streak();
+  const open = (o) => openStudio(o), td = Z.daySecs(), streak = Z.streak(), week = Z.week(), mx = Math.max(Z.STREAK_SECS, ...week.map((x) => x.s));
+  const { zi } = await import("./zicons.js");
   v.innerHTML = `<section class="sx">
     <header class="zx-top"><button class="zx-b" id="zx-x" aria-label="اطلع من الزون">✕</button><div class="zx-mark"><b>الزون</b><small>THE ZONE</small></div><button class="zx-b" id="zx-hlp" aria-label="تعليمات">؟</button></header>
-    <div class="sx-hero"><div><p class="sx-k">${td >= 60 ? "🔥 انت بالزون" : "⚡ ادخل بالجو"}</p><h1>${td >= 60 ? `درست ${fmtM(td)} اليوم 👏` : "يلا نبدي؟"}</h1><p>شاشة تركيز + خطة ذكية لكل مادة + استذكار نشط + مراجعة متباعدة.</p></div>
-      <div class="sx-week">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(4, Math.round((x.s / mx) * 46))}px" class="${x.s >= Z.STREAK_SECS ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
-      <div class="sx-kv"><div><b>${fmtM(td)}</b><small>اليوم</small></div><div><b>${streak ? `🔥 ${streak}` : "—"}</b><small>أيام ورا بعض</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div></div></div>
-    ${last && last.id ? `<button class="sx-cont" id="sx-cont"><span>${last.ic || "▶"}</span><div><small>كمّل من حيث وقفت</small><b dir="ltr">${esc(last.t)}</b></div><i>▶</i></button>` : ""}
-    <div class="sx-two">
-      <button class="sx-tile ${due.length ? "hot" : ""}" id="sx-due"><span>📅</span><b>مراجعة اليوم</b><small>${due.length ? `${pl(due.length, "محاضرة")} مستحقة` : "ماكو شي مستحق 👌"}</small></button>
-      <button class="sx-tile" id="sx-quick"><span>⚡</span><b>جلسة 10 دقايق</b><small>أضعف شي عندك</small></button>
+    <div class="zx-stat">
+      <div class="zx-st"><b>${fmtM(td)}</b><small>اليوم</small></div>
+      <div class="zx-wk">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(3, Math.round((x.s / mx) * 30))}px" class="${x.s >= Z.STREAK_SECS ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
+      <div class="zx-st"><b class="${streak ? "fire" : ""}">${streak ? `${zi("streak", 15)} ${streak}` : "—"}</b><small>سلسلة</small></div>
     </div>
-    <h3 class="sx-h">📄 ملازمي <small class="sx-hs">ارفع أي PDF والزون يشتغل عليه</small></h3>
+    <div id="zx-ms" class="zx-ms skel"></div>
+    <div id="zx-ex"></div>
+    <h3 class="sx-h">الغرف</h3>
+    <div class="zx-rooms">
+      <button data-room="focus"><i>${zi("focus", 26)}</i><b>التركيز</b><small>مؤقت وأصوات</small></button>
+      <button data-room="review"><i>${zi("review", 26)}</i><b>المراجعة</b><small id="zx-rv">…</small></button>
+      <button data-room="lab"><i>${zi("lab", 26)}</i><b>المختبر</b><small>سلايدات ودورات</small></button>
+      <button data-room="arena"><i>${zi("arena", 26)}</i><b>الساحة</b><small>أسئلة وتحديات</small></button>
+      <button data-room="coach"><i>${zi("coach", 26)}</i><b>المدرّب</b><small>اسأل أي شي</small></button>
+    </div>
+    <h3 class="sx-h">خريطة الإتقان <small class="sx-hs">كل مربع محاضرة — يذهّب كل ما تتقنها</small></h3>
+    <div class="zx-map" id="zx-map"><div class="skel"></div></div>
+    <h3 class="sx-h">ملازمي <small class="sx-hs">ارفع أي PDF والزون يشتغل عليه</small></h3>
     <div id="sx-mine"></div>
-    <div id="sx-hub"></div>
-    <h3 class="sx-h">📚 اختار مادة</h3>
-    <div class="sx-grid" id="sx-grid"><div class="skel"></div><div class="skel"></div></div>
-    <div id="sx-ex"></div>
-    <h3 class="sx-h">🧰 أدوات</h3>
-    <div class="sx-tools"><button data-sx="qbank"><span>❓</span><b>بنك الأسئلة</b><small>أسئلة سنوات سابقة وكوزات</small></button><button data-sx="all"><span>🎧</span><b>وضع التركيز</b><small>افتحه بدون مادة</small></button></div>
-    ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل؟</b><ol><li><b>اختار مادة</b> وقلّه شنو تريد تدرس وشكد وقتك.</li><li><b>المساعد يرتّب خطة</b> حسب طبيعة المادة وامتحانك الجاي واللي خلصته.</li><li><b>ادرس كل محاضرة</b> بالقراءة أو <b>الاستذكار</b> (تتذكر وتقيّم نفسك) — والمراجعة ترجعلك وحدها بالوقت المناسب.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
+    ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل الزون؟</b><ol><li><b>«المهمة الجاية»</b> تختارلك أهم شي تسويه هسه — زر واحد وتبدي.</li><li><b>ادرس بالاستذكار</b>: تذكّر وقيّم نفسك، والمراجعة ترجعلك وحدها بوقتها.</li><li><b>خريطة الإتقان</b> تذهّب كل ما تتقن، و<b>الجاهزية</b> تگلك شكد انت جاهز لكل امتحان.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
   </section>`;
-  const open = (o) => openStudio(o);
   $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
   $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
-  const c = $("#sx-cont", v); if (c) c.onclick = () => open(last.subj === "_mine" ? { mine: last.id } : { subject: last.subj, lec: last.id });
-  import("./mine.js").then((M) => M.render($("#sx-mine", v), open)).catch((e) => console.error(e));
-  $("#sx-due", v).onclick = () => (due.length ? open({ review: "due" }) : toast("ماكو شي مستحق للمراجعة هسة — ادرس محاضرة بوضع الاستذكار وراح تنجدول وحدها"));
-  $("#sx-quick", v).onclick = () => (weakList(1).length || due.length ? open({ review: "quick" }) : toast("أول شي ادرس محاضرة بوضع 🧠 الاستذكار حتى نعرف أضعف شي عندك"));
-  $$("[data-sx]", v).forEach((b) => (b.onclick = () => (b.dataset.sx === "qbank" ? window.__goTab && window.__goTab("qbank") : open({}))));
   const ok = $("#sx-ok", v); if (ok) ok.onclick = () => { D.seenHow = 1; sv(); $("#sx-how", v).remove(); };
-  // المواد + الامتحانات
-  const [L, hub] = await Promise.all([subjects(), import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null)]);
+  import("./mine.js").then((M) => M.render($("#sx-mine", v), open)).catch((e) => console.error(e));
+
+  // الغرف
+  const hubP = import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null);
+  $$("[data-room]", v).forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.room;
+    if (k === "focus") return open({});
+    if (k === "review") return reviewRoom(open);
+    if (k === "arena") return window.__goTab && window.__goTab("qbank");
+    if (k === "coach") return import("./ai.js").then((m) => m.openAssistant());
+    if (k === "lab") { const hub = await hubP; return hub ? import("./examhub.js").then((m) => m.openHub("info")) : toast("المختبر هسه بس لامتحان Parasitology العملي — ويتوسّع لباقي المواد العملية بالمراحل الجاية"); }
+  }));
+
+  // البيانات (كلها من الكاش والتلفون)
+  const [L, done] = await Promise.all([subjects(), getDone().then((x) => (Z.enroll(x.m), new Set(Object.keys(x.m)))).catch(() => new Set())]);
   if (!v.isConnected) return;
-  // المحاضرات اللي «خلصتها» تدخل المراجعة المتباعدة وحدها (نفس النظام اللي بـ«يومي»)
-  try { Z.enroll((await getDone()).m); const dn = dueList().length, t = $("#sx-due small", v); if (t) { t.textContent = dn ? `${pl(dn, "محاضرة")} مستحقة` : "ماكو شي مستحق 👌"; $("#sx-due", v).classList.toggle("hot", !!dn); $("#sx-due", v).onclick = () => (dueList().length ? open({ review: "due" }) : toast("ماكو شي مستحق للمراجعة هسة — ادرس محاضرة بوضع الاستذكار وراح تنجدول وحدها")); } } catch {}
-  if (hub) { $("#sx-hub", v).innerHTML = `<button class="sx-hubc" id="sx-hb"><span>🔬</span><div><b>${esc(hub.title)}</b><small>وضع امتحان متخصص: مايكروسكوب حي، توأم مخادع، دورات حياة، الأسئلة الـ18</small></div><i>←</i></button>`; $("#sx-hb", v).onclick = () => import("./examhub.js").then((m) => m.openHub("info")); }
-  const up = L.flatMap((d) => (d.exams || []).filter((x) => x.endAt >= now).map((x) => ({ x, d }))).sort((a, b) => a.x.at - b.x.at).slice(0, 3);
-  $("#sx-grid", v).innerHTML = L.filter((d) => d.sub || d.lec.length).map((d) => { const p = d.lec.length ? Math.round((d.fin / d.lec.length) * 100) : 0, nx = (d.exams || []).find((x) => x.endAt >= now), has = D.plans[d.c.k];
-    return `<button class="sx-card" data-subj="${esc(d.c.k)}" style="--h:${d.c.hue}"><span>${d.c.ic}</span><b dir="ltr">${esc(d.c.en)}</b><small>${esc(d.c.ar)}</small><div class="sx-bar"><i style="width:${p}%"></i></div><em>${d.fin}/${d.lec.length}${nx ? ` · ⏳ ${dleft(nx.at)}` : ""}</em>${has ? `<u>📋 خطة</u>` : ""}</button>`; }).join("") || `<p class="muted small">ماكو مواد منشورة بعد.</p>`;
-  $$("[data-subj]", v).forEach((b) => (b.onclick = () => open({ subject: b.dataset.subj })));
-  if (up.length) { $("#sx-ex", v).innerHTML = `<h3 class="sx-h">📅 امتحاناتك الجاية</h3><div class="sx-up">${up.map(({ x, d }) => `<button data-subj="${esc(d.c.k)}"><span>${d.c.ic}</span><div><b dir="ltr">${esc(x.title)}</b><small>${dleft(x.at)}</small></div><i>ادرس ←</i></button>`).join("")}</div>`; $$("#sx-ex [data-subj]", v).forEach((b) => (b.onclick = () => open({ subject: b.dataset.subj }))); }
+  const rv = $("#zx-rv", v), dn = dueList().length, wr = await import("./qbank.js").then((m) => m.wrongCount()).catch(() => 0);
+  if (rv) { rv.textContent = dn ? `${pl(dn, "محاضرة")} مستحقة` : wr ? `${pl(wr, "سؤال")} بدفتر الأغلاط` : "ماكو شي مستحق"; rv.closest("button").classList.toggle("hot", !!dn); }
+  const byId = new Map(); L.forEach((d) => d.lec.forEach((l) => byId.set(l.id, { l, d })));
+  // الامتحانات الجاية وجاهزيتك لكل وحدة
+  const now = Date.now(), ES = await import("./examscope.js").catch(() => null);
+  const exs = [];
+  for (const d of L) for (const x of (d.exams || []).filter((x) => x.endAt >= now)) {
+    const sc = ES ? await ES.scopeStatus(x).catch(() => null) : null;
+    const lecs = (sc ? sc.groups.flatMap((g) => g.lecs) : d.lec).filter((l) => byId.has(l.id)).sort(lecOrder);
+    exs.push({ x, d, lecs, scoped: !!sc, r: readiness(lecs, done) || { pct: 0, cov: 0, tot: 0, rc: null } });
+  }
+  exs.sort((a, b) => a.x.at - b.x.at);
+  if (!v.isConnected) return;
+  if (exs.length) $("#zx-ex", v).innerHTML = `<h3 class="sx-h">جاهزيتك للامتحانات</h3><div class="zx-exs">${exs.slice(0, 4).map((e, i) => `<button class="zx-exc" data-ex="${i}" style="--h:${e.d.c.hue}">
+      <div class="zx-rg" style="--p:${e.r.pct}"><b>${e.r.pct}<small>%</small></b></div>
+      <div class="zx-ei"><b dir="ltr">${esc(e.x.title)}</b><small>${dleft(e.x.at)}${e.r.tot ? ` · غطيت ${e.r.cov}/${e.r.tot}` : ""}${e.r.rc != null ? ` · تذكّرت ${e.r.rc}%` : ""}</small>${e.scoped ? "" : `<em>حسب كل المادة — مادة الامتحان بعدها ما تحددت</em>`}</div></button>`).join("")}</div>
+    <p class="zx-note">الجاهزية = خلصت المحاضرة (نص الدرجة) + شكد تتذكرها بالاستذكار (النص الثاني).</p>`;
+  $$("[data-ex]", v).forEach((b) => (b.onclick = () => { const e = exs[+b.dataset.ex], nx = e.lecs.find((l) => !done.has(l.id)) || e.lecs.slice().sort((a, c) => lecScore(a.id, done) - lecScore(c.id, done))[0]; open(nx ? { subject: e.d.c.k, lec: nx.id } : { subject: e.d.c.k }); }));
+
+  // «المهمة الجاية»
+  const M = missions(L, exs, done, byId); let mi = 0;
+  const drawM = () => {
+    const m = M[mi], el = $("#zx-ms", v); if (!el) return; el.classList.remove("skel");
+    el.innerHTML = `<p class="zx-mk">${zi(m.ic, 16)} <span>المهمة الجاية</span><em>${esc(m.k)}</em></p>
+      <h2 dir="auto">${esc(m.t)}</h2><p class="zx-ms-s" dir="auto">${esc(m.s)}</p>
+      <div class="zx-ms-r"><button class="zx-go" id="zx-go">${zi("play", 18)}<span>ادخل</span><small>~${m.m} د</small></button>${M.length > 1 ? `<button class="zx-alt" id="zx-alt">غيرها ↻</button>` : ""}</div>`;
+    $("#zx-go", v).onclick = () => open(m.go);
+    const a = $("#zx-alt", v); if (a) a.onclick = () => { mi = (mi + 1) % M.length; el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); drawM(); };
+  };
+  drawM();
+
+  // خريطة الإتقان
+  const map = L.filter((d) => d.lec.length);
+  $("#zx-map", v).innerHTML = map.length ? map.map((d) => { const ls = d.lec.slice().sort(lecOrder), r = readiness(ls, done), has = D.plans[d.c.k];
+    return `<div class="zx-mr" style="--h:${d.c.hue}"><button class="zx-mh" data-subj="${esc(d.c.k)}"><span>${d.c.ic}</span><b dir="ltr">${esc(d.c.en)}</b><small>${d.fin}/${d.lec.length}${has ? " · خطة" : ""}</small><em>${r ? r.pct : 0}%</em></button>
+      <div class="zx-sq">${ls.map((l) => { const rr = D.rec[l.id], p = rr && rr.p, st = p != null ? (p >= 0.8 ? "g3" : p >= 0.5 ? "g2" : "g1") : done.has(l.id) ? "g0" : "", od = rr && rr.due && rr.due <= now ? " od" : "";
+        return `<button class="${st}${od}" data-lec="${esc(l.id)}" data-s="${esc(d.c.k)}" title="${esc(lecName(l))}" aria-label="${esc(lecName(l))}"></button>`; }).join("")}</div></div>`; }).join("")
+    + `<div class="zx-lg"><span><i></i>ما درستها</span><span><i class="g0"></i>خلصتها</span><span><i class="g1"></i>ضعيفة</span><span><i class="g3"></i>متقنة</span><span><i class="od"></i>مستحقة</span></div>`
+    : `<p class="muted small">ماكو محاضرات منشورة بعد.</p>`;
+  $$("#zx-map [data-subj]", v).forEach((b) => (b.onclick = () => open({ subject: b.dataset.subj })));
+  $$("#zx-map [data-lec]", v).forEach((b) => (b.onclick = () => open({ subject: b.dataset.s, lec: b.dataset.lec })));
+}
+
+// غرفة المراجعة: مستحقة اليوم · جلسة 10 دقايق · دفتر الأغلاط
+async function reviewRoom(open) {
+  const { openSheet, closeSheet } = await import("./ui.js"), { zi } = await import("./zicons.js");
+  const dn = dueList().length, wk = weakList(1).length, wr = await import("./qbank.js").then((m) => m.wrongCount()).catch(() => 0);
+  const b = openSheet(`<div class="form zx-room"><p class="zx-mk">${zi("review", 16)} <span>غرفة المراجعة</span></p><h2>شنو تراجع؟</h2>
+    <button class="zx-ro ${dn ? "hot" : ""}" data-r="due"><b>مراجعة اليوم</b><small>${dn ? `${pl(dn, "محاضرة")} إجا وقتها` : "ماكو شي مستحق هسه 👌"}</small></button>
+    <button class="zx-ro" data-r="quick"><b>جلسة 10 دقايق</b><small>${wk || dn ? "على أضعف شي عندك" : "تحتاج تستذكر محاضرة وحدة أول"}</small></button>
+    <button class="zx-ro" data-r="wrong"><b>دفتر الأغلاط</b><small>${wr ? `${pl(wr, "سؤال")} غلطت بيهن ببنك الأسئلة` : "ماكو أغلاط محفوظة — حل أسئلة من الساحة"}</small></button></div>`);
+  $$("[data-r]", b).forEach((x) => (x.onclick = async () => {
+    const k = x.dataset.r;
+    if (k === "due") { if (!dn) return toast("ماكو شي مستحق — ادرس محاضرة بالاستذكار وراح تنجدول وحدها"); closeSheet(); return open({ review: "due" }); }
+    if (k === "quick") { if (!wk && !dn) return toast("أول شي ادرس محاضرة بوضع 🧠 الاستذكار حتى نعرف أضعف شي عندك"); closeSheet(); return open({ review: "quick" }); }
+    if (!wr) return toast("ماكو أغلاط محفوظة بعد");
+    closeSheet(); window.__goTab && window.__goTab("qbank"); setTimeout(async () => (await import("./qbank.js")).reviewWrong(), 300);
+  }));
 }
