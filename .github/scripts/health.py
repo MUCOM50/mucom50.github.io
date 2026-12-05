@@ -36,7 +36,8 @@ try:
         usage[k] = int(sum(int(p["value"].get("int64Value", 0)) for t in ts for p in t.get("points", [])))
     print("usage", usage)
 except Exception as e:
-    uerr = str(e)[:200]; usage = None; print("usage unavailable:", uerr)
+    uerr = str(e)[:200]; usage = None
+    print("usage unavailable:", uerr.replace("{", "(").replace("}", ")").replace('"', "'"), "| sa:", info.get("client_email", "").split("@")[0][:30])
 
 # ---------- 2) أخطاء تلفونات الطلبة ----------
 href = db.document("config/health"); H = href.get().to_dict() or {}
