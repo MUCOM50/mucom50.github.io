@@ -100,5 +100,7 @@ export function firstTip(k) {
   const done = () => { try { localStorage.setItem(seenKey(k), "1"); } catch {} el.classList.add("out"); setTimeout(() => el.remove(), 250); };
   el.querySelector('[data-a="ok"]').onclick = done;
   el.querySelector('[data-a="more"]').onclick = () => { done(); openHelp(k); };
-  setTimeout(() => { if (S.tab === k) document.body.appendChild(el); }, 900);
+  // نافذة وحدة بس: إذا انطلبت مرتين ورا بعض (تنقّل سريع) آخر طلب يفوز، واللي قبله ينشال
+  const tok = (firstTip.tok = (firstTip.tok || 0) + 1);
+  setTimeout(() => { if (tok !== firstTip.tok || S.tab !== k) return; document.querySelectorAll(".hlp-pop").forEach((x) => x.remove()); document.body.appendChild(el); }, 900);
 }

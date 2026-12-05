@@ -115,6 +115,8 @@ export function profile() {
 }
 
 /* ---------- ملخص الأسبوع: صورة 1080×1920 للستوري ---------- */
+// roundRect للمتصفحات القديمة
+if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
 export async function wrapped() {
   const z = Z.zone(), ws = weekStart(), days = Array.from({ length: 7 }, (_, i) => ws + i * DAY).filter((t) => t <= Date.now());
   const secs = days.reduce((a, t) => a + Z.daySecs(t), 0), x = xpOf(z), r = rankOf(x.total), st = Z.streak();
