@@ -53,7 +53,7 @@ export async function audit(action, target, detail = "") {
 export async function getUsers(force = false) {
   // قائمة الحسابات تنحفظ بتلفون الكادر 20 دقيقة (كل قراءة كاملة ≈ عدد الطلاب كله)
   const uk = "mucom50.uc." + (S.user && S.user.uid);
-  if (!S.users && !force) { try { const c = JSON.parse(localStorage.getItem(uk) || "null"); if (c && Date.now() - c.t < 20 * 6e4) S.users = c.d; } catch {} }
+  if (!S.users && !force) { try { const c = JSON.parse(localStorage.getItem(uk) || "null"); if (c && Date.now() - c.t < 60 * 6e4) S.users = c.d; } catch {} } // كل الحسابات (~550 قراءة): ساعة، والطلبات الجديدة تنجاب طازة
   if (!S.users || force) {
     S.users = (await S.api.query("users", isLeader() && !isStaff() ? { where: [["subgroup", "==", S.profile.leaderOf]] } : {})).map((u) => ({ ...u, uid: u.id }));
     try { localStorage.setItem(uk, JSON.stringify({ t: Date.now(), d: S.users })); } catch {}
@@ -91,7 +91,29 @@ export async function getLecturesIn(ids) { return (await Promise.all(ids.map((id
 // أي كتابة على المحاضرات أو المواد (من الكادر) تغيّر رقم النسخة، فكل التلفونات تحدّث كاشها
 let bumpT = null;
 export function watchContentWrites(api) {
-  const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects|site\/examScope|site\/assess|personalInfo(?:\/.*)?)$/.test(p);
+  const hit = (p) => /^(lectures\/[^/]+|subjects\/[^/]+|lectures|subjects|site\/examScope|site\/assess)$/.test(p);
+  // الأصلية (بدون التغليف) — حتى تحديث رقم النسخة ما يرجع يشغّل نفسه
+  const raw = { set: api.set.bind(api), update: api.update.bind(api) };
+  /* الدرجات والسمنارات (personalInfo): كل مجموعة إلها رقم نسخة v بوثيقتها، و piVer عام بالإعدادات.
+     نشر نتيجة جديدة = الطالب يقرا المجموعات اللي تغيّرت بس، مو كل شي من جديد */
+  let piT = null, piSets = new Set(), piDel = new Set();
+  const piHit = (p) => /^personalInfo\/[^/]+(\/rows\/[^/]+)?$/.test(p);
+  const piBump = (p, op) => {
+    const [, id, , rows] = p.split("/"); if (!id) return;
+    if (!rows && (op === "del" || op === "delete")) { piDel.add(id); piSets.delete(id); } else if (!piDel.has(id)) piSets.add(id);
+    clearTimeout(piT); piT = setTimeout(async () => {
+      const v = Date.now(), sets = [...piSets], dels = [...piDel]; piSets = new Set(); piDel = new Set();
+      await Promise.all(sets.map((id) => raw.update(`personalInfo/${id}`, { v: NOW }).catch(() => {}))); // وقت السيرفر (مو ساعة التلفون)
+      const data = { piVer: v }; if (dels.length) data.piDel = [...new Set([...(S.pub.piDel || []), ...dels])].slice(-80);
+      try { await raw.set("config/public", data, true); Object.assign(S.pub, data); } catch (e) { console.warn("piVer", e); }
+    }, 600);
+  };
+  // المواعيد والاستبيانات: رقم نسخة لكل وحدة (تصويت الطلبة ما يغيّره)
+  const evHit = (p) => /^(events|polls)(\/[^/]+)?$/.test(p);
+  let evT = null, evPend = new Set();
+  const evBump = (p) => { evPend.add(p.startsWith("events") ? "evVer" : "pollVer"); clearTimeout(evT); evT = setTimeout(() => {
+    const v = Date.now(), data = {}; evPend.forEach((k) => (data[k] = v)); evPend = new Set();
+    raw.set("config/public", data, true).then(() => Object.assign(S.pub, data)).catch((e) => console.warn("evVer", e)); }, 500); };
   // مادة المحاضرة: من البيانات، أو من الكاش إذا التعديل ما بيه المادة
   const subjOf = (p, d) => {
     if (d && d.subject) return d.subject;
@@ -135,10 +157,31 @@ export function watchContentWrites(api) {
     if (/^(users\/[^/]+|roster(\/[^/]+)?)$/.test(p)) { try { Object.keys(localStorage).filter((k) => k.startsWith("mucom50.uc.") || k.startsWith("mucom50.rc.")).forEach((k) => localStorage.removeItem(k)); } catch {} }
     const m2 = p.match(/^users\/([^/]+)\/(saved|notes)(\/|$)/); if (m2) try { localStorage.removeItem(`mucom50.my.${m2[2]}.${m2[1]}`); } catch {}
   };
-  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { dropLocal(p); if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } if (qHit(p)) { const r = await f(p, ...a); qBump(p); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
-  const fb = api.batch.bind(api);
+  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { dropLocal(p); if (piHit(p) || evHit(p)) { const r = await f(p, ...a); if (isStaff() || isAcademic()) { if (piHit(p)) piBump(p, m); else evBump(p); } return r; } if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } if (qHit(p)) { const r = await f(p, ...a); qBump(p); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
+  const fb0 = api.batch.bind(api);
+  const fb = async (ops) => { const r = await fb0(ops); if (isStaff() || isAcademic()) ops.forEach((o) => { if (piHit(o.path)) piBump(o.path, o.op); else if (evHit(o.path)) evBump(o.path); }); return r; };
   api.batch = async (ops) => { ops.forEach((o) => dropLocal(o.path)); if (ops.some((o) => annHit(o.path))) annBump(); const qo = ops.filter((o) => qHit(o.path)); if (qo.length) { const r = await fb(ops); qo.forEach((o) => qBump(o.path)); return r; } const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
 }
+
+/* ---------- كاش عام بالتلفون (مربوط برقم نسخة + مدة أقصى) ----------
+   ver: رقم من config/public يتغيّر وحده لما الكادر يعدّل (evVer / pollVer / piVer…)
+   ttl: حتى لو الطالب فاتح التطبيق من ساعات، بعد هالمدة نتأكد من السيرفر مرة وحدة
+   وطلبين بنفس اللحظة لنفس الشي = قراءة وحدة */
+const VC = "mucom50.vc.", INFL = new Map();
+export function vcGet(key, ver, ttl) {
+  try { const x = JSON.parse(localStorage.getItem(VC + key) || "null"); if (x && x.v === (ver || 0) && Date.now() - x.t < ttl) return x.d; } catch {}
+  return undefined;
+}
+export function vcSet(key, ver, d) { try { localStorage.setItem(VC + key, JSON.stringify({ v: ver || 0, t: Date.now(), d })); } catch {} }
+export const vcDrop = (key) => { try { localStorage.removeItem(VC + key); } catch {} };
+export async function vcached(key, ver, ttl, fetcher) {
+  const c = vcGet(key, ver, ttl); if (c !== undefined) return c;
+  if (INFL.has(key)) return INFL.get(key);
+  const p = (async () => { try { const d = await fetcher(); vcSet(key, ver, d); return d; } finally { INFL.delete(key); } })();
+  INFL.set(key, p); return p;
+}
+// رقم نسخة من الإعدادات العامة
+export const pv = (k) => +(S.pub && S.pub[k]) || 0;
 
 /* ---------- المحاضرات اللي خلصها الطالب (كاش بالتلفون) ----------
    أول مرة نقرا الكل، وبعدها بس الجديد (at > آخر مزامنة) — يعني قراءة وحدة تقريباً بكل فتحة */

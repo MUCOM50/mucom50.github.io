@@ -1,6 +1,6 @@
 // تبويب «الطلبات»: سؤال، اعتراض درجة، شكوى، اقتراح
 import { TICKET_TYPES, TICKET_STATUS, NOW } from "./data.js";
-import { S, isStaff, audit } from "./state.js";
+import { S, isStaff, audit, vcached, vcDrop } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, ago, fmtDateTime, linkify, icon } from "./ui.js";
 
 let filter = "open";
@@ -18,7 +18,7 @@ async function load() {
   try {
     let list = isStaff()
       ? await S.api.query("tickets", { orderBy: [["createdAt", "desc"]], limit: 150 })
-      : await S.api.query("tickets", { where: [["uid", "==", S.user.uid]] });
+      : (await vcached("tk." + S.user.uid, 0, 3 * 6e4, () => S.api.query("tickets", { where: [["uid", "==", S.user.uid]] }))).slice();
     list.sort((a, b) => b.createdAt - a.createdAt);
     if (isStaff() && filter !== "all") list = list.filter((t) => t.status === filter);
     if (!list.length) { el.innerHTML = `<div class="empty"><p>${isStaff() ? "ماكو طلبات هنا" : "ما قدّمت أي طلب بعد. إذا عندك سؤال أو اعتراض أو شكوى، قدّمها من هنا وتوصلك الإجابة بنفس المكان."}</p></div>`; return; }
@@ -49,7 +49,7 @@ export function openNew(pre = {}) {
     const anon = f.anon.checked, p = S.profile;
     try {
       await S.api.add("tickets", { uid: S.user.uid, name: anon ? "" : p.officialName || p.name, code: anon ? "" : p.code || "", subgroup: p.subgroup, type: f.type.value, subject, body, anonymous: anon, status: "open", reply: "", createdAt: NOW });
-      closeSheet(); toast("انرسل الطلب"); if ($("#tlist")) load();
+      vcDrop("tk." + S.user.uid); closeSheet(); toast("انرسل الطلب"); if ($("#tlist")) load();
     } catch (err) { console.error(err); toast("تعذر الإرسال", "err"); }
   };
 }

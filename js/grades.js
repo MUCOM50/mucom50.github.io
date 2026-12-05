@@ -56,16 +56,44 @@ export function calcSaay(cfg, items) {
 }
 
 /* ---------- تحميل مع كاش (ما يعيد القراءة إلا إذا الكادر غيّر شي) ---------- */
-export async function activeSets() {
-  let L = cGet("pi.sets");
-  if (!L) { L = await S.api.query("personalInfo", { where: [["active", "==", true]] }); cSet("pi.sets", L); }
-  return L.slice().sort((a, b) => b.createdAt - a.createdAt);
+/* كل مجموعة (نتيجة/معلومات) إلها رقم نسخة v يتغيّر لما الكادر يعدّلها، و piVer عام بالإعدادات.
+   - piVer نفسه = ماكو تغيير → صفر قراءات
+   - تغيّر → نجيب بس المجموعات اللي v مالتها أحدث من آخر مزامنة (عادة 1)، والمحذوفة من piDel
+   - سطر الطالب ينعاد يقرا بس إذا v مال مجموعته تغيّر
+   هيچ يوم نشر النتائج ما يصير «كل طالب يقرا كل المجموعات من جديد» */
+const PSK = "mucom50.pisets";
+let SETS_P = null;
+export function activeSets() {
+  if (!SETS_P) SETS_P = loadSets().finally(() => setTimeout(() => (SETS_P = null), 2000));
+  return SETS_P;
+}
+async function loadSets() {
+  const ver = +(S.pub && S.pub.piVer) || 0;
+  let c = null; try { c = JSON.parse(localStorage.getItem(PSK) || "null"); } catch {}
+  const out = (all) => all.filter((x) => x.active === true).sort((a, b) => b.createdAt - a.createdAt);
+  if (c && c.pv === ver && Date.now() - c.t < 6 * 36e5) return out(c.list);
+  let list;
+  if (c && Array.isArray(c.list)) {
+    const ch = await S.api.query("personalInfo", { where: [["v", ">", { __ts: c.maxV || 0 }]] });
+    const m = new Map(c.list.map((x) => [x.id, x]));
+    ch.forEach((x) => m.set(x.id, x));
+    (S.pub.piDel || []).forEach((id) => m.delete(id));
+    list = [...m.values()];
+  } else list = await S.api.query("personalInfo", { where: [["active", "==", true]] });
+  const maxV = list.reduce((a, x) => Math.max(a, +x.v || 0), (c && c.maxV) || 0);
+  try { localStorage.setItem(PSK, JSON.stringify({ pv: ver, t: Date.now(), maxV, list })); } catch {}
+  return out(list);
 }
 export async function myRow(setId) {
   const code = S.profile && S.profile.code; if (!code) return null;
-  const k = `pi.row.${setId}.${code}`;
-  let r = cGet(k);
-  if (!r) { r = (await S.api.get(`personalInfo/${setId}/rows/${code}`).catch(() => null)) || { _none: 1 }; cSet(k, r); }
+  const set = (await activeSets()).find((x) => x.id === setId);
+  const v = (set && +set.v) || 0, k = `mucom50.pirow.${setId}.${code}`;
+  let r = null; try { const x = JSON.parse(localStorage.getItem(k) || "null"); if (x && x.v === v) r = x.d; } catch {}
+  if (!r) {
+    // خطأ بالاتصال ≠ «ماكو درجة»: ما نحفظ شي حتى نرجع نجرب بالفتحة الجاية
+    let got; try { got = await S.api.get(`personalInfo/${setId}/rows/${code}`); } catch { return null; }
+    r = got || { _none: 1 }; try { localStorage.setItem(k, JSON.stringify({ v, d: r })); } catch {}
+  }
   return r._none ? null : r;
 }
 // كل النتائج المنشورة: r = سطر الطالب (إذا موجود)، و s.url = القائمة الرسمية PDF (متاحة للكل)

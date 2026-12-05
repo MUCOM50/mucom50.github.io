@@ -1,7 +1,7 @@
 // تبويب «دراستي»: لوحة الطالب الشخصية
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
-import { S, myList, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
+import { S, vcached, vcGet, vcSet, vcDrop, pv, myList, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
@@ -166,7 +166,7 @@ async function loadExamsList() {
 async function loadReplies() {
   try {
     const seen = JSON.parse(LS("mucom50.seenReplies") || "{}");
-    const mine = await S.api.query("tickets", { where: [["uid", "==", S.user.uid]] });
+    const mine = await vcached("tk." + S.user.uid, 0, 10 * 6e4, () => S.api.query("tickets", { where: [["uid", "==", S.user.uid]] }));
     return mine.filter((t) => t.reply && t.repliedAt && (!seen[t.id] || seen[t.id] < t.repliedAt)).slice(0, 3);
   } catch { return []; }
 }
@@ -244,8 +244,9 @@ function openNote(n = null) {
 async function loadEvents() {
   const el = $("#events");
   try {
-    const list = (await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 }))
-      .filter((e) => isStaff() || targetsMe(e.target));
+    const raw = isStaff() ? await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 })
+      : await vcached("ev", pv("evVer"), 30 * 6e4, () => S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 }));
+    const list = raw.filter((e) => (e.date || 0) >= Date.now() - DAY).filter((e) => isStaff() || targetsMe(e.target));
     drawCountdown(list);
     if (!el) return;
     if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو مواعيد قادمة.</p>`; return; }
@@ -310,9 +311,19 @@ async function loadCards() {
 async function loadPolls() {
   const el = $("#polls"); if (!el) return;
   try {
-    const list = (await S.api.query("polls", { orderBy: [["createdAt", "desc"]], limit: 10 })).filter((p) => isStaff() || targetsMe(p.target));
+    const q = () => S.api.query("polls", { orderBy: [["createdAt", "desc"]], limit: 10 });
+    const list = (isStaff() ? await q() : await vcached("polls", pv("pollVer"), 15 * 6e4, q)).filter((p) => isStaff() || targetsMe(p.target));
     if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو استبيانات.</p>`; return 0; }
-    const mine = await Promise.all(list.map((p) => S.api.get(`polls/${p.id}/votes/${S.user.uid}`).catch(() => null)));
+    // تصويتي: إذا صوّتت ينحفظ للأبد (ما يتغيّر)، وإذا لا نتأكد بس ويا تحديث قائمة الاستبيانات
+    const vk = "vote." + S.user.uid, V = vcGet(vk, 0, 365 * 864e5) || {};
+    const mine = await Promise.all(list.map(async (p) => {
+      const c = V[p.id]; if (c && c.choice != null) return c;
+      if (c === 0 && vcGet("polls", pv("pollVer"), 15 * 6e4) !== undefined) return null;
+      const d = await S.api.get(`polls/${p.id}/votes/${S.user.uid}`).catch(() => undefined);
+      if (d !== undefined) V[p.id] = d ? { choice: d.choice } : 0;
+      return d || null;
+    }));
+    vcSet(vk, 0, V);
     el.innerHTML = list.map((p, i) => pollCard(p, mine[i])).join("");
     list.forEach((p, i) => bindPoll(p, mine[i]));
     return list.filter((p, i) => isOpen(p) && !mine[i] && targetsMe(p.target)).length;
@@ -335,6 +346,7 @@ async function bindPoll(p, vote) {
     if (b.dataset.c !== "1") { $$("[data-o]", card).forEach((x) => { x.dataset.c = ""; x.classList.remove("pick"); }); b.dataset.c = "1"; b.classList.add("pick"); $(".res", card).textContent = "اضغط مرة ثانية للتأكيد"; return; }
     try {
       await S.api.set(`polls/${p.id}/votes/${S.user.uid}`, { choice: +b.dataset.o, subgroup: S.profile.subgroup, at: NOW });
+      const vk = "vote." + S.user.uid, V = vcGet(vk, 0, 365 * 864e5) || {}; V[p.id] = { choice: +b.dataset.o }; vcSet(vk, 0, V); vcDrop("pr." + p.id);
       toast("تم التصويت"); loadPolls();
     } catch (e) { console.error(e); toast("تعذر التصويت", "err"); }
   }));
@@ -342,7 +354,8 @@ async function bindPoll(p, vote) {
 }
 async function fillResults(p, card) {
   try {
-    const counts = await Promise.all(p.options.map((_, i) => S.api.count(`polls/${p.id}/votes`, { where: [["choice", "==", i]] })));
+    const cnt = () => Promise.all(p.options.map((_, i) => S.api.count(`polls/${p.id}/votes`, { where: [["choice", "==", i]] })));
+    const counts = isStaff() ? await cnt() : await vcached("pr." + p.id, 0, 5 * 6e4, cnt);
     const total = counts.reduce((a, b) => a + b, 0);
     $$("[data-o]", card).forEach((b, i) => {
       const pc = total ? Math.round((counts[i] / total) * 100) : 0;

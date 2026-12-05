@@ -1,4 +1,4 @@
-import { createApi, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
+import { createApi, pressureKind, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
 import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
 import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
@@ -35,24 +35,70 @@ function registerSW() {
   } catch {}
   history.replaceState(null, "", location.pathname + location.search);
 })();
+/* ---------- شريط «ضغط على المنصة» ----------
+   يطلع بس إذا السيرفر ما رد فعلاً، ويختفي وحده لما يرجع. الطالب يكمل بالنسخة المحفوظة بتلفونه */
+function pressBar() {
+  let el = document.getElementById("press");
+  const k = pressureKind();
+  if (!k || !S.user || S.guest) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement("div"); el.id = "press"; el.className = "press"; el.setAttribute("role", "status"); document.body.appendChild(el); el.onclick = () => el.classList.toggle("open"); }
+  const staff = isStaff();
+  el.innerHTML = k === "quota"
+    ? `<b>⚡ ضغط على المنصة</b><span>تشوف آخر نسخة محفوظة بتلفونك، والتحديثات ترجع وحدها.</span>${staff ? `<small>للكادر: حصة القراءة اليومية مال Firestore خلصت — تتجدد الساعة 11:00 صباحاً بتوقيت بغداد. التبليغات العامة شغالة من النسخة الثابتة.</small>` : ""}`
+    : `<b>📶 الاتصال ضعيف</b><span>نعرض المحفوظ بتلفونك لحد ما يرجع الاتصال.</span>`;
+}
+addEventListener("mucom:pressure", pressBar);
+// التطبيق مفتوح من زمان (PWA بالخلفية)؟ لما يرجع للواجهة بعد 15 دقيقة نحدّث أرقام النسخ (قراءة وحدة)
+// حتى الدرجات/المواعيد/الاستبيانات الجديدة تبيّن بدون ما الطالب يسد ويفتح
+let pubAt = Date.now();
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !S.user || S.guest || !S.api || Date.now() - pubAt < 15 * 6e4) return;
+  pubAt = Date.now();
+  try { const p = await S.api.get("config/public"); if (p) { S.pub = p; localStorage.setItem("mucom50.pub", JSON.stringify(p)); } } catch {}
+});
+setInterval(pressBar, 30e3);
 (async function boot() {
+  import("./diag.js").then((m) => m.initDiag()).catch(() => {});
   try { S.api = await createApi(); }
   catch (e) { console.error(e); hideSplash(); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
   registerSW();
   watchContentWrites(S.api);
   S.api.onAuth(async (u) => {
     S.unsubs.forEach((f) => f()); S.unsubs = [];
-    Object.assign(S, { user: u, profile: undefined, anns: [], live: [], older: [], annsLoaded: false, known: null, users: null, roster: null, reads: new Map(), checked: new Set() });
+    Object.assign(S, { bootErr: false, user: u, profile: undefined, anns: [], live: [], older: [], annsLoaded: false, known: null, users: null, roster: null, reads: new Map(), checked: new Set() });
     if (!u) { let g = false; try { g = sessionStorage.getItem("mucom50.guest") === "1"; } catch {} return g ? enterGuest() : render(); }
     S.guest = false; try { sessionStorage.removeItem("mucom50.guest"); } catch {}
     render();
-    S.pub = (await S.api.get("config/public")) || {};
-    S.unsubs.push(S.api.watchDoc(`users/${u.uid}`, (p) => {
-      const prev = S.profile;
-      S.profile = p;
-      if (p && (!prev || prev.role !== p.role || prev.status !== p.status || prev.code !== p.code)) startFeed();
-      render();
-    }));
+    // الإعدادات العامة + الملف الشخصي: نحفظ آخر نسخة بالتلفون. إذا السيرفر ما رد (ضغط/نت)
+    // نكمل بالمحفوظ بدل ما الطالب يطلعله «سجّل من جديد» بالغلط
+    const pk = "mucom50.prof." + u.uid;
+    const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+    const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+    let pub = null; try { pub = await S.api.get("config/public"); } catch (e) { console.warn("config/public", e); }
+    if (pub) lsSet("mucom50.pub", pub); else pub = lsGet("mucom50.pub");
+    S.pub = pub || {};
+    const myUid = u.uid; let tries = 0;
+    const listen = () => {
+      const un = S.api.watchDoc(`users/${myUid}`, (p) => {
+        tries = 0; S.bootErr = false;
+        const prev = S.profile;
+        S.profile = p; lsSet(pk, p);
+        if (p && (!prev || prev.role !== p.role || prev.status !== p.status || prev.code !== p.code)) startFeed();
+        render();
+      }, (e) => {
+        console.warn("profile", e);
+        if (!S.user || S.user.uid !== myUid) return;
+        if (S.profile === undefined) {
+          const c = lsGet(pk);
+          if (c) { S.profile = c; startFeed(); render(); }
+          else { S.bootErr = true; render(); }
+        }
+        // نرجع نتصل وحدنا: 15 ثانية، دقيقة، 4 دقايق… لحد 10 دقايق
+        setTimeout(() => { if (S.user && S.user.uid === myUid) listen(); }, Math.min(10 * 6e4, 15e3 * 4 ** tries++));
+      });
+      S.unsubs.push(un);
+    };
+    listen();
   });
 })();
 
@@ -92,7 +138,7 @@ async function startFeedLight() {
     if (S.known) list.filter((a) => !S.known.has(a.id) && a.createdBy !== S.user.uid && visibleAnn(a)).forEach(notifyNew);
     S.known = new Set(list.map((a) => a.id));
     live = list; await done();
-  }, (e) => { console.error(e); done(); });
+  }, (e) => { console.error(e); done(); feedRetry(); });
   S.unsubs.push(() => S._feedUnsub && S._feedUnsub());
   // كل 10 دقايق نجيب النسخة الثابتة الجديدة (تعديلات/حذف التبليغات القديمة)
   const iv = setInterval(async () => { const n = await loadStaticAnns(); if (n && n.at !== st.at) { fixed = n.list; done(); } }, 10 * 6e4);
@@ -105,9 +151,12 @@ function startFeedFull() {
     S.live = list; if (list.length < PAGE) S.moreOlder = false;
     mergeAnns(); await checkReads(); S.annsLoaded = true;
     if (S.tab === "feed") renderFeedList(); else updateBadge();
-  }, (e) => { console.error(e); S.annsLoaded = true; renderFeedList(); });
+  }, (e) => { console.error(e); S.annsLoaded = true; renderFeedList(); feedRetry(); });
   S.unsubs.push(() => S._feedUnsub && S._feedUnsub());
 }
+// إذا انقطع البث المباشر للتبليغات (ضغط/نت) نرجع نشغله وحدنا بعد 3 دقايق
+let feedRT = null;
+function feedRetry() { clearTimeout(feedRT); const uid = S.user && S.user.uid; feedRT = setTimeout(() => { if (S.user && S.user.uid === uid && S.profile) startFeed(); }, 3 * 6e4); }
 function mergeAnns() {
   const seen = new Set(S.live.map((a) => a.id));
   S.anns = S.live.concat(S.older.filter((a) => !seen.has(a.id)));
@@ -161,6 +210,7 @@ export function render() {
   if (!(S.user && !S.guest && S.profile === undefined)) requestAnimationFrame(hideSplash);
   if (!S.user) return renderLanding(app, doLogin, enterGuest);
   if (S.guest) { app.innerHTML = viewShell(); bindShell(); renderTab(); return; }
+  if (S.profile === undefined && S.bootErr) { requestAnimationFrame(hideSplash); app.innerHTML = `<div class="center-msg"><img src="icons/logo-320.webp" alt="" width="84" height="84"><h2>المنصة عليها ضغط هسة</h2><p>ما گدرنا نوصل للسيرفر. نحاول نتصل وحدنا كل شوية — أو اضغط «جرّب هسة».</p><button class="btn primary" id="boot-retry">جرّب هسة</button></div>`; $("#boot-retry").onclick = () => location.reload(); return; }
   if (S.profile === undefined) return (app.innerHTML = `<div class="boot"><img class="boot-logo" src="icons/logo-320.webp" alt="" width="120" height="120"></div>`);
   if (S.profile === null) { app.innerHTML = `<main class="page narrow" id="wzroot"></main>`; return renderWizard($("#wzroot")); }
   if (S.profile.status === "rejected") return (app.innerHTML = viewGate("تم رفض طلب التسجيل", "إذا تعتقد إن هذا خطأ، قدّم طلب عن طريق ممثل المرحلة أو راجعه مباشرة."), bindGate());

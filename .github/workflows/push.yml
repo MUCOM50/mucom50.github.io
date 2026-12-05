@@ -30,6 +30,11 @@ jobs:
           from firebase_admin import credentials, firestore, messaging, exceptions
           firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["SA"])))
           db = firestore.client()
+          # config/private تنقرا مرة وحدة بكل تشغيل (كانت 3 مرات) — توفير ~600 قراءة باليوم
+          _PRIV = {}
+          def PRIV():
+              if "d" not in _PRIV: _PRIV["d"] = db.document("config/private").get().to_dict() or {}
+              return _PRIV["d"]
           # ---------- 1) قناة التلگرام: نفرغ الطابور tgq ----------
           import urllib.request, urllib.parse, html as H
           SITE = "https://mucom50.github.io/"
@@ -43,7 +48,7 @@ jobs:
               return (label, url) if re.match(r"^https://\S+$", url) else None
           q = list(db.collection("tgq").limit(20).stream())
           if q:
-              pv = db.document("config/private").get().to_dict() or {}
+              pv = PRIV()
               tok, chat0 = (pv.get("tgToken") or "").strip(), (pv.get("tgChat") or "").strip()
               tchat = (pv.get("tgTestChat") or "").strip(); chat = chat0
               def tg(meth, data):
@@ -138,7 +143,7 @@ jobs:
 
           # ---------- 1ج) اللي ينشر مباشرة بالقناة ← ينزل تبليغ بالمنصة ----------
           try:
-              pv3 = db.document("config/private").get().to_dict() or {}
+              pv3 = PRIV()
               tok3, chat3 = (pv3.get("tgToken") or "").strip(), (pv3.get("tgChat") or "").strip()
               tchat3 = (pv3.get("tgTestChat") or "").strip()
               if tok3 and chat3 and pv3.get("tgInbound", True):
@@ -201,13 +206,15 @@ jobs:
           # ---------- 1ب) الطلبات الجديدة ← واتساب الممثل (CallMeBot) ----------
           # بدون اسم الطالب ولا نص الطلب: بس النوع والكروب والموضوع + رابط المنصة
           try:
-              pv2 = db.document("config/private").get().to_dict() or {}
+              pv2 = PRIV()
               wp, wk = (pv2.get("waPhone") or "").strip(), (pv2.get("waKey") or "").strip()
               tgk, tga = (pv2.get("tgToken") or "").strip(), str(pv2.get("tgAdmin") or "").strip()
               if (wp and wk) or (tgk and tga):
                   wref = db.document("config/waState"); ws = (wref.get().to_dict() or {})
-                  tks = list(db.collection("tickets").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(15).stream())
                   last = ws.get("last")
+                  # بس الطلبات الأحدث من آخر وحدة نبّهنا عليها (عادة صفر = قراءة وحدة، بدل 15 بكل تشغيل)
+                  tks = list((db.collection("tickets").where("createdAt", ">", last).order_by("createdAt").limit(10) if last is not None
+                              else db.collection("tickets").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(1)).stream())
                   if last is None:
                       wref.set({"last": tks[0].to_dict()["createdAt"] if tks else datetime.now(timezone.utc)}, merge=True); print("wa initialized")
                   else:

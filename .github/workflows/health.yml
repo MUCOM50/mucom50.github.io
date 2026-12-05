@@ -1,0 +1,26 @@
+# 🩺 صحة المنصة: الاستهلاك + أخطاء تلفونات الطلبة + تنبيه الممثل — شوف .github/scripts/health.py
+name: health
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: health, cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check secret
+        id: chk
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/checkout@v4
+      - if: steps.chk.outputs.ok == '1'
+        run: pip install -q firebase-admin==6.5.0
+      - if: steps.chk.outputs.ok == '1'
+        name: Health
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: python3 .github/scripts/health.py
