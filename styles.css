@@ -2316,3 +2316,51 @@ body.study-on #focus-pill{display:none}
 .spin-d{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid var(--line);border-top-color:var(--gold,#c9a764);animation:spin .8s linear infinite}
 .err-t{color:var(--urgent);font-size:.84rem}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== ⚡ الزون — المرحلة 1: الصفحة الجديدة ===== */
+.zx-stat{display:flex;align-items:flex-end;gap:12px;padding:12px 14px;border-radius:var(--z-r);background:var(--z-surface);border:1px solid var(--z-line);margin-bottom:12px}
+.zx-st{flex:none;min-width:58px;text-align:center}.zx-st b{display:flex;align-items:center;justify-content:center;gap:3px;font-size:1.05rem;color:var(--z-ink)}.zx-st b.fire{color:var(--z-gold)}.zx-st small{font-size:.64rem;color:var(--z-muted)}
+.zx-wk{flex:1;display:flex;justify-content:space-between;align-items:flex-end;gap:5px;height:46px;direction:ltr}
+.zx-wk span{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}.zx-wk i{width:100%;max-width:18px;border-radius:5px;background:rgba(255,255,255,.1)}.zx-wk i.on{background:var(--z-gold)}.zx-wk small{font-size:.58rem;color:var(--z-muted)}
+/* المهمة الجاية */
+.zx-ms{position:relative;overflow:hidden;padding:16px 16px 14px;border-radius:var(--z-r-lg);border:1px solid rgba(214,180,108,.35);background:radial-gradient(120% 90% at 100% 0%,rgba(214,180,108,.16),rgba(214,180,108,0) 55%),linear-gradient(160deg,#16302A,#0E1A17);box-shadow:0 18px 40px -24px rgba(214,180,108,.45);margin-bottom:6px;min-height:150px}
+.zx-ms.skel{background:var(--z-surface);border-color:var(--z-line)}
+.zx-ms.swap{animation:zxIn .45s var(--z-ease) both}
+.zx-mk{display:flex;align-items:center;gap:6px;margin:0;color:var(--z-gold);font-size:.74rem;font-weight:800}.zx-mk em{margin-inline-start:auto;font-style:normal;font-weight:700;font-size:.66rem;padding:2px 9px;border-radius:var(--z-r-pill);background:var(--z-gold-soft);color:var(--z-gold)}
+.zx-ms h2{margin:8px 0 2px;font-size:1.22rem;line-height:1.4;color:var(--z-ink)}
+.zx-ms-s{margin:0;color:var(--z-ink2);font-size:.8rem;line-height:1.6;opacity:.85}
+.zx-ms-r{display:flex;align-items:center;gap:10px;margin-top:12px}
+.zx-go{display:flex;align-items:center;gap:8px;padding:11px 18px;border-radius:var(--z-r-pill);border:0;font:inherit;font-weight:800;font-size:.95rem;color:#1d1710;background:var(--z-gold-grad);background-size:220% 100%;background-position:30% 0;box-shadow:0 8px 22px -10px rgba(214,180,108,.8);cursor:pointer;transition:transform var(--z-t-fast) var(--z-ease),background-position .6s var(--z-ease)}
+.zx-go:active{transform:scale(.96)}.zx-go:hover{background-position:0 0}.zx-go small{font-weight:600;font-size:.7rem;opacity:.7}
+.zx-alt{border:0;background:none;color:var(--z-muted);font:inherit;font-size:.78rem;cursor:pointer;padding:8px}
+/* الجاهزية */
+.zx-exs{display:grid;gap:8px}
+.zx-exc{display:flex;align-items:center;gap:12px;width:100%;padding:11px 13px;border-radius:var(--z-r);border:1px solid var(--z-line);background:linear-gradient(160deg,hsla(var(--h),50%,50%,.12),var(--z-surface) 70%);color:var(--z-ink);font:inherit;text-align:start;cursor:pointer}
+.zx-rg{--p:0;flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--z-gold) calc(var(--p)*1%),rgba(255,255,255,.08) 0)}
+.zx-rg b{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--z-surface);font-size:.88rem}.zx-rg small{font-size:.6rem;opacity:.7}
+.zx-ei{flex:1;min-width:0}.zx-ei b{display:block;font-size:.86rem;text-align:right}.zx-ei small{display:block;color:var(--z-muted);font-size:.7rem}.zx-ei em{display:block;font-style:normal;font-size:.64rem;color:var(--z-warn);opacity:.85}
+.zx-note{margin:6px 2px 0;font-size:.66rem;color:var(--z-muted)}
+/* الغرف */
+.zx-rooms{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.zx-rooms button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px 10px;border-radius:var(--z-r);border:1px solid var(--z-line);background:var(--z-surface);color:var(--z-ink);font:inherit;cursor:pointer;transition:transform var(--z-t-fast) var(--z-ease),border-color var(--z-t-fast)}
+.zx-rooms button:active{transform:scale(.95)}
+.zx-rooms i{color:var(--z-gold);display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--z-gold-soft)}
+.zx-rooms b{font-size:.76rem}.zx-rooms small{font-size:.58rem;color:var(--z-muted);text-align:center;line-height:1.3}
+.zx-rooms button.hot{border-color:rgba(214,180,108,.6)}.zx-rooms button.hot small{color:var(--z-gold)}
+@media (max-width:360px){.zx-rooms small{display:none}}
+/* خريطة الإتقان */
+.zx-map{display:grid;gap:10px}
+.zx-mr{padding:10px 12px;border-radius:var(--z-r);border:1px solid var(--z-line);background:var(--z-surface)}
+.zx-mh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:var(--z-ink);font:inherit;text-align:start;cursor:pointer;padding:0 0 8px}
+.zx-mh span{font-size:1.1rem}.zx-mh b{font-size:.86rem}.zx-mh small{color:var(--z-muted);font-size:.68rem}.zx-mh em{margin-inline-start:auto;font-style:normal;font-weight:800;font-size:.8rem;color:var(--z-gold)}
+.zx-sq{display:flex;flex-wrap:wrap;gap:4px;direction:ltr}
+.zx-sq button,.zx-lg i{width:16px;height:16px;border-radius:4px;border:0;padding:0;background:rgba(255,255,255,.07);cursor:pointer}
+.zx-sq .g0,.zx-lg .g0{background:rgba(214,180,108,.32)}
+.zx-sq .g1,.zx-lg .g1{background:color-mix(in srgb,var(--z-no) 70%,transparent)}
+.zx-sq .g2{background:color-mix(in srgb,var(--z-warn) 75%,transparent)}
+.zx-sq .g3,.zx-lg .g3{background:var(--z-gold);box-shadow:0 0 8px rgba(214,180,108,.5)}
+.zx-sq .od,.zx-lg .od{outline:1.5px solid var(--z-gold);outline-offset:1px}
+.zx-lg{display:flex;flex-wrap:wrap;gap:10px;font-size:.62rem;color:var(--z-muted);padding:0 2px}.zx-lg span{display:flex;align-items:center;gap:4px}.zx-lg i{display:inline-block;width:11px;height:11px;cursor:default}.zx-lg .od{background:transparent}
+/* غرفة المراجعة */
+.zx-room .zx-ro{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:13px 14px;margin-top:8px;border-radius:var(--r,16px);border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.zx-room .zx-ro small{color:var(--muted);font-size:.74rem}.zx-room .zx-ro.hot{border-color:#c9a764;box-shadow:inset 0 0 0 1px #c9a764}
