@@ -1876,3 +1876,12 @@ button.ms-st:not([disabled]){cursor:pointer}
 .feed .hello{margin-bottom:10px}
 .fh-r{display:flex;align-items:center;gap:6px}.fh-q{width:34px;height:34px;border-radius:99px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink);cursor:pointer}.fh-q svg{width:16px;height:16px}
 .search[hidden]{display:none!important}
+/* زر المساعد ما ينقص وكت يطلع زر الرجوع */
+.top-tools>#t-ai{min-width:0;overflow:hidden;justify-content:center}
+#t-ai span{overflow:hidden;text-overflow:ellipsis}
+#t-ai em{font-style:normal}
+.top-tools:has(.top-back:not([hidden]))>#t-ai em{display:none}
+@media (max-width:400px){.top-tools:has(.top-back:not([hidden])){gap:5px}.top-tools:has(.top-back:not([hidden]))>.tool{padding-inline:10px}}
+.top-tools:has(.top-back:not([hidden]))>#t-help{display:none}
+.top-tools:has(.top-back:not([hidden]))>.hx-tool{padding:0 10px}
+.top-tools:has(.top-back:not([hidden]))>#t-ai{gap:4px}
