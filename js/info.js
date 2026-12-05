@@ -18,8 +18,7 @@ let ticker = null;
 const SECS = [
   { k: "subs", tab: "subj", t: "موادي", open: 1, body: `<div id="subs"><div class="ms-grid">${"<div class=\"ms sk\"></div>".repeat(4)}</div></div>` },
   { k: "attn", tab: "today", t: "يحتاج انتباهك", open: 1, body: `<div id="attn"><div class="skel sm"></div></div>` },
-  { k: "focus", tab: "today", t: "⏱️ مذاكرتي", open: 1, body: `<div id="focus"><div class="skel sm"></div></div>` },
-  { k: "tt", tab: "today", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div>` },
+  { k: "tt", tab: "today", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div><div class="fo-cal"><span>📅 أضف للتقويم مالتك:</span><button class="btn sm" id="ics-ex">الامتحانات</button><button class="btn sm" id="ics-tt">محاضراتي</button></div>` },
   { k: "exams", tab: "subj", t: "الامتحانات الفصلية", body: `<div id="exams"><div class="skel sm"></div></div>` },
   { k: "grades", tab: "subj", t: "الدرجات", body: `<div id="grades"><div class="skel sm"></div></div>` },
   { k: "absence", tab: "subj", t: "غياباتي ✍️ (تسجيلي)", body: `<div id="absence"><div class="skel sm"></div></div>` },
@@ -30,7 +29,7 @@ const SECS = [
   { k: "cards", tab: "tools", t: "معلومات تخصّك", body: `<p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p><div id="cards"><div class="skel"></div></div>` },
   { k: "polls", tab: "tools", t: "الاستبيانات", extra: () => (isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""), body: `<div id="polls"><div class="skel sm"></div></div>` }
 ];
-const JUMP = { focus: "⏱️ مذاكرتي", tt: "🗓 جدولي", exams: "📝 الامتحانات", grades: "📊 الدرجات", absence: "⚠️ غياباتي", progress: "📈 تقدّمي", notes: "🗒 ملاحظاتي", cards: "📌 معلوماتي", polls: "🗳 الاستبيانات" };
+const JUMP = { tt: "🗓 جدولي", exams: "📝 الامتحانات", grades: "📊 الدرجات", absence: "⚠️ غياباتي", progress: "📈 تقدّمي", notes: "🗒 ملاحظاتي", cards: "📌 معلوماتي", polls: "🗳 الاستبيانات" };
 const TABS = [["today", "اليوم"], ["subj", "موادي"], ["tools", "أدواتي"]];
 const curTab = () => { const t = LS("mucom50.dtab"); return TABS.some((x) => x[0] === t) ? t : "today"; };
 let lastV = null;
@@ -70,7 +69,9 @@ export async function renderInfo(v) {
   $$("[data-custom]", v).forEach((b) => (b.onclick = () => customize(v)));
   if ($("#myday")) import("./study.js").then((m) => m.renderMyDay($("#myday"))).catch((e) => console.error(e));
   if ($("#subs")) import("./mysubjects.js").then((m) => m.renderSubjects($("#subs"))).catch((e) => console.error(e));
-  import("./focus.js").then((m) => m.renderFocus($("#focus"))).catch((e) => console.error(e));
+  // «مذاكرتي» صارت بالزون (اضغط على شريط حالتك فوق). هنا بس زر التقويم ويا الجدول
+  $$("#ics-ex, #ics-tt", v).forEach((b) => (b.onclick = () => import("./focus.js").then((m) => m.exportICS(b.id === "ics-ex" ? "exams" : "classes"))));
+  { const se = $("#st-entry small", v); if (se && tab === "today") import("./zonecore.js").then((Z) => { const t = Math.round(Z.daySecs() / 60), k = Z.streak(), d = Z.dueList().length; se.textContent = `اليوم ${t} د${k ? ` · سلسلة ${k}` : ""}${d ? ` · ${d} مراجعة مستحقة` : ""} — مهمتك الجاية جاهزة`; }).catch(() => {}); }
   const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
   const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
   const an = $("#add-note"); if (an) an.onclick = () => openNote();

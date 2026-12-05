@@ -38,51 +38,16 @@ async function examPlan() {
 export async function renderMyDay(el) {
   if (!el || !S.profile || !S.profile.subgroup) return;
   el.innerHTML = `<div class="md"><div class="skel sm"></div></div>`;
-  const [slot, plan, D] = await Promise.all([nextSlot().catch(() => null), examPlan().catch((e) => (console.error(e), null)), getDone().catch(() => ({ m: {} }))]);
-  // نجيب عناوين المحاضرات المستحقة للمراجعة من الكاش
-  const due = dueReviews(D.m);
-  let lecs = new Map();
-  if (due.length || (plan && plan.today)) {
-    const subs = (await getSubjects().catch(() => [])).filter((x) => x.stage === currentStage());
-    (await getLecturesIn(subs.map((x) => x.id)).catch(() => [])).forEach((l) => lecs.set(l.id, { ...l, subjName: (subs.find((s) => s.id === l.subject) || {}).name || "" }));
-  }
-  const dueL = due.filter((d) => lecs.has(d.id)).slice(0, 4);
-  const wrong = await import("./qbank.js").then((m) => m.wrongCount()).catch(() => 0);
+  const [slot, D] = await Promise.all([nextSlot().catch(() => null), getDone().catch(() => ({ m: {} }))]);
+  const due = dueReviews(D.m).length;
   const h = new Date().getHours(), hi = h < 12 ? "صباحك دراسة ☀️" : h < 18 ? "يومك" : "ليلتك 🌙";
-
   const parts = [];
   if (slot) parts.push(`<div class="md-row"><i>${slot.now ? "🟢" : "⏰"}</i><div><small>${slot.now ? "هسه" : `الجاية · ${slot.when}`}</small><strong>${esc(slot.name)} <em dir="ltr">${esc(slot.en)}</em></strong><span>${esc(slot.kind)} · ${slot.time}</span></div></div>`);
-  if (plan && plan.noScope) parts.push(`<div class="md-row"><i>📝</i><div><small>الامتحان الجاي</small><strong dir="ltr">${esc(plan.x.title)}</strong><span>${esc(fmtExamWhen(plan.x))} · مادته بعدها ما تحددت</span></div></div>`);
-  else if (plan) {
-    const p = plan, pct = p.st.total ? Math.round((p.st.fin / p.st.total) * 100) : 0;
-    const msg = !p.left.length ? (p.daysTo <= 1 ? "خلصت المادة 👏 باجر الامتحان — سوّي امتحان تجريبي وراجع أغلاطك" : "خلصت المادة كلها 👏 هسه وقت المراجعة والأسئلة")
-      : p.today.length ? `خطتك اليوم: ${pl(p.today.length, "محاضرة")} (${p.left.length} باقية على ${p.studyDays} ${p.studyDays === 1 ? "يوم" : "أيام"})`
-      : `خلصت حصة اليوم ✓ (${p.doneToday}) — اذا عندك وقت كمّل الجاية`;
-    parts.push(`<div class="md-plan"><button class="md-ex" id="md-ex"><span><small>خطة امتحان · باقي ${p.daysTo === 0 ? "اليوم!" : p.daysTo === 1 ? "يوم واحد" : p.daysTo + " أيام"}</small><strong dir="ltr">${esc(p.x.title)}</strong></span><b class="ring sm" style="--p:${pct}"><em>${pct}%</em></b></button>
-      <p class="md-msg">${msg}</p>
-      ${(p.today.length ? p.today : p.left.slice(0, 1)).map(({ l, g }) => `<div class="md-task"><button class="md-chk" data-done="${esc(l.id)}" aria-label="خلصتها"></button><button class="md-t" data-open="${esc(l.id)}"><strong dir="auto">${esc(l.title)}</strong><small dir="auto">${esc(g.c)} · ${esc(g.name)}</small></button></div>`).join("")}
-      ${!p.left.length || p.daysTo <= 2 ? `<button class="btn sm primary-soft block" id="md-mock">⏱️ امتحان تجريبي على المادة</button>` : ""}</div>`);
-  }
-  if (dueL.length) parts.push(`<div class="md-rev"><h4>🔁 مراجعات اليوم <small>حتى ما تنسى اللي درسته</small></h4>
-    ${dueL.map((d) => { const l = lecs.get(d.id); return `<div class="md-task"><button class="md-t" data-open="${esc(d.id)}"><strong dir="auto">${esc(l.title)}</strong><small>${esc(l.subjName)} · المراجعة رقم ${d.n + 1}${d.p != null ? ` · تذكّرت ${Math.round(d.p * 100)}%` : ""}${d.late > 1 ? ` · متأخرة ${d.late} أيام` : ""}</small></button>
-      <button class="btn sm" data-rev="${esc(d.id)}">راجعتها ✓</button><button class="lnk" data-snz="${esc(d.id)}">باجر</button></div>`; }).join("")}
-    ${due.length > dueL.length ? `<p class="muted small">+${due.length - dueL.length} مراجعات ثانية</p>` : ""}</div>`);
-  if (wrong) parts.push(`<button class="md-row md-btn" id="md-wrong"><i>🎯</i><div><small>بنك الأسئلة</small><strong>عندك ${pl(wrong, "سؤال")} غلطت بيه</strong><span>راجعهن هسه — هذا أسرع شي يرفع درجتك</span></div><b>←</b></button>`);
+  // خطة الامتحان والمراجعات ودفتر الأغلاط صارت كلها بالزون — هنا بس تذكير
+  if (due) parts.push(`<button class="md-row md-btn" id="md-zone"><i>⚡</i><div><small>الزون</small><strong>عندك ${pl(due, "مراجعة")} مستحقة</strong><span>المهمة الجاية جاهزة — زر واحد وتبدي</span></div><b>←</b></button>`);
   if (!parts.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<div class="md"><div class="md-h"><strong>${hi}</strong><small>شنو أسوي هسه؟</small></div>${parts.join("")}</div>`;
-
-  const rerender = () => renderMyDay(el);
-  const ex = $("#md-ex", el); if (ex) ex.onclick = () => openExamScope(plan.x, fmtExamWhen);
-  const mk = $("#md-mock", el); if (mk) mk.onclick = async () => (await import("./qbank.js")).mockFor(plan.st.groups, plan.x.title);
-  const wr = $("#md-wrong", el); if (wr) wr.onclick = async () => { if (window.__goTab) window.__goTab("qbank"); setTimeout(async () => (await import("./qbank.js")).reviewWrong(), 300); };
-  $$("[data-open]", el).forEach((b) => (b.onclick = async () => (await import("./lectures.js")).openLectureById(b.dataset.open)));
-  $$("[data-done]", el).forEach((b) => (b.onclick = async () => {
-    b.classList.add("on"); b.disabled = true;
-    try { await setDone(b.dataset.done, true); toast("عاشت ايدك ✓ راح ترجعلك للمراجعة باجر"); setTimeout(rerender, 500); }
-    catch { b.classList.remove("on"); b.disabled = false; toast("تعذر الحفظ", "err"); }
-  }));
-  $$("[data-rev]", el).forEach((b) => (b.onclick = () => { markReviewed(b.dataset.rev, +D.m[b.dataset.rev]); toast("تمام ✓ المراجعة الجاية بعد فترة أطول"); rerender(); }));
-  $$("[data-snz]", el).forEach((b) => (b.onclick = () => { snooze(b.dataset.snz, +D.m[b.dataset.snz]); rerender(); }));
+  const z = $("#md-zone", el); if (z) z.onclick = () => (window.__enterZone ? window.__enterZone(z) : window.__goTab && window.__goTab("study"));
 }
 
 // للمساعد الذكي

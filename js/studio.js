@@ -11,6 +11,7 @@ import * as F from "./focus.js";
 const DAY = 864e5;
 // البيانات كلها بمحرّك الزون (zonecore): نفس الكائن، فـ D.plans / D.rec / D.theme… تنحفظ بمكان واحد
 let R = null, D = null, CUR = null, CURS = "", T = null, WL = null, AUD = null, SESS = 0;
+let ST = { rk: 0, rn: 0, dn: 0 }, ZI = { zi: () => "" }; // إحصائيات الجلسة: أقسام تذكّرتها / قيّمتها · محاضرات خلصتها
 const ld = () => Z.zone();
 const sv = () => Z.save();
 const fmtM = (s) => (s < 3600 ? `${Math.round(s / 60)} د` : `${Math.floor(s / 3600)}س ${Math.round((s % 3600) / 60)}د`);
@@ -31,10 +32,10 @@ const howOf = (c) => HOW[c.k] || { t: "قالب عام", s: ["اقرا ← سك�
 /* ---------- الفتح والغلق ---------- */
 export async function openStudio(opt = {}) {
   if (document.querySelector("#study")) return;
-  D = ld();
+  D = ld(); ST = { rk: 0, rn: 0, dn: 0 }; ZI = await import("./zicons.js");
   R = document.createElement("div"); R.id = "study"; R.className = `sm th-${D.theme}`;
   R.innerHTML = `<header class="sm-top">
-      <button class="sm-ib" id="st-x" aria-label="خروج">✕</button>
+      <button class="sm-ib" id="st-x" aria-label="خروج">${ZI.zi("close", 18)}</button>
       <button class="sm-ib st-bk" id="st-bk" aria-label="رجوع" hidden>→</button>
       <button class="sm-tm" id="st-tm" aria-label="المؤقت"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" id="st-ring"/></svg><b id="st-tt">▶</b></button>
       <span class="sm-pg" id="st-h">⚡ الزون</span>
@@ -43,7 +44,8 @@ export async function openStudio(opt = {}) {
     <main class="sm-stage" id="st-st"></main>`;
   document.body.appendChild(R); document.body.classList.add("study-on"); document.documentElement.classList.add("locked");
   try { history.pushState({ studio: 1 }, ""); } catch {}
-  $("#st-x", R).onclick = () => close(true);
+  $("#st-x", R).onclick = () => (SESS >= 300 && !R.querySelector(".zr") ? endCard("exit") : close(true));
+  addEventListener("focus:done", onFocusDone);
   $("#st-bk", R).onclick = back;
   NAV = [];
   $("#st-tm", R).onclick = toggleRun;
@@ -68,6 +70,7 @@ export async function openStudio(opt = {}) {
 }
 function close(fromBtn) {
   if (!R) return; const r = R; R = null; clearInterval(T); wake(false); sound(false); sv(); // مؤقت الجلسة يكمل بالشريط العائم
+  removeEventListener("focus:done", onFocusDone);
   r.classList.remove("in"); setTimeout(() => r.remove(), 220);
   document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
   if (fromBtn && history.state && history.state.studio) { window.__navHandled = true; try { history.back(); } catch {} }
@@ -104,7 +107,44 @@ function tick() {
   if (!document.hidden) { SESS++; if (!r) Z.addTime(1, CURS); }
   drawTimer(r);
 }
-function toggleRun() { const r = F.current(); if (r) F.pauseToggle(); else F.start(CURS || "الزون", D.pom || 25, (D.pom || 25) >= 45 ? 10 : 5); drawTimer(); }
+function toggleRun() { const r = F.current(); if (r) F.pauseToggle(); else if (D.noRitual) startRun(); else ritual(); drawTimer(); }
+function startRun(intent) { D.intent = intent || ""; sv(); F.start(CURS || "الزون", D.pom || 25, (D.pom || 25) >= 45 ? 10 : 5); drawTimer(); }
+
+/* ---------- طقس البداية: 3 ثواني تنفّس + هدف الجلسة ---------- */
+function ritual() {
+  if (!R || R.querySelector(".zr")) return;
+  const w = document.createElement("div"); w.className = "zr";
+  w.innerHTML = `<div class="zr-in"><div class="zr-br"><i></i><b id="zr-bt">شهيق…</b></div>
+    <div class="zr-q" id="zr-q"><p class="zr-k">قبل لا تبدي</p><h2>شنو هدفك بهالجلسة؟</h2>
+      <div class="zr-ch">${["أخلص محاضرة", "أستذكر وأقيّم نفسي", "أراجع المستحق", "أحل أسئلة"].map((t) => `<button data-i="${t}">${t}</button>`).join("")}</div>
+      <button class="zx-go zr-go" id="zr-go">${ZI.zi("play", 18)}<span>ابدأ ${D.pom || 25} دقيقة</span></button>
+      <label class="zr-no"><input type="checkbox" id="zr-no"> لا تطلعلي هاي مرة ثانية</label></div></div>`;
+  R.appendChild(w); requestAnimationFrame(() => w.classList.add("on"));
+  let intent = "";
+  setTimeout(() => { const b = w.querySelector("#zr-bt"); if (b) b.textContent = "زفير…"; }, 1600);
+  setTimeout(() => w.classList.add("q"), 3200);
+  w.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { intent = intent === b.dataset.i ? "" : b.dataset.i; w.querySelectorAll("[data-i]").forEach((x) => x.classList.toggle("on", x.dataset.i === intent)); }));
+  w.querySelector("#zr-go").onclick = () => { if (w.querySelector("#zr-no").checked) D.noRitual = 1; w.remove(); startRun(intent); try { navigator.vibrate && navigator.vibrate(12); } catch {} };
+  w.onclick = (e) => { if (e.target === w && w.classList.contains("q")) w.remove(); };
+}
+/* ---------- طقس النهاية: بطاقة إنجاز بالختم الذهبي ---------- */
+function onFocusDone(e) { if (R && e.detail && e.detail.kind === "focus") endCard("done", e.detail.r); }
+function endCard(why, r) {
+  if (!R) return; const old = R.querySelector(".zr"); if (old) old.remove();
+  const mins = why === "done" && r ? r.dur : Math.round(SESS / 60), pct = ST.rn ? Math.round((ST.rk / ST.rn) * 100) : null;
+  const w = document.createElement("div"); w.className = "zr end";
+  w.innerHTML = `<div class="zr-in"><svg class="zr-seal" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92"/><rect x="38" y="38" width="124" height="124"/><rect x="38" y="38" width="124" height="124" transform="rotate(45 100 100)"/></svg>
+    <div class="zr-m"><b>${mins}</b><small>دقيقة تركيز</small></div>
+    <p class="zr-k">${why === "done" ? "خلصت الجلسة 👏" : "جلسة اليوم"}</p>
+    <div class="zr-kv">${ST.rn ? `<div><b>${pct}%</b><small>تذكّرت (${ST.rk}/${ST.rn} قسم)</small></div>` : ""}${ST.dn ? `<div><b>${ST.dn}</b><small>${ST.dn === 1 ? "محاضرة خلصتها" : "محاضرات خلصتها"}</small></div>` : ""}<div><b>${Z.streak() ? "🔥 " + Z.streak() : fmtM(Z.daySecs())}</b><small>${Z.streak() ? "سلسلة" : "اليوم"}</small></div></div>
+    ${D.intent ? `<div class="zr-int" id="zr-int"><small>هدفك چان: <b>${esc(D.intent)}</b> — حققته؟</small><span><button data-a="1">✓ اي</button><button data-a="0">مو كامل</button></span></div>` : ""}
+    <div class="zr-act">${why === "done" ? `<button class="zx-go" id="zr-a">☕ استراحة ${r && r.brk ? r.brk : 5} دقايق</button><button class="zx-alt" id="zr-b">خلص اليوم — اطلع</button>` : `<button class="zx-go" id="zr-b">اطلع</button><button class="zx-alt" id="zr-a">ارجع أكمّل</button>`}</div></div>`;
+  R.appendChild(w); requestAnimationFrame(() => w.classList.add("on", "q"));
+  try { navigator.vibrate && navigator.vibrate([20, 60, 20]); } catch {}
+  w.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => { const i = w.querySelector("#zr-int"); if (i) i.innerHTML = `<small>${b.dataset.a === "1" ? "عاشت إيدك 👏 هيچ الجلسات تصنع الفرق" : "عادي — الجلسة الجاية تكمّله 💪"}</small>`; D.intent = ""; sv(); }));
+  w.querySelector("#zr-a").onclick = () => w.remove();
+  w.querySelector("#zr-b").onclick = () => { if (why === "done") { const c = F.current(); if (c && c.mode === "break") F.stop(false); } SESS = 0; close(true); };
+}
 function drawTimer(r = F.current()) {
   if (!R) return; const ring = $("#st-ring", R), tt = $("#st-tt", R);
   if (!r) { if (ring) ring.style.strokeDashoffset = "0"; tt.textContent = "▶"; return; }
@@ -293,10 +333,10 @@ async function read(d, P, id) {
         <div class="st-sb" dir="ltr">${LA.mdx(s.b.join("\n"))}</div>${rc ? `<div class="st-grade"><button data-g="1">✓ تذكّرت</button><button data-g="0">✗ نسيت</button></div>` : ""}<button class="st-ex" data-ex="${n}">🤖 اشرحلي هالقسم</button><div class="st-exo" id="st-exo-${n}"></div></section>`).join("")}</div>`
       : `<div class="st-empty"><b>📄 ماكو خلاصة جاهزة لهالمحاضرة بعد</b><small>افتح الملف وادرس منه، أو خلي المساعد يقراه ويطلعلك خلاصة وأدوات.</small></div>`}
     <div class="st-tools">
-      <button id="st-ai"><span>🤖</span>المساعد الدراسي<small>شرح · ملخص · فلاش كاردز · اختبرني</small></button>
-      ${qn ? `<button id="st-qb"><span>❓</span>أسئلة المحاضرة<small>${qn} سؤال من البنك</small></button>` : ""}
-      ${(l.links || []).length ? `<button id="st-f"><span>📄</span>الملف<small>${esc((l.links[0].label || "افتح").slice(0, 30))}</small></button>` : ""}
-      ${l.mine ? `<button id="st-of"><span>📄</span>الملف الأصلي<small>من تلفونك</small></button>` : ""}
+      <button id="st-ai"><span class="zt-ic">${ZI.zi("coach", 22)}</span>المساعد الدراسي<small>شرح · ملخص · فلاش كاردز · اختبرني</small></button>
+      ${qn ? `<button id="st-qb"><span class="zt-ic">${ZI.zi("arena", 22)}</span>أسئلة المحاضرة<small>${qn} سؤال من البنك</small></button>` : ""}
+      ${(l.links || []).length ? `<button id="st-f"><span class="zt-ic">${ZI.zi("file", 22)}</span>الملف<small>${esc((l.links[0].label || "افتح").slice(0, 30))}</small></button>` : ""}
+      ${l.mine ? `<button id="st-of"><span class="zt-ic">${ZI.zi("file", 22)}</span>الملف الأصلي<small>من تلفونك</small></button>` : ""}
     </div>
     <div class="st-nav"><button class="sm-btn" id="st-pv" ${k > 0 ? "" : "disabled"}>→ السابقة</button>
       <button class="sm-cta" id="st-dn">${done.has(id) ? "✓ خلصتها — الجاية ←" : "✓ خلصتها"}</button>
@@ -308,7 +348,7 @@ async function read(d, P, id) {
   $$(".st-sec [data-g]", R).forEach((b) => (b.onclick = () => {
     const sec = b.closest(".st-sec"), n = +sec.dataset.sn; r.s[n] = +b.dataset.g; sec.classList.remove("hid", "k0", "k1"); sec.classList.add(r.s[n] ? "k1" : "k0");
     const v = Object.values(r.s); r.p = v.reduce((a, x) => a + x, 0) / Math.max(1, secs.length); r.at = Date.now();
-    D.rec[id] = r;
+    D.rec[id] = r; ST.rn++; if (r.s[n]) ST.rk++;
     // مراجعة متباعدة (نظام الزون الموحّد): إذا قيّمت كل الأقسام يتحدد موعد المراجعة الجاية حسب شكد تذكّرت
     if (v.length >= secs.length) { const g = Z.graded(id, r.p); toast(r.p >= 0.8 ? `🔥 تذكّرت ${Math.round(r.p * 100)}% — مراجعتها الجاية بعد ${g} أيام` : `🧠 ${Math.round(r.p * 100)}% — راح ترجعلك للمراجعة ${g === 1 ? "باچر" : `بعد ${g} أيام`}`); }
     else sv();
@@ -324,8 +364,8 @@ async function read(d, P, id) {
   $("#st-pl", R).onclick = () => planView(d, P);
   $("#st-dn", R).onclick = async () => {
     if (!done.has(id)) {
-      if (M) { M.markDone(id); d.fin++; toast("✓ عاشت إيدك — راح ترجعلك للمراجعة"); } // ملزمة شخصية: تنحفظ بالتلفون بس
-      else { try { await setDone(id, true); d.fin++; toast("✓ عاشت إيدك"); } catch { toast("ما انحفظ — جرّب مرة ثانية", "err"); return; } }
+      if (M) { M.markDone(id); d.fin++; ST.dn++; toast("✓ عاشت إيدك — راح ترجعلك للمراجعة"); } // ملزمة شخصية: تنحفظ بالتلفون بس
+      else { try { await setDone(id, true); d.fin++; ST.dn++; toast("✓ عاشت إيدك"); } catch { toast("ما انحفظ — جرّب مرة ثانية", "err"); return; } }
     }
     if (k < ord.length - 1) read(d, P, ord[k + 1]); else { toast("🎉 خلصت الخطة كلها!"); planView(d, P); }
   };
@@ -410,7 +450,7 @@ export async function renderStudyTab(v) {
   const { zi } = await import("./zicons.js");
   v.innerHTML = `<section class="sx">
     <header class="zx-top"><button class="zx-b" id="zx-x" aria-label="اطلع من الزون">✕</button><div class="zx-mark"><b>الزون</b><small>THE ZONE</small></div><button class="zx-b" id="zx-hlp" aria-label="تعليمات">؟</button></header>
-    <div class="zx-stat">
+    <div class="zx-stat" id="zx-stat" role="button" tabindex="0" aria-label="إحصائياتي ومؤقتي">
       <div class="zx-st"><b>${fmtM(td)}</b><small>اليوم</small></div>
       <div class="zx-wk">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(3, Math.round((x.s / mx) * 30))}px" class="${x.s >= Z.STREAK_SECS ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
       <div class="zx-st"><b class="${streak ? "fire" : ""}">${streak ? `${zi("streak", 15)} ${streak}` : "—"}</b><small>سلسلة</small></div>
@@ -434,6 +474,8 @@ export async function renderStudyTab(v) {
   $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
   $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
   const ok = $("#sx-ok", v); if (ok) ok.onclick = () => { D.seenHow = 1; sv(); $("#sx-how", v).remove(); };
+  // «مذاكرتي» صارت هنا: الهدف اليومي، وقتك لكل مادة، والمؤقت
+  $("#zx-stat", v).onclick = async () => { const { openSheet } = await import("./ui.js"); const b = openSheet(`<div class="form"><h2>إحصائياتي</h2><div id="zs-f"><div class="skel sm"></div></div></div>`); F.renderFocus(b.querySelector("#zs-f"), { zone: true }); };
   import("./mine.js").then((M) => M.render($("#sx-mine", v), open)).catch((e) => console.error(e));
 
   // الغرف
