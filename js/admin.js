@@ -6,9 +6,9 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDat
 import { openCompose, publish, mirrorToTelegram } from "./compose.js";
 import { secSite } from "./site.js";
 
-const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["ops", "🤖 مساعد الإدارة"], ["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
+const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["ops", "🤖 مساعد الإدارة"], ["health", "🩺 صحة المنصة"], ["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
 // سطر يشرح كل قسم بكلام واضح
-const HINT = { yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
+const HINT = { health: "هل المنصة شغالة زين؟ شكد استهلكنا من الخطة المجانية اليوم؟ وشنو الأخطاء اللي صارت بتلفونات الطلبة (تنكشف وحدها، ويوصلك ملخص بالتلگرام).", yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
 let V;
 export async function renderAdmin(v) {
   V = v;
@@ -24,13 +24,13 @@ const sec = () => $("#sec", V);
 function renderSec() {
   const el = sec(); el.innerHTML = `<div class="skel"></div>`;
   el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("enter"), 1600);
-  ({ ops: async () => (await import("./opsai.js")).secOps(sec()), users: secUsers, match: secMatch, roster: secRoster, cards: secCards, grades: async () => (await import("./grades.js")).secGrades(sec(), ensure), drafts: secDrafts, subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
+  ({ ops: async () => (await import("./opsai.js")).secOps(sec()), health: async () => (await import("./health.js")).secHealth(sec()), users: secUsers, match: secMatch, roster: secRoster, cards: secCards, grades: async () => (await import("./grades.js")).secGrades(sec(), ensure), drafts: secDrafts, subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
 }
 export async function ensure(force = false) {
   if (force) { S.users = null; S.roster = null; }
   const lead = !isStaff() && isLeader();
   const rk = "mucom50.rc." + S.user.uid;
-  if (!S.roster && !force) { try { const c = JSON.parse(localStorage.getItem(rk) || "null"); if (c && Date.now() - c.t < 20 * 6e4) S.roster = c.d; } catch {} }
+  if (!S.roster && !force) { try { const c = JSON.parse(localStorage.getItem(rk) || "null"); if (c && Date.now() - c.t < 60 * 6e4) S.roster = c.d; } catch {} }
   const [, r] = await Promise.all([getUsers(force), S.roster || S.api.query("roster", lead ? { where: [["subgroup", "==", S.profile.leaderOf]] } : {})]);
   if (r !== S.roster) try { localStorage.setItem(rk, JSON.stringify({ t: Date.now(), d: r })); } catch {}
   S.roster = r;
@@ -87,6 +87,13 @@ export async function approveWith(u, r, kind) {
 }
 async function secMatch() {
   await ensure();
+  // الطلبات الجديدة لازم تبين فوراً: نجيب «ينتظرون» طازة (عادة كم وثيقة) وندمجها بالكاش
+  try {
+    const w = [["status", "==", "pending"]]; if (!isStaff()) w.push(["subgroup", "==", S.profile.leaderOf]);
+    const fresh = (await S.api.query("users", { where: w })).map((u) => ({ ...u, uid: u.id }));
+    const ids = new Set(fresh.map((u) => u.uid));
+    S.users = S.users.filter((u) => !(u.status === "pending" && !ids.has(u.uid)) && !ids.has(u.uid)).concat(fresh);
+  } catch (e) { console.warn("pending", e); }
   const el = sec();
   if (!S.roster.length) { el.innerHTML = `<div class="note-card">ارفع القائمة الرسمية أولاً من قسم «القائمة الرسمية» حتى تكدر تقبل الطلبات.</div>`; return; }
   const pend = S.users.filter((u) => u.status === "pending").map((u) => ({ u, m: matchFor(u) }));

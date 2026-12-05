@@ -1,6 +1,6 @@
 // 🎤 سمنارات المواد: كل طالب يشوف سمناره (الموضوع، القاعة، زملاءه) + جدول كل الكروبات
 // البيانات بـ Firestore: personalInfo/seminars-pathology (يرفعها الممثل من ملف JSON — ما تنحفظ بملف عام لأن بيها أسماء الطلبة)
-import { S, isStaff, needMember } from "./state.js";
+import { S, isStaff, needMember, vcached, vcDrop, pv } from "./state.js";
 import { $, $$, esc, toast, openSheet, nameTokens } from "./ui.js";
 import { NOW } from "./data.js";
 
@@ -9,9 +9,12 @@ const DOC = "personalInfo/seminars-pathology";
 const PICK = () => `mucom50.sem.${DOC}.${S.user ? S.user.uid : "x"}`;
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 let DATA = null, DT = 0;
+// وثيقة كبيرة وحدة = قراءة وحدة؛ تنحفظ بالتلفون وما تنعاد إلا إذا الكادر حدّثها (piVer) أو مرّت 6 ساعات
 async function load(force = false) {
-  if (!force && DATA !== null && Date.now() - DT < 10 * 6e4) return DATA;
-  DATA = await S.api.get(DOC).catch(() => null); DT = Date.now(); return DATA;
+  if (!force && DT && Date.now() - DT < 10 * 6e4) return DATA;
+  if (force) vcDrop("sem");
+  try { DATA = await vcached("sem", pv("piVer"), 6 * 36e5, () => S.api.get(DOC)); DT = Date.now(); } catch { DATA = DATA || null; }
+  return DATA;
 }
 const key3 = (s) => nameTokens(s).slice(0, 3).join(" ");
 // سمناري: بالاسم الرسمي ضمن كروبي، وإذا ما طابق → اللي اختاره الطالب بنفسه

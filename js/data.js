@@ -14,6 +14,20 @@ export const EVENT_TYPES = { exam: "امتحان", deadline: "موعد تسلي�
 export const PAGE = 15; // تبليغات أقل بكل فتحة = قراءات أقل (والباقي بزر «عرض الأقدم»)
 
 const FB_VER = "10.12.2";
+/* ---------- وضع الضغط ----------
+   إذا Firestore رجّع «الحصة خلصت» (resource-exhausted) أو ما يرد: نقرا من النسخة المحفوظة بالتلفون أول
+   لمدة 10 دقايق، ونبلّغ الواجهة (شريط هادئ). بعدها نرجع نجرب السيرفر وحدنا. */
+let PRESS = 0, PRESS_KIND = "";
+const BAD = { "resource-exhausted": "quota", unavailable: "net", "deadline-exceeded": "net" };
+export const pressured = () => Date.now() - PRESS < 10 * 6e4;
+export const pressureKind = () => (pressured() ? PRESS_KIND : "");
+export const notePressure = (e) => pressure(e);
+function pressure(e) {
+  const k = e && BAD[e.code]; if (!k) return;
+  const was = pressured(); PRESS = Date.now();
+  if (k === "quota" || !was) PRESS_KIND = k; // «الحصة خلصت» تبقى هي السبب لحد ما تنتهي المدة
+  try { window.dispatchEvent(new CustomEvent("mucom:pressure", { detail: { kind: PRESS_KIND, code: e.code } })); } catch {}
+}
 // يتحدد عند الإقلاع: إعدادات config.js، أو تلقائياً من Firebase Hosting، وإلا وضع تجريبي
 export let DEMO = true;
 export let CONFIG = null;
@@ -104,12 +118,29 @@ async function firebaseApi(firebaseConfig, opts = {}) {
       const r = await A.reauthenticateWithPopup(auth.currentUser, p);
       const c = A.GoogleAuthProvider.credentialFromResult(r); return c && c.accessToken;
     },
-    async get(p) { try { const d = await F.getDoc(F.doc(db, p)); return d.exists() ? snapDoc(d) : null; } catch (e) { if (e.code === "permission-denied") return null; throw e; } },
-    async query(p, spec) { const s = await F.getDocs(buildQ(p, spec)); return s.docs.map(snapDoc); },
+    // إذا السيرفر ما رد (ضغط/حصة يومية خلصت/نت ضعيف) نرجع آخر نسخة محفوظة بالتلفون بدل ما الصفحة تطيح
+    async get(p) {
+      if (pressured()) { try { const c = await F.getDocFromCache(F.doc(db, p)); if (c.exists()) return snapDoc(c); } catch {} }
+      try { const d = await F.getDoc(F.doc(db, p)); return d.exists() ? snapDoc(d) : null; }
+      catch (e) {
+        if (e.code === "permission-denied") return null;
+        pressure(e);
+        try { const c = await F.getDocFromCache(F.doc(db, p)); if (c.exists()) return snapDoc(c); } catch {}
+        throw e;
+      }
+    },
+    async query(p, spec) {
+      if (pressured()) { try { const c = await F.getDocsFromCache(buildQ(p, spec)); if (c.size) return c.docs.map(snapDoc); } catch {} }
+      try { const s = await F.getDocs(buildQ(p, spec)); return s.docs.map(snapDoc); }
+      catch (e) {
+        if (e.code !== "permission-denied") { pressure(e); try { const c = await F.getDocsFromCache(buildQ(p, spec)); if (c.size) return c.docs.map(snapDoc); } catch {} }
+        throw e;
+      }
+    },
     // عدّ بدون تحميل الوثائق (قراءة وحدة لكل 1000)
     async count(p, spec) { const s = await F.getCountFromServer(buildQ(p, spec)); return s.data().count; },
-    watch(p, spec, cb, err) { return F.onSnapshot(buildQ(p, spec), (s) => cb(s.docs.map(snapDoc)), (e) => err && err(e)); },
-    watchDoc(p, cb, err) { return F.onSnapshot(F.doc(db, p), (d) => cb(d.exists() ? snapDoc(d) : null), (e) => (err ? err(e) : cb(null))); },
+    watch(p, spec, cb, err) { return F.onSnapshot(buildQ(p, spec), (s) => cb(s.docs.map(snapDoc)), (e) => { pressure(e); err && err(e); }); },
+    watchDoc(p, cb, err) { return F.onSnapshot(F.doc(db, p), (d) => cb(d.exists() ? snapDoc(d) : null), (e) => { pressure(e); err ? err(e) : cb(null); }); },
     set(p, data, merge = false) { return F.setDoc(F.doc(db, p), inn(data), { merge }); },
     async add(p, data) { const r = await F.addDoc(F.collection(db, p), inn(data)); return r.id; },
     update(p, data) { return F.updateDoc(F.doc(db, p), inn(data)); },
