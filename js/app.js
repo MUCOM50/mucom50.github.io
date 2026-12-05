@@ -380,7 +380,7 @@ function badges(p) {
   if (isAcademic() && !isStaff()) out.push(`<span class="tbadge acad" title="مشرف أكاديمي">🎓 مشرف<b> أكاديمي</b></span>`);
   return out.length ? `<div class="tbadges">${out.join("")}</div>` : "";
 }
-const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
+const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["study", "ادرس", icon.study], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["tickets", "الطلبات", icon.ticket], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
@@ -402,7 +402,7 @@ function viewShell() {
     ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}
     <main id="view"></main>
     ${canPost() ? `<button class="fab" id="fab" aria-label="تبليغ جديد">${icon.plus}</button>` : ""}
-    <nav class="tabs tabs5">${TABS().filter(([k]) => k !== "admin").map(([k, t, ic]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""} ${k === "feed" ? "home" : ""}">${k === "feed" ? `<b class="home-o">${ic}</b>` : ic}<span>${t}</span>${k === "feed" ? `<i class="badge" id="badge"></i>` : ""}</button>`).join("")}</nav>
+    <nav class="tabs tabs5">${TABS().filter(([k]) => k !== "admin").map(([k, t, ic]) => `<button data-tab="${k}" class="${S.tab === k || (k === "study" && S.tab === "qbank") ? "on" : ""} ${k === "feed" ? "home" : ""}">${k === "feed" ? `<b class="home-o">${ic}</b>` : ic}<span>${t}</span>${k === "feed" ? `<i class="badge" id="badge"></i>` : ""}</button>`).join("")}</nav>
   </div>`;
 }
 function bindShell() {
@@ -462,6 +462,7 @@ function goBack() {
   if (history.state && (history.state.tab || history.state.lec || history.state.qb)) return history.back();
   backTab();
 }
+window.__goTab = (t) => { if (S.tab !== t) { NAV.push(S.tab); try { history.pushState({ tab: t }, ""); } catch {} } S.tab = t; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === t || (x.dataset.tab === "study" && t === "qbank"))); renderTab(); scrollTo(0, 0); };
 function backTab() {
   if (S.tab === "lectures" && lecLevel()) return lecBack();
   if (S.tab === "qbank" && QB && QB.qbLevel()) return QB.qbBack();
@@ -484,7 +485,7 @@ function renderTab() {
   document.body.className = document.body.className.replace(/\btab-\w+/g, "").trim() + " tab-" + S.tab;
   { const tm = document.getElementById("t-me"); if (tm) tm.classList.toggle("on", S.tab === "me"); }
   setTimeout(updBack, 0);
-  if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me") S.tab = "feed";
+  if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me" && !(S.tab === "qbank" && !S.guest)) S.tab = "feed";
   const v = $("#view");
   enter(v);
   if (S.tab === "feed") renderFeed();
@@ -492,6 +493,7 @@ function renderTab() {
   else if (S.tab === "info") renderInfo(v);
   else if (S.tab === "tickets") renderTickets(v);
   else if (S.tab === "qbank") renderBank(v);
+  else if (S.tab === "study") import("./studio.js").then((m) => m.renderStudyTab(v));
   else if (S.tab === "admin") renderAdmin(v);
   else renderMe();
   updateBadge();

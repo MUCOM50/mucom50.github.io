@@ -87,7 +87,7 @@ export async function renderMyDay(el) {
   const rerender = () => renderMyDay(el);
   const ex = $("#md-ex", el); if (ex) ex.onclick = () => openExamScope(plan.x, fmtExamWhen);
   const mk = $("#md-mock", el); if (mk) mk.onclick = async () => (await import("./qbank.js")).mockFor(plan.st.groups, plan.x.title);
-  const wr = $("#md-wrong", el); if (wr) wr.onclick = async () => { const t = document.querySelector('[data-tab="qbank"]'); if (t) t.click(); setTimeout(async () => (await import("./qbank.js")).reviewWrong(), 300); };
+  const wr = $("#md-wrong", el); if (wr) wr.onclick = async () => { if (window.__goTab) window.__goTab("qbank"); setTimeout(async () => (await import("./qbank.js")).reviewWrong(), 300); };
   $$("[data-open]", el).forEach((b) => (b.onclick = async () => (await import("./lectures.js")).openLectureById(b.dataset.open)));
   $$("[data-done]", el).forEach((b) => (b.onclick = async () => {
     b.classList.add("on"); b.disabled = true;

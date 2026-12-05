@@ -51,7 +51,12 @@ export async function openStudio(opt = {}) {
   T = setInterval(tick, 1000); wake(true); if (D.sound) sound(true);
   LEFT = (D.pom || 25) * 60; drawTimer();
   requestAnimationFrame(() => R && R.classList.add("in"));
-  if (opt.subject) { const L = await subjects(); const d = L.find((x) => x.c.k === opt.subject); if (d) return subjectView(d); }
+  if (opt.review) return reviewRun(opt.review);
+  if (opt.subject) {
+    const L = await subjects(); const d = L.find((x) => x.c.k === opt.subject);
+    if (d && opt.lec) { const P = D.plans[d.c.k] || { order: d.lec.map((l) => ({ id: l.id, mins: 25 })), how: howOf(d.c), mins: 60 }; show("home", home); show("plan", () => planView(d, D.plans[d.c.k] || P)); return read(d, P, opt.lec); }
+    if (d) return subjectView(d);
+  }
   home();
 }
 function close(fromBtn) {
@@ -60,6 +65,7 @@ function close(fromBtn) {
   document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
   if (fromBtn && history.state && history.state.studio) { window.__navHandled = true; try { history.back(); } catch {} }
   if (SESS >= 60) toast(`📊 درست ${fmtM(SESS)} — عاشت إيدك`, "ok"); SESS = 0;
+  if (S.tab === "study") { const v = document.getElementById("view"); if (v) setTimeout(() => renderStudyTab(v), 240); } // تحديث إحصائيات التبويب
 }
 addEventListener("popstate", () => {
   if (!R || window.__navHandled) return;
@@ -268,14 +274,17 @@ async function read(d, P, id) {
   const [dg, done, qn] = await Promise.all([LA.getDigest(l).catch(() => null), doneSet().catch(() => new Set()), import("./qbank.js").then((m) => m.lectureQCount(l)).catch(() => 0)]);
   if (!R || CUR !== id) return;
   const rc = !!D.recall, secs = dg ? sections(dg.text) : [], r = D.rec[id] || { s: {} };
+  D.last = { subj: d.c.k, id, t: lecName(l), at: Date.now(), ic: d.c.ic }; sv();
+  const gotN = Object.keys(r.s || {}).length;
   stage(`<article class="st-rd">
     <div class="sm-rh"><span class="sm-chip">${kindAr(l.kind)}${l.section ? ` · ${esc(l.section)}` : ""}</span><span class="sm-muted">${k + 1} من ${ord.length}</span></div>
     <h1 class="st-lt" dir="ltr">${esc(lecName(l))}</h1>
+    ${secs.length ? `<div class="st-prog"><i style="width:${Math.round((gotN / secs.length) * 100)}%"></i><span>${rc ? `قيّمت ${gotN}/${secs.length} قسم` : `${secs.length} أقسام · ~${Math.max(5, Math.round(dg.text.length / 900))} د قراءة`}</span></div>` : ""}
     ${o.focus && o.focus.length ? `<div class="st-fc big">🎯 ${o.focus.map((f) => `<u dir="ltr">${esc(f)}</u>`).join("")}</div>` : ""}
     ${secs.length ? `<div class="sm-mode"><button class="${rc ? "" : "on"}" data-rc="0">📖 قراءة</button><button class="${rc ? "on" : ""}" data-rc="1">🧠 استذكار</button></div>
       ${rc ? `<p class="sm-hint">العناوين بس قدامك: تذكّر شنو تحت كل عنوان براسك، اضغط حتى ينكشف، وقيّم نفسك بصراحة.</p>` : ""}
       <div class="st-secs">${secs.map((s, n) => `<section class="st-sec ${rc ? "hid" : ""} ${r.s[n] === 1 ? "k1" : r.s[n] === 0 ? "k0" : ""}" data-sn="${n}"><h4 dir="ltr">${esc(s.h)}${r.s[n] === 1 ? " ✓" : r.s[n] === 0 ? " ✗" : ""}</h4>
-        <div class="st-sb" dir="ltr">${LA.mdx(s.b.join("\n"))}</div>${rc ? `<div class="st-grade"><button data-g="1">✓ تذكّرت</button><button data-g="0">✗ نسيت</button></div>` : ""}</section>`).join("")}</div>`
+        <div class="st-sb" dir="ltr">${LA.mdx(s.b.join("\n"))}</div>${rc ? `<div class="st-grade"><button data-g="1">✓ تذكّرت</button><button data-g="0">✗ نسيت</button></div>` : ""}<button class="st-ex" data-ex="${n}">🤖 اشرحلي هالقسم</button><div class="st-exo" id="st-exo-${n}"></div></section>`).join("")}</div>`
       : `<div class="st-empty"><b>📄 ماكو خلاصة جاهزة لهالمحاضرة بعد</b><small>افتح الملف وادرس منه، أو خلي المساعد يقراه ويطلعلك خلاصة وأدوات.</small></div>`}
     <div class="st-tools">
       <button id="st-ai"><span>🤖</span>المساعد الدراسي<small>شرح · ملخص · فلاش كاردز · اختبرني</small></button>
@@ -291,8 +300,13 @@ async function read(d, P, id) {
   $$(".st-sec.hid h4", R).forEach((h) => (h.onclick = () => h.parentElement.classList.remove("hid")));
   $$(".st-sec [data-g]", R).forEach((b) => (b.onclick = () => {
     const sec = b.closest(".st-sec"), n = +sec.dataset.sn; r.s[n] = +b.dataset.g; sec.classList.remove("hid", "k0", "k1"); sec.classList.add(r.s[n] ? "k1" : "k0");
-    const v = Object.values(r.s); r.p = v.reduce((a, x) => a + x, 0) / Math.max(1, secs.length); r.at = Date.now(); D.rec[id] = r; sv();
+    const v = Object.values(r.s); r.p = v.reduce((a, x) => a + x, 0) / Math.max(1, secs.length); r.at = Date.now();
+    // مراجعة متباعدة: إذا قيّمت كل الأقسام نحدد موعد المراجعة الجاية حسب شكد تذكّرت
+    if (v.length >= secs.length) { r.n = (r.n || 0) + 1; r.due = Date.now() + (r.p < 0.5 ? 1 : r.p < 0.8 ? 3 : 7 * Math.min(3, r.n)) * DAY; toast(r.p >= 0.8 ? `🔥 تذكّرت ${Math.round(r.p * 100)}% — مراجعتها الجاية بعد ${r.p < 0.8 ? 3 : 7 * Math.min(3, r.n)} أيام` : `🧠 ${Math.round(r.p * 100)}% — راح ترجعلك للمراجعة ${r.p < 0.5 ? "باچر" : "بعد 3 أيام"}`); }
+    D.rec[id] = r; sv();
+    const pg = $(".st-prog", R); if (pg) { pg.querySelector("i").style.width = `${Math.round((v.length / secs.length) * 100)}%`; pg.querySelector("span").textContent = `قيّمت ${v.length}/${secs.length} قسم`; }
   }));
+  $$("[data-ex]", R).forEach((b) => (b.onclick = () => explainSec(l, secs[+b.dataset.ex], b, $(`#st-exo-${b.dataset.ex}`, R))));
   $("#st-ai", R).onclick = () => LA.openLectureAI(l);
   const qb = $("#st-qb", R); if (qb) qb.onclick = async () => (await import("./qbank.js")).openTopic((l.section || "").trim() || "عام", [l], l.subject, l.kind, l.id);
   const f = $("#st-f", R); if (f) f.onclick = () => window.open(l.links[0].url, "_blank", "noopener");
@@ -303,4 +317,82 @@ async function read(d, P, id) {
     if (!done.has(id)) { try { await setDone(id, true); d.fin++; toast("✓ عاشت إيدك"); } catch { toast("ما انحفظ — جرّب مرة ثانية", "err"); return; } }
     if (k < ord.length - 1) read(d, P, ord[k + 1]); else { toast("🎉 خلصت الخطة كلها!"); planView(d, P); }
   };
+}
+
+/* ---------- 🤖 اشرحلي هالقسم ---------- */
+const EXC = new Map();
+async function explainSec(l, sec, btn, out) {
+  if (!sec || !out) return;
+  const key = l.id + "|" + sec.h;
+  if (EXC.has(key)) { out.innerHTML = EXC.get(key); btn.hidden = true; return; }
+  btn.disabled = true; btn.textContent = "🤖 يكتب…";
+  try {
+    const m = await import("./ai.js");
+    if (!(await m.aiReady())) throw new Error("off");
+    m.useQuota();
+    const t = await m.geminiRaw([{ role: "user", parts: [{ text: `Lecture: "${l.title}". Section "${sec.h}":\n${sec.b.join("\n").slice(0, 5000)}\n\nاشرح هذا القسم لطالب طب سنة ثالثة باللهجة العراقية (المصطلحات الطبية بالإنكليزي): الفكرة بجملتين، الآلية/السبب والنتيجة خطوة بخطوة، حيلة حفظ قصيرة إذا تنفع، وبالأخير سؤالين امتحان قصيرين وجوابهم مخفي بعد سطر «— الأجوبة —». مختصر ومرتب.` }] }], "Medical tutor. Concise.", { max: 1100 });
+    const md = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "• $1").replace(/\n/g, "<br>");
+    const [a, b] = String(t).split("— الأجوبة —");
+    const h = `<div class="st-exb" dir="auto">${md(a)}${b ? `<details><summary>👁️ اكشف الأجوبة</summary>${md(b)}</details>` : ""}<small>المساعد ممكن يغلط — المرجع الملزمة.</small></div>`;
+    EXC.set(key, h); out.innerHTML = h; btn.hidden = true;
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "🤖 اشرحلي هالقسم";
+    toast(e.message === "off" ? "المساعد الذكي مو مفعّل هسة" : e.message === "daily" ? "خلص حدّك اليومي من المساعد — جرّب باچر" : "ما گدر يشرح هسة — جرّب بعد شوية", "err");
+  }
+}
+
+/* ---------- 📅 المراجعة المتباعدة ---------- */
+function dueList() { const now = Date.now(); return Object.entries(D.rec || {}).filter(([, r]) => r && r.due && r.due <= now).sort((a, b) => (a[1].p || 0) - (b[1].p || 0)).map(([id]) => id); }
+function weakList(n = 2) { return Object.entries(D.rec || {}).filter(([, r]) => r && r.p != null).sort((a, b) => a[1].p - b[1].p).slice(0, n).map(([id]) => id); }
+async function reviewRun(kind) {
+  const L = await subjects(); if (!R) return;
+  const all = L.flatMap((d) => d.lec.map((l) => ({ l, d })));
+  const ids = (kind === "quick" ? (dueList().length ? dueList() : weakList(2)).slice(0, 2) : dueList()).filter((id) => all.some((x) => x.l.id === id));
+  if (!ids.length) { toast("ماكو شي مستحق للمراجعة هسة 👌"); return home(); }
+  const d = { c: { k: "_review", en: kind === "quick" ? "⚡ جلسة سريعة" : "📅 مراجعة اليوم", ar: "", ic: kind === "quick" ? "⚡" : "📅", hue: 200 }, lec: all.filter((x) => ids.includes(x.l.id)).map((x) => x.l), fin: 0 };
+  const P = { order: ids.map((id) => ({ id, mins: 10 })), how: { t: "", s: [] }, mins: 30 };
+  D.recall = true; sv();
+  $("#st-h", R).textContent = d.c.en;
+  show("home", home); show("plan", () => reviewRun(kind));
+  return read(d, P, ids[0]);
+}
+
+/* ---------- 🎧 تبويب «ادرس» ---------- */
+export async function renderStudyTab(v) {
+  D = D || ld(); if (!R) D = ld();
+  const due = dueList(), td = D.days[today()] || 0, last = D.last, now = Date.now();
+  const week = Array.from({ length: 7 }, (_, i) => { const t = new Date(now - (6 - i) * DAY); const k = t.toISOString().slice(0, 10); return { k, s: D.days[k] || 0, d: ["ح", "ن", "ث", "ر", "خ", "ج", "س"][t.getDay()] }; });
+  const mx = Math.max(600, ...week.map((x) => x.s)), streak = (() => { let n = 0; for (let i = 0; i < 60; i++) { const k = new Date(now - i * DAY).toISOString().slice(0, 10); if ((D.days[k] || 0) >= 300) n++; else if (i) break; } return n; })();
+  v.innerHTML = `<section class="sx">
+    <div class="sx-hero"><div><p class="sx-k">🎧 ادرس</p><h1>${td >= 60 ? `درست ${fmtM(td)} اليوم 👏` : "يلا نبدي؟"}</h1><p>شاشة تركيز + خطة ذكية لكل مادة + استذكار نشط + مراجعة متباعدة.</p></div>
+      <div class="sx-week">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(4, Math.round((x.s / mx) * 46))}px" class="${x.s >= 300 ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
+      <div class="sx-kv"><div><b>${fmtM(td)}</b><small>اليوم</small></div><div><b>${streak ? `🔥 ${streak}` : "—"}</b><small>أيام ورا بعض</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div></div></div>
+    ${last && last.id ? `<button class="sx-cont" id="sx-cont"><span>${last.ic || "▶"}</span><div><small>كمّل من حيث وقفت</small><b dir="ltr">${esc(last.t)}</b></div><i>▶</i></button>` : ""}
+    <div class="sx-two">
+      <button class="sx-tile ${due.length ? "hot" : ""}" id="sx-due"><span>📅</span><b>مراجعة اليوم</b><small>${due.length ? `${pl(due.length, "محاضرة")} مستحقة` : "ماكو شي مستحق 👌"}</small></button>
+      <button class="sx-tile" id="sx-quick"><span>⚡</span><b>جلسة 10 دقايق</b><small>أضعف شي عندك</small></button>
+    </div>
+    <div id="sx-hub"></div>
+    <h3 class="sx-h">📚 اختار مادة</h3>
+    <div class="sx-grid" id="sx-grid"><div class="skel"></div><div class="skel"></div></div>
+    <div id="sx-ex"></div>
+    <h3 class="sx-h">🧰 أدوات</h3>
+    <div class="sx-tools"><button data-sx="qbank"><span>❓</span><b>بنك الأسئلة</b><small>أسئلة سنوات سابقة وكوزات</small></button><button data-sx="all"><span>🎧</span><b>وضع التركيز</b><small>افتحه بدون مادة</small></button></div>
+    ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل؟</b><ol><li><b>اختار مادة</b> وقلّه شنو تريد تدرس وشكد وقتك.</li><li><b>المساعد يرتّب خطة</b> حسب طبيعة المادة وامتحانك الجاي واللي خلصته.</li><li><b>ادرس كل محاضرة</b> بالقراءة أو <b>الاستذكار</b> (تتذكر وتقيّم نفسك) — والمراجعة ترجعلك وحدها بالوقت المناسب.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
+  </section>`;
+  const open = (o) => openStudio(o);
+  const c = $("#sx-cont", v); if (c) c.onclick = () => open({ subject: last.subj, lec: last.id });
+  $("#sx-due", v).onclick = () => (due.length ? open({ review: "due" }) : toast("ماكو شي مستحق للمراجعة هسة — ادرس محاضرة بوضع الاستذكار وراح تنجدول وحدها"));
+  $("#sx-quick", v).onclick = () => (weakList(1).length || due.length ? open({ review: "quick" }) : toast("أول شي ادرس محاضرة بوضع 🧠 الاستذكار حتى نعرف أضعف شي عندك"));
+  $$("[data-sx]", v).forEach((b) => (b.onclick = () => (b.dataset.sx === "qbank" ? window.__goTab && window.__goTab("qbank") : open({}))));
+  const ok = $("#sx-ok", v); if (ok) ok.onclick = () => { D.seenHow = 1; sv(); $("#sx-how", v).remove(); };
+  // المواد + الامتحانات
+  const [L, hub] = await Promise.all([subjects(), import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null)]);
+  if (!v.isConnected) return;
+  if (hub) { $("#sx-hub", v).innerHTML = `<button class="sx-hubc" id="sx-hb"><span>🔬</span><div><b>${esc(hub.title)}</b><small>وضع امتحان متخصص: مايكروسكوب حي، توأم مخادع، دورات حياة، الأسئلة الـ18</small></div><i>←</i></button>`; $("#sx-hb", v).onclick = () => import("./examhub.js").then((m) => m.openHub("info")); }
+  const up = L.flatMap((d) => (d.exams || []).filter((x) => x.endAt >= now).map((x) => ({ x, d }))).sort((a, b) => a.x.at - b.x.at).slice(0, 3);
+  $("#sx-grid", v).innerHTML = L.filter((d) => d.sub || d.lec.length).map((d) => { const p = d.lec.length ? Math.round((d.fin / d.lec.length) * 100) : 0, nx = (d.exams || []).find((x) => x.endAt >= now), has = D.plans[d.c.k];
+    return `<button class="sx-card" data-subj="${esc(d.c.k)}" style="--h:${d.c.hue}"><span>${d.c.ic}</span><b dir="ltr">${esc(d.c.en)}</b><small>${esc(d.c.ar)}</small><div class="sx-bar"><i style="width:${p}%"></i></div><em>${d.fin}/${d.lec.length}${nx ? ` · ⏳ ${dleft(nx.at)}` : ""}</em>${has ? `<u>📋 خطة</u>` : ""}</button>`; }).join("") || `<p class="muted small">ماكو مواد منشورة بعد.</p>`;
+  $$("[data-subj]", v).forEach((b) => (b.onclick = () => open({ subject: b.dataset.subj })));
+  if (up.length) { $("#sx-ex", v).innerHTML = `<h3 class="sx-h">📅 امتحاناتك الجاية</h3><div class="sx-up">${up.map(({ x, d }) => `<button data-subj="${esc(d.c.k)}"><span>${d.c.ic}</span><div><b dir="ltr">${esc(x.title)}</b><small>${dleft(x.at)}</small></div><i>ادرس ←</i></button>`).join("")}</div>`; $$("#sx-ex [data-subj]", v).forEach((b) => (b.onclick = () => open({ subject: b.dataset.subj }))); }
 }
