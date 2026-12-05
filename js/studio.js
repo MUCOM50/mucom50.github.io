@@ -11,7 +11,7 @@ import * as F from "./focus.js";
 const DAY = 864e5;
 // البيانات كلها بمحرّك الزون (zonecore): نفس الكائن، فـ D.plans / D.rec / D.theme… تنحفظ بمكان واحد
 let R = null, D = null, CUR = null, CURS = "", T = null, WL = null, AUD = null, SESS = 0;
-let ST = { rk: 0, rn: 0, dn: 0 }, ZI = { zi: () => "" }; // إحصائيات الجلسة: أقسام تذكّرتها / قيّمتها · محاضرات خلصتها
+let ST = { rk: 0, rn: 0, dn: 0 }, ZI = { zi: () => "" }, ZCTX = null; // إحصائيات الجلسة: أقسام تذكّرتها / قيّمتها · محاضرات خلصتها
 const ld = () => Z.zone();
 const sv = () => Z.save();
 const fmtM = (s) => (s < 3600 ? `${Math.round(s / 60)} د` : `${Math.floor(s / 3600)}س ${Math.round((s % 3600) / 60)}د`);
@@ -334,6 +334,9 @@ async function read(d, P, id) {
       : `<div class="st-empty"><b>📄 ماكو خلاصة جاهزة لهالمحاضرة بعد</b><small>افتح الملف وادرس منه، أو خلي المساعد يقراه ويطلعلك خلاصة وأدوات.</small></div>`}
     <div class="st-tools">
       <button id="st-ai"><span class="zt-ic">${ZI.zi("coach", 22)}</span>المساعد الدراسي<small>شرح · ملخص · فلاش كاردز · اختبرني</small></button>
+      ${dg ? `<button id="st-viva"><span class="zt-ic">${ZI.zi("voice", 22)}</span>الفايفا<small>يسألك شفهي ويقيّمك</small></button>
+      <button id="st-fey"><span class="zt-ic">${ZI.zi("chain", 22)}</span>اشرحها إلي<small>انت تشرح وهو يصحح</small></button>
+      <button id="st-chn"><span class="zt-ic">${ZI.zi("link", 22)}</span>باني الآلية<small>رتّب السلسلة</small></button>` : ""}
       ${qn ? `<button id="st-qb"><span class="zt-ic">${ZI.zi("arena", 22)}</span>أسئلة المحاضرة<small>${qn} سؤال من البنك</small></button>` : ""}
       ${(l.links || []).length ? `<button id="st-f"><span class="zt-ic">${ZI.zi("file", 22)}</span>الملف<small>${esc((l.links[0].label || "افتح").slice(0, 30))}</small></button>` : ""}
       ${l.mine ? `<button id="st-of"><span class="zt-ic">${ZI.zi("file", 22)}</span>الملف الأصلي<small>من تلفونك</small></button>` : ""}
@@ -356,6 +359,8 @@ async function read(d, P, id) {
   }));
   $$("[data-ex]", R).forEach((b) => (b.onclick = () => explainSec(l, secs[+b.dataset.ex], b, $(`#st-exo-${b.dataset.ex}`, R))));
   $("#st-ai", R).onclick = () => LA.openLectureAI(l);
+  const zc = (f) => () => import("./zcoach.js").then((m) => m[f](l, dg));
+  [["#st-viva", "viva"], ["#st-fey", "feynman"], ["#st-chn", "chain"]].forEach(([s, f]) => { const x = $(s, R); if (x) x.onclick = zc(f); });
   const qb = $("#st-qb", R); if (qb) qb.onclick = async () => (await import("./qbank.js")).openTopic((l.section || "").trim() || "عام", [l], l.subject, l.kind, l.id);
   const f = $("#st-f", R); if (f) f.onclick = () => window.open(l.links[0].url, "_blank", "noopener");
   const of = $("#st-of", R); if (of) of.onclick = () => M.openOriginal(l.id);
@@ -463,7 +468,7 @@ export async function renderStudyTab(v) {
       <button data-room="review"><i>${zi("review", 26)}</i><b>المراجعة</b><small id="zx-rv">…</small></button>
       <button data-room="lab"><i>${zi("lab", 26)}</i><b>المختبر</b><small>سلايدات ودورات</small></button>
       <button data-room="arena"><i>${zi("arena", 26)}</i><b>الساحة</b><small>أسئلة وتحديات</small></button>
-      <button data-room="coach"><i>${zi("coach", 26)}</i><b>المدرّب</b><small>اسأل أي شي</small></button>
+      <button data-room="coach"><i>${zi("coach", 26)}</i><b>المدرّب</b><small id="zx-en">خطة يومك</small></button>
     </div>
     <h3 class="sx-h">خريطة الإتقان <small class="sx-hs">كل مربع محاضرة — يذهّب كل ما تتقنها</small></h3>
     <div class="zx-map" id="zx-map"><div class="skel"></div></div>
@@ -485,7 +490,7 @@ export async function renderStudyTab(v) {
     if (k === "focus") return open({});
     if (k === "review") return reviewRoom(open);
     if (k === "arena") return window.__goTab && window.__goTab("qbank");
-    if (k === "coach") return import("./ai.js").then((m) => m.openAssistant());
+    if (k === "coach") return ZCTX ? import("./zcoach.js").then((m) => m.coachRoom(ZCTX)) : toast("لحظة — دا يجهّز بياناتك");
     if (k === "lab") { const hub = await hubP; return hub ? import("./examhub.js").then((m) => m.openHub("info")) : toast("المختبر هسه بس لامتحان Parasitology العملي — ويتوسّع لباقي المواد العملية بالمراحل الجاية"); }
   }));
 
@@ -511,8 +516,12 @@ export async function renderStudyTab(v) {
     <p class="zx-note">الجاهزية = خلصت المحاضرة (نص الدرجة) + شكد تتذكرها بالاستذكار (النص الثاني).</p>`;
   $$("[data-ex]", v).forEach((b) => (b.onclick = () => { const e = exs[+b.dataset.ex], nx = e.lecs.find((l) => !done.has(l.id)) || e.lecs.slice().sort((a, c) => lecScore(a.id, done) - lecScore(c.id, done))[0]; open(nx ? { subject: e.d.c.k, lec: nx.id } : { subject: e.d.c.k }); }));
 
-  // «المهمة الجاية»
+  ZCTX = { L, exs, done, byId, open };
+  import("./zcoach.js").then(async (m) => { const e = await m.energy(), el = $("#zx-en", v); if (el && e.ready) el.textContent = `⚡ ${e.left} طاقة`; }).catch(() => {});
+  // «المهمة الجاية» — إذا المدرّب رتّب اليوم، أول جلسة ما خلصت بخطته تصير المهمة
   const M = missions(L, exs, done, byId); let mi = 0;
+  { const C = D.coach && D.coach.day === Z.dayKey() ? D.coach : null, p = C && C.plan.find((x) => !x.done && (x.id === "_due" || byId.has(x.id) || x.s === "_mine"));
+    if (p) M.unshift({ ic: "coach", k: "خطة المدرّب", t: p.task || p.t, s: `${p.t}${p.why ? " · " + p.why : ""}`, m: p.mins, go: p.id === "_due" ? { review: "due" } : p.s === "_mine" ? { mine: p.id } : { subject: p.s, lec: p.id } }); }
   const drawM = () => {
     const m = M[mi], el = $("#zx-ms", v); if (!el) return; el.classList.remove("skel");
     el.innerHTML = `<p class="zx-mk">${zi(m.ic, 16)} <span>المهمة الجاية</span><em>${esc(m.k)}</em></p>
