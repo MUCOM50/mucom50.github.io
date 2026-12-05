@@ -26,7 +26,7 @@ adb shell am set-debug-app --persistent com.android.chrome
 adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
 adb shell pm verify-app-links --re-verify com.mucom50.app; sleep 8
 # تشغيل بارد + وقت الفتح
-log "== cold start: $(adb shell am start -W -n com.mucom50.app/com.google.androidbrowserhelper.trusted.LauncherActivity | grep -E 'TotalTime|Status' | tr -d '\r' | tr '\n' ' ')"
+log "== cold start: $(timeout 60 adb shell am start -W -n com.mucom50.app/com.google.androidbrowserhelper.trusted.LauncherActivity | grep -E 'TotalTime|Status' | tr -d '\r' | tr '\n' ' ')"
 sleep 2; shot 01-splash
 sleep 14; shot 02-opened
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull -q /sdcard/ui.xml $OUT/02-ui.xml >/dev/null 2>&1
@@ -48,12 +48,12 @@ if [ "$(grep -c -E 'url_bar' $OUT/02-ui.xml)" = "0" ] && ! adb shell pidof com.a
   log "== chrome after relaunch: $(adb shell pidof com.android.chrome | tr -d '\r')"
 fi
 adb forward tcp:9222 localabstract:chrome_devtools_remote
-python3 .github/scripts/android_cdp.py $OUT 2>&1 | tee -a $OUT/report.txt
+timeout 900 python3 .github/scripts/android_cdp.py $OUT > $OUT/cdp.txt 2>&1; RC=$?; cat $OUT/cdp.txt | tee -a $OUT/report.txt; [ $RC -eq 0 ] || log "  ❌ فحص المتصفح ما كمل (rc=$RC)"
 log "== untrusted-URL rejections in logcat: $(adb logcat -d | grep -c -i 'Dropping untrusted Intent URI')"
 adb logcat -d | grep -i -E 'Dropping untrusted|LauncherActivity|TwaLauncher' | tail -20 > $OUT/logcat-rejections.txt
 # رابط المنصة من برّا (مثلاً من التلكرام): لازم ينفتح بالتطبيق
 adb shell am force-stop com.mucom50.app
-log "== deep link resolves to: $(adb shell am start -W -a android.intent.action.VIEW -d 'https://mucom50.github.io/' | grep -E 'Activity|Status' | tr -d '\r' | tr '\n' ' ')"
+log "== deep link resolves to: $(timeout 60 adb shell am start -W -a android.intent.action.VIEW -d 'https://mucom50.github.io/' | grep -E 'Activity|Status' | tr -d '\r' | tr '\n' ' ')"
 sleep 10; shot 30-deeplink
 # بدون إنترنت
 adb shell am force-stop com.mucom50.app; adb shell svc wifi disable; adb shell svc data disable; sleep 3
