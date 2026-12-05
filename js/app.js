@@ -382,7 +382,7 @@ function badges(p) {
   if (isAcademic() && !isStaff()) out.push(`<span class="tbadge acad" title="مشرف أكاديمي">🎓 مشرف<b> أكاديمي</b></span>`);
   return out.length ? `<div class="tbadges">${out.join("")}</div>` : "";
 }
-const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["study", "وضع الدراسة", icon.study], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
+const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["study", "الزون", icon.study], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
@@ -410,6 +410,7 @@ function viewShell() {
 function bindShell() {
   $$("[data-tab]").forEach((b) => (b.onclick = () => {
     if (S.tab === b.dataset.tab && b.dataset.tab === "qbank") bankHome(); // ضغطة ثانية على التبويب ترجع لأوله
+    if (b.dataset.tab === "study" && S.tab !== "study") zonePortal(b); // ⚡ الزون: دخول عالم ثاني
     if (S.tab !== b.dataset.tab) { NAV.push(S.tab); if (NAV.length > 20) NAV.shift(); try { history.pushState({ tab: b.dataset.tab }, ""); } catch {} }
     S.tab = b.dataset.tab; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
     renderTab(); scrollTo(0, 0);
@@ -465,6 +466,23 @@ function goBack() {
   backTab();
 }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-gotk]"); if (b && window.__goTab) { e.preventDefault(); window.__goTab("tickets"); } });
+/* ---------- ⚡ الزون: بوابة الدخول — الشاشة تظلم بدائرة من الزر، الاسم ينبض، وبعدين تنفتح الخانة بعالمها ---------- */
+function zonePortal(from) {
+  if (document.querySelector(".zp") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = from && from.getBoundingClientRect ? from.getBoundingClientRect() : null;
+  const el = document.createElement("div"); el.className = "zp"; el.setAttribute("aria-hidden", "true");
+  el.style.setProperty("--x", `${r ? r.left + r.width / 2 : innerWidth / 2}px`);
+  el.style.setProperty("--y", `${r ? r.top + r.height / 2 : innerHeight / 2}px`);
+  el.innerHTML = `<i class="zp-ring"></i><i class="zp-ring r2"></i><div class="zp-mark"><b>الزون</b><small>THE ZONE</small></div>`;
+  document.body.appendChild(el); document.body.classList.add("zone-arrive");
+  try { navigator.vibrate && navigator.vibrate(15); } catch {}
+  setTimeout(() => el.classList.add("out"), 1000);
+  setTimeout(() => { el.remove(); document.body.classList.remove("zone-arrive"); }, 1500);
+}
+window.__enterZone = (from) => { if (S.tab !== "study") zonePortal(from); window.__goTab("study"); };
+function zoneTheme(on) {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { if (!m.dataset.c) m.dataset.c = m.content; m.content = on ? "#09110E" : m.dataset.c; });
+}
 window.__goTab = (t) => { if (S.tab !== t) { NAV.push(S.tab); try { history.pushState({ tab: t }, ""); } catch {} } S.tab = t; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === t || (x.dataset.tab === "info" && t === "tickets"))); renderTab(); scrollTo(0, 0); };
 function backTab() {
   if (S.tab === "lectures" && lecLevel()) return lecBack();
@@ -487,6 +505,7 @@ addEventListener("navchange", updBack);
 function renderTab() {
   document.body.className = document.body.className.replace(/\btab-\w+/g, "").trim() + " tab-" + S.tab;
   { const tm = document.getElementById("t-me"); if (tm) tm.classList.toggle("on", S.tab === "me"); }
+  zoneTheme(S.tab === "study");
   setTimeout(updBack, 0);
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me" && !(S.tab === "tickets" && !S.guest)) S.tab = "feed"; // الطلبات: من زر بالرئيسية ودراستي
   const v = $("#view");

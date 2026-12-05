@@ -1,4 +1,4 @@
-// 🎧 وضع الدراسة لكل المواد — شاشة تركيز مستقلة
+// ⚡ الزون (وضع الدراسة سابقاً) لكل المواد — شاشة تركيز مستقلة
 // تختار المادة ← الذكاء الاصطناعي يرتّب خطة حسب طبيعة المادة + امتحانك الجاي + اللي خلصته ← تدرس كل محاضرة
 // من «خلاصة الملف» (قراءة أو استذكار نشط) ويا أدوات المساعد وأسئلة البنك.
 // التقدّم والخطة والإعدادات بتلفون الطالب (صفر كتابات)؛ «خلصتها» بس تنحفظ بحسابه مثل باقي المنصة.
@@ -36,7 +36,7 @@ export async function openStudio(opt = {}) {
       <button class="sm-ib" id="st-x" aria-label="خروج">✕</button>
       <button class="sm-ib st-bk" id="st-bk" aria-label="رجوع" hidden>→</button>
       <button class="sm-tm" id="st-tm" aria-label="المؤقت"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" id="st-ring"/></svg><b id="st-tt">▶</b></button>
-      <span class="sm-pg" id="st-h">🎧 وضع الدراسة</span>
+      <span class="sm-pg" id="st-h">⚡ الزون</span>
       <button class="sm-ib" id="st-snd" data-sndbtn aria-label="موسيقى وأصوات الدراسة">🎵</button>
       <button class="sm-ib" id="st-th" aria-label="المظهر">🌗</button></header>
     <main class="sm-stage" id="st-st"></main>`;
@@ -121,14 +121,14 @@ const kindAr = (k) => (k === "practical" ? "عملي" : "نظري");
 /* ---------- الرئيسية: كل المواد ---------- */
 async function home() {
   NAV = []; show("home", home);
-  $("#st-h", R).textContent = "🎧 وضع الدراسة";
+  $("#st-h", R).textContent = "⚡ الزون";
   stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div></div>`);
   const [L, hub] = await Promise.all([subjects(), import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null)]);
   if (!R) return;
   const td = D.days[today()] || 0, now = Date.now();
   const up = L.flatMap((d) => (d.exams || []).filter((x) => x.endAt >= now).map((x) => ({ x, d }))).sort((a, b) => a.x.at - b.x.at).slice(0, 3);
   stage(`<section class="st-home">
-    <p class="sm-k">🎧 وضع الدراسة</p><h1>شنو تدرس اليوم؟</h1>
+    <p class="sm-k">⚡ الزون</p><h1>شنو تدرس اليوم؟</h1>
     <p class="st-sub">اختار مادة — المساعد يرتّبلك خطة حسب طبيعتها، امتحانك الجاي، واللي خلصته.</p>
     <div class="st-kv"><div><b>${fmtM(td)}</b><small>اليوم</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div><div><b>${Object.keys(D.plans).length}</b><small>خطط</small></div></div>
     ${hub ? `<button class="st-hub" id="st-hub"><span>🔬</span><div><b>${esc(hub.title)}</b><small>وضع امتحان متخصص: مايكروسكوب حي، توأم مخادع، دورات حياة…</small></div><i>←</i></button>` : ""}
@@ -352,14 +352,15 @@ async function reviewRun(kind) {
   return read(d, P, ids[0]);
 }
 
-/* ---------- 🎧 خانة «وضع الدراسة» ---------- */
+/* ---------- ⚡ خانة «الزون» — عالم مستقل: ثيم داكن خاص وهيدر خاص (الستايل: body.tab-study) ---------- */
 export async function renderStudyTab(v) {
   D = D || ld(); if (!R) D = ld();
   const due = dueList(), td = D.days[today()] || 0, last = D.last, now = Date.now();
   const week = Array.from({ length: 7 }, (_, i) => { const t = new Date(now - (6 - i) * DAY); const k = t.toISOString().slice(0, 10); return { k, s: D.days[k] || 0, d: ["ح", "ن", "ث", "ر", "خ", "ج", "س"][t.getDay()] }; });
   const mx = Math.max(600, ...week.map((x) => x.s)), streak = (() => { let n = 0; for (let i = 0; i < 60; i++) { const k = new Date(now - i * DAY).toISOString().slice(0, 10); if ((D.days[k] || 0) >= 300) n++; else if (i) break; } return n; })();
   v.innerHTML = `<section class="sx">
-    <div class="sx-hero"><div><p class="sx-k">🎧 وضع الدراسة</p><h1>${td >= 60 ? `درست ${fmtM(td)} اليوم 👏` : "يلا نبدي؟"}</h1><p>شاشة تركيز + خطة ذكية لكل مادة + استذكار نشط + مراجعة متباعدة.</p></div>
+    <header class="zx-top"><button class="zx-b" id="zx-x" aria-label="اطلع من الزون">✕</button><div class="zx-mark"><b>الزون</b><small>THE ZONE</small></div><button class="zx-b" id="zx-hlp" aria-label="تعليمات">؟</button></header>
+    <div class="sx-hero"><div><p class="sx-k">${td >= 60 ? "🔥 انت بالزون" : "⚡ ادخل بالجو"}</p><h1>${td >= 60 ? `درست ${fmtM(td)} اليوم 👏` : "يلا نبدي؟"}</h1><p>شاشة تركيز + خطة ذكية لكل مادة + استذكار نشط + مراجعة متباعدة.</p></div>
       <div class="sx-week">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(4, Math.round((x.s / mx) * 46))}px" class="${x.s >= 300 ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
       <div class="sx-kv"><div><b>${fmtM(td)}</b><small>اليوم</small></div><div><b>${streak ? `🔥 ${streak}` : "—"}</b><small>أيام ورا بعض</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div></div></div>
     ${last && last.id ? `<button class="sx-cont" id="sx-cont"><span>${last.ic || "▶"}</span><div><small>كمّل من حيث وقفت</small><b dir="ltr">${esc(last.t)}</b></div><i>▶</i></button>` : ""}
@@ -376,6 +377,8 @@ export async function renderStudyTab(v) {
     ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل؟</b><ol><li><b>اختار مادة</b> وقلّه شنو تريد تدرس وشكد وقتك.</li><li><b>المساعد يرتّب خطة</b> حسب طبيعة المادة وامتحانك الجاي واللي خلصته.</li><li><b>ادرس كل محاضرة</b> بالقراءة أو <b>الاستذكار</b> (تتذكر وتقيّم نفسك) — والمراجعة ترجعلك وحدها بالوقت المناسب.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
   </section>`;
   const open = (o) => openStudio(o);
+  $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
+  $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
   const c = $("#sx-cont", v); if (c) c.onclick = () => open({ subject: last.subj, lec: last.id });
   $("#sx-due", v).onclick = () => (due.length ? open({ review: "due" }) : toast("ماكو شي مستحق للمراجعة هسة — ادرس محاضرة بوضع الاستذكار وراح تنجدول وحدها"));
   $("#sx-quick", v).onclick = () => (weakList(1).length || due.length ? open({ review: "quick" }) : toast("أول شي ادرس محاضرة بوضع 🧠 الاستذكار حتى نعرف أضعف شي عندك"));

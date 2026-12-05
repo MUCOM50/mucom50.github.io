@@ -73,7 +73,7 @@ export function openSubject(d, refresh) {
   const exRow = (x) => `<button class="ms-g ${x.endAt < now ? "off" : ""}" data-ex="${d.exams.indexOf(x)}"><span><strong dir="ltr" style="text-align:right">${esc(x.title)}</strong><small>${esc(fmtExamWhen(x))}</small></span><b class="ms-when">${x.endAt < now ? "خلص" : dleft(x.at)}</b></button>`;
   const b = openSheet(`<div class="detail ms-d" style="--h:${c.hue}">
     <header class="ms-hero"><span class="ms-hic">${c.ic}</span><div><h2 dir="ltr">${esc(c.en)}</h2><p>${esc(c.ar)}</p></div></header>
-    ${d.lec.length ? `<button class="ms-study" id="ms-study">🎧 ادرس ${esc(c.en)} بوضع الدراسة<small>المساعد يرتّبلك خطة حسب المادة وامتحانك</small></button>` : ""}
+    ${d.lec.length ? `<button class="ms-study" id="ms-study">⚡ ادرس ${esc(c.en)} بالزون<small>المساعد يرتّبلك خطة حسب المادة وامتحانك</small></button>` : ""}
     <div class="ms-stats">
       <button class="ms-st" id="ms-sy" ${d.saay ? "" : "disabled"}><small>السعي</small><b>${d.saay && d.saay.decided ? `${G.fmt(d.saay.got)}<i>/${G.fmt(d.saay.total)}</i>` : "—"}</b></button>
       <div class="ms-st"><small>الامتحان الجاي</small><b>${up[0] ? dleft(up[0].at) : "—"}</b></div>
