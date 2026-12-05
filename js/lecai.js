@@ -2,7 +2,7 @@
 // المحتوى: «خلاصة الملف» اللي يطلعها المساعد مرة وحدة من PDF المحاضرة (الكادر) وتنحفظ بـ qbank/lx__{id} للكل
 // النتائج شخصية: كل طالب يولّد لنفسه وتنحفظ بتلفونه بس (محد يشوفها غيره)
 import { NOW } from "./data.js";
-import { S, isStaff, canLectures, audit, needMember } from "./state.js";
+import { S, isStaff, canLectures, audit, needMember, noteGet, noteSet } from "./state.js";
 import { $, $$, esc, toast, openSheet, numLabel } from "./ui.js";
 
 const canPrep = () => canLectures();
@@ -183,9 +183,9 @@ export async function openLectureAI(l, ctx = {}) {
     const cp = $("#la-copy", b); if (cp) cp.onclick = () => navigator.clipboard?.writeText(v).then(() => toast("انتسخ"));
     const nt = $("#la-note", b); if (nt) nt.onclick = async () => {
       try {
-        const cur = (await S.api.get(`users/${S.user.uid}/notes/${l.id}`).catch(() => null)) || { text: "" };
+        const cur = (await noteGet(l.id).catch(() => null)) || { text: "" };
         const text = `${cur.text ? cur.text + "\n\n" : ""}— ${t.n} (المساعد) —\n${v}`.slice(0, 5000);
-        await S.api.set(`users/${S.user.uid}/notes/${l.id}`, { text, lecId: l.id, lecTitle: String(l.title).slice(0, 140), subject: ctx.subjName || "", updatedAt: NOW });
+        await noteSet(l.id, { text, lecId: l.id, lecTitle: String(l.title).slice(0, 140), subject: ctx.subjName || "" });
         toast("انحفظ بملاحظتك ✓ (تلگاها بدراستي)"); ctx.onChange && ctx.onChange();
       } catch (e) { console.error(e); toast("تعذر الحفظ", "err"); }
     };

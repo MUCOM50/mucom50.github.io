@@ -26,6 +26,8 @@ export function zone() {
   if (!Z.mig && u !== "x") { migrate(Z, u); save(); }
   return Z;
 }
+// الخزنة رجّعت نسخة احتياطية بهالتلفون → نقرا من جديد
+export function reload() { Z = null; ZU = null; }
 export function save() {
   if (!Z) return; DIRTY = false;
   try { prune(Z); localStorage.setItem(KEY(ZU), JSON.stringify(Z)); } catch {}

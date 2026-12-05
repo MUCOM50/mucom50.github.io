@@ -157,8 +157,8 @@ export async function wrapped() {
 
 /* ================= دوري الكروبات (أسبوعي — يتصفّر كل جمعة) =================
    مستند واحد league/<أول يوم بالأسبوع> بيه مجموع ثواني التركيز لكل كروب (A, B, A1…B6)
-   الكتابة: كل طالب يضيف وقته الجديد لكروبه (مرة كل ساعتين على الأكثر، ≥ 5 دقايق)
-   القراءة: مرة كل ساعة (كاش بالتلفون) — يعني قراءات قليلة جداً */
+   الكتابة: كل طالب يضيف وقته الجديد لكروبه (مرة كل 6 ساعات على الأكثر، ≥ 5 دقايق)
+   القراءة: مرة كل 3 ساعات (كاش بالتلفون) — تخفيف حمل Firebase (قبل: ساعتين/ساعة) */
 const LG_KEYS = ["A", "B", ...["A", "B"].flatMap((g) => [1, 2, 3, 4, 5, 6].map((n) => g + n))];
 const mySub = () => { const s = String((S.profile && S.profile.subgroup) || "").toUpperCase().replace(/\s/g, ""); return /^[AB][1-6]$/.test(s) ? s : ""; };
 export async function leagueSync() {
@@ -170,7 +170,7 @@ export async function leagueSync() {
   // ما نرسل أكثر من الوقت اللي مضى فعلاً من آخر إرسال (نفس حد القواعد v3) — حتى ما ينرفض الإرسال
   const since = z.lg.at ? Math.floor((Date.now() - z.lg.at) / 1000) + 240 : 14400;
   let delta = Math.min(14400, since, Math.floor(weekSecs - z.lg.pushed));
-  if (delta >= 300 && Date.now() - (z.lg.at || 0) > 2 * 36e5) {
+  if (delta >= 300 && Date.now() - (z.lg.at || 0) > 6 * 36e5) {
     const g = { op: "set", path: `league/${wk}`, data: { [sub]: INC(delta), [sub[0]]: INC(delta) }, merge: true };
     const perm = (e) => /permission/i.test(String(e && (e.code || e.message)));
     try {
@@ -188,7 +188,7 @@ export async function leagueSync() {
       }
     }
   }
-  if (z.lgc && z.lgc.wk === wk && Date.now() - z.lgc.t < 36e5) return { d: z.lgc.d, sub };
+  if (z.lgc && z.lgc.wk === wk && Date.now() - z.lgc.t < 3 * 36e5) return { d: z.lgc.d, sub };
   const d = await S.api.get(`league/${wk}`).catch(() => null);
   z.lgc = { wk, t: Date.now(), d: d || {} }; Z.save();
   return { d: d || {}, sub };

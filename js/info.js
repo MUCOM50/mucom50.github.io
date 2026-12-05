@@ -1,7 +1,7 @@
 // تبويب «دراستي»: لوحة الطالب الشخصية
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
-import { S, vcached, vcGet, vcSet, vcDrop, pv, myList, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
+import { S, vcached, vcGet, vcSet, vcDrop, pv, myList, noteSet, noteDel, newNoteId, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
@@ -14,96 +14,96 @@ const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); i
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 let ticker = null;
 
-// أقسام «دراستي» — تنطوي، والطالب يكدر يخفيها أو يغيّر ترتيبها (تنحفظ بتلفونه)
-const SECS = [
-  { k: "subs", tab: "subj", t: "موادي", open: 1, body: `<div id="subs"><div class="ms-grid">${"<div class=\"ms sk\"></div>".repeat(4)}</div></div>` },
-  { k: "attn", tab: "today", t: "يحتاج انتباهك", open: 1, body: `<div id="attn"><div class="skel sm"></div></div>` },
-  { k: "tt", tab: "today", t: "جدولي", open: 1, body: `<div id="tt-today"><div class="skel"></div></div><div class="fo-cal"><span>📅 أضف للتقويم مالتك:</span><button class="btn sm" id="ics-ex">الامتحانات</button><button class="btn sm" id="ics-tt">محاضراتي</button></div>` },
-  { k: "exams", tab: "subj", t: "الامتحانات الفصلية", body: `<div id="exams"><div class="skel sm"></div></div>` },
-  { k: "grades", tab: "subj", t: "الدرجات", body: `<div id="grades"><div class="skel sm"></div></div>` },
-  { k: "absence", tab: "subj", t: "غياباتي ✍️ (تسجيلي)", body: `<div id="absence"><div class="skel sm"></div></div>` },
-  { k: "progress", tab: "subj", t: "تقدّمي بالمواد", extra: `<span id="streak"></span>`, body: `<div id="progress"><div class="skel"></div></div>` },
-  { k: "saved", tab: "tools", t: "المحاضرات المحفوظة", body: `<div id="saved"><div class="skel sm"></div></div>` },
-  { k: "notes", tab: "tools", t: "ملاحظاتي الخاصة", extra: () => `<button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة</button>`, body: `<p class="sec-hint">محد يشوفها غيرك.</p><div id="notes"><div class="skel sm"></div></div>` },
-  { k: "events", tab: "today", t: "المواعيد القادمة", extra: () => (isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>` : ""), body: `<div id="events"><div class="skel sm"></div></div>` },
-  { k: "cards", tab: "tools", t: "معلومات تخصّك", body: `<p class="sec-hint">قاعتك، سمنارك… كل واحد يشوف معلوماته بس.</p><div id="cards"><div class="skel"></div></div>` },
-  { k: "polls", tab: "tools", t: "الاستبيانات", extra: () => (isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : ""), body: `<div id="polls"><div class="skel sm"></div></div>` }
+// «دراستي» — صفحة وحدة مباشرة: شنو عندي اليوم ← أقرب امتحان ← موادي ← كلشي يخصّني (كل وحدة تنفتح ورقة)
+// بدون تبويبات فرعية ولا أقسام تنطوي — كلشي قدامك بنظرة وحدة
+const TILES = [
+  { k: "exams", ic: "📝", t: "الامتحانات", h: "مواعيد الفصليات ومادة كل امتحان" },
+  { k: "grades", ic: "📊", t: "درجاتي", h: "النتائج المنشورة إلك" },
+  { k: "absence", ic: "✍️", t: "غياباتي", h: "تسجيلك الشخصي ويا حدود الإنذار" },
+  { k: "events", ic: "📅", t: "المواعيد", h: "مواعيد التسليم والفعاليات والعطل" },
+  { k: "cards", ic: "📌", t: "معلوماتي", h: "قاعتك، سمنارك… كل واحد يشوف معلوماته بس" },
+  { k: "notes", ic: "🗒", t: "ملاحظاتي", h: "محد يشوفها غيرك — تنحفظ بتلفونك" },
+  { k: "saved", ic: "★", t: "محفوظاتي", h: "المحاضرات اللي حفظتها (☆)" },
+  { k: "polls", ic: "🗳", t: "الاستبيانات", h: "" },
+  { k: "tickets", ic: "📨", t: "طلباتي", h: "" }
 ];
-const JUMP = { tt: "🗓 جدولي", exams: "📝 الامتحانات", grades: "📊 الدرجات", absence: "⚠️ غياباتي", progress: "📈 تقدّمي", notes: "🗒 ملاحظاتي", cards: "📌 معلوماتي", polls: "🗳 الاستبيانات" };
-const TABS = [["today", "اليوم"], ["subj", "موادي"], ["tools", "أدواتي"]];
-const curTab = () => { const t = LS("mucom50.dtab"); return TABS.some((x) => x[0] === t) ? t : "today"; };
 let lastV = null;
-const layout = () => { try { return JSON.parse(LS("mucom50.dlay") || "null") || {}; } catch { return {}; } };
-const saveLayout = (x) => LS("mucom50.dlay", JSON.stringify(x));
-function orderedSecs() {
-  const L = layout(), ord = L.order || [];
-  return [...SECS].sort((a, b) => ((ord.indexOf(a.k) + 1) || 99 + SECS.indexOf(a)) - ((ord.indexOf(b.k) + 1) || 99 + SECS.indexOf(b)));
-}
-export function openSec(k, block = "start") {
-  const sec = SECS.find((x) => x.k === k);
-  if (sec && sec.tab !== curTab() && lastV) { LS("mucom50.dtab", sec.tab); return renderInfo(lastV).then(() => setTimeout(() => openSec(k, block), 60)); }
-  const d = document.getElementById("ds-" + k); if (!d) return;
-  d.open = true; const L = layout(); (L.open = L.open || {})[k] = 1; saveLayout(L);
-  const y = d.getBoundingClientRect().top + scrollY - 110; scrollTo({ top: y, behavior: "smooth" });
-}
+const greet = () => { const h = new Date().getHours(); return h < 5 ? "سهرانين؟" : h < 12 ? "صباح الخير" : h < 17 ? "مساء الخير" : "مساء النور"; };
+const firstName = (p) => String(p.officialName || p.name || "").trim().split(/\s+/)[0] || "";
+// فتح جزء من «دراستي» من أي مكان بالمنصة (مثلاً «غياباتي» من بطاقة مادة)
+export function openSec(k) { openTile(k === "progress" ? "exams" : k === "tt" ? "events" : k); }
 
 export async function renderInfo(v) {
-  const L = layout(), hidden = new Set(L.hidden || []), op = L.open || {};
-  lastV = v; const tab = curTab();
-  const secs = orderedSecs().filter((x) => !hidden.has(x.k) && x.tab === tab);
-  v.innerHTML = `<section class="info space">
-    <nav class="dtabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-dtab="${k}" class="${k === tab ? "on" : ""}">${t}<i class="dt-b" id="dtb-${k}"></i></button>`).join("")}</nav>
-    ${tab === "today" ? `<div id="idcard">${idCard()}</div><button class="st-entry" id="st-entry"><span>⚡</span><div><b>ادخل الزون</b><small>اختار أي مادة — المساعد يرتّبلك خطة حسبها وحسب امتحانك</small></div><i>←</i></button><button class="tk-entry" data-gotk><span>📨</span><div><b>طلباتي واعتراضاتي</b><small>سؤال، اعتراض درجة، شكوى أو اقتراح — والرد يوصلك هنا</small></div><i>←</i></button><div id="count"></div><div id="myday"></div>` : ""}
-    ${tab === "tools" ? `<button class="tk-entry" data-gotk><span>📨</span><div><b>طلباتي واعتراضاتي</b><small>قدّم طلب أو شوف الردود</small></div><i>←</i></button>` : ""}
-    ${tab === "subj" ? `<button class="st-entry" id="st-entry"><span>⚡</span><div><b>ادخل الزون — كل المواد</b><small>شاشة تركيز + خطة ذكية + استذكار نشط</small></div><i>←</i></button>` : ""}
-    ${secs.map((x) => x.k === "subs" ? `<div class="ms-wrap" id="ds-subs">${x.body}</div>${secs.length > 1 ? `<p class="ms-sep"><span>أو حسب النوع</span></p>` : ""}` : `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
-    <p class="muted small" style="text-align:center"><button class="lnk" data-custom>⚙️ ترتيب وإخفاء الأقسام</button></p>
-    ${[...hidden].length ? `<p class="muted small" style="text-align:center">${pl([...hidden].length, "قسم")} مخفي — <button class="lnk" data-custom>إظهار</button></p>` : ""}
+  lastV = v;
+  const p = S.profile || {};
+  v.innerHTML = `<section class="info dd">
+    <header class="dd-hi"><div><small>${greet()}</small><h1 dir="auto">${esc(firstName(p))} <span>👋</span></h1></div>
+      <button class="dd-id" id="dd-id" aria-label="بطاقتي"><b dir="ltr">${esc(p.code || "—")}</b><small dir="ltr">${esc(p.subgroup || "")}</small></button></header>
+    <div class="dd-attn" id="attn" hidden></div>
+    <div id="tt-today"><div class="skel"></div></div>
+    <div id="count"></div>
+    <h2 class="dd-h">موادي <small>اضغط على أي مادة — محاضراتها، امتحاناتها، درجاتك وغياباتك</small></h2>
+    <div id="subs"><div class="ms-grid">${"<div class=\"ms sk\"></div>".repeat(4)}</div></div>
+    <h2 class="dd-h">كلشي يخصّك</h2>
+    <div class="dd-tiles">${TILES.map((t) => `<button class="dd-t" data-t="${t.k}"><i>${t.ic}</i><b>${t.t}</b><small id="tb-${t.k}"></small></button>`).join("")}</div>
+    <p class="dd-safe" id="dd-safe"></p>
   </section>`;
-  { const se = $("#st-entry", v); if (se) se.onclick = () => (window.__enterZone ? window.__enterZone(se) : import("./studio.js").then((m) => m.openStudio())); }
-  // تذكّر الفتح والطي، والأزرار داخل العنوان ما تطوي القسم
-  $$("details.ds", v).forEach((d) => d.addEventListener("toggle", () => { const L2 = layout(); (L2.open = L2.open || {})[d.id.slice(3)] = d.open ? 1 : 0; saveLayout(L2); }));
-  $$("summary .ds-x button", v).forEach((b) => b.addEventListener("click", (e) => e.preventDefault()));
-  $$("[data-dtab]", v).forEach((b) => (b.onclick = () => { LS("mucom50.dtab", b.dataset.dtab); renderInfo(v); scrollTo(0, 0); }));
-  const badge = (k, n) => { const e = $("#dtb-" + k, v); if (e) e.textContent = n ? n : ""; };
-  $$("[data-custom]", v).forEach((b) => (b.onclick = () => customize(v)));
-  if ($("#myday")) import("./study.js").then((m) => m.renderMyDay($("#myday"))).catch((e) => console.error(e));
-  if ($("#subs")) import("./mysubjects.js").then((m) => m.renderSubjects($("#subs"))).catch((e) => console.error(e));
-  // «مذاكرتي» صارت بالزون (اضغط على شريط حالتك فوق). هنا بس زر التقويم ويا الجدول
-  $$("#ics-ex, #ics-tt", v).forEach((b) => (b.onclick = () => import("./focus.js").then((m) => m.exportICS(b.id === "ics-ex" ? "exams" : "classes"))));
-  { const se = $("#st-entry small", v); if (se && tab === "today") import("./zonecore.js").then((Z) => { const t = Math.round(Z.daySecs() / 60), k = Z.streak(), d = Z.dueList().length; se.textContent = `اليوم ${t} د${k ? ` · سلسلة ${k}` : ""}${d ? ` · ${d} مراجعة مستحقة` : ""} — مهمتك الجاية جاهزة`; }).catch(() => {}); }
-  const ae = $("#add-ev"); if (ae) ae.onclick = () => openEvent();
-  const ap = $("#add-poll"); if (ap) ap.onclick = () => openPollEditor();
-  const an = $("#add-note"); if (an) an.onclick = () => openNote();
-  const att = { ack: 0, polls: 0, replies: [], abs: [] };
+  $("#dd-id", v).onclick = () => { const b = openSheet(`<div class="dd-sheet"><h2>بطاقتي</h2>${idCard()}<p class="muted small">الكود يجيك من الممثلية بعد مطابقة اسمك بالقائمة الرسمية.</p></div>`); };
+  $$("[data-t]", v).forEach((b) => (b.onclick = () => openTile(b.dataset.t)));
+  import("./mysubjects.js").then((m) => m.renderSubjects($("#subs", v))).catch((e) => console.error(e));
+  renderToday($("#tt-today", v));
+  loadEvents(); // تحسب «أقرب امتحان/موعد» فوك
+  safeLine(v);
+  // 🔔 يحتاج انتباهك: سطر واحد من أزرار صغيرة — وإذا ماكو شي، ما يطلع
+  const att = { ack: 0, polls: 0, replies: [], abs: [], grades: [] };
+  const badge = (k, n) => { const e = $("#tb-" + k, v); if (e) { e.textContent = n ? n : ""; e.classList.toggle("on", !!n); } };
   const drawAttn = () => {
-    const el = $("#attn"); if (!el) return;
-    const rows = [];
-    if (att.ack) rows.push(`<button class="attn-row" data-go="ack"><i>✋</i><span><strong>${att.ack} تبليغ يحتاج تأكيدك</strong><small>اضغط وأكّد إنك اطّلعت</small></span><b>←</b></button>`);
-    if (att.polls) rows.push(`<button class="attn-row" data-go="polls"><i>🗳</i><span><strong>${att.polls} استبيان ينتظر صوتك</strong><small>تحت بهالصفحة</small></span><b>←</b></button>`);
-    (att.grades || []).forEach(({ s }) => rows.push(`<button class="attn-row" data-go="grades"><i>📊</i><span><strong>نزلت نتيجة: ${esc(s.subject || "")} · ${esc(s.title)}</strong><small>اضغط وشوف درجتك</small></span><b>←</b></button>`));
-    (att.abs || []).forEach(({ s, n, st }) => rows.push(`<button class="attn-row" data-go="abs"><i>${st.cur && st.cur.fail ? "⛔" : "⚠️"}</i><span><strong>${esc(s.name)}: ${n} غياب${st.cur ? " — " + esc(st.cur.t) : ""}</strong><small>${st.next ? `باقي ${st.left} لـ${esc(st.next.t)}` : "وصلت الحد"} · حسب تسجيلك</small></span><b>←</b></button>`));
-    att.replies.forEach((t) => rows.push(`<button class="attn-row" data-go="tickets" data-tk="${esc(t.id)}"><i>💬</i><span><strong>وصلك رد على: ${esc(t.subject)}</strong><small>${t.repliedAt ? ago(t.repliedAt) : ""}</small></span><b>←</b></button>`));
-    el.innerHTML = rows.length ? `<div class="attn">${rows.join("")}</div>` : `<div class="attn-ok">كلشي تمام ✓ ماكو شي ينتظرك</div>`;
-    $$("[data-go]", el).forEach((x) => (x.onclick = () => {
-      const g = x.dataset.go;
-      if (g === "ack") { S.cat = "ack"; go("feed"); }
-      else if (g === "polls") openSec("polls");
-      else if (g === "grades") openSec("grades");
-      else if (g === "abs") openSec("absence");
-      else { if (x.dataset.tk) { const seen = JSON.parse(LS("mucom50.seenReplies") || "{}"); seen[x.dataset.tk] = Date.now(); LS("mucom50.seenReplies", JSON.stringify(seen)); } go("tickets"); }
-    }));
+    const el = $("#attn", v); if (!el) return;
+    const pills = [];
+    if (att.ack) pills.push(`<button data-go="ack">✋ ${att.ack} تبليغ يحتاج تأكيدك</button>`);
+    if (att.grades.length) pills.push(`<button data-go="grades">📊 ${att.grades.length === 1 ? "نتيجة جديدة" : att.grades.length + " نتائج جديدة"}</button>`);
+    const ab = att.abs.filter((x) => x.st.lvl > 0); if (ab.length) pills.push(`<button data-go="absence" class="bad">⚠️ ${ab.length === 1 ? esc(ab[0].s.name) + ": " + ab[0].n + " غياب" : ab.length + " مواد عليها إنذار"}</button>`);
+    if (att.replies.length) pills.push(`<button data-go="tickets">💬 ${att.replies.length === 1 ? "رد جديد على طلبك" : att.replies.length + " ردود جديدة"}</button>`);
+    if (att.polls) pills.push(`<button data-go="polls">🗳 ${att.polls === 1 ? "استبيان ينتظرك" : att.polls + " استبيانات تنتظرك"}</button>`);
+    el.hidden = !pills.length; el.innerHTML = pills.join("");
+    $$("[data-go]", el).forEach((x) => (x.onclick = () => { const g = x.dataset.go; if (g === "ack") { S.cat = "ack"; go("feed"); } else if (g === "tickets") { seenReplies(att.replies); go("tickets"); } else openTile(g); }));
+    badge("grades", att.grades.length); badge("absence", ab.length); badge("tickets", att.replies.length); badge("polls", att.polls);
   };
   att.ack = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && a.requireAck && !(S.reads.get(a.id) || {}).ack).length;
   drawAttn();
-  loadReplies().then((r) => { att.replies = r; drawAttn(); try { localStorage.setItem("mucom50.newReplies", String((r || []).length)); } catch {} });
-  loadPolls().then((n) => { att.polls = n || 0; drawAttn(); badge("tools", n || 0); hideEmpty("polls"); });
-  renderToday($("#tt-today")); loadExamsList(); renderAbsence($("#absence")); renderGrades($("#grades"));
-  Promise.all([gradeAlerts().catch(() => []), absenceAlerts().catch(() => [])]).then(([g, a]) => { att.grades = g; att.abs = a; drawAttn(); badge("subj", g.length + a.filter((x) => x.st.lvl > 0).length); });
-  // الأقسام الفارغة تنخفي (للطالب) حتى الصفحة تبقى قصيرة
-  const hideEmpty = (k) => { if (isStaff()) return; const el = document.getElementById(k), d = document.getElementById("ds-" + k); if (!el || !d) return;
-    const f = el.firstElementChild; if (el.children.length === 1 && f.matches("p.muted, .empty") && /ماكو|ما عندك|لا يوجد/.test(el.textContent)) d.hidden = true; };
-  Promise.resolve(loadEvents()).then(() => hideEmpty("events")); Promise.resolve(loadCards()).then(() => hideEmpty("cards")); loadProgress(); Promise.resolve(loadSaved()).then(() => hideEmpty("saved")); loadNotes();
+  loadReplies().then((r) => { att.replies = r || []; drawAttn(); try { localStorage.setItem("mucom50.newReplies", String(att.replies.length)); } catch {} });
+  pollsPending().then((n) => { att.polls = n || 0; drawAttn(); });
+  Promise.all([gradeAlerts().catch(() => []), absenceAlerts().catch(() => [])]).then(([g, a]) => { att.grades = g || []; att.abs = a || []; drawAttn(); });
+  // عدّادات صغيرة على المربعات (من التلفون — بدون سيرفر)
+  Promise.all([myList("notes").catch(() => []), myList("saved").catch(() => [])]).then(([n, s]) => { const a = $("#tb-notes", v), b = $("#tb-saved", v); if (a && n.length) a.textContent = n.length; if (b && s.length) b.textContent = s.length; });
+}
+function seenReplies(list) { try { const seen = JSON.parse(LS("mucom50.seenReplies") || "{}"); (list || []).forEach((t) => (seen[t.id] = Date.now())); LS("mucom50.seenReplies", JSON.stringify(seen)); } catch {} }
+// 🔐 سطر الطمأنة: كل شي محفوظ بالتلفون + متى آخر نسخة احتياطية
+async function safeLine(v) {
+  const el = $("#dd-safe", v); if (!el || !S.user || S.guest) { if (el) el.innerHTML = S.guest ? "🔐 تقدّمك محفوظ بهالتلفون" : ""; return; }
+  const VA = await import("./vault.js"); await VA.ready(S).catch(() => {});
+  const st = VA.status(S.user.uid); if (!st) return;
+  const when = st.at ? ago(st.at) : "";
+  el.innerHTML = `🔐 ملاحظاتك ومحفوظاتك وتقدّمك محفوظة <b>بتلفونك</b> تلقائياً${when ? ` · آخر نسخة احتياطية ${when}` : " · أول نسخة احتياطية تنعمل اليوم"} <button class="lnk" id="dd-bk">انسخ هسه</button>`;
+  $("#dd-bk", el).onclick = async (e) => { e.target.disabled = true; e.target.textContent = "…"; const ok = await VA.backup(S, true); toast(ok ? "✓ انعملت نسخة احتياطية" : "ما تغيّر شي من آخر نسخة"); safeLine(v); };
+}
+// كل مربع يفتح ورقة بمحتواه (نفس الأقسام السابقة، بس ما تطوّل الصفحة)
+function openTile(k) {
+  if (k === "tickets") return go("tickets");
+  const t = TILES.find((x) => x.k === k); if (!t) return;
+  const extra = k === "notes" ? `<button class="btn sm" id="add-note">${icon.plus.replace(/24/g, "16")} ملاحظة جديدة</button>`
+    : k === "events" && isStaff() ? `<button class="btn sm" id="add-ev">${icon.plus.replace(/24/g, "16")} موعد</button>`
+    : k === "polls" && isStaff() ? `<button class="btn sm" id="add-poll">${icon.plus.replace(/24/g, "16")} استبيان</button>` : "";
+  const b = openSheet(`<div class="dd-sheet"><h2>${t.ic} ${t.t}</h2>${t.h ? `<p class="sec-hint">${t.h}</p>` : ""}${extra ? `<div class="dd-add">${extra}</div>` : ""}
+    <div id="${k}"><div class="skel sm"></div></div>
+    ${k === "exams" ? `<div class="fo-cal"><span>📅 أضف للتقويم مالتك:</span><button class="btn sm" id="ics-ex">الامتحانات</button><button class="btn sm" id="ics-tt">محاضراتي</button></div>` : ""}</div>`, "full");
+  const el = $("#" + k, b);
+  const run = { exams: loadExamsList, grades: () => renderGrades(el), absence: () => renderAbsence(el), events: loadEvents, cards: loadCards, notes: loadNotes, saved: loadSaved, polls: loadPolls }[k];
+  Promise.resolve(run && run()).then(() => { if (el && !el.innerHTML.trim()) el.innerHTML = `<p class="muted small pad">ماكو شي هنا هسه.</p>`; }).catch((e) => console.error(e));
+  $$("#ics-ex, #ics-tt", b).forEach((x) => (x.onclick = () => import("./focus.js").then((m) => m.exportICS(x.id === "ics-ex" ? "exams" : "classes"))));
+  const an = $("#add-note", b); if (an) an.onclick = () => openNote();
+  const ae = $("#add-ev", b); if (ae) ae.onclick = () => openEvent();
+  const ap = $("#add-poll", b); if (ap) ap.onclick = () => openPollEditor();
 }
 
 /* ---------- بطاقة الطالب ---------- */
@@ -141,9 +141,10 @@ async function drawCountdown(list) {
       ${live ? `<div class="cd-today">${ev.hasTime ? "هسه! بالتوفيق 🤍" : "اليوم / هالأسبوع — بالتوفيق 🤍"}</div>`
         : ev.hasTime ? `<div class="cd-num"><div><b>${d}</b><small>يوم</small></div><div><b>${h}</b><small>ساعة</small></div><div><b>${m}</b><small>دقيقة</small></div></div>`
         : `<div class="cd-num one"><div><b>${Math.ceil((ev.at - t) / DAY)}</b><small>${Math.ceil((ev.at - t) / DAY) === 1 ? "يوم (باجر)" : "يوم"}</small></div></div>`}
-      ${ev.x ? `<button class="btn block cd-scope" id="cd-scope">📚 مادة الامتحان<span id="cd-left"></span></button>` : ""}
+      ${ev.x ? `<div class="cd-acts"><button class="btn cd-scope" id="cd-scope">📚 مادة الامتحان<span id="cd-left"></span></button><button class="btn primary cd-zone" id="cd-zone">⚡ ادرس لها</button></div>` : ""}
     </div>`;
     const cs = $("#cd-scope", box); if (cs) { cs.onclick = () => openExamScope(ev.x, fmtExamWhen); if (leftTxt) $("#cd-left", box).textContent = leftTxt; }
+    const cz = $("#cd-zone", box); if (cz) cz.onclick = () => (window.__enterZone ? window.__enterZone(cz) : go("study"));
   };
   paint(); ticker = setInterval(paint, 30000);
 }
@@ -237,11 +238,11 @@ function openNote(n = null) {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const text = f.t.value.trim(); if (!text) return toast("اكتب شي", "err");
-    const id = n ? n.id : S.api.newId(`users/${S.user.uid}/notes`);
-    try { await S.api.set(`users/${S.user.uid}/notes/${id}`, { text, lecId: "", lecTitle: "", subject: "", updatedAt: NOW }); closeSheet(); toast("انحفظت"); loadNotes(); }
+    const id = n ? n.id : newNoteId();
+    try { await noteSet(id, { text, lecId: n ? n.lecId || "" : "", lecTitle: n ? n.lecTitle || "" : "", subject: n ? n.subject || "" : "" }); closeSheet(); toast("انحفظت بتلفونك ✓"); loadNotes(); }
     catch (err) { console.error(err); toast("تعذر الحفظ", "err"); }
   };
-  confirmClick($("#ndel", b), async () => { await S.api.del(`users/${S.user.uid}/notes/${n.id}`); closeSheet(); loadNotes(); });
+  confirmClick($("#ndel", b), async () => { await noteDel(n.id); closeSheet(); loadNotes(); });
 }
 
 /* ---------- المواعيد ---------- */
@@ -312,22 +313,28 @@ async function loadCards() {
 }
 
 /* ---------- الاستبيانات ---------- */
+// البيانات لحالها (حتى نحسب «ينتظرك استبيان» بدون ما نرسم القائمة)
+async function pollsData() {
+  const q = () => S.api.query("polls", { orderBy: [["createdAt", "desc"]], limit: 10 });
+  const list = (isStaff() ? await q() : await vcached("polls", pv("pollVer"), 15 * 6e4, q)).filter((p) => isStaff() || targetsMe(p.target));
+  // تصويتي: إذا صوّتت ينحفظ للأبد (ما يتغيّر)، وإذا لا نتأكد بس ويا تحديث قائمة الاستبيانات
+  const vk = "vote." + S.user.uid, V = vcGet(vk, 0, 365 * 864e5) || {};
+  const mine = await Promise.all(list.map(async (p) => {
+    const c = V[p.id]; if (c && c.choice != null) return c;
+    if (c === 0 && vcGet("polls", pv("pollVer"), 15 * 6e4) !== undefined) return null;
+    const d = await S.api.get(`polls/${p.id}/votes/${S.user.uid}`).catch(() => undefined);
+    if (d !== undefined) V[p.id] = d ? { choice: d.choice } : 0;
+    return d || null;
+  }));
+  vcSet(vk, 0, V);
+  return { list, mine };
+}
+async function pollsPending() { if (S.guest) return 0; try { const { list, mine } = await pollsData(); return list.filter((p, i) => isOpen(p) && !mine[i] && targetsMe(p.target)).length; } catch { return 0; } }
 async function loadPolls() {
   const el = $("#polls"); if (!el) return;
   try {
-    const q = () => S.api.query("polls", { orderBy: [["createdAt", "desc"]], limit: 10 });
-    const list = (isStaff() ? await q() : await vcached("polls", pv("pollVer"), 15 * 6e4, q)).filter((p) => isStaff() || targetsMe(p.target));
+    const { list, mine } = await pollsData();
     if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو استبيانات.</p>`; return 0; }
-    // تصويتي: إذا صوّتت ينحفظ للأبد (ما يتغيّر)، وإذا لا نتأكد بس ويا تحديث قائمة الاستبيانات
-    const vk = "vote." + S.user.uid, V = vcGet(vk, 0, 365 * 864e5) || {};
-    const mine = await Promise.all(list.map(async (p) => {
-      const c = V[p.id]; if (c && c.choice != null) return c;
-      if (c === 0 && vcGet("polls", pv("pollVer"), 15 * 6e4) !== undefined) return null;
-      const d = await S.api.get(`polls/${p.id}/votes/${S.user.uid}`).catch(() => undefined);
-      if (d !== undefined) V[p.id] = d ? { choice: d.choice } : 0;
-      return d || null;
-    }));
-    vcSet(vk, 0, V);
     el.innerHTML = list.map((p, i) => pollCard(p, mine[i])).join("");
     list.forEach((p, i) => bindPoll(p, mine[i]));
     return list.filter((p, i) => isOpen(p) && !mine[i] && targetsMe(p.target)).length;
@@ -404,20 +411,4 @@ async function openPollAdmin(p) {
   const c = $("#pclose", b); if (c) c.onclick = async () => { await S.api.update(`polls/${p.id}`, { closesAt: NOW }); toast("انسد الاستبيان"); closeSheet(); loadPolls(); };
   $("#pcsv", b).onclick = () => downloadCSV(`poll-${p.id}.csv`, [["الخيار", "الكل", ...groups], ...p.options.map((o, i) => [o, cnt(null, i), ...groups.map((g) => cnt(g, i))])]);
   confirmClick($("#pdel", b), async () => { await S.api.del(`polls/${p.id}`); audit("poll_delete", p.id, p.question); closeSheet(); loadPolls(); });
-}
-
-/* ---------- ترتيب وإخفاء الأقسام ---------- */
-function customize(v) {
-  const L = layout(); let ord = orderedSecs().map((x) => x.k); const hid = new Set(L.hidden || []);
-  const b = openSheet(`<div class="form"><h2>ترتيب «دراستي»</h2><p class="muted small">رتّب الأقسام حسب ما يناسبك، وخفي اللي ما تحتاجه. التغيير بتلفونك بس.</p><ul class="cz"></ul>
-    <div class="two"><button class="btn" id="cz-r">رجّع الترتيب الأصلي</button><button class="btn primary" id="cz-s">حفظ</button></div></div>`);
-  const draw = () => { $(".cz", b).innerHTML = ord.map((k, i) => { const x = SECS.find((y) => y.k === k);
-    return `<li class="${hid.has(k) ? "off" : ""}"><label class="switch sm"><input type="checkbox" data-v="${k}" ${hid.has(k) ? "" : "checked"}><i></i></label><span>${x.t}</span>
-      <button class="btn sm" data-up="${i}" ${i ? "" : "disabled"}>↑</button><button class="btn sm" data-dn="${i}" ${i < ord.length - 1 ? "" : "disabled"}>↓</button></li>`; }).join("");
-    $$("[data-v]", b).forEach((c) => (c.onchange = () => { c.checked ? hid.delete(c.dataset.v) : hid.add(c.dataset.v); draw(); }));
-    $$("[data-up]", b).forEach((c) => (c.onclick = () => { const i = +c.dataset.up; [ord[i - 1], ord[i]] = [ord[i], ord[i - 1]]; draw(); }));
-    $$("[data-dn]", b).forEach((c) => (c.onclick = () => { const i = +c.dataset.dn; [ord[i + 1], ord[i]] = [ord[i], ord[i + 1]]; draw(); })); };
-  draw();
-  $("#cz-r", b).onclick = () => { saveLayout({ open: L.open || {} }); closeSheet(); renderInfo(v); };
-  $("#cz-s", b).onclick = () => { saveLayout({ ...layout(), order: ord, hidden: [...hid] }); closeSheet(); renderInfo(v); toast("انحفظ الترتيب"); };
 }

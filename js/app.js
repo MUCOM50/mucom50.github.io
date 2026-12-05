@@ -116,6 +116,7 @@ export async function loadStaticAnns() {
   } catch { return null; }
 }
 function startFeed() {
+  import("./vault.js").then((m) => m.boot(S)).catch(() => {}); // 🔐 حفظ تلقائي بالتلفون + نسخة احتياطية يومية
   if (S._feedUnsub) S._feedUnsub();
   S.reads = new Map(); S.checked = new Set(); S.older = []; S.moreOlder = true; S.known = null;
   if (!isStaff()) return startFeedLight();

@@ -6,17 +6,13 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick } from "./ui.js"
 let R = null, A = null;
 const path = () => `users/${S.user.uid}/meta/absences`;
 export async function loadRules() { if (R) return R; try { R = await (await fetch("data/absence.json", { cache: "no-cache" })).json(); } catch { R = null; } return R; }
-// الطالب بس يكتبها، فنحفظ نسخة بالتلفون (نتأكد من السيرفر كل 12 ساعة لو يستعمل أكثر من جهاز)
-const lk = () => "mucom50.abs." + S.user.uid;
+// الطالب بس يكتبها → تنحفظ بتلفونه (الخزنة)، والنسخة الاحتياطية اليومية ترجعها إذا بدّل تلفونه
 async function loadMine(force = false) {
   if (A && !force) return A;
-  if (!force) { try { const c = JSON.parse(localStorage.getItem(lk()) || "null"); if (c && Date.now() - c.t < 12 * 36e5) return (A = c.d || {}); } catch {} }
-  let d; try { d = await S.api.get(path()); } catch { return (A = A || {}); }
-  A = (d && d.subj) || {};
-  try { localStorage.setItem(lk(), JSON.stringify({ t: Date.now(), d: A })); } catch {}
-  return A;
+  const VA = await import("./vault.js"); await VA.ready(S).catch(() => {});
+  return (A = { ...VA.absGet(S.user.uid) });
 }
-async function saveMine() { await S.api.set(path(), { subj: A, updatedAt: NOW }); try { localStorage.setItem(lk(), JSON.stringify({ t: Date.now(), d: A })); } catch {} }
+async function saveMine() { const VA = await import("./vault.js"); VA.absSet(S.user.uid, A); }
 export function statusOf(sub, n) {
   const passed = sub.levels.filter((l) => n >= l.n), cur = passed.at(-1) || null, next = sub.levels.find((l) => n < l.n) || null;
   const fail = sub.levels.find((l) => l.fail) || sub.levels.at(-1);

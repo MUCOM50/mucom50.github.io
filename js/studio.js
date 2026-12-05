@@ -564,7 +564,7 @@ export async function renderStudyTab(v) {
   $$("[data-ex]", v).forEach((b) => (b.onclick = () => { const e = exs[+b.dataset.ex], nx = e.lecs.find((l) => !done.has(l.id)) || e.lecs.slice().sort((a, c) => lecScore(a.id, done) - lecScore(c.id, done))[0]; open(nx ? { subject: e.d.c.k, lec: nx.id } : { subject: e.d.c.k }); }));
 
   ZCTX = { L, exs, done, byId, open };
-  // دوري الكروبات (قراءة وحدة بالساعة)
+  // دوري الكروبات (قراءة وحدة كل 3 ساعات)
   G.leagueSync().then((Lg) => { const el = $("#zx-lg", v); if (!el) return; if (Lg && Lg.off && isStaff()) { el.innerHTML = `<div class="zl zl-off"><b>دوري الكروبات مو مفعّل</b><p class="zc-s small">يحتاج قاعدة Firestore وحدة. انسخها وحطها داخل <code>match /databases/{database}/documents</code> بقواعد Firestore.</p><button class="btn sm" id="zl-cp">انسخ القاعدة</button></div>`; $("#zl-cp", el).onclick = () => navigator.clipboard.writeText(G.LEAGUE_RULES).then(() => toast("انسخت ✓")); } else el.innerHTML = G.leagueHtml(Lg); }).catch(() => {});
   // الأوسمة الجديدة + الترقية (بعد ما ترجع من جلسة)
   { const eve = td >= 3600 && exs.some((e) => e.x.at - Date.now() < 36 * 36e5 && e.x.at > Date.now());

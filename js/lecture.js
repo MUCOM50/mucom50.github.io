@@ -1,6 +1,6 @@
 // صفحة المحاضرة الواحدة: ملف المحاضرة + ملاحظات الطلبة + فيديوات الشرح + ملاحظتي الخاصة
 import { NOW } from "./data.js";
-import { S, isStaff, canLectures, audit, getLecturesOf, needMember } from "./state.js";
+import { S, isStaff, canLectures, audit, getLecturesOf, needMember, noteGet, noteSet, noteDel, savedHas, savedSet, vcached, vcDrop } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, ago, icon, linkify , numLabel } from "./ui.js";
 
 const KINDS = { theory: "نظري", practical: "عملي" };
@@ -34,7 +34,7 @@ export function fileBtn(x) {
 }
 
 /* ---------- المحفوظات (المحاضرات اللي حفظها الطالب) ---------- */
-export async function isSaved(id) { try { return !!(await S.api.get(`users/${S.user.uid}/saved/${id}`)); } catch { return false; } }
+export async function isSaved(id) { try { return await savedHas(id); } catch { return false; } } // بالتلفون — بدون قراءة
 
 /* ---------- فتح صفحة المحاضرة ---------- */
 // ctx: { subjName, done:Set, onDone(id), onEdit(l), onChange() }
@@ -86,8 +86,7 @@ export async function openLecturePage(l, ctx = {}) {
     if (needMember()) return;
     const x = $("#lp-save", b); x.disabled = true;
     try {
-      if (saved) await S.api.del(`users/${S.user.uid}/saved/${l.id}`);
-      else await S.api.set(`users/${S.user.uid}/saved/${l.id}`, { at: NOW, title: String(l.title).slice(0, 140), subject: ctx.subjName || "" });
+      await savedSet(l.id, saved ? null : { title: String(l.title).slice(0, 140), subject: ctx.subjName || "" });
       saved = !saved; x.className = "btn sm " + (saved ? "primary-soft" : ""); x.textContent = saved ? "★ محفوظة" : "☆ حفظ";
       toast(saved ? "انحفظت — تلگاها بـ«دراستي»" : "انشالت من المحفوظات"); ctx.onChange && ctx.onChange();
     } catch (e) { console.error(e); toast("تعذر", "err"); } finally { x.disabled = false; }
@@ -106,7 +105,8 @@ export async function openLecturePage(l, ctx = {}) {
   $$("[data-t]", b).forEach((x) => (x.onclick = () => { tab = x.dataset.t; $$("[data-t]", b).forEach((y) => y.classList.toggle("on", y === x)); draw(); }));
 
   const load = async () => {
-    try { list = await S.api.query(`lectures/${l.id}/contribs`); } catch (e) { console.error(e); list = []; }
+    // إضافات الطلاب: تنحفظ بالتلفون 20 دقيقة (فتح نفس المحاضرة مرة ثانية = صفر قراءات)، وتنمسح لما تضيف/تحذف/تعجب
+    try { list = (await vcached("ct." + l.id, 0, 20 * 6e4, () => S.api.query(`lectures/${l.id}/contribs`))).slice(); } catch (e) { console.error(e); list = []; }
     list.sort((a, c) => (c.likes || []).length - (a.likes || []).length || (c.createdAt || 0) - (a.createdAt || 0));
     const nN = list.filter((x) => x.type === "note").length, nV = list.filter((x) => x.type === "video").length + offVids.length;
     $("#n-notes", b).textContent = nN || ""; $("#n-videos", b).textContent = nV || "";
@@ -165,14 +165,14 @@ export async function openLecturePage(l, ctx = {}) {
       const L = new Set(c.likes || []), had = L.has(S.user.uid);
       had ? L.delete(S.user.uid) : L.add(S.user.uid);
       const prev = c.likes; c.likes = [...L]; draw();
-      try { await S.api.update(`lectures/${l.id}/contribs/${c.id}`, { likes: c.likes }); }
+      try { await S.api.update(`lectures/${l.id}/contribs/${c.id}`, { likes: c.likes }); vcDrop("ct." + l.id); }
       catch (e) { console.error(e); c.likes = prev; draw(); toast("تعذر", "err"); }
     }));
     $$("[data-del]", el).forEach((x) => confirmClick(x, async () => {
       const c = list.find((y) => y.id === x.dataset.del);
       try {
         const cx = (list || []).find((y) => y.id === x.dataset.del);
-        await S.api.del(`lectures/${l.id}/contribs/${x.dataset.del}`);
+        await S.api.del(`lectures/${l.id}/contribs/${x.dataset.del}`); vcDrop("ct." + l.id);
         if (cx && cx.img) S.api.del(`nimg/${cx.img}`).catch(() => {});
         if (c && c.uid !== S.user.uid) audit("contrib_delete", l.id, `${c.authorName}: ${c.title || c.body || ""}`.slice(0, 200));
         list = list.filter((y) => y.id !== x.dataset.del); await load(); draw(); toast("انحذف");
@@ -220,6 +220,7 @@ export async function openLecturePage(l, ctx = {}) {
           await S.api.set(`nimg/${img}`, { d: imgD, uid: S.user.uid, lec: l.id, at: NOW });
           (await import("./annimg.js")).setNoteImg(img, imgD);
         }
+        vcDrop("ct." + l.id);
         await S.api.add(`lectures/${l.id}/contribs`, { type, title: title || "", body, url, uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, subgroup: S.profile.subgroup, likes: [], createdAt: NOW, ...(img ? { img } : {}) });
         box.innerHTML = ""; await load(); draw(); toast("انتشرت — شكراً 🙏");
       } catch (err) { console.error(err); toast("تعذر النشر", "err"); btn.disabled = false; }
@@ -228,20 +229,20 @@ export async function openLecturePage(l, ctx = {}) {
   };
   // ملاحظتي الخاصة: وحدة لكل محاضرة، محد يشوفها غيري، وتنحفظ وحدها
   const drawMine = async (el) => {
-    if (mine === null) { try { mine = (await S.api.get(`users/${S.user.uid}/notes/${l.id}`)) || { text: "" }; } catch { mine = { text: "" }; } }
+    if (mine === null) { try { mine = (await noteGet(l.id)) || { text: "" }; } catch { mine = { text: "" }; } }
     el.innerHTML = `<p class="sec-hint">ملاحظة خاصة بيك — محد يشوفها غيرك، وتطلعلك بـ«دراستي».</p>
       <textarea id="myn" class="mynote" rows="9" maxlength="5000" dir="auto" placeholder="اكتب شنو تريد تتذكر من هالمحاضرة…">${esc(mine.text || "")}</textarea>
-      <p class="muted small" id="mys">${mine.updatedAt ? "آخر حفظ " + ago(mine.updatedAt) : "تنحفظ تلقائياً وانت تكتب"}</p>`;
+      <p class="muted small" id="mys">${mine.updatedAt ? "آخر حفظ " + ago(mine.updatedAt) : "تنحفظ تلقائياً بتلفونك وانت تكتب"}</p>`;
     const ta = $("#myn", el), st = $("#mys", el); let t;
     const save = async () => {
       const text = ta.value.trim();
       try {
-        if (!text) { if (mine.text) await S.api.del(`users/${S.user.uid}/notes/${l.id}`); mine = { text: "" }; st.textContent = "فارغة"; return; }
-        await S.api.set(`users/${S.user.uid}/notes/${l.id}`, { text, lecId: l.id, lecTitle: String(l.title).slice(0, 140), subject: ctx.subjName || "", updatedAt: NOW });
+        if (!text) { if (mine.text) await noteDel(l.id); mine = { text: "" }; st.textContent = "فارغة"; return; }
+        await noteSet(l.id, { text, lecId: l.id, lecTitle: String(l.title).slice(0, 140), subject: ctx.subjName || "" });
         mine = { text, updatedAt: Date.now() }; st.textContent = "انحفظت ✓"; ctx.onChange && ctx.onChange();
       } catch (e) { console.error(e); st.textContent = "تعذر الحفظ"; }
     };
-    ta.oninput = () => { st.textContent = "…"; clearTimeout(t); t = setTimeout(save, 900); };
+    ta.oninput = () => { st.textContent = "…"; clearTimeout(t); t = setTimeout(save, 500); };
     ta.onblur = () => { clearTimeout(t); save(); };
   };
 
