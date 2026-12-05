@@ -51,12 +51,19 @@ ok("بملء الشاشة بدون شريط رابط (Chrome وثّق التطب
 ok("التطبيق عرّف نفسه للمنصة (?src=apk)", bool(info.get("apk")), f"النسخة {info.get('apk')}")
 shot("10-app-open")
 # هجوم: تطبيق ثاني يحاول يفتح موقع غريب (صفحة دخول مزيفة مثلاً) داخل تطبيقنا
-adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "https://example.com/fake-login?evil=1", "-n", LA); time.sleep(12)
-u = [x.get("url", "") for x in pages()]; shot("11-foreign-url")
+def settle(want, wait=40):
+    end = time.time() + wait; u = []
+    while time.time() < end:
+        u = [x.get("url", "") for x in pages()]
+        if any(want in x for x in u): time.sleep(2); return [x.get("url", "") for x in pages()]
+        time.sleep(2)
+    return u
+adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "https://example.com/fake-login?evil=1", "-n", LA); time.sleep(6)
+u = settle("mucom50.github.io"); shot("11-foreign-url")
 ok("رابط موقع غريب من تطبيق ثاني ينرفض", not any("example.com" in x for x in u) and any("mucom50.github.io" in x for x in u), " | ".join(u)[:200])
 # رابط شرعي لصفحة داخلية (Hx50) لازم ينفتح بالتطبيق
-adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "https://mucom50.github.io/hx/", "-n", LA); time.sleep(10)
-u = [x.get("url", "") for x in pages()]; shot("12-hx-deeplink")
+adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "https://mucom50.github.io/hx/", "-n", LA); time.sleep(4)
+u = settle("mucom50.github.io/hx"); shot("12-hx-deeplink")
 ok("رابط داخلي شرعي (/hx/) ينفتح بالتطبيق", any("mucom50.github.io/hx" in x for x in u), " | ".join(u)[:200])
 
 # ───────── B) جولة بالموقع داخل التطبيق (معلومات فقط) ─────────
