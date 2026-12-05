@@ -10,7 +10,7 @@ import { renderAbsence, absenceAlerts } from "./absence.js";
 import { renderGrades, gradeAlerts, activeSets, myRow } from "./grades.js";
 
 const DAY = 864e5;
-const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); if (t) t.click(); };
+const go = (tab) => { const t = document.querySelector(`[data-tab="${tab}"]`); if (t) t.click(); else if (window.__goTab) window.__goTab(tab); };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 let ticker = null;
 
@@ -54,7 +54,8 @@ export async function renderInfo(v) {
   const secs = orderedSecs().filter((x) => !hidden.has(x.k) && x.tab === tab);
   v.innerHTML = `<section class="info space">
     <nav class="dtabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-dtab="${k}" class="${k === tab ? "on" : ""}">${t}<i class="dt-b" id="dtb-${k}"></i></button>`).join("")}</nav>
-    ${tab === "today" ? `<div id="idcard">${idCard()}</div><button class="st-entry" id="st-entry"><span>🎧</span><div><b>وضع الدراسة</b><small>اختار أي مادة — المساعد يرتّبلك خطة حسبها وحسب امتحانك</small></div><i>←</i></button><div id="count"></div><div id="myday"></div>` : ""}
+    ${tab === "today" ? `<div id="idcard">${idCard()}</div><button class="st-entry" id="st-entry"><span>🎧</span><div><b>وضع الدراسة</b><small>اختار أي مادة — المساعد يرتّبلك خطة حسبها وحسب امتحانك</small></div><i>←</i></button><button class="tk-entry" data-gotk><span>📨</span><div><b>طلباتي واعتراضاتي</b><small>سؤال، اعتراض درجة، شكوى أو اقتراح — والرد يوصلك هنا</small></div><i>←</i></button><div id="count"></div><div id="myday"></div>` : ""}
+    ${tab === "tools" ? `<button class="tk-entry" data-gotk><span>📨</span><div><b>طلباتي واعتراضاتي</b><small>قدّم طلب أو شوف الردود</small></div><i>←</i></button>` : ""}
     ${tab === "subj" ? `<button class="st-entry" id="st-entry"><span>🎧</span><div><b>وضع الدراسة لكل المواد</b><small>شاشة تركيز + خطة ذكية + استذكار نشط</small></div><i>←</i></button>` : ""}
     ${secs.map((x) => x.k === "subs" ? `<div class="ms-wrap" id="ds-subs">${x.body}</div>${secs.length > 1 ? `<p class="ms-sep"><span>أو حسب النوع</span></p>` : ""}` : `<details class="ds" id="ds-${x.k}" ${(op[x.k] ?? x.open) ? "open" : ""}><summary class="sec-head"><h2>${x.t}</h2><span class="ds-x">${typeof x.extra === "function" ? x.extra() : x.extra || ""}<i class="ds-c"></i></span></summary>${x.body}</details>`).join("")}
     <p class="muted small" style="text-align:center"><button class="lnk" data-custom>⚙️ ترتيب وإخفاء الأقسام</button></p>
@@ -94,7 +95,7 @@ export async function renderInfo(v) {
   };
   att.ack = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && a.requireAck && !(S.reads.get(a.id) || {}).ack).length;
   drawAttn();
-  loadReplies().then((r) => { att.replies = r; drawAttn(); });
+  loadReplies().then((r) => { att.replies = r; drawAttn(); try { localStorage.setItem("mucom50.newReplies", String((r || []).length)); } catch {} });
   loadPolls().then((n) => { att.polls = n || 0; drawAttn(); badge("tools", n || 0); hideEmpty("polls"); });
   renderToday($("#tt-today")); loadExamsList(); renderAbsence($("#absence")); renderGrades($("#grades"));
   Promise.all([gradeAlerts().catch(() => []), absenceAlerts().catch(() => [])]).then(([g, a]) => { att.grades = g; att.abs = a; drawAttn(); badge("subj", g.length + a.filter((x) => x.st.lvl > 0).length); });

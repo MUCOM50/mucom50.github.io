@@ -14,6 +14,7 @@ export async function renderTickets(v) {
   load();
 }
 async function load() {
+  try { localStorage.setItem("mucom50.newReplies", "0"); } catch {}
   const el = $("#tlist"); if (!el) return;
   try {
     let list = isStaff()
