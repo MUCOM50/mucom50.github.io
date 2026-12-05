@@ -38,10 +38,19 @@ const body = (h) => { const b = $("#sl-b", R); b.innerHTML = h; b.scrollTop = 0;
 /* ====================== 🔬 المايكروسكوب الحي ====================== */
 const ID_K = ["adult", "egg", "scolex", "mature", "gravid", "cyst", "sand", "cercaria"]; // مو بطاقات ولا دورات حياة (بيها الجواب مكتوب)
 let TM = null;
+// أسماء عامة للمراحل بالاختيارات (حتى الاختيار الصح ما ينكشف من اسمه)
+const STG = { adult: "Adult", egg: "Egg / Ovum", scolex: "Scolex", mature: "Mature segment", gravid: "Gravid segment", cyst: "Cyst (larval stage)", sand: "Hydatid sand", cercaria: "Cercaria" };
+// صور المايكروسكوب: مجموعة منتقاة يدوياً — كل صورة سلايد وحدة (مو كولاج)، بدون أي كتابة تكشف الجواب، ومربّعة ومتوسّطة
+let MIC = null;
+const micSet = () => (MIC = MIC || fetch("data/para2/mic.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}))); 
+const MIMG = (f) => `data/para2/mic/${f}`;
 async function pool() {
-  const M = await K.fileImgs();
-  return K.IDS.flatMap((i) => (M[i] || []).filter((x) => ID_K.includes(x.k) && !x.lbl).map((x) => ({ ...x, i }))); // بدون الصور اللي مكتوب عليها الجواب
+  const M = await micSet();
+  return K.IDS.flatMap((i) => (M[i] || []).map((x) => ({ ...x, i })));
 }
+// شرائح Schistosoma (بالغات/بيوض/سركاريا) وبيضة Taenia: الامتحان يقبل الجنس (ما تتميّز على مستوى النوع إلا بالشوكة)
+const nameOf = (x) => (x.gen ? (x.i.startsWith("s") ? "Schistosoma spp." : "Taenia spp.") : K.P(x.i).n);
+const genNote = (x) => (!x.gen ? "" : x.i.startsWith("s") ? (x.k === "egg" ? "شوف الشوكة: terminal = S. haematobium · lateral = S. mansoni · knob صغير = S. japonicum." : "البالغات والسركاريا ما تتميّز على مستوى النوع — يكفي Schistosoma spp.") : "بيضة T. saginata و T. solium ما تتميّز — اكتب Taenia spp. egg.");
 async function micSetup() {
   head("🔬 المايكروسكوب الحي");
   const P = await pool(), d = ld(), miss = P.filter((x) => d.mic[x.f] === 0);
@@ -68,7 +77,7 @@ function micRun(L, T, res) {
   const focusAt = 25 + Math.random() * 50, lightAt = 50;
   head("🔬 المايكروسكوب الحي", `<span dir="ltr">${k + 1}/${L.length}</span>`);
   const b = body(`<div class="sl-mic">
-    <div class="sl-eye" id="sl-eye"><div class="sl-slide" id="sl-sl" style="background-image:url('${IMG(x.f)}')"></div><i class="sl-vig"></i><i class="sl-ptr"></i></div>
+    <div class="sl-eye" id="sl-eye"><div class="sl-slide" id="sl-sl" style="background-image:url('${MIMG(x.f)}')"></div><i class="sl-vig"></i><i class="sl-ptr"></i></div>
     ${T ? `<div class="sl-time"><i id="sl-tb"></i><span id="sl-tt"></span></div>` : ""}
     <div class="sl-ctl">
       <label><span>🎯 فوكس</span><input type="range" id="sl-f" min="0" max="100" value="${Math.random() < 0.5 ? 2 : 98}"></label>
@@ -78,7 +87,7 @@ function micRun(L, T, res) {
     <div class="sl-q">
       <p class="sl-qh"><b dir="ltr">Q A — Identify</b><small>(اسم الطفيلي + المرحلة)</small></p>
       <input id="sl-a" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Taenia solium">
-      <div class="sl-stg" id="sl-stg">${shuffle([...new Set([x.k, ...shuffle(ID_K.filter((y) => y !== x.k)).slice(0, 3)])]).map((y) => `<button data-k="${y}" dir="ltr">${esc(K.kName(x.i, y))}</button>`).join("")}</div>
+      <div class="sl-stg" id="sl-stg">${shuffle([...new Set([x.k, ...shuffle(ID_K.filter((y) => y !== x.k)).slice(0, 3)])]).map((y) => `<button data-k="${y}" dir="ltr">${esc(STG[y])}</button>`).join("")}</div>
       <p class="sl-qh"><b dir="ltr">Q B — ${esc(br[1])}</b><small>جاوب براسك أو اكتب</small></p>
       <textarea id="sl-qb" rows="2" dir="auto" placeholder="اختياري…"></textarea>
       <button class="sl-cta" id="sl-ok">✓ سلّم المحطة</button>
@@ -105,7 +114,7 @@ function micRun(L, T, res) {
   if (T) { TM = setInterval(() => { const left = Math.max(0, T - (Date.now() - t0) / 1000); const tb = $("#sl-tb", b); if (!tb) return clearInterval(TM); tb.style.width = `${(left / T) * 100}%`; $("#sl-tt", b).textContent = `${Math.ceil(left)} ث`; tb.parentElement.classList.toggle("hot", left < 15); if (left <= 0) { clearInterval(TM); toast("⏰ خلص وقت المحطة — انتقل"); submit(true); } }, 250); }
   const submit = (late = false) => {
     clearInterval(TM);
-    const ans = $("#sl-a", b).value.trim(), chk = K.checkA(ans, p.n, p.gen), stOk = stg === x.k;
+    const ans = $("#sl-a", b).value.trim(), chk = K.checkA(ans, p.n, p.gen || x.gen), stOk = stg === x.k;
     const r = { x, ans, ok: chk.ok, caps: chk.caps, stOk, br, qb: $("#sl-qb", b).value.trim(), late, secs: Math.round((Date.now() - t0) / 1000) };
     const d = ld(); d.mic[x.f] = chk.ok && stOk ? 1 : 0; sv(d);
     micReveal(L, T, res.concat(r));
@@ -116,13 +125,13 @@ function micRun(L, T, res) {
 function micReveal(L, T, res) {
   const r = res[res.length - 1], p = K.P(r.x.i);
   const b = body(`<div class="sl-mic">
-    <div class="sl-eye sharp done"><div class="sl-slide" style="background-image:url('${IMG(r.x.f)}')"></div><i class="sl-vig"></i></div>
+    <div class="sl-eye sharp done"><div class="sl-slide" style="background-image:url('${MIMG(r.x.f)}')"></div><i class="sl-vig"></i></div>
     <div class="sl-rev ${r.ok && r.stOk ? "ok" : "no"}">
       <h3>${r.ok && r.stOk ? "✓ صح" : r.ok ? "½ الطفيلي صح — المرحلة غلط" : "✗ غلط"}</h3>
-      <p class="sl-ans">${sci(p.n)} — <b dir="ltr">${esc(K.kName(r.x.i, r.x.k))}</b></p>
+      <p class="sl-ans">${sci(nameOf(r.x))} — <b dir="ltr">${esc(K.kName(r.x.i, r.x.k))}</b></p>${genNote(r.x) ? `<p class="sl-mine">ℹ️ ${esc(genNote(r.x))}</p>` : ""}
       ${r.ans ? `<p class="sl-mine">جوابك: <span dir="ltr">${esc(r.ans)}</span></p>` : ""}
       ${r.caps ? `<p class="sl-warn">⚠️ ${esc(r.caps)}</p>` : ""}
-      ${(p.sp.find((s) => s.k === r.x.k) || {}).d ? `<p class="sl-key">🔑 <span dir="ltr">${esc(p.sp.find((s) => s.k === r.x.k).d)}</span></p>` : ""}
+      ${!r.x.gen && (p.sp.find((s) => s.k === r.x.k) || {}).d ? `<p class="sl-key">🔑 <span dir="ltr">${esc(p.sp.find((s) => s.k === r.x.k).d)}</span></p>` : ""}
       <details class="sl-qbm" open><summary dir="ltr">Q B — ${esc(r.br[1])}</summary><p dir="ltr">${esc(p.f[r.br[0]] || "").replace(/\n/g, "<br>")}</p>
         <div class="sl-sg"><span>قيّم جوابك:</span><button data-g="1">✓ صح</button><button data-g="0.5">½</button><button data-g="0">✗</button></div></details>
       <button class="sl-cta" id="sl-nx">${res.length >= L.length ? "النتيجة ←" : "المحطة الجاية ←"}</button>
@@ -135,7 +144,7 @@ function micEnd(L, res) {
   const d = ld(); (d.hist = d.hist || []).push({ at: Date.now(), qa, qb, n: N }); d.hist = d.hist.slice(-20); sv(d);
   head("🔬 النتيجة");
   const b = body(`<div class="sl-end"><div class="sl-score"><b>${Math.round(((qa + qb) / (2 * N)) * 100)}%</b><small>Identify ${qa}/${N} · Q B ${qb}/${N}</small></div>
-    <div class="sl-list">${res.map((r) => `<div class="${r.ok && r.stOk ? "ok" : "no"}"><img src="${IMG(r.x.f)}" alt=""><div>${sci(K.P(r.x.i).n)}<small dir="ltr">${esc(K.kName(r.x.i, r.x.k))}${r.ans ? ` · «${esc(r.ans)}»` : ""}</small></div><i>${r.ok && r.stOk ? "✓" : r.ok ? "½" : "✗"}</i></div>`).join("")}</div>
+    <div class="sl-list">${res.map((r) => `<div class="${r.ok && r.stOk ? "ok" : "no"}"><img src="${MIMG(r.x.f)}" alt=""><div>${sci(nameOf(r.x))}<small dir="ltr">${esc(K.kName(r.x.i, r.x.k))}${r.ans ? ` · «${esc(r.ans)}»` : ""}</small></div><i>${r.ok && r.stOk ? "✓" : r.ok ? "½" : "✗"}</i></div>`).join("")}</div>
     <button class="sl-cta" id="sl-again">🔁 جولة ثانية</button><button class="sl-btn" id="sl-out">رجوع</button></div>`);
   $("#sl-again", b).onclick = () => micSetup(); $("#sl-out", b).onclick = () => close(true);
 }
@@ -200,8 +209,8 @@ const TWINS = [
   { a: ["tsa", "mature"], b: ["dc", "mature"], q: "Mature segment", key: "Taenia: فتحة تناسلية وحدة جانبية + جهاز تناسلي واحد — Dipylidium: جهازين وفتحة تناسلية بكل جانب (double-pored)." }
 ];
 async function twinRun(opt = {}, n = 0, score = 0, order = null) {
-  const M = await K.fileImgs();
-  const imgs = (i, k) => (M[i] || []).filter((x) => x.k === k && !x.lbl);
+  const M = await micSet();
+  const imgs = (i, k) => (M[i] || []).filter((x) => x.k === k);
   const T = (order = order || shuffle(TWINS.filter((t) => imgs(...t.a).length && imgs(...t.b).length)));
   if (n >= T.length) {
     head("👯 النتيجة");
@@ -212,7 +221,7 @@ async function twinRun(opt = {}, n = 0, score = 0, order = null) {
   const t = T[n], sides = shuffle([t.a, t.b]), ask = pick([t.a, t.b]), ia = pick(imgs(...sides[0])), ib = pick(imgs(...sides[1]));
   head("👯 التوأم المخادع", `<span dir="ltr">${n + 1}/${T.length}</span>`);
   const b = body(`<div class="sl-twin"><p class="sl-qh">${esc(t.q)}: وين ${sci(K.P(ask[0]).n)}؟</p>
-    <div class="sl-pair">${[ia, ib].map((x, k) => `<button data-s="${k}"><img src="${IMG(x.f)}" alt=""><span>${k ? "ب" : "أ"}</span></button>`).join("")}</div>
+    <div class="sl-pair">${[ia, ib].map((x, k) => `<button data-s="${k}"><img src="${MIMG(x.f)}" alt=""><span>${k ? "ب" : "أ"}</span></button>`).join("")}</div>
     <div id="sl-tr"></div></div>`);
   $$("[data-s]", b).forEach((x) => (x.onclick = () => {
     if (b.dataset.done) return; b.dataset.done = 1;
