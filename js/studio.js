@@ -477,6 +477,7 @@ export async function renderStudyTab(v) {
     </div>
     <div id="zx-ms" class="zx-ms skel"></div>
     <div id="zx-ex"></div>
+    ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل الزون؟</b><ol><li><b>«المهمة الجاية»</b> تختارلك أهم شي تسويه هسه — زر واحد وتبدي.</li><li><b>ادرس بالاستذكار</b>: تذكّر وقيّم نفسك، والمراجعة ترجعلك وحدها بوقتها.</li><li><b>خريطة الإتقان</b> تذهّب كل ما تتقن، و<b>الجاهزية</b> تگلك شكد انت جاهز لكل امتحان.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
     </div>
     <div class="zx-pane" data-zp="rooms">
     <h3 class="sx-h">الغرف</h3>
@@ -494,7 +495,6 @@ export async function renderStudyTab(v) {
     </div>
     <div class="zx-pane" data-zp="isle"><div id="zx-isle"></div></div>
     <div class="zx-pane" data-zp="me"><div id="zx-me"></div><div id="zx-lg"></div></div>
-    ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل الزون؟</b><ol><li><b>«المهمة الجاية»</b> تختارلك أهم شي تسويه هسه — زر واحد وتبدي.</li><li><b>ادرس بالاستذكار</b>: تذكّر وقيّم نفسك، والمراجعة ترجعلك وحدها بوقتها.</li><li><b>خريطة الإتقان</b> تذهّب كل ما تتقن، و<b>الجاهزية</b> تگلك شكد انت جاهز لكل امتحان.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
   </section>`;
   $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
   $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
