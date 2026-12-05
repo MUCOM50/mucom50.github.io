@@ -181,8 +181,25 @@ function fuzzyScore(a, b) {
   });
   return hit / Math.max(A.length, B.length);
 }
+// 🧠 مطابقة ذكية للأسماء المخربطة بملفات الـ PDF — تشتغل داخل التلفون، ما ترسل أي اسم لبرا:
+// حروف تتبدل بالخطوط (ق/ل/ك/ن/م)، «لا/ال»، ياء ضايعة (عل=علي، مصطف=مصطفى)، كلمات ملتصقة (سجادياسين)، واسم ثلاثي مقابل رباعي
+const foldT = (t) => t.replace(/لا/g, "ال").replace(/[قلكنم]/g, "#").replace(/[يى]/g, "");
+const fullLev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+function smartScore(a, b) {
+  const A = nameTokens(a).map(foldT).filter(Boolean), B = nameTokens(b).map(foldT).filter(Boolean); if (A.length < 2 || !B.length) return 0;
+  const eq = (x, y) => x === y || (x.length >= 2 && (y.startsWith(x) || x.startsWith(y)) && Math.abs(x.length - y.length) <= 1);
+  let k = 0; while (k < A.length && k < B.length && eq(A[k], B[k])) k++;
+  if (k === A.length) return A.length === B.length ? 0.93 : 0.9; // نفس الاسم بس أقصر (ثلاثي/رباعي)
+  const ca = A.join(""), cb = B.join("");
+  if (ca.length >= 6 && cb.startsWith(ca)) return 0.88; // كلمات ملتصقة أو فراغ زايد
+  if (k >= 3) return 0.82;
+  if (A[0] !== B[0] || ca.length < 6) return 0;
+  const head = cb.slice(0, ca.length), r = 1 - fullLev(ca, head) / Math.max(ca.length, head.length);
+  return r >= 0.85 ? +(r * 0.9).toFixed(3) : 0;
+}
 function fuzzyTop(id, roster, n = 3) {
-  return roster.map((x) => ({ x, s: fuzzyScore(id, x.name) })).filter((c) => c.s >= 0.5).sort((a, b) => b.s - a.s).slice(0, n);
+  return roster.map((x) => ({ x, s: Math.max(fuzzyScore(id, x.name), smartScore(id, x.name)) })).filter((c) => c.s >= 0.5).sort((a, b) => b.s - a.s).slice(0, n);
 }
 const num = (v) => { const t = String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g, ".").replace(",", ".").trim(); return /^-?\d+(\.\d+)?$/.test(t) ? +t : null; };
 function statsOf(marks, max, pass) {
@@ -352,8 +369,8 @@ function mapTable(b, table, src, done) {
         const exact = S.roster.filter((x) => nameScore(id, x.name) === 1);
         const near = exact.length ? exact : S.roster.filter((x) => nameScore(id, x.name) >= 0.75 || (nameKey(id) && nameKey(id) === nameKey(x.name)));
         r = near.length === 1 ? near[0] : null;
-        if (!r && pick[id] && pick[id] !== "-") r = codes.get(String(pick[id]).toUpperCase()) || null;
-        if (!r && !pick[id]) { const top = fuzzyTop(id, S.roster); if (top[0] && top[0].s >= 0.9 && (!top[1] || top[0].s - top[1].s >= 0.2)) { r = top[0].x; fz.push({ id, r }); } }
+        if (!r && pick[id] && pick[id] !== "-") { r = codes.get(String(pick[id]).toUpperCase()) || null; if (r) fz.push({ id, r }); }
+        if (!r && !pick[id]) { const top = fuzzyTop(id, S.roster); if (top[0] && top[0].s >= 0.88 && (!top[1] || top[0].s - top[1].s >= 0.15)) { r = top[0].x; fz.push({ id, r }); } }
       }
       if (!r || !r.code) { if (num(String(row[mi] ?? "").trim()) != null) miss.push(id); else missNo.push(id); return; }
       if (used.has(r.code)) { dup.push(id); return; }
@@ -367,7 +384,7 @@ function mapTable(b, table, src, done) {
       <p>✅ <strong>${R.length}</strong> طالب انطابق${R.filter((x) => x.mark == null).length ? ` · ${R.filter((x) => x.mark == null).length} بدون رقم (مثل «غائب»)` : ""}</p>
       ${st ? `<p class="muted small">المعدل ${fmt(st.avg)} · أعلى ${fmt(st.hi)} · أقل ${fmt(st.lo)} · نجاح ${Math.round((st.passN / st.n) * 100)}%</p>` : ""}
       ${fz.length ? `<details class="gr-fz"><summary>🔎 انطابقوا تقريبياً (${fz.length}) — تأكد منهم</summary>${fz.map((f) => `<div class="gr-mm"><span>${esc(f.id)}</span><b>← ${esc(f.r.name)}</b><button class="btn sm ghost" data-gno="${esc(f.id)}">مو هو</button></div>`).join("")}</details>` : ""}
-      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ عدهم درجة بس ما انطابقوا (${miss.length}) — اختار الطالب الصحيح أو أضفه. اللي تتركه ما ينشر إله شي:</p><p class="muted small">إذا الطالب حقيقي بس مو بالقائمة الرسمية: ضيفه من الإدارة ← القائمة الرسمية، وبعدين ارفع الملف مرة ثانية.</p>${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
+      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ عدهم درجة بس ما انطابقوا (${miss.length}) — اختار الطالب الصحيح أو أضفه. اللي تتركه ما ينشر إله شي:</p><p class="muted small">إذا الطالب حقيقي بس مو بالقائمة الرسمية: اختار كروبه من «➕ أضفه للقائمة الرسمية».</p>${(() => { const n = miss.filter((id) => { const t = fuzzyTop(id, S.roster, 1)[0]; return t && t.s >= 0.75 && !used.has(t.x.code); }).length; return n ? `<button class="btn sm block" id="gallsug">🧠 اعتمد الاقتراح الأقوى لـ ${n} طالب (اقتراحه قوي) — وراجع الباقي</button>` : ""; })()}${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
         if (none) { const f = nameTokens(id)[0]; top = S.roster.filter((x) => x.code && nameTokens(x.name)[0] === f).slice(0, 25).map((x) => ({ x })); }
         return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select>
           <span class="gr-add"><select data-gaddg="${esc(id)}"><option value="">➕ أضفه للقائمة الرسمية — اختار كروبه</option>${GROUPS.map((g) => `<option>${g}</option>`).join("")}</select></span></label>`; }).join("")}</div>` : ""}
@@ -376,6 +393,8 @@ function mapTable(b, table, src, done) {
       ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة (${over.length}) — ما راح تنشر لهذولة: ${esc(over.slice(0, 5).join("، "))}. إذا الدرجة الكاملة غلط صحّحها فوك.</p>` : ""}
       ${R[0] ? `<p class="muted small">مثال: ${esc(R[0].name)} ← ${esc(R[0].mark != null ? fmt(R[0].mark) : R[0].markText)}</p>` : ""}</div>`;
     $$("[data-gpick]", b).forEach((x) => (x.onchange = () => { if (x.value) { pick[x.dataset.gpick] = x.value; run(); } }));
+    const gall = $("#gallsug", b); if (gall) gall.onclick = (e) => { e.preventDefault(); const taken = new Set(used.keys());
+      miss.forEach((id) => { const t = fuzzyTop(id, S.roster, 1)[0]; if (t && t.s >= 0.75 && !taken.has(t.x.code)) { pick[id] = t.x.code; taken.add(t.x.code); } }); run(); toast("انعتمدت الاقتراحات — تكدر تراجعها بـ«انطابقوا تقريبياً»"); };
     $$("[data-gaddg]", b).forEach((x) => (x.onchange = async () => {
       const g = x.value, name = x.dataset.gaddg.replace(/\s+/g, " ").trim(); if (!g) return;
       if (!confirm(`إضافة «${name}» للقائمة الرسمية بكروب ${g}؟`)) { x.value = ""; return; }
