@@ -7,6 +7,6 @@ jobs:
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q google-auth requests
+      - run: pip install -q google-auth requests cryptography
       - env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: python3 .github/scripts/rulescheck.py
