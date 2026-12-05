@@ -1,7 +1,7 @@
 // 🎧 وضع الدراسة: شاشة تركيز كاملة لمادة الامتحان — طفيلي بكل شاشة، استذكار نشط، مؤقت بومودورو،
 // ضوضاء هادئة، ملاحظاتك، أسئلة سريعة، ومساعد يشرح بالعراقي. كل التقدّم ينحفظ بتلفون الطالب.
 import { S } from "./state.js";
-import { $, $$, esc, toast } from "./ui.js";
+import { $, $$, esc, toast, touchScroll } from "./ui.js";
 import { hubKit as K, studyAuto } from "./examhub.js";
 
 const DAY = 864e5;
@@ -39,7 +39,7 @@ export async function openStudy(id = "") {
   $("#sm-tm", R).onclick = () => toggleRun();
   $("#sm-snd", R).onclick = () => sound(!D.sound);
   $("#sm-set", R).onclick = settings;
-  swipe($("#sm-st", R));
+  swipe($("#sm-st", R)); touchScroll($("#sm-st", R));
   addEventListener("keydown", keys);
   document.addEventListener("visibilitychange", vis);
   wake(true); if (D.sound) sound(true, true);

@@ -41,6 +41,41 @@ export function confirmClick(btn, fn, label = "متأكد؟ اضغط مرة ثا
   };
 }
 
+/* ---------- سحب مضمون ----------
+   بعض متصفحات التلفون (خصوصاً سامسونگ/بعد أنيميشن الفتح) توجّه السحبة للصفحة اللي وره بدل النافذة المفتوحة.
+   إذا السحب ما حرّك العنصر من نفسه خلال أول ~30px، نحرّكه احنا (ويا انزلاق طبيعي بالأخير). إذا المتصفح شغّال صح ما نتدخل. */
+export function touchScroll(el) {
+  if (!el || el.__ts) return; el.__ts = 1;
+  let on = false, man = false, x0 = 0, y0 = 0, s0 = 0, ly = 0, lt = 0, v = 0, raf = 0;
+  const inner = (t) => { for (let x = t; x && x !== el; x = x.parentElement) { if (x.matches("textarea,input,select,[contenteditable]")) return true; const o = getComputedStyle(x).overflowY; if ((o === "auto" || o === "scroll") && x.scrollHeight > x.clientHeight + 1) return true; } return false; };
+  el.addEventListener("touchstart", (e) => {
+    cancelAnimationFrame(raf); on = man = false;
+    if (e.touches.length !== 1 || el.scrollHeight <= el.clientHeight + 1 || inner(e.target)) return;
+    on = true; x0 = e.touches[0].clientX; y0 = ly = e.touches[0].clientY; s0 = el.scrollTop; lt = performance.now(); v = 0;
+  }, { passive: true });
+  el.addEventListener("touchmove", (e) => {
+    if (!on || e.touches.length !== 1) return;
+    const y = e.touches[0].clientY, dy = y - y0;
+    if (!man) {
+      if (Math.abs(e.touches[0].clientX - x0) > Math.abs(dy)) { on = false; return; }
+      if (Math.abs(dy) < 30) return;
+      if (Math.abs(el.scrollTop - s0) > 1) { on = false; return; } // المتصفح دا يحرّكها بنفسه
+      man = true; y0 = y; s0 = el.scrollTop;
+    }
+    if (e.cancelable) e.preventDefault();
+    const now = performance.now(); if (now > lt) { v = 0.8 * ((ly - y) / (now - lt)) + 0.2 * v; } ly = y; lt = now;
+    el.scrollTop = s0 - (y - y0);
+  }, { passive: false });
+  const end = () => {
+    if (!man) { on = false; return; } on = man = false;
+    let vel = Math.max(-4, Math.min(4, v)) * 16, prev = performance.now();
+    if (performance.now() - lt > 80) return;
+    const step = (t) => { const k = Math.min(3, (t - prev) / 16); prev = t; el.scrollTop += vel * k; vel *= Math.pow(0.95, k); if (Math.abs(vel) > 0.4) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  };
+  el.addEventListener("touchend", end, { passive: true }); el.addEventListener("touchcancel", end, { passive: true });
+}
+
 /* ---------- الورقة المنبثقة ---------- */
 export function openSheet(html, cls = "") {
   const r = $("#sheet-root");
@@ -50,6 +85,7 @@ export function openSheet(html, cls = "") {
   if (!r.dataset.hist) { try { history.pushState({ sheet: 1 }, ""); r.dataset.hist = "1"; } catch {} }
   requestAnimationFrame(() => { r.classList.add("open"); dispatchEvent(new Event("navchange")); });
   r.querySelector(".scrim").onclick = () => closeSheet(); r.querySelector(".sheet-x").onclick = () => closeSheet();
+  touchScroll(r.querySelector(".sheet"));
   return r.querySelector(".sheet-body");
 }
 export function closeSheet(fromPop = false) {
