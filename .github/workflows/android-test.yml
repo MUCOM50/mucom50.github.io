@@ -10,7 +10,7 @@ jobs:
   test:
     strategy:
       fail-fast: false
-      matrix: { api: [34, 35, 36] }
+      matrix: { api: [33, 34, 35, 36] }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: { contents: read }
