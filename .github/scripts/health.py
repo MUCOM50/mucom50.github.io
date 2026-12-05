@@ -135,6 +135,15 @@ for k, c in bad.items():
 for k in [k for k in alerts if k not in bad]:
     alert_lines.append("🟢 رجع طبيعي: " + next((c["msg"] for c in checks if c["k"] == k), k)); alerts.pop(k)
 
+if os.environ.get("TEST_ALERT"):  # زر «Run workflow» بـ Actions ← health: يتأكد إن التنبيهات توصل من الطريقين
+    a = dm_env("✅ تجربة: هذا تنبيه منصة MUCOM 50 وصلك عن طريق أسرار GitHub (يشتغل حتى لو Firestore واقف).")
+    b = bool(tok and admin) and dm("✅ تجربة: هذا تنبيه منصة MUCOM 50 وصلك عن طريق إعدادات المنصة.") if not all(ENV_TG) else None
+    if all(ENV_TG) and tok and admin:
+        try:
+            body = json.dumps({"chat_id": admin, "text": "✅ تجربة: وصلك أيضاً عن طريق إعدادات المنصة (tgAdmin)."}).encode()
+            urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body, headers={"Content-Type": "application/json"}), timeout=20); b = True
+        except Exception as e: print("config path failed", e); b = False
+    print("test alert — github secrets:", a, "| platform settings:", b)
 lines = list(alert_lines)
 quota = {k: n for k, n in groups.items() if k[0] == "quota"}
 bugs = {k: n for k, n in groups.items() if k[0] != "quota"}

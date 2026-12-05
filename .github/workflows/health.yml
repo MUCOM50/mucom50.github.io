@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "41 * * * *"
   workflow_dispatch:
+    inputs:
+      test: { description: "أرسل رسالة تجربة للتلگرام", type: boolean, default: true }
   push:
     branches: [main]
     paths: [".github/scripts/health.py", ".github/workflows/health.yml"]
@@ -37,6 +39,7 @@ jobs:
           TG_TOKEN: "${{ secrets.TG_TOKEN }}"   # اختياري: تنبيهات تشتغل حتى لو Firestore واقف
           TG_CHAT: "${{ secrets.TG_CHAT }}"
           HEALTH_OUT: "${{ github.event_name == 'push' && format('{0}/hout', runner.temp) || '' }}"
+          TEST_ALERT: "${{ github.event_name == 'workflow_dispatch' && inputs.test && '1' || '' }}"
         run: python3 .github/scripts/health.py
       - if: github.event_name == 'push'
         run: mkdir -p "$RUNNER_TEMP/hout" && bash .github/scripts/seal.sh pack "$RUNNER_TEMP/hout" "$RUNNER_TEMP/sealed" health
