@@ -192,7 +192,7 @@ export async function openCompose({ ann = null, draft = null } = {}) {
         let ip = {};
         if (imgChanged) { const n = await saveImgs(ann.id, IM.imgCount(ann)); ip = { img: n > 0, imgs: n }; }
         await S.api.update(`announcements/${ann.id}`, { ...patch, ...ip, expiresAt: ts(patch.expiresAt), updatedAt: NOW });
-        audit("ann_edit", ann.id, d.title); toast("تم الحفظ");
+        audit("ann_edit", ann.id, d.title); toast("تم الحفظ"); tgSync(ann.id, "edit");
       } else {
         await publish({ ...d, saveImgs: imgs.length ? saveImgs : null }, fromDraft ? draft.id : null, f.tg && f.tg.checked);
       }
@@ -245,6 +245,11 @@ export async function mirrorToTelegram(a, loud = false) {
     if (loud) toast(a.id ? "انضاف للإرسال ✓ يوصل القناة خلال 5–15 دقيقة" : "انرسلت رسالة التجربة للطابور ✓ تطلع بالقناة خلال 5–15 دقيقة");
     return true;
   } catch (e) { console.warn(e); if (loud) toast("فشل: " + (e.message || "").slice(0, 80), "err"); return false; }
+}
+
+// تعديل/حذف تبليغ بالمنصة ← نفس الرسالة بالقناة تتعدّل/تنحذف (عن طريق نفس الطابور)
+export async function tgSync(id, op) {
+  try { if (S.api.demo || !isStaff()) return; await S.api.set(`tgq/${id}`, { at: NOW, by: S.user.uid, op }); kickPush(); } catch (e) { console.warn("tgSync", e); }
 }
 
 /* ---------- اختيار مكان بالمحاضرات حتى نسويله زر ---------- */
