@@ -33,7 +33,7 @@ export async function openStudy(id = "") {
       <button class="sm-ib" id="sm-set" aria-label="الإعدادات">⚙️</button></header>
     <main class="sm-stage" id="sm-st"></main>
     <nav class="sm-dock" id="sm-dk"></nav>`;
-  document.body.appendChild(R); document.body.classList.add("study-on");
+  document.body.appendChild(R); document.body.classList.add("study-on"); document.documentElement.classList.add("locked");
   try { history.pushState({ study: 1 }, ""); } catch {}
   $("#sm-x", R).onclick = () => close(true);
   $("#sm-tm", R).onclick = () => toggleRun();
@@ -52,7 +52,7 @@ function close(fromBtn) {
   persist(); clearInterval(T); T = null; RUN = false; wake(false); sound(false, true);
   removeEventListener("keydown", keys); document.removeEventListener("visibilitychange", vis);
   const s = SESS; R.classList.remove("in"); const r = R; R = null; setTimeout(() => r.remove(), 220);
-  document.body.classList.remove("study-on");
+  document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
   if (fromBtn && history.state && history.state.study) { window.__navHandled = true; try { history.back(); } catch {} }
   if (s && s.secs >= 60) toast(`📊 درست ${fmtM(s.secs)}${s.done.size ? ` · خلصت ${pl(s.done.size, "طفيلي")}` : ""}${s.rn ? ` · تذكّرت ${Math.round((s.rk / s.rn) * 100)}%` : ""}`, "ok");
   K.refresh();

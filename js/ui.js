@@ -45,7 +45,7 @@ export function confirmClick(btn, fn, label = "متأكد؟ اضغط مرة ثا
 export function openSheet(html, cls = "") {
   const r = $("#sheet-root");
   r.innerHTML = `<div class="scrim"></div><div class="sheet ${cls}" role="dialog" aria-modal="true"><button class="sheet-x" aria-label="إغلاق">${icon.close}</button><div class="sheet-body">${html}</div></div>`;
-  document.body.classList.add("locked");
+  document.body.classList.add("locked"); document.documentElement.classList.add("locked");
   // زر الرجوع بالتلفون يسد الورقة بدل ما يطلع من الموقع
   if (!r.dataset.hist) { try { history.pushState({ sheet: 1 }, ""); r.dataset.hist = "1"; } catch {} }
   requestAnimationFrame(() => { r.classList.add("open"); dispatchEvent(new Event("navchange")); });
@@ -53,7 +53,7 @@ export function openSheet(html, cls = "") {
   return r.querySelector(".sheet-body");
 }
 export function closeSheet(fromPop = false) {
-  const r = $("#sheet-root"); r.classList.remove("open"); document.body.classList.remove("locked");
+  const r = $("#sheet-root"); r.classList.remove("open"); document.body.classList.remove("locked"); if (!document.body.classList.contains("study-on")) document.documentElement.classList.remove("locked");
   if (r.dataset.hist) { delete r.dataset.hist; if (!fromPop && history.state && history.state.sheet) try { window.__navHandled = true; history.back(); } catch {} }
   setTimeout(() => dispatchEvent(new Event("navchange")), 0);
   setTimeout(() => { if (!r.classList.contains("open")) r.innerHTML = ""; }, 220);

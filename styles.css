@@ -1981,3 +1981,8 @@ body.study-on{overflow:hidden}
 .hb-sm{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 4px;padding:14px 16px;border-radius:18px;border:0;cursor:pointer;text-align:start;font:inherit;color:#ece7da;background:linear-gradient(135deg,#1d3a33,#0e1a17);box-shadow:0 10px 24px -16px #0e1a17}
 .hb-sm b{font-size:1rem}.hb-sm small{flex:1;font-size:.76rem;opacity:.75}.hb-sm i{font-style:normal;color:#d6b46c;font-size:1.1rem}
 body:has(#study) .hlp-pop{display:none!important}
+
+/* قفل الخلفية: لما تنفتح ورقة/وضع الدراسة/تكبير صورة، الصفحة اللي وراها ما تتحرك (html هو اللي يسكرول لأن عليه overflow-x) */
+html.locked, html:has(body.locked), html:has(body.study-on), html:has(.img-zoom){overflow:hidden;overscroll-behavior:none}
+#sheet-root .sheet, .sm-stage{overscroll-behavior:contain}
+#sheet-root .scrim{touch-action:none}
