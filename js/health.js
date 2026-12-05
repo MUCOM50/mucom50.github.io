@@ -22,16 +22,17 @@ export async function secHealth(el) {
     <div class="hl-card"><h3>📊 استهلاك Firestore اليوم</h3><div id="hl-use"><div class="skel sm"></div></div></div>
     <div class="hl-card"><h3>🐞 أخطاء بتلفونات الطلبة</h3><div id="hl-err"><div class="skel sm"></div></div></div>
   </div>`;
-  live($("#hl-live", el));
   let H = null, denied = false;
   try { H = await S.api.get("config/health"); } catch (e) { denied = /permission/.test(e.code || ""); }
+  live($("#hl-live", el), H);
   if (H === null && !denied) { try { await S.api.query("diag", { limit: 1 }); } catch (e) { denied = /permission/.test(e.code || ""); } }
   if (denied) return needRules(el);
   use($("#hl-use", el), H || {});
   errs($("#hl-err", el));
 }
 
-async function live(box) {
+const TGERR = (e) => /chat not found/i.test(e) ? "القناة ما انلگت: رقم القناة بالإعدادات غلط أو البوت مو أدمن بيها" : /bot was kicked|not enough rights|need administrator/i.test(e) ? "البوت مو أدمن بالقناة أو انشال منها" : /Unauthorized/i.test(e) ? "توكن البوت غلط أو انلغى" : e;
+async function live(box, H) {
   const rows = [];
   const t0 = performance.now();
   let fsOk = true; try { await S.api.get("config/public"); } catch { fsOk = false; }
@@ -44,10 +45,8 @@ async function live(box) {
     const age = Date.now() - (j.at || 0), min = Math.round(age / 6e4);
     rows.push([age < 40 * 6e4 ? "✅" : "⚠️", "النسخة الثابتة للتبليغات", `آخر تحديث قبل ${min < 1 ? "أقل من دقيقة" : min + " دقيقة"} — ${j.list ? j.list.length : 0} تبليغ (بدون أي قراءة من Firestore)`]);
   } catch { rows.push(["⚠️", "النسخة الثابتة للتبليغات", "ما گدرت أقراها"]); }
-  try {
-    const p = (await S.api.get("config/push")) || {};
-    if (p.tgLast) rows.push([p.tgLastOk === false ? "⚠️" : "✅", "آخر نشر للتلگرام", `${ago(p.tgLast)}${p.tgLastOk === false && p.tgLastErr ? " — " + esc(p.tgLastErr) : ""}`]);
-  } catch {}
+  const T = H && H.tg;
+  if (T && T.last) rows.push([T.ok ? "✅" : "⚠️", "آخر نشر للتلگرام", `${ago(T.last)}${!T.ok && T.err ? " — " + esc(TGERR(T.err)) : " — وصل"}`]);
   let ver = ""; try { ver = ((await caches.keys()).find((k) => /^mucom50-v\d+$/.test(k)) || "").replace("mucom50-", ""); } catch {}
   rows.push(["ℹ️", "نسخة التطبيق بهذا الجهاز", ver || "—"]);
   box.innerHTML = rows.map(([i, t, d]) => `<div class="hl-row"><span>${i}</span><div><b>${t}</b><small>${d}</small></div></div>`).join("");
@@ -62,7 +61,7 @@ function use(box, H) {
       <li>افتح <a href="https://console.cloud.google.com/iam-admin/iam" target="_blank" rel="noopener">Google Cloud ← IAM</a> لنفس مشروع Firebase.</li>
       <li>لگي الحساب اللي ينتهي بـ <code>firebase-adminsdk</code> ← ✏️ ← Add another role ← <b>Monitoring Viewer</b> ← Save.</li>
       <li>خلال ساعة تبين الأرقام هنا، ويوصلك تنبيه إذا قربنا من الحد.</li></ol>
-      ${H.usageErr ? `<small class="muted" dir="ltr">${esc(H.usageErr)}</small>` : ""}</details>`;
+      ${H.usageErr ? `<small class="muted">${/403|PERMISSION/.test(H.usageErr) ? "⛔ الصلاحية بعدها ما انضافت — آخر محاولة " + (H.at ? ago(H.at) : "") : esc(H.usageErr.slice(0, 120))}</small>` : ""}</details>`;
     return;
   }
   box.innerHTML = `<div class="hl-use">

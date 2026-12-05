@@ -95,6 +95,13 @@ top = [{"kind": k[0], "msg": k[1], "n": g["n"], "users": len(g["users"]), "src":
 recent = (H.get("recent") or [])
 if top: recent = (top + recent)[:20]
 warned = {k: v for k, v in warned.items() if k.startswith(day)}
-href.set({"at": now, "usage": usage, "usageErr": uerr, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
+# آخر نشر للتلگرام (config/push ما ينقرا من تلفون الكادر، فننسخ الحالة هنا)
+tgs = {}
+try:
+    pp = db.document("config/push").get().to_dict() or {}
+    if pp.get("tgLast"): tgs = {"last": pp.get("tgLast"), "ok": bool(pp.get("tgLastOk", True)), "err": str(pp.get("tgLastErr") or "")[:200]}
+except Exception as e:
+    print("push state:", e)
+href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": tgs or None, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
           "lastHour": top, "recent": recent, "warned": warned}, merge=True)
 print("health ok", len(errs), "errors")
