@@ -183,13 +183,13 @@ export function leagueHtml(L) {
       <p class="zl-n">وقتك ينضاف لكروب ${L.sub} تلقائياً من تدرس بالزون. ماكو أسماء — بس مجموع كل كروب.</p></div>`;
 }
 // للكادر: قاعدة Firestore اللازمة حتى يشتغل الدوري
-export const LEAGUE_RULES = `    // ⚡ دوري الكروبات بالزون: كل طالب يضيف وقته لكروبه بس (زيادة ≤ 4 ساعات بكل كتابة)
+export const LEAGUE_RULES = `    // ⚡ الزون — دوري الكروبات: كل طالب مقبول يضيف وقته لكروبه بس (زيادة ≤ 4 ساعات بكل كتابة، وما ينقص)
     function lgKeys() { return ['A','B','A1','A2','A3','A4','A5','A6','B1','B2','B3','B4','B5','B6']; }
     function lgOld(k) { return resource != null && k in resource.data ? resource.data[k] : 0; }
-    function lgOk(k) { return !(k in request.resource.data) || (request.resource.data[k] is int && request.resource.data[k] >= lgOld(k) && request.resource.data[k] <= lgOld(k) + 14400); }
+    function lgOk(k) { return !(k in nd()) || (nd()[k] is int && nd()[k] >= lgOld(k) && nd()[k] <= lgOld(k) + 14400); }
     match /league/{wk} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(lgKeys())
+      allow read: if canRead();
+      allow create, update: if canRead() && wk.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && nd().keys().hasOnly(lgKeys())
         && lgOk('A') && lgOk('B') && lgOk('A1') && lgOk('A2') && lgOk('A3') && lgOk('A4') && lgOk('A5') && lgOk('A6')
         && lgOk('B1') && lgOk('B2') && lgOk('B3') && lgOk('B4') && lgOk('B5') && lgOk('B6');
     }`;
