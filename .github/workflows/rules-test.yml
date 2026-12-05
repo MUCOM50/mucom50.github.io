@@ -1,0 +1,41 @@
+# 🧪 فحص قواعد Firestore (دوري الكروبات) على المحاكي الرسمي — بدون أي سر أو بيانات حقيقية
+name: rules-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tests/rules/**", ".github/workflows/rules-test.yml"]
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - name: Emulator test
+        run: |
+          set -o pipefail; mkdir -p "$RUNNER_TEMP/out"
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          cd tests/rules
+          npm i --no-audit --no-fund --silent @firebase/rules-unit-testing firebase firebase-tools 2>&1 | tail -3
+          npx firebase --version | sed 's/^/firebase-tools /' | tee "$RUNNER_TEMP/out/result.txt"
+          npx firebase emulators:exec --only firestore --project demo-league "node league.test.mjs" 2>&1 | grep -vE "^i  |^\+  |Running script|Shutting down|Stopping" | tee -a "$RUNNER_TEMP/out/result.txt"
+      - name: Seal
+        if: always()
+        run: bash .github/scripts/seal.sh pack "$RUNNER_TEMP/out" "$RUNNER_TEMP/sealed" rules
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: sealed-rules, path: "${{ runner.temp }}/sealed/", retention-days: 1 }
+  report:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: sealed-rules, path: "${{ runner.temp }}/sealed" }
+      - run: bash .github/scripts/seal.sh push "$RUNNER_TEMP/sealed" ci/rules-test

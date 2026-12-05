@@ -1,0 +1,29 @@
+rules_version = '2';
+// 🧪 نسخة اختبار مصغّرة: نفس دوال القراءة بالقواعد المنشورة + قسم الدوري حرفياً (بدون أي بيانات أو إيميلات)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function myPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(myPath()); }
+    function me() { return get(myPath()).data; }
+    function isStaff() { return hasProfile() && me().role in ['admin', 'assistant']; }
+    function pubPath() { return /databases/$(database)/documents/config/public; }
+    function approvalOn() { return !exists(pubPath()) || get(pubPath()).data.get('requireApproval', true) != false; }
+    function canRead() {
+      return hasProfile() && me().status != 'rejected'
+        && (isStaff() || me().status == 'approved' || !approvalOn());
+    }
+    function nd() { return request.resource.data; }
+    // ⚡ الزون — دوري الكروبات: كل طالب مقبول يضيف وقته لكروبه بس (زيادة ≤ 4 ساعات بكل كتابة، وما ينقص)
+    function lgKeys() { return ['A','B','A1','A2','A3','A4','A5','A6','B1','B2','B3','B4','B5','B6']; }
+    function lgOld(k) { return resource != null && k in resource.data ? resource.data[k] : 0; }
+    function lgOk(k) { return !(k in nd()) || (nd()[k] is int && nd()[k] >= lgOld(k) && nd()[k] <= lgOld(k) + 14400); }
+    match /league/{wk} {
+      allow read: if canRead();
+      allow create, update: if canRead() && wk.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && nd().keys().hasOnly(lgKeys())
+        && lgOk('A') && lgOk('B') && lgOk('A1') && lgOk('A2') && lgOk('A3') && lgOk('A4') && lgOk('A5') && lgOk('A6')
+        && lgOk('B1') && lgOk('B2') && lgOk('B3') && lgOk('B4') && lgOk('B5') && lgOk('B6');
+    }
+  }
+}
