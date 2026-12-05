@@ -144,6 +144,9 @@ async function info(el) {
   const all = Object.values(await slots()).sort((a, b) => atOf(a, a.s) - atOf(b, b.s));
   const me = S.profile && S.profile.subgroup;
   el.innerHTML = `
+  <div class="hb-file"><span>📄</span><div><strong>الملف الشامل للامتحان</strong><small>30 صفحة: 18 سؤال لكل طفيلي + صور السلايدات · PDF ${FILE_MB} MB</small>
+    <small class="w">⚠️ بيه أخطاء ونواقص (مثل «Vector: Not mentioned») — صححناها كلها بـ«🗂️ الأسئلة الـ18» بالتدريب.</small>
+    <div class="hb-row"><a class="btn sm primary" href="data/para2/practice-file.pdf" target="_blank" rel="noopener" download>⬇️ تحميل</a><button class="btn sm" id="hb-q18go">🗂️ الأسئلة الـ18 مصحّحة</button></div></div></div>
   <section class="hb-sec"><h3>1️⃣ موعد الامتحان ودرجته</h3>
     <p>الامتحان خلال الأسبوع <b>من 6 إلى <bdi dir="ltr">9/12/2026</bdi></b>. كل مجموعة فرعية تمتحن <b>بموعد مختبرها</b> حسب الجدول الأسبوعي.</p>
     <p>درجة الامتحان: <b>${HUB.grade} درجات من السعي الفصلي</b>.</p>
@@ -177,6 +180,7 @@ async function info(el) {
   </section>
   <div class="hb-done">${st().read ? `<p class="ok">✓ قريت التفاصيل</p>` : ""}<button class="btn primary" id="hb-read">${st().read ? "روح للمادة ←" : "✓ قريت وفهمت — الخطوة الجاية"}</button>
     <button class="btn sm ghost" data-ann="${esc(HUB.annId)}">📢 التبليغ الرسمي</button></div>`;
+  { const q = $("#hb-q18go", el); if (q) q.onclick = () => { go("train"); q18Setup($("#hb-body", B)); }; }
   $("#hb-read", el).onclick = () => { upd((s) => (s.read = true)); drawSteps(); go("mat"); };
   $$("[data-ann]", el).forEach((b) => (b.onclick = () => { location.hash = "#ann/" + b.dataset.ann; }));
 }
@@ -251,7 +255,7 @@ async function pics(el) {
       <div class="hb-prev" id="hb-prev"></div>
       <div class="hb-row"><button class="btn primary" type="submit">نشر</button><button class="btn ghost" type="button" id="hb-cx">إلغاء</button></div>
       <p class="hb-mini">الصورة تنضغط بتلفونك. لا ترفع صور بيها وجوه أو أسماء — بس السلايدات.</p></form>
-    <div class="cats" id="hb-pf"></div><div id="hb-grid" class="hb-grid"><div class="skel"></div></div>`;
+    <div class="cats" id="hb-pf"></div><div id="hb-fg"></div><h4 class="hb-gh">📸 صور الطلاب من المختبر</h4><div id="hb-grid" class="hb-grid"><div class="skel"></div></div>`;
   const f = $("#hb-form", el); let files = [];
   const spSel = () => { f.sp.innerHTML = P(f.p.value).sp.map((x) => `<option value="${esc(x.n)}">${esc(x.n)}</option>`).join("") + `<option value="Other">Other / غيرها</option>`; };
   f.p.onchange = spSel; if (PF) f.p.value = PF; spSel();
@@ -282,12 +286,77 @@ async function pics(el) {
     $$("[data-pf]", el).forEach((b) => (b.onclick = () => { PF = b.dataset.pf; drawF(); drawG(); }));
   };
   const drawG = async () => {
+    fileGallery($("#hb-fg", el), PF);
     const L = list.filter((x) => !PF || x.para === PF), g = $("#hb-grid", el);
-    if (!L.length) { g.innerHTML = `<div class="hb-empty">📭 ${PF ? `ماكو صور لـ ${sci(P(PF).n)} بعد` : "ماكو صور بعد"} — كون أول واحد يرفع 💪</div>`; return; }
+    if (!L.length) { g.innerHTML = `<div class="hb-empty">📭 ${PF ? `ماكو صور من الطلاب لـ ${sci(P(PF).n)} بعد` : "ماكو صور من الطلاب بعد"} — كون أول واحد يرفع 💪</div>`; return; }
     const SL = await import("./slides.js"), gr = SL.slideGrid(L, async () => { await loadPics(true); pics(el); });
     g.outerHTML = `<div id="hb-grid">${gr.html}</div>`; gr.bind($("#hb-grid", el));
   };
   drawF(); drawG();
+}
+
+/* ---------- 📚 صور الملف الشامل (ملفات ثابتة على GitHub — ما تصرف قراءات) ---------- */
+const FILE_MB = "6.4";
+let FIMG = null;
+export async function fileImgs() {
+  if (!FIMG) FIMG = fetch("data/para2/img.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  return FIMG;
+}
+const KN = { life: "🔄 دورة الحياة", card: "📝 بطاقة السلايد", adult: "Adult", egg: "Egg / Ovum", mature: "Mature segment", gravid: "Gravid segment", scolex: "Scolex", cercaria: "Cercaria", sand: "Hydatid sand" };
+export const kName = (id, k) => (k === "cyst" ? (id === "eg" ? "Hydatid cyst (section)" : "Cysticercus cellulosae") : KN[k] || k);
+export function zoomList(L, i) {
+  const z = document.createElement("div"); z.className = "img-zoom"; let k = i;
+  const draw = () => (z.innerHTML = `<img src="data/para2/img/${L[k].f}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${L.length > 1 ? `<button class="zn zp" aria-label="السابقة">‹</button><button class="zn zf" aria-label="التالية">›</button><span class="zc">${esc(L[k].cap || "")} · ${k + 1}/${L.length}</span>` : ""}`);
+  const go = (d) => { k = (k + d + L.length) % L.length; draw(); };
+  z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) return go(-1); if (t.classList.contains("zf")) return go(1); if (t.tagName === "IMG" && L.length > 1) return; z.remove(); };
+  let x0 = null; z.ontouchstart = (e) => (x0 = e.touches[0].clientX);
+  z.ontouchend = (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); };
+  draw(); document.body.appendChild(z);
+}
+async function fileGallery(box, pf) {
+  if (!box) return;
+  const M = await fileImgs(), ids = pf ? [pf] : IDS;
+  const L = ids.flatMap((i) => (M[i] || []).map((x) => ({ ...x, i, cap: `${P(i).n} — ${kName(i, x.k)}` })));
+  if (!L.length) { box.innerHTML = ""; return; }
+  const order = ["life", "adult", "male", "female", "scolex", "mature", "gravid", "cyst", "sand", "cercaria", "egg", "card"];
+  L.sort((a, b) => ids.indexOf(a.i) - ids.indexOf(b.i) || order.indexOf(a.k) - order.indexOf(b.k));
+  box.innerHTML = `<h4 class="hb-gh">📚 صور الملف الشامل <small>(${L.length})</small></h4><div class="hb-fgrid">${L.map((x, n) => `<button data-fz="${n}"><img src="data/para2/img/${x.f}" alt="" loading="lazy" decoding="async"><span dir="ltr">${pf ? "" : `<i>${esc(P(x.i).n.replace(/^(\w)\w+/, "$1."))}</i> `}${esc(kName(x.i, x.k))}</span></button>`).join("")}</div>`;
+  $$("[data-fz]", box).forEach((b) => (b.onclick = () => zoomList(L, +b.dataset.fz)));
+}
+
+/* ---------- 🗂️ الأسئلة الـ18 (قالب الملف الشامل — مصحّح) ---------- */
+let Q18M = null;
+const q18data = () => (Q18M = Q18M || import("./hub-para2-q18.js").then((m) => m.Q18));
+function q18Setup(el) {
+  const s = st(), unk = Object.entries(s.q18 || {}).filter(([, v]) => v === 0).map(([k]) => k);
+  pickScope(el, "🗂️ الأسئلة الـ18 — مصحّحة", (ids) => q18(el, ids),
+    `<p class="hb-mini">نفس أسئلة الملف الشامل، بس الأجوبة مدققة على الملازم — ووين الملف غلط تطلعلك ⚠️ تصحيح.</p>` + (unk.length ? `<button class="btn block" id="hb-q18u">🔁 بس اللي ما عرفتها (${unk.length})</button>` : ""));
+  const u = $("#hb-q18u", el); if (u) u.onclick = () => q18(el, null, unk);
+}
+async function q18(el, ids, keys = null) {
+  const D = await q18data();
+  let Q = keys || shuffle((ids || IDS).flatMap((i) => D.Q.map((_, n) => `${i}.${n}`)));
+  const again = new Set(), N = Q.length; let k = 0, ok = 0;
+  const fixOf = (i, n) => (D.fix[i] && D.fix[i][n + 1]) || (i !== "hd" && D.fix._all[n + 1]) || "";
+  const draw = () => {
+    if (k >= Q.length) {
+      el.innerHTML = `<div class="hb-res"><span>${ok / N >= 0.8 ? "🔥" : "📚"}</span><h3 dir="ltr">${ok} / ${N}</h3><p>عرفتها من أول مرة.${again.size ? ` ${pl(again.size, "سؤال")} رجعلك لأن ما عرفته.` : ""}</p>
+        <div class="hb-row"><button class="btn primary" id="hb-q2">جولة ثانية</button><button class="btn" id="hb-q3">🎯 الامتحان التجريبي</button></div></div>`;
+      el.prepend(backBtn(el)); $("#hb-q2", el).onclick = () => q18Setup(el); $("#hb-q3", el).onclick = () => mockSetup(el); return;
+    }
+    const [i, ns] = Q[k].split("."), n = +ns, fx = fixOf(i, n);
+    el.innerHTML = `<div class="hb-fc"><p class="hb-qh">🗂️ ${Math.min(k + 1, N)}/${N}${k >= N ? " · 🔁 مراجعة" : ""} · <span dir="ltr">Lab ${labOf(i).n}</span></p>
+      <div class="hb-fcard" id="hb-fcard"><div class="f"><small dir="ltr">Q ${n + 1}</small><h4 dir="ltr">${esc(D.Q[n])}</h4><p>${sci(P(i).n)}</p><em>تذكّر الجواب براسك… وبعدين اقلب</em></div>
+        <div class="bk" hidden><small dir="ltr">${esc(D.Q[n])} — ${esc(P(i).n)}</small><p dir="ltr">${esc(D.P[i][n])}</p>${fx ? `<div class="hb-fix">⚠️ <b>تصحيح للملف:</b> ${esc(fx)}</div>` : ""}</div></div>
+      <button class="btn primary block" id="hb-flip">↻ اقلب البطاقة</button>
+      <div class="hb-fcb" hidden><button class="no" id="hb-no">✗ ما عرفتها</button><button class="ok" id="hb-ok">✓ عرفتها</button></div></div>`;
+    el.prepend(backBtn(el));
+    const flip = () => { $(".f", el).hidden = true; $(".bk", el).hidden = false; $("#hb-flip", el).hidden = true; $(".hb-fcb", el).hidden = false; };
+    $("#hb-flip", el).onclick = flip; $("#hb-fcard", el).onclick = flip;
+    $("#hb-ok", el).onclick = () => { if (!again.has(Q[k])) ok++; const key = Q[k]; upd((s) => { (s.q18 = s.q18 || {})[key] = 1; }); k++; draw(); };
+    $("#hb-no", el).onclick = () => { const key = Q[k]; upd((s) => { (s.q18 = s.q18 || {})[key] = 0; }); if (!again.has(key)) { again.add(key); Q.push(key); } k++; draw(); };
+  };
+  draw();
 }
 
 /* ---------- 🎯 التدريب ---------- */
@@ -296,6 +365,7 @@ function train(el) {
   el.innerHTML = `<div class="hb-tr">
     <button class="hb-tc main" id="hb-mock"><span>🎯</span><div><strong>امتحان تجريبي — ${HUB.stations} محطات</strong><small>نفس نظام الامتحان: بكل محطة سلايد/صورة، و<b dir="ltr">Q A: Identify</b> + <b dir="ltr">Q B</b> من الفروع التسعة. بالآخر تشوف الأجوبة النموذجية وتصحح نفسك.</small>${best != null ? `<em>أعلى نتيجة: ${best}% · ${pl(s.mock.length, "محاولة")}</em>` : ""}</div></button>
     <button class="hb-tc" id="hb-cards"><span>🃏</span><div><strong>بطاقات الاستذكار (Active recall)</strong><small>السؤال قدامك (مثلاً <b dir="ltr">Infective stage of T. solium</b>)، تتذكر الجواب براسك وبعدين تقلب البطاقة. اللي ما تعرفه يرجعلك.</small><em>عرفت ${fcKnown(s)} من ${IDS.length * HUB.branches.length} بطاقة</em></div></button>
+    <button class="hb-tc" id="hb-q18"><span>🗂️</span><div><strong>الأسئلة الـ18 لكل طفيلي</strong><small>قالب «الملف الشامل» (Infective stage، Vector، Diagnostic stage…) بأجوبة مدققة — وين الملف غلط يطلعلك تصحيح.</small>${(() => { const v = Object.values(st().q18 || {}); return v.length ? `<em>عرفت ${v.filter((x) => x === 1).length} من ${IDS.length * 18}</em>` : ""; })()}</div></button>
     <button class="hb-tc" id="hb-quick"><span>⚡</span><div><strong>أسئلة سريعة</strong><small>10 أسئلة MCQ من المادة — تشتغل بدون نت وبدون حد يومي.</small>${s.quick.length ? `<em>آخر نتيجة: ${s.quick[s.quick.length - 1].sc}/${s.quick[s.quick.length - 1].n}</em>` : ""}</div></button>
     <button class="hb-tc" id="hb-aiq"><span>🤖</span><div><strong>أسئلة بالذكاء الاصطناعي</strong><small>المساعد يكتبلك أسئلة جديدة من الـ 14 طفيلي بس.</small></div></button>
     <button class="hb-tc" id="hb-wrong" ${s.wrong.length ? "" : "disabled"}><span>📕</span><div><strong>أخطائي</strong><small>${s.wrong.length ? `${pl(s.wrong.length, "سؤال")} غلطت بيه — راجعه قبل الامتحان` : "لحد هسة ماكو — بعد التدريب تطلع هنا"}</small></div></button>
@@ -303,6 +373,7 @@ function train(el) {
   $("#hb-mock", el).onclick = () => mockSetup(el);
   $("#hb-quick", el).onclick = () => pickScope(el, "⚡ أسئلة سريعة", (ids) => quick(el, ids));
   $("#hb-cards", el).onclick = () => cardsSetup(el);
+  $("#hb-q18", el).onclick = () => q18Setup(el);
   $("#hb-aiq", el).onclick = () => aiQuiz(el);
   $("#hb-wrong", el).onclick = () => wrongList(el);
 }
@@ -631,5 +702,7 @@ export const hubKit = {
   refresh: () => { refreshCard(); if (B && document.body.contains(B)) drawSteps(); },
   open: (tab, then) => { openHub(tab, { classic: true }).then(() => { if (then === "cards") cardsSetup($("#hb-body", B)); else if (then === "quick") pickScope($("#hb-body", B), "⚡ أسئلة سريعة", (ids) => quick($("#hb-body", B), ids)); else if (then === "mock") mockSetup($("#hb-body", B)); }); },
   cardsFor: (ids) => openHub("train", { classic: true }).then(() => cards($("#hb-body", B), ids)),
+  q18For: (ids) => openHub("train", { classic: true }).then(() => q18($("#hb-body", B), ids)),
+  fileImgs, kName, zoomList,
   quickFor: (ids) => openHub("train", { classic: true }).then(() => quick($("#hb-body", B), ids))
 };
