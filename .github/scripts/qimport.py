@@ -13,7 +13,18 @@ priv = X25519PrivateKey.from_private_bytes(hashlib.sha256(("mucom50-qimport-v1:"
 pub = base64.b64encode(priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
 cmd = sys.argv[1] if len(sys.argv) > 1 else "pub"
 print("import public key:", pub)
-if cmd == "pub": sys.exit(0)
+if cmd == "pub":   # بدون ملف: ملخّص أعداد البنك (أعداد بس) حتى نتأكد من الاستيراد
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    firebase_admin.initialize_app(credentials.Certificate(info)); db = firestore.client()
+    nm = {d.id: (d.to_dict() or {}).get("name") for d in db.collection("subjects").stream() if str((d.to_dict() or {}).get("stage")) == "3"}
+    S = (db.document("qbank/_index").get().to_dict() or {}).get("subjects") or {}
+    for sid, x in S.items():
+        if sid not in nm: continue
+        k = {}
+        for b in ((x or {}).get("b") or {}).values(): k[b.get("kind")] = k.get(b.get("kind"), 0) + int(b.get("n") or 0)
+        print(f"{nm[sid]}: " + " · ".join(f"{a} {n}" for a, n in sorted(k.items())))
+    sys.exit(0)
 
 def sec_id(s):   # نفس bundleId بـ js/qbank.js: أي تسلسل مو حرف/رقم ← "_"
     s, out, run = str(s or "عام"), [], False
