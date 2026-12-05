@@ -97,9 +97,12 @@ export function celebrate() {
 }
 
 /* ---------- ملفي: الرتبة، XP، الأوسمة، ملخص الأسبوع ---------- */
-export function profile() {
+// ملفي ورتبتي: نفس المحتوى بنافذة (profile) أو داخل قسم «أنا» بالزون (profileInto)
+export function profile() { const b = openSheet(`<div class="zc zg">${profileBody()}</div>`, "full"); $("#zg-wr", b).onclick = () => wrapped(); }
+export function profileInto(el) { if (!el) return; el.innerHTML = `<div class="zg zg-in">${profileBody()}</div>`; $("#zg-wr", el).onclick = () => wrapped(); }
+function profileBody() {
   const z = Z.zone(), x = xpOf(z), r = rankOf(x.total), st = Z.streak(), wk = weekKey(), fr = z.freezeWk !== wk;
-  const b = openSheet(`<div class="zc zg">
+  return `
     <div class="zg-hero"><div class="zx-rg big" style="--p:${r.pct}"><b>${zi("rank", 30)}</b></div><h2>${r.cur.n}</h2><p>${esc(r.cur.ar)} · ${x.total} XP</p>
       ${r.nx ? `<div class="zg-bar"><i style="width:${r.pct}%"></i></div><small>${r.nx.xp - x.total > 0 ? `باقي ${r.nx.xp - x.total} XP لـ ${r.nx.n}` : ""}${r.nx.streak && st < r.nx.streak ? ` · ويحتاج سلسلة ${r.nx.streak} يوم` : ""}</small>` : `<small>أعلى رتبة 👑</small>`}</div>
     <div class="zg-kv"><div><b>${st ? "🔥 " + st : "—"}</b><small>سلسلة</small></div><div><b>${fr ? "❄️ 1" : "—"}</b><small>تجميد هالأسبوع</small></div><div><b>${Object.keys(z.badges || {}).length}/${BADGES.length}</b><small>أوسمة</small></div></div>
@@ -110,8 +113,7 @@ export function profile() {
     <h3 class="sx-h">الرتب</h3>
     <ol class="zg-rk">${RANKS.map((k, i) => `<li class="${i < r.i ? "past" : i === r.i ? "cur" : ""}"><b>${k.n}</b><small>${esc(k.ar)} · ${k.xp} XP${k.streak ? ` + سلسلة ${k.streak}` : ""}</small></li>`).join("")}</ol>
     <button class="zx-go zg-wr" id="zg-wr">${zi("streak", 18)}<span>ملخص أسبوعي — صورة للستوري</span></button>
-    <p class="zc-s small">النقاط تنحسب من الدراسة الحقيقية: التركيز الفعلي بالزون والاستذكار — مو من فتح التطبيق. كلها بتلفونك، ومحد يشوفها غيرك.</p></div>`, "full");
-  $("#zg-wr", b).onclick = () => wrapped();
+    <p class="zc-s small">النقاط تنحسب من الدراسة الحقيقية: التركيز الفعلي بالزون والاستذكار — مو من فتح التطبيق. كلها بتلفونك، ومحد يشوفها غيرك.</p>`;
 }
 
 /* ---------- ملخص الأسبوع: صورة 1080×1920 للستوري ---------- */

@@ -1,4 +1,4 @@
-# 🚀 نشر قواعد Firestore بأمان (v1 → v3 للدوري) أو الرجوع — شوف .github/scripts/rules_publish.py
+# 🚀 نشر قواعد Firestore بأمان (v1 → v3 → v4) أو الرجوع خطوة — شوف .github/scripts/rules_publish.py
 #  يشتغل من: Actions ← rules-publish ← Run workflow (تختار league-v3 أو rollback)
 #  أو بتعديل .github/rules/publish.json بالمستودع
 #  ما ينشر إلا إذا البصمات تطابقت بالضبط، وما يطبع ولا سطر من القواعد (التقرير يتشفّر)
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "league-v3 = انشر قواعد الدوري المشدّدة · rollback = رجّع النسخة السابقة (v1)"
+        description: "league-v3 = الدوري المشدّد · isle-v4 = + جزيرة الكنز · rollback = رجّع النسخة اللي قبل المنشورة"
         type: choice
-        options: [league-v3, rollback]
+        options: [league-v3, isle-v4, rollback]
         default: league-v3
   push:
     branches: [main]

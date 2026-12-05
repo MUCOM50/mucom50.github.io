@@ -468,6 +468,8 @@ export async function renderStudyTab(v) {
   v.innerHTML = `<section class="sx">
     <header class="zx-top"><button class="zx-b" id="zx-x" aria-label="اطلع من الزون">✕</button><div class="zx-mark"><b>الزون</b><small>THE ZONE</small></div><button class="zx-b" id="zx-hlp" aria-label="تعليمات">؟</button></header>
     <div class="zx-rk-row">${G.rankChip()}</div>
+    <nav class="zx-tabs" id="zx-tabs" role="tablist">${[["today", "اليوم"], ["rooms", "الغرف"], ["isle", "🏝️ الجزيرة"], ["me", "أنا"]].map(([k, t]) => `<button role="tab" data-zt="${k}" class="${(D.ztab || "today") === k ? "on" : ""}">${t}</button>`).join("")}</nav>
+    <div class="zx-pane" data-zp="today">
     <div class="zx-stat" id="zx-stat" role="button" tabindex="0" aria-label="إحصائياتي ومؤقتي">
       <div class="zx-st"><b>${fmtM(td)}</b><small>اليوم</small></div>
       <div class="zx-wk">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(3, Math.round((x.s / mx) * 30))}px" class="${x.s >= Z.STREAK_SECS ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
@@ -475,6 +477,8 @@ export async function renderStudyTab(v) {
     </div>
     <div id="zx-ms" class="zx-ms skel"></div>
     <div id="zx-ex"></div>
+    </div>
+    <div class="zx-pane" data-zp="rooms">
     <h3 class="sx-h">الغرف</h3>
     <div class="zx-rooms">
       <button data-room="focus"><i>${zi("focus", 26)}</i><b>التركيز</b><small>مؤقت وأصوات</small></button>
@@ -483,16 +487,28 @@ export async function renderStudyTab(v) {
       <button data-room="arena"><i>${zi("arena", 26)}</i><b>الساحة</b><small>أسئلة وتحديات</small></button>
       <button data-room="coach"><i>${zi("coach", 26)}</i><b>المدرّب</b><small id="zx-en">خطة يومك</small></button>
     </div>
-    <div id="zx-lg"></div>
     <h3 class="sx-h">خريطة الإتقان <small class="sx-hs">كل مربع محاضرة — يذهّب كل ما تتقنها</small></h3>
     <div class="zx-map" id="zx-map"><div class="skel"></div></div>
     <h3 class="sx-h">ملازمي <small class="sx-hs">ارفع أي PDF والزون يشتغل عليه</small></h3>
     <div id="sx-mine"></div>
+    </div>
+    <div class="zx-pane" data-zp="isle"><div id="zx-isle"></div></div>
+    <div class="zx-pane" data-zp="me"><div id="zx-me"></div><div id="zx-lg"></div></div>
     ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل الزون؟</b><ol><li><b>«المهمة الجاية»</b> تختارلك أهم شي تسويه هسه — زر واحد وتبدي.</li><li><b>ادرس بالاستذكار</b>: تذكّر وقيّم نفسك، والمراجعة ترجعلك وحدها بوقتها.</li><li><b>خريطة الإتقان</b> تذهّب كل ما تتقن، و<b>الجاهزية</b> تگلك شكد انت جاهز لكل امتحان.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
   </section>`;
   $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
   $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
   $("#zx-rank", v).onclick = () => G.profile();
+  // 4 أقسام بدل صفحة طويلة: اليوم · الغرف · الجزيرة · أنا (كل شي باقي بمكانه، بس مرتّب)
+  const zTab = (k) => {
+    D.ztab = k; sv();
+    $$("[data-zt]", v).forEach((b) => { b.classList.toggle("on", b.dataset.zt === k); b.setAttribute("aria-selected", b.dataset.zt === k); });
+    $$("[data-zp]", v).forEach((p) => (p.hidden = p.dataset.zp !== k));
+    if (k === "isle") import("./zisland.js").then((m) => m.renderIsle($("#zx-isle", v))).catch((e) => console.error(e));
+    if (k === "me") G.profileInto($("#zx-me", v));
+  };
+  $$("[data-zt]", v).forEach((b) => (b.onclick = () => { zTab(b.dataset.zt); scrollTo({ top: 0, behavior: "smooth" }); }));
+  zTab(D.ztab || "today");
   const ok = $("#sx-ok", v); if (ok) ok.onclick = () => { D.seenHow = 1; sv(); $("#sx-how", v).remove(); };
   // «مذاكرتي» صارت هنا: الهدف اليومي، وقتك لكل مادة، والمؤقت
   $("#zx-stat", v).onclick = async () => { const { openSheet } = await import("./ui.js"); const b = openSheet(`<div class="form"><h2>إحصائياتي</h2><div id="zs-f"><div class="skel sm"></div></div></div>`); F.renderFocus(b.querySelector("#zs-f"), { zone: true }); };

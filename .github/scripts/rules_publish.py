@@ -1,7 +1,9 @@
 # 🚀 ينشر قواعد Firestore بأمان — نقلتين بس مسموحة، وكل وحدة مقفولة بالبصمة:
 #   league-v3 : المنشور هسة لازم يكون v1 بالضبط → نبدّل قسم «دوري الكروبات» بس بنسخة v3 (نفس LEAGUE_RULES بـ js/zgame.js)
 #               والناتج لازم يطلع v3 بالضبط (نفس الملف اللي عند الممثل) — أي اختلاف = ما نلمس شي
-#   rollback  : يرجّع آخر نسخة v1 محفوظة بسيرفر Firebase (Firebase يحتفظ بكل النسخ القديمة)
+#   isle-v4   : المنشور لازم يكون v3 بالضبط → نضيف قسم «جزيرة الكنز» (.github/rules/isle-v4.block) بآخر القواعد بس
+#               والناتج لازم يطلع v4 بالضبط
+#   rollback  : يرجّع النسخة اللي قبل المنشورة (v4 → v3 → v1) من النسخ المحفوظة بسيرفر Firebase
 # القواعد ما تنحفظ بالمستودع (بيها إيميل المالك): تنقرا من السيرفر نفسه، وما ينطبع منها ولا سطر — التقرير الكامل يتشفّر
 import json, os, re, sys, hashlib
 from google.oauth2 import service_account
@@ -9,7 +11,9 @@ from google.auth.transport.requests import AuthorizedSession
 
 V1 = "dbbd87747ae53977dad4dff00f417435a6358c43d89cdebfdb53f9bbbc0b3816"
 V3 = "11f6d1759f94c2e5a77aa60298470364395e619ea704ab1984405a4e0761bda8"
-NAME = {V1: "v1", V3: "v3"}
+V4 = "5e4d53fabecfe1d176544a19e3cd2495216e99a46271ea66fac39307bbe6d703"
+NAME = {V1: "v1", V3: "v3", V4: "v4"}
+PREV = {V4: V3, V3: V1}          # الرجوع: v4 ← v3 ← v1
 API = "https://firebaserules.googleapis.com/v1"
 ROOT = os.environ.get("GITHUB_WORKSPACE", ".")
 OUT = os.environ.get("OUT", "")
@@ -76,8 +80,24 @@ if action == "league-v3":
         say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}" + (" — الحساب ما عنده صلاحية" if r.status_code == 403 else " — خطأ ترجمة القواعد"), body=r.text[:1500]); done(1, result="create-failed")
     rs = r.json()["name"]; say("انحفظت النسخة الجديدة بالسيرفر (بعدها مو منشورة)", ruleset=rs)
     point_release(rs)
+elif action == "isle-v4":
+    if h0 == V4: say("v4 منشورة أصلاً — ما يحتاج شي ✅"); done(0, result="already")
+    if h0 != V3: say(f"⛔ المنشور مو v3 ({label(h0)}) — لازم v3 أول (league-v3). ما لمست شي"); done(1, result="not-v3")
+    L = norm(f0["content"]).split("\n")
+    if L[-2:] != ["  }", "}"]: say("⛔ نهاية القواعد مو بالشكل المتوقع"); done(1)
+    blk = open(os.path.join(ROOT, ".github/rules/isle-v4.block"), encoding="utf-8").read().rstrip("\n").split("\n")
+    new = "\n".join(L[:-2] + blk + L[-2:]) + "\n"
+    h1 = sha(new)
+    if h1 != V4: say(f"⛔ الناتج مو v4 بالضبط (بصمة {h1[:12]}) — ما نشرت شي"); done(1, result="mismatch")
+    say(f"الناتج = v4 بالضبط ✅ (انضاف قسم الجزيرة بالآخر بس — {len(blk)} سطر، والباقي حرفياً نفس المنشور)")
+    r = ses.post(f"{API}/projects/{pid}/rulesets", json={"source": {"files": [{"name": f0.get("name") or "firestore.rules", "content": new}]}}, timeout=60)
+    if r.status_code != 200:
+        say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}", body=r.text[:1500]); done(1, result="create-failed")
+    rs = r.json()["name"]; say("انحفظت النسخة الجديدة بالسيرفر (بعدها مو منشورة)", ruleset=rs)
+    point_release(rs)
 elif action == "rollback":
-    if h0 == V1: say("v1 منشورة أصلاً — ما يحتاج رجوع"); done(0, result="already")
+    if h0 not in PREV: say(f"⛔ المنشور ({label(h0)}) ما إله نسخة سابقة معروفة — ما لمست شي"); done(1, result="unknown-live")
+    want_prev = PREV[h0]
     tok, target = "", None
     for _ in range(5):   # Firebase يرتبهن من الأحدث للأقدم
         r = ses.get(f"{API}/projects/{pid}/rulesets", params={"pageSize": 50, **({"pageToken": tok} if tok else {})}, timeout=30)
@@ -85,16 +105,16 @@ elif action == "rollback":
         J = r.json()
         for it in J.get("rulesets", []):
             if it["name"] == R0["rulesetName"]: continue
-            if sha(get_ruleset(it["name"])["content"]) == V1: target = it["name"]; break
+            if sha(get_ruleset(it["name"])["content"]) == want_prev: target = it["name"]; break
         tok = J.get("nextPageToken", "")
         if target or not tok: break
-    if not target: say("⛔ ما لگيت نسخة v1 محفوظة بالسيرفر"); done(1, result="no-v1")
-    say("لگيت آخر نسخة v1 — راح أرجعها", ruleset=target); point_release(target)
+    if not target: say(f"⛔ ما لگيت نسخة {label(want_prev)} محفوظة بالسيرفر"); done(1, result="no-prev")
+    say(f"لگيت آخر نسخة {label(want_prev)} — راح أرجعها", ruleset=target); point_release(target)
 else:
     say(f"⛔ أمر غير معروف: {action}"); done(1)
 
 R1, f1 = live(); h1 = sha(f1["content"])
-want = V3 if action == "league-v3" else V1
+want = {"league-v3": V3, "isle-v4": V4}.get(action) or PREV.get(h0)
 rep["after"] = {"ruleset": R1["rulesetName"], "updated": R1.get("updateTime"), "sha": h1}
 ok = h1 == want
 say(("✅ " if ok else "⛔ ") + f"المنشور هسة: {label(h1)} (بصمة {h1[:12]})" + ("" if ok else " — مو اللي متوقع!"))
