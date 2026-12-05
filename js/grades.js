@@ -30,7 +30,11 @@ export const DEFAULT_ASSESS = {
     { id: "mid2", label: "امتحان فصلي ثاني", w: 2, count: 1 },
     { id: "pmid", label: "امتحان عملي فصلي", w: 3, count: 1 },
     { id: "eval", label: "تقييم (كوزات)", w: 2 },
-    { id: "sem", label: "سمنار", w: 1, count: 1 }] }
+    { id: "sem", label: "سمنار", w: 1, count: 1 }] },
+  parasitology: { name: "Parasitology", total: 10, parts: [
+    { id: "mid1", label: "امتحان فصلي أول", w: 4.5, count: 1 },
+    { id: "mid2", label: "امتحان فصلي ثاني", w: 4, count: 1 },
+    { id: "tq", label: "كوزات نظري + تقييم", w: 1.5 }] }
 };
 const skey = (x) => String(x || "").trim().toLowerCase();
 export async function assessCfg() {
