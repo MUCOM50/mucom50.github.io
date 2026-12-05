@@ -28,9 +28,9 @@ service cloud.firestore {
     }
     match /league/{wk} {
       allow read: if canRead();
-      allow create, update: if canRead() && wk.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && nd().keys().hasOnly(lgKeys()) && lgFair()
-        && lgOk('A') && lgOk('B') && lgOk('A1') && lgOk('A2') && lgOk('A3') && lgOk('A4') && lgOk('A5') && lgOk('A6')
-        && lgOk('B1') && lgOk('B2') && lgOk('B3') && lgOk('B4') && lgOk('B5') && lgOk('B6');
+      // lgFair يضمن إن بقية الكروبات ما تتغير، فنفحص بس كروبي الطالب (أخف بكثير — بعيد عن حد الـ 1000 عملية)
+      allow create, update: if canRead() && wk.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && nd().keys().hasOnly(lgKeys())
+        && lgFair() && lgOk(me().mainGroup) && lgOk(me().subgroup);
     }
   }
 }

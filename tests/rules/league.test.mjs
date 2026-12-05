@@ -18,6 +18,10 @@ const CASES = [
   ["طالب غير مقبول (pending) يكتب", (u) => setDoc(doc(u.pend, WK), { A1: increment(60), A: increment(60) }, { merge: true }), false, false],
   ["اسم أسبوع غلط", (u) => setDoc(doc(u.a3, "league/week-49"), { A3: increment(60), A: increment(60) }, { merge: true }), false, false],
   ["طالب مقبول يقرأ الدوري", (u) => getDoc(doc(u.a3, WK)), true, true],
+  ["📈 نص الأسبوع: كل الـ 14 كروب بيها وقت، وطالب A3 يضيف وقته", async (u, env) => {
+    await env.withSecurityRulesDisabled(async (c) => { const all = {}; for (const k of ["A","B","A1","A2","A3","A4","A5","A6","B1","B2","B3","B4","B5","B6"]) all[k] = 50000; await setDoc(doc(c.firestore(), WK), all); });
+    return setDoc(doc(u.a3, WK), { A3: increment(600), A: increment(600) }, { merge: true }); }, true, true],
+  ["📈 نفس الحالة، طالب B2 يضيف", (u) => setDoc(doc(u.b2, WK), { B2: increment(600), B: increment(600) }, { merge: true }), true, true],
   ["زائر بدون دخول يقرأ", (u) => getDoc(doc(u.anon, WK)), false, false],
 ];
 
@@ -45,7 +49,7 @@ for (const variant of ["current", "fixed"]) {
   for (const [name, fn, expCur, expFix] of CASES) {
     const exp = variant === "current" ? expCur : expFix;
     let allowed;
-    try { await fn(u); allowed = true; } catch (e) { allowed = false; if (!/PERMISSION_DENIED|permission/i.test(String(e))) console.log("   (خطأ غير متوقع)", String(e).slice(0, 160)); }
+    try { await fn(u, env); allowed = true; } catch (e) { allowed = false; if (!/PERMISSION_DENIED|permission/i.test(String(e))) console.log("   (خطأ غير متوقع)", String(e).slice(0, 160)); }
     const okRes = allowed === exp;
     if (variant === "fixed" && !okRes) bad++;
     console.log(`${okRes ? "✅" : variant === "fixed" ? "❌" : "⚠️"} ${allowed ? "مسموح" : "مرفوض"}  ← ${name}`);
