@@ -421,8 +421,10 @@ async function twinRun(opt = {}, n = 0, score = 0, order = null) {
   const b = body(`<div class="sl-twin"><p class="sl-qh">${esc(t.q)}: وين ${sci(K.P(ask[0]).n)}؟</p>
     <div class="sl-pair">${[ia, ib].map((x, k) => `<button data-s="${k}"><img src="${MIMG(x.f)}" alt=""><span>${k ? "ب" : "أ"}</span></button>`).join("")}</div>
     <div id="sl-tr"></div></div>`);
+  // علامة «جاوبت» لكل سؤال لحاله (قبل چانت على الصفحة المشتركة فتبقى من السؤال الأول وتقفل الثاني)
+  let done = false;
   $$("[data-s]", b).forEach((x) => (x.onclick = () => {
-    if (b.dataset.done) return; b.dataset.done = 1;
+    if (done) return; done = true;
     const k = +x.dataset.s, right = sides[k][0] === ask[0];
     $$("[data-s]", b).forEach((y, j) => { y.classList.add(sides[j][0] === ask[0] ? "ok" : "no"); y.querySelector("span").innerHTML = `<i dir="ltr">${esc(K.P(sides[j][0]).n)}</i>`; });
     const d = ld(); d.twin[t.a[0] + t.b[0] + t.q] = right ? 1 : 0; sv(d);
