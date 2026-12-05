@@ -19,7 +19,7 @@ jobs:
         env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; echo "FIREBASE_SA missing"; else echo "ok=1" >> $GITHUB_OUTPUT; fi
       - if: steps.chk.outputs.ok == '1'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - if: steps.chk.outputs.ok == '1'
         run: pip install -q firebase-admin==6.5.0 cryptography
       - if: steps.chk.outputs.ok == '1'

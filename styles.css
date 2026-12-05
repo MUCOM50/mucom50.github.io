@@ -2215,3 +2215,7 @@ body.tab-admin .fab{display:none}
 .tabs button.on:not(.home){color:var(--accent);background:var(--accent-soft)}
 .tabs button.on:not(.home) svg{stroke-width:2.4}
 .tabs button.on:not(.home)::before{background:var(--accent)}
+/* 📱 شاشة تحميل التطبيق — قسم الأمان */
+.apk-sec{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.apk-sec p{margin:6px 0 0;font-size:.84rem;line-height:1.7}
+.apk-sec .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem}
