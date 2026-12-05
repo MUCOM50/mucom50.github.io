@@ -50,6 +50,8 @@ if ! adb shell pidof com.android.chrome >/dev/null; then
 fi
 adb forward tcp:9222 localabstract:chrome_devtools_remote
 timeout 900 python3 .github/scripts/android_cdp.py $OUT > $OUT/cdp.txt 2>&1; RC=$?; cat $OUT/cdp.txt | tee -a $OUT/report.txt; [ $RC -eq 0 ] || log "  ❌ فحص المتصفح ما كمل (rc=$RC)"
+CR=$(adb logcat -d | grep -A2 "FATAL EXCEPTION" | grep -c "Process: com.mucom50.app")
+[ "$CR" = "0" ] && log "  ✅ التطبيق ما طفى ولا مرة (crashes=0)" || log "  ❌ التطبيق طفى $CR مرة"
 log "== untrusted-URL rejections in logcat: $(adb logcat -d | grep -c -i 'Dropping untrusted Intent URI')"
 adb logcat -d | grep -i -E 'Dropping untrusted|LauncherActivity|TwaLauncher' | tail -20 > $OUT/logcat-rejections.txt
 # رابط المنصة من برّا (مثلاً من التلكرام): لازم ينفتح بالتطبيق

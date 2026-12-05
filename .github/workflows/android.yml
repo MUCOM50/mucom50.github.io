@@ -145,7 +145,7 @@ jobs:
       - name: Verdict (any ❌ blocks publishing)
         run: |
           cat out/report.txt
-          grep -q "✅ الصفحة الحقيقية انفتحت داخل التطبيق" out/report.txt || { echo "⛔ التطبيق ما فتح المنصة"; exit 1; }
+          grep -q "✅ بملء الشاشة بدون شريط رابط" out/report.txt || { echo "⛔ التطبيق ما فتح المنصة"; exit 1; }
           N=$(grep -c "❌" out/report.txt || true); [ "$N" = "0" ] || { echo "⛔ $N فحص فشل"; exit 1; }
 
   publish:
