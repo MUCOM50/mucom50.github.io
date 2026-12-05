@@ -51,6 +51,16 @@ async function pool() {
 // شرائح Schistosoma (بالغات/بيوض/سركاريا) وبيضة Taenia: الامتحان يقبل الجنس (ما تتميّز على مستوى النوع إلا بالشوكة)
 const nameOf = (x) => (x.gen ? (x.i.startsWith("s") ? "Schistosoma spp." : "Taenia spp.") : K.P(x.i).n);
 const genNote = (x) => (!x.gen ? "" : x.i.startsWith("s") ? (x.k === "egg" ? "شوف الشوكة: terminal = S. haematobium · lateral = S. mansoni · knob صغير = S. japonicum." : "البالغات والسركاريا ما تتميّز على مستوى النوع — يكفي Schistosoma spp.") : "بيضة T. saginata و T. solium ما تتميّز — اكتب Taenia spp. egg.");
+// غبار وفقاعات صغيرة على الـ coverslip (طبقة فوق العيّنة بفوكس ثاني) — عشوائية بكل سلايد
+function dustSvg() {
+  let c = ""; for (let i = 0; i < 26; i++) { const x = Math.random() * 400, y = Math.random() * 400, r = Math.random() < 0.2 ? 3 + Math.random() * 5 : 0.6 + Math.random() * 1.6; c += Math.random() < 0.25 ? `<circle cx='${x.toFixed(0)}' cy='${y.toFixed(0)}' r='${(r + 2).toFixed(1)}' fill='none' stroke='rgba(40,40,30,.35)' stroke-width='.8'/>` : `<circle cx='${x.toFixed(0)}' cy='${y.toFixed(0)}' r='${r.toFixed(1)}' fill='rgba(30,25,15,.4)'/>`; }
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'>${c}</svg>`)}")`;
+}
+const AVG = {};
+function avgColor(u) {
+  if (AVG[u]) return Promise.resolve(AVG[u]);
+  return new Promise((res) => { const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 12; const g = c.getContext("2d"); g.drawImage(im, 0, 0, 12, 12); const d = g.getImageData(0, 0, 12, 12).data; let r = 0, gg = 0, bb = 0, n = 0; for (let i = 0; i < d.length; i += 4) { const edge = (i / 4) % 12 < 2 || (i / 4) % 12 > 9 || i / 4 < 24 || i / 4 > 119; if (!edge) continue; r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; } res((AVG[u] = `rgb(${(r / n) | 0},${(gg / n) | 0},${(bb / n) | 0})`)); } catch { res(null); } }; im.onerror = () => res(null); im.src = u; });
+}
 async function micSetup() {
   head("🔬 المايكروسكوب الحي");
   const P = await pool(), d = ld(), miss = P.filter((x) => d.mic[x.f] === 0);
@@ -77,11 +87,16 @@ function micRun(L, T, res) {
   const focusAt = 25 + Math.random() * 50, lightAt = 50;
   head("🔬 المايكروسكوب الحي", `<span dir="ltr">${k + 1}/${L.length}</span>`);
   const b = body(`<div class="sl-mic">
-    <div class="sl-eye" id="sl-eye"><div class="sl-slide" id="sl-sl" style="background-image:url('${MIMG(x.f)}')"></div><i class="sl-vig"></i><i class="sl-ptr"></i></div>
+    <div class="sl-eye" id="sl-eye"><div class="sl-3d" id="sl-3d"><div class="sl-fd" id="sl-fd">
+      <div class="sl-sp back" style="background-image:url('${MIMG(x.f)}')"></div>
+      <div class="sl-sp" id="sl-sl" style="background-image:url('${MIMG(x.f)}')"></div>
+      <div class="sl-dust" id="sl-du"></div></div></div>
+      <i class="sl-vig"></i><i class="sl-lens"></i><i class="sl-ptr"></i></div>
     ${T ? `<div class="sl-time"><i id="sl-tb"></i><span id="sl-tt"></span></div>` : ""}
     <div class="sl-ctl">
       <label><span>🎯 فوكس</span><input type="range" id="sl-f" min="0" max="100" value="${Math.random() < 0.5 ? 2 : 98}"></label>
       <label><span>💡 إضاءة</span><input type="range" id="sl-l" min="20" max="100" value="45"></label>
+      <div class="sl-move"><div class="sl-joy" id="sl-joy" aria-label="حرّك السلايد"><b></b><i class="n"></i><i class="e"></i><i class="s"></i><i class="w"></i></div><p>حرّك السلايد<small>بالعصا أو بسحب الصورة · بكل الاتجاهات</small></p></div>
       <div class="sl-obj" id="sl-obj">${[[1, "4x"], [1.9, "10x"], [3.2, "40x"]].map(([z, t], n) => `<button data-z="${z}" class="${n ? "" : "on"}">${t}</button>`).join("")}</div>
     </div>
     <div class="sl-q">
@@ -92,21 +107,44 @@ function micRun(L, T, res) {
       <textarea id="sl-qb" rows="2" dir="auto" placeholder="اختياري…"></textarea>
       <button class="sl-cta" id="sl-ok">✓ سلّم المحطة</button>
     </div></div>`);
-  // الفوكس والإضاءة والتكبير والسحب
-  const sl = $("#sl-sl", b), f = $("#sl-f", b), l = $("#sl-l", b); let z = 1, px = 0, py = 0;
+  // الفوكس والإضاءة والتكبير والتحريك (منصة ميكانيكية بكل الاتجاهات) + عمق ثلاثي الأبعاد:
+  // ثلاث طبقات على مستويات مختلفة: ظل العيّنة (تحت) · العيّنة · غبار الـ coverslip (فوق) — كل وحدة تتوضح بفوكس مختلف وتتحرك بـ parallax
+  const sl = $("#sl-sl", b), fd = $("#sl-fd", b), d3 = $("#sl-3d", b), du = $("#sl-du", b), bk = $(".sl-sp.back", b), f = $("#sl-f", b), l = $("#sl-l", b), eye = $("#sl-eye", b);
+  let z = 1, px = 0, py = 0, tx = 0, ty = 0, gx = 0, gy = 0;
+  const dustAt = (focusAt + 38) % 100;
+  du.style.backgroundImage = dustSvg();
+  // لون الزجاج حول العيّنة = متوسط لون الصورة (حتى الحافة تذوب طبيعي)
+  avgColor(MIMG(x.f)).then((c) => { if (c && fd.isConnected) fd.style.backgroundColor = c; });
+  const lim = () => { const w = eye.clientWidth || 300; return w * (0.42 + 0.55 * (z - 1)); };
   const paint = () => {
-    const blur = Math.min(9, Math.abs(+f.value - focusAt) * 0.16);
+    const fv = +f.value, blur = Math.min(9, Math.abs(fv - focusAt) * 0.16), dblur = Math.min(6, Math.abs(fv - dustAt) * 0.12);
     const br2 = 0.45 + (+l.value / 100) * 0.9 - Math.abs(+l.value - lightAt - 25) / 260;
-    sl.style.filter = `blur(${blur.toFixed(2)}px) brightness(${br2.toFixed(2)}) contrast(${(1 + blur / 30).toFixed(2)})`;
-    sl.style.transform = `translate(${px}px,${py}px) scale(${z})`;
-    $("#sl-eye", b).classList.toggle("sharp", blur < 0.8);
+    const flt = `brightness(${br2.toFixed(2)}) contrast(${(1 + blur / 30).toFixed(2)})`;
+    sl.style.filter = `blur(${blur.toFixed(2)}px)`; bk.style.filter = `blur(${(blur + 3).toFixed(2)}px)`; du.style.filter = `blur(${dblur.toFixed(2)}px)`;
+    fd.style.filter = flt;
+    fd.style.transform = `translate(${px}px,${py}px) scale(${z})`;
+    d3.style.transform = `rotateX(${(-ty - gy).toFixed(2)}deg) rotateY(${(tx + gx).toFixed(2)}deg)`;
+    eye.classList.toggle("sharp", blur < 0.8);
   };
+  const move = (dx, dy) => { const m = lim(); px = Math.max(-m, Math.min(m, px + dx)); py = Math.max(-m, Math.min(m, py + dy)); tx = Math.max(-7, Math.min(7, dx * 0.6)); ty = Math.max(-7, Math.min(7, dy * 0.6)); paint(); settle(); };
+  let st = null; const settle = () => { clearTimeout(st); st = setTimeout(() => { tx = ty = 0; paint(); }, 140); };
   f.oninput = paint; l.oninput = paint;
-  $$("#sl-obj button", b).forEach((y) => (y.onclick = () => { z = +y.dataset.z; const m = (z - 1) * 90; px = Math.max(-m, Math.min(m, px)); py = Math.max(-m, Math.min(m, py)); $$("#sl-obj button", b).forEach((q) => q.classList.toggle("on", q === y)); if (navigator.vibrate) try { navigator.vibrate(8); } catch {} paint(); }));
-  const eye = $("#sl-eye", b); let drag = null;
-  eye.onpointerdown = (e) => { drag = { x: e.clientX - px, y: e.clientY - py }; eye.setPointerCapture(e.pointerId); };
-  eye.onpointermove = (e) => { if (!drag) return; const m = (z - 1) * 120 + 20; px = Math.max(-m, Math.min(m, e.clientX - drag.x)); py = Math.max(-m, Math.min(m, e.clientY - drag.y)); paint(); };
-  eye.onpointerup = eye.onpointercancel = () => (drag = null);
+  $$("#sl-obj button", b).forEach((y) => (y.onclick = () => { z = +y.dataset.z; move(0, 0); $$("#sl-obj button", b).forEach((q) => q.classList.toggle("on", q === y)); if (navigator.vibrate) try { navigator.vibrate(8); } catch {} paint(); }));
+  // سحب الصورة نفسها
+  let drag = null;
+  eye.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; eye.setPointerCapture(e.pointerId); eye.classList.add("grab"); };
+  eye.onpointermove = (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; move(dx, dy); };
+  eye.onpointerup = eye.onpointercancel = () => { drag = null; eye.classList.remove("grab"); };
+  // عصا المنصة الميكانيكية: كل ما تبعدها أكثر، السلايد يمشي أسرع — بأي اتجاه
+  const joy = $("#sl-joy", b), knob = joy.firstElementChild; let jv = null, raf = 0;
+  const loop = () => { if (!jv) return; move(-jv.x * 0.16 * (0.6 + z * 0.4), -jv.y * 0.16 * (0.6 + z * 0.4)); raf = requestAnimationFrame(loop); };
+  const jset = (e) => { const r = joy.getBoundingClientRect(), R = r.width / 2 - 22; let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } jv = { x: dx, y: dy }; knob.style.transform = `translate(${dx}px,${dy}px)`; };
+  joy.onpointerdown = (e) => { joy.setPointerCapture(e.pointerId); jset(e); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); if (navigator.vibrate) try { navigator.vibrate(6); } catch {} };
+  joy.onpointermove = (e) => { if (jv) jset(e); };
+  joy.onpointerup = joy.onpointercancel = () => { jv = null; cancelAnimationFrame(raf); knob.style.transform = ""; };
+  // إمالة التلفون تحرّك العمق شوية (parallax)
+  const tilt = (e) => { if (!eye.isConnected) return removeEventListener("deviceorientation", tilt); if (e.gamma == null) return; gx = Math.max(-6, Math.min(6, e.gamma / 6)); gy = Math.max(-6, Math.min(6, (e.beta - 45) / 8)); paint(); };
+  addEventListener("deviceorientation", tilt);
   paint();
   let stg = null; $$("#sl-stg button", b).forEach((y) => (y.onclick = () => { stg = y.dataset.k; $$("#sl-stg button", b).forEach((q) => q.classList.toggle("on", q === y)); }));
   // التايمر
