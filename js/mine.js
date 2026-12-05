@@ -3,13 +3,14 @@
 //  • الملف نفسه يبقى بتلفون الطالب (IndexedDB) — ما يترفع على Firebase. ينبعث بس للمساعد الذكي حتى يقراه مرة وحدة.
 //  • الخلاصة تنحفظ بنفس مكان «الملف اللي اخترته» (mucom50.mdg.<id>) فكل أدوات المساعد تشتغل عليها مباشرة.
 //  • الملف الصغير (≤ 18MB و ≤ 40 صفحة) ينقرا كامل حتى لو مصوّر. الكبير يتقسّم لأجزاء (~30 صفحة) من نصّه.
+//  • الكبير المصوّر (سكانر، بدون نص): نرسم صفحاته صور بالتلفون (15 صفحة لكل جزء) والمساعد يقراها مثل الصور.
 import { $, $$, esc, toast, openSheet, closeSheet } from "./ui.js";
 import * as Z from "./zonecore.js";
 import { SUBJ } from "./mysubjects.js";
 
 const PDFJS = new URL("../vendor/pdfjs/pdf.min.mjs", import.meta.url).href;
 const WORKER = new URL("../vendor/pdfjs/pdf.worker.min.mjs", import.meta.url).href;
-const MB = 1048576, INLINE_MAX = 18 * MB, INLINE_PAGES = 40, PART_PAGES = 30, PART_CHARS = 60000, MAX_PARTS = 10, MAX_ITEMS = 60;
+const MB = 1048576, INLINE_MAX = 18 * MB, INLINE_PAGES = 40, PART_PAGES = 30, PART_CHARS = 60000, MAX_PARTS = 10, MAX_ITEMS = 60, SCAN_PAGES = 15, MAX_SCAN_PARTS = 16;
 const LSK = (id) => "mucom50.mdg." + id;
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return v === undefined ? null : false; } };
 const SUBJS = SUBJ.filter((s) => s.k !== "surgery");
@@ -57,7 +58,8 @@ async function pdfInfo(file, wantText) {
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/cmaps/", cMapPacked: true }).promise;
     const pages = [];
     if (wantText) for (let i = 1; i <= doc.numPages; i++) { const c = await (await doc.getPage(i)).getTextContent(); pages.push(c.items.map((x) => x.str).join(" ").replace(/\s+/g, " ").trim()); }
-    return { n: doc.numPages, pages };
+    const n = doc.numPages; try { doc.destroy(); } catch {}
+    return { n, pages };
   } catch (e) { console.warn("pdf", e); return { n: 0, pages: [] }; }
 }
 // الأجزاء: كل جزء لحد 30 صفحة أو 60 ألف حرف
@@ -75,10 +77,29 @@ const ASK = (title) => `This is study material a medical student uploaded: "${ti
 1) "digest": rewrite ALL of its educational content as dense structured study notes in English (headings with #, bullet points, keep every fact, number, drug name, classification, mechanism, table (as rows "a | b | c") and clinical point; skip decoration). Max ~2500 words. Do not add facts that are not in the material.
 2) "topics": 3-7 main topics (short textbook phrases).
 JSON only: {"digest":"...","topics":["..."]}`;
+// الملف المصوّر الكبير: نرسم الصفحات المطلوبة بس (وقت المعالجة، مو كلها مرة وحدة — حتى الذاكرة ما تنفجر)
+let DOC = null;
+async function scanImgs(file, from, to) {
+  if (!DOC || DOC.f !== file) {
+    const pdfjs = await import(PDFJS); pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
+    DOC = { f: file, d: await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise };
+  }
+  const out = [], c = document.createElement("canvas"), g = c.getContext("2d");
+  for (let i = from; i <= Math.min(to, DOC.d.numPages); i++) {
+    const pg = await DOC.d.getPage(i), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: Math.min(2.5, 1150 / Math.max(v0.width, v0.height)) });
+    c.width = Math.round(v.width); c.height = Math.round(v.height); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: g, viewport: v }).promise; pg.cleanup();
+    out.push(c.toDataURL("image/jpeg", 0.72).split(",")[1]);
+  }
+  c.width = c.height = 0;
+  return out;
+}
+const scanParts = (n, file) => { const out = []; for (let f = 1; f <= n; f += SCAN_PAGES) out.push({ from: f, to: Math.min(n, f + SCAN_PAGES - 1), scan: file }); return out; };
 async function digest(title, part) {
   const ai = await import("./ai.js");
   if (!(await ai.aiReady())) throw new Error("off");
   ai.useQuota();
+  if (part.scan && !part.imgs) part = { ...part, imgs: await scanImgs(part.scan, part.from, part.to) };
   const parts = part.imgs ? [...part.imgs.map((x) => ({ inlineData: { mimeType: "image/jpeg", data: x } })), { text: ASK(title) + "\nThese are photos of pages (handout, notes or book) in order; read handwriting carefully." }]
     : part.blob ? [{ inlineData: { mimeType: "application/pdf", data: await b64(part.blob) } }, { text: ASK(title) }] : [{ text: `${ASK(title)}\n\nMATERIAL (pages ${part.from}-${part.to}):\n${part.text.join("\n").slice(0, PART_CHARS + 4000)}` }];
   const out = await ai.geminiRaw([{ role: "user", parts }], "Reply with JSON only.", { json: true, max: 9000 });
@@ -159,17 +180,19 @@ export async function upload(onDone) {
       step(`الملف ${info.n ? info.n + " صفحة" : "كبير"} — يقرا النص حتى يقسّمه لأجزاء…`);
       info = await pdfInfo(file, true);
       const chars = info.pages.reduce((a, t) => a + t.length, 0);
-      if (info.n && chars < info.n * 80) { if (small) plan = [{ from: 1, to: info.n, blob: file }]; else throw new Error("scan"); }
-      else plan = partsOf(info.pages);
-      if (plan.length > MAX_PARTS) throw new Error("big");
+      if (info.n && chars < info.n * 80) {
+        if (small) plan = [{ from: 1, to: info.n, blob: file }];
+        else { plan = scanParts(info.n, file); if (plan.length > MAX_SCAN_PARTS) throw new Error("bigscan"); step(`ملزمة مصوّرة (${info.n} صفحة) — يقراها كصور على ${plan.length} أجزاء…`); }
+      } else if (!info.n) throw new Error("bad");
+      else { plan = partsOf(info.pages); if (plan.length > MAX_PARTS) throw new Error("big"); }
     }
     const g = "my_" + Date.now().toString(36), n = plan.length, made = [];
-    if (file.size <= 40 * MB) await putFile(g, file);
+    if (file.size <= 160 * MB) await putFile(g, file);
     for (let k = 0; k < n; k++) {
       const p = plan[k], id = n > 1 ? `${g}_${k + 1}` : g;
       const m = { id, g, k: k + 1, n, base: title, title: n > 1 ? `${title} — ${k + 1}/${n}` : title, subj, at: Date.now(), size: file.size, pages: p.to ? [p.from, p.to] : null, ok: false };
       items().push(m); made.push(m);
-      if (!p.blob) m.pend = { from: p.from, to: p.to };
+      if (!p.blob) m.pend = { from: p.from, to: p.to }; if (p.scan) m.scan = 1;
     }
     Z.save();
     // الجزء الأول أول — أول ما يجهز تنفتح الزون، والباقي يكمل من «ملازمي»
@@ -182,19 +205,20 @@ export async function upload(onDone) {
     if (n > 1) { // باقي الأجزاء بالخلفية وانت تدرس
       await process(made.slice(1), plan.slice(1), made[0].base, () => {});
       made.forEach((m) => (m.subj = made[0].subj)); Z.save();
+      if (DOC) { try { DOC.d.destroy(); } catch {} DOC = null; }
       const left = made.filter((m) => !m.ok).length;
       toast(left ? `ملزمتك: باقي ${left} أجزاء — اضغطها من «ملازمي» حتى تكمل` : `✓ كل أجزاء «${made[0].base}» جاهزة`, left ? "err" : "ok");
     }
   } catch (e) {
     console.error(e);
-    pr.innerHTML = `<p class="err-t">${e.message === "scan" ? "الملف مصوّر (صور بدون نص) وأكبر من 18MB — قسّمه لملفات أصغر وارفعها." : e.message === "big" ? "الملف كلش كبير (أكثر من 300 صفحة تقريباً) — ارفع الفصل اللي تحتاجه بس." : errMsg(e)}</p>`;
+    pr.innerHTML = `<p class="err-t">${e.message === "scan" ? "الملف مصوّر (صور بدون نص) وأكبر من 18MB — قسّمه لملفات أصغر وارفعها." : e.message === "big" ? "الملف كلش كبير (أكثر من 300 صفحة تقريباً) — ارفع الفصل اللي تحتاجه بس." : e.message === "bigscan" ? `الملزمة المصوّرة أكثر من ${SCAN_PAGES * MAX_SCAN_PARTS} صفحة — ارفع الفصل اللي تحتاجه بس.` : e.message === "bad" ? "ما كدرت أفتح الملف — يمكن تالف أو محمي بباسورد." : errMsg(e)}</p>`;
   }
 }
 // يقرا الأجزاء وحدة وحدة. إذا خلصت الطاقة بالنص، الباقي يبقى «يكمل» ويرجع يشتغل من الملف المحفوظ
 async function process(made, plan, title, step) {
   for (let k = 0; k < made.length; k++) {
     const m = made[k], p = plan[k];
-    step(made.length > 1 ? `يقرا الجزء ${k + 1} من ${made.length} (صفحات ${p.from}–${p.to})…` : "المساعد يقرا الملزمة ويطلّع الخلاصة… (دقيقة تقريباً)");
+    step(made.length > 1 || m.n > 1 ? `يقرا الجزء ${m.k} من ${m.n} (صفحات ${p.from}–${p.to})${p.scan ? " — يحوّل الصفحات لصور" : ""}… (دقيقة تقريباً)` : "المساعد يقرا الملزمة ويطلّع الخلاصة… (دقيقة تقريباً)");
     try {
       const d = await digest(title, p);
       if (!LS(LSK(m.id), { text: d.text })) throw new Error("space");
@@ -211,7 +235,7 @@ export async function resume(g, onDone) {
   try {
     let plan;
     if (grp.length === 1 && grp[0].n === 1) plan = [{ from: 1, to: 0, blob: f }];
-    else { step("يقرا النص…"); const info = await pdfInfo(f, true); plan = grp.map((m) => { const pg = m.pend || (m.pages ? { from: m.pages[0], to: m.pages[1] } : { from: 1, to: info.n }); return { from: pg.from, to: pg.to, text: info.pages.slice(pg.from - 1, pg.to).map((t, i) => `[page ${pg.from + i}] ${t}`) }; }); }
+    else { step("يقرا النص…"); const info = grp.every((m) => m.scan) ? { pages: [] } : await pdfInfo(f, true); plan = grp.map((m) => { if (m.scan) { const pg = m.pend || { from: m.pages[0], to: m.pages[1] }; return { from: pg.from, to: pg.to, scan: f }; } const pg = m.pend || (m.pages ? { from: m.pages[0], to: m.pages[1] } : { from: 1, to: info.n }); return { from: pg.from, to: pg.to, text: info.pages.slice(pg.from - 1, pg.to).map((t, i) => `[page ${pg.from + i}] ${t}`) }; }); }
     await process(grp, plan, grp[0].base || grp[0].title, step);
   } catch (e) { console.error(e); }
   closeSheet();
