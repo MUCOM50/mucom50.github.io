@@ -357,14 +357,14 @@ async function reviewRun(kind) {
   return read(d, P, ids[0]);
 }
 
-/* ---------- 🎧 تبويب «ادرس» ---------- */
+/* ---------- 🎧 خانة «وضع الدراسة» ---------- */
 export async function renderStudyTab(v) {
   D = D || ld(); if (!R) D = ld();
   const due = dueList(), td = D.days[today()] || 0, last = D.last, now = Date.now();
   const week = Array.from({ length: 7 }, (_, i) => { const t = new Date(now - (6 - i) * DAY); const k = t.toISOString().slice(0, 10); return { k, s: D.days[k] || 0, d: ["ح", "ن", "ث", "ر", "خ", "ج", "س"][t.getDay()] }; });
   const mx = Math.max(600, ...week.map((x) => x.s)), streak = (() => { let n = 0; for (let i = 0; i < 60; i++) { const k = new Date(now - i * DAY).toISOString().slice(0, 10); if ((D.days[k] || 0) >= 300) n++; else if (i) break; } return n; })();
   v.innerHTML = `<section class="sx">
-    <div class="sx-hero"><div><p class="sx-k">🎧 ادرس</p><h1>${td >= 60 ? `درست ${fmtM(td)} اليوم 👏` : "يلا نبدي؟"}</h1><p>شاشة تركيز + خطة ذكية لكل مادة + استذكار نشط + مراجعة متباعدة.</p></div>
+    <div class="sx-hero"><div><p class="sx-k">🎧 وضع الدراسة</p><h1>${td >= 60 ? `درست ${fmtM(td)} اليوم 👏` : "يلا نبدي؟"}</h1><p>شاشة تركيز + خطة ذكية لكل مادة + استذكار نشط + مراجعة متباعدة.</p></div>
       <div class="sx-week">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(4, Math.round((x.s / mx) * 46))}px" class="${x.s >= 300 ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
       <div class="sx-kv"><div><b>${fmtM(td)}</b><small>اليوم</small></div><div><b>${streak ? `🔥 ${streak}` : "—"}</b><small>أيام ورا بعض</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div></div></div>
     ${last && last.id ? `<button class="sx-cont" id="sx-cont"><span>${last.ic || "▶"}</span><div><small>كمّل من حيث وقفت</small><b dir="ltr">${esc(last.t)}</b></div><i>▶</i></button>` : ""}

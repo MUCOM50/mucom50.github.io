@@ -380,7 +380,7 @@ function badges(p) {
   if (isAcademic() && !isStaff()) out.push(`<span class="tbadge acad" title="مشرف أكاديمي">🎓 مشرف<b> أكاديمي</b></span>`);
   return out.length ? `<div class="tbadges">${out.join("")}</div>` : "";
 }
-const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["study", "ادرس", icon.study], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
+const TABS = () => S.guest ? [["feed", "التبليغات", icon.home]] : [["lectures", "المحاضرات", icon.lec], ["qbank", "بنك الأسئلة", icon.qbank], ["feed", "الرئيسية", icon.home], ["info", "دراستي", icon.info], ["study", "وضع الدراسة", icon.study], ...(canManage() ? [["admin", "الإدارة", icon.admin]] : [])];
 function viewShell() {
   const p = S.profile;
   return `<div class="shell">
