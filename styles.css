@@ -2219,3 +2219,44 @@ body.tab-admin .fab{display:none}
 .apk-sec{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .apk-sec p{margin:6px 0 0;font-size:.84rem;line-height:1.7}
 .apk-sec .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem}
+
+/* ===== ⚡ الزون — خانة شبه مستقلة: عالمها الداكن الخاص + بوابة دخول ===== */
+body.tab-study{--paper:#09110E;--card:#111C18;--ink:#ECE6D8;--ink-2:#C9C2B2;--muted:#8D9C93;--line:#1F2F29;--general-soft:#16231E;--gold:#D6B46C;--accent:#D6B46C;--accent-soft:#2A281B;--accent-ink:#09110E;color-scheme:dark;background:radial-gradient(130% 55% at 50% -8%,#173229 0%,rgba(23,50,41,0) 62%),#09110E;background-attachment:fixed}
+body.tab-study .top,body.tab-study .fab{display:none}
+body.tab-study #view{padding-top:calc(8px + var(--safe-t))}
+body.tab-study .tabs{background:rgba(9,17,14,.9);border-top-color:#1F2F29}
+body.tab-study .tabs button[data-tab=study].on{color:#D6B46C}
+body.tab-study .tabs button[data-tab=study].on::before{background:#D6B46C;box-shadow:0 0 12px #D6B46C}
+body.tab-study .tabs button[data-tab=study].on svg{filter:drop-shadow(0 0 6px rgba(214,180,108,.55))}
+body.tab-study .sx-up small{color:#E0B872}
+body.tab-study .sx-hero{border:1px solid #1F3A31}
+
+.zx-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 14px}
+.zx-b{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:1rem;font-weight:700;color:#C9C2B2;background:rgba(255,255,255,.05);border:1px solid #1F2F29}
+.zx-b:active{transform:scale(.92)}
+.zx-mark{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.zx-mark::before{content:"";position:absolute;inset:-18px -34px;border-radius:50%;background:radial-gradient(closest-side,rgba(214,180,108,.2),rgba(214,180,108,0));animation:zxBreath 5s ease-in-out infinite;pointer-events:none}
+.zx-mark b{position:relative;font-size:1.7rem;font-weight:800;color:#F3EFE4;letter-spacing:.01em}
+.zx-mark small{position:relative;margin-top:3px;font-family:var(--display);font-size:.62rem;font-weight:700;letter-spacing:.42em;margin-inline-start:.42em;color:#D6B46C;direction:ltr}
+@keyframes zxBreath{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+
+/* دخول المحتوى بالتسلسل (وبعد البوابة يتأخر شوية حتى يبين تحتها) */
+.sx>*{animation:zxIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--zd,0s) + var(--i,0) * .06s)}
+.sx>:nth-child(2){--i:1}.sx>:nth-child(3){--i:2}.sx>:nth-child(4){--i:3}.sx>:nth-child(5){--i:4}.sx>:nth-child(6){--i:5}.sx>:nth-child(n+7){--i:6}
+body.zone-arrive{--zd:.62s}
+@keyframes zxIn{from{opacity:0;transform:translateY(16px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+
+/* البوابة */
+.zp{position:fixed;inset:0;z-index:300;display:grid;place-items:center;pointer-events:none;background:radial-gradient(120% 80% at 50% 45%,#1b3a31 0%,#0d1916 52%,#070d0b 100%);clip-path:circle(0 at var(--x) var(--y));animation:zpOpen .62s cubic-bezier(.7,0,.2,1) forwards;transition:opacity .45s ease}
+.zp.out{opacity:0}
+@keyframes zpOpen{to{clip-path:circle(150vmax at var(--x) var(--y))}}
+.zp-ring{position:absolute;top:50%;left:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:1.5px solid #D6B46C;opacity:0;animation:zpRing 1s .28s cubic-bezier(.2,.8,.2,1) forwards}
+.zp-ring.r2{animation-delay:.46s}
+@keyframes zpRing{0%{opacity:.9;transform:scale(.35)}100%{opacity:0;transform:scale(2.8)}}
+.zp-mark{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.1;animation:zpMark .75s .22s cubic-bezier(.2,.8,.2,1) both}
+.zp-mark b{font-size:3rem;font-weight:800;color:#F3EFE4;text-shadow:0 0 30px rgba(214,180,108,.35)}
+.zp-mark small{margin-top:6px;font-family:var(--display);font-size:.8rem;font-weight:700;letter-spacing:.5em;margin-inline-start:.5em;color:#D6B46C;direction:ltr;animation:zpTrack .9s .3s cubic-bezier(.2,.8,.2,1) both}
+.zp.out .zp-mark{transform:scale(1.12);filter:blur(6px);transition:transform .45s ease,filter .45s ease}
+@keyframes zpMark{0%{opacity:0;transform:scale(.86);filter:blur(10px)}60%{opacity:1;transform:scale(1.04);filter:none}100%{opacity:1;transform:scale(1)}}
+@keyframes zpTrack{from{opacity:0;letter-spacing:1.4em}to{opacity:1;letter-spacing:.5em}}
+@media (prefers-reduced-motion:reduce){.zp{display:none}.sx>*,.zx-mark::before{animation:none!important}}
