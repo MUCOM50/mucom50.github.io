@@ -377,17 +377,17 @@ function mapTable(b, table, src, done) {
       const raw = String(row[mi] ?? "").trim(), mark = num(raw);
       if (mark != null && (mark < 0 || mark > max)) { over.push(`${id}: ${raw}`); return; } // ما تنشر — صحّحها وارفعها بعدين
       used.set(r.code, 1);
-      R.push({ code: r.code, name: r.name, mark, markText: mark == null ? raw : "", values: Object.fromEntries(xs.map((c) => [head[c], String(row[c] ?? "")])) });
+      R.push({ code: r.code, name: r.name, claimedBy: r.claimedBy || "", mark, markText: mark == null ? raw : "", values: Object.fromEntries(xs.map((c) => [head[c], String(row[c] ?? "")])) });
     });
     const st = statsOf(R.map((x) => x.mark), max, +$("#gp", b).value || max / 2);
     $("#gprev", b).innerHTML = `<div class="preview">
       <p>✅ <strong>${R.length}</strong> طالب انطابق${R.filter((x) => x.mark == null).length ? ` · ${R.filter((x) => x.mark == null).length} بدون رقم (مثل «غائب»)` : ""}</p>
+      ${(() => { const acc = R.filter((x) => x.claimedBy).length; return `<p class="muted small">👤 ${acc} منهم عدهم حساب بالمنصة · ${R.length - acc} بعدهم ما مسجلين (درجتهم تنحفظ على كودهم وتطلعلهم من يسجلون)</p>`; })()}
       ${st ? `<p class="muted small">المعدل ${fmt(st.avg)} · أعلى ${fmt(st.hi)} · أقل ${fmt(st.lo)} · نجاح ${Math.round((st.passN / st.n) * 100)}%</p>` : ""}
       ${fz.length ? `<details class="gr-fz"><summary>🔎 انطابقوا تقريبياً (${fz.length}) — تأكد منهم</summary>${fz.map((f) => `<div class="gr-mm"><span>${esc(f.id)}</span><b>← ${esc(f.r.name)}</b><button class="btn sm ghost" data-gno="${esc(f.id)}">مو هو</button></div>`).join("")}</details>` : ""}
-      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ عدهم درجة بس ما انطابقوا (${miss.length}) — اختار الطالب الصحيح أو أضفه. اللي تتركه ما ينشر إله شي:</p><p class="muted small">إذا الطالب حقيقي بس مو بالقائمة الرسمية: اختار كروبه من «➕ أضفه للقائمة الرسمية».</p>${(() => { const n = miss.filter((id) => { const t = fuzzyTop(id, S.roster, 1)[0]; return t && t.s >= 0.75 && !used.has(t.x.code); }).length; return n ? `<button class="btn sm block" id="gallsug">🧠 اعتمد الاقتراح الأقوى لـ ${n} طالب (اقتراحه قوي) — وراجع الباقي</button>` : ""; })()}${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
+      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ عدهم درجة بس ما انطابقوا (${miss.length}) — اختار الطالب الصحيح أو أضفه. اللي تتركه ما ينشر إله شي:</p><p class="muted small">إذا ما إله اسم بالقائمة الرسمية: خليه — ما تنحفظ إله درجة. القائمة الرسمية تنعدل بس من «القائمة الرسمية» حسب قوائم الكلية، وبعدها تضيف درجته من «✏️ تعديل درجة».</p>${(() => { const n = miss.filter((id) => { const t = fuzzyTop(id, S.roster, 1)[0]; return t && t.s >= 0.75 && !used.has(t.x.code); }).length; return n ? `<button class="btn sm block" id="gallsug">🧠 اعتمد الاقتراح الأقوى لـ ${n} طالب (اقتراحه قوي) — وراجع الباقي</button>` : ""; })()}${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
         if (none) { const f = nameTokens(id)[0]; top = S.roster.filter((x) => x.code && nameTokens(x.name)[0] === f).slice(0, 25).map((x) => ({ x })); }
-        return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select>
-          <span class="gr-add"><select data-gaddg="${esc(id)}"><option value="">➕ أضفه للقائمة الرسمية — اختار كروبه</option>${GROUPS.map((g) => `<option>${g}</option>`).join("")}</select></span></label>`; }).join("")}</div>` : ""}
+        return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select></label>`; }).join("")}</div>` : ""}
       ${missNo.length ? `<details class="gr-fz"><summary>💤 ما انطابقوا وماعدهم درجة (${missNo.length}) — غائب/فارغ، يتجاهلون تلقائياً</summary><p class="muted small">${esc(missNo.join("، "))}</p></details>` : ""}
       ${dup.length ? `<p class="warn-t">⚠️ مكرر (${dup.length}): ${esc(dup.slice(0, 5).join("، "))}</p>` : ""}
       ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة (${over.length}) — ما راح تنشر لهذولة: ${esc(over.slice(0, 5).join("، "))}. إذا الدرجة الكاملة غلط صحّحها فوك.</p>` : ""}
@@ -395,19 +395,6 @@ function mapTable(b, table, src, done) {
     $$("[data-gpick]", b).forEach((x) => (x.onchange = () => { if (x.value) { pick[x.dataset.gpick] = x.value; run(); } }));
     const gall = $("#gallsug", b); if (gall) gall.onclick = (e) => { e.preventDefault(); const taken = new Set(used.keys());
       miss.forEach((id) => { const t = fuzzyTop(id, S.roster, 1)[0]; if (t && t.s >= 0.75 && !taken.has(t.x.code)) { pick[id] = t.x.code; taken.add(t.x.code); } }); run(); toast("انعتمدت الاقتراحات — تكدر تراجعها بـ«انطابقوا تقريبياً»"); };
-    $$("[data-gaddg]", b).forEach((x) => (x.onchange = async () => {
-      const g = x.value, name = x.dataset.gaddg.replace(/\s+/g, " ").trim(); if (!g) return;
-      if (!confirm(`إضافة «${name}» للقائمة الرسمية بكروب ${g}؟`)) { x.value = ""; return; }
-      const used = new Set([...S.roster.map((r) => r.code), ...(S.users || []).map((u) => u.code)].filter(Boolean));
-      const L = SERIES[GROUPS.indexOf(g)]; let k = 1, code; do { code = L + String(k++).padStart(2, "0"); } while (used.has(code));
-      const rec = { k3: nameKey(name), name, uniId: "", subgroup: g, code, role: "student", claimedBy: "" };
-      try {
-        await S.api.set(`roster/${code}`, rec, true);
-        S.roster = [...S.roster, { id: code, ...rec }];
-        try { localStorage.removeItem("mucom50.rc." + S.user.uid); } catch {}
-        audit("roster_add", code, `${name} · ${g} (من رفع الدرجات)`); toast(`انضاف ✓ ${name} · ${g} · ${code}`); pick[x.dataset.gaddg] = code; run();
-      } catch (e) { console.error(e); toast("تعذرت الإضافة", "err"); x.value = ""; }
-    }));
     $$("[data-gno]", b).forEach((x) => (x.onclick = (e) => { e.preventDefault(); pick[x.dataset.gno] = "-"; run(); }));
     return { st, over, max };
   };
