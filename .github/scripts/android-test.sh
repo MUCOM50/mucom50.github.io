@@ -5,7 +5,7 @@ shot(){ adb exec-out screencap -p > $OUT/$1.png; }
 log(){ echo "$@" | tee -a $OUT/report.txt; }
 log "== device: Android $(adb shell getprop ro.build.version.release | tr -d '\r') · $(adb shell getprop ro.product.model | tr -d '\r')"
 log "== chrome: $(adb shell dumpsys package com.android.chrome | grep -m1 versionName | tr -d '\r ')"
-log "== install: $(adb install -r app/mucom50.apk 2>&1 | tail -1)"
+log "== install: $(adb install -r "${APK:-app/mucom50.apk}" 2>&1 | tail -1)"
 log "== package: $(adb shell dumpsys package com.mucom50.app | grep -m1 versionName | tr -d '\r ')"
 # 🛡️ فحص الصلاحيات والإعدادات على الجهاز نفسه
 DP=$(adb shell dumpsys package com.mucom50.app | tr -d '\r')
