@@ -1,0 +1,4 @@
+# مكتبات Python اللي تشتغل ويا مفتاح الإدارة (FIREBASE_SA) — تتثبت من .github/requirements.lock ببصمات (hash) بس
+# لتحديثها: عدّل هنا وادفع → workflow «deps-lock» يولّد القفل الجديد تلقائياً
+firebase-admin==6.5.0
+cryptography
