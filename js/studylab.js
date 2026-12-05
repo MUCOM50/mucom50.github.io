@@ -145,11 +145,11 @@ function micStart(L, T, M) {
 function intro(S, k, x) {
   return new Promise((res) => {
     if (!R || matchMedia("(prefers-reduced-motion: reduce)").matches) { if (S.M === "exam") sfx("bell"); return res(); }
-    const exam = S.M === "exam", o = document.createElement("div"); o.className = "sx";
-    o.innerHTML = `<div class="sx-h"><small>STATION</small><b>${k + 1}</b><em>/ ${S.L.length}</em></div>
-      <div class="sx-sc"><div class="sx-st"><i class="sx-lt"></i><i class="sx-cl a"></i><i class="sx-cl b"></i>
-        <div class="sx-sl"><span class="sx-cv" style="background-image:url('${MIMG(x.f)}')"></span><span class="sx-lb">?</span></div></div></div>
-      <p class="sx-tip">${exam ? "🔔 الوقت يبدي من تشوف العيّنة" : "حط عينك بالعدسة…"}</p>`;
+    const exam = S.M === "exam", o = document.createElement("div"); o.className = "mxs";
+    o.innerHTML = `<div class="mxs-h"><small>STATION</small><b>${k + 1}</b><em>/ ${S.L.length}</em></div>
+      <div class="mxs-sc"><div class="mxs-st"><i class="mxs-lt"></i><i class="mxs-cl a"></i><i class="mxs-cl b"></i>
+        <div class="mxs-sl"><span class="mxs-cv" style="background-image:url('${MIMG(x.f)}')"></span><span class="mxs-lb">?</span></div></div></div>
+      <p class="mxs-tip">${exam ? "🔔 الوقت يبدي من تشوف العيّنة" : "حط عينك بالعدسة…"}</p>`;
     R.appendChild(o); if (exam) sfx("bell");
     let done = false; const fin = () => { if (done) return; done = true; o.classList.add("go"); setTimeout(() => { o.remove(); res(); }, 380); };
     o.onclick = fin; setTimeout(fin, exam ? 1500 : 1150);
@@ -270,7 +270,7 @@ async function micRun(S) {
     const left = Math.max(0, T - (Date.now() - t0) / 1000), tb = $("#sl-tb", b); if (!tb) return clearInterval(TM);
     tb.style.width = `${(left / T) * 100}%`; $("#sl-tt", b).textContent = `${Math.ceil(left)} ث`; tb.parentElement.classList.toggle("hot", left < 15);
     const sec = Math.ceil(left); if (exam && sec <= 10 && sec > 0 && sec !== lastSec) { lastSec = sec; sfx("tock"); }
-    if (left <= 0) { clearInterval(TM); sfx("bell2"); buzz([60, 80, 60]); const f = document.createElement("div"); f.className = "sx-up"; f.innerHTML = "<b>⏰</b><span>الوقت!</span>"; R && R.appendChild(f); setTimeout(() => f.remove(), 900); setTimeout(() => submit(true), exam ? 650 : 300); }
+    if (left <= 0) { clearInterval(TM); sfx("bell2"); buzz([60, 80, 60]); const f = document.createElement("div"); f.className = "mxs-up"; f.innerHTML = "<b>⏰</b><span>الوقت!</span>"; R && R.appendChild(f); setTimeout(() => f.remove(), 900); setTimeout(() => submit(true), exam ? 650 : 300); }
   }, 250);
   $("#sl-ok", b).onclick = () => submit(false);
   $("#sl-a", b).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#sl-qb", b).focus(); } };
