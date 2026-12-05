@@ -118,12 +118,14 @@ function ritual() {
     <div class="zr-q" id="zr-q"><p class="zr-k">قبل لا تبدي</p><h2>شنو هدفك بهالجلسة؟</h2>
       <div class="zr-ch">${["أخلص محاضرة", "أستذكر وأقيّم نفسي", "أراجع المستحق", "أحل أسئلة"].map((t) => `<button data-i="${t}">${t}</button>`).join("")}</div>
       <button class="zx-go zr-go" id="zr-go">${ZI.zi("play", 18)}<span>ابدأ ${D.pom || 25} دقيقة</span></button>
-      <label class="zr-no"><input type="checkbox" id="zr-no"> لا تطلعلي هاي مرة ثانية</label></div></div>`;
+      <label class="zr-no"><input type="checkbox" id="zr-no"> لا تطلعلي هاي مرة ثانية</label>
+      <button class="zx-alt" id="zr-x">رجوع</button></div></div>`;
   R.appendChild(w); requestAnimationFrame(() => w.classList.add("on"));
   let intent = "";
   setTimeout(() => { const b = w.querySelector("#zr-bt"); if (b) b.textContent = "زفير…"; }, 1600);
   setTimeout(() => w.classList.add("q"), 3200);
   w.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { intent = intent === b.dataset.i ? "" : b.dataset.i; w.querySelectorAll("[data-i]").forEach((x) => x.classList.toggle("on", x.dataset.i === intent)); }));
+  w.querySelector("#zr-x").onclick = () => w.remove();
   w.querySelector("#zr-go").onclick = () => { if (w.querySelector("#zr-no").checked) D.noRitual = 1; w.remove(); startRun(intent); try { navigator.vibrate && navigator.vibrate(12); } catch {} };
   w.onclick = (e) => { if (e.target === w && w.classList.contains("q")) w.remove(); };
 }
