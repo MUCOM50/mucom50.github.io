@@ -2,16 +2,17 @@
 // تختار المادة ← الذكاء الاصطناعي يرتّب خطة حسب طبيعة المادة + امتحانك الجاي + اللي خلصته ← تدرس كل محاضرة
 // من «خلاصة الملف» (قراءة أو استذكار نشط) ويا أدوات المساعد وأسئلة البنك.
 // التقدّم والخطة والإعدادات بتلفون الطالب (صفر كتابات)؛ «خلصتها» بس تنحفظ بحسابه مثل باقي المنصة.
-import { S, setDone, doneSet, isStaff, targetsMe } from "./state.js";
+import { S, setDone, doneSet, getDone, isStaff, targetsMe } from "./state.js";
 import { $, $$, esc, toast } from "./ui.js";
 import * as SND from "./soundscape.js";
+import * as Z from "./zonecore.js";
+import * as F from "./focus.js";
 
 const DAY = 864e5;
-let R = null, D = null, CUR = null, T = null, RUN = false, LEFT = 0, WL = null, AUD = null, SESS = 0;
-const LK = () => `mucom50.studio.${(S.user && S.user.uid) || "x"}`;
-const ld = () => { try { return { theme: "dark", pom: 25, sound: false, plans: {}, rec: {}, secs: 0, days: {}, ...(JSON.parse(localStorage.getItem(LK()) || "{}")) }; } catch { return { theme: "dark", pom: 25, plans: {}, rec: {}, secs: 0, days: {} }; } };
-const sv = () => { try { localStorage.setItem(LK(), JSON.stringify(D)); } catch {} };
-const today = () => new Date().toISOString().slice(0, 10);
+// البيانات كلها بمحرّك الزون (zonecore): نفس الكائن، فـ D.plans / D.rec / D.theme… تنحفظ بمكان واحد
+let R = null, D = null, CUR = null, CURS = "", T = null, WL = null, AUD = null, SESS = 0;
+const ld = () => Z.zone();
+const sv = () => Z.save();
 const fmtM = (s) => (s < 3600 ? `${Math.round(s / 60)} د` : `${Math.floor(s / 3600)}س ${Math.round((s % 3600) / 60)}د`);
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 
@@ -50,7 +51,7 @@ export async function openStudio(opt = {}) {
   $("#st-th", R).onclick = () => { D.theme = { dark: "sepia", sepia: "light", light: "dark" }[D.theme] || "dark"; R.className = `sm th-${D.theme} in`; sv(); };
   import("./ui.js").then((u) => u.touchScroll && u.touchScroll($("#st-st", R)));
   T = setInterval(tick, 1000); wake(true); if (D.sound) sound(true);
-  LEFT = (D.pom || 25) * 60; drawTimer();
+  drawTimer();
   requestAnimationFrame(() => R && R.classList.add("in"));
   if (opt.review) return reviewRun(opt.review);
   if (opt.subject) {
@@ -61,7 +62,7 @@ export async function openStudio(opt = {}) {
   home();
 }
 function close(fromBtn) {
-  if (!R) return; const r = R; R = null; clearInterval(T); RUN = false; wake(false); sound(false); sv();
+  if (!R) return; const r = R; R = null; clearInterval(T); wake(false); sound(false); sv(); // مؤقت الجلسة يكمل بالشريط العائم
   r.classList.remove("in"); setTimeout(() => r.remove(), 220);
   document.body.classList.remove("study-on"); if (!document.body.classList.contains("locked")) document.documentElement.classList.remove("locked");
   if (fromBtn && history.state && history.state.studio) { window.__navHandled = true; try { history.back(); } catch {} }
@@ -90,18 +91,21 @@ function back() {
 }
 
 /* ---------- المؤقت والصوت وإبقاء الشاشة ---------- */
+// مؤقت واحد للمنصة كلها (focus.js): نفس الجلسة تبين هنا وبالشريط العائم وتنحسب مرة وحدة.
+// وقت الشاشة الظاهرة ينحسب للزون بس إذا ماكو جلسة مؤقت شغالة (المؤقت يسجّل وقته بنفسه) — حتى ما ينحسب مرتين
 function tick() {
   if (!R) return;
-  if (!document.hidden) { D.secs++; SESS++; D.days[today()] = (D.days[today()] || 0) + 1; if (SESS % 30 === 0) sv(); }
-  if (RUN) { LEFT--; if (LEFT <= 0) { RUN = false; LEFT = (D.pom || 25) * 60; chime(); toast("⏸️ خلصت الجلسة — 5 دقايق راحة، قوم اتمشى واشرب مي 🤍"); } drawTimer(); }
+  if (!document.hidden) { SESS++; if (!F.current()) Z.addTime(1, CURS); }
+  drawTimer();
 }
-function toggleRun() { RUN = !RUN; drawTimer(); }
+function toggleRun() { const r = F.current(); if (r) F.pauseToggle(); else F.start(CURS || "الزون", D.pom || 25, (D.pom || 25) >= 45 ? 10 : 5); drawTimer(); }
 function drawTimer() {
-  if (!R) return; const tot = (D.pom || 25) * 60, ring = $("#st-ring", R);
-  if (ring) ring.style.strokeDashoffset = String(97.4 * (1 - LEFT / tot));
-  $("#st-tt", R).textContent = RUN ? `${Math.floor(LEFT / 60)}:${String(LEFT % 60).padStart(2, "0")}` : "▶";
+  if (!R) return; const r = F.current(), ring = $("#st-ring", R), tt = $("#st-tt", R);
+  if (!r) { if (ring) ring.style.strokeDashoffset = "0"; tt.textContent = "▶"; return; }
+  const lf = Math.max(0, F.leftOf(r)), s = Math.ceil(lf / 1000);
+  if (ring) ring.style.strokeDashoffset = String(97.4 * (1 - lf / (r.dur * 60e3)));
+  tt.textContent = r.paused ? "⏸" : `${r.mode === "break" ? "☕" : ""}${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
-function chime() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(0.15, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 1.2); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 1.2); } catch {} }
 function sound(on) {
   if (on) { if (D.sound === true) D.sound = "rain"; if (D.sound) SND.play(D.sound, D.vol ?? 0.6); } else SND.stop();
   sndBtn();
@@ -120,12 +124,12 @@ const kindAr = (k) => (k === "practical" ? "عملي" : "نظري");
 
 /* ---------- الرئيسية: كل المواد ---------- */
 async function home() {
-  NAV = []; show("home", home);
+  NAV = []; show("home", home); CURS = "";
   $("#st-h", R).textContent = "⚡ الزون";
   stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div></div>`);
   const [L, hub] = await Promise.all([subjects(), import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null)]);
   if (!R) return;
-  const td = D.days[today()] || 0, now = Date.now();
+  const td = Z.daySecs(), now = Date.now();
   const up = L.flatMap((d) => (d.exams || []).filter((x) => x.endAt >= now).map((x) => ({ x, d }))).sort((a, b) => a.x.at - b.x.at).slice(0, 3);
   stage(`<section class="st-home">
     <p class="sm-k">⚡ الزون</p><h1>شنو تدرس اليوم؟</h1>
@@ -146,7 +150,7 @@ const dleft = (t) => { const d = Math.ceil((t - Date.now()) / DAY); return d <= 
 /* ---------- المادة: إعداد الخطة أو عرضها ---------- */
 async function subjectView(d, force = false) {
   if (!d) return home();
-  $("#st-h", R).textContent = `${d.c.ic} ${d.c.en}`;
+  CURS = d.c.en; $("#st-h", R).textContent = `${d.c.ic} ${d.c.en}`;
   const P = D.plans[d.c.k];
   if (P && !force) return planView(d, P);
   if (!NAV.length) show("home", home);
@@ -226,7 +230,7 @@ Reply JSON only:
 async function planView(d, P) {
   if (!NAV.length) show("home", home);
   if (NAV[NAV.length - 1].key === "setup") NAV.pop(); // بعد ما تنسوّى الخطة: الرجوع يودي للمواد مو لفورم الإعداد
-  show("plan", () => planView(d, D.plans[d.c.k] || P));
+  show("plan", () => planView(d, D.plans[d.c.k] || P)); CURS = d.c.en;
   const done = await doneSet().catch(() => new Set());
   const byId = new Map(d.lec.map((l) => [l.id, l]));
   const items = P.order.filter((o) => byId.has(o.id));
@@ -247,7 +251,7 @@ async function planView(d, P) {
     ${P.traps && P.traps.length ? `<div class="st-how trap"><b>🪤 فخاخ الامتحان</b><ul>${P.traps.map((x) => `<li dir="auto">${esc(x)}</li>`).join("")}</ul></div>` : ""}
     <div class="st-row"><button class="sm-btn" id="st-re">🔄 خطة جديدة</button><button class="sm-btn" id="st-home">كل المواد</button></div>
   </section>`);
-  const go = $("#st-go", R); if (go) go.onclick = () => { if (!RUN) toggleRun(); read(d, P, nx.id); };
+  const go = $("#st-go", R); if (go) go.onclick = () => { if (!F.current()) toggleRun(); read(d, P, nx.id); };
   $$("[data-lec]", R).forEach((b) => (b.onclick = () => read(d, P, b.dataset.lec)));
   $("#st-re", R).onclick = () => subjectView(d, true);
   $("#st-home", R).onclick = home;
@@ -263,7 +267,7 @@ async function read(d, P, id) {
   const byId = new Map(d.lec.map((l) => [l.id, l])), l = byId.get(id); if (!l) return;
   if (!NAV.some((x) => x.key === "plan")) show("plan", () => planView(d, D.plans[d.c.k] || P));
   show("read", () => read(d, P, id));
-  CUR = id; const ord = P.order.filter((o) => byId.has(o.id)).map((o) => o.id), k = ord.indexOf(id), o = P.order.find((x) => x.id === id) || {};
+  CUR = id; if (d.c.k !== "_review") CURS = d.c.en; const ord = P.order.filter((o) => byId.has(o.id)).map((o) => o.id), k = ord.indexOf(id), o = P.order.find((x) => x.id === id) || {};
   stage(`<div class="st-load"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`);
   const LA = await import("./lecai.js");
   const [dg, done, qn] = await Promise.all([LA.getDigest(l).catch(() => null), doneSet().catch(() => new Set()), import("./qbank.js").then((m) => m.lectureQCount(l)).catch(() => 0)]);
@@ -296,9 +300,10 @@ async function read(d, P, id) {
   $$(".st-sec [data-g]", R).forEach((b) => (b.onclick = () => {
     const sec = b.closest(".st-sec"), n = +sec.dataset.sn; r.s[n] = +b.dataset.g; sec.classList.remove("hid", "k0", "k1"); sec.classList.add(r.s[n] ? "k1" : "k0");
     const v = Object.values(r.s); r.p = v.reduce((a, x) => a + x, 0) / Math.max(1, secs.length); r.at = Date.now();
-    // مراجعة متباعدة: إذا قيّمت كل الأقسام نحدد موعد المراجعة الجاية حسب شكد تذكّرت
-    if (v.length >= secs.length) { r.n = (r.n || 0) + 1; r.due = Date.now() + (r.p < 0.5 ? 1 : r.p < 0.8 ? 3 : 7 * Math.min(3, r.n)) * DAY; toast(r.p >= 0.8 ? `🔥 تذكّرت ${Math.round(r.p * 100)}% — مراجعتها الجاية بعد ${r.p < 0.8 ? 3 : 7 * Math.min(3, r.n)} أيام` : `🧠 ${Math.round(r.p * 100)}% — راح ترجعلك للمراجعة ${r.p < 0.5 ? "باچر" : "بعد 3 أيام"}`); }
-    D.rec[id] = r; sv();
+    D.rec[id] = r;
+    // مراجعة متباعدة (نظام الزون الموحّد): إذا قيّمت كل الأقسام يتحدد موعد المراجعة الجاية حسب شكد تذكّرت
+    if (v.length >= secs.length) { const g = Z.graded(id, r.p); toast(r.p >= 0.8 ? `🔥 تذكّرت ${Math.round(r.p * 100)}% — مراجعتها الجاية بعد ${g} أيام` : `🧠 ${Math.round(r.p * 100)}% — راح ترجعلك للمراجعة ${g === 1 ? "باچر" : `بعد ${g} أيام`}`); }
+    else sv();
     const pg = $(".st-prog", R); if (pg) { pg.querySelector("i").style.width = `${Math.round((v.length / secs.length) * 100)}%`; pg.querySelector("span").textContent = `قيّمت ${v.length}/${secs.length} قسم`; }
   }));
   $$("[data-ex]", R).forEach((b) => (b.onclick = () => explainSec(l, secs[+b.dataset.ex], b, $(`#st-exo-${b.dataset.ex}`, R))));
@@ -337,8 +342,8 @@ async function explainSec(l, sec, btn, out) {
 }
 
 /* ---------- 📅 المراجعة المتباعدة ---------- */
-function dueList() { const now = Date.now(); return Object.entries(D.rec || {}).filter(([, r]) => r && r.due && r.due <= now).sort((a, b) => (a[1].p || 0) - (b[1].p || 0)).map(([id]) => id); }
-function weakList(n = 2) { return Object.entries(D.rec || {}).filter(([, r]) => r && r.p != null).sort((a, b) => a[1].p - b[1].p).slice(0, n).map(([id]) => id); }
+const dueList = () => Z.dueList().map((x) => x.id);
+const weakList = (n = 2) => Z.weakList(n);
 async function reviewRun(kind) {
   const L = await subjects(); if (!R) return;
   const all = L.flatMap((d) => d.lec.map((l) => ({ l, d })));
@@ -354,14 +359,13 @@ async function reviewRun(kind) {
 
 /* ---------- ⚡ خانة «الزون» — عالم مستقل: ثيم داكن خاص وهيدر خاص (الستايل: body.tab-study) ---------- */
 export async function renderStudyTab(v) {
-  D = D || ld(); if (!R) D = ld();
-  const due = dueList(), td = D.days[today()] || 0, last = D.last, now = Date.now();
-  const week = Array.from({ length: 7 }, (_, i) => { const t = new Date(now - (6 - i) * DAY); const k = t.toISOString().slice(0, 10); return { k, s: D.days[k] || 0, d: ["ح", "ن", "ث", "ر", "خ", "ج", "س"][t.getDay()] }; });
-  const mx = Math.max(600, ...week.map((x) => x.s)), streak = (() => { let n = 0; for (let i = 0; i < 60; i++) { const k = new Date(now - i * DAY).toISOString().slice(0, 10); if ((D.days[k] || 0) >= 300) n++; else if (i) break; } return n; })();
+  D = ld();
+  const due = dueList(), td = Z.daySecs(), last = D.last, now = Date.now();
+  const week = Z.week(), mx = Math.max(Z.STREAK_SECS, ...week.map((x) => x.s)), streak = Z.streak();
   v.innerHTML = `<section class="sx">
     <header class="zx-top"><button class="zx-b" id="zx-x" aria-label="اطلع من الزون">✕</button><div class="zx-mark"><b>الزون</b><small>THE ZONE</small></div><button class="zx-b" id="zx-hlp" aria-label="تعليمات">؟</button></header>
     <div class="sx-hero"><div><p class="sx-k">${td >= 60 ? "🔥 انت بالزون" : "⚡ ادخل بالجو"}</p><h1>${td >= 60 ? `درست ${fmtM(td)} اليوم 👏` : "يلا نبدي؟"}</h1><p>شاشة تركيز + خطة ذكية لكل مادة + استذكار نشط + مراجعة متباعدة.</p></div>
-      <div class="sx-week">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(4, Math.round((x.s / mx) * 46))}px" class="${x.s >= 300 ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
+      <div class="sx-week">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(4, Math.round((x.s / mx) * 46))}px" class="${x.s >= Z.STREAK_SECS ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
       <div class="sx-kv"><div><b>${fmtM(td)}</b><small>اليوم</small></div><div><b>${streak ? `🔥 ${streak}` : "—"}</b><small>أيام ورا بعض</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div></div></div>
     ${last && last.id ? `<button class="sx-cont" id="sx-cont"><span>${last.ic || "▶"}</span><div><small>كمّل من حيث وقفت</small><b dir="ltr">${esc(last.t)}</b></div><i>▶</i></button>` : ""}
     <div class="sx-two">
@@ -387,6 +391,8 @@ export async function renderStudyTab(v) {
   // المواد + الامتحانات
   const [L, hub] = await Promise.all([subjects(), import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null)]);
   if (!v.isConnected) return;
+  // المحاضرات اللي «خلصتها» تدخل المراجعة المتباعدة وحدها (نفس النظام اللي بـ«يومي»)
+  try { Z.enroll((await getDone()).m); const dn = dueList().length, t = $("#sx-due small", v); if (t) { t.textContent = dn ? `${pl(dn, "محاضرة")} مستحقة` : "ماكو شي مستحق 👌"; $("#sx-due", v).classList.toggle("hot", !!dn); $("#sx-due", v).onclick = () => (dueList().length ? open({ review: "due" }) : toast("ماكو شي مستحق للمراجعة هسة — ادرس محاضرة بوضع الاستذكار وراح تنجدول وحدها")); } } catch {}
   if (hub) { $("#sx-hub", v).innerHTML = `<button class="sx-hubc" id="sx-hb"><span>🔬</span><div><b>${esc(hub.title)}</b><small>وضع امتحان متخصص: مايكروسكوب حي، توأم مخادع، دورات حياة، الأسئلة الـ18</small></div><i>←</i></button>`; $("#sx-hb", v).onclick = () => import("./examhub.js").then((m) => m.openHub("info")); }
   const up = L.flatMap((d) => (d.exams || []).filter((x) => x.endAt >= now).map((x) => ({ x, d }))).sort((a, b) => a.x.at - b.x.at).slice(0, 3);
   $("#sx-grid", v).innerHTML = L.filter((d) => d.sub || d.lec.length).map((d) => { const p = d.lec.length ? Math.round((d.fin / d.lec.length) * 100) : 0, nx = (d.exams || []).find((x) => x.endAt >= now), has = D.plans[d.c.k];

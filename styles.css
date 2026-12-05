@@ -2283,3 +2283,4 @@ body.zone-arrive{--zd:.62s}
 @keyframes zpLineR{from{transform:scaleX(0)}to{transform:scaleX(-1)}}
 @keyframes zpTrack{from{opacity:0;letter-spacing:1.3em}to{opacity:1;letter-spacing:.62em}}
 @media (prefers-reduced-motion:reduce){.zp{display:none}.sx>*,.zx-mark::before{animation:none!important}}
+body.study-on #focus-pill{display:none}
