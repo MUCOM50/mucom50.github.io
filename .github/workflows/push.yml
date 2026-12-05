@@ -97,6 +97,30 @@ jobs:
                       else: it.reference.update({"tries": n, "err": str(r.get("description", ""))[:200]})
                   db.document("config/push").set({"tgLast": datetime.now(timezone.utc), "tgLastOk": bool(ok), "tgLastErr": "" if ok else str(r.get("description", ""))[:200]}, merge=True)
 
+          # ---------- 1ب) الطلبات الجديدة ← واتساب الممثل (CallMeBot) ----------
+          # بدون اسم الطالب ولا نص الطلب: بس النوع والكروب والموضوع + رابط المنصة
+          try:
+              pv2 = db.document("config/private").get().to_dict() or {}
+              wp, wk = (pv2.get("waPhone") or "").strip(), (pv2.get("waKey") or "").strip()
+              if wp and wk:
+                  wref = db.document("config/waState"); ws = (wref.get().to_dict() or {})
+                  tks = list(db.collection("tickets").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(15).stream())
+                  last = ws.get("last")
+                  if last is None:
+                      wref.set({"last": tks[0].to_dict()["createdAt"] if tks else datetime.now(timezone.utc)}, merge=True); print("wa initialized")
+                  else:
+                      new = sorted([t for t in tks if (t.to_dict() or {}).get("createdAt") and t.to_dict()["createdAt"] > last], key=lambda t: t.to_dict()["createdAt"])[:10]
+                      TT = {"question": "❓ سؤال", "grade": "📊 درجات", "complaint": "⚠️ شكوى", "suggestion": "💡 اقتراح", "other": "📝 أخرى"}
+                      for t in new:
+                          d = t.to_dict()
+                          txt = f"🔔 *طلب جديد بالمنصة*\n{TT.get(d.get('type'), '📝 طلب')} · كروب {d.get('subgroup', '')}{' · مجهول' if d.get('anonymous') else ''}\n«{(d.get('subject') or '')[:90]}»\n\nافتح المنصة ← الطلبات:\n{SITE}"
+                          u = "https://api.callmebot.com/whatsapp.php?" + urllib.parse.urlencode({"phone": wp, "text": txt, "apikey": wk})
+                          try:
+                              r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mucom50"}), timeout=25).read().decode("utf-8", "ignore")
+                              print("wa", t.id, "ok" if ("queued" in r.lower() or "sent" in r.lower()) else r[:160])
+                          except Exception as e: print("wa failed", t.id, e)
+                          wref.set({"last": d["createdAt"]}, merge=True); time.sleep(4)
+          except Exception as e: print("wa section error", e)
           # ---------- 2) إشعارات التلفون (FCM) عن طريق «مواضيع» ----------
           # كل جهاز يشترك بـ t_all + t_{المجموعة} + t_{الكروب}؛ التبليغ ينرسل للموضوع بأمر واحد (بدون قراءة كل الأجهزة)
           GROUPS = ["A", "B", "C", "D"] + [f"{m}{i}" for m in "ABCD" for i in range(1, 10)]

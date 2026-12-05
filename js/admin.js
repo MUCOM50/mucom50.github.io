@@ -525,10 +525,25 @@ async function secSettings() {
     <label class="field"><span>توكن البوت <em>(من @BotFather)</em></span><input name="tgt" dir="ltr" autocomplete="off" value="${esc(priv?.tgToken || "")}" placeholder="123456789:AA..."></label>
     <label class="field"><span>معرّف القناة</span><input name="tgc" dir="ltr" value="${esc(priv?.tgChat || "")}" placeholder="@mucom50_channel"></label>
     <p class="muted small">التوكن يشوفه الممثل والمساعدين فقط. لازم البوت يكون مشرف (Admin) بالقناة وعنده صلاحية نشر الرسائل.</p>
+    <h3 class="mt">📲 تنبيه الطلبات على واتساب</h3>
+    <p class="muted small">كل طلب جديد من الطلاب توصلك رسالة واتساب بيها نوعه وكروبه وموضوعه (بدون اسم الطالب ونص الطلب). تتأخر لحد 5–15 دقيقة.</p>
+    <details class="small"><summary class="muted small">شلون أجيب المفتاح؟</summary><ol class="muted small">
+      <li>افتح <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">صفحة CallMeBot</a> واحفظ رقم البوت المكتوب بيها (الرقم يتغير أحياناً).</li>
+      <li>دز إله من واتساب رقمك هالرسالة بالضبط: <code dir="ltr">I allow callmebot to send me messages</code></li>
+      <li>يرد عليك برسالة بيها <b>APIKEY</b> — حطه هنا ويا رقمك واحفظ، وبعدين «رسالة تجربة».</li></ol></details>
+    <div class="two"><label class="field"><span>رقمك (دولي)</span><input name="wap" dir="ltr" inputmode="tel" value="${esc(priv?.waPhone || "")}" placeholder="+9647XXXXXXXXX"></label>
+      <label class="field"><span>APIKEY</span><input name="wak" dir="ltr" autocomplete="off" value="${esc(priv?.waKey || "")}" placeholder="123456"></label></div>
+    <button class="btn block" type="button" id="watest">📲 رسالة تجربة على واتساب</button>
     <details class="mt"><summary class="muted small">متقدم: Webhook (n8n)</summary>
     <label class="field"><span>رابط Webhook</span><input name="wh" dir="ltr" value="${esc(priv?.webhookUrl || "")}" placeholder="https://your-n8n/webhook/mucom50"></label></details>
     <div class="row-actions"><button class="btn primary" type="submit">حفظ</button><button class="btn" type="button" id="twh">إرسال رسالة تجربة للقناة</button></div></form>`;
   const f = $("#sf");
+  $("#watest").onclick = () => {
+    const wap = f.wap.value.replace(/[\s-]/g, ""), wak = f.wak.value.trim();
+    if (!/^\+\d{9,15}$/.test(wap) || !wak) return toast("اكتب رقمك والـ APIKEY أول", "err");
+    const u = `https://api.callmebot.com/whatsapp.php?${new URLSearchParams({ phone: wap, apikey: wak, text: "✅ تجربة من منصة MUCOM 50 — تنبيه الطلبات يشتغل" })}`;
+    fetch(u, { mode: "no-cors" }).then(() => toast("انرسلت — إذا ما وصلتك خلال دقيقة تأكد من الرقم والمفتاح", "ok")).catch(() => window.open(u, "_blank"));
+  };
   const XM = await import("./aiproviders.js");
   const provEditor = (rootSel, addSel, init) => {
     const L = (Array.isArray(init) ? init : []).map((x) => ({ ...x }));
@@ -593,6 +608,10 @@ async function secSettings() {
       if (tgc && !/^(@\w{4,}|-?\d{5,})$/.test(tgc)) return toast("معرّف القناة لازم يبدأ بـ @", "err");
       const dci = f.dci.value.trim(), dem = f.dem.value.trim();
       if (dci && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(dci)) return toast("الـ Client ID لازم ينتهي بـ apps.googleusercontent.com", "err");
+      const wap = f.wap.value.replace(/[\s-]/g, ""), wak = f.wak.value.trim();
+      if (wap && !/^\+\d{9,15}$/.test(wap)) return toast("رقم الواتساب لازم بالصيغة الدولية مثل +9647…", "err");
+      if (wak && !/^[\w-]{4,40}$/.test(wak)) return toast("الـ APIKEY شكله مو صحيح", "err");
+      await S.api.set("config/private", { waPhone: wap, waKey: wak }, true);
       await S.api.set("config/private", { webhookUrl: wh, tgToken: tgt, tgChat: tgc, driveClientId: dci, driveEmail: dem, ghDispatch: f.ghd.value.trim() }, true);
       const aik = f.aik.value.trim();
       if (aik && !/^[\w.\-]{30,300}$/.test(aik)) return toast("مفتاح Gemini شكله مو صحيح", "err");
