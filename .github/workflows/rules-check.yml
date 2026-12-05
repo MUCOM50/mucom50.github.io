@@ -1,6 +1,8 @@
 # 🔎 يتأكد أي نسخة قواعد Firestore منشورة (يطبع البصمة واسم النسخة بس — ولا سطر من القواعد)
 name: rules-check
 on:
+  schedule:
+    - cron: "17 0 * * *"     # 03:17 ببغداد — لقطة يومية (النسخة المنشورة + نشاط الدوري)
   workflow_dispatch:
   push:
     branches: [main]
@@ -18,8 +20,10 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
       - name: Which rules are live?
-        env: { SA: "${{ secrets.FIREBASE_SA }}" }
-        run: mkdir -p "$RUNNER_TEMP/o" && python3 .github/scripts/rules_check.py | tee "$RUNNER_TEMP/o/live.json"
+        env:
+          SA: "${{ secrets.FIREBASE_SA }}"
+          OUT: "${{ runner.temp }}/o"
+        run: mkdir -p "$RUNNER_TEMP/o" && python3 .github/scripts/rules_check.py
       - if: always()
         run: bash .github/scripts/seal.sh pack "$RUNNER_TEMP/o" "$RUNNER_TEMP/sealed" rules
       - if: always()

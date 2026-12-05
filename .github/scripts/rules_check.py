@@ -1,4 +1,5 @@
 # 🔎 أي نسخة من قواعد Firestore منشورة هسة؟ يقارن البصمة بس (محتوى القواعد ما يطلع من السيرفر)
+#    + نشاط دوري الكروبات: هل كتابات الطلاب الحقيقية دا تنقبل بعد نشر v3؟ (أرقام مجمّعة بس، بدون أسماء)
 import json, os, hashlib
 from google.oauth2 import service_account
 from google.auth.transport.requests import AuthorizedSession
@@ -17,4 +18,24 @@ norm = "\n".join(l.rstrip() for l in src.replace("\r\n", "\n").strip().split("\n
 h = hashlib.sha256(norm.encode()).hexdigest()
 out = {"live": KNOWN.get(h, "نسخة غير معروفة (مو وحدة من نسخنا)"), "sha": h[:16], "updated": R.get("updateTime"),
        "hasLeague": "match /league/{wk}" in src, "hasLeagueMember": "match /m/{u}" in src, "lines": src.count("\n") + 1}
-print(json.dumps(out, ensure_ascii=False))
+try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كروب + كم سجل طالب انكتب بعد آخر نشر للقواعد
+    import firebase_admin
+    from datetime import datetime
+    from firebase_admin import credentials, firestore
+    from google.cloud.firestore_v1.base_query import FieldFilter
+    firebase_admin.initialize_app(credentials.Certificate(info)); db = firestore.client()
+    ut = (R.get("updateTime") or "").rstrip("Z"); b, _, frac = ut.partition(".")
+    since = datetime.fromisoformat(b + ("." + frac[:6].ljust(6, "0") if frac else "") + "+00:00") if ut else None
+    weeks = list(db.collection("league").order_by("__name__", direction=firestore.Query.DESCENDING).limit(2).stream())
+    lg = []
+    for w in weeks:
+        d = w.to_dict() or {}; m = w.reference.collection("m")
+        tot = m.count().get()[0][0].value
+        new_ = m.where(filter=FieldFilter("at", ">", since)).count().get()[0][0].value if since else None
+        lg.append({"wk": w.id, "A": d.get("A", 0), "B": d.get("B", 0), "subs": {k: v for k, v in d.items() if len(k) == 2}, "members": tot, "membersSinceRules": new_})
+    out["league"] = lg
+except Exception as e: out["leagueErr"] = f"{type(e).__name__}: {str(e)[:160]}"
+print(json.dumps({k: v for k, v in out.items() if k not in ("league",)}, ensure_ascii=False))
+print("league weeks:", [(x["wk"], x["members"], x["membersSinceRules"]) for x in out.get("league", [])])
+if os.environ.get("OUT"):
+    json.dump(out, open(os.path.join(os.environ["OUT"], "live.json"), "w"), ensure_ascii=False, indent=1, default=str)
