@@ -1,0 +1,40 @@
+# فحص عملي للتطبيق على محاكي أندرويد حقيقي (Pixel 6, Android 14, Chrome من Play)
+# النتائج (صور + تقرير) تنحفظ بفرع ci-log تحت android-test/
+name: android-test
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/android-test.yml", ".github/scripts/android-test.sh", ".github/scripts/android_cdp.py"]
+permissions:
+  contents: write
+concurrency: { group: android-test, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: pip install websocket-client requests
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/android-test.sh
+      - name: Save results
+        if: always()
+        run: |
+          mkdir -p /tmp/res && cp -r out/. /tmp/res/ 2>/dev/null || true
+          git config user.name "mucom50-bot"; git config user.email "actions@users.noreply.github.com"
+          git fetch -q origin ci-log && git checkout -q -B ci-log FETCH_HEAD || git checkout -q --orphan ci-log
+          git rm -rfq --ignore-unmatch android-test >/dev/null; mkdir -p android-test; cp -r /tmp/res/. android-test/
+          git add -A android-test; git commit -qm "android test ${{ github.run_number }}" || true
+          git push -fq origin HEAD:ci-log
