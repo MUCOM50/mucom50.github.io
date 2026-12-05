@@ -143,6 +143,7 @@ function openGrade(s, r) {
     ${st ? `<div class="gr-stats"><div><b>${fmt(st.avg)}</b><span>المعدّل</span></div><div><b>${fmt(st.med)}</b><span>الوسيط</span></div><div><b>${fmt(st.hi)}</b><span>أعلى درجة</span></div><div><b>${st.n ? Math.round((st.passN / st.n) * 100) : 0}%</b><span>نسبة النجاح</span></div></div>
       ${st.hist ? `<h3 class="mt">توزيع درجات الدفعة</h3><div class="gr-hist">${st.hist.map((n, i) => `<div class="${i === bin ? "me" : ""}"><i style="height:${(n / hmax) * 100}%"></i><small>${i * 10}</small></div>`).join("")}</div><p class="muted small">العمود المميّز هو مكانك. محد يشوف درجة غيره.</p>` : ""}` : ""}
     ${extra.length ? `<dl class="gr-x">${extra.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
+    ${r.src ? `<p class="gr-src">📋 اسمك بقائمة الدكتور: <b>${esc(r.src)}</b><small>إذا مو إنت، اضغط «اعتراض» حتى نصلّحها</small></p>` : ""}
     ${s.note ? `<p class="pnote">${esc(s.note)}</p>` : ""}
     ${s.url ? `<a class="btn primary block mt" href="${esc(s.url)}" target="_blank" rel="noopener">📄 القائمة الرسمية (PDF)</a>` : ""}
     <button class="btn block mt" id="gr-obj">اعتراض على الدرجة</button></div>`);
@@ -250,13 +251,59 @@ function editOne(s, done) {
   $("#ge-q", b).oninput = list; setTimeout(() => $("#ge-q", b).focus(), 100);
 }
 
+// ⏳ الدرجات المعلّقة: ربط كل اسم بطالب من القائمة الرسمية
+async function openPending(s, done) {
+  const P = await S.api.get(`personalInfo/${s.id}/rows/_pending`).catch(() => null), items = (P && P.items) || [];
+  const b = openSheet(`<div class="form"><h2>⏳ معلّقة — ${esc(s.subject || "")} · ${esc(s.title)}</h2>
+    <p class="muted small">هذولة بملف الدكتور بس ما انطابقوا وكت الرفع. اربط كل واحد بالطالب الصحيح من القائمة الرسمية. إذا الطالب مو موجود بيها، صحّح القائمة الرسمية أول وارجع هنا.</p>
+    <div id="pl">${items.map((x, i) => { const top = fuzzyTop(x.n, S.roster || [], 5);
+      return `<div class="gr-mm"><span><b>${esc(x.n)}</b> ← ${esc(x.raw)}${x.why ? ` <em class="gr-nf">${esc(x.why)}</em>` : ""}</span>
+        <input data-pq="${i}" placeholder="ابحث بالاسم أو الكود" autocomplete="off"><select data-ps="${i}"><option value="">— اختار الطالب —</option>${top.map((c) => `<option value="${esc(c.x.code)}">${esc(c.x.name)} · ${esc(c.x.subgroup || "")}</option>`).join("")}</select>
+        <button class="btn sm primary" data-pl="${i}">ربط</button></div>`; }).join("") || `<p class="muted">ماكو شي معلّق ✓</p>`}</div></div>`);
+  $$("[data-pq]", b).forEach((q) => (q.oninput = () => { const v = q.value.trim(), qc = v.toUpperCase().replace(/\s/g, ""); if (v.length < 2) return;
+    const hits = (S.roster || []).filter((r) => r.code && (r.code.toUpperCase() === qc || nameScore(v, r.name) > 0 || nameTokens(r.name).join(" ").includes(nameTokens(v).join(" ")))).slice(0, 10);
+    $(`[data-ps="${q.dataset.pq}"]`, b).innerHTML = `<option value="">— اختار الطالب —</option>` + hits.map((r) => `<option value="${esc(r.code)}">${esc(r.name)} · ${esc(r.subgroup || "")}</option>`).join(""); }));
+  $$("[data-pl]", b).forEach((x) => (x.onclick = async () => {
+    const i = +x.dataset.pl, it = items[i], code = $(`[data-ps="${i}"]`, b).value; if (!code) return toast("اختار الطالب", "err");
+    if (it.mark != null && (it.mark < 0 || it.mark > s.max)) return toast(`الدرجة ${it.raw} خارج المدى — صحّحها من «✏️ تعديل درجة»`, "err");
+    const r = (S.roster || []).find((y) => y.code === code), cur = await S.api.get(`personalInfo/${s.id}/rows/${code}`).catch(() => null);
+    if (!confirm(`${it.n} ← ${r ? r.name : code}\nالدرجة: ${it.raw}${cur ? `\n⚠️ عنده درجة هسة: ${cur.mark != null ? fmt(cur.mark) : cur.markText} — راح تتبدل` : ""}`)) return;
+    try {
+      await S.api.set(`personalInfo/${s.id}/rows/${code}`, { mark: it.mark ?? null, markText: it.mark == null ? it.raw : "", values: {}, src: it.n, linked: Date.now() });
+      items.splice(i, 1);
+      await S.api.set(`personalInfo/${s.id}/rows/_pending`, { items, at: Date.now() });
+      await S.api.update(`personalInfo/${s.id}`, { pending: items.length, rowCount: (s.rowCount || 0) + (cur ? 0 : 1) }); s.rowCount = (s.rowCount || 0) + (cur ? 0 : 1); s.pending = items.length;
+      audit("grade_edit", s.id, `${s.subject} · ${s.title} · ربط معلّق «${it.n}» ← ${code}: ${it.raw}`); toast("انربطت ✓"); closeSheet(); openPending(s, done); done && done();
+    } catch (e) { console.error(e); toast("تعذر الربط", "err"); }
+  }));
+}
+
+// 📊 التغطية: منو من القائمة الرسمية ما وصلته نتيجة
+async function coverage(sets) {
+  const L = sets.filter((s) => s.rowCount > 0);
+  const b = openSheet(`<div class="form"><h2>📊 تغطية الدرجات</h2><p class="muted small">⏳ يحسب… (${L.length} نتيجة)</p></div>`);
+  const have = new Map(); let pendAll = 0;
+  for (const s of L) { const rows = await S.api.query(`personalInfo/${s.id}/rows`).catch(() => []); have.set(s.id, new Set(rows.filter((r) => r.id !== "_pending").map((r) => r.id))); pendAll += s.pending || 0; }
+  const ro = (S.roster || []).filter((r) => r.code && r.role !== "staff");
+  const miss = ro.map((r) => ({ r, m: L.filter((s) => !have.get(s.id).has(r.code)) })).filter((x) => x.m.length).sort((a, c) => c.m.length - a.m.length);
+  const per = L.map((s) => ({ s, n: have.get(s.id).size }));
+  const shown = miss.slice(0, 150);
+  b.innerHTML = `<div class="form"><h2>📊 تغطية الدرجات</h2>
+    <p class="muted small">${ro.length} طالب بالقائمة الرسمية · ${ro.filter((r) => r.claimedBy).length} عدهم حساب${pendAll ? ` · ⏳ ${pendAll} درجة معلّقة` : ""}</p>
+    <div class="clist">${per.map(({ s, n }) => `<div class="crow"><div><strong>${esc(s.subject || "")} · ${esc(s.title)}</strong><small>${n} من ${ro.length} (${ro.length ? Math.round((n / ro.length) * 100) : 0}%)${s.pending ? ` · ⏳ ${s.pending} معلّق` : ""}</small></div></div>`).join("")}</div>
+    <h3 class="mt">طلاب ناقصتهم نتيجة (${miss.length})</h3>
+    <p class="muted small">«ناقصة» = ما إله سطر بالملف أصلاً، يعني ولا درجة ولا غائب. سببها: اسمه مو بقائمة الدكتور، أو اسمه بالقائمة الرسمية مختلف، أو درجته معلّقة.</p>
+    <div class="clist">${shown.map(({ r, m }) => `<div class="crow"><div><strong>${esc(r.name)}</strong><small>${esc(r.subgroup || "")} · <span dir="ltr">${esc(r.code)}</span>${r.claimedBy ? " · 👤" : ""} · ناقصة: ${m.map((s) => esc(`${s.subject} ${s.title}`)).join("، ")}</small></div></div>`).join("")}</div>
+    ${miss.length > shown.length ? `<p class="muted small">+ ${miss.length - shown.length} بعد…</p>` : ""}</div>`;
+}
+
 export async function secGrades(el, ensure) {
   await ensure();
   const sets = (await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => [])).sort((a, b) => b.createdAt - a.createdAt);
   el.innerHTML = `<div class="note-card"><strong>شلون تشتغل؟</strong> ترفع نتيجة امتحان (ملف Excel أو تلصق الجدول)، والمنصة تطابق كل سطر ويا الطالب بالكود أو بالاسم. كل طالب يشوف درجته بس بـ«دراستي ← درجاتي»، ويا معدل الدفعة والتوزيع بدون أسماء.</div>
-    <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button><button class="btn" id="saayc">⚙️ تقسيم السعي</button><button class="btn" id="grimp">📥 نتائج جاهزة</button></div>
+    <div class="row-actions"><button class="btn primary" id="newg">+ رفع نتيجة</button><button class="btn" id="saayc">⚙️ تقسيم السعي</button><button class="btn" id="grimp">📥 نتائج جاهزة</button><button class="btn" id="grcov">📊 التغطية</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.subject || "")} · ${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${s.url ? "📄 PDF · " : ""}${s.rowCount ? `${s.rowCount} طالب` : "ملف بس"}${s.stats ? ` · المعدل ${fmt(s.stats.avg)}/${fmt(s.max)}` : ""}</small></div>
-      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gpart="${esc(s.id)}">السعي</button><button class="btn sm" data-gedit="${esc(s.id)}">✏️ تعديل درجة</button><button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
+      <div class="u-side"><label class="switch sm"><input type="checkbox" data-gact="${esc(s.id)}" ${s.active ? "checked" : ""}><i></i></label><button class="btn sm" data-gpart="${esc(s.id)}">السعي</button><button class="btn sm" data-gedit="${esc(s.id)}">✏️ تعديل درجة</button>${s.pending ? `<button class="btn sm primary" data-gpend="${esc(s.id)}">⏳ ${s.pending} معلّق</button>` : ""}<button class="btn sm" data-gurl="${esc(s.id)}">رابط</button><button class="btn sm danger" data-gdel="${esc(s.id)}">حذف</button></div></div>`).join("") || `<div class="empty"><p>ما رفعت أي نتيجة بعد</p></div>`}</div>`;
   $("#newg", el).onclick = () => newGrade(() => secGrades(el, ensure));
   $("#saayc", el).onclick = () => editAssess();
   $("#grimp", el).onclick = () => { const v = prompt("الصق رابط النتائج الجاهزة (اللي يبدي بـ https://mucom50.github.io/#grimport=)"); const m = v && v.match(/grimport=([\w-]+)/); if (m) importGradesLink(m[1]); else if (v) toast("الرابط مو صحيح", "err"); };
@@ -268,6 +315,8 @@ export async function secGrades(el, ensure) {
       <button class="btn primary block mt" id="gps">حفظ</button></div>`);
     $("#gps", b).onclick = async () => { await S.api.update(`personalInfo/${s.id}`, { part: $("#gpp", b).value }); closeSheet(); toast("انحفظ"); secGrades(el, ensure); };
   }));
+  $$("[data-gpend]", el).forEach((x) => (x.onclick = () => openPending(sets.find((y) => y.id === x.dataset.gpend), () => secGrades(el, ensure))));
+  $("#grcov", el).onclick = () => coverage(sets);
   $$("[data-gedit]", el).forEach((x) => (x.onclick = () => editOne(sets.find((y) => y.id === x.dataset.gedit), () => secGrades(el, ensure))));
   $$("[data-gact]", el).forEach((x) => (x.onchange = async () => { await S.api.update(`personalInfo/${x.dataset.gact}`, { active: x.checked }); toast(x.checked ? "صارت ظاهرة للطلاب" : "انخفت عن الطلاب"); }));
   $$("[data-gurl]", el).forEach((x) => (x.onclick = () => {
@@ -352,7 +401,7 @@ function mapTable(b, table, src, done) {
     <label class="switch"><input type="checkbox" id="gst" checked><i></i><span>أظهر معدل الدفعة والتوزيع (بدون أسماء)</span></label>
     <label class="switch"><input type="checkbox" id="grk"><i></i><span>أظهر لكل طالب ترتيبه</span></label>
     <div id="gprev"></div><button class="btn primary block mt" id="gsave">نشر النتيجة</button>`;
-  let R = [];
+  let R = [], PEND = [];
   const pick = {}; // اختيار يدوي: الاسم بالملف ← كود الطالب ("-" = تجاهل)
   const run = () => {
     const ic = +$("#gid", b).value, mi = +$("#gmc", b).value, max = +$("#gm", b).value || 100;
@@ -360,7 +409,7 @@ function mapTable(b, table, src, done) {
     const byCode = /كود|code/i.test(head[ic]);
     const codes = new Map(S.roster.map((r) => [String(r.code || "").toUpperCase(), r]));
     const used = new Map(), miss = [], missNo = [], dup = [], over = [], fz = [];
-    R = [];
+    R = []; PEND = [];
     body.forEach((row) => {
       const id = String(row[ic] || "").trim(); if (!id) return;
       let r = null;
@@ -372,12 +421,12 @@ function mapTable(b, table, src, done) {
         if (!r && pick[id] && pick[id] !== "-") { r = codes.get(String(pick[id]).toUpperCase()) || null; if (r) fz.push({ id, r }); }
         if (!r && !pick[id]) { const top = fuzzyTop(id, S.roster); if (top[0] && top[0].s >= 0.88 && (!top[1] || top[0].s - top[1].s >= 0.15)) { r = top[0].x; fz.push({ id, r }); } }
       }
-      if (!r || !r.code) { if (num(String(row[mi] ?? "").trim()) != null) miss.push(id); else missNo.push(id); return; }
-      if (used.has(r.code)) { dup.push(id); return; }
+      if (!r || !r.code) { const rw = String(row[mi] ?? "").trim(); if (num(rw) != null) { miss.push(id); if (pick[id] !== "-") PEND.push({ n: id, raw: rw }); } else missNo.push(id); return; }
+      if (used.has(r.code)) { dup.push(id); PEND.push({ n: id, raw: String(row[mi] ?? "").trim(), why: "مكرر على نفس الطالب" }); return; }
       const raw = String(row[mi] ?? "").trim(), mark = num(raw);
-      if (mark != null && (mark < 0 || mark > max)) { over.push(`${id}: ${raw}`); return; } // ما تنشر — صحّحها وارفعها بعدين
+      if (mark != null && (mark < 0 || mark > max)) { over.push(`${id}: ${raw}`); PEND.push({ n: id, raw, why: "خارج المدى", code: r.code }); return; } // ما تنشر — صحّحها وارفعها بعدين
       used.set(r.code, 1);
-      R.push({ code: r.code, name: r.name, claimedBy: r.claimedBy || "", mark, markText: mark == null ? raw : "", values: Object.fromEntries(xs.map((c) => [head[c], String(row[c] ?? "")])) });
+      R.push({ code: r.code, name: r.name, src: id, claimedBy: r.claimedBy || "", mark, markText: mark == null ? raw : "", values: Object.fromEntries(xs.map((c) => [head[c], String(row[c] ?? "")])) });
     });
     const st = statsOf(R.map((x) => x.mark), max, +$("#gp", b).value || max / 2);
     $("#gprev", b).innerHTML = `<div class="preview">
@@ -385,9 +434,10 @@ function mapTable(b, table, src, done) {
       ${(() => { const acc = R.filter((x) => x.claimedBy).length; return `<p class="muted small">👤 ${acc} منهم عدهم حساب بالمنصة · ${R.length - acc} بعدهم ما مسجلين (درجتهم تنحفظ على كودهم وتطلعلهم من يسجلون)</p>`; })()}
       ${st ? `<p class="muted small">المعدل ${fmt(st.avg)} · أعلى ${fmt(st.hi)} · أقل ${fmt(st.lo)} · نجاح ${Math.round((st.passN / st.n) * 100)}%</p>` : ""}
       ${fz.length ? `<details class="gr-fz"><summary>🔎 انطابقوا تقريبياً (${fz.length}) — تأكد منهم</summary>${fz.map((f) => `<div class="gr-mm"><span>${esc(f.id)}</span><b>← ${esc(f.r.name)}</b><button class="btn sm ghost" data-gno="${esc(f.id)}">مو هو</button></div>`).join("")}</details>` : ""}
-      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ عدهم درجة بس ما انطابقوا (${miss.length}) — اختار الطالب الصحيح أو أضفه. اللي تتركه ما ينشر إله شي:</p><p class="muted small">إذا ما إله اسم بالقائمة الرسمية: خليه — ما تنحفظ إله درجة. القائمة الرسمية تنعدل بس من «القائمة الرسمية» حسب قوائم الكلية، وبعدها تضيف درجته من «✏️ تعديل درجة».</p>${(() => { const n = miss.filter((id) => { const t = fuzzyTop(id, S.roster, 1)[0]; return t && t.s >= 0.75 && !used.has(t.x.code); }).length; return n ? `<button class="btn sm block" id="gallsug">🧠 اعتمد الاقتراح الأقوى لـ ${n} طالب (اقتراحه قوي) — وراجع الباقي</button>` : ""; })()}${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
+      ${miss.length ? `<div class="gr-miss2"><p class="warn-t">⚠️ عدهم درجة بس ما انطابقوا (${miss.length}) — اختار الطالب الصحيح، واللي تتركه ينحفظ «معلّق» وتربطه بعدين:</p><p class="muted small">إذا ما إله اسم بالقائمة الرسمية: خليه. القائمة الرسمية تنعدل بس من «القائمة الرسمية» حسب قوائم الكلية، وبعدها تربط درجته من زر «⏳ معلّق».</p>${(() => { const n = miss.filter((id) => { const t = fuzzyTop(id, S.roster, 1)[0]; return t && t.s >= 0.75 && !used.has(t.x.code); }).length; return n ? `<button class="btn sm block" id="gallsug">🧠 اعتمد الاقتراح الأقوى لـ ${n} طالب (اقتراحه قوي) — وراجع الباقي</button>` : ""; })()}${miss.map((id) => { let top = fuzzyTop(id, S.roster, 4); const none = !top.length;
         if (none) { const f = nameTokens(id)[0]; top = S.roster.filter((x) => x.code && nameTokens(x.name)[0] === f).slice(0, 25).map((x) => ({ x })); }
         return `<label class="gr-mm"><span>${esc(id)}${none ? ` <em class="gr-nf">ماكو اسم قريب بالقائمة الرسمية${top.length ? " — هذولة نفس الاسم الأول" : ""}</em>` : ""}</span><select data-gpick="${esc(id)}"><option value="">— اختار —</option>${top.map((c) => `<option value="${esc(c.x.code)}" ${used.has(c.x.code) ? "disabled" : ""}>${esc(c.x.name)}${used.has(c.x.code) ? " (مستخدم)" : ""}</option>`).join("")}<option value="-" ${pick[id] === "-" ? "selected" : ""}>تجاهل</option></select></label>`; }).join("")}</div>` : ""}
+      ${PEND.length ? `<p class="muted small">⏳ ${PEND.length} درجة ما انطابقت راح تنحفظ «معلّقة» (يشوفها الكادر بس) — تربطها بعدين بدون إعادة رفع.</p>` : ""}
       ${missNo.length ? `<details class="gr-fz"><summary>💤 ما انطابقوا وماعدهم درجة (${missNo.length}) — غائب/فارغ، يتجاهلون تلقائياً</summary><p class="muted small">${esc(missNo.join("، "))}</p></details>` : ""}
       ${dup.length ? `<p class="warn-t">⚠️ مكرر (${dup.length}): ${esc(dup.slice(0, 5).join("، "))}</p>` : ""}
       ${over.length ? `<p class="warn-t">⛔ درجات أكبر من الكاملة أو سالبة (${over.length}) — ما راح تنشر لهذولة: ${esc(over.slice(0, 5).join("، "))}. إذا الدرجة الكاملة غلط صحّحها فوك.</p>` : ""}
@@ -411,9 +461,11 @@ function mapTable(b, table, src, done) {
     const btn = $("#gsave", b); btn.disabled = true; btn.textContent = "جاري النشر…";
     try {
       const id = S.api.newId("personalInfo");
-      await S.api.batch(R.map((x) => ({ op: "set", path: `personalInfo/${id}/rows/${x.code}`, data: { mark: x.mark, markText: x.markText, values: x.values, ...(x.rank ? { rank: x.rank, of: x.of, ties: x.ties } : {}) } })));
-      await S.api.set(`personalInfo/${id}`, { kind: "grade", title, subject, url, part: $("#gpart", b).value, max, pass, note: $("#gn", b).value.trim(), stats: $("#gst", b).checked ? st : null, showRank: rank, columns: [], active: true, rowCount: R.length, createdAt: NOW });
-      audit("grade_create", id, `${subject} · ${title} · ${R.length}`); closeSheet(); toast("انتشرت ✓ كل طالب يشوف درجته بس"); done && done();
+      await S.api.batch(R.map((x) => ({ op: "set", path: `personalInfo/${id}/rows/${x.code}`, data: { mark: x.mark, markText: x.markText, values: x.values, src: x.src, ...(x.rank ? { rank: x.rank, of: x.of, ties: x.ties } : {}) } })));
+      // الأسماء اللي ما انطابقت ما تضيع: تنحفظ بمكان يشوفه الكادر بس (رقمه مو كود طالب)
+      if (PEND.length) await S.api.set(`personalInfo/${id}/rows/_pending`, { items: PEND.map((x) => ({ ...x, mark: num(x.raw) })), at: Date.now() });
+      await S.api.set(`personalInfo/${id}`, { kind: "grade", title, subject, url, part: $("#gpart", b).value, max, pass, note: $("#gn", b).value.trim(), stats: $("#gst", b).checked ? st : null, showRank: rank, columns: [], active: true, rowCount: R.length, pending: PEND.length, createdAt: NOW });
+      audit("grade_create", id, `${subject} · ${title} · ${R.length}`); closeSheet(); toast(PEND.length ? `انتشرت ✓ · ${PEND.length} معلّقين تكدر تربطهم بعدين` : "انتشرت ✓ كل طالب يشوف درجته بس"); done && done();
     } catch (e) { console.error(e); toast("تعذر النشر", "err"); btn.disabled = false; btn.textContent = "نشر النتيجة"; }
   };
 }

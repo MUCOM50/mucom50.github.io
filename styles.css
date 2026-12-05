@@ -1790,3 +1790,5 @@ details.ds>summary h2{font-size:1rem}
 .gr-nf{display:block;font-style:normal;font-size:.78rem;color:var(--ink-3,#999)}
 
 .gr-add{flex:1 1 100%}.gr-add select{width:100%;font-size:.82rem;opacity:.85}
+
+.gr-src{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:var(--card-2,rgba(0,0,0,.04));font-size:.88rem}.gr-src small{display:block;color:var(--ink-3,#888);font-size:.76rem;margin-top:2px}.gr-mm input{flex:1 1 100%}
