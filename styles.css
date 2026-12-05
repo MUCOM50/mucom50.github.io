@@ -2617,3 +2617,10 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
   .top-tools svg{width:22px;height:22px}
 }
 @media (min-width:1100px){.tq{width:auto;padding:0 16px}.tq b{display:inline}}
+/* ===== «عندك ملزمة؟» — رفع الملازم بمكان واضح (قسم اليوم) ===== */
+.zx-up{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 6px;padding:14px;border-radius:var(--z-r);border:1px solid rgba(214,180,108,.45);background:linear-gradient(100deg,rgba(214,180,108,.14),rgba(214,180,108,.04));color:var(--z-ink);font:inherit;text-align:start;cursor:pointer;transition:transform var(--z-t-fast) var(--z-ease)}
+.zx-up:active{transform:scale(.98)}
+.zx-up>i{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--z-gold);background:rgba(214,180,108,.12);border:1px solid rgba(214,180,108,.3)}
+.zx-up>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.zx-up b{font-size:.98rem;font-weight:800;line-height:1.35}.zx-up small{font-size:.74rem;color:var(--z-muted);line-height:1.5}
+.zx-up>em{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:1.35rem;color:var(--z-bg);background:var(--z-gold-grad);background-size:200% 100%;box-shadow:0 6px 16px -6px rgba(214,180,108,.7)}

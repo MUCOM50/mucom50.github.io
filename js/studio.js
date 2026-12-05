@@ -476,6 +476,7 @@ export async function renderStudyTab(v) {
       <div class="zx-st"><b class="${streak ? "fire" : ""}">${streak ? `${zi("streak", 15)} ${streak}` : "—"}</b><small>سلسلة</small></div>
     </div>
     <div id="zx-ms" class="zx-ms skel"></div>
+    <button class="zx-up" id="zx-up"><i>${zi("file", 24)}</i><span><b>عندك ملزمة؟ جيبها ندخلها الزون</b><small>PDF أو صوّر صفحاتها · تنفتح هنا مباشرة</small></span><em>＋</em></button>
     <div id="zx-ex"></div>
     ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل الزون؟</b><ol><li><b>«المهمة الجاية»</b> تختارلك أهم شي تسويه هسه — زر واحد وتبدي.</li><li><b>ادرس بالاستذكار</b>: تذكّر وقيّم نفسك، والمراجعة ترجعلك وحدها بوقتها.</li><li><b>خريطة الإتقان</b> تذهّب كل ما تتقن، و<b>الجاهزية</b> تگلك شكد انت جاهز لكل امتحان.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
     </div>
@@ -490,7 +491,7 @@ export async function renderStudyTab(v) {
     </div>
     <h3 class="sx-h">خريطة الإتقان <small class="sx-hs">كل مربع محاضرة — يذهّب كل ما تتقنها</small></h3>
     <div class="zx-map" id="zx-map"><div class="skel"></div></div>
-    <h3 class="sx-h">ملازمي <small class="sx-hs">ارفع أي PDF والزون يشتغل عليه</small></h3>
+    <h3 class="sx-h">ملازمي <small class="sx-hs">عندك ملزمة؟ جيبها ندخلها الزون</small></h3>
     <div id="sx-mine"></div>
     </div>
     <div class="zx-pane" data-zp="isle"><div id="zx-isle"></div></div>
@@ -513,6 +514,8 @@ export async function renderStudyTab(v) {
   // «مذاكرتي» صارت هنا: الهدف اليومي، وقتك لكل مادة، والمؤقت
   $("#zx-stat", v).onclick = async () => { const { openSheet } = await import("./ui.js"); const b = openSheet(`<div class="form"><h2>إحصائياتي</h2><div id="zs-f"><div class="skel sm"></div></div></div>`); F.renderFocus(b.querySelector("#zs-f"), { zone: true }); };
   import("./mine.js").then((M) => M.render($("#sx-mine", v), open)).catch((e) => console.error(e));
+  // زر الرفع الواضح بـ«اليوم»: تختار الملف ← يشتغل لحاله ← ينفتح بالزون
+  $("#zx-up", v).onclick = () => import("./mine.js").then((M) => M.upload((m) => { M.render($("#sx-mine", v), open); if (m) open({ mine: m.id }); }));
 
   // الغرف
   const hubP = import("./examhub.js").then((m) => m.studyHubActive && m.studyHubActive()).catch(() => null);
