@@ -1,4 +1,5 @@
-// 🎄 موسم الأعياد (الكريسماس ورأس السنة) — زينة هادئة للمنصة كلها، من 1 كانون الأول لحد 6 كانون الثاني
+// 🎆 تحديث الأعياد (رأس السنة) — زينة هادئة للمنصة كلها، من 1 كانون الثاني لحد 6 كانون الثاني (بطلب حسن)
+//  يطلع وحده بنص ليلة رأس السنة (حتى لو التطبيق مفتوح)، ويطفى وحده بعد 6/1
 //  • الهيدر: سلسلة أضواء تومض بهدوء + غصن هولي على الشعار · زر «الرئيسية» عليه ثلج
 //  • الرئيسية: بطاقة «عيد ميلاد مجيد» بعدّ تنازلي (للكريسماس ← لرأس السنة) + «🎁 بطاقة تهنئة» تتسوّى صورة وتتشارك
 //  • صفحة الدخول والزون: ثلج يتساقط على الخلفية الداكنة ثواني ويوقف (حتى ما يشتت ولا يصرف بطارية)
@@ -14,8 +15,11 @@ const setPref = (p) => { try { localStorage.setItem(KEY, JSON.stringify({ ...pre
 const reduce = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 
 /* ---------- الموسم: شنو نگول اليوم ---------- */
+// الموسم: 1/1 → 6/1. (إذا ردتوه يبدي من الكريسماس: أضيفوا (m === 11 && d >= 25) — الكتابة والبطاقة جاهزة للحالتين)
+const inSeason = (m, d) => m === 0 && d >= 1 && d <= 6;
 export function phase(now = new Date()) {
   const m = now.getMonth(), d = now.getDate(), y = now.getFullYear(), today = new Date(y, m, d);
+  if (!inSeason(m, d)) return null;
   const days = (to) => Math.round((to - today) / 864e5);
   if (m === 11 && d < 25) return { k: "pre", days: days(new Date(y, 11, 25)), y: y + 1 };
   if (m === 11 && d === 25) return { k: "day", y: y + 1 };
@@ -30,7 +34,7 @@ const words = (P) => ({
   day: { t: "Merry Christmas", s: "عيد ميلاد مجيد، وكل عام وانتم بخير 🤍" },
   ny: { t: `Happy New Year ${P.y}`, s: P.days === 1 ? "باچر السنة الجديدة ✨" : `سنة جديدة سعيدة · باقي ${pl(P.days, "يوم")}` },
   nyd: { t: `Happy New Year ${P.y}`, s: "سنة سعيدة، وكل عام وانتم بخير ✨" },
-  post: { t: `Happy ${P.y}`, s: "سنة سعيدة — وبالتوفيق بامتحانات الفصل" }
+  post: { t: `Happy New Year ${P.y}`, s: "سنة سعيدة، وكلها نجاح ✨" }
 })[P.k];
 
 /* ---------- ❄️ ثلج على canvas: خفيف، يوقف وحده بعد ثواني، ويوقف إذا الصفحة مخفية أو ما تبين ---------- */
@@ -83,9 +87,15 @@ function lightsHtml(w) {
 }
 
 /* ---------- 1) الهيدر وزر الرئيسية (بعد كل رسم للواجهة) ---------- */
+let MID = 0;
+// ليلة رأس السنة: الزينة والبطاقة تطلع وحدها بنص الليل حتى لو التطبيق مفتوح
+function armMidnight() {
+  const n = new Date(); if (MID || n.getMonth() !== 11 || n.getDate() !== 31) return;
+  MID = setTimeout(() => { MID = 0; shell(); const v = $("#view"); if (v && $(".feed", v)) feed(v); }, Math.max(1000, new Date(n.getFullYear() + 1, 0, 1, 0, 0, 1) - n));
+}
 export function shell() {
   const on = active(); document.body.classList.toggle("xmas", on);
-  if (!on) return clear();
+  if (!on) { armMidnight(); return clear(); }
   const top = $(".top"); if (!top) return;
   if (!$(".xm-lights", top)) top.insertAdjacentHTML("beforeend", lightsHtml(top.clientWidth || innerWidth));
   const c = $(".top-center", top), img = c && $(".logo-img", c);
@@ -137,7 +147,7 @@ export function zone(v) {
 function settings() {
   const p = pref();
   const b = openSheet(`<div class="form amb xm-set"><h2>🎄 زينة الأعياد</h2>
-    <p class="muted small">تنطفي وحدها بعد 6 كانون الثاني. بدون أصوات — موسم امتحانات 🤍</p>
+    <p class="muted small">تنطفي وحدها بعد 6 كانون الثاني، وبدون أصوات 🤍</p>
     <label class="amb-row"><span><b>الزينة</b><small>الأضواء، الهولي، وبطاقة الرئيسية</small></span><input type="checkbox" id="xm-on" ${p.off ? "" : "checked"}></label>
     <label class="amb-row"><span><b>الثلج</b><small>يتساقط ثواني بالواجهات الداكنة وبعدين يوقف</small></span><input type="checkbox" id="xm-sn" ${p.snow ? "checked" : ""}></label>
     <button class="btn block" id="xm-hide">إخفاء بطاقة الرئيسية بس</button></div>`);
