@@ -1,15 +1,16 @@
-# ♻️ استرجاع من نسخة احتياطية — يدوي فقط (Actions ← restore ← Run workflow)
-#   1) أول مرة خليه «تجربة» (اترك apply فارغ) وشوف شنو راح ينكتب
-#   2) إذا كلشي صح، أعد التشغيل واكتب RESTORE بخانة apply
+# ♻️ استرجاع من نسخة احتياطية — بـ commit بس (مو زر Run workflow):
+#   اكتب .github/restore/request.json وادفعه:
+#     {"run_id": "رقم تشغيلة backup", "only": "users,roster أو فارغ", "prefix": "", "apply": "", "at": "2026-12-06T10:00:00Z"}
+#   1) أول مرة خلي apply فارغ («تجربة») وشوف شنو راح ينكتب
+#   2) إذا كلشي صح: نفس الملف ويا "apply": "RESTORE" و"at" جديد
+# 🛡️ ليش commit؟ رمز التشغيل الفوري (ghDispatch بـ config/private) يكدر يشغّل أي workflow بزر Run — بس ما يكدر يكتب commit.
+#    و"at" لازم يكون خلال 30 دقيقة — فإعادة تشغيل (Re-run) استرجاع قديم ترفض.
 # ما يمسح أي وثيقة — بس يكتب نسخة الوثائق من النسخة الاحتياطية فوق الموجود
 name: restore
 on:
-  workflow_dispatch:
-    inputs:
-      run_id: { description: "رقم تشغيلة backup (من رابطها بصفحة Actions)", required: true }
-      only: { description: "أقسام محددة مفصولة بفاصلة، مثلاً users,roster (فارغ = الكل)", default: "" }
-      prefix: { description: "مسار يبدي بـ (مثلاً users/abc123) — اختياري", default: "" }
-      apply: { description: "اكتب RESTORE حتى ينكتب فعلاً (غيرها = تجربة بدون كتابة)", default: "" }
+  push:
+    branches: [main]
+    paths: [".github/restore/request.json"]
 permissions: {}
 concurrency: { group: restore, cancel-in-progress: false }
 jobs:
@@ -23,14 +24,26 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
       - run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - name: Read the request
+        id: req
+        run: |
+          set -euo pipefail
+          f=.github/restore/request.json
+          rid=$(jq -r '.run_id // ""' "$f"); only=$(jq -r '.only // ""' "$f"); prefix=$(jq -r '.prefix // ""' "$f"); apply=$(jq -r '.apply // ""' "$f"); at=$(jq -r '.at // ""' "$f")
+          [[ "$rid" =~ ^[0-9]{6,20}$ ]] || { echo "run_id لازم أرقام"; exit 1; }
+          [[ "$only" =~ ^[A-Za-z0-9_,]*$ ]] || { echo "only: حروف وأرقام وفواصل بس"; exit 1; }
+          [[ "$prefix" =~ ^[A-Za-z0-9_/-]*$ ]] || { echo "prefix غير صالح"; exit 1; }
+          now=$(date -u +%s); t=$(date -u -d "$at" +%s 2>/dev/null || echo 0)
+          (( now - t >= -300 && now - t <= 1800 )) || { echo "⛔ الطلب قديم أو بدون وقت (at) — اكتب وقت جديد (UTC) وادفعه من جديد"; exit 1; }
+          { echo "run_id=$rid"; echo "only=$only"; echo "prefix=$prefix"; echo "apply=$apply"; } >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}", pattern: "mucom50-backup-*", path: "${{ runner.temp }}/bk", merge-multiple: true }
+        with: { run-id: "${{ steps.req.outputs.run_id }}", github-token: "${{ github.token }}", pattern: "mucom50-backup-*", path: "${{ runner.temp }}/bk", merge-multiple: true }
       - name: Restore
         env:
           SA: "${{ secrets.FIREBASE_SA }}"
-          ONLY: "${{ inputs.only }}"
-          PREFIX: "${{ inputs.prefix }}"
-          APPLY: "${{ inputs.apply }}"
+          ONLY: "${{ steps.req.outputs.only }}"
+          PREFIX: "${{ steps.req.outputs.prefix }}"
+          APPLY: "${{ steps.req.outputs.apply }}"
         run: |
           set -euo pipefail
           args=(restore "$(ls "$RUNNER_TEMP"/bk/*.tar | head -1)" --sa-key)

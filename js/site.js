@@ -2,7 +2,7 @@
 import { CATEGORIES, NOW, DEMO, MAIN_GROUPS } from "./data.js";
 import { APP } from "./config.js";
 import { S, audit } from "./state.js";
-import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons } from "./ui.js";
+import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons, safeHref } from "./ui.js";
 
 export const DEFAULT_SITE = {
   tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50",
@@ -76,7 +76,7 @@ export function landingHtml(site, anns, preview = false) {
       </details>`).join("")}</div>` : `<p class="lx-empty">ماكو تبليغات عامة هسه. تبليغات مجموعتك وكروبك تطلعلك بعد الدخول.</p>`}
     </section>
     ${team.length ? `<section class="lx-sec l-sec"><p class="lx-k">الممثلية</p><div class="lx-team">${team.map((t) => `<div class="lx-person"><span>${esc(t.name.trim()[0])}</span><div><strong>${esc(t.name)}</strong><small>${esc(t.role || "")}</small></div></div>`).join("")}</div></section>` : ""}
-    ${contacts.length ? `<section class="lx-sec l-sec"><p class="lx-k">التواصل</p><div class="lx-contacts">${contacts.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${icon.link}<span>${esc(c.label || c.url)}</span></a>`).join("")}</div></section>` : ""}
+    ${contacts.length ? `<section class="lx-sec l-sec"><p class="lx-k">التواصل</p><div class="lx-contacts">${contacts.map((c) => `<a href="${esc(safeHref(c.url))}" target="_blank" rel="noopener">${icon.link}<span>${esc(c.label || c.url)}</span></a>`).join("")}</div></section>` : ""}
     <footer class="lx-foot"><img src="icons/logo-160.webp" alt="" width="44" height="44"><span dir="ltr">MUCOM 50 · Batch of Al-Mustansiriyah College of Medicine</span><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a></footer>
   </div>`;
 }

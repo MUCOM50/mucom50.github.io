@@ -1,6 +1,6 @@
 // فقرات الصفحة الرئيسية الممتعة: «معلومة اليوم» + «آخر الأخبار الطبية»
 // كلها ملفات ثابتة — ما تستهلك ولا قراءة من Firebase
-import { $, $$, esc, toast, openSheet } from "./ui.js";
+import { $, $$, esc, toast, openSheet, safeHref } from "./ui.js";
 import { S } from "./state.js";
 
 const SUBJ = { patho: "Pathology", pharma: "Pharmacology", micro: "Microbiology", para: "Parasitology", community: "Community", internal: "Internal", "عامة": "عامة" };
@@ -51,7 +51,7 @@ const card = (x, i) => `<button class="nw" data-n="${i}"><span class="nw-s">${es
 function openNews(x) {
   const b = openSheet(`<div class="detail news-d"><p class="muted small">${esc(x.s)} · ${ago(x.d)}</p><h2 dir="ltr" style="text-align:left">${esc(x.t)}</h2>
     ${x.x ? `<p dir="ltr" class="news-x">${esc(x.x)}</p>` : ""}
-    <div class="row-btns"><a class="btn primary" href="${esc(x.u)}" target="_blank" rel="noopener">اقرأ الخبر الأصلي ↗</a><button class="btn" id="nx-ai">✨ اشرحلي بالعراقي</button></div>
+    <div class="row-btns"><a class="btn primary" href="${esc(safeHref(x.u))}" target="_blank" rel="noopener">اقرأ الخبر الأصلي ↗</a><button class="btn" id="nx-ai">✨ اشرحلي بالعراقي</button></div>
     <div id="nx-out"></div><p class="muted small mt">الأخبار تنجمع تلقائياً من مصادر طبية رسمية، والموقع ما يتبنى محتواها.</p></div>`);
   $("#nx-ai", b).onclick = async (e) => {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = "يفكّر…";

@@ -137,7 +137,7 @@ export async function openLecturePage(l, ctx = {}) {
   const noteCard = (x) => `<article class="contrib" data-c="${esc(x.id)}">
     <header><span class="avatar xs">${esc((x.authorName || "?").trim()[0])}</span><div><strong>${esc(x.authorName || "")}</strong><small>${x.src === "telegram" ? "✈️ من التلگرام" : esc(x.subgroup || "")} · ${x.createdAt ? ago(x.createdAt) : ""}</small></div></header>
     ${x.title ? `<h4 dir="auto">${esc(x.title)}</h4>` : ""}
-    ${x.media === "img" && dId(x.url) ? `<a class="c-img" href="${esc(x.url)}" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${esc(dId(x.url))}&sz=w1000" alt="" loading="lazy"></a>` : ""}
+    ${x.media === "img" && safeUrl(x.url) && dId(x.url) ? `<a class="c-img" href="${esc(x.url)}" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${esc(dId(x.url))}&sz=w1000" alt="" loading="lazy"></a>` : ""}
     ${x.img ? `<div class="c-img nimg" data-nimg="${esc(x.img)}"><div class="skel"></div></div>` : ""}
     ${x.body ? `<div class="cbody" dir="auto">${linkify(x.body)}</div>` : ""}
     ${x.url && x.media !== "img" ? `<div class="fbtns">${fileBtn({ url: x.url, label: x.title ? "افتح المرفق" : "" })}</div>` : ""}

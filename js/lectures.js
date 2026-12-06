@@ -1,7 +1,7 @@
 // تبويب «المحاضرات»: مكتبة المحاضرات حسب المادة + تقدّم الطالب
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
 import { S, needMember, isStaff, canLectures, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, doneSet, setDone } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel, safeHref } from "./ui.js";
 import { publish } from "./compose.js";
 import { openLecturePage, linkKind } from "./lecture.js";
 
@@ -496,7 +496,7 @@ function openLecture(l = null, presetSection = "") {
     $("#lnk-list", b).innerHTML = (LK.length ? LK.map((x, i) => `<div class="lnk-row" data-row="${i}">
       <input data-lb="${i}" value="${esc(x.label || "")}" placeholder="الاسم (PDF، تسجيل…)" maxlength="40">
       <input data-u="${i}" dir="ltr" value="${esc(x.url || "")}" placeholder="https://…">
-      <div class="lnk-b"><a class="btn sm ghost" href="${esc(x.url)}" target="_blank" rel="noopener" title="فتح">↗</a>
+      <div class="lnk-b"><a class="btn sm ghost" href="${esc(safeHref(x.url))}" target="_blank" rel="noopener" title="فتح">↗</a>
       <label class="btn sm ghost" title="استبدال">🔄<input type="file" data-rep="${i}" accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label>
       <button type="button" class="btn sm ghost danger-t" data-dl="${i}" title="حذف">🗑</button></div></div>`).join("") : `<p class="muted small">ماكو ملفات — ارفع ملف أو ضيف رابط.</p>`) + `<div class="up-bar"><i id="lnk-bar" style="width:0"></i></div>`;
     $$("[data-lb]", b).forEach((x) => (x.oninput = () => (LK[+x.dataset.lb].label = x.value)));

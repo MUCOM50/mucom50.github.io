@@ -5,7 +5,9 @@
 #               والناتج لازم يطلع v4 بالضبط
 #   vault-v5  : المنشور لازم يكون v4 بالضبط → نبدّل أقسام users الأربعة (done/notes/saved/meta) بس، حرفياً من .github/rules/vault-v5.json
 #               (خزنة الطالب js/vault.js: السيرفر يقبل بس قطع النسخة _vault0..39) والناتج لازم يطلع v5 بالضبط
-#   rollback  : يرجّع النسخة اللي قبل المنشورة (v5 → v4 → v3 → v1) من النسخ المحفوظة بسيرفر Firebase
+#   sec-v6    : المنشور لازم يكون v5 بالضبط → نبدّل أقسام محددة حرفياً من .github/rules/sec-v6.json (أمان: صور data: بس، الزائر يشوف العام بس، حدود أحجام)
+#               والناتج (بعد إخفاء الإيميل) لازم يطابق بصمة الملف بالضبط — نفس النص اللي انختبر على المحاكي (rules-v6-test)
+#   rollback  : يرجّع النسخة اللي قبل المنشورة (v6 → v5 → v4 → v3 → v1) من النسخ المحفوظة بسيرفر Firebase
 # القواعد ما تنحفظ بالمستودع (بيها إيميل المالك): تنقرا من السيرفر نفسه، وما ينطبع منها ولا سطر — التقرير الكامل يتشفّر
 import json, os, re, sys, hashlib
 from google.oauth2 import service_account
@@ -20,11 +22,13 @@ PREV = {V5: V4, V4: V3, V3: V1}          # الرجوع: v5 ← v4 ← v3 ← v1
 API = "https://firebaserules.googleapis.com/v1"
 ROOT = os.environ.get("GITHUB_WORKSPACE", ".")
 OUT = os.environ.get("OUT", "")
-action = (os.environ.get("ACTION") or json.load(open(os.path.join(ROOT, ".github/rules/publish.json")))["action"]).strip()
+REQ = json.load(open(os.path.join(ROOT, ".github/rules/publish.json")))
+action = (os.environ.get("ACTION") or REQ["action"]).strip()
 info = json.loads(os.environ["SA"]); pid = info["project_id"]
 ses = AuthorizedSession(service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/firebase"]))
 REL = f"projects/{pid}/releases/cloud.firestore"
 rep = {"action": action, "log": []}
+V6_BUILT = None
 
 def say(msg, **secret):           # السطر العام بالـ log (بدون أي نص قواعد) + التفاصيل للتقرير المشفّر بس
     print(msg); rep["log"].append({"msg": msg, **secret})
@@ -114,7 +118,28 @@ elif action == "vault-v5":
         say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}", body=r.text[:1500]); done(1, result="create-failed")
     rs = r.json()["name"]; say("انحفظت النسخة الجديدة بالسيرفر (بعدها مو منشورة)", ruleset=rs)
     point_release(rs)
+elif action == "sec-v6":
+    sys.path.insert(0, os.path.join(ROOT, ".github/scripts"))
+    from rules_build import apply as sp_apply, redact as sp_redact
+    spec = json.load(open(os.path.join(ROOT, ".github/rules/sec-v6.json"), encoding="utf-8"))
+    if sha(sp_redact(f0["content"])) == spec["to_redacted"]: say("v6 منشورة أصلاً — ما يحتاج شي ✅"); done(0, result="already")
+    if h0 != V5: say(f"⛔ المنشور مو v5 ({label(h0)}) — ما لمست شي"); done(1, result="not-v5")
+    try: new = sp_apply(f0["content"], spec)
+    except SystemExit: say("⛔ قسم من التبديلات ما موجود مرة وحدة بالضبط — ما نشرت شي"); done(1, result="block-missing")
+    h1 = sha(new); V6_BUILT = h1; NAME[h1] = "v6"
+    if sha(sp_redact(new)) != spec["to_redacted"]: say("⛔ الناتج مو v6 بالضبط — ما نشرت شي"); done(1, result="mismatch")
+    say(f"الناتج = v6 بالضبط ✅ (تبدّلت {len(spec['replace'])} أقسام بس، والباقي حرفياً نفس المنشور)", v6sha=h1)
+    r = ses.post(f"{API}/projects/{pid}/rulesets", json={"source": {"files": [{"name": f0.get("name") or "firestore.rules", "content": new}]}}, timeout=60)
+    if r.status_code != 200:
+        say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}", body=r.text[:1500]); done(1, result="create-failed")
+    rs = r.json()["name"]; say("انحفظت النسخة الجديدة بالسيرفر (بعدها مو منشورة)", ruleset=rs)
+    point_release(rs)
 elif action == "rollback":
+    # 🛡️ الرجوع لازم يكون طلب جديد ("at" خلال 30 دقيقة) — حتى إعادة تشغيل (Re-run) رجوع قديم ما ترجّع القواعد خطوة لورا
+    from datetime import datetime, timezone
+    try: age = (datetime.now(timezone.utc) - datetime.fromisoformat(str(REQ.get("at", "")).replace("Z", "+00:00"))).total_seconds()
+    except Exception: age = 1e9
+    if not (-300 <= age <= 1800): say("⛔ طلب الرجوع قديم أو بدون وقت (at) — اكتب وقت جديد (UTC) بـ publish.json"); done(1, result="stale-request")
     if h0 not in PREV: say(f"⛔ المنشور ({label(h0)}) ما إله نسخة سابقة معروفة — ما لمست شي"); done(1, result="unknown-live")
     want_prev = PREV[h0]
     tok, target = "", None
@@ -133,7 +158,7 @@ else:
     say(f"⛔ أمر غير معروف: {action}"); done(1)
 
 R1, f1 = live(); h1 = sha(f1["content"])
-want = {"league-v3": V3, "isle-v4": V4, "vault-v5": V5}.get(action) or PREV.get(h0)
+want = {"league-v3": V3, "isle-v4": V4, "vault-v5": V5}.get(action) or (V6_BUILT if action == "sec-v6" else PREV.get(h0))
 rep["after"] = {"ruleset": R1["rulesetName"], "updated": R1.get("updateTime"), "sha": h1}
 ok = h1 == want
 say(("✅ " if ok else "⛔ ") + f"المنشور هسة: {label(h1)} (بصمة {h1[:12]})" + ("" if ok else " — مو اللي متوقع!"))

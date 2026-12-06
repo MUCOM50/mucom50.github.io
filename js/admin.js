@@ -97,7 +97,8 @@ async function secMatch() {
   const el = sec();
   if (!S.roster.length) { el.innerHTML = `<div class="note-card">ارفع القائمة الرسمية أولاً من قسم «القائمة الرسمية» حتى تكدر تقبل الطلبات.</div>`; return; }
   const pend = S.users.filter((u) => u.status === "pending").map((u) => ({ u, m: matchFor(u) }));
-  const exact = pend.filter((x) => x.m.kind === "exact");
+  // 🛡️ القبول الجماعي للطلاب بس: سجل بصفة (مساعد/ليدر) ياخذ صلاحيات — لازم يتراجع واحد واحد (أي شخص يعرف اسم زميله يكدر يسجّل بيه)
+  const exact = pend.filter((x) => x.m.kind === "exact" && (x.m.r.role || "student") === "student");
   const order = { exact: 0, name: 1, diff: 2, claimed: 3, none: 4 };
   pend.sort((a, b) => order[a.m.kind] - order[b.m.kind]);
   el.innerHTML = `<div class="kpis">${[["ينتظرون", pend.length], ["أسماؤهم صحيحة", exact.length], ["تحتاج مراجعة", pend.length - exact.length], ["ما سجّلوا بعد", S.roster.filter((r) => !r.claimedBy).length]].map(([k, v]) => `<div class="kpi"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
@@ -126,6 +127,7 @@ function openMatch(u, m) {
       ${r && r.role && r.role !== "student" ? `<tr><td>الصفة</td><td>—</td><td>${esc(ROLE_AR[r.role] || "")}</td></tr>` : ""}
     </tbody></table></div>
     <p class="muted small" dir="ltr">${esc(u.email || "")} · ${u.createdAt ? ago(u.createdAt) : ""}</p>
+    ${r && r.role && r.role !== "student" ? `<div class="note-card bad">⚠️ هذا السجل بصفة «${esc(ROLE_AR[r.role] || r.role)}» — القبول يعطيه صلاحيات إدارة. تأكد إن الإيميل فوق مال الشخص نفسه (اسأله مباشرة) قبل ما تقبل.</div>` : ""}
     ${m.kind === "claimed" ? `<div class="note-card bad">هذا السجل مربوط بحساب ثاني. ممكن شخص سجّل باسم غيره، أو نفس الطالب سجّل بحسابين — راجعهم قبل أي إجراء.</div>` : ""}
     ${m.kind === "name" ? `<div class="note-card">بنفس الكروب ${m.many} أسماء تشبه هذا الاسم. تأكد إنه المقصود، أو ابحث يدوياً تحت.</div>` : ""}
     ${m.kind !== "exact" ? `<label class="field"><span>ابحث بالقائمة يدوياً</span><input id="rs" placeholder="اسم أو كود"></label><div id="rsr" class="pick"></div>` : ""}

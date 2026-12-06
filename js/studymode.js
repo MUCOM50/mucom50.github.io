@@ -1,7 +1,7 @@
 // 🎧 وضع الدراسة: شاشة تركيز كاملة لمادة الامتحان — طفيلي بكل شاشة، استذكار نشط، مؤقت بومودورو،
 // ضوضاء هادئة، ملاحظاتك، أسئلة سريعة، ومساعد يشرح بالعراقي. كل التقدّم ينحفظ بتلفون الطالب.
 import { S } from "./state.js";
-import { $, $$, esc, toast, touchScroll } from "./ui.js";
+import { $, $$, esc, toast, touchScroll, imgSrc } from "./ui.js";
 import * as SND from "./soundscape.js";
 import { hubKit as K, studyAuto } from "./examhub.js";
 import * as ZC from "./zonecore.js";
@@ -213,7 +213,7 @@ async function strip(i, net = false) {
   if (!R || CUR !== i) return;
   const L = A ? A.filter((x) => x.para === i) : [];
   const fh = F.map((x, k) => `<button class="sm-th" data-fz="${k}"><img src="data/para2/img/${x.f}" alt="" loading="lazy"><span dir="ltr">${esc(K.kName(i, x.k))}</span></button>`).join("");
-  const sh = L.slice(0, 12).map((x, k) => `<button class="sm-th" data-z="${k}"><img src="${x.t}" alt=""><span dir="ltr">📸 ${esc(x.sp || "")}</span></button>`).join("");
+  const sh = L.slice(0, 12).map((x, k) => `<button class="sm-th" data-z="${k}"><img src="${imgSrc(x.t)}" alt=""><span dir="ltr">📸 ${esc(x.sp || "")}</span></button>`).join("");
   const more = !A ? `<button class="sm-th sm-more" id="sm-ld">📸<br>صور الطلاب<br>من المختبر</button>`
     : !L.length ? `<button class="sm-th sm-more" id="sm-up">📸<br>ارفع صورة<br>من المختبر</button>` : "";
   el.innerHTML = fh + sh + more || `<div class="sm-ph">ماكو صور لهذا الطفيلي بعد</div>`;

@@ -2,7 +2,7 @@
 // البيانات: personalInfo/{id} بنوع kind:"grade"، والصفوف personalInfo/{id}/rows/{code}
 import { NOW, GROUPS, SERIES } from "./data.js";
 import { S, audit, cGet, cSet, getSubjects, currentStage, cachedDoc, isStaff } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, nameTokens, parseCSV } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, nameTokens, parseCSV, safeHref } from "./ui.js";
 
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 // سلّم التقديرات العراقي (نسبة مئوية)
@@ -140,7 +140,7 @@ export async function renderGrades(el) {
     <ul>${nomine.map(({ s }) => `<li><span dir="ltr">${esc(s.subject || "")}</span> · ${esc(s.title)} <small>${fmtDate(s.createdAt)}</small></li>`).join("")}</ul>
     <small class="muted">${isStaff() ? "انت من الكادر: تفاصيل كل نتيجة (عدد الطلاب والمطابقة) من الإدارة ← الدرجات والنتائج." : "إذا أديت هذا الامتحان ودرجتك ما طلعت، راسل الممثلية حتى نتأكد من اسمك بالقائمة."}</small></div>` : "";
   el.innerHTML = saayHtml + mine + missHtml + (files.length ? `<h3 class="gr-oh">📄 القوائم الرسمية <small>متاحة لكل الدفعة</small></h3>
-    <div class="gr-files">${Object.entries(bySub).map(([sub, l]) => `<div class="gr-fg"><span dir="ltr">${esc(sub)}</span>${l.map((s) => `<a class="gr-file" href="${esc(s.url)}" target="_blank" rel="noopener" data-seen="${esc(s.id)}"><b>${esc(s.title)}</b><small>${fmtDate(s.createdAt)}</small>${!sn[s.id] ? `<i class="gr-new">جديد</i>` : ""}<em>↗</em></a>`).join("")}</div>`).join("")}</div>` : "");
+    <div class="gr-files">${Object.entries(bySub).map(([sub, l]) => `<div class="gr-fg"><span dir="ltr">${esc(sub)}</span>${l.map((s) => `<a class="gr-file" href="${esc(safeHref(s.url))}" target="_blank" rel="noopener" data-seen="${esc(s.id)}"><b>${esc(s.title)}</b><small>${fmtDate(s.createdAt)}</small>${!sn[s.id] ? `<i class="gr-new">جديد</i>` : ""}<em>↗</em></a>`).join("")}</div>`).join("")}</div>` : "");
   $$("[data-g]", el).forEach((b) => (b.onclick = () => { const x = L[+b.dataset.g]; markSeen(x.s.id); openGrade(x.s, x.r); renderGrades(el); }));
   $$("[data-sy]", el).forEach((b) => (b.onclick = () => { const x = saay.find((y) => y.k === b.dataset.sy); if (x) openSaay(x.c, x.R); }));
   $$("[data-seen]", el).forEach((a) => a.addEventListener("click", () => { markSeen(a.dataset.seen); setTimeout(() => renderGrades(el), 300); }));
@@ -173,7 +173,7 @@ function openGrade(s, r) {
     ${extra.length ? `<dl class="gr-x">${extra.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
     ${r.src ? `<p class="gr-src">📋 اسمك بقائمة الدكتور: <b>${esc(r.src)}</b><small>إذا مو إنت، اضغط «اعتراض» حتى نصلّحها</small></p>` : ""}
     ${s.note ? `<p class="pnote">${esc(s.note)}</p>` : ""}
-    ${s.url ? `<a class="btn primary block mt" href="${esc(s.url)}" target="_blank" rel="noopener">📄 القائمة الرسمية (PDF)</a>` : ""}
+    ${s.url ? `<a class="btn primary block mt" href="${esc(safeHref(s.url))}" target="_blank" rel="noopener">📄 القائمة الرسمية (PDF)</a>` : ""}
     <button class="btn block mt" id="gr-obj">اعتراض على الدرجة</button></div>`);
   $("#gr-obj", b).onclick = async () => {
     closeSheet(); if (window.__goTab) window.__goTab("tickets");

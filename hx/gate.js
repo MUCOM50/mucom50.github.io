@@ -2,6 +2,7 @@
 // بيانات المرضى ما تنرسل لـ Firestore أبداً: تنحفظ على الجهاز بس (لكل حساب لحاله).
 import { createApi, CONFIG, DEMO, NOW } from "../js/data.js";
 import { providersOf, callChain } from "../js/aiproviders.js";
+const hesc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const $ = (s) => document.querySelector(s);
 // تثبيت Hx50 كتطبيق: نمسك حدث التثبيت مبكراً حتى زر «Install» يشتغل (Android / Chrome / Edge)
@@ -81,7 +82,7 @@ async function chain() {
 async function fillProviders() {
   const el = document.getElementById("hxProv"); if (!el) return;
   const all = await hxProviders();
-  el.innerHTML = `<option value="auto">Auto (best available)</option>` + all.map((p) => `<option value="${p.id}">${p.name}${p.vision ? "" : " (text only)"}</option>`).join("");
+  el.innerHTML = `<option value="auto">Auto (best available)</option>` + all.map((p) => `<option value="${hesc(p.id)}">${hesc(p.name)}${p.vision ? "" : " (text only)"}</option>`).join("");
   el.value = all.some((x) => x.id === pref()) ? pref() : "auto";
   el.onchange = () => LS(PKEY, el.value);
 }
@@ -221,7 +222,7 @@ function bindAuth(a) {
       msg(`<p>جاري التحقق من حسابك…</p>`);
       let p = null;
       const known = prevOk && prevOk.uid === u.uid;
-      try { p = await withTimeout(a.get(`users/${u.uid}`), known ? 8000 : 12000); } catch (e) { console.error(e); if (known && startOffline()) { reverify(u); return; } return msg(`<p>تعذر التحقق من حسابك (${String(e && e.message || e).slice(0, 60)}). أعد المحاولة بعد شوية.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }
+      try { p = await withTimeout(a.get(`users/${u.uid}`), known ? 8000 : 12000); } catch (e) { console.error(e); if (known && startOffline()) { reverify(u); return; } return msg(`<p>تعذر التحقق من حسابك (${hesc(String(e && e.message || e).slice(0, 60))}). أعد المحاولة بعد شوية.</p><button class="btn pri" data-reload>إعادة المحاولة</button><div><button class="btn sm" id="greset" style="margin-top:12px">مسح الكاش وإعادة الدخول</button></div>`), bindReset(); }
       const staff = p && (p.role === "admin" || p.role === "assistant");
       if (!p) return msg(`<p>ما عندك حساب بمنصة الدفعة بعد. سجّل بمنصة MUCOM 50 أول، وبعد موافقة الممثلية تكدر تدخل هنا.</p><a class="btn pri" href="../">روح لمنصة الدفعة</a>${outBtn()}`), bindOut();
       if (p.status === "rejected") return msg(`<p>طلب تسجيلك بمنصة الدفعة مرفوض. راجع ممثل المرحلة.</p>${outBtn()}`), bindOut();

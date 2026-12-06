@@ -1,5 +1,6 @@
 # نسخة ثابتة من محتوى المنصة على GitHub Pages حتى الطلاب ما يصرفون قراءات Firestore:
-#   __/anns.json + __/ai/*.jpg   تبليغات «كل الدفعة» (عامة — يقراها الزائر)
+#   __/anns.json + __/ai/*.jpg   التبليغات «العامة» بس (يظهر بالصفحة العامة) — المستودع عام، فما ينحط بيها غير اللي الكادر علّمه عام
+#                                (تبليغات «كل الدفعة» الباقية تروح مشفّرة لـ __/c/ag/all.enc — بيها أسماء ودرجات أحياناً)
 #   __/site.json                  الواجهة العامة
 #   __/c/meta.json                أرقام النسخ بس (بدون محتوى)
 #   __/c/*.enc                    المواد والمحاضرات وبنك الأسئلة — مشفّرة AES-GCM، المفتاح بـ config/ckey (يقراه طالب الدفعة المقبول بس)
@@ -50,11 +51,12 @@ ver = pub.get("annVer") or 0
 if not ver:
     ver = ms(now); db.document("config/public").set({"annVer": ver}, merge=True)
 old = jload("__/anns.json", {})
-if not (old.get("ver") == ver and old.get("list") is not None and os.path.exists("__/site.json") and meta.get("agAt")):
-    out = []
-    for d in db.collection("announcements").where("target", "==", "all").stream():
+if not (old.get("ver") == ver and old.get("fmt") == 2 and old.get("list") is not None and os.path.exists("__/site.json") and meta.get("agAt")):
+    out, grp = [], {}
+    # 🛡️ الملف العام (__/anns.json بمستودع عام + تاريخ git) = التبليغات اللي الكادر علّمها «يظهر بالصفحة العامة» بس
+    for d in db.collection("announcements").where("public", "==", True).stream():
         a = d.to_dict(); exp = a.get("expiresAt")
-        out.append({"id": d.id, "title": a.get("title", ""), "body": a.get("body", ""), "category": a.get("category", "general"), "target": "all",
+        out.append({"id": d.id, "title": a.get("title", ""), "body": a.get("body", ""), "category": a.get("category", "general"), "target": a.get("target", "all"),
                     "pinned": bool(a.get("pinned")), "requireAck": bool(a.get("requireAck")), "public": bool(a.get("public")), "links": a.get("links") or [],
                     "expiresAt": ms(exp) if exp else None, "createdAt": ms(a.get("createdAt")), "updatedAt": ms(a.get("updatedAt")) if a.get("updatedAt") else None,
                     "authorName": a.get("authorName", ""), "createdBy": a.get("createdBy", ""), "img": bool(a.get("img")), "imgs": int(a.get("imgs") or (1 if a.get("img") else 0))})
@@ -72,8 +74,11 @@ if not (old.get("ver") == ver and old.get("list") is not None and os.path.exists
         a["imgs"] = got; a["img"] = got > 0
     for f in os.listdir("__/ai"):
         if f"__/ai/{f}" not in keep: os.remove(f"__/ai/{f}")
-    json.dump({"ver": ver, "at": ms(now), "stage": pub.get("currentStage") or 3, "list": out}, open("__/anns.json", "w"), ensure_ascii=False)
-    grp = {}
+    json.dump({"ver": ver, "fmt": 2, "at": ms(now), "stage": pub.get("currentStage") or 3, "list": out}, open("__/anns.json", "w"), ensure_ascii=False)
+    # تبليغات «كل الدفعة» غير العامة: مشفّرة للطلبة المقبولين بس (نفس طريقة تبليغات الكروبات)
+    for d in db.collection("announcements").where("target", "==", "all").stream():
+        a = d.to_dict()
+        if not a.get("public"): grp.setdefault("all", []).append({"id": d.id, **clean(a)})
     for d in db.collection("announcements").where("target", "!=", "all").stream():
         a = d.to_dict(); t = a.get("target", "")
         if not re.match(r"^[A-Z][0-9]?$", t): continue
@@ -82,7 +87,7 @@ if not (old.get("ver") == ver and old.get("list") is not None and os.path.exists
     for f in os.listdir("__/c/ag"):
         if f[:-4] not in grp: os.remove(f"__/c/ag/{f}"); fv.pop("ag/" + f[:-4], None)
     for t, L in grp.items():
-        L.sort(key=lambda x: -(x.get("createdAt") or 0)); encf(f"ag/{t}", L[:30])
+        L.sort(key=lambda x: -(x.get("createdAt") or 0)); encf(f"ag/{t}", L[:60 if t == "all" else 30])
     agAt = ms(now); agList = sorted(grp.keys())
     print("group anns", {t: len(L) for t, L in grp.items()})
     json.dump(clean(db.document("site/home").get().to_dict() or {}), open("__/site.json", "w"), ensure_ascii=False)

@@ -1,6 +1,6 @@
 // 🖼️ صور التبليغات: نضغط الصورة بالتلفون (أقل من ~700KB) وتنحفظ بـ annimg/{id} — بدون Drive وبدون ربط حساب
 import { S } from "./state.js";
-import { $$, esc } from "./ui.js";
+import { $$, esc, imgSrc } from "./ui.js";
 
 const MAX = 700 * 1024;
 export async function compressImage(file, max = MAX) {
@@ -21,15 +21,15 @@ export async function compressImage(file, max = MAX) {
 const mem = new Map();
 export async function getImg(id) {
   if (mem.has(id)) return mem.get(id);
-  if (S.staticImg && S.staticImg.has(id)) { const u = Promise.resolve(`__/ai/${id}.jpg`); mem.set(id, u); return u; } // من النسخة الثابتة: بدون قراءة
-  const p = S.api.get(`annimg/${id}`).then((x) => (x && x.d) || "").catch(() => "");
+  if (S.staticImg && S.staticImg.has(id)) { const u = Promise.resolve(imgSrc(`__/ai/${id}.jpg`)); mem.set(id, u); return u; } // من النسخة الثابتة: بدون قراءة
+  const p = S.api.get(`annimg/${id}`).then((x) => imgSrc(x && x.d)).catch(() => "");
   mem.set(id, p); return p;
 }
 // صور ملاحظات الطلبة: nimg/{id} (أصغر — لحد ~300KB)
 const nmem = new Map();
-export function getNoteImg(id) { if (!nmem.has(id)) nmem.set(id, S.api.get(`nimg/${id}`).then((x) => (x && x.d) || "").catch(() => "")); return nmem.get(id); }
-export const setNoteImg = (id, d) => nmem.set(id, Promise.resolve(d));
-export const setImgCache = (id, d) => mem.set(id, Promise.resolve(d));
+export function getNoteImg(id) { if (!nmem.has(id)) nmem.set(id, S.api.get(`nimg/${id}`).then((x) => imgSrc(x && x.d)).catch(() => "")); return nmem.get(id); }
+export const setNoteImg = (id, d) => nmem.set(id, Promise.resolve(imgSrc(d)));
+export const setImgCache = (id, d) => mem.set(id, Promise.resolve(imgSrc(d)));
 // يحمّل الصور لما توصل للشاشة بس
 let io = null;
 export function hydrateImgs(root) {

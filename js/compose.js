@@ -32,7 +32,7 @@ export async function openCompose({ ann = null, draft = null } = {}) {
       <div class="stack-sw">
         <label class="switch"><input type="checkbox" name="pinned" ${src.pinned ? "checked" : ""}><i></i><span>تثبيت بالأعلى</span></label>
         <label class="switch"><input type="checkbox" name="ack" ${src.requireAck ? "checked" : ""}><i></i><span>يتطلب «تأكدت»</span></label>
-        ${isStaff() ? `<label class="switch"><input type="checkbox" name="pub" ${src.public ? "checked" : ""}><i></i><span>يظهر بالصفحة العامة</span></label>` : ""}
+        ${isStaff() ? `<label class="switch"><input type="checkbox" name="pub" ${src.public ? "checked" : ""}><i></i><span>عام: يظهر بالصفحة العامة ولأي زائر <small class="muted">(بدونه: للطلاب المقبولين بس — لا تخلي أسماء أو درجات بتبليغ عام)</small></span></label>` : ""}
       </div>
     </div>
     ${!editing && isStaff() ? `

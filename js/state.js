@@ -148,8 +148,11 @@ export function watchContentWrites(api) {
   const qBump = (p) => {
     const id = p.split("/")[1]; if (id !== "_index") qPend.add(id);
     clearTimeout(qT); qT = setTimeout(() => {
-      const v = Date.now(), data = { qVer: v }; if (qPend.size) { data.qv = {}; qPend.forEach((x) => (data.qv[x] = v)); } qPend = new Set();
-      api.set("config/public", data, true).then(() => { S.pub.qVer = v; if (data.qv) S.pub.qv = { ...(S.pub.qv || {}), ...data.qv }; }).catch((e) => console.warn("qVer", e));
+      const v = Date.now(), ids = [...qPend]; qPend = new Set();
+      const done = (data) => { S.pub.qVer = v; if (data.qv) S.pub.qv = { ...(S.pub.qv || {}), ...data.qv }; };
+      // الكادر: كتابة وحدة لكل الحزم. الطالب/الليدر: حزمة وحدة بكل كتابة ويا اسمها (qb) — القواعد ترفض غير هيچ
+      const writes = isStaff() || !ids.length ? [ids.length ? { qVer: v, qv: Object.fromEntries(ids.map((x) => [x, v])) } : { qVer: v }] : ids.map((x) => ({ qVer: v, qb: x, qv: { [x]: v } }));
+      writes.reduce((p, data) => p.then(() => api.set("config/public", data, true)).then(() => done(data)), Promise.resolve()).catch((e) => console.warn("qVer", e));
     }, 400);
   };
   const annBump = () => { clearTimeout(annT); annT = setTimeout(() => api.set("config/public", { annVer: Date.now() }, true).catch((e) => console.warn("annVer", e)), 600); };

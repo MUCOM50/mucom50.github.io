@@ -2,7 +2,7 @@
 // «رفع ذكي»: الطالب يختار صور (ويكتب الاسم إذا يعرفه) → الذكاء يتعرّف على السلايد ويختار المحاضرة والمكان → مراجعة → نشر
 // التخزين: hubpics/{id} (معلومات + صورة مصغرة) و hubpicd/{id} (الصورة الكاملة)
 import { S, canLectures, needMember, getSubjects, getLecturesOf } from "./state.js";
-import { $, $$, esc, toast, openSheet } from "./ui.js";
+import { $, $$, esc, toast, openSheet, imgSrc } from "./ui.js";
 import { NOW } from "./data.js";
 import { HUB } from "./hub-para2.js";
 
@@ -16,7 +16,7 @@ const sci = (n) => `<span class="sci" dir="ltr">${esc(n).split(" ").map((w) => `
 
 /* ---------- الصور ---------- */
 const full = new Map();
-export const slideSrc = (id) => { if (!full.has(id)) full.set(id, S.api.get(`hubpicd/${id}`).then((x) => (x && x.d) || "").catch(() => "")); return full.get(id); };
+export const slideSrc = (id) => { if (!full.has(id)) full.set(id, S.api.get(`hubpicd/${id}`).then((x) => imgSrc(x && x.d)).catch(() => "")); return full.get(id); };
 export async function thumb(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -35,7 +35,7 @@ export function zoomSlides(L, k = 0, hideAns = false, j = 0) {
   const z = document.createElement("div"); z.className = "img-zoom";
   const draw = async () => {
     const p = F[c], x = p.x, n = photosOf(x).length;
-    z.innerHTML = `<img src="${x.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${F.length > 1 ? `<button class="zn zp">‹</button><button class="zn zf">›</button>` : ""}
+    z.innerHTML = `<img src="${imgSrc(x.t)}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${F.length > 1 ? `<button class="zn zp">‹</button><button class="zn zf">›</button>` : ""}
       <span class="zc" dir="ltr">${hideAns ? "" : esc(nameOf(x)) + (x.sp ? " · " + esc(x.sp) : "") + " — "}${n > 1 ? `📷 ${p.k + 1}/${n}` : `${k + 1}/${L.length}`}</span>`;
     const d = await slideSrc(p.key); const im = z.querySelector("img"); if (d && im && F[c] === p) im.src = d;
   };
@@ -54,7 +54,7 @@ export const nameOf = (x) => { const p = x.para && HUB.P[x.para]; if (!p) return
 export function slideGrid(L, onChange) {
   if (!L.length) return { html: "", bind() {} };
   return {
-    html: `<div class="hb-grid">${L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${x.t}" alt="" loading="lazy">${+x.n > 1 ? `<i class="hb-np">📷 ${x.n}</i>` : ""}<figcaption><b dir="ltr">${esc(nameOf(x))}</b>${x.sp ? `<small dir="ltr">${esc(x.sp)}</small>` : ""}${x.cap && x.cap !== nameOf(x) ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
+    html: `<div class="hb-grid">${L.map((x) => `<figure data-pic="${esc(x.id)}"><img src="${imgSrc(x.t)}" alt="" loading="lazy">${+x.n > 1 ? `<i class="hb-np">📷 ${x.n}</i>` : ""}<figcaption><b dir="ltr">${esc(nameOf(x))}</b>${x.sp ? `<small dir="ltr">${esc(x.sp)}</small>` : ""}${x.cap && x.cap !== nameOf(x) ? `<small dir="auto">${esc(x.cap)}</small>` : ""}<em>📤 ${esc(x.by || "")}</em></figcaption>
       ${x.uid === (S.user && S.user.uid) || canLectures() ? `<button class="hb-del" data-del="${esc(x.id)}" aria-label="حذف">🗑</button>` : ""}</figure>`).join("")}</div>`,
     bind(root) {
       $$("[data-pic]", root).forEach((fg) => (fg.onclick = (e) => { if (e.target.closest("[data-del]")) return; zoomSlides(L, L.findIndex((x) => x.id === fg.dataset.pic)); }));
@@ -69,7 +69,7 @@ export function slideGrid(L, onChange) {
 // قسم «سلايدات المختبر» داخل صفحة المحاضرة العملية
 export async function lectureSlides(el, l, ctx = {}) {
   if (!el) return;
-  const L = (await S.api.query("hubpics", { where: [["lec", "==", l.id]] }).catch(() => [])).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const L = (await S.api.query("hubpics", { where: [["lec", "==", l.id]] }).catch(() => [])).map((x) => ({ ...x, t: imgSrc(x.t) })).sort((a, b) => (b.at || 0) - (a.at || 0));
   const g = slideGrid(L, () => lectureSlides(el, l, ctx));
   el.innerHTML = `<div class="lp-sl-h"><h3>🔬 سلايدات المختبر ${L.length ? `<b>${L.length}</b>` : ""}</h3><button class="btn sm primary" id="sl-up">🤖 رفع سلايد ذكي</button></div>
     ${L.length ? g.html : `<p class="muted small">ماكو سلايدات لهالمختبر بعد — صوّر السلايد بالمختبر وارفعه، المساعد يتعرّف عليه ويرتّبه.</p>`}`;

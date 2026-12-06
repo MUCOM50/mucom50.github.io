@@ -9,7 +9,7 @@ KNOWN = {
     "cfe1e246139dda10541f99a766d92314a65f559a2164bce747aaedbdc45f1cc6": "v2 — الدوري مشدّد (بدون سجل الطالب)",
     "11f6d1759f94c2e5a77aa60298470364395e619ea704ab1984405a4e0761bda8": "v3 — الدوري مشدّد + سجل لكل طالب",
     "5e4d53fabecfe1d176544a19e3cd2495216e99a46271ea66fac39307bbe6d703": "v4 — v3 + جزيرة الكنز",
-    "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed": "v5 ✅ — v4 + خزنة الطالب (السيرفر يقبل بس قطع النسخة _vault)",
+    "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed": "v5 — v4 + خزنة الطالب (السيرفر يقبل بس قطع النسخة _vault)",
 }
 info = json.loads(os.environ["SA"]); pid = info["project_id"]
 ses = AuthorizedSession(service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/firebase.readonly"]))
@@ -19,7 +19,13 @@ R = rel.json(); rs = ses.get(f"https://firebaserules.googleapis.com/v1/{R['rules
 src = "\n".join(f.get("content", "") for f in rs.get("source", {}).get("files", []))
 norm = "\n".join(l.rstrip() for l in src.replace("\r\n", "\n").strip().split("\n"))
 h = hashlib.sha256(norm.encode()).hexdigest()
-out = {"live": KNOWN.get(h, "نسخة غير معروفة (مو وحدة من نسخنا)"), "sha": h[:16], "updated": R.get("updateTime"),
+import re
+red = norm; seen = []
+for e in re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", norm):
+    if e not in seen: seen.append(e)
+for i, e in enumerate(seen): red = red.replace(e, f"<email-{i + 1}>")
+KNOWN_R = {"42198f166eb27a12b8a3c7bf94034f7c42874efef92b3813b63558b19e38cc7b": "v6 ✅ — v5 + أمان (صور data: بس، الزائر يشوف العام بس، حدود أحجام، رقم حزمة وحدة للطالب)"}
+out = {"live": KNOWN.get(h) or KNOWN_R.get(hashlib.sha256(red.encode()).hexdigest(), "نسخة غير معروفة (مو وحدة من نسخنا)"), "sha": h[:16], "updated": R.get("updateTime"),
        "hasLeague": "match /league/{wk}" in src, "hasLeagueMember": "match /m/{u}" in src, "lines": src.count("\n") + 1}
 try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كروب + كم سجل طالب انكتب بعد آخر نشر للقواعد
     import firebase_admin

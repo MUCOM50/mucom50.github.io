@@ -1,6 +1,6 @@
 // «موادي» بدراستي: بطاقة لكل مادة تجمع السعي، الامتحان الجاي، الغيابات والتقدّم — وصفحة كاملة لكل مادة
 import { S, getSubjects, getLecturesIn, getDone, currentStage, isStaff, targetsMe } from "./state.js";
-import { $, $$, esc, openSheet, closeSheet, fmtDate } from "./ui.js";
+import { $, $$, esc, openSheet, closeSheet, fmtDate, safeHref } from "./ui.js";
 import { gradeKit as G } from "./grades.js";
 import { absenceAll } from "./absence.js";
 import { examsFor, fmtExamWhen } from "./timetable.js";
@@ -68,7 +68,7 @@ export function openSubject(d, refresh) {
   const pc = d.lec.length ? Math.round((d.fin / d.lec.length) * 100) : 0, warn = d.a && d.a.st.lvl > 0;
   const gradeRow = (x, i) => { const r = x.r, s = x.s, p = r ? G.pctOf(s, r.mark) : null, [bt, bc] = p == null ? ["", ""] : G.band(p), fail = r && r.mark != null && r.mark < (s.pass ?? s.max / 2);
     return r ? `<button class="ms-g ${fail ? "fail" : ""}" data-gi="${i}"><span><strong>${esc(s.title)}</strong><small>${fmtDate(s.createdAt)}${bt ? ` · ${fail ? "راسب" : bt}` : ""}${!sn[s.id] ? ` <i class="gr-new">جديد</i>` : ""}</small></span><b class="${bc}">${r.mark != null ? G.fmt(r.mark) : esc(r.markText || "—")}${r.mark != null ? `<small>/${G.fmt(s.max)}</small>` : ""}</b></button>`
-      : s.url ? `<a class="ms-g" href="${esc(s.url)}" target="_blank" rel="noopener" data-seen="${esc(s.id)}"><span><strong>${esc(s.title)}</strong><small>📄 القائمة الرسمية</small></span><b>↗</b></a>`
+      : s.url ? `<a class="ms-g" href="${esc(safeHref(s.url))}" target="_blank" rel="noopener" data-seen="${esc(s.id)}"><span><strong>${esc(s.title)}</strong><small>📄 القائمة الرسمية</small></span><b>↗</b></a>`
       : `<div class="ms-g off"><span><strong>${esc(s.title)}</strong><small>نزلت بس اسمك مو بيها — راسل الممثلية إذا أديتها</small></span><b>—</b></div>`; };
   const exRow = (x) => `<button class="ms-g ${x.endAt < now ? "off" : ""}" data-ex="${d.exams.indexOf(x)}"><span><strong dir="ltr" style="text-align:right">${esc(x.title)}</strong><small>${esc(fmtExamWhen(x))}</small></span><b class="ms-when">${x.endAt < now ? "خلص" : dleft(x.at)}</b></button>`;
   const b = openSheet(`<div class="detail ms-d" style="--h:${c.hue}">

@@ -111,6 +111,11 @@ export function nameTokens(s) {
   }
   return out;
 }
+// 🛡️ مصدر صورة آمن: صورة data: (jpeg/png/webp/gif) أو ملف ثابت من المنصة نفسها — غيرها يرجع فارغ
+// (حقول الصور يكتبها الطلاب؛ أي نص ثاني داخل src="" ممكن يكسر الصفحة)
+export const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; };
+// 🛡️ رابط خارجي آمن: https بس (غيره يصير # حتى ما يشتغل javascript: أو data:)
+export const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; };
 // مفتاح البحث التلقائي عن الكود: أول ثلاث كلمات من الاسم بعد التوحيد
 export const nameKey = (s) => nameTokens(s).slice(0, 3).join(" ");
 // التشابه = عدد الكلمات المتطابقة من البداية بالترتيب ÷ طول الاسم الأطول
@@ -143,7 +148,8 @@ export function parseCSV(text) {
 export async function readTable(file) {
   const name = file.name.toLowerCase();
   if (/\.xlsx?$/.test(name)) {
-    if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    // 🛡️ SRI: نفس ملف SheetJS 0.18.5 الرسمي بالضبط (مطابق لنسخة GitHub v0.18.5) — إذا الـ CDN تغيّر ما يشتغل
+    if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw");
     const wb = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
     const ws = wb.Sheets[wb.SheetNames[0]];
     return window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" }).map((r) => r.map((x) => String(x).trim())).filter((r) => r.some((x) => x));
@@ -154,8 +160,8 @@ export async function readTable(file) {
   catch { text = new TextDecoder("windows-1256").decode(buf); }
   return parseCSV(text);
 }
-function loadScript(src) {
-  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load")); document.head.appendChild(s); });
+function loadScript(src, integrity) {
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = "anonymous"; } s.onload = res; s.onerror = () => rej(new Error("load")); document.head.appendChild(s); });
 }
 // يخمّن العمود حسب كلمات العنوان
 export function guessCol(headers, words) {

@@ -4,13 +4,7 @@
 #  ما ينشر إلا إذا البصمات تطابقت بالضبط، وما يطبع ولا سطر من القواعد (التقرير يتشفّر)
 name: rules-publish
 on:
-  workflow_dispatch:
-    inputs:
-      action:
-        description: "league-v3 = الدوري المشدّد · isle-v4 = + جزيرة الكنز · vault-v5 = + خزنة الطالب · rollback = رجّع النسخة اللي قبل المنشورة"
-        type: choice
-        options: [league-v3, isle-v4, vault-v5, rollback]
-        default: league-v3
+  # 🛡️ بـ commit بس (.github/rules/publish.json) — زر Run workflow انشال: رمز التشغيل الفوري (ghDispatch) يكدر يضغطه، بس ما يكدر يكتب commit
   push:
     branches: [main]
     paths: [".github/rules/publish.json"]
@@ -30,7 +24,6 @@ jobs:
       - name: Publish
         env:
           SA: "${{ secrets.FIREBASE_SA }}"
-          ACTION: "${{ github.event_name == 'workflow_dispatch' && inputs.action || '' }}"
           OUT: "${{ runner.temp }}/o"
         run: python3 .github/scripts/rules_publish.py
       - if: always()

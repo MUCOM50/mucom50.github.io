@@ -134,9 +134,10 @@ async function startFeedLight() {
     S.live = out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   };
   const done = async () => { combine(); mergeAnns(); await checkReads(); S.annsLoaded = true; if (S.tab === "feed") renderFeedList(); else updateBadge(); };
-  const tg = [p.mainGroup, p.subgroup].filter(Boolean);
+  // 🛡️ __/anns.json صار «العامة» بس؛ باقي تبليغات كل الدفعة مشفّرة (ag/all) مثل تبليغات الكروبات
+  const tg = ["all", p.mainGroup, p.subgroup].filter(Boolean);
   grp = await import("./static.js").then((m) => m.staticGroupAnns(tg, st.at)).catch(() => null);
-  if (!grp) { grp = []; try { if (tg.length) grp = await S.api.query("announcements", { where: [["target", "in", tg]] }); } catch (e) { console.warn("grp", e); } }
+  if (!grp) { grp = []; try { grp = await S.api.query("announcements", { where: [["target", "in", tg]] }); } catch (e) { console.warn("grp", e); } }
   S._feedUnsub = S.api.watch("announcements", { where: [["createdAt", ">", { __ts: st.at }]], orderBy: [["createdAt", "desc"]], limit: PAGE }, async (list) => {
     if (S.known) list.filter((a) => !S.known.has(a.id) && a.createdBy !== S.user.uid && visibleAnn(a)).forEach(notifyNew);
     S.known = new Set(list.map((a) => a.id));
@@ -236,11 +237,11 @@ export async function enterGuest() {
   S.profile = { name: "زائر", role: "guest", status: "guest", stage: +S.pub.currentStage || 3, subgroup: "", mainGroup: "", code: "" };
   S.tab = "feed"; S.anns = []; S.annsLoaded = false; S.reads = new Map(); S.checked = new Set(); S.moreOlder = false;
   render();
-  // الزائر يقرا التبليغات الموجهة لكل الدفعة بس (قراءة وحدة، بدون متابعة مباشرة)
+  // الزائر يقرا التبليغات «العامة» بس (يظهر بالصفحة العامة) — قراءة وحدة، بدون متابعة مباشرة
   const st = st0;
   if (st) S.anns = st.list.slice();
   else try {
-    const list = await S.api.query("announcements", { where: [["target", "==", "all"]] });
+    const list = await S.api.query("announcements", { where: [["public", "==", true]] });
     S.anns = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
   } catch (e) { console.error(e); S.anns = []; }
   S.annsLoaded = true; if (S.tab === "feed") renderFeedList();

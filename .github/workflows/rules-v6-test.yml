@@ -1,0 +1,53 @@
+# 🧪 قواعد v6 (أمان) على المحاكي الرسمي — على النص الكامل الحقيقي: ينبني من القواعد المنشورة (v5) + .github/rules/sec-v6.json
+#    المفتاح (FIREBASE_SA) بخطوة البناء بس (قراءة القواعد) وقبل أي حزمة npm. النص المبني بملف مؤقت، ما ينطبع وما ينرفع. النتيجة مشفّرة.
+name: rules-v6-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/rules/sec-v6.json", "tests/rules/sec-v6.test.mjs", ".github/scripts/rules_build.py", ".github/workflows/rules-v6-test.yml"]
+permissions: {}
+concurrency: { group: rules-v6-test, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - name: Build v6 from the live rules (read-only)
+        env:
+          SA: "${{ secrets.FIREBASE_SA }}"
+          SPEC: sec-v6
+          RULES_OUT: "${{ runner.temp }}/v6.rules"
+        run: mkdir -p "$RUNNER_TEMP/out" && python3 .github/scripts/rules_build.py | tee "$RUNNER_TEMP/out/build.txt"
+      - name: Emulator test
+        env: { RULES_FILE: "${{ runner.temp }}/v6.rules" }
+        run: |
+          set -o pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"; export PATH="$JAVA_HOME/bin:$PATH"
+          cd tests/rules
+          npm i --no-audit --no-fund --silent --ignore-scripts @firebase/rules-unit-testing firebase firebase-tools 2>&1 | tail -3
+          npx firebase --version | sed 's/^/firebase-tools /' | tee -a "$RUNNER_TEMP/out/result.txt"
+          npx firebase emulators:exec --only firestore --project demo-sec-v6 "node sec-v6.test.mjs" 2>&1 | grep -vE "^i  |emulator|Emulator|^\s*$" | tee -a "$RUNNER_TEMP/out/result.txt"
+      - name: Seal
+        if: always()
+        run: rm -f "$RUNNER_TEMP/v6.rules"; bash .github/scripts/seal.sh pack "$RUNNER_TEMP/out" "$RUNNER_TEMP/sealed" rules-v6
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: sealed-rules-v6, path: "${{ runner.temp }}/sealed/", retention-days: 1 }
+  report:
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: sealed-rules-v6, path: "${{ runner.temp }}/sealed" }
+      - run: bash .github/scripts/seal.sh push "$RUNNER_TEMP/sealed" ci/rules-v6-test

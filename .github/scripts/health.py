@@ -144,7 +144,14 @@ try:
     rel = rses.get(f"https://firebaserules.googleapis.com/v1/projects/{info['project_id']}/releases/cloud.firestore", timeout=30).json()
     src = "\n".join(f.get("content", "") for f in rses.get(f"https://firebaserules.googleapis.com/v1/{rel['rulesetName']}", timeout=30).json().get("source", {}).get("files", []))
     rh = hashlib.sha256("\n".join(l.rstrip() for l in src.replace("\r\n", "\n").strip().split("\n")).encode()).hexdigest()
-    lab = RV.get(rh, "نسخة جديدة"); old_league = lab in ("v1", "v2")
+    # v6+ تنعرف ببصمة النص بعد إخفاء الإيميلات (نفس rules_build.py) — حتى ما نحتاج النص الحقيقي بالمستودع
+    import re as _re
+    _n = "\n".join(l.rstrip() for l in src.replace("\r\n", "\n").strip().split("\n")); _seen = []
+    for _e in _re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", _n):
+        if _e not in _seen: _seen.append(_e)
+    for _i, _e in enumerate(_seen): _n = _n.replace(_e, f"<email-{_i + 1}>")
+    RVR = {"42198f166eb27a12b8a3c7bf94034f7c42874efef92b3813b63558b19e38cc7b": "v6"}
+    lab = RV.get(rh) or RVR.get(hashlib.sha256(_n.encode()).hexdigest(), "نسخة جديدة"); old_league = lab in ("v1", "v2")
     chk("rules", not old_league, f"قواعد Firestore: {lab}" + (" — قسم الدوري القديم رجع (يتجمد لمن تمتلي الكروبات ويتلاعب بيه). رجّع v3 من Actions ← rules-publish" if old_league else " ✓"), once=True)
     if rules_sha and rules_sha != rh:
         upd = (rel.get("updateTime") or "")[:16].replace("T", " ")

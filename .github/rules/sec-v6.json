@@ -1,0 +1,59 @@
+{
+ "from": "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed",
+ "to_redacted": "42198f166eb27a12b8a3c7bf94034f7c42874efef92b3813b63558b19e38cc7b",
+ "note": "v6 أمان: صور الطلبة data: بس، الزائر يشوف العام بس، رقم نسخة حزمة وحدة للطالب، حدود أحجام (k3، الخيارات، البلاغات، السجل)",
+ "replace": [
+  {
+   "old": "    function statuses() { return ['pending', 'approved', 'rejected']; }",
+   "new": "    function statuses() { return ['pending', 'approved', 'rejected']; }\n    // v6 🛡️ صور الطلبة: لازم تكون صورة data: حقيقية (أي نص ثاني داخل src ممكن يكسر صفحة غيره)\n    function okImg(v, max) { return v is string && v.size() < max && v.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*'); }\n    function okOpt(m, k, max) { return !(k in m) || okStr(m[k], 0, max); }\n    function okOpts(o) {\n      return o is list && o.size() >= 2 && o.size() <= 6 && okStr(o[0], 0, 500) && okStr(o[1], 0, 500)\n        && (o.size() < 3 || okStr(o[2], 0, 500)) && (o.size() < 4 || okStr(o[3], 0, 500))\n        && (o.size() < 5 || okStr(o[4], 0, 500)) && (o.size() < 6 || okStr(o[5], 0, 500));\n    }\n    function msNear(v) { return v is int && v > 1600000000000 && v < request.time.toMillis() + 86400000; }\n    // v6: الطالب يرفع رقم نسخة حزمة وحدة بس (qb) — رقم وقت حقيقي، وما يكدر يمسح أو يكبّر config/public\n    function okQBump() {\n      return (onlyKeys(['qVer']) && msNear(nd().qVer))\n        || (onlyKeys(['qv', 'qVer', 'qb']) && msNear(nd().qVer)\n          && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 60\n          && nd().qv is map && nd().qv.diff(resource.data.get('qv', {})).affectedKeys().hasOnly([nd().qb])\n          && msNear(nd().qv[nd().qb]));\n    }"
+  },
+  {
+   "old": "      allow update: if isLeader() && onlyKeys(['qv', 'qVer']);\n      allow update: if canLec() && onlyKeys(['lv', 'contentVer', 'qv', 'qVer']);\n      allow update: if canRead() && onlyKeys(['qv', 'qVer']);",
+   "new": "      allow update: if canLec() && onlyKeys(['lv', 'contentVer', 'qv', 'qVer', 'qb']);\n      allow update: if canRead() && okQBump();"
+  },
+  {
+   "old": "        && okStr(nd().name, 6, 80) && validStage(nd()) && validGroup(nd()) && okUni(nd().uniId)\n        && nd().email == request.auth.token.email",
+   "new": "        && okStr(nd().name, 6, 80) && validStage(nd()) && validGroup(nd()) && okUni(nd().uniId) && okStr(nd().get('k3', ''), 0, 80)\n        && nd().email == request.auth.token.email"
+  },
+  {
+   "old": "          && okStr(nd().name, 6, 80) && validStage(nd()) && validGroup(nd()) && okUni(nd().uniId)\n          && codeOk(nd())",
+   "new": "          && okStr(nd().name, 6, 80) && validStage(nd()) && validGroup(nd()) && okUni(nd().uniId) && okStr(nd().get('k3', ''), 0, 80)\n          && codeOk(nd())"
+  },
+  {
+   "old": "      allow read: if canRead() || resource.data.public == true || resource.data.target == 'all';",
+   "new": "      allow read: if canRead() || resource.data.public == true;   // v6: الزائر يشوف «يظهر بالصفحة العامة» بس"
+  },
+  {
+   "old": "      allow read: if canRead() || get(/databases/$(database)/documents/announcements/$(id.split('__')[0])).data.public == true\n        || get(/databases/$(database)/documents/announcements/$(id.split('__')[0])).data.target == 'all';\n      allow create, update: if isStaff() && request.resource.data.keys().hasOnly(['d','at'])\n        && request.resource.data.d is string && request.resource.data.d.size() < 1000000;",
+   "new": "      allow read: if canRead() || get(/databases/$(database)/documents/announcements/$(id.split('__')[0])).data.public == true;\n      allow create, update: if isStaff() && request.resource.data.keys().hasOnly(['d','at'])\n        && okImg(request.resource.data.d, 1000000);"
+  },
+  {
+   "old": "        && nd().d is string && nd().d.size() < 310000\n        && nd().lec is string && nd().at == request.time;",
+   "new": "        && okImg(nd().d, 310000)\n        && okStr(nd().lec, 0, 60) && nd().at == request.time;"
+  },
+  {
+   "old": "        && nd().t is string && nd().t.size() < 60000 && nd().at == request.time",
+   "new": "        && okImg(nd().t, 60000) && nd().at == request.time"
+  },
+  {
+   "old": "      allow create: if canRead() && nd().keys().hasOnly(['d','uid']) && nd().uid == uid() && nd().d is string && nd().d.size() < 310000;",
+   "new": "      allow create: if canRead() && nd().keys().hasOnly(['d','uid']) && nd().uid == uid() && okImg(nd().d, 310000);"
+  },
+  {
+   "old": "          && (q.by == me().name || q.by == me().officialName) && q.src in ['past','handout','student','ai']\n          && q.id is string && q.id.size() <= 30 && okStr(q.q, 5, 1500) && q.o is list && q.o.size() >= 2 && q.o.size() <= 6",
+   "new": "          && (q.by == me().name || q.by == me().officialName) && q.src in ['past','handout','student','ai']\n          && q.id is string && q.id.size() <= 30 && okStr(q.q, 5, 1500) && okOpts(q.o)"
+  },
+  {
+   "old": "        && nd().subject is string && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && okStuQ(nd().qs[0]);",
+   "new": "        && okStr(nd().subject, 1, 60) && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && okStuQ(nd().qs[0]);"
+  },
+  {
+   "old": "        && (!('report' in nd()) || okStr(nd().report, 1, 500))",
+   "new": "        && (!('report' in nd()) || okStr(nd().report, 1, 500))\n        && okOpt(nd(), 'x', 1500) && okOpt(nd(), 'src', 20) && okOpt(nd(), 'lecId', 40) && okOpt(nd(), 'lecTitle', 140)\n        && okOpt(nd(), 'subject', 60) && okOpt(nd(), 'kind', 20) && okOpt(nd(), 'section', 80) && okOpt(nd(), 'qid', 40) && okOpt(nd(), 'bid', 60)\n        && (!('o' in nd()) || okOpts(nd().o))"
+  },
+  {
+   "old": "        && nd().keys().hasOnly(['actor','actorName','action','target','detail','at']);",
+   "new": "        && nd().keys().hasOnly(['actor','actorName','action','target','detail','at'])\n        && okOpt(nd(), 'actorName', 100) && okOpt(nd(), 'action', 60) && okOpt(nd(), 'target', 200) && okOpt(nd(), 'detail', 400);"
+  }
+ ]
+}

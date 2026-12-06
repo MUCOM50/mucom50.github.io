@@ -1,7 +1,7 @@
 // 🔬 «خانة الامتحان» المؤقتة: كل شي يخص امتحان واحد بمكان واحد — الموعد، الآلية، المادة، صور السلايدات، التدريب، والمساعد
 // تطلع بالرئيسية لحد ما ينتهي الامتحان (HUB.ends). التقدّم ينحفظ بتلفون الطالب.
 import { S, isStaff, canLectures, needMember } from "./state.js";
-import { $, $$, esc, toast, openSheet } from "./ui.js";
+import { $, $$, esc, toast, openSheet, imgSrc } from "./ui.js";
 import { NOW } from "./data.js";
 import { HUB } from "./hub-para2.js";
 import * as SU from "./scopeui.js";
@@ -250,11 +250,11 @@ async function picsLocal() {
 function picsSave(d) { try { self.caches && caches.open(PC).then((c) => c.put(pkey(), new Response(JSON.stringify({ t: Date.now(), d }), { headers: { "content-type": "application/json" } }))).catch(() => {}); } catch {} }
 async function loadPics(force = false, localOnly = false) {
   if (PICS && !force) return PICS;
-  if (!force) { const c = await picsLocal(); if (c) return (PICS = c); }
+  if (!force) { const c = await picsLocal(); if (c) return (PICS = c.map((x) => ({ ...x, t: imgSrc(x.t) }))); }
   if (localOnly) return null;
   let ok = true;
   const L = await S.api.query("hubpics", { where: [["hub", "==", HUB.id]] }).catch((e) => { console.warn(e); ok = false; return []; });
-  PICS = L.sort((a, b) => (b.at || 0) - (a.at || 0));
+  PICS = L.map((x) => ({ ...x, t: imgSrc(x.t) })).sort((a, b) => (b.at || 0) - (a.at || 0));
   if (ok) picsSave(PICS);
   return PICS;
 }
@@ -487,7 +487,7 @@ function station(el, L, k, sec) {
   if (k >= L.length) return mockReview(el, L);
   const x = L[k], mic = !!(x.pic && x.pic.st && x.pic.f), init = x.sc || { o: ["egg", "sand", "cercaria"].includes(x.spc.k) ? 1 : 0, l: 0.62, a: 0.72 };
   el.innerHTML = `<div class="hb-st"><div class="hb-st-h"><span>Station <b>${x.n}</b> / ${L.length}</span><span class="hb-kind" dir="ltr">${x.kind}</span>${sec ? `<span class="hb-tmr" id="hb-tmr">${sec}</span>` : ""}</div>
-    ${mic ? `<div class="hbm">${SU.eyeHtml("hbm-eye")}${SU.panelHtml(init.o, init.a, { lite: true })}<small>العيّنة مضبوطة مثل القاعة — دوّر <b dir="ltr">FINE</b> حتى تتوضح، بدّل العدسة، واسحبها بإصبعك</small></div>` : `<div class="hb-spec">${x.pic ? `<img src="${x.pic.t}" alt="" id="hb-sp-img">${+x.pic.n > 1 ? `<div class="ss-strip dk">${Array.from({ length: +x.pic.n }, (_, j) => `<button data-ph="${j}" class="${j ? "" : "on"}">📷 ${j + 1}</button>`).join("")}</div><small>نفس السلايد بـ ${x.pic.n} صور — اضغط للتكبير</small>` : `<small>اضغط للتكبير</small>`}` : `<div class="hb-desc"><small>وصف السلايد (ماكو صورة مرفوعة بعد)</small><p dir="ltr">${esc(x.spc.d)}</p></div>`}</div>`}
+    ${mic ? `<div class="hbm">${SU.eyeHtml("hbm-eye")}${SU.panelHtml(init.o, init.a, { lite: true })}<small>العيّنة مضبوطة مثل القاعة — دوّر <b dir="ltr">FINE</b> حتى تتوضح، بدّل العدسة، واسحبها بإصبعك</small></div>` : `<div class="hb-spec">${x.pic ? `<img src="${imgSrc(x.pic.t)}" alt="" id="hb-sp-img">${+x.pic.n > 1 ? `<div class="ss-strip dk">${Array.from({ length: +x.pic.n }, (_, j) => `<button data-ph="${j}" class="${j ? "" : "on"}">📷 ${j + 1}</button>`).join("")}</div><small>نفس السلايد بـ ${x.pic.n} صور — اضغط للتكبير</small>` : `<small>اضغط للتكبير</small>`}` : `<div class="hb-desc"><small>وصف السلايد (ماكو صورة مرفوعة بعد)</small><p dir="ltr">${esc(x.spc.d)}</p></div>`}</div>`}
     <label class="field"><span dir="ltr">Q A: Identify</span><input id="hb-a" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Egg of Genus species" value="${esc(x.A)}"></label>
     <label class="field"><span dir="ltr">Q B: ${esc(x.br === "feat" ? "Main features of this slide" : BR[x.br])}?</span><textarea id="hb-b" rows="3" dir="ltr" placeholder="Your answer…">${esc(x.B)}</textarea></label>
     <div class="hb-row"><button class="btn primary" id="hb-next">${k + 1 < L.length ? "المحطة الجاية ←" : "سلّم الورقة"}</button>${k ? `<button class="btn ghost" id="hb-prev">→ السابقة</button>` : ""}</div></div>`;
@@ -502,7 +502,7 @@ function station(el, L, k, sec) {
       if (x.sc) sc.set(x.sc); else { const at = init.o && sc.tgt ? sc.tgt : { px: 0, py: 0 }; sc.set({ f: sc.best + (Math.random() - 0.5) * 0.06, px: at.px, py: at.py }); }
       HOFF = SU.wire(el, eye, sc);
     });
-  } else if (x.pic && x.pic.st) { const im = $("#hb-sp-img", el); if (im) im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${x.pic.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }; }
+  } else if (x.pic && x.pic.st) { const im = $("#hb-sp-img", el); if (im) im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${imgSrc(x.pic.t)}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }; }
   else if (x.pic) import("./slides.js").then((SL) => {
     let j = 0; const im = $("#hb-sp-img", el); if (!im) return;
     const show = async () => { const d = await SL.slideSrc(j ? `${x.pic.id}__${j}` : x.pic.id); if (d && document.body.contains(im)) im.src = d; $$("[data-ph]", el).forEach((b) => b.classList.toggle("on", +b.dataset.ph === j)); };
