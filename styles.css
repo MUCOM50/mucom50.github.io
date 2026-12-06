@@ -2616,7 +2616,7 @@ a.zx-go{text-decoration:none}.zv-end .zf-l{width:100%;text-align:start}
   .top-tools{max-width:640px}.top-tools>.tool,.top-tools .top-ref,.top-tools .top-back{min-height:52px;font-size:1rem}
   .top-tools svg{width:22px;height:22px}
 }
-@media (min-width:1100px){.tq{width:auto;padding:0 16px}.tq b{display:inline}}
+/* بالشاشات العريضة الأزرار تبقى أيقونات (بأسمائها چانت تغطي الشعار — العمود الوسطي عرضه محدود) */
 /* ===== «عندك ملزمة؟» — رفع الملازم بمكان واضح (قسم اليوم) ===== */
 .zx-up{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 6px;padding:14px;border-radius:var(--z-r);border:1px solid rgba(214,180,108,.45);background:linear-gradient(100deg,rgba(214,180,108,.14),rgba(214,180,108,.04));color:var(--z-ink);font:inherit;text-align:start;cursor:pointer;transition:transform var(--z-t-fast) var(--z-ease)}
 .zx-up:active{transform:scale(.98)}
@@ -2891,3 +2891,43 @@ body.tab-study .zx-tabs{position:sticky;top:calc(6px + var(--safe-t));z-index:30
 @media (prefers-reduced-motion:reduce){.zev{animation:none}}
 .mbk-top{padding-inline-end:46px}.mbk>.zx-mk{min-height:22px}
 .zev-sh .zx-mk em{margin-inline-end:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}
+
+/* ===== 🎄 موسم الأعياد (js/xmas.js) — 1 كانون الأول → 6 كانون الثاني ===== */
+.xm-lights{position:absolute;left:0;right:0;bottom:-11px;height:22px;pointer-events:none;z-index:3}
+.xm-lights svg{position:absolute;left:0;top:0;width:100%;height:20px;overflow:visible}
+.xm-lights path{fill:none;stroke:rgba(92,74,46,.5);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.xm-lights i{position:absolute;width:6px;height:9px;margin-left:-3px;border-radius:50% 50% 46% 46%/38% 38% 62% 62%;background:var(--c);box-shadow:0 0 7px 1px var(--c);animation:xmTw 2.6s ease-in-out var(--d) infinite}
+.xm-lights i::before{content:"";position:absolute;top:-2px;left:1.5px;width:3px;height:3px;border-radius:1px;background:#6b5a3e}
+@keyframes xmTw{0%,100%{opacity:1}50%{opacity:.4}}
+.wave.xm-w{animation:none;display:inline-block}
+body.xmas .top-center{position:relative}
+.xm-holly{position:absolute;z-index:2;pointer-events:none;transform:rotate(-14deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.xm-holly svg{display:block}
+body.xmas .home-o{position:relative}
+body.xmas .home-o::after{content:"";position:absolute;top:-7px;left:50%;width:52px;height:19px;margin-left:-26px;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(60,45,20,.25));background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 19'%3E%3Cpath d='M3 12C3 5 13 1 26 1s23 4 23 11c-3-1-5 1-5 4-2-2-5-2-6 0-2-3-6-3-8 0-1-2-5-2-6 0-2-3-6-3-7 0-1-2-4-3-6-1 0-2-1-3-4-3z' fill='white'/%3E%3C/svg%3E") center/contain no-repeat}
+.xm-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;margin:12px 0 6px;padding:14px 16px;border-radius:20px;color:#F4EBD9;border:1px solid rgba(214,180,108,.45);background:radial-gradient(120% 130% at 0% 0%,rgba(214,180,108,.22),transparent 55%),linear-gradient(150deg,#17402f,#0b1f18 72%);box-shadow:0 14px 30px -18px rgba(11,31,24,.85)}
+.xm-snow,.xm-zsnow,.xm-lsnow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.xm-zsnow{bottom:auto;height:300px;z-index:0}
+.xm-lsnow{z-index:2}
+.xm-tree{position:relative;z-index:1;flex:none;filter:drop-shadow(0 0 10px rgba(214,180,108,.35))}
+.xm-tree svg{display:block}
+.xm-star{animation:xmStar 3.2s ease-in-out infinite}
+@keyframes xmStar{0%,100%{opacity:1}50%{opacity:.7}}
+.xm-tx{position:relative;z-index:1;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.xm-tx small{font-family:"Cinzel",serif;font-size:.56rem;letter-spacing:.2em;color:rgba(214,180,108,.9);text-align:right}
+.xm-tx b{font-family:"Cinzel",serif;font-size:1.32rem;line-height:1.25;text-align:right;background:linear-gradient(180deg,#F4E2B0,#D6B46C 60%,#a8823f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.xm-tx span{font-size:.82rem;line-height:1.6;color:#E9E1CF}
+.xm-act{display:flex;gap:6px;margin-top:8px}
+.xm-mk{flex:1;min-width:0;padding:8px 12px;border-radius:99px;border:0;font:inherit;font-size:.8rem;font-weight:800;color:#1d1710;background:linear-gradient(100deg,#8C6A2E 0%,#D6B46C 30%,#F4E2B0 46%,#D6B46C 58%,#8C6A2E 100%);background-size:220% 100%;background-position:30% 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xm-mk:active{transform:scale(.97)}
+.xm-more{flex:none;width:38px;border-radius:99px;border:1px solid rgba(214,180,108,.45);background:rgba(255,255,255,.05);color:#F4EBD9;font:inherit;font-weight:800;cursor:pointer}
+.xm-lg{position:relative;z-index:3;margin:-6px 0 14px;font-family:"Cinzel",serif;font-size:.82rem;letter-spacing:.22em;color:#D6B46C;text-align:center}
+.sx{position:relative}
+.xm-mkr h2{margin:6px 0 10px}
+.xm-prev{display:flex;justify-content:center;margin:4px 0 12px}
+.xm-prev canvas{width:min(62vw,250px);height:auto;aspect-ratio:9/16;border-radius:14px;box-shadow:0 18px 40px -16px rgba(0,0,0,.6);background:#0b231b}
+.xm-kind{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.xm-kind button{padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.xm-kind button.on{border-color:#c9a764;box-shadow:inset 0 0 0 1px #c9a764;background:color-mix(in srgb,#c9a764 12%,var(--card))}
+.xm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+@media (prefers-reduced-motion:reduce){.xm-lights i,.xm-star{animation:none}}

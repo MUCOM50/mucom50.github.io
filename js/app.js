@@ -419,6 +419,7 @@ function viewShell() {
   </div>`;
 }
 function bindShell() {
+  import("./xmas.js").then((m) => m.shell()).catch(() => {}); // 🎄 زينة الأعياد (1/12 → 6/1)
   $$("[data-tab]").forEach((b) => (b.onclick = () => {
     if (S.tab === b.dataset.tab && b.dataset.tab === "qbank") bankHome(); // ضغطة ثانية على التبويب ترجع لأوله
     if (b.dataset.tab === "study" && S.tab !== "study") zonePortal(b); // ⚡ الزون: دخول عالم ثاني
@@ -627,6 +628,7 @@ function renderFeed() {
   $("#fh-q").onclick = () => { const f = $("#fsearch"); f.hidden = !f.hidden; if (!f.hidden) $("#q").focus(); else if (S.q) { S.q = ""; $("#q").value = ""; renderFeedList(); } };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   renderFeedList();
+  import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
 }
 // «مهم هسة»: البطاقات المؤقتة (امتحان، سمنار…) بشريط أفقي مدمج حتى التبليغات تطلع بالشاشة الأولى
 function nowStrip() {

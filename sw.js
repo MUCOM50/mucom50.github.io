@@ -1,5 +1,5 @@
 // Service worker: يخزن واجهة التطبيق، ويستقبل الإشعارات (FCM) إذا مفعّلة
-const CACHE = "mucom50-v278";
+const CACHE = "mucom50-v279";
 const XCACHE = "mucom50-xo-v1"; // خطوط Google ومكتبة Firebase: نخزنها حتى Hx50 تنفتح بدون نت
 const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/diag.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/mysubjects.js", "js/study.js", "js/upload.js", "js/focus.js", "js/zonecore.js", "js/games.js", "js/papers.js", "js/youtube.js", "js/lecai.js", "js/annimg.js", "js/help.js", "js/react.js", "js/static.js", "js/opsai.js", "js/aiq.js", "js/tgimport.js", "js/aiproviders.js", "hx/", "hx/index.html", "hx/gate.js", "hx/app.js", "hx/cases.json", "hx/dict.json", "hx/logo.png", "hx/logo-light.png", "hx/icon-64.png", "hx/icon-180.png", "hx/icon-192.png", "hx/icon-512.png", "hx/icon-maskable-512.png", "hx/manifest.webmanifest", "data/games.json", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/logo-512.webp", "icons/favicon.png", "icons/badge-96.png"];
 

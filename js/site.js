@@ -90,6 +90,7 @@ export async function renderLanding(app, onLogin, guest) {
   if (!S.user && anns.length) { app.innerHTML = landingHtml(await loadSite().catch(() => DEFAULT_SITE), anns); bind(app, onLogin); }
 }
 function bind(app, onLogin) {
+  import("./xmas.js").then((m) => m.landing(app)).catch(() => {}); // 🎄 ثلج الأعياد
   ["#g", "#g-top", "#g-new"].forEach((id) => { const b = $(id, app); if (b) b.onclick = onLogin; });
   const gg = $("#g-guest", app); if (gg) gg.onclick = () => onGuest && onGuest();
   // الأقسام تطلع بهدوء وانت تنزل بالصفحة

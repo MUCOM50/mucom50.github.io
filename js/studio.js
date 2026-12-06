@@ -499,6 +499,7 @@ export async function renderStudyTab(v) {
     <div class="zx-pane" data-zp="me"><div id="zx-me"></div><div id="zx-lg"></div></div>
   </section>`;
   $("#zx-x", v).onclick = () => (history.state && history.state.tab === "study" ? history.back() : window.__goTab && window.__goTab("feed"));
+  import("./xmas.js").then((m) => m.zone($(".sx", v))).catch(() => {}); // 🎄 ثلج الأعياد
   $("#zx-hlp", v).onclick = () => import("./help.js").then((m) => m.openHelp("study"));
   $("#zx-rank", v).onclick = () => G.profile();
   // 4 أقسام بدل صفحة طويلة: اليوم · الغرف · الجزيرة · أنا (كل شي باقي بمكانه، بس مرتّب)
