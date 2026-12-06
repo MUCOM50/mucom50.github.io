@@ -24,7 +24,7 @@ red = norm; seen = []
 for e in re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", norm):
     if e not in seen: seen.append(e)
 for i, e in enumerate(seen): red = red.replace(e, f"<email-{i + 1}>")
-KNOWN_R = {"42198f166eb27a12b8a3c7bf94034f7c42874efef92b3813b63558b19e38cc7b": "v6 ✅ — v5 + أمان (صور data: بس، الزائر يشوف العام بس، حدود أحجام، رقم حزمة وحدة للطالب)"}
+KNOWN_R = {"15b74d1fd7f7cc736921e7cf1b6c13ffa62973c6718473338f6562771b47bf49": "v6 ✅ — v5 + أمان (صور data: بس، الزائر يشوف العام بس، حدود أحجام، رقم حزمة وحدة للطالب)"}
 out = {"live": KNOWN.get(h) or KNOWN_R.get(hashlib.sha256(red.encode()).hexdigest(), "نسخة غير معروفة (مو وحدة من نسخنا)"), "sha": h[:16], "updated": R.get("updateTime"),
        "hasLeague": "match /league/{wk}" in src, "hasLeagueMember": "match /m/{u}" in src, "lines": src.count("\n") + 1}
 try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كروب + كم سجل طالب انكتب بعد آخر نشر للقواعد

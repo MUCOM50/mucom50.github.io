@@ -150,7 +150,7 @@ try:
     for _e in _re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", _n):
         if _e not in _seen: _seen.append(_e)
     for _i, _e in enumerate(_seen): _n = _n.replace(_e, f"<email-{_i + 1}>")
-    RVR = {"42198f166eb27a12b8a3c7bf94034f7c42874efef92b3813b63558b19e38cc7b": "v6"}
+    RVR = {"15b74d1fd7f7cc736921e7cf1b6c13ffa62973c6718473338f6562771b47bf49": "v6"}
     lab = RV.get(rh) or RVR.get(hashlib.sha256(_n.encode()).hexdigest(), "نسخة جديدة"); old_league = lab in ("v1", "v2")
     chk("rules", not old_league, f"قواعد Firestore: {lab}" + (" — قسم الدوري القديم رجع (يتجمد لمن تمتلي الكروبات ويتلاعب بيه). رجّع v3 من Actions ← rules-publish" if old_league else " ✓"), once=True)
     if rules_sha and rules_sha != rh:

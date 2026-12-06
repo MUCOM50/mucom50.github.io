@@ -1,6 +1,6 @@
 {
  "from": "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed",
- "to_redacted": "42198f166eb27a12b8a3c7bf94034f7c42874efef92b3813b63558b19e38cc7b",
+ "to_redacted": "15b74d1fd7f7cc736921e7cf1b6c13ffa62973c6718473338f6562771b47bf49",
  "note": "v6 أمان: صور الطلبة data: بس، الزائر يشوف العام بس، رقم نسخة حزمة وحدة للطالب، حدود أحجام (k3، الخيارات، البلاغات، السجل)",
  "replace": [
   {
@@ -46,6 +46,10 @@
   {
    "old": "        && nd().subject is string && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && okStuQ(nd().qs[0]);",
    "new": "        && okStr(nd().subject, 1, 60) && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && okStuQ(nd().qs[0]);"
+  },
+  {
+   "old": "        && nd().qs.size() == resource.data.qs.size() + 1 && nd().qs[0:resource.data.qs.size()] == resource.data.qs",
+   "new": "        && nd().qs.size() == resource.data.qs.size() + 1 && (resource.data.qs.size() == 0 || nd().qs[0:resource.data.qs.size()] == resource.data.qs)"
   },
   {
    "old": "        && (!('report' in nd()) || okStr(nd().report, 1, 500))",
