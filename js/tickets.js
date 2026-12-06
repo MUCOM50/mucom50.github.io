@@ -35,7 +35,7 @@ export function openNew(pre = {}) {
     <div class="field"><span>النوع</span><div class="chips">${Object.entries(TICKET_TYPES).map(([k, t], i) => `<button type="button" class="chip ${i === 0 ? "on" : ""}" data-k="${k}">${t}</button>`).join("")}</div></div>
     <label class="field"><span>الموضوع</span><input name="subject" required maxlength="120" placeholder="مثلاً: اعتراض على درجة Microbiology العملي"></label>
     <label class="field"><span>التفاصيل</span><textarea name="body" rows="5" required maxlength="2000"></textarea></label>
-    <label class="switch"><input type="checkbox" name="anon"><i></i><span>إخفاء اسمي عن الكادر</span></label>
+    <label class="switch"><input type="checkbox" name="anon"><i></i><span>إخفاء اسمي عن الكادر <small class="muted">(يطلعلهم «مجهول»، بس الطلب يبقى مربوط بحسابك حتى يوصلك الرد)</small></span></label>
     <p class="muted small">مع الإخفاء ما يظهر اسمك ولا كودك بالواجهة، ويظهر بس كروبك. الطلب يبقى مربوط بحسابك حتى يوصلك الرد، فالإخفاء مو سرية مطلقة.</p>
     <input type="hidden" name="type" value="question">
     <button class="btn primary block" type="submit">إرسال</button></form>`);
