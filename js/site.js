@@ -2,7 +2,8 @@
 import { CATEGORIES, NOW, DEMO, MAIN_GROUPS } from "./data.js";
 import { APP } from "./config.js";
 import { S, audit } from "./state.js";
-import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons, safeHref } from "./ui.js";
+import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons } from "./ui.js";
+const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 export const DEFAULT_SITE = {
   tagline: "المنصة الرسمية لطلبة كلية الطب — الجامعة المستنصرية، الدفعة 50",

@@ -1,9 +1,10 @@
 // تبويب «المحاضرات»: مكتبة المحاضرات حسب المادة + تقدّم الطالب
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
 import { S, needMember, isStaff, canLectures, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, doneSet, setDone } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel, safeHref } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel } from "./ui.js";
 import { publish } from "./compose.js";
 import { openLecturePage, linkKind } from "./lecture.js";
+const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const KINDS = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };

@@ -2,7 +2,8 @@
 // البيانات: personalInfo/{id} بنوع kind:"grade"، والصفوف personalInfo/{id}/rows/{code}
 import { NOW, GROUPS, SERIES } from "./data.js";
 import { S, audit, cGet, cSet, getSubjects, currentStage, cachedDoc, isStaff } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, nameTokens, parseCSV, safeHref } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, readTable, guessCol, nameScore, nameKey, nameTokens, parseCSV } from "./ui.js";
+const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 // سلّم التقديرات العراقي (نسبة مئوية)

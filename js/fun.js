@@ -1,7 +1,8 @@
 // فقرات الصفحة الرئيسية الممتعة: «معلومة اليوم» + «آخر الأخبار الطبية»
 // كلها ملفات ثابتة — ما تستهلك ولا قراءة من Firebase
-import { $, $$, esc, toast, openSheet, safeHref } from "./ui.js";
+import { $, $$, esc, toast, openSheet } from "./ui.js";
 import { S } from "./state.js";
+const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const SUBJ = { patho: "Pathology", pharma: "Pharmacology", micro: "Microbiology", para: "Parasitology", community: "Community", internal: "Internal", "عامة": "عامة" };
 let F = null, N = null, cur = -1;

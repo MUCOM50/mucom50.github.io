@@ -2,9 +2,10 @@
 // «رفع ذكي»: الطالب يختار صور (ويكتب الاسم إذا يعرفه) → الذكاء يتعرّف على السلايد ويختار المحاضرة والمكان → مراجعة → نشر
 // التخزين: hubpics/{id} (معلومات + صورة مصغرة) و hubpicd/{id} (الصورة الكاملة)
 import { S, canLectures, needMember, getSubjects, getLecturesOf } from "./state.js";
-import { $, $$, esc, toast, openSheet, imgSrc } from "./ui.js";
+import { $, $$, esc, toast, openSheet } from "./ui.js";
 import { NOW } from "./data.js";
 import { HUB } from "./hub-para2.js";
+const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 const IDS = HUB.labs.flatMap((l) => l.ids);

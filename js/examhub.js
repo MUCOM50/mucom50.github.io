@@ -1,11 +1,12 @@
 // 🔬 «خانة الامتحان» المؤقتة: كل شي يخص امتحان واحد بمكان واحد — الموعد، الآلية، المادة، صور السلايدات، التدريب، والمساعد
 // تطلع بالرئيسية لحد ما ينتهي الامتحان (HUB.ends). التقدّم ينحفظ بتلفون الطالب.
 import { S, isStaff, canLectures, needMember } from "./state.js";
-import { $, $$, esc, toast, openSheet, imgSrc } from "./ui.js";
+import { $, $$, esc, toast, openSheet } from "./ui.js";
 import { NOW } from "./data.js";
 import { HUB } from "./hub-para2.js";
 import * as SU from "./scopeui.js";
 import * as MB from "./mistakes.js";
+const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];

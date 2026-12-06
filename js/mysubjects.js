@@ -1,11 +1,12 @@
 // «موادي» بدراستي: بطاقة لكل مادة تجمع السعي، الامتحان الجاي، الغيابات والتقدّم — وصفحة كاملة لكل مادة
 import { S, getSubjects, getLecturesIn, getDone, currentStage, isStaff, targetsMe } from "./state.js";
-import { $, $$, esc, openSheet, closeSheet, fmtDate, safeHref } from "./ui.js";
+import { $, $$, esc, openSheet, closeSheet, fmtDate } from "./ui.js";
 import { gradeKit as G } from "./grades.js";
 import { absenceAll } from "./absence.js";
 import { examsFor, fmtExamWhen } from "./timetable.js";
 import { openExamScope } from "./examscope.js";
 import { setSubject } from "./lectures.js";
+const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 // المواد ومفاتيحها بكل مصدر (الدرجات بالإنگليزي، الغيابات بمعرّف، الامتحانات بأول كلمة من العنوان)
 export const SUBJ = [

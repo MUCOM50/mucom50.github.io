@@ -11,6 +11,7 @@ import { renderLectures, openPath, openLectureById, lecLevel, lecBack } from "./
 import { renderLanding } from "./site.js";
 import { openSearch, openAssistant } from "./ai.js";
 import { renderBank, bankHome } from "./qbank.js";
+window.__mucomBoot = 1; // 🛟 كل ملفات التطبيق انحملت واشتغلت (js/boot-guard.js يراقب هذا)
 
 /* ---------- الإقلاع ---------- */
 // فتح من تطبيق الأندرويد (?src=apk&v=رقم النسخة): نحفظها وننظّف الرابط

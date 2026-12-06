@@ -1,11 +1,12 @@
 // 🎧 وضع الدراسة: شاشة تركيز كاملة لمادة الامتحان — طفيلي بكل شاشة، استذكار نشط، مؤقت بومودورو،
 // ضوضاء هادئة، ملاحظاتك، أسئلة سريعة، ومساعد يشرح بالعراقي. كل التقدّم ينحفظ بتلفون الطالب.
 import { S } from "./state.js";
-import { $, $$, esc, toast, touchScroll, imgSrc } from "./ui.js";
+import { $, $$, esc, toast, touchScroll } from "./ui.js";
 import * as SND from "./soundscape.js";
 import { hubKit as K, studyAuto } from "./examhub.js";
 import * as ZC from "./zonecore.js";
 import { current as focusRun } from "./focus.js";
+const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const DAY = 864e5;
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);

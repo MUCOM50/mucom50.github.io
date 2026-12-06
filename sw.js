@@ -4,7 +4,7 @@ const XCACHE = "mucom50-xo-v1"; // خطوط Google ومكتبة Firebase: نخز
 const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/diag.js", "js/data.js", "js/config.js", "js/state.js", "js/ui.js", "js/compose.js", "js/info.js", "js/tickets.js", "js/admin.js", "js/lectures.js", "js/site.js", "js/lecture.js", "js/ai.js", "js/timetable.js", "js/qbank.js", "js/examscope.js", "js/absence.js", "js/fun.js", "js/grades.js", "js/mysubjects.js", "js/study.js", "js/upload.js", "js/focus.js", "js/zonecore.js", "js/games.js", "js/papers.js", "js/youtube.js", "js/lecai.js", "js/annimg.js", "js/help.js", "js/react.js", "js/static.js", "js/opsai.js", "js/aiq.js", "js/tgimport.js", "js/aiproviders.js", "hx/", "hx/index.html", "hx/gate.js", "hx/app.js", "hx/cases.json", "hx/dict.json", "hx/logo.png", "hx/logo-light.png", "hx/icon-64.png", "hx/icon-180.png", "hx/icon-192.png", "hx/icon-512.png", "hx/icon-maskable-512.png", "hx/manifest.webmanifest", "data/games.json", "data/facts.json", "data/absence.json", "data/timetable.json", "data/exams.json", "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.webp", "icons/logo-320.webp", "icons/logo-512.webp", "icons/favicon.png", "icons/badge-96.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); // reload: مو من كاش المتصفح (حتى ما تنخزن نسخة قديمة بالإصدار الجديد)
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== XCACHE && k !== "mucom50-data").map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -29,10 +29,15 @@ self.addEventListener("fetch", (e) => {
   // ملف تطبيق الأندرويد وملفات التحقق (assetlinks): دايماً من السيرفر، حتى ما تنعطى نسخة قديمة
   if (/^\/(app|\.well-known|android)\//.test(u.pathname)) return;
   // no-cache: يتأكد من السيرفر كل مرة حتى التحديثات توصل فوراً
-  // نت الردهات ضعيف: إذا الشبكة تأخرت أكثر من 4 ثواني وعدنا نسخة مخزنة، نعرضها فوراً والتحديث يكمل بالخلفية
   const net = fetch(u.href, { cache: "no-cache", credentials: "same-origin" }).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; });
-  const fallback = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match(u.pathname.startsWith("/hx/") ? "hx/index.html" : "index.html"));
-  const slow = new Promise((res) => setTimeout(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r && res(r)), 4000));
+  const nav = e.request.mode === "navigate";
+  const cached = () => caches.match(e.request, { ignoreSearch: true });
+  // 🛡️ صفحة index.html بس للتنقّل — ملف JS أو CSS ما ينعطى HTML أبداً (چان يوكّف التطبيق كله: «text/html is not a valid JavaScript MIME type»)
+  const fallback = () => cached().then((r) => r || (nav ? caches.match(u.pathname.startsWith("/hx/") ? "hx/index.html" : "index.html") : Response.error()));
+  // 🛡️ ملفات JS: من الشبكة دائماً (كل الملفات من نفس النسخة)، والمخزن بس إذا ماكو نت — بدون «الأسرع يفوز» اللي يخلط نسخة قديمة ويا جديدة
+  if (/\.m?js$/.test(u.pathname)) { e.respondWith(net.then((r) => (r.ok ? r : cached().then((c) => c || r))).catch(() => fallback())); return; }
+  // باقي الملفات: نت الردهات ضعيف — إذا الشبكة تأخرت أكثر من 4 ثواني وعدنا نسخة مخزنة، نعرضها فوراً والتحديث يكمل بالخلفية
+  const slow = new Promise((res) => setTimeout(() => cached().then((r) => r && res(r)), 4000));
   e.respondWith(Promise.race([net.catch(() => fallback()), slow]).then((r) => r || fallback()));
   e.waitUntil(net.catch(() => {}));
 });

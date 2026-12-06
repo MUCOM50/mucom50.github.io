@@ -1,6 +1,7 @@
 // 🖼️ صور التبليغات: نضغط الصورة بالتلفون (أقل من ~700KB) وتنحفظ بـ annimg/{id} — بدون Drive وبدون ربط حساب
 import { S } from "./state.js";
-import { $$, esc, imgSrc } from "./ui.js";
+import { $$, esc } from "./ui.js";
+const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const MAX = 700 * 1024;
 export async function compressImage(file, max = MAX) {

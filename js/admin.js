@@ -1,7 +1,8 @@
 // تبويب «الإدارة»: الطلاب، المطابقة، القائمة الرسمية، البطاقات الشخصية، المسودات، السجل، الإعدادات
 import { GROUPS, SERIES, ROLES, NOW, STAGE_NAMES } from "./data.js";
 import { STAGES, DEFAULT_SUBJECTS } from "./config.js";
-import { S, isAdmin, isStaff, isLeader, audit, getUsers, currentStage, getSubjects, isOwner } from "./state.js";
+import { S, isAdmin, isStaff, isLeader, audit, getUsers, currentStage, getSubjects } from "./state.js";
+const isOwner = () => !!S.profile && S.profile.role === "admin"; // الممثل نفسه — نسخة محلية (مو import) حتى state.js قديم بالكاش ما يوكّف التطبيق
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDateTime, ago, icon, normName, nameScore, cleanName, nameKey, readTable, guessCol, downloadCSV, today, targetLabel } from "./ui.js";
 import { openCompose, publish } from "./compose.js";
 import { secSite } from "./site.js";
