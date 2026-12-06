@@ -23,8 +23,9 @@
   // فشل تحميل ملف JS، أو خطأ ربط بين الملفات (import/export)، أو صفحة HTML بدل ملف JS — قبل ما التطبيق يشتغل
   window.addEventListener("error", function (e) {
     if (booted()) return;
-    var t = e && e.target, msg = String((e && e.message) || "");
-    if ((t && t.tagName === "SCRIPT") || /import|export|module|MIME|binding|Unexpected token '<'/i.test(msg)) { failed = true; heal(true); }
+    // أي خطأ برمجي قبل ما التطبيق يشتغل (مثل SyntaxError بملف) أو فشل تحميل سكربت = التشغيل فشل. أخطاء الصور نتجاهلها
+    var t = e && e.target, scriptEl = !!(t && t.tagName === "SCRIPT"), codeErr = !!(e && typeof e.message === "string" && e.message);
+    if (scriptEl || codeErr) { failed = true; heal(true); }
   }, true);
   setTimeout(function () { if (!booted()) { if (failed) heal(true); else showBtn(); } }, 20000);
 })();
