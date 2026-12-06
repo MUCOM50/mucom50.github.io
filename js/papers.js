@@ -109,7 +109,7 @@ async function openType(subj, subjName, type, onChange) {
   const years = [...new Set(P.map((p) => p.y || "بدون سنة"))];
   const b = openSheet(`<div class="pp-list"><p class="muted small" dir="auto">${esc(subjName)}</p><h2>${TYPES[type].i} ${TYPES[type].n}</h2><p class="muted small">${TYPES[type].d}</p>
     ${P.length ? years.map((y) => `<h3 class="pp-y">${esc(y)}</h3>${P.filter((p) => (p.y || "بدون سنة") === y).map((p) => { const r = R[p.id];
-      return `<button class="pp-row" data-p="${esc(p.id)}"><span class="pp-ic">${TYPES[p.t].i}</span><span class="pp-m"><strong dir="auto">${esc(p.ti || TYPES[p.t].one)}</strong><small>${KN[p.k] || ""} · ${pl(p.n, "سؤال")}${p.m ? ` · ${p.m} دقيقة` : ""}</small></span>
+      return `<button class="pp-row" data-p="${esc(p.id)}"><span class="pp-ic">${(TYPES[p.t] || {}).i || "📜"}</span><span class="pp-m"><strong dir="auto">${esc(p.ti || (TYPES[p.t] || {}).one || "")}</strong><small>${KN[p.k] || ""} · ${pl(p.n, "سؤال")}${+p.m > 0 ? ` · ${+p.m} دقيقة` : ""}</small></span>
         ${r && r.best ? `<span class="pp-best ${r.best >= 85 ? "hi" : r.best < 50 ? "lo" : ""}">${r.best}%</span>` : r ? `<span class="pp-best">✓</span>` : `<span class="pp-new">جديد</span>`}</button>`; }).join("")}`).join("")
       : `<div class="empty"><p>ماكو ${TYPES[type].n} لهالمادة بعد.${canEdit() ? "" : " الكادر راح يضيفوها قريباً 🙌"}</p></div>`}
     ${canEdit() ? `<button class="qb-ai imp mt" id="pp-smart"><i>📥</i><span><strong>رفع ذكي لـ${TYPES[type].n}</strong><small>ارفع الورقة، والمساعد يطلع الأسئلة ويحطها هنا</small></span><b>←</b></button><button class="btn ghost block mt" id="pp-add">＋ أضف ${TYPES[type].one} يدوي</button>` : ""}</div>`, "full");
@@ -136,7 +136,7 @@ export async function openPaper(pid, subjName = "", onChange = () => {}) {
     const R = res()[pid], prog = LS("mucom50.qprog") || { q: {} };
     const wrong = qs.filter((q) => prog.q[q.id] && prog.q[q.id].wrong), rep = qs.filter((q) => q.rep);
     const secs = {}; qs.forEach((q) => { const k = q.sec || "بدون موضوع"; secs[k] = (secs[k] || 0) + 1; });
-    const mins = meta.m || Math.max(10, Math.round(qs.length * 1.2));
+    const mins = +meta.m > 0 ? +meta.m : Math.max(10, Math.round(qs.length * 1.2));
     $(".pp", b).innerHTML = `<div class="pp-hero t-${esc(meta.t)}"><span>${TYPES[meta.t]?.i || "📜"} ${TYPES[meta.t]?.n || ""} · ${KN[meta.k] || ""}</span><h2 dir="auto">${esc(name)}</h2><p dir="auto">${esc(subjName)}</p></div>
       <div class="qt-stat"><div><b>${qs.length}</b><small>سؤال</small></div><div><b>${mins}</b><small>دقيقة</small></div><div><b>${R && R.best ? R.best + "%" : "—"}</b><small>أعلى درجة</small></div><div><b>${R ? R.n : 0}</b><small>محاولات</small></div></div>
       ${qs.length ? `<button class="pp-sim" id="pp-exam"><b>⏱️</b><span><strong>محاكاة الامتحان</strong><small>${pl(qs.length, "سؤال")} · ${mins} دقيقة · بدون تصحيح لحد ما تخلص — مثل القاعة بالضبط</small></span></button>

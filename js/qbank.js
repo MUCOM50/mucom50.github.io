@@ -124,7 +124,7 @@ async function drawTopics(v, cur, idx) {
   Object.values(info).filter((b) => b.kind === nav.kind && !secs.includes(b.section)).forEach((b) => secs.push(b.section));
   v.innerHTML = `<section class="qb">${crumbs(cur)}<header class="lv-head"><h2><span dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</span> · ${KN[nav.kind]}</h2></header>
     ${secs.length ? "" : `<div class="empty"><p>ماكو مواضيع بعد. أول ما تنضاف المحاضرات تطلع مواضيعها هنا.</p></div>`}
-    <div class="qb-topics">${secs.map((s, i) => { const id = bundleId(nav.subj, nav.kind, s), n = (info[id] || {}).n || 0;
+    <div class="qb-topics">${secs.map((s, i) => { const id = bundleId(nav.subj, nav.kind, s), n = +(info[id] || {}).n || 0;
       return `<button class="qb-topic" data-b="${esc(id)}" data-sec="${esc(s)}"><span class="lsec-n">${i + 1}</span><span class="lsec-t"><strong dir="auto">${esc(s)}</strong><small>${n ? `${pl(n, "سؤال")}` : "ماكو أسئلة بعد — كون أول واحد يضيف"}</small></span><span class="qb-m" data-m="${esc(id)}"></span><b>←</b></button>`; }).join("")}</div></section>`;
   bindCrumbs(v);
   $$("[data-b]", v).forEach((b) => (b.onclick = () => openTopic(b.dataset.sec, lecs.filter((l) => ((l.section || "").trim() || "عام") === b.dataset.sec))));
@@ -198,7 +198,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
     $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
       <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
-      ${q.lecTitle || q.paper || q.rep || q.lv ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${q.rep ? ` <span class="rep-tag">🔁 تكرر ×${q.rep + 1}</span>` : ""}</p>` : ""}
+      ${q.lecTitle || q.paper || q.rep || q.lv ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${+q.rep > 0 ? ` <span class="rep-tag">🔁 تكرر ×${(+q.rep | 0) + 1}</span>` : ""}</p>` : ""}
       ${q.img ? `<div class="qz-img" data-qimg="${esc(q.img)}"><div class="skel"></div></div>` : ""}
       <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
       <div class="qz-opts">${it.order.map((oi, k) => {
@@ -257,7 +257,7 @@ async function mockSetup(cur, idx) {
     <p class="muted small">مثل الامتحان الحقيقي: ما يبين الصح والغلط إلا بالآخر.</p>
     <button class="btn primary block" type="submit">ابدأ</button></form>`);
   const f = $("#mk", b);
-  const secs = () => { const bs = (idx.subjects[f.s.value] || {}).b || {}; $("#mk-secs", b).innerHTML = Object.entries(bs).filter(([, x]) => x.n).map(([id, x]) => `<label class="chip-check"><input type="checkbox" value="${esc(id)}" checked><span dir="auto">${esc(x.section)} · ${KN[x.kind]} (${x.n})</span></label>`).join("") || `<p class="muted small">ماكو أسئلة بهالمادة بعد</p>`; };
+  const secs = () => { const bs = (idx.subjects[f.s.value] || {}).b || {}; $("#mk-secs", b).innerHTML = Object.entries(bs).filter(([, x]) => x.n).map(([id, x]) => `<label class="chip-check"><input type="checkbox" value="${esc(id)}" checked><span dir="auto">${esc(x.section)} · ${KN[x.kind] || ""} (${+x.n || 0})</span></label>`).join("") || `<p class="muted small">ماكو أسئلة بهالمادة بعد</p>`; };
   f.s.onchange = secs; secs();
   f.onsubmit = async (e) => {
     e.preventDefault();

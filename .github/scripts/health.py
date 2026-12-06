@@ -150,8 +150,9 @@ try:
     for _e in _re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", _n):
         if _e not in _seen: _seen.append(_e)
     for _i, _e in enumerate(_seen): _n = _n.replace(_e, f"<email-{_i + 1}>")
-    RVR = {"15b74d1fd7f7cc736921e7cf1b6c13ffa62973c6718473338f6562771b47bf49": "v6"}
-    lab = RV.get(rh) or RVR.get(hashlib.sha256(_n.encode()).hexdigest(), "نسخة جديدة"); old_league = lab in ("v1", "v2")
+    RVR = {"15b74d1fd7f7cc736921e7cf1b6c13ffa62973c6718473338f6562771b47bf49": "v6", "f2f8e0d0535cb5315fffca7d372bdaef96ad1da1541e5ccbb869955e53e59e3f": "v6.1"}   # تطابق النص بدون الإيميل بس (قبل تثبيت البصمة الحقيقية، أو الإيميل تغيّر)
+    _rl = RVR.get(hashlib.sha256(_n.encode()).hexdigest())
+    lab = RV.get(rh) or (f"{_rl} ⚠️ (البصمة بدون الإيميل بس — تأكد إن إيميل المالك بالقواعد ما تغيّر)" if _rl else "نسخة جديدة"); old_league = lab in ("v1", "v2")
     chk("rules", not old_league, f"قواعد Firestore: {lab}" + (" — قسم الدوري القديم رجع (يتجمد لمن تمتلي الكروبات ويتلاعب بيه). رجّع v3 من Actions ← rules-publish" if old_league else " ✓"), once=True)
     if rules_sha and rules_sha != rh:
         upd = (rel.get("updateTime") or "")[:16].replace("T", " ")

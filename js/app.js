@@ -137,7 +137,7 @@ async function startFeedLight() {
   // 🛡️ __/anns.json صار «العامة» بس؛ باقي تبليغات كل الدفعة مشفّرة (ag/all) مثل تبليغات الكروبات
   const tg = ["all", p.mainGroup, p.subgroup].filter(Boolean);
   grp = await import("./static.js").then((m) => m.staticGroupAnns(tg, st.at)).catch(() => null);
-  if (!grp) { grp = []; try { grp = await S.api.query("announcements", { where: [["target", "in", tg]] }); } catch (e) { console.warn("grp", e); } }
+  if (!grp) { grp = []; try { grp = await S.api.query("announcements", { where: [["target", "in", tg]], limit: 80 }); } catch (e) { console.warn("grp", e); } }
   S._feedUnsub = S.api.watch("announcements", { where: [["createdAt", ">", { __ts: st.at }]], orderBy: [["createdAt", "desc"]], limit: PAGE }, async (list) => {
     if (S.known) list.filter((a) => !S.known.has(a.id) && a.createdBy !== S.user.uid && visibleAnn(a)).forEach(notifyNew);
     S.known = new Set(list.map((a) => a.id));
@@ -145,7 +145,11 @@ async function startFeedLight() {
   }, (e) => { console.error(e); done(); feedRetry(); });
   S.unsubs.push(() => S._feedUnsub && S._feedUnsub());
   // كل 10 دقايق نجيب النسخة الثابتة الجديدة (تعديلات/حذف التبليغات القديمة)
-  const iv = setInterval(async () => { const n = await loadStaticAnns(); if (n && n.at !== st.at) { fixed = n.list; done(); } }, 10 * 6e4);
+  const iv = setInterval(async () => {
+    const n = await loadStaticAnns(); if (!n || n.at === st.at) return;
+    fixed = n.list; const g = await import("./static.js").then((m) => m.staticGroupAnns(tg, n.at)).catch(() => null); if (g) grp = g; // تعديل/حذف تبليغات «كل الدفعة» المشفّرة هم يوصل
+    st.at = n.at; done();
+  }, 10 * 6e4);
   S.unsubs.push(() => clearInterval(iv));
 }
 function startFeedFull() {

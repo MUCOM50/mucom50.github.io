@@ -1,0 +1,23 @@
+{
+ "from": "e2bd41e8f5ee34d51f0994e26813c63585b2f2371a0c33fb5d362343ae7806fd",
+ "to_redacted": "f2f8e0d0535cb5315fffca7d372bdaef96ad1da1541e5ccbb869955e53e59e3f",
+ "note": "v6.1: معرّف الحزمة لحد 200 حرف (60 كسر حزمة حقيقية طولها 62) ولازم تكون موجودة، بلاغ bid لحد 200، وإضافة الطالب للحزم بوقت السيرفر بس",
+ "replace": [
+  {
+   "old": "          && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 60",
+   "new": "          && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 200\n          && (nd().qb in resource.data.get('qv', {}) || exists(/databases/$(database)/documents/qbank/$(nd().qb)))"
+  },
+  {
+   "old": "okOpt(nd(), 'qid', 40) && okOpt(nd(), 'bid', 60)",
+   "new": "okOpt(nd(), 'qid', 40) && okOpt(nd(), 'bid', 200)"
+  },
+  {
+   "old": "        && okStr(nd().subject, 1, 60) && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && okStuQ(nd().qs[0]);",
+   "new": "        && okStr(nd().subject, 1, 60) && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && nd().updatedAt == request.time && okStuQ(nd().qs[0]);"
+  },
+  {
+   "old": "      allow update: if canRead() && !id.matches('(pp__|lx__|_).*') && onlyKeys(['qs','updatedAt'])",
+   "new": "      allow update: if canRead() && !id.matches('(pp__|lx__|_).*') && onlyKeys(['qs','updatedAt']) && nd().updatedAt == request.time"
+  }
+ ]
+}
