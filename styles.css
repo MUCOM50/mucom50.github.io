@@ -2931,3 +2931,4 @@ body.xmas .home-o::after{content:"";position:absolute;top:-7px;left:50%;width:52
 .xm-kind button.on{border-color:#c9a764;box-shadow:inset 0 0 0 1px #c9a764;background:color-mix(in srgb,#c9a764 12%,var(--card))}
 .xm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
 @media (prefers-reduced-motion:reduce){.xm-lights i,.xm-star{animation:none}}
+.xm-mk.lock{background:rgba(255,255,255,.06);color:#E9E1CF;border:1px dashed rgba(214,180,108,.5);font-weight:700}

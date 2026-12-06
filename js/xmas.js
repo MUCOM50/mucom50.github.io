@@ -1,7 +1,7 @@
-// 🎆 تحديث الأعياد (رأس السنة) — زينة هادئة للمنصة كلها، من 1 كانون الثاني لحد 6 كانون الثاني (بطلب حسن)
-//  يطلع وحده بنص ليلة رأس السنة (حتى لو التطبيق مفتوح)، ويطفى وحده بعد 6/1
-//  • الهيدر: سلسلة أضواء تومض بهدوء + غصن هولي على الشعار · زر «الرئيسية» عليه ثلج
-//  • الرئيسية: بطاقة «عيد ميلاد مجيد» بعدّ تنازلي (للكريسماس ← لرأس السنة) + «🎁 بطاقة تهنئة» تتسوّى صورة وتتشارك
+// 🎄 تحديث الأعياد — للمنصة كلها (بطلب حسن):
+//  • الزينة من 1/12 لحد 6/1: أضواء تومض تحت الهيدر + غصن هولي على الشعار · زر «الرئيسية» عليه ثلج
+//  • الفعاليات من 25/12 لحد 1/1: التهاني («Merry Christmas» ← «Happy New Year») + «🎁 بطاقة تهنئة» تتسوّى صورة وتتشارك.
+//    قبل 25/12 بطاقة الرئيسية بس عد تنازلي، وزر البطاقات مقفول لحد يوم الكريسماس. وكل نص ليل تتحدث وحدها (حتى لو التطبيق مفتوح)
 //  • صفحة الدخول والزون: ثلج يتساقط على الخلفية الداكنة ثواني ويوقف (حتى ما يشتت ولا يصرف بطارية)
 // بدون أصوات (موسم امتحانات). كلشي بالتلفون — صفر Firebase.
 // الطالب يطفيها من «⋯» بالبطاقة، والممثل يطفيها للكل: config/public.xmas = false
@@ -15,22 +15,20 @@ const setPref = (p) => { try { localStorage.setItem(KEY, JSON.stringify({ ...pre
 const reduce = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 
 /* ---------- الموسم: شنو نگول اليوم ---------- */
-// الموسم: 1/1 → 6/1. (إذا ردتوه يبدي من الكريسماس: أضيفوا (m === 11 && d >= 25) — الكتابة والبطاقة جاهزة للحالتين)
-const inSeason = (m, d) => m === 0 && d >= 1 && d <= 6;
+// ev = الفعاليات شغّالة (25/12 → 1/1)؛ بدونها زينة بس
 export function phase(now = new Date()) {
   const m = now.getMonth(), d = now.getDate(), y = now.getFullYear(), today = new Date(y, m, d);
-  if (!inSeason(m, d)) return null;
   const days = (to) => Math.round((to - today) / 864e5);
-  if (m === 11 && d < 25) return { k: "pre", days: days(new Date(y, 11, 25)), y: y + 1 };
-  if (m === 11 && d === 25) return { k: "day", y: y + 1 };
-  if (m === 11) return { k: "ny", days: days(new Date(y + 1, 0, 1)), y: y + 1 };
-  if (m === 0 && d === 1) return { k: "nyd", y };
-  if (m === 0 && d <= 6) return { k: "post", y };
+  if (m === 11 && d < 25) return { k: "pre", days: days(new Date(y, 11, 25)), y: y + 1, ev: false };
+  if (m === 11 && d === 25) return { k: "day", y: y + 1, ev: true };
+  if (m === 11) return { k: "ny", days: days(new Date(y + 1, 0, 1)), y: y + 1, ev: true };
+  if (m === 0 && d === 1) return { k: "nyd", y, ev: true };
+  if (m === 0 && d <= 6) return { k: "post", y, ev: false };
   return null;
 }
 export const active = () => !!phase() && !pref().off && !(S.pub && S.pub.xmas === false);
 const words = (P) => ({
-  pre: { t: "Merry Christmas", s: P.days === 1 ? "عيد ميلاد مجيد · باچر الكريسماس 🎄" : `عيد ميلاد مجيد · باقي ${pl(P.days, "يوم")}` },
+  pre: { t: "Season's Greetings", s: P.days === 1 ? "باچر الكريسماس — وتبدي فعاليات الأعياد 🎄" : `الكريسماس بعد ${pl(P.days, "يوم")} · الفعاليات تبدي 25/12` },
   day: { t: "Merry Christmas", s: "عيد ميلاد مجيد، وكل عام وانتم بخير 🤍" },
   ny: { t: `Happy New Year ${P.y}`, s: P.days === 1 ? "باچر السنة الجديدة ✨" : `سنة جديدة سعيدة · باقي ${pl(P.days, "يوم")}` },
   nyd: { t: `Happy New Year ${P.y}`, s: "سنة سعيدة، وكل عام وانتم بخير ✨" },
@@ -88,14 +86,18 @@ function lightsHtml(w) {
 
 /* ---------- 1) الهيدر وزر الرئيسية (بعد كل رسم للواجهة) ---------- */
 let MID = 0;
-// ليلة رأس السنة: الزينة والبطاقة تطلع وحدها بنص الليل حتى لو التطبيق مفتوح
+// كل نص ليل بالموسم (وليلة 30/11) نحدّث الزينة والبطاقة — حتى لو التطبيق مفتوح: تبدي الفعاليات 25/12، تتبدّل التهنئة 26/12 و1/1، وتطفى 7/1
 function armMidnight() {
-  const n = new Date(); if (MID || n.getMonth() !== 11 || n.getDate() !== 31) return;
-  MID = setTimeout(() => { MID = 0; shell(); const v = $("#view"); if (v && $(".feed", v)) feed(v); }, Math.max(1000, new Date(n.getFullYear() + 1, 0, 1, 0, 0, 1) - n));
+  const n = new Date(); if (MID || (!phase(n) && !(n.getMonth() === 10 && n.getDate() === 30))) return;
+  MID = setTimeout(() => {
+    MID = 0; const v = $("#view"), old = v && $("#xm-card", v); if (old) old.remove();
+    shell(); if (v && $(".feed", v)) feed(v);
+  }, Math.max(1000, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1) - n));
 }
 export function shell() {
   const on = active(); document.body.classList.toggle("xmas", on);
-  if (!on) { armMidnight(); return clear(); }
+  armMidnight();
+  if (!on) return clear();
   const top = $(".top"); if (!top) return;
   if (!$(".xm-lights", top)) top.insertAdjacentHTML("beforeend", lightsHtml(top.clientWidth || innerWidth));
   const c = $(".top-center", top), img = c && $(".logo-img", c);
@@ -113,17 +115,17 @@ export function feed(view) {
   if (!view || !active()) return;
   const P = phase(), w = words(P), p = pref();
   const wave = $(".hello .wave", view); if (wave) { wave.textContent = P.k === "pre" || P.k === "day" ? "🎄" : "✨"; wave.classList.add("xm-w"); }
-  if (p.hide === P.k || $("#xm-card", view)) return;
+  if (p.hide === P.k || $("#xm-card", view) || P.k === "post") return; // بعد 1/1: خلصت الفعاليات — الزينة بس
   const anchor = $("#online", view) || $(".hello", view) || $(".gh-hero", view); if (!anchor) return;
   anchor.insertAdjacentHTML("afterend", `<section class="xm-card" id="xm-card">
       <canvas class="xm-snow" aria-hidden="true"></canvas>
       <div class="xm-tree">${TREE}</div>
-      <div class="xm-tx"><small dir="ltr">SEASON'S GREETINGS · MUCOM 50</small><b dir="ltr">${esc(w.t)}</b><span>${esc(w.s)}</span>
-        <div class="xm-act"><button class="xm-mk" id="xm-make">🎁 سوّي بطاقة تهنئة</button><button class="xm-more" id="xm-set" aria-label="إعدادات زينة الأعياد">⋯</button></div></div>
+      <div class="xm-tx"><small dir="ltr">MUCOM 50 · HOLIDAY SEASON</small><b dir="ltr">${esc(w.t)}</b><span>${esc(w.s)}</span>
+        <div class="xm-act">${P.ev ? `<button class="xm-mk" id="xm-make">🎁 سوّي بطاقة تهنئة</button>` : `<button class="xm-mk lock" id="xm-make">🔒 بطاقات التهنئة تنفتح 25/12</button>`}<button class="xm-more" id="xm-set" aria-label="إعدادات زينة الأعياد">⋯</button></div></div>
     </section>`);
   const card = $("#xm-card", view);
   snow($(".xm-snow", card), { n: 22, secs: 45, max: 2.3 });
-  $("#xm-make", card).onclick = () => maker();
+  $("#xm-make", card).onclick = () => (P.ev ? maker() : toast(`🎄 بطاقات التهنئة تنفتح يوم الكريسماس (25/12)${P.days ? ` — باقي ${pl(P.days, "يوم")}` : ""}`));
   $("#xm-set", card).onclick = () => settings();
 }
 
@@ -132,7 +134,7 @@ export function landing(app) {
   if (!app || !phase() || pref().off) return;
   const hero = $(".lx-hero", app); if (!hero || $(".xm-lsnow", hero)) return;
   const w = words(phase()), rule = $(".lx-rule", hero);
-  if (rule) rule.insertAdjacentHTML("afterend", `<p class="xm-lg" dir="ltr">✦ ${esc(w.t)} ✦</p>`);
+  if (rule) rule.insertAdjacentHTML("afterend", `<p class="xm-lg" dir="ltr">✦ ${esc(w.t)} ✦</p>`); armMidnight();
   hero.insertAdjacentHTML("afterbegin", `<canvas class="xm-lsnow" aria-hidden="true"></canvas>`);
   snow($(".xm-lsnow", hero), { n: 46, secs: 40, max: 2.8 });
 }
@@ -147,13 +149,13 @@ export function zone(v) {
 function settings() {
   const p = pref();
   const b = openSheet(`<div class="form amb xm-set"><h2>🎄 زينة الأعياد</h2>
-    <p class="muted small">تنطفي وحدها بعد 6 كانون الثاني، وبدون أصوات 🤍</p>
+    <p class="muted small">الزينة لحد 6 كانون الثاني، وفعاليات الأعياد (التهاني وبطاقات التهنئة) من 25/12 لحد 1/1. بدون أصوات 🤍</p>
     <label class="amb-row"><span><b>الزينة</b><small>الأضواء، الهولي، وبطاقة الرئيسية</small></span><input type="checkbox" id="xm-on" ${p.off ? "" : "checked"}></label>
     <label class="amb-row"><span><b>الثلج</b><small>يتساقط ثواني بالواجهات الداكنة وبعدين يوقف</small></span><input type="checkbox" id="xm-sn" ${p.snow ? "checked" : ""}></label>
     <button class="btn block" id="xm-hide">إخفاء بطاقة الرئيسية بس</button></div>`);
   $("#xm-on", b).onchange = (e) => { setPref({ off: !e.target.checked }); shell(); if (e.target.checked) feed($("#view")); toast(e.target.checked ? "رجعت الزينة 🎄" : "انطفت الزينة"); };
   $("#xm-sn", b).onchange = (e) => { setPref({ snow: e.target.checked }); if (!e.target.checked) $$(".xm-snow, .xm-zsnow, .xm-lsnow").forEach((c) => { try { c.getContext("2d").clearRect(0, 0, c.width, c.height); } catch {} }); };
-  $("#xm-hide", b).onclick = () => { setPref({ hide: (phase() || {}).k || "" }); const c = $("#xm-card"); if (c) c.remove(); toast("انخفت البطاقة — ترجع بالمرحلة الجاية (رأس السنة)"); };
+  $("#xm-hide", b).onclick = () => { setPref({ hide: (phase() || {}).k || "" }); const c = $("#xm-card"); if (c) c.remove(); toast("انخفت البطاقة — ترجع ويا المرحلة الجاية"); };
 }
 
 /* ---------- 🎁 بطاقة التهنئة: صورة 1080×1920 تتسوّى بالتلفون وتتشارك (ستوري/حالة) ---------- */
