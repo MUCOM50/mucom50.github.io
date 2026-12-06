@@ -18,9 +18,10 @@ V3 = "11f6d1759f94c2e5a77aa60298470364395e619ea704ab1984405a4e0761bda8"
 V4 = "5e4d53fabecfe1d176544a19e3cd2495216e99a46271ea66fac39307bbe6d703"
 V5 = "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed"
 V6 = "e2bd41e8f5ee34d51f0994e26813c63585b2f2371a0c33fb5d362343ae7806fd"
-V6B = "2ae6c70afc700c0efb1496afb5c918c8a7a2112cdde6a86fd6d420cf187c6e48"   # v6.1 = v6 + sec-v6b.json — انتشرت 2026-12-06   # v5 + أمان (sec-v6.json) — انتشرت 2026-12-06
-NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5", V6: "v6", V6B: "v6.1"}
-PREV = {V6B: V6, V6: V5, V5: V4, V4: V3, V3: V1}   # الرجوع: v6.1 ← v6 ← v5 ← v4 ← v3 ← v1
+V6B = "2ae6c70afc700c0efb1496afb5c918c8a7a2112cdde6a86fd6d420cf187c6e48"
+V6C = "4f6ff919ea9e43731805f7ecd0a245c0f644243836c01fc6224a73c280b82dd1"   # v6.2 = v6.1 + sec-v6c.json (الصلاحيات للممثل بس) — انتشرت 2026-12-06   # v6.1 = v6 + sec-v6b.json — انتشرت 2026-12-06   # v5 + أمان (sec-v6.json) — انتشرت 2026-12-06
+NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5", V6: "v6", V6B: "v6.1", V6C: "v6.2"}
+PREV = {V6C: V6B, V6B: V6, V6: V5, V5: V4, V4: V3, V3: V1}   # الرجوع: v6.2 ← v6.1 ← v6 ← v5 ← v4 ← v3 ← v1
 API = "https://firebaserules.googleapis.com/v1"
 ROOT = os.environ.get("GITHUB_WORKSPACE", ".")
 OUT = os.environ.get("OUT", "")
