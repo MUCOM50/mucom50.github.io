@@ -5,6 +5,8 @@
 //  ⏳ خطتي لحد الموعد: جلسات محسوبة على وقت امتحان كروبك ونقاط ضعفك الحقيقية
 import { S } from "./state.js";
 import { $, $$, esc, toast } from "./ui.js";
+import * as SU from "./scopeui.js";
+import * as MB from "./mistakes.js";
 
 let K = null, R = null, onExit = null;
 const LK = () => `mucom50.lab.${K.HUB.id}.${(S.user && S.user.uid) || "x"}`;
@@ -82,25 +84,8 @@ function nameOk(x, p, ans) {
   if (x.i === "eg" && (x.k === "cyst" || x.k === "sand") && /hydatid/.test(t)) return { ok: true, caps: "" };
   return K.checkA(ans, p.n, p.gen || x.gen);
 }
-// أصوات المختبر (تتولّد بالتلفون): جرس المحطة، نقرة برج العدسات، تكّات آخر 10 ثواني — تتبع إعداد «المؤثرات»
-let FXON = null;
-async function sfx(kind) {
-  try {
-    if (FXON === null) FXON = await import("./ambient.js").then((m) => m.settings().fx !== false).catch(() => true);
-    if (!FXON) return;
-    const SND = await import("./soundscape.js"), c = SND.audio(), t = c.currentTime + 0.01, out = c.createGain(); out.gain.value = 0.8; out.connect(c.destination);
-    if (kind === "bell" || kind === "bell2") {
-      const ring = (t0) => [[880, 0.2, 1.9], [1318.5, 0.1, 1.4], [2093, 0.045, 0.9], [2794, 0.025, 0.5]].forEach(([hz, v, dur]) => { const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g).connect(out); o.start(t0); o.stop(t0 + dur + 0.05); });
-      ring(t); if (kind === "bell2") ring(t + 0.34);
-      return;
-    }
-    const len = Math.floor(c.sampleRate * 0.03), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
-    const hit = (t0, hz, v) => { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = buf; f.type = "bandpass"; f.frequency.value = hz; f.Q.value = 2.2; g.gain.value = v; n.connect(f).connect(g).connect(out); n.start(t0); };
-    if (kind === "click") { hit(t, 2400, 0.9); hit(t + 0.05, 1700, 0.55); } else if (kind === "tick") hit(t, 3600, 0.16); else hit(t, 1150, 0.45);
-  } catch {}
-}
-const buzz = (ms) => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch {} };
+// أصوات المختبر والمايكروسكوب نفسه: scopeui.js (مشتركة ويا الامتحان التجريبي)
+const sfx = SU.sfx, buzz = SU.buzz;
 
 async function micSetup() {
   head("🔬 المايكروسكوب الحي");
@@ -156,14 +141,7 @@ function intro(S, k, x) {
   });
 }
 
-// نسخة بسيطة إذا التلفون ما يدعم WebGL (نفس الأزرار، بدون العمق)
-function cssScope(host, src, init) {
-  const el = document.createElement("div"); el.className = "sl-slide"; el.style.backgroundImage = `url('${src}')`; host.appendChild(el);
-  const Z = [1, 1.9, 3.2], KB = [6, 13, 26], best = 0.21, st = { f: best, l: 0.62, a: 0.75, o: 0, px: 0, py: 0, ...init };
-  const paint = () => { const w = host.clientWidth || 300, bl = Math.min(9, Math.abs(st.f - best) * KB[st.o]); el.style.filter = `blur(${bl.toFixed(2)}px) brightness(${(0.35 + st.l * 0.95).toFixed(2)})`; el.style.transform = `translate(${(-st.px * w * Z[st.o]).toFixed(1)}px,${(st.py * w * Z[st.o]).toFixed(1)}px) scale(${Z[st.o]})`; };
-  const api = { st, best, set(p) { Object.assign(st, p); paint(); }, pan(dx, dy) { const k = 1 / ((host.clientWidth || 300) * Z[st.o]); st.px -= dx * k; st.py += dy * k; paint(); }, fling() {}, objective(o, done) { st.o = o; paint(); if (done) done(); }, blurPx() { return Math.abs(st.f - best) * KB[st.o]; }, sharp() { return api.blurPx() < 0.9; }, redraw: paint, dispose() {} };
-  paint(); return api;
-}
+const cssScope = SU.cssScope;
 
 async function micRun(S) {
   const k = S.res.length; if (k >= S.L.length) return micEnd(S);
@@ -180,18 +158,7 @@ async function micRun(S) {
     <div class="sc-eye" id="sc-eye"><i class="sc-ptr"></i><i class="sc-cup"></i></div>
     ${exam ? "" : `<p class="sc-tip" id="sc-tip"></p>`}
     ${T ? `<div class="sl-time"><i id="sl-tb"></i><span id="sl-tt"></span></div>` : ""}
-    <div class="sc-pan">
-      <div class="sc-obj" id="sc-obj">${["4x", "10x", "40x"].map((t, n) => `<button data-o="${n}" class="o${n} ${n === init.o ? "on" : ""}" aria-label="عدسة ${t}"><i></i><b dir="ltr">${t}</b></button>`).join("")}<button class="sc-c" id="sc-c" aria-label="رجّع السلايد لنص الحقل">⌖</button></div>
-      <div class="sc-row">
-        <div class="sc-whl" id="sc-co" role="slider" aria-label="Coarse focus"><div class="sc-cyl"></div><span dir="ltr">COARSE</span></div>
-        <div class="sc-whl" id="sc-fi" role="slider" aria-label="Fine focus"><div class="sc-cyl fine"></div><span dir="ltr">FINE</span></div>
-      </div>
-      <div class="sc-row">
-        <div class="sc-whl" id="sc-li" role="slider" aria-label="الضوء"><div class="sc-cyl lt"></div><span>💡 LIGHT</span></div>
-        <label class="sc-ir"><span dir="ltr">IRIS</span><input type="range" id="sc-ir" min="10" max="100" value="${Math.round(init.a * 100)}"></label>
-        <div class="sl-joy sc-joy" id="sl-joy" aria-label="حرّك السلايد"><b></b><i class="n"></i><i class="e"></i><i class="s"></i><i class="w"></i></div>
-      </div>
-    </div>
+    ${SU.panelHtml(init.o, init.a)}
     <div class="sc-sheet">
       <div class="sc-sh"><b dir="ltr">Station ${k + 1}</b><span>${exam ? "ورقة الجواب" : "جاوب مثل المحطة"}</span></div>
       <label class="sc-q" dir="ltr" for="sl-a">Q A — Identify:</label>
@@ -224,36 +191,8 @@ async function micRun(S) {
     tip.textContent = t; tip.classList.toggle("ok", !!ok);
   };
   upd();
-  // عجلات المايكروسكوب (تسحبها يمين/يسار): الـ coarse سريع، الـ fine بطيء ودقيق، والضوء
-  const wheel = (el, onD, tickEvery) => { const cyl = el.firstElementChild; let lx = null, rot = 0, acc = 0;
-    el.onpointerdown = (e) => { lx = e.clientX; el.setPointerCapture(e.pointerId); el.classList.add("on"); };
-    el.onpointermove = (e) => { if (lx == null) return; const dx = e.clientX - lx; lx = e.clientX; rot += dx; cyl.style.backgroundPosition = `0 0,${rot.toFixed(1)}px 0`; onD(dx); upd(); if (tickEvery) { acc += Math.abs(dx); if (acc > tickEvery) { acc = 0; sfx("tick"); buzz(2); } } };
-    el.onpointerup = el.onpointercancel = () => { lx = null; el.classList.remove("on"); };
-  };
-  wheel($("#sc-co", b), (dx) => sc.set({ f: sc.st.f + dx * 0.0085 }), 16);
-  wheel($("#sc-fi", b), (dx) => sc.set({ f: sc.st.f + dx * 0.0009 }));
-  wheel($("#sc-li", b), (dx) => sc.set({ l: Math.max(0.05, Math.min(1, sc.st.l + dx * 0.0035)) }));
-  $("#sc-ir", b).oninput = (e) => { sc.set({ a: +e.target.value / 100 }); upd(); };
-  eye.addEventListener("wheel", (e) => { e.preventDefault(); sc.set({ f: sc.st.f - e.deltaY * 0.0004 }); upd(); }, { passive: false });
-  // العدسات: البرج يدور (نقرة + الحقل يعتم لحظة)
-  $$("#sc-obj [data-o]", b).forEach((y) => (y.onclick = () => { const o = +y.dataset.o; if (o === sc.st.o) return; sfx("click"); buzz(10); sc.objective(o, upd); $$("#sc-obj [data-o]", b).forEach((q) => q.classList.toggle("on", q === y)); }));
-  $("#sc-c", b).onclick = () => { const t = sc.st.o && sc.tgt ? sc.tgt : { px: 0, py: 0 }; sc.set({ px: t.px, py: t.py }); upd(); };
-  // سحب الصورة نفسها (ويكمل يتزحلق شوية من تترك)
-  let drag = null;
-  eye.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 }; eye.setPointerCapture(e.pointerId); eye.classList.add("grab"); };
-  eye.onpointermove = (e) => { if (!drag) return; const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(8, now - drag.t); drag.vx = dx / dt * 16; drag.vy = dy / dt * 16; drag.x = e.clientX; drag.y = e.clientY; drag.t = now; sc.pan(dx, dy); };
-  eye.onpointerup = eye.onpointercancel = () => { if (drag && performance.now() - drag.t < 60) sc.fling(drag.vx, drag.vy); drag = null; eye.classList.remove("grab"); };
-  // المنصة الميكانيكية: الصورة تمشي عكس العصا (مثل المايكروسكوب الحقيقي، العدسات تقلب الصورة)
-  const joy = $("#sl-joy", b), knob = joy.firstElementChild; let jv = null, raf = 0;
-  const loop = () => { if (!jv || !SC) return; sc.pan(-jv.x * 0.09, -jv.y * 0.09); raf = requestAnimationFrame(loop); };
-  const jset = (e) => { const r = joy.getBoundingClientRect(), RR = r.width / 2 - 16; let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const dd = Math.hypot(dx, dy); if (dd > RR) { dx *= RR / dd; dy *= RR / dd; } jv = { x: dx, y: dy }; knob.style.transform = `translate(${dx}px,${dy}px)`; };
-  joy.onpointerdown = (e) => { joy.setPointerCapture(e.pointerId); jset(e); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); buzz(6); };
-  joy.onpointermove = (e) => { if (jv) jset(e); };
-  joy.onpointerup = joy.onpointercancel = () => { jv = null; cancelAnimationFrame(raf); knob.style.transform = ""; };
-  // إمالة التلفون = عينك تتحرك على العدسة: ظل هلالي من جهة، والغبار يتحرك غير العيّنة (عمق)
-  const dz = (v, z) => (Math.abs(v) < z ? 0 : v - Math.sign(v) * z);
-  const tilt = (e) => { if (!eye.isConnected) return removeEventListener("deviceorientation", tilt); if (e.gamma == null) return; sc.set({ ex: Math.max(-1, Math.min(1, dz(e.gamma, 14) / 26)), ey: Math.max(-1, Math.min(1, -dz(e.beta - 50, 18) / 26)) }); };
-  addEventListener("deviceorientation", tilt);
+  // العجلات والعدسات والسحب والعصا والإمالة (scopeui.js)
+  const unwire = SU.wire(b, eye, sc, { onChange: upd });
   let stg = null; $$("#sl-stg button", b).forEach((y) => (y.onclick = () => { stg = y.dataset.k; $$("#sl-stg button", b).forEach((q) => q.classList.toggle("on", q === y)); }));
   // الوقت: آخر 10 ثواني تكّات، وبالصفر الجرس ينقلك
   clearInterval(TM); const t0 = Date.now(); let lastSec = -1, sent = false;
@@ -262,7 +201,8 @@ async function micRun(S) {
     const ans = $("#sl-a", b).value.trim(), chk = nameOk(x, p, ans), kk = stg || stageOf(ans), stOk = kk === x.k;
     const r = { x, ans, ok: chk.ok, caps: chk.caps, stOk, stg: kk, br, qb: $("#sl-qb", b).value.trim(), late, secs: Math.round((Date.now() - t0) / 1000), foc: SC ? SC.sharp() : null, g: null };
     const d = ld(); d.mic[x.f] = chk.ok && stOk ? 1 : 0; sv(d);
-    removeEventListener("deviceorientation", tilt);
+    if (chk.ok && stOk) MB.right(`mic:${x.f}`); else MB.add(mMic(x));
+    unwire();
     S.res.push(r);
     if (exam) micRun(S); else micReveal(S);
   };
@@ -389,7 +329,7 @@ function cycRun(i) {
     $$("[data-g]", b).forEach((x) => (x.onclick = () => {
       const k = +x.dataset.g, nm = order[k];
       if (phase === 2) { if (nm.toLowerCase().startsWith(INF[i].toLowerCase().split(" ")[0])) { inf = k; phase = 3; draw(); } else { err++; x.classList.add("shake"); setTimeout(() => x.classList.remove("shake"), 420); } }
-      else if (phase === 3) { const want = (DXS[i] || "Egg").toLowerCase(); if (nm.toLowerCase().startsWith(want.split(" ")[0])) { dx = k; phase = 4; const d = ld(); d.cyc[i] = err ? 0 : 1; sv(d); draw(); } else { err++; x.classList.add("shake"); setTimeout(() => x.classList.remove("shake"), 420); } }
+      else if (phase === 3) { const want = (DXS[i] || "Egg").toLowerCase(); if (nm.toLowerCase().startsWith(want.split(" ")[0])) { dx = k; phase = 4; const d = ld(); d.cyc[i] = err ? 0 : 1; sv(d); if (err) MB.add(mCyc(i)); else MB.right(`cyc:${i}`); draw(); } else { err++; x.classList.add("shake"); setTimeout(() => x.classList.remove("shake"), 420); } }
     }));
     const nx = $("#sl-next", b); if (nx) nx.onclick = () => cycRun(pick(K.IDS.filter((y) => y !== i && ld().cyc[y] !== 1)) || pick(K.IDS));
     const li = $("#sl-list", b); if (li) li.onclick = cycSetup;
@@ -411,6 +351,7 @@ async function twinRun(opt = {}, n = 0, score = 0, order = null) {
   const imgs = (i, k) => (M[i] || []).filter((x) => x.k === k);
   const T = (order = order || shuffle(TWINS.filter((t) => imgs(...t.a).length && imgs(...t.b).length)));
   if (n >= T.length) {
+    { const d = ld(); d.twinAt = Date.now(); sv(d); }
     head("👯 النتيجة");
     const b = body(`<div class="sl-end"><div class="sl-score"><b>${score}/${T.length}</b><small>ميّزت التوأم صح</small></div><p class="sl-mini">هذني أكثر سلايدات يتلخبط بيهن الطلبة بالمحطة. الميزة اللي تفرّق = نص الدرجة.</p>
       <button class="sl-cta" id="sl-again">🔁 مرة ثانية</button><button class="sl-btn" id="sl-out">رجوع</button></div>`);
@@ -428,10 +369,38 @@ async function twinRun(opt = {}, n = 0, score = 0, order = null) {
     const k = +x.dataset.s, right = sides[k][0] === ask[0];
     $$("[data-s]", b).forEach((y, j) => { y.classList.add(sides[j][0] === ask[0] ? "ok" : "no"); y.querySelector("span").innerHTML = `<i dir="ltr">${esc(K.P(sides[j][0]).n)}</i>`; });
     const d = ld(); d.twin[t.a[0] + t.b[0] + t.q] = right ? 1 : 0; sv(d);
+    if (right) MB.right(mTwin(t).id); else MB.add(mTwin(t));
     $("#sl-tr", b).innerHTML = `<div class="sl-rev ${right ? "ok" : "no"}"><h3>${right ? "✓ صح" : "✗ هذا التوأم الثاني"}</h3><p class="sl-key">🔑 ${esc(t.key)}</p><button class="sl-cta" id="sl-nx">${n + 1 >= T.length ? "النتيجة ←" : "الجاي ←"}</button></div>`;
     $("#sl-nx", b).onclick = () => twinRun(opt, n + 1, score + (right ? 1 : 0), T);
   }));
 }
+
+/* ====================== 📕 دفتر أغلاطي (mistakes.js) ====================== */
+// نفس شكل الغلطة بكل مكان: وقت الغلط هنا، وبالنقل من التقدّم القديم (mistakesOf)
+const mMic = (x) => { const p = K.P(x.i), sp = p.sp.find((s) => s.k === x.k) || {}; return { id: `mic:${x.f}`, src: "mic", sk: "parasitology", tag: nameOf(x), img: MIMG(x.f), q: "Identify — شنو هالسلايد؟ (الطفيلي + المرحلة)", a: `${K.kName(x.i, x.k)} — ${nameOf(x)}`, x: [!x.gen && sp.d ? `🔑 ${sp.d}` : "", genNote(x)].filter(Boolean).join("\n") }; };
+const mTwin = (t) => ({ id: `twin:${t.a[0]}.${t.b[0]}.${t.q}`, src: "twin", sk: "parasitology", tag: t.q, q: `${t.q}: شلون تفرّق ${K.P(t.a[0]).n} عن ${K.P(t.b[0]).n}؟`, a: t.key });
+const mCyc = (i) => { const p = K.P(i); return { id: `cyc:${i}`, src: "cyc", sk: "parasitology", tag: p.n, q: `دورة حياة ${p.n}: رتّب المراحل، وشنو الـ Infective والـ Diagnostic stage؟`, a: `${chain(p.f.stg).map((c) => c.n).join(" → ")}\nInfective: ${p.f.inf.split("\n")[0]}\nDiagnostic: ${(p.f.dx.split("\n")[0] || "").replace(/^Diagnostic stage[^:]*:\s*/i, "")}` }; };
+export async function mistakesOf(kit) {
+  if (!K) K = kit;
+  const d = ld(), M = await micSet(), out = [];
+  Object.entries(d.mic || {}).forEach(([f, v]) => { if (v !== 0) return; for (const i of K.IDS) { const e = (M[i] || []).find((y) => y.f === f); if (e) { out.push(mMic({ ...e, i })); break; } } });
+  TWINS.forEach((t) => { if ((d.twin || {})[t.a[0] + t.b[0] + t.q] === 0) out.push(mTwin(t)); });
+  K.IDS.forEach((i) => { if ((d.cyc || {})[i] === 0) out.push(mCyc(i)); });
+  return out;
+}
+// لوضع ليلة الامتحان (zeve.js): أضعف الطفيليات، وشنو سوّى بالمختبر من وقت معيّن
+export function weakTop(kit, n = 3) {
+  if (!K) K = kit;
+  let sd = {}; try { sd = JSON.parse(localStorage.getItem(`mucom50.study.${K.HUB.id}.${(S.user && S.user.uid) || "x"}`) || "{}") || {}; } catch {}
+  return K.IDS.map((i) => ({ i, ...weakness(i, sd) })).sort((a, b) => (b.flag - a.flag) || (b.w - a.w)).slice(0, n);
+}
+// الفخاخ الكلاسيكية بالمحطات (نفس نصوص التوأم وملاحظات الجنس هنا — مصدر واحد)
+export const hubTraps = () => [
+  ...TWINS.map((t) => `${t.q}: ${t.key}`),
+  genNote({ gen: 1, i: "sh", k: "egg" }), genNote({ gen: 1, i: "sh", k: "adult" }), genNote({ gen: 1, i: "tsa", k: "egg" }), genNote({ gen: 1, i: "hn", k: "mature" }),
+  "الاسم العلمي: الـ Genus يبدي بحرف Capital والـ species small، وخط تحت كل كلمة لحالها."
+];
+export function labSince(kit, t) { if (!K) K = kit; const d = ld(); return { mic: (d.hist || []).some((h) => h.at >= t), twin: (d.twinAt || 0) >= t }; }
 
 /* ====================== ⏳ خطتي لحد الموعد ====================== */
 // ضعف كل طفيلي: تذكّر الفروع (وضع الدراسة) + البطاقات + المايكروسكوب + الدورة + الأسئلة الـ18

@@ -475,6 +475,7 @@ export async function renderStudyTab(v) {
       <div class="zx-wk">${week.map((x) => `<span title="${x.k}"><i style="height:${Math.max(3, Math.round((x.s / mx) * 30))}px" class="${x.s >= Z.STREAK_SECS ? "on" : ""}"></i><small>${x.d}</small></span>`).join("")}</div>
       <div class="zx-st"><b class="${streak ? "fire" : ""}">${streak ? `${zi("streak", 15)} ${streak}` : "—"}</b><small>سلسلة</small></div>
     </div>
+    <div id="zx-eve"></div>
     <div id="zx-ms" class="zx-ms skel"></div>
     <button class="zx-up" id="zx-up"><i>${zi("file", 24)}</i><span><b>عندك ملزمة؟ جيبها ندخلها الزون</b><small>PDF أو صوّر صفحاتها · تنفتح هنا مباشرة</small></span><em>＋</em></button>
     <div id="zx-ex"></div>
@@ -540,8 +541,8 @@ export async function renderStudyTab(v) {
   // البيانات (كلها من الكاش والتلفون)
   const [L, done] = await Promise.all([subjects(), getDone().then((x) => (Z.enroll(x.m), new Set(Object.keys(x.m)))).catch(() => new Set())]);
   if (!v.isConnected) return;
-  const rv = $("#zx-rv", v), dn = dueList().length, wr = await import("./qbank.js").then((m) => m.wrongCount()).catch(() => 0);
-  if (rv) { rv.textContent = dn ? `${pl(dn, "محاضرة")} مستحقة` : wr ? `${pl(wr, "سؤال")} بدفتر الأغلاط` : "ماكو شي مستحق"; rv.closest("button").classList.toggle("hot", !!dn); }
+  const rv = $("#zx-rv", v), dn = dueList().length, wr = await import("./mistakes.js").then(async (m) => { await m.importOld().catch(() => {}); return m.counts().due; }).catch(() => 0);
+  if (rv) { rv.textContent = dn ? `${pl(dn, "محاضرة")} مستحقة` : wr ? `${pl(wr, "غلطة")} مستحقة بدفترك` : "ماكو شي مستحق"; rv.closest("button").classList.toggle("hot", !!(dn || wr)); }
   const byId = new Map(); L.forEach((d) => d.lec.forEach((l) => byId.set(l.id, { l, d })));
   // الامتحانات الجاية وجاهزيتك لكل وحدة
   const now = Date.now(), ES = await import("./examscope.js").catch(() => null);
@@ -564,6 +565,12 @@ export async function renderStudyTab(v) {
   $$("[data-ex]", v).forEach((b) => (b.onclick = () => { const e = exs[+b.dataset.ex], nx = e.lecs.find((l) => !done.has(l.id)) || e.lecs.slice().sort((a, c) => lecScore(a.id, done) - lecScore(c.id, done))[0]; open(nx ? { subject: e.d.c.k, lec: nx.id } : { subject: e.d.c.k }); }));
 
   ZCTX = { L, exs, done, byId, open };
+  // 🌙 وضع ليلة الامتحان: آخر يومين قبل أي امتحان، الخطة المضغوطة تاخذ مكان «المهمة الجاية»
+  import("./zeve.js").then((EV) => {
+    const e = EV.pick(exs), el = $("#zx-eve", v); if (!e || !el) return;
+    const mode = (on) => { const ms = $("#zx-ms", v); if (ms) ms.hidden = on; };
+    mode(!EV.isOff(e)); return EV.render(el, { e, done, byId, open, onMode: mode });
+  }).catch((err) => console.warn("eve", err));
   // دوري الكروبات (قراءة وحدة كل 3 ساعات)
   G.leagueSync().then((Lg) => { const el = $("#zx-lg", v); if (!el) return; if (Lg && Lg.off && isStaff()) { el.innerHTML = `<div class="zl zl-off"><b>دوري الكروبات مو مفعّل</b><p class="zc-s small">يحتاج قاعدة Firestore وحدة. انسخها وحطها داخل <code>match /databases/{database}/documents</code> بقواعد Firestore.</p><button class="btn sm" id="zl-cp">انسخ القاعدة</button></div>`; $("#zl-cp", el).onclick = () => navigator.clipboard.writeText(G.LEAGUE_RULES).then(() => toast("انسخت ✓")); } else el.innerHTML = G.leagueHtml(Lg); }).catch(() => {});
   // الأوسمة الجديدة + الترقية (بعد ما ترجع من جلسة)
@@ -600,16 +607,15 @@ export async function renderStudyTab(v) {
 // غرفة المراجعة: مستحقة اليوم · جلسة 10 دقايق · دفتر الأغلاط
 async function reviewRoom(open) {
   const { openSheet, closeSheet } = await import("./ui.js"), { zi } = await import("./zicons.js");
-  const dn = dueList().length, wk = weakList(1).length, wr = await import("./qbank.js").then((m) => m.wrongCount()).catch(() => 0);
+  const dn = dueList().length, wk = weakList(1).length, MB = await import("./mistakes.js"), mc = MB.counts();
   const b = openSheet(`<div class="form zx-room"><p class="zx-mk">${zi("review", 16)} <span>غرفة المراجعة</span></p><h2>شنو تراجع؟</h2>
     <button class="zx-ro ${dn ? "hot" : ""}" data-r="due"><b>مراجعة اليوم</b><small>${dn ? `${pl(dn, "محاضرة")} إجا وقتها` : "ماكو شي مستحق هسه 👌"}</small></button>
     <button class="zx-ro" data-r="quick"><b>جلسة 10 دقايق</b><small>${wk || dn ? "على أضعف شي عندك" : "تحتاج تستذكر محاضرة وحدة أول"}</small></button>
-    <button class="zx-ro" data-r="wrong"><b>دفتر الأغلاط</b><small>${wr ? `${pl(wr, "سؤال")} غلطت بيهن ببنك الأسئلة` : "ماكو أغلاط محفوظة — حل أسئلة من الساحة"}</small></button></div>`);
+    <button class="zx-ro ${mc.due ? "hot" : ""}" data-r="wrong"><b>📕 دفتر أغلاطي</b><small>${mc.all ? `${pl(mc.all, "غلطة")} من الأسئلة والمايكروسكوب والبطاقات والفايفا${mc.due ? ` — ${mc.due} مستحقة هسه` : ""}` : "كل غلطة تغلطها بأي أداة تنضاف هنا وترجعلك بوقتها"}</small></button></div>`);
   $$("[data-r]", b).forEach((x) => (x.onclick = async () => {
     const k = x.dataset.r;
     if (k === "due") { if (!dn) return toast("ماكو شي مستحق — ادرس محاضرة بالاستذكار وراح تنجدول وحدها"); closeSheet(); return open({ review: "due" }); }
     if (k === "quick") { if (!wk && !dn) return toast("أول شي ادرس محاضرة بوضع 🧠 الاستذكار حتى نعرف أضعف شي عندك"); closeSheet(); return open({ review: "quick" }); }
-    if (!wr) return toast("ماكو أغلاط محفوظة بعد");
-    closeSheet(); window.__goTab && window.__goTab("qbank"); setTimeout(async () => (await import("./qbank.js")).reviewWrong(), 300);
+    closeSheet(); setTimeout(() => MB.open(), 230);
   }));
 }

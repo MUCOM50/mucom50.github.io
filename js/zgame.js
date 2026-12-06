@@ -164,6 +164,19 @@ const mySub = () => { const s = String((S.profile && S.profile.subgroup) || "").
 export async function leagueSync() {
   const z = Z.zone(), wk = weekKey(), sub = mySub(); if (!sub || S.guest || !S.api) return null;
   if (S.pub && S.pub.emg && S.pub.emg.league) return null; // 🚨 وضع الطوارئ: الدوري موقوف مؤقتاً
+  const perm = (e) => /permission/i.test(String(e && (e.code || e.message)));
+  // v3: الكروب + سجل الطالب بنفس الدفعة — القواعد ترفض التكرار السريع والأرقام الوهمية
+  const push = async (wkK, delta) => {
+    const g = { op: "set", path: `league/${wkK}`, data: { [sub]: INC(delta), [sub[0]]: INC(delta) }, merge: true };
+    try { await S.api.batch([g, { op: "set", path: `league/${wkK}/m/${S.user.uid}`, data: { t: INC(delta), at: NOW }, merge: true }]); }
+    catch (e) { if (!perm(e)) throw e; await S.api.set(g.path, g.data, true); } // قواعد أقدم (قبل v3) ما تعرف السجل
+  };
+  // تبديل الأسبوع (الجمعة): الوقت اللي ما انرسل من الأسبوع السابق يروح لأسبوعه قبل التصفير (حتى ما يضيع من الدوري والجزيرة)
+  if (z.lg && z.lg.wk && z.lg.wk !== wk && !z.lg.off && z.lg.wk === weekKey(Date.now() - 7 * DAY)) {
+    const o = z.lg, ows = weekStart(Date.now() - 7 * DAY), oSecs = Array.from({ length: 7 }, (_, i) => ows + i * DAY).reduce((a, t) => a + Z.daySecs(t), 0);
+    const d = Math.min(14400, o.at ? Math.floor((Date.now() - o.at) / 1000) + 240 : 14400, Math.floor(oSecs - (o.pushed || 0)));
+    if (d >= 60) await push(o.wk, d).catch((e) => console.warn("league flush", e));
+  }
   z.lg = z.lg && z.lg.wk === wk ? z.lg : { wk, pushed: 0, at: 0 };
   if (z.lg.off && Date.now() - z.lg.off < DAY) return { off: true };
   const ws = weekStart(), weekSecs = Array.from({ length: 7 }, (_, i) => ws + i * DAY).reduce((a, t) => a + Z.daySecs(t), 0);
@@ -171,12 +184,8 @@ export async function leagueSync() {
   const since = z.lg.at ? Math.floor((Date.now() - z.lg.at) / 1000) + 240 : 14400;
   let delta = Math.min(14400, since, Math.floor(weekSecs - z.lg.pushed));
   if (delta >= 300 && Date.now() - (z.lg.at || 0) > 6 * 36e5) {
-    const g = { op: "set", path: `league/${wk}`, data: { [sub]: INC(delta), [sub[0]]: INC(delta) }, merge: true };
-    const perm = (e) => /permission/i.test(String(e && (e.code || e.message)));
     try {
-      // v3: الكروب + سجل الطالب بنفس الدفعة — القواعد ترفض التكرار السريع والأرقام الوهمية
-      try { await S.api.batch([g, { op: "set", path: `league/${wk}/m/${S.user.uid}`, data: { t: INC(delta), at: NOW }, merge: true }]); }
-      catch (e) { if (!perm(e)) throw e; await S.api.set(g.path, g.data, true); } // قواعد أقدم (قبل v3) ما تعرف السجل
+      await push(wk, delta);
       z.lg.pushed += delta; z.lg.at = Date.now(); z.lg.ok = 1; delete z.lg.off; z.lgc = null; Z.save();
     } catch (e) {
       console.warn("league", e);

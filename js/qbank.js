@@ -3,6 +3,7 @@
 import { NOW } from "./data.js";
 import { S, needMember, isStaff, isLeader, canLectures, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, icon, ago } from "./ui.js";
+import * as MB from "./mistakes.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const SRC = { past: "من امتحان سابق", handout: "من الملزمة", student: "من طالب", ai: "مولّد بالمساعد الذكي", staff: "من الكادر" };
@@ -37,6 +38,14 @@ function record(qid, bid, ok) {
   const d = new Date().toDateString(); p.days[d] = (p.days[d] || 0) + 1;
   const keys = Object.keys(p.days); if (keys.length > 60) delete p.days[keys[0]];
   LS("mucom50.qprog", p);
+}
+// 📕 دفتر أغلاطي: السؤال كامل (بخياراته وشرحه) ينحفظ وقت الغلط، فالمراجعة ما تحتاج تقرا الحزمة مرة ثانية
+const mQ = (q, b) => ({ id: "qb:" + q.id, src: "qb", sid: String(b || "").split("__")[0], tag: q.lecTitle || q.sec || "", q: q.q, o: q.o, ai: q.a, x: [q.x || "", q.img ? "📷 السؤال بيه صورة — تشوفها ببنك الأسئلة" : ""].filter(Boolean).join("\n") });
+// النقل مرة وحدة: الأسئلة الغلط اللي حزمتها بعدها محفوظة بالتلفون (صفر قراءات)
+export function mistakesOf() {
+  const p = prog(), out = [];
+  for (const [qid, x] of Object.entries(p.q || {})) { if (!x || !x.wrong) continue; const c = LS("mucom50.qb." + x.b), q = c && c.d && (c.d.qs || []).find((y) => y.id === qid); if (q) out.push(mQ(q, x.b)); }
+  return out;
 }
 const mastery = (qs) => { const p = prog().q; const seen = qs.filter((q) => p[q.id]); return { seen: seen.length, ok: seen.filter((q) => !p[q.id].wrong).length }; };
 
@@ -175,6 +184,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     clearInterval(timer);
     const ok = items.filter((x) => x.pick === x.q.a).length;
     if (track) items.forEach((x) => x.pick !== null && record(x.q.id, x.q.b || bid, x.pick === x.q.a));
+    if (track) items.forEach((x) => { if (x.pick === null) return; if (x.pick === x.q.a) MB.right("qb:" + x.q.id); else MB.add(mQ(x.q, x.q.b || bid)); });
     const pct = Math.round((ok / items.length) * 100);
     try { onDone && onDone({ ok, n: items.length, pct, items }); } catch (e) { console.error(e); }
     $(".qz", b).innerHTML = `<div class="qz-end"><div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
@@ -453,6 +463,19 @@ export async function lectureQCount(l) {
   return b ? b.n : 0;
 }
 
+// كم سؤال بالبنك لمواضيع معيّنة (من الفهرس بس — بدون قراءة الحزم)
+export async function countFor(groups) {
+  const idx = await getIndex().catch(() => null); if (!idx) return 0;
+  return [...new Set(groups.map((g) => bundleId(g.s, g.k, g.c)))].reduce((a, id) => { const sj = id.split("__")[0], b = ((idx.subjects[sj] || {}).b || {})[id]; return a + (b ? +b.n || 0 : 0); }, 0);
+}
+// ⚡ أسئلة سريعة (تدريب: يبين الجواب بعد كل سؤال) على مواضيع امتحان — لوضع ليلة الامتحان
+export async function quickFor(groups, title, n = 10, onDone = null) {
+  const pool = [], seen = new Set();
+  for (const g of groups) { const id = bundleId(g.s, g.k, g.c); if (seen.has(id)) continue; seen.add(id); (await getBundle(id)).qs.forEach((q) => pool.push({ ...q, b: id })); }
+  if (!pool.length) { toast("ماكو أسئلة لهالمواضيع بالبنك بعد"); return false; }
+  quiz(shuffle(pool).slice(0, Math.min(n, pool.length)), { title, practice: true, onDone });
+  return true;
+}
 // امتحان تجريبي على «مادة الامتحان» كلها (من صفحة الامتحان)
 export async function mockFor(groups, title) {
   const pool = [];

@@ -87,21 +87,28 @@ function apply(u, v, pay) {
   Object.entries(pay.done || {}).forEach(([id, at]) => { if (!v.done[id]) v.done[id] = at; });
   if (v.abs == null && pay.abs) v.abs = pay.abs;
   Object.entries(pay.ls || {}).forEach(([k, s]) => {
-    if (!k.endsWith("." + u) || !/^mucom50\.(zone|hub\.[\w-]+|study\.[\w-]+|lab\.[\w-]+)\./.test(k)) return;
+    if (!k.endsWith("." + u) || !/^mucom50\.(zone|mist|hub\.[\w-]+|study\.[\w-]+|lab\.[\w-]+)\./.test(k)) return;
     let cur = null; try { cur = localStorage.getItem(k); } catch {}
     if (cur && !(k.startsWith("mucom50.zone.") && zoneEmpty(cur))) return;
     try { localStorage.setItem(k, s); } catch {}
     if (k.startsWith("mucom50.zone.")) import("./zonecore.js").then((m) => m.reload && m.reload()).catch(() => {});
+    if (k.startsWith("mucom50.mist.")) import("./mistakes.js").then((m) => m.reload && m.reload()).catch(() => {});
   });
 }
 const zoneEmpty = (s) => { try { const z = JSON.parse(s); return !z.secs && !Object.keys(z.rec || {}).length && !Object.keys(z.days || {}).length; } catch { return true; } };
 
 /* ---------- النسخة الاحتياطية (مرة باليوم بالكثير) ---------- */
-function collect(u, v) {
+// lvl: 0 كامل · 1 دفتر الأغلاط بدون الشروح والخيارات (أحدث 150) · 2 بدون الدفتر — حتى النسخة ما تفشل إذا كبرت
+function collect(u, v, lvl = 0) {
   const ls = {};
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.endsWith("." + u) && /^mucom50\.(zone|hub\.[\w-]+|study\.[\w-]+|lab\.[\w-]+)\./.test(k)) {
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.endsWith("." + u) && /^mucom50\.(zone|mist|hub\.[\w-]+|study\.[\w-]+|lab\.[\w-]+)\./.test(k)) {
     let s = localStorage.getItem(k);
     if (k.startsWith("mucom50.zone.")) { try { const z = JSON.parse(s); delete z.mine; s = JSON.stringify(z); } catch {} } // ملازمي: ملفاتها بالتلفون القديم بس
+    if (k.startsWith("mucom50.mist.")) { // دفتر أغلاطي: اللي أتقنها ما تنحفظ
+      if (lvl >= 2) continue;
+      try { const m = JSON.parse(s), L = Object.values(m.items || {}).filter((x) => (x.box || 0) < 5).sort((a, b) => (b.last || 0) - (a.last || 0)).slice(0, lvl ? 150 : 400);
+        m.items = Object.fromEntries(L.map((x) => { if (lvl) { x = { ...x }; delete x.x; delete x.o; delete x.ai; } return [x.id, x]; })); s = JSON.stringify(m); } catch {}
+    }
     ls[k] = s; } } } catch {}
   return { v: 1, notes: v.notes, saved: v.saved, done: v.done, abs: v.abs || {}, ls };
 }
@@ -133,10 +140,14 @@ export async function backup(S, force = false) {
   if (!force && Date.now() - (v.bk || 0) < EVERY) return false;
   BUSY = true;
   try {
-    const json = JSON.stringify(collect(u, v)), h = hash(json);
-    if (!force && h === v.bh) { v.bk = Date.now(); store(); return false; } // ما تغيّر شي من آخر نسخة — ما نكتب ولا شي
-    const { enc, s } = await encode(json), parts = [];
-    for (let i = 0; i < s.length; i += CH) parts.push(s.slice(i, i + CH));
+    let enc = "", s = "", h = "", parts = [];
+    for (let lvl = 0; lvl < 3; lvl++) { // إذا كبرت عن 40 قطعة: نخفف دفتر الأغلاط بدل ما تفشل النسخة كلها
+      const json = JSON.stringify(collect(u, v, lvl)); h = hash(json);
+      if (!force && h === v.bh) { v.bk = Date.now(); store(); return false; } // ما تغيّر شي من آخر نسخة — ما نكتب ولا شي
+      ({ enc, s } = await encode(json)); parts = [];
+      for (let i = 0; i < s.length; i += CH) parts.push(s.slice(i, i + CH));
+      if (parts.length <= MAXCH) break;
+    }
     if (parts.length > MAXCH) { console.warn("vault too big", s.length); return false; }
     const stamp = Date.now().toString(36);
     const ops = parts.map((t, i) => ({ op: "set", path: `users/${u}/notes/_vault${i}`, data: { text: t, lecId: "", lecTitle: `${stamp}|${i}|${parts.length}|${enc}`, subject: "__vault", updatedAt: NOW } }));

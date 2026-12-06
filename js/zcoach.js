@@ -7,6 +7,7 @@
 import { $, $$, esc, toast, openSheet, closeSheet } from "./ui.js";
 import * as Z from "./zonecore.js";
 import { zi } from "./zicons.js";
+import * as MB from "./mistakes.js";
 
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
@@ -139,7 +140,9 @@ ${answer != null ? `\nGrade the LAST answer strictly but fairly against the mate
 ${hist.length >= N ? "This was the last question: do not ask another." : ""}
 JSON only: {${answer != null ? `"score":0,"feedback":"2-3 lines in Iraqi: what was right and what was missing","model":"ideal answer in English, 1-3 lines",` : ""}"next":"${hist.length >= N ? "" : "next question in English"}"}`, { json: true, max: 900 });
       const w = $(".zv-wait", b); if (w) w.remove();
-      if (answer != null) { const h = hist[hist.length - 1]; h.score = Math.max(0, Math.min(10, +j.score || 0)); h.fb = String(j.feedback || ""); h.model = String(j.model || ""); }
+      if (answer != null) { const h = hist[hist.length - 1]; h.score = Math.max(0, Math.min(10, +j.score || 0)); h.fb = String(j.feedback || ""); h.model = String(j.model || "");
+        // 📕 سؤال فايفا ما عرفته (5/10 أو أقل) يروح لدفتر أغلاطي ويا الجواب النموذجي
+        const mid = `viva:${l.id}:${MB.hid(h.q)}`; if (h.score <= 5 && h.model) MB.add({ id: mid, src: "viva", sid: l.mine ? "" : l.subject, tag: l.title, q: h.q, a: h.model, x: h.fb }); else if (h.score >= 8) MB.right(mid); }
       if (hist.length < N && j.next) { hist.push({ q: String(j.next) }); }
       draw(hist.length > N - 1 && answer != null && hist.length === N && hist[N - 1].score != null);
     } catch (e) { const w = $(".zv-wait", b); if (w) w.remove(); toast(errMsg(e), "err"); draw(); }

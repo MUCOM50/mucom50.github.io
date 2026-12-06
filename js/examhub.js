@@ -4,6 +4,8 @@ import { S, isStaff, canLectures, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet } from "./ui.js";
 import { NOW } from "./data.js";
 import { HUB } from "./hub-para2.js";
+import * as SU from "./scopeui.js";
+import * as MB from "./mistakes.js";
 
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -21,6 +23,28 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 const nl = (t) => String(t).split("\n").map((l) => (/^📘/.test(l.trim()) ? `<span class="hb-ref">${esc(l.trim())}</span>` : /^⚠️/.test(l.trim()) ? `<span class="hb-cfl">${esc(l.trim())}</span>` : esc(l))).join("<br>");
 // اسم العيّنة: السلايدات العامة بالملزمة (Schistosoma spp. / Taenia spp.)
 export const specLabel = (i, sp) => (sp && sp.gen ? `${sp.n} — ${P(i).n.split(" ")[0]} spp.` : `${sp ? sp.n : ""} of ${P(i).n}`);
+
+// 📕 دفتر أغلاطي: شكل الغلطة من كل أداة بالخانة (نفس الـ id = نفس الغلطة، مثلاً Q B بالتجريبي = نفس البطاقة)
+const mCard = (i, b) => ({ id: `card:${i}.${b}`, src: "card", sk: "parasitology", tag: P(i).n, q: `${BR[b]} — ${P(i).n}?`, a: P(i).f[b] || "" });
+const mQ18 = (D, i, n) => { const fx = (D.fix[i] && D.fix[i][n + 1]) || (i !== "hd" && D.fix._all[n + 1]) || ""; return { id: `q18:${i}.${n}`, src: "q18", sk: "parasitology", tag: P(i).n, q: `${D.Q[n]} — ${P(i).n}?`, a: D.P[i][n], x: fx ? `⚠️ تصحيح للملف الشامل: ${fx}` : "" }; };
+const mQuick = (q) => ({ id: "quick:" + MB.hid(q.q), src: "quick", sk: "parasitology", q: q.q, o: q.o, ai: Math.max(0, q.o.indexOf(q.a)), x: q.ex || "" });
+const mMockId = (x) => ({ id: `mock:${x.i}.${x.spc.k}`, src: "mock", sk: "parasitology", tag: P(x.i).n, ...(x.pic && x.pic.st ? { img: x.pic.t, q: "Identify — شنو هالسلايد؟ (الطفيلي + المرحلة)" } : { q: `Identify: ${x.spc.d}` }), a: specLabel(x.i, x.spc), x: x.pic && x.pic.st && !x.spc.gen ? `🔑 ${x.spc.d}` : "" });
+export async function mistakesOf() {
+  const s = st(), out = [];
+  // «أخطائي» القديمة: نرجّع كل وحدة لنفس الـ id اللي تاخذه الآن (حتى ما تتكرر ويا الجديدة)
+  (s.wrong || []).forEach((w) => {
+    const d = /^Identify: /.test(w.q) ? w.q.slice(10) : "";
+    for (const i of IDS) {
+      const sp = d && P(i).sp.find((y) => y.d === d); if (sp) return out.push({ id: `mock:${i}.${sp.k}`, src: "mock", sk: "parasitology", tag: P(i).n, q: w.q, a: specLabel(i, sp) });
+      const b = HUB.branches.find(([k]) => w.q === `${BR[k]} of ${P(i).n}?`); if (b) return out.push(mCard(i, b[0]));
+    }
+    out.push({ id: "quick:" + MB.hid(w.q), src: "quick", sk: "parasitology", q: w.q, a: w.a, x: w.ex || "" });
+  });
+  Object.entries(s.fc || {}).forEach(([k, v]) => { const [i, b] = k.split("."); if (v === 0 && HUB.P[i] && BR[b]) out.push(mCard(i, b)); });
+  const z = Object.entries(s.q18 || {}).filter(([, v]) => v === 0);
+  if (z.length) { const D = await q18data(); z.forEach(([k]) => { const [i, n] = k.split("."); if (HUB.P[i] && D.P[i]) out.push(mQ18(D, i, +n)); }); }
+  return out;
+}
 
 export const studyHubActive = () => (hubActive() ? { title: HUB.title } : null);
 export const hubActive = () => Date.now() < new Date(HUB.ends).getTime() && !S.guest && !!S.profile;
@@ -354,8 +378,8 @@ async function q18(el, ids, keys = null) {
     el.prepend(backBtn(el));
     const flip = () => { $(".f", el).hidden = true; $(".bk", el).hidden = false; $("#hb-flip", el).hidden = true; $(".hb-fcb", el).hidden = false; };
     $("#hb-flip", el).onclick = flip; $("#hb-fcard", el).onclick = flip;
-    $("#hb-ok", el).onclick = () => { if (!again.has(Q[k])) ok++; const key = Q[k]; upd((s) => { (s.q18 = s.q18 || {})[key] = 1; }); k++; draw(); };
-    $("#hb-no", el).onclick = () => { const key = Q[k]; upd((s) => { (s.q18 = s.q18 || {})[key] = 0; }); if (!again.has(key)) { again.add(key); Q.push(key); } k++; draw(); };
+    $("#hb-ok", el).onclick = () => { if (!again.has(Q[k])) ok++; const key = Q[k]; upd((s) => { (s.q18 = s.q18 || {})[key] = 1; }); MB.right(`q18:${key}`); k++; draw(); };
+    $("#hb-no", el).onclick = () => { const key = Q[k]; upd((s) => { (s.q18 = s.q18 || {})[key] = 0; }); MB.add(mQ18(D, i, n)); if (!again.has(key)) { again.add(key); Q.push(key); } k++; draw(); };
   };
   draw();
 }
@@ -369,14 +393,14 @@ function train(el) {
     <button class="hb-tc" id="hb-q18"><span>🗂️</span><div><strong>الأسئلة الـ18 لكل طفيلي</strong><small>قالب «الملف الشامل» (Infective stage، Vector، Diagnostic stage…) بأجوبة مدققة — وين الملف غلط يطلعلك تصحيح.</small>${(() => { const v = Object.values(st().q18 || {}); return v.length ? `<em>عرفت ${v.filter((x) => x === 1).length} من ${IDS.length * 18}</em>` : ""; })()}</div></button>
     <button class="hb-tc" id="hb-quick"><span>⚡</span><div><strong>أسئلة سريعة</strong><small>10 أسئلة MCQ من المادة — تشتغل بدون نت وبدون حد يومي.</small>${s.quick.length ? `<em>آخر نتيجة: ${s.quick[s.quick.length - 1].sc}/${s.quick[s.quick.length - 1].n}</em>` : ""}</div></button>
     <button class="hb-tc" id="hb-aiq"><span>🤖</span><div><strong>أسئلة بالذكاء الاصطناعي</strong><small>المساعد يكتبلك أسئلة جديدة من الـ 14 طفيلي بس.</small></div></button>
-    <button class="hb-tc" id="hb-wrong" ${s.wrong.length ? "" : "disabled"}><span>📕</span><div><strong>أخطائي</strong><small>${s.wrong.length ? `${pl(s.wrong.length, "سؤال")} غلطت بيه — راجعه قبل الامتحان` : "لحد هسة ماكو — بعد التدريب تطلع هنا"}</small></div></button>
+    ${(() => { const mc = MB.counts("parasitology"), n = Math.max(mc.all, s.wrong.length); return `<button class="hb-tc" id="hb-wrong" ${n ? "" : "disabled"}><span>📕</span><div><strong>دفتر أغلاطي</strong><small>${n ? `كل غلطة (الأسئلة، المايكروسكوب، البطاقات، التوأم…) ترجعلك بالمراجعة المتباعدة${mc.due ? ` — <b>${pl(mc.due, "غلطة")} مستحقة</b>` : ""}` : "لحد هسة ماكو — بعد التدريب تطلع هنا"}</small></div></button>`; })()}
   </div>`;
   $("#hb-mock", el).onclick = () => mockSetup(el);
   $("#hb-quick", el).onclick = () => pickScope(el, "⚡ أسئلة سريعة", (ids) => quick(el, ids));
   $("#hb-cards", el).onclick = () => cardsSetup(el);
   $("#hb-q18", el).onclick = () => q18Setup(el);
   $("#hb-aiq", el).onclick = () => aiQuiz(el);
-  $("#hb-wrong", el).onclick = () => wrongList(el);
+  $("#hb-wrong", el).onclick = () => MB.render(el, { sk: "parasitology", back: () => train(el) });
 }
 const backBtn = (el) => { const b = document.createElement("button"); b.className = "btn sm ghost hb-back"; b.textContent = "→ رجوع للتدريب"; b.onclick = () => { clearInterval(timerId); train(el); }; return b; };
 
@@ -413,6 +437,7 @@ function quick(el, ids, given = null, title = "⚡ أسئلة سريعة") {
     $$("[data-o]", el).forEach((b) => (b.onclick = () => {
       const pick = q.o[+b.dataset.o], ok = pick === q.a; if (ok) sc++;
       else upd((s) => { if (!s.wrong.some((w) => w.q === q.q)) s.wrong.push({ q: q.q, a: q.a, ex: q.ex || "" }); s.wrong = s.wrong.slice(-60); });
+      if (ok) MB.right(mQuick(q).id); else MB.add(mQuick(q));
       $$("[data-o]", el).forEach((x) => { x.disabled = true; const v = q.o[+x.dataset.o]; if (v === q.a) x.classList.add("ok"); else if (x === b) x.classList.add("no"); });
       $("#hb-ex", el).innerHTML = `<div class="hb-exp ${ok ? "ok" : "no"}"><b>${ok ? "✓ صح" : "✗ غلط"}</b>${q.ex ? `<p dir="ltr">${esc(q.ex)}</p>` : ""}<button class="btn primary" id="hb-nx">${k + 1 < Q.length ? "التالي ←" : "النتيجة"}</button></div>`;
       $("#hb-nx", el).onclick = () => { k++; draw(); };
@@ -430,7 +455,7 @@ function wrongList(el) {
 // 🎯 الامتحان التجريبي: 10 محطات، كل محطة طفيلي مختلف
 function mockSetup(el) {
   el.innerHTML = `<div class="hb-ms"><h3>🎯 امتحان تجريبي</h3>
-    <ul><li>${HUB.stations} محطات — بكل وحدة طفيلي مختلف.</li><li>إذا الطلبة رافعين صورة للطفيلي تطلعلك الصورة، وإذا لا يطلعلك وصف السلايد.</li><li>تكتب الجواب مثل الامتحان (بالإنكليزي)، وبالآخر تشوف الجواب النموذجي وتصحح نفسك.</li></ul>
+    <ul><li>${HUB.stations} محطات — بكل وحدة طفيلي مختلف.</li><li>محطات <b dir="ltr">🔬 Microscope</b> بالمايكروسكوب الحي: العيّنة مضبوطة مثل القاعة، وانت تضبط الـ <b dir="ltr">FINE</b> وتبدّل العدسة وتحرّك السلايد. ومحطات <b dir="ltr">🖼️ Lab Slide</b> بصور الطلبة من المختبر.</li><li>تكتب الجواب مثل الامتحان (بالإنكليزي)، وبالآخر تشوف الجواب النموذجي وتصحح نفسك.</li></ul>
     <label class="hb-sw"><input type="checkbox" id="hb-tm" checked> ⏱️ وقت لكل محطة <select id="hb-tmv"><option value="60">1 دقيقة</option><option value="90" selected>1.5 دقيقة</option><option value="120">2 دقيقة</option></select></label>
     <p class="hb-mini">الوقت هنا للتدريب بس — التبليغ الرسمي ما ذكر وقت المحطة.</p>
     <button class="btn primary" id="hb-go">ابدأ ←</button></div>`;
@@ -444,27 +469,40 @@ function mockSetup(el) {
     const ids = shuffle([...shuffle(IDS.filter((i) => has.has(i))), ...shuffle(IDS.filter((i) => !has.has(i)))].slice(0, HUB.stations));
     const S2 = ids.map((i, n) => {
       const imgs = list.filter((x) => x.para === i), mc = micOf(i);
-      let pic = imgs.length && (!mc.length || Math.random() < 0.6) ? imgs[Math.floor(Math.random() * imgs.length)] : null, spc;
-      if (!pic && mc.length) { const m = mc[Math.floor(Math.random() * mc.length)]; pic = { t: `data/para2/mic/${m.f}`, n: 1, st: 1 }; spc = P(i).sp.find((x) => x.k === m.k); }
+      let pic = imgs.length && (!mc.length || Math.random() < 0.45) ? imgs[Math.floor(Math.random() * imgs.length)] : null, spc;
+      if (!pic && mc.length) { const m = mc[Math.floor(Math.random() * mc.length)]; pic = { t: `data/para2/mic/${m.f}`, n: 1, st: 1, f: m.f }; spc = P(i).sp.find((x) => x.k === m.k); }
       spc = spc || (pic ? (P(i).sp.find((x) => x.n === pic.sp) || P(i).sp[0]) : P(i).sp[Math.floor(Math.random() * P(i).sp.length)]);
       const br = HUB.branches[Math.floor(Math.random() * HUB.branches.length)][0];
-      return { n: n + 1, i, pic, spc, br, kind: pic ? "🖼️ Lab Slide" : spc.k === "egg" ? "🔬 Microscope" : "🖼️ Lab Slide", A: "", B: "", g: null };
+      return { n: n + 1, i, pic, spc, br, kind: pic && pic.st ? "🔬 Microscope" : pic ? "🖼️ Lab Slide" : spc.k === "egg" ? "🔬 Microscope" : "🖼️ Lab Slide", A: "", B: "", g: null };
     });
     const t = $("#hb-tm", el).checked ? +$("#hb-tmv", el).value : 0;
     station(el, S2, 0, t);
   };
 }
+// 🔬 محطة Microscope: نفس المايكروسكوب الحي (scope3d) — الأستاذ ضابط العيّنة (قريب من الفوكس، بنص الحقل، البيوض على 10x)
+let HSC = null, HOFF = null;
+const scopeOff = () => { if (HOFF) { HOFF(); HOFF = null; } if (HSC) { HSC.dispose(); HSC = null; } };
 function station(el, L, k, sec) {
-  clearInterval(timerId);
+  clearInterval(timerId); scopeOff();
   if (k >= L.length) return mockReview(el, L);
-  const x = L[k];
+  const x = L[k], mic = !!(x.pic && x.pic.st && x.pic.f), init = x.sc || { o: ["egg", "sand", "cercaria"].includes(x.spc.k) ? 1 : 0, l: 0.62, a: 0.72 };
   el.innerHTML = `<div class="hb-st"><div class="hb-st-h"><span>Station <b>${x.n}</b> / ${L.length}</span><span class="hb-kind" dir="ltr">${x.kind}</span>${sec ? `<span class="hb-tmr" id="hb-tmr">${sec}</span>` : ""}</div>
-    <div class="hb-spec">${x.pic ? `<img src="${x.pic.t}" alt="" id="hb-sp-img">${+x.pic.n > 1 ? `<div class="ss-strip dk">${Array.from({ length: +x.pic.n }, (_, j) => `<button data-ph="${j}" class="${j ? "" : "on"}">📷 ${j + 1}</button>`).join("")}</div><small>نفس السلايد بـ ${x.pic.n} صور — اضغط للتكبير</small>` : `<small>اضغط للتكبير</small>`}` : `<div class="hb-desc"><small>وصف السلايد (ماكو صورة مرفوعة بعد)</small><p dir="ltr">${esc(x.spc.d)}</p></div>`}</div>
+    ${mic ? `<div class="hbm">${SU.eyeHtml("hbm-eye")}${SU.panelHtml(init.o, init.a, { lite: true })}<small>العيّنة مضبوطة مثل القاعة — دوّر <b dir="ltr">FINE</b> حتى تتوضح، بدّل العدسة، واسحبها بإصبعك</small></div>` : `<div class="hb-spec">${x.pic ? `<img src="${x.pic.t}" alt="" id="hb-sp-img">${+x.pic.n > 1 ? `<div class="ss-strip dk">${Array.from({ length: +x.pic.n }, (_, j) => `<button data-ph="${j}" class="${j ? "" : "on"}">📷 ${j + 1}</button>`).join("")}</div><small>نفس السلايد بـ ${x.pic.n} صور — اضغط للتكبير</small>` : `<small>اضغط للتكبير</small>`}` : `<div class="hb-desc"><small>وصف السلايد (ماكو صورة مرفوعة بعد)</small><p dir="ltr">${esc(x.spc.d)}</p></div>`}</div>`}
     <label class="field"><span dir="ltr">Q A: Identify</span><input id="hb-a" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Egg of Genus species" value="${esc(x.A)}"></label>
     <label class="field"><span dir="ltr">Q B: ${esc(x.br === "feat" ? "Main features of this slide" : BR[x.br])}?</span><textarea id="hb-b" rows="3" dir="ltr" placeholder="Your answer…">${esc(x.B)}</textarea></label>
     <div class="hb-row"><button class="btn primary" id="hb-next">${k + 1 < L.length ? "المحطة الجاية ←" : "سلّم الورقة"}</button>${k ? `<button class="btn ghost" id="hb-prev">→ السابقة</button>` : ""}</div></div>`;
-  const keep = () => { x.A = $("#hb-a", el).value.trim(); x.B = $("#hb-b", el).value.trim(); };
-  if (x.pic && x.pic.st) { const im = $("#hb-sp-img", el); if (im) im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${x.pic.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }; }
+  const keep = () => { x.A = $("#hb-a", el).value.trim(); x.B = $("#hb-b", el).value.trim(); if (HSC && mic) { const t = HSC.st; x.sc = { o: t.o, l: t.l, a: t.a, f: t.f, px: t.px, py: t.py }; x.foc = HSC.sharp(); } };
+  if (sec) SU.sfx("bell");
+  if (mic) {
+    const eye = $("#hbm-eye", el), nx = L[k + 1];
+    if (nx && nx.pic && nx.pic.st) SU.prefetch(nx.pic.t);
+    SU.mount(eye, x.pic.t, init).then((sc) => {
+      if (!sc) return; if (!eye.isConnected) return sc.dispose();
+      HSC = sc; eye.classList.add("in");
+      if (x.sc) sc.set(x.sc); else { const at = init.o && sc.tgt ? sc.tgt : { px: 0, py: 0 }; sc.set({ f: sc.best + (Math.random() - 0.5) * 0.06, px: at.px, py: at.py }); }
+      HOFF = SU.wire(el, eye, sc);
+    });
+  } else if (x.pic && x.pic.st) { const im = $("#hb-sp-img", el); if (im) im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${x.pic.t}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }; }
   else if (x.pic) import("./slides.js").then((SL) => {
     let j = 0; const im = $("#hb-sp-img", el); if (!im) return;
     const show = async () => { const d = await SL.slideSrc(j ? `${x.pic.id}__${j}` : x.pic.id); if (d && document.body.contains(im)) im.src = d; $$("[data-ph]", el).forEach((b) => b.classList.toggle("on", +b.dataset.ph === j)); };
@@ -479,7 +517,8 @@ function station(el, L, k, sec) {
     timerId = setInterval(() => {
       const t = $("#hb-tmr", el); if (!t || !document.body.contains(t)) return clearInterval(timerId);
       left--; t.textContent = left; t.classList.toggle("hot", left <= 15);
-      if (left <= 0) { keep(); toast("⏱️ خلص الوقت — المحطة الجاية"); station(el, L, k + 1, sec); }
+      if (left > 0 && left <= 10) SU.sfx("tock");
+      if (left <= 0) { SU.sfx("bell2"); keep(); toast("⏱️ خلص الوقت — المحطة الجاية"); station(el, L, k + 1, sec); }
     }, 1000);
   }
   $("#hb-a", el).focus({ preventScroll: true });
@@ -499,13 +538,14 @@ function checkA(ans, name, gen = false) {
   return { ok: !!ok, caps };
 }
 function mockReview(el, L) {
+  scopeOff(); SU.release();
   L.forEach((x) => { const r = checkA(x.A, P(x.i).n, x.spc.gen); x.aOk = r.ok; x.caps = r.caps; });
   const total = () => L.reduce((a, x) => a + (x.aOk ? 1 : 0) + (x.g || 0), 0);
   const draw = () => {
     const sc = total(), max = L.length * 2, pend = L.filter((x) => x.g == null).length;
     el.innerHTML = `<div class="hb-res sm"><h3 dir="ltr">${sc} / ${max}</h3><p>${pend ? `صحّح Q B لـ ${pl(pend, "محطة")} حتى تكمل النتيجة` : `تقريباً <b>${((sc / max) * HUB.grade).toFixed(1)} من ${HUB.grade}</b> — تقدير تدريبي بس`}</p></div>
       <div class="hb-rv">${L.map((x, n) => `<div class="hb-rvi"><h5><span>Station ${x.n}</span><span dir="ltr">${x.spc.gen ? `<i>${esc(P(x.i).n.split(" ")[0])}</i> spp.` : sci(P(x.i).n)} · ${esc(x.spc.n)}</span></h5>
-        <div class="hb-ra ${x.aOk ? "ok" : "no"}"><small dir="ltr">Q A — Identify</small><p dir="ltr">${x.A ? esc(x.A) : "<i>ما جاوبت</i>"}</p><b>${x.aOk ? "✓ صح" : `✗ الصح: <span dir="ltr">${x.spc.gen ? `${esc(x.spc.n)} — <i>${esc(P(x.i).n.split(" ")[0])}</i> spp.` : `${esc(x.spc.n)} of ${sci(P(x.i).n)}`}</span>`}</b>${x.caps ? `<em>⚠️ ${x.caps}</em>` : ""}${x.pic && x.pic.cap ? `<small dir="ltr">📸 ${esc(x.pic.cap)}</small>` : ""}</div>
+        <div class="hb-ra ${x.aOk ? "ok" : "no"}"><small dir="ltr">Q A — Identify</small><p dir="ltr">${x.A ? esc(x.A) : "<i>ما جاوبت</i>"}</p><b>${x.aOk ? "✓ صح" : `✗ الصح: <span dir="ltr">${x.spc.gen ? `${esc(x.spc.n)} — <i>${esc(P(x.i).n.split(" ")[0])}</i> spp.` : `${esc(x.spc.n)} of ${sci(P(x.i).n)}`}</span>`}</b>${x.caps ? `<em>⚠️ ${x.caps}</em>` : ""}${x.foc === false ? `<em>🎯 سلّمت والعيّنة مو واضحة — بالقاعة أول شي اضبط الـ FINE</em>` : ""}${x.pic && x.pic.cap ? `<small dir="ltr">📸 ${esc(x.pic.cap)}</small>` : ""}</div>
         <div class="hb-rb"><small dir="ltr">Q B — ${esc(BR[x.br])}</small><p dir="ltr">${x.B ? esc(x.B) : "<i>ما جاوبت</i>"}</p>
           <details ${x.g == null ? "open" : ""}><summary>الجواب النموذجي</summary><p dir="ltr">${nl(x.br === "feat" ? x.spc.d + "\n" + P(x.i).f.feat : P(x.i).f[x.br])}</p></details>
           <div class="hb-grade">${[[1, "✓ صح"], [0.5, "½ ناقص"], [0, "✗ غلط"]].map(([v, t]) => `<button data-g="${n}" data-v="${v}" class="${x.g === v ? "on" : ""}">${t}</button>`).join("")}<button data-ai="${n}" class="ai">🤖 صحّحلي</button></div><div class="hb-ain" id="hb-ai${n}">${x.aiNote ? esc(x.aiNote) : ""}</div></div></div>`).join("")}</div>
@@ -526,7 +566,8 @@ function mockReview(el, L) {
         L.forEach((x) => { if (!x.aOk && !s.wrong.some((w) => w.q === `Identify: ${x.spc.d}`)) s.wrong.push({ q: `Identify: ${x.spc.d}`, a: specLabel(x.i, x.spc), ex: "" });
           if ((x.g || 0) < 1) { const q = `${BR[x.br]} of ${P(x.i).n}?`; if (!s.wrong.some((w) => w.q === q)) s.wrong.push({ q, a: (x.br === "feat" ? P(x.i).f.feat : P(x.i).f[x.br]).replace(/\n/g, " "), ex: "" }); } });
         s.wrong = s.wrong.slice(-60); });
-      drawSteps(); toast("انحفظت النتيجة ✓ والأخطاء انضافت لـ«أخطائي»"); train(el);
+      L.forEach((x) => { if (x.aOk) MB.right(mMockId(x).id); else MB.add(mMockId(x)); if ((x.g || 0) < 1) MB.add(mCard(x.i, x.br)); else MB.right(`card:${x.i}.${x.br}`); });
+      drawSteps(); toast("انحفظت النتيجة ✓ والأغلاط انضافت لـ«دفتر أغلاطي»"); train(el);
     };
     $("#hb-re", el).onclick = () => mockSetup(el);
   };
@@ -552,7 +593,7 @@ function cards(el, ids, keys = null) {
   const again = new Set(), N = Q.length; let k = 0, ok = 0;
   const draw = () => {
     if (k >= Q.length) {
-      const s = st(); IDS.forEach((i) => { if (HUB.branches.every(([b]) => s.fc[`${i}.${b}`] === 1) && !s.done[i]) s.done[i] = true; }); save(s); drawSteps();
+      const s = st(); IDS.forEach((i) => { if (HUB.branches.every(([b]) => s.fc[`${i}.${b}`] === 1) && !s.done[i]) s.done[i] = true; }); s.fcAt = Date.now(); save(s); drawSteps();
       el.innerHTML = `<div class="hb-res"><span>${ok / N >= 0.8 ? "🔥" : "📚"}</span><h3 dir="ltr">${ok} / ${N}</h3><p>عرفتها من أول مرة. ${again.size ? `${pl(again.size, "بطاقة")} رجعتلك لأن ما عرفتها.` : ""}</p>
         <div class="hb-row"><button class="btn primary" id="hb-c2">جولة ثانية</button><button class="btn" id="hb-c3">🎯 الامتحان التجريبي</button></div></div>`;
       el.prepend(backBtn(el));
@@ -567,8 +608,8 @@ function cards(el, ids, keys = null) {
     el.prepend(backBtn(el));
     const flip = () => { $(".f", el).hidden = true; $(".bk", el).hidden = false; $("#hb-flip", el).hidden = true; $(".hb-fcb", el).hidden = false; };
     $("#hb-flip", el).onclick = flip; $("#hb-fcard", el).onclick = flip;
-    $("#hb-ok", el).onclick = () => { if (!again.has(Q[k])) ok++; const key = Q[k]; upd((s) => { s.fc[key] = 1; }); k++; draw(); };
-    $("#hb-no", el).onclick = () => { const key = Q[k]; upd((s) => { s.fc[key] = 0; }); if (!again.has(key)) { again.add(key); Q.push(key); } k++; draw(); };
+    $("#hb-ok", el).onclick = () => { if (!again.has(Q[k])) ok++; const key = Q[k]; upd((s) => { s.fc[key] = 1; }); MB.right(`card:${key}`); k++; draw(); };
+    $("#hb-no", el).onclick = () => { const key = Q[k]; upd((s) => { s.fc[key] = 0; }); MB.add(mCard(i, b)); if (!again.has(key)) { again.add(key); Q.push(key); } k++; draw(); };
   };
   draw();
 }
@@ -708,6 +749,7 @@ export const hubKit = {
   refresh: () => { refreshCard(); if (B && document.body.contains(B)) drawSteps(); },
   open: (tab, then) => { openHub(tab, { classic: true }).then(() => { if (then === "cards") cardsSetup($("#hb-body", B)); else if (then === "quick") pickScope($("#hb-body", B), "⚡ أسئلة سريعة", (ids) => quick($("#hb-body", B), ids)); else if (then === "mock") mockSetup($("#hb-body", B)); }); },
   cardsFor: (ids) => openHub("train", { classic: true }).then(() => cards($("#hb-body", B), ids)),
+  cardsUnk: () => openHub("train", { classic: true }).then(() => { const unk = Object.entries(st().fc || {}).filter(([, v]) => v === 0).map(([k]) => k); if (unk.length) cards($("#hb-body", B), null, unk); else cardsSetup($("#hb-body", B)); }),
   q18For: (ids) => openHub("train", { classic: true }).then(() => q18($("#hb-body", B), ids)),
   fileImgs, kName, zoomList, checkA,
   quickFor: (ids) => openHub("train", { classic: true }).then(() => quick($("#hb-body", B), ids))
