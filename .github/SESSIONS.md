@@ -11,6 +11,8 @@
       - `bid` البلاغ لحد 200.
       - إضافة الطالب للحزم صارت بوقت السيرفر بس (`updatedAt == request.time`).
     - النشر بنفس الـ commit (`publish.json` → `sec-v6b`).
+    - **✅ انتشرت:** المنشور كان v6 بالضبط، والناتج طابق، وبعد النشر = v6.1. البصمة الحقيقية `2ae6c70a…`، وثبّتتها بكل مكان (`PREV`: v6.1 ← v6).
+  - **`sec-cleanup`:** انشالت `tgToken` و`tgChat` من `config/private`. الباقي: `driveClientId`، `driveEmail`، `ghDispatch`، `webhookUrl`.
     - `rules_publish.py` صار يتعامل ويا أي `sec-*` بنفس القفل.
   - **حقن عن طريق الأرقام:** الليدر والأكاديمي يكتبون بـ `qbank` كامل (حتى `_index`). أرقام منه چانت تنطبع بدون تهريب:
     - `qbank.js`: `q.rep`، `x.n`، `n`.

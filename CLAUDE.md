@@ -24,7 +24,9 @@
 - **لا تكتب فوق المستودع:** لا `rm -rf` ولا نسخ مجلد فوقه. الشغل يكون تعديلات بمكانها.
 - **`sw.js`:** رقم الكاش دائماً أعلى من رقم المستودع الحالي (اسحب أول).
 - **قواعد Firestore:**
-  - المنشورة هسة **v6** (بصمة `e2bd41e8…`) = v5 + أمان (`.github/rules/sec-v6.json`). الرجوع خطوة: `publish.json` ← `rollback` ويا `"at"` جديد.
+  - المنشورة هسة **v6.1** (بصمة `2ae6c70a…`) = v5 + أمان (`.github/rules/sec-v6.json` ثم `sec-v6b.json`). الرجوع خطوة: `publish.json` ← `rollback` ويا `"at"` جديد (وقت UTC كامل).
+  - أي نسخة جديدة: ملف تبديلات `.github/rules/sec-<اسم>.json` (from = بصمة المنشور، to_redacted = بصمة الناتج بدون إيميل) ← `publish.json` ← `sec-<اسم>`.
+  - **لا `FIREBASE_SA` ويا npm/gradle بنفس الـ job أبداً** (أسرار الـ job كلها بذاكرة الـ runner).
   - النشر والاسترجاع بـ commit بس (`publish.json`، `restore/request.json`) — زر Run انشال منهم.
   - أي تعديل يمر بمحادثة المنصة ← workflow **rules-publish**: مقفول بالبصمة، ويمر باختبارات المحاكي، وبيه rollback.
   - لا تطلب من حسن يلصق ملف قواعد كامل بالكونسول.
