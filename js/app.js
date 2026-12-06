@@ -68,7 +68,7 @@ setInterval(pressBar, 30e3);
   S.api.onAuth(async (u) => {
     S.unsubs.forEach((f) => f()); S.unsubs = [];
     Object.assign(S, { bootErr: false, user: u, profile: undefined, anns: [], live: [], older: [], annsLoaded: false, known: null, users: null, roster: null, reads: new Map(), checked: new Set() });
-    if (!u) { let g = false; try { g = sessionStorage.getItem("mucom50.guest") === "1"; } catch {} return g ? enterGuest() : render(); }
+    if (!u) { let g = false; try { g = sessionStorage.getItem("mucom50.guest") === "1"; } catch {} if (g) return enterGuest(); render(); return relogin(); }
     S.guest = false; try { sessionStorage.removeItem("mucom50.guest"); } catch {}
     render();
     // الإعدادات العامة + الملف الشخصي: نحفظ آخر نسخة بالتلفون. إذا السيرفر ما رد (ضغط/نت)
@@ -248,6 +248,16 @@ export async function enterGuest() {
 function exitGuest() {
   try { sessionStorage.removeItem("mucom50.guest"); } catch {}
   Object.assign(S, { guest: false, user: null, profile: undefined, tab: "feed" }); render();
+}
+// رجع من صفحة دخول Google اللي علگت (__/auth/rescue.js ← ?relogin=1): نكمّل الدخول مرة وحدة بنفس الصفحة
+function relogin() {
+  if (!/[?&]relogin=/.test(location.search)) return;
+  const q = location.search.replace(/([?&])relogin=[^&]*&?/, "$1").replace(/[?&]$/, "");
+  try { history.replaceState(history.state, "", location.pathname + q + location.hash); } catch {}
+  let again = false; try { again = sessionStorage.getItem("mucom50.relogin") === "1"; sessionStorage.setItem("mucom50.relogin", "1"); } catch {}
+  if (again) return toast("اضغط «الدخول بحساب Google» مرة ثانية");
+  toast("نكمّل تسجيل الدخول…");
+  setTimeout(() => S.api.signIn().catch((err) => { console.error(err); toast("فشل تسجيل الدخول، حاول مرة ثانية", "err"); }), 700);
 }
 async function doLogin(e) {
   const b = e.currentTarget; b.disabled = true;

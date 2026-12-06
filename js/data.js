@@ -28,6 +28,16 @@ function pressure(e) {
   if (k === "quota" || !was) PRESS_KIND = k; // «الحصة خلصت» تبقى هي السبب لحد ما تنتهي المدة
   try { window.dispatchEvent(new CustomEvent("mucom:pressure", { detail: { kind: PRESS_KIND, code: e.code } })); } catch {}
 }
+// الدخول بنفس الصفحة (بدل نافذة منبثقة): بالتلفون والآيباد والتطبيق المثبّت — بشرط ملفات الدخول على نفس النطاق
+export function redirectFirst(cfg, env = globalThis) {
+  try {
+    if (!cfg || cfg.authDomain !== env.location.hostname) return false;
+    const n = env.navigator || {}, ua = n.userAgent || "";
+    const touchMac = /Macintosh/.test(ua) && n.maxTouchPoints > 1; // آيباد يعرّف نفسه Mac
+    const app = (env.matchMedia && (env.matchMedia("(display-mode: standalone)").matches || env.matchMedia("(display-mode: fullscreen)").matches)) || n.standalone === true || String(env.document && env.document.referrer).startsWith("android-app://");
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || touchMac || !!app;
+  } catch { return false; }
+}
 // يتحدد عند الإقلاع: إعدادات config.js، أو تلقائياً من Firebase Hosting، وإلا وضع تجريبي
 export let DEMO = true;
 export let CONFIG = null;
@@ -69,7 +79,13 @@ async function firebaseApi(firebaseConfig, opts = {}) {
   const db = F.initializeFirestore(app, { localCache: opts.memory ? F.memoryLocalCache() : F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
   const provider = new A.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  A.getRedirectResult(auth).catch(() => {});
+  // إذا الدخول بنفس الصفحة رجع بخطأ: نبيّنه للطالب بدل ما يرجع للصفحة الأولى بصمت
+  A.getRedirectResult(auth).catch((e) => {
+    const c = (e && e.code) || ""; console.warn("redirect", e);
+    if (!c || /no-auth-event|redirect-cancelled|popup-closed/.test(c)) return;
+    const msg = /network/.test(c) ? "النت ضعيف وما كمل الدخول — جرّب مرة ثانية" : /unauthorized-domain/.test(c) ? "الدخول من هذا الرابط مو مفعّل — افتح mucom50.github.io" : "ما كمل تسجيل الدخول — جرّب مرة ثانية";
+    setTimeout(() => import("./ui.js").then((m) => m.toast(msg, "err")).catch(() => {}), 1200);
+  });
 
   const isDoc = (p) => p.split("/").length % 2 === 0;
   const ref = (p) => (isDoc(p) ? F.doc(db, p) : F.collection(db, p));
@@ -102,6 +118,10 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     demo: false,
     onAuth(cb) { return A.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email, displayName: u.displayName } : null)); },
     async signIn() {
+      // بالتلفون وبالتطبيق المثبّت: الدخول بنفس الصفحة (redirect). النافذة المنبثقة تفتح Google بتبويب ثاني،
+      // ولمّا Google يرجّع لـ mucom50.github.io/__/auth/handler أندرويد يفتحه داخل التطبيق المثبّت (نافذة غير النافذة اللي بدت)
+      // فتطلع «missing initial state». ملفات الدخول على نفس نطاقنا، فالـ redirect يشتغل بكل المتصفحات (آيفون وأندرويد).
+      if (redirectFirst(firebaseConfig)) return A.signInWithRedirect(auth, provider);
       try { await A.signInWithPopup(auth, provider); }
       catch (e) {
         const c = (e && e.code) || "";
