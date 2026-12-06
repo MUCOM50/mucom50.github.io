@@ -8,11 +8,13 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 1"
-permissions:
-  contents: write
+permissions: {}
+concurrency: { group: auth-helpers, cancel-in-progress: false }
 jobs:
   fetch:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }   # بس هالـ job، وما يستعمل أي سر
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Download helper files
