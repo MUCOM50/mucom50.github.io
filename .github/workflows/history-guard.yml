@@ -1,0 +1,28 @@
+# 🧹 حارس التاريخ: يوم 2026-12-06 انكتب تاريخ المستودع من جديد حتى تنشال التبليغات القديمة (بيها أسماء ودرجات).
+#    إذا أحد سوّى git pull (merge) من نسخة قبل هذا اليوم ودفعها، التبليغات القديمة ترجع — هذا الفحص يحمرّ وينبّه.
+#    (الصحيح بعد إعادة الكتابة: git fetch && git reset --hard origin/main، أو git pull --rebase)
+name: history-guard
+on:
+  push:
+    branches: [main]
+permissions: {}
+concurrency: { group: history-guard, cancel-in-progress: true }
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Old announcements must not come back
+        run: |
+          n=$(git rev-list --count HEAD -- __/ai); bad=0
+          for c in $(git rev-list HEAD -- __/anns.json); do
+            git cat-file -e "$c:__/anns.json" 2>/dev/null || continue
+            git show "$c:__/anns.json" | grep -q '"fmt": *2' || bad=$((bad + 1))
+          done
+          if [ "$n" != "0" ] || [ "$bad" != "0" ]; then
+            echo "::error::⛔ التبليغات القديمة رجعت لتاريخ main ($bad نسخة قديمة، $n commit بصور __/ai) — أحد دمج نسخة قبل 2026-12-06. لازم تنشال من جديد."; exit 1
+          fi
+          echo "✅ التاريخ نظيف"
