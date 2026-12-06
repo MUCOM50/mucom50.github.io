@@ -40,6 +40,16 @@ try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كرو
         new_ = m.where(filter=FieldFilter("at", ">", since)).count().get()[0][0].value if since else None
         lg.append({"wk": w.id, "A": d.get("A", 0), "B": d.get("B", 0), "subs": {k: v for k, v in d.items() if len(k) == 2}, "members": tot, "membersSinceRules": new_})
     out["league"] = lg
+    # خزنة الطالب (v5): هل نسخ الطلاب الاحتياطية دا تنقبل بعد آخر نشر؟ — فحص يدوي بس (push) لأنه يقرا مستند لكل طالب
+    if os.environ.get("GITHUB_EVENT_NAME") == "push" and since:
+        us = [d.id for d in db.collection("users").select([]).stream()]
+        have = newer = 0
+        for i in range(0, len(us), 300):
+            for snap in db.get_all([db.document(f"users/{u}/notes/_vault0") for u in us[i:i + 300]]):
+                if not snap.exists: continue
+                have += 1; at = (snap.to_dict() or {}).get("updatedAt")
+                if at and at > since: newer += 1
+        out["vault"] = {"users": len(us), "withBackup": have, "backupsSinceRules": newer}
 except Exception as e: out["leagueErr"] = f"{type(e).__name__}: {str(e)[:160]}"
 print(json.dumps({k: v for k, v in out.items() if k not in ("league",)}, ensure_ascii=False))
 print("league weeks:", [(x["wk"], x.get("members"), x.get("membersSinceRules")) for x in out.get("league", [])])
