@@ -3,7 +3,9 @@
 #               والناتج لازم يطلع v3 بالضبط (نفس الملف اللي عند الممثل) — أي اختلاف = ما نلمس شي
 #   isle-v4   : المنشور لازم يكون v3 بالضبط → نضيف قسم «جزيرة الكنز» (.github/rules/isle-v4.block) بآخر القواعد بس
 #               والناتج لازم يطلع v4 بالضبط
-#   rollback  : يرجّع النسخة اللي قبل المنشورة (v4 → v3 → v1) من النسخ المحفوظة بسيرفر Firebase
+#   vault-v5  : المنشور لازم يكون v4 بالضبط → نبدّل أقسام users الأربعة (done/notes/saved/meta) بس، حرفياً من .github/rules/vault-v5.json
+#               (خزنة الطالب js/vault.js: السيرفر يقبل بس قطع النسخة _vault0..39) والناتج لازم يطلع v5 بالضبط
+#   rollback  : يرجّع النسخة اللي قبل المنشورة (v5 → v4 → v3 → v1) من النسخ المحفوظة بسيرفر Firebase
 # القواعد ما تنحفظ بالمستودع (بيها إيميل المالك): تنقرا من السيرفر نفسه، وما ينطبع منها ولا سطر — التقرير الكامل يتشفّر
 import json, os, re, sys, hashlib
 from google.oauth2 import service_account
@@ -12,8 +14,9 @@ from google.auth.transport.requests import AuthorizedSession
 V1 = "dbbd87747ae53977dad4dff00f417435a6358c43d89cdebfdb53f9bbbc0b3816"
 V3 = "11f6d1759f94c2e5a77aa60298470364395e619ea704ab1984405a4e0761bda8"
 V4 = "5e4d53fabecfe1d176544a19e3cd2495216e99a46271ea66fac39307bbe6d703"
-NAME = {V1: "v1", V3: "v3", V4: "v4"}
-PREV = {V4: V3, V3: V1}          # الرجوع: v4 ← v3 ← v1
+V5 = "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed"
+NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5"}
+PREV = {V5: V4, V4: V3, V3: V1}          # الرجوع: v5 ← v4 ← v3 ← v1
 API = "https://firebaserules.googleapis.com/v1"
 ROOT = os.environ.get("GITHUB_WORKSPACE", ".")
 OUT = os.environ.get("OUT", "")
@@ -95,6 +98,22 @@ elif action == "isle-v4":
         say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}", body=r.text[:1500]); done(1, result="create-failed")
     rs = r.json()["name"]; say("انحفظت النسخة الجديدة بالسيرفر (بعدها مو منشورة)", ruleset=rs)
     point_release(rs)
+elif action == "vault-v5":
+    if h0 == V5: say("v5 منشورة أصلاً — ما يحتاج شي ✅"); done(0, result="already")
+    if h0 != V4: say(f"⛔ المنشور مو v4 ({label(h0)}) — لازم v4 أول (isle-v4). ما لمست شي"); done(1, result="not-v4")
+    spec = json.load(open(os.path.join(ROOT, ".github/rules/vault-v5.json"), encoding="utf-8"))
+    new = norm(f0["content"])
+    for i, r in enumerate(spec["replace"]):
+        if new.count(r["old"]) != 1: say(f"⛔ القسم {i + 1} ما موجود مرة وحدة بالضبط — ما نشرت شي"); done(1, result="block-missing")
+        new = new.replace(r["old"], r["new"])
+    new += "\n"; h1 = sha(new)
+    if h1 != V5: say(f"⛔ الناتج مو v5 بالضبط (بصمة {h1[:12]}) — ما نشرت شي"); done(1, result="mismatch")
+    say(f"الناتج = v5 بالضبط ✅ (تبدّلت {len(spec['replace'])} أقسام بـ users بس، والباقي حرفياً نفس المنشور)")
+    r = ses.post(f"{API}/projects/{pid}/rulesets", json={"source": {"files": [{"name": f0.get("name") or "firestore.rules", "content": new}]}}, timeout=60)
+    if r.status_code != 200:
+        say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}", body=r.text[:1500]); done(1, result="create-failed")
+    rs = r.json()["name"]; say("انحفظت النسخة الجديدة بالسيرفر (بعدها مو منشورة)", ruleset=rs)
+    point_release(rs)
 elif action == "rollback":
     if h0 not in PREV: say(f"⛔ المنشور ({label(h0)}) ما إله نسخة سابقة معروفة — ما لمست شي"); done(1, result="unknown-live")
     want_prev = PREV[h0]
@@ -114,7 +133,7 @@ else:
     say(f"⛔ أمر غير معروف: {action}"); done(1)
 
 R1, f1 = live(); h1 = sha(f1["content"])
-want = {"league-v3": V3, "isle-v4": V4}.get(action) or PREV.get(h0)
+want = {"league-v3": V3, "isle-v4": V4, "vault-v5": V5}.get(action) or PREV.get(h0)
 rep["after"] = {"ruleset": R1["rulesetName"], "updated": R1.get("updateTime"), "sha": h1}
 ok = h1 == want
 say(("✅ " if ok else "⛔ ") + f"المنشور هسة: {label(h1)} (بصمة {h1[:12]})" + ("" if ok else " — مو اللي متوقع!"))

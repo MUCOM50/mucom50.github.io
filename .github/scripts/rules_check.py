@@ -7,7 +7,8 @@ KNOWN = {
     "dbbd87747ae53977dad4dff00f417435a6358c43d89cdebfdb53f9bbbc0b3816": "v1 — نسخة الزون (قبل تشديد الدوري)",
     "cfe1e246139dda10541f99a766d92314a65f559a2164bce747aaedbdc45f1cc6": "v2 — الدوري مشدّد (بدون سجل الطالب)",
     "11f6d1759f94c2e5a77aa60298470364395e619ea704ab1984405a4e0761bda8": "v3 — الدوري مشدّد + سجل لكل طالب",
-    "5e4d53fabecfe1d176544a19e3cd2495216e99a46271ea66fac39307bbe6d703": "v4 ✅ — v3 + جزيرة الكنز",
+    "5e4d53fabecfe1d176544a19e3cd2495216e99a46271ea66fac39307bbe6d703": "v4 — v3 + جزيرة الكنز",
+    "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed": "v5 ✅ — v4 + خزنة الطالب (السيرفر يقبل بس قطع النسخة _vault)",
 }
 info = json.loads(os.environ["SA"]); pid = info["project_id"]
 ses = AuthorizedSession(service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/firebase.readonly"]))
