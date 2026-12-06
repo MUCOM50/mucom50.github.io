@@ -132,7 +132,7 @@ elif action.startswith("sec-") and re.fullmatch(r"sec-[a-z0-9]+", action):
     except SystemExit: say("⛔ قسم من التبديلات ما موجود مرة وحدة بالضبط — ما نشرت شي"); done(1, result="block-missing")
     h1 = sha(new); V6_BUILT = h1; NAME[h1] = action
     if sha(sp_redact(new)) != spec["to_redacted"]: say(f"⛔ الناتج مو {action} بالضبط — ما نشرت شي"); done(1, result="mismatch")
-    say(f"الناتج = {action} بالضبط ✅ (تبدّلت {len(spec['replace'])} أقسام بس، والباقي حرفياً نفس المنشور)", built=h1)
+    say(f"الناتج = {action} بالضبط ✅ (تبدّلت {len(spec['replace'])} أقسام بس، والباقي حرفياً نفس المنشور) — بصمة الناتج: {h1}", built=h1)
     r = ses.post(f"{API}/projects/{pid}/rulesets", json={"source": {"files": [{"name": f0.get("name") or "firestore.rules", "content": new}]}}, timeout=60)
     if r.status_code != 200:
         say(f"⛔ Firebase رفض النسخة (ما انتشرت): {r.status_code}", body=r.text[:1500]); done(1, result="create-failed")

@@ -22,6 +22,8 @@ export function needMember() {
 }
 export const isStaff = () => role() === "admin" || role() === "assistant";
 export const isAdmin = isStaff;
+// 🛡️ الممثل نفسه (مو المساعد): هو بس يعطي أو يشيل صلاحيات (الدور، ليدر، مشرف) — القواعد v6.2 تفرضها هم
+export const isOwner = () => role() === "admin";
 export const isOwner = () => !!S.profile && S.profile.role === "admin" && S.profile.code === "V1";
 // الليدر: إدارة جزئية — يقبل ويطابق طلاب كروبه فقط، وما ينشر تبليغات
 export const isLeader = () => role() === "leader" && !!(S.profile && S.profile.leaderOf) && S.profile.status === "approved";

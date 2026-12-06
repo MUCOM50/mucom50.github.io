@@ -1,7 +1,7 @@
 // تبويب «الإدارة»: الطلاب، المطابقة، القائمة الرسمية، البطاقات الشخصية، المسودات، السجل، الإعدادات
 import { GROUPS, SERIES, ROLES, NOW, STAGE_NAMES } from "./data.js";
 import { STAGES, DEFAULT_SUBJECTS } from "./config.js";
-import { S, isAdmin, isStaff, isLeader, audit, getUsers, currentStage, getSubjects } from "./state.js";
+import { S, isAdmin, isStaff, isLeader, audit, getUsers, currentStage, getSubjects, isOwner } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDateTime, ago, icon, normName, nameScore, cleanName, nameKey, readTable, guessCol, downloadCSV, today, targetLabel } from "./ui.js";
 import { openCompose, publish } from "./compose.js";
 import { secSite } from "./site.js";
@@ -78,9 +78,9 @@ export async function approveWith(u, r, kind) {
   if (code && S.users.some((x) => x.uid !== u.uid && (x.code || "").toUpperCase() === code.toUpperCase())) throw new Error(`الكود ${code} مستخدم لحساب ثاني`);
   const patch = { status: "approved", code, officialName: r.name, name: r.name, k3: nameKey(r.name), subgroup: r.subgroup, mainGroup: r.subgroup[0], match: kind };
   // الصفة من القائمة الرسمية: المساعد والليدر ياخذون دورهم تلقائياً (الممثل فقط يقدر يمنح الأدوار)
-  if (isAdmin() && (r.role === "assistant" || r.role === "leader") && u.role === "student") {
+  if (isOwner() && (r.role === "assistant" || r.role === "leader") && u.role === "student") {
     patch.role = r.role; patch.leaderOf = r.role === "leader" ? r.subgroup : "";
-  }
+  } else if ((r.role === "assistant" || r.role === "leader") && u.role === "student") setTimeout(() => toast("انقبل كطالب — الصفة (مساعد/ليدر) يعطيها الممثل بس"), 600);
   await S.api.batch([{ op: "update", path: `users/${u.uid}`, data: patch }, { op: "update", path: `roster/${r.id}`, data: { claimedBy: u.uid } }]);
   Object.assign(u, patch); r.claimedBy = u.uid;
   audit("approve", u.uid, `${r.name} · ${code} · ${kind}${patch.role ? " · " + ROLES[patch.role] : ""}`);
@@ -202,10 +202,10 @@ function openUser(uid) {
     </div>
     <label class="field"><span>الاسم</span><input name="name" value="${esc(u.name)}" maxlength="80"></label>
     <div class="field"><span>الحالة</span><div class="seg">${[["approved", "مقبول"], ["pending", "قيد المراجعة"], ["rejected", "مرفوض"]].map(([k, t]) => `<button type="button" class="seg-b ${u.status === k ? "on" : ""}" data-st="${k}" ${self ? "disabled" : ""}>${t}</button>`).join("")}</div></div>
-    ${isAdmin() ? `<div class="two">
+    ${isOwner() ? `<div class="two">
       <label class="field"><span>الدور</span><select name="role" ${self ? "disabled" : ""}>${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="field"><span>قائد على كروب</span><select name="leaderOf"><option value="">—</option>${GROUPS.map((g) => `<option ${g === u.leaderOf ? "selected" : ""}>${g}</option>`).join("")}</select></label></div>` : ""}
-    ${isAdmin() && !self && !["admin", "assistant"].includes(u.role) ? `<div class="field"><span>صلاحيات إضافية <em>(فوك دوره الأساسي)</em></span><label class="switch"><input type="checkbox" name="pl" ${(u.perms || []).some((x) => x === "academic" || x === "lectures") ? "checked" : ""}><i></i><span>🎓 مشرف أكاديمي <em>(ينشر ويعدّل المحاضرات والملازم، يرفع ملاحظات الطلبة ويحذف المخالف، يضيف أسئلة وامتحانات للبنك ويراجع أسئلة الطلبة، ويجهّز المساعد — بدون تبليغات أو قبول حسابات أو إعدادات)</em></span></label></div>` : ""}
+    ${isOwner() && !self && !["admin", "assistant"].includes(u.role) ? `<div class="field"><span>صلاحيات إضافية <em>(فوك دوره الأساسي)</em></span><label class="switch"><input type="checkbox" name="pl" ${(u.perms || []).some((x) => x === "academic" || x === "lectures") ? "checked" : ""}><i></i><span>🎓 مشرف أكاديمي <em>(ينشر ويعدّل المحاضرات والملازم، يرفع ملاحظات الطلبة ويحذف المخالف، يضيف أسئلة وامتحانات للبنك ويراجع أسئلة الطلبة، ويجهّز المساعد — بدون تبليغات أو قبول حسابات أو إعدادات)</em></span></label></div>` : ""}
     <input type="hidden" name="status" value="${u.status}">
     <button class="btn primary block" type="submit">حفظ</button>
     ${isAdmin() && !self ? `<button class="btn danger block" type="button" id="udel">حذف الحساب</button>` : ""}</form>`);
@@ -218,8 +218,8 @@ function openUser(uid) {
     if (code && S.users.some((x) => x.uid !== uid && (x.code || "").toUpperCase() === code)) return toast(`الكود ${code} مستخدم لحساب ثاني`, "err");
     const patch = { code, status: f.status.value, name: cleanName(f.name.value), subgroup: f.subgroup.value, mainGroup: f.subgroup.value[0] };
     patch.k3 = nameKey(patch.name);
-    if (isAdmin() && f.role && !self) { patch.role = f.role.value; patch.leaderOf = patch.role === "leader" ? f.leaderOf.value || f.subgroup.value : ""; }
-    if (isAdmin() && f.pl && !self) { const had = (u.perms || []).some((x) => x === "academic" || x === "lectures"); if (f.pl.checked !== had) patch.perms = f.pl.checked ? [...new Set([...(u.perms || []).filter((x) => x !== "lectures"), "academic"])] : (u.perms || []).filter((x) => x !== "academic" && x !== "lectures"); }
+    if (isOwner() && f.role && !self) { patch.role = f.role.value; patch.leaderOf = patch.role === "leader" ? f.leaderOf.value || f.subgroup.value : ""; }
+    if (isOwner() && f.pl && !self) { const had = (u.perms || []).some((x) => x === "academic" || x === "lectures"); if (f.pl.checked !== had) patch.perms = f.pl.checked ? [...new Set([...(u.perms || []).filter((x) => x !== "lectures"), "academic"])] : (u.perms || []).filter((x) => x !== "academic" && x !== "lectures"); }
     const changes = Object.keys(patch).filter((k) => k === "perms" || patch[k] !== u[k]);
     if (!changes.length) return closeSheet();
     try {

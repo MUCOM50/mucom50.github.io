@@ -1,0 +1,15 @@
+{
+ "from": "2ae6c70afc700c0efb1496afb5c918c8a7a2112cdde6a86fd6d420cf187c6e48",
+ "to_redacted": "7dd5296a5c5b923a77f78e6fde0810cbea5f25a6fcc858250635a339aad9a617",
+ "note": "v6.2: المساعد يقبل ويعدّل الحسابات عادي، بس تغيير الصلاحيات (الدور، ليدر أي كروب، الأذونات) للممثل بس — قرار حسن 2026-12-06",
+ "replace": [
+  {
+   "old": "    function isAdmin() { return isStaff(); }",
+   "new": "    function isAdmin() { return isStaff(); }\n    // v6.2: الممثل نفسه (role == 'admin') — هو بس يغيّر الصلاحيات (الدور، ليدر أي كروب، الأذونات)\n    function isOwnerAdmin() { return hasProfile() && me().role == 'admin' && me().status == 'approved'; }\n    function samePowers() {\n      return nd().role == resource.data.role && nd().get('leaderOf', '') == resource.data.get('leaderOf', '')\n        && nd().get('perms', []) == resource.data.get('perms', []);\n    }"
+  },
+  {
+   "old": "          && (userId == uid()\n              ? (nd().role in ['admin','assistant'] && nd().status == 'approved')\n              : (!ownerDoc(resource.data) && nd().code != 'V1'))\n        );",
+   "new": "          && (userId == uid()\n              ? (nd().role in ['admin','assistant'] && nd().status == 'approved')\n              : (!ownerDoc(resource.data) && nd().code != 'V1'))\n          && (isOwnerAdmin() || samePowers())\n        );"
+  }
+ ]
+}
