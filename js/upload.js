@@ -1,6 +1,6 @@
 // رفع الملازم مباشرة من الموقع: تختار الملفات من التلفون ← تنرفع على Google Drive مالتك ← تنضاف كمحاضرات بروابطها
 // يحتاج: Google Drive API مفعّل بمشروع Firebase + Client ID وإيميل حساب الرفع بالإعدادات. صلاحية drive.file (المنصة تشوف بس الملفات اللي هي رفعتها)
-import { S, audit } from "./state.js";
+import { S, audit, getLecturesOf } from "./state.js";
 import { NOW } from "./data.js";
 import { $, $$, esc, toast, openSheet, closeSheet, parseNum, numLabel } from "./ui.js";
 
@@ -77,88 +77,199 @@ export function guessTitle(name) {
 const kindOf = (f) => (/\.pptx?$/i.test(f.name) ? "PPT" : /\.pdf$/i.test(f.name) ? "PDF" : /\.docx?$/i.test(f.name) ? "Word" : "ملف");
 const mb = (n) => (n / 1048576).toFixed(1);
 
-/* opts: {SUBJ, subj, kind, section, sections, KINDS, existing(subj,kind,section)->lectures, done()} */
+/* ---------- 📤 رفع ملازم ذكي (الكادر ورافعي الملازم) ----------
+   تختار الملفات بس ← المنصة تقرا الصفحة الأولى من كل ملزمة (نص، أو صورة إذا مصوّرة) ← المساعد يعرف المادة والنوع والقسم والرقم والعنوان
+   ← تتأكد (والمشكوك بيه ينفتح وحده) ← «ارفع»: Drive + المحاضرة (أو تنضاف لمحاضرة موجودة بنفس الرقم) + تبليغ اختياري.
+   بدون مساعد: نفس الشي بس من اسم الملف والمكان اللي فتحت منه. المساعد ما يشوف غير الملزمة وأسماء المواد والأقسام. */
+const PDFJS = new URL("../vendor/pdfjs/pdf.min.mjs", import.meta.url).href;
+const WORKER = new URL("../vendor/pdfjs/pdf.worker.min.mjs", import.meta.url).href;
+const CMAPS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/cmaps/";
+async function firstPage(file) {
+  if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return { text: "", pages: 0, img: "" };
+  try {
+    const pdfjs = await import(PDFJS); pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
+    const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: CMAPS, cMapPacked: true }), doc = await task.promise;
+    let text = "", img = "";
+    for (let i = 1; i <= Math.min(2, doc.numPages) && text.length < 1200; i++) { const c = await (await doc.getPage(i)).getTextContent(); text += " " + c.items.map((x) => x.str).join(" "); }
+    text = text.replace(/\s+/g, " ").trim().slice(0, 1200);
+    if (text.length < 40) { // مصوّرة (سكانر): الصفحة الأولى صورة صغيرة
+      const pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: Math.min(2, 1100 / Math.max(v0.width, v0.height)) });
+      const c = document.createElement("canvas"); c.width = Math.round(v.width); c.height = Math.round(v.height);
+      await pg.render({ canvasContext: c.getContext("2d"), viewport: v }).promise; pg.cleanup();
+      img = c.toDataURL("image/jpeg", 0.7).split(",")[1];
+    }
+    const pages = doc.numPages; task.destroy().catch(() => {});
+    return { text, pages, img };
+  } catch (e) { console.warn("pdf", e); return { text: "", pages: 0, img: "" }; }
+}
+const UP_SYS = `You file lecture handouts (PDF/PPT) uploaded by the class admins of a medical college. For each file decide where it belongs and how to name it. Reply with JSON only:
+{"files":[{"i":0,"subject":"","kind":"theory","section":"","number":null,"numTo":null,"title":"","conf":0.9}]}
+Rules:
+- "subject": one subject id from the COURSE MAP. "kind": "theory" for lectures, "practical" for labs/practicals.
+- "section": copy an existing section name from the map exactly when the topic fits. If that subject+kind keeps its lectures under "" (no section), use "". Only if nothing fits, give a short new English section name in the same style as the existing ones.
+- "number": the lecture/lab number written in the file name or first page ("lec 3", "Lab 10", "محاضرة 4", "L3"); "Lec 4 + 5" → number 4, numTo 5. Not written → null. Never count or guess it.
+- "title": the handout's real topic as written on its first page or in the file name (e.g. "Antiarrhythmic Drugs", "Diseases of the Immune System"), in its original language, without the number, year, doctor's name, file extension or junk like IDs and dates. No topic written → "".
+- "conf": 0–1, how sure you are of subject + section.
+- Use only what the files show. Don't invent topics.`;
+
+/* opts: {SUBJ, subj, kind, section, sections, KINDS, existing(subj,kind,section)->lectures, all(subj)->lectures|null, done()} */
 export async function openUpload(o) {
   if (!demo()) await cfg().catch(() => {});
   let files = [];
-  const b = openSheet(`<div class="form"><h2>📤 رفع ملازم</h2>
-    <p class="muted small">اختار الملفات من تلفونك. كل ملف ينرفع على Google Drive الدفعة وينضاف محاضرة بالقسم ويا رابطه.${useRelay() ? "" : " أول مرة يطلب منك Google إذن."}</p>
-    <div class="two"><label class="field"><span>المادة</span><select id="us">${o.SUBJ.map((s) => `<option value="${esc(s.id)}" ${s.id === o.subj ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
-      <label class="field"><span>النوع</span><select id="uk">${Object.entries(o.KINDS).map(([k, t]) => `<option value="${k}" ${(o.kind || "theory") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
-    <label class="field"><span>القسم <em>(اختياري — العملي غالباً بدون قسم)</em></span><input id="usec" list="usecl" dir="auto" maxlength="80" value="${esc(o.section || "")}" placeholder="مثل Pharmacokinetics"><datalist id="usecl"></datalist></label>
-    ${demo() || valid() || useRelay() ? `<label class="btn file-btn block">📎 اختار الملفات (PDF / PPT)<input type="file" id="uf" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label>`
+  const LEC = {}, ANN = "mucom50.upann";
+  const sName = (id) => (o.SUBJ.find((s) => s.id === id) || {}).name || "";
+  const lecs = (sb) => LEC[sb] || (o.all && o.all(sb)) || [];
+  const need = async (sb) => { if (sb && !LEC[sb]) LEC[sb] = (o.all && o.all(sb)) || (await getLecturesOf(sb).catch(() => [])); }; // الأقسام والأرقام للمطابقة
+  const secsOf = (sb, k) => [...new Set(lecs(sb).filter((l) => l.kind === k).map((l) => (l.section || "").trim()))];
+  const match = (f) => (f.number ? lecs(f.subj).find((x) => x.kind === f.kind && (x.section || "").trim() === (f.section || "").trim() && +x.number === +f.number) || null : null);
+  const ready = demo() || valid() || useRelay();
+  let annOn = false; try { annOn = localStorage.getItem(ANN) === "1"; } catch {}
+  const b = openSheet(`<div class="form up"><h2>📤 رفع ملازم</h2>
+    <p class="muted small">اختار الملفات بس — المنصة تقرا الصفحة الأولى من كل ملزمة وتعرف مادتها وقسمها ورقمها وعنوانها. انت تتأكد وتضغط «ارفع».${useRelay() ? "" : " أول مرة يطلب منك Google إذن."}</p>
+    ${ready ? `<label class="btn file-btn block">📎 اختار الملفات (PDF / PPT)<input type="file" id="uf" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf" hidden></label>`
       : `<div class="note-card">أول شي اربط حساب الرفع (مرة كل ساعة): تروح لصفحة Google، تختار <b>${esc((CFG && CFG.driveEmail) || "حساب الرفع")}</b> وتوافق، وترجع هنا بروحك.</div><button class="btn primary block" id="ucon">🔑 ربط حساب الرفع</button>`}
     <div id="ul"></div>
-    ${isStaffNow() ? `<label class="switch"><input type="checkbox" id="uann"><i></i><span>انشر تبليغ للطلاب بعد الرفع (ويا زر يوديهم للقسم)</span></label>` : ""}
-    <button class="btn primary block" id="ugo" disabled>رفع وإضافة</button></div>`);
-  const secList = () => { $("#usecl", b).innerHTML = o.sections($("#us", b).value, $("#uk", b).value).map((x) => `<option value="${esc(x)}">`).join(""); };
-  $("#us", b).onchange = secList; $("#uk", b).onchange = secList; secList();
-  // ملف رقمه نفس رقم محاضرة موجودة بنفس القسم ← ينضاف إلها بدل ما يسوي محاضرة جديدة
-  const match = (f) => { const sec = $("#usec", b).value.trim(); if (!f.number) return null; return o.existing($("#us", b).value, $("#uk", b).value, sec).find((x) => +x.number === +f.number) || null; };
-  $("#usec", b).addEventListener("input", () => draw());
-  const draw = () => {
-    $("#ul", b).innerHTML = files.length ? `<div class="up-list">${files.map((f, i) => `<div class="up-it" data-i="${i}"><div class="up-r"><input data-t="${i}" value="${esc(f.title)}" dir="auto"><input data-n="${i}" type="text" maxlength="9" dir="ltr" value="${esc(numLabel(f) || "")}" placeholder="# أو 2+3"><button class="lnk danger-t" data-x="${i}">✕</button></div>
-      <small class="muted">${esc(f.file.name)} · ${mb(f.file.size)} MB · ${kindOf(f.file)}</small>${(() => { const ex = match(f); return ex ? `<small class="up-m">↪ ينضاف للمحاضرة الموجودة «${esc(ex.title)}» (رقم ${ex.number})</small>` : ""; })()}<div class="up-bar"><i style="width:${(f.p || 0) * 100}%"></i></div>${f.err ? `<small class="danger-t">${esc(f.err)}</small>` : ""}</div>`).join("")}</div>` : "";
-    $$("[data-t]", b).forEach((x) => (x.oninput = () => (files[+x.dataset.t].title = x.value)));
-    $$("[data-n]", b).forEach((x) => (x.oninput = () => Object.assign(files[+x.dataset.n], parseNum(x.value))));
-    $$("[data-x]", b).forEach((x) => (x.onclick = () => { files.splice(+x.dataset.x, 1); draw(); }));
-    $("#ugo", b).disabled = !files.length;
+    ${isStaffNow() ? `<label class="switch"><input type="checkbox" id="uann" ${annOn ? "checked" : ""}><i></i><span>انشر تبليغ للطلاب بعد الرفع (ويا زر يوديهم للقسم)</span></label>` : ""}
+    <button class="btn primary block" id="ugo" disabled>ارفع</button></div>`);
+  const opt = (v, t, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(t)}</option>`;
+  const row = (f, i) => {
+    const ex = match(f);
+    const place = f.st === "ai" ? `<span class="muted">⏳ دا أقرا الملزمة…</span>`
+      : `📍 <span><bdi>${esc(sName(f.subj) || "—")}</bdi> · ${esc(o.KINDS[f.kind] || "")}${f.section ? ` · <bdi>${esc(f.section)}</bdi>` : ""} · ${f.number ? `رقم ${esc(numLabel(f))}` : "رقم تلقائي"}</span>${f.done ? "" : `<button type="button" class="ct-link" data-pl="${i}">${f.open ? "تم" : "تغيير"}</button>`}`;
+    return `<div class="up-it ${f.done ? "ok" : ""}" data-i="${i}">
+      <div class="up-r"><input data-t="${i}" value="${esc(f.title)}" dir="auto" placeholder="عنوان الملزمة" ${f.done ? "disabled" : ""}>${f.done ? "✅" : `<button class="lnk danger-t" data-x="${i}" aria-label="شيل">✕</button>`}</div>
+      <div class="up-place">${place}</div>
+      ${f.warn && !f.done ? `<small class="up-warn">⚠️ ${esc(f.warn)}</small>` : ""}
+      ${f.open && !f.done ? `<div class="up-pick"><select data-us="${i}">${f.subj ? "" : opt("", "— المادة —", true)}${o.SUBJ.map((s) => opt(s.id, s.name, s.id === f.subj)).join("")}</select>
+        <select data-uk="${i}">${Object.entries(o.KINDS).map(([k, t]) => opt(k, t, k === f.kind)).join("")}</select>
+        <input data-usec="${i}" list="usl${i}" dir="auto" maxlength="80" value="${esc(f.section)}" placeholder="القسم (العملي غالباً بدون)"><datalist id="usl${i}">${secsOf(f.subj, f.kind).filter(Boolean).map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+        <input data-n="${i}" type="text" maxlength="9" dir="ltr" value="${esc(numLabel(f) || "")}" placeholder="الرقم: 3 أو 2+3 (فارغ = التالي)"></div>` : ""}
+      <small class="muted">${esc(f.file.name)} · ${mb(f.file.size)} MB · ${kindOf(f.file)}</small>
+      ${ex && !f.done ? `<small class="up-m">↪ ينضاف للمحاضرة الموجودة «${esc(ex.title)}» (رقم ${ex.number})</small>` : ""}
+      <div class="up-bar"><i style="width:${(f.p || 0) * 100}%"></i></div>${f.err ? `<small class="danger-t">${esc(f.err)}</small>` : ""}</div>`;
   };
-  const ufi = $("#uf", b); if (ufi) ufi.onchange = (e) => {
-    const add = [...e.target.files].map((file) => ({ file, ...guessTitle(file.name) }));
-    files = [...files, ...add].sort((a, c) => (a.number || 999) - (c.number || 999)); e.target.value = ""; draw();
+  const draw = () => {
+    $("#ul", b).innerHTML = files.length ? `<div class="up-list">${files.map(row).join("")}</div>` : "";
+    const fix = async (i, fn) => { const f = files[i]; fn(f); await need(f.subj); f.isNew = !!f.section && !secsOf(f.subj, f.kind).includes(f.section); f.warn = !f.subj ? "اختار المادة" : f.isNew ? "قسم جديد — تأكد من الاسم" : ""; draw(); };
+    $$("[data-t]", b).forEach((x) => (x.oninput = () => (files[+x.dataset.t].title = x.value)));
+    $$("[data-x]", b).forEach((x) => (x.onclick = () => { files.splice(+x.dataset.x, 1); draw(); }));
+    $$("[data-pl]", b).forEach((x) => (x.onclick = () => { const f = files[+x.dataset.pl]; f.open = !f.open; draw(); }));
+    $$("[data-us]", b).forEach((x) => (x.onchange = () => fix(+x.dataset.us, (f) => (f.subj = x.value))));
+    $$("[data-uk]", b).forEach((x) => (x.onchange = () => fix(+x.dataset.uk, (f) => (f.kind = x.value))));
+    $$("[data-usec]", b).forEach((x) => (x.onchange = () => fix(+x.dataset.usec, (f) => (f.section = x.value.trim().slice(0, 80)))));
+    $$("[data-n]", b).forEach((x) => (x.onchange = () => fix(+x.dataset.n, (f) => Object.assign(f, parseNum(x.value)))));
+    const go = $("#ugo", b), left = files.filter((f) => !f.done).length;
+    go.disabled = !left || files.some((f) => f.st === "ai"); if (!go.dataset.busy) go.textContent = left > 1 ? `ارفع (${left})` : "ارفع";
+  };
+  // المساعد: كل 6 ملفات بطلب واحد
+  const apply = (f, r) => {
+    const subj = o.SUBJ.some((s) => s.id === r.subject) ? r.subject : f.subj;
+    const kind = r.kind === "practical" || r.kind === "theory" ? r.kind : f.kind;
+    const secs = secsOf(subj, kind);
+    let section = typeof r.section === "string" ? r.section.trim().slice(0, 80) : f.section;
+    const hit = secs.find((x) => x.toLowerCase() === section.toLowerCase()); if (hit !== undefined) section = hit;
+    const n = Number.isInteger(r.number) && r.number > 0 && r.number < 1000 ? r.number : f.number;
+    const nt = Number.isInteger(r.numTo) && n && r.numTo > n && r.numTo < 1000 ? r.numTo : n === f.number ? f.numTo : null;
+    const title = String(r.title || "").replace(/\s+/g, " ").trim().slice(0, 140) || (n ? `${kind === "practical" ? "Lab" : "Lec"} ${n}` : f.title);
+    Object.assign(f, { subj, kind, section, number: n || null, numTo: nt || null, title, isNew: !!section && !secs.includes(section) });
+    f.warn = !subj ? "اختار المادة" : f.isNew ? "قسم جديد — تأكد من الاسم" : (+r.conf || 0) < 0.6 ? "مو متأكد من المكان — تأكد" : "";
+    f.open = !!f.warn;
+  };
+  async function detect(add) {
+    const A = await import("./ai.js");
+    if ((S.pub && S.pub.emg && S.pub.emg.ai && !isStaffNow()) || !(await A.aiReady().catch(() => false))) return false;
+    await Promise.all(o.SUBJ.map(async (s) => { if (!LEC[s.id]) LEC[s.id] = (o.all && o.all(s.id)) || (await getLecturesOf(s.id).catch(() => [])); }));
+    const map = {};
+    o.SUBJ.forEach((s) => { map[s.id] = { name: s.name, theory: {}, practical: {} };
+      lecs(s.id).forEach((l) => { if (l.kind !== "theory" && l.kind !== "practical") return; const k = (l.section || "").trim(), m = map[s.id][l.kind]; (m[k] = m[k] || []).length < 25 && m[k].push(`${l.number ? numLabel(l) + ". " : ""}${String(l.title || "").slice(0, 60)}`); }); });
+    for (let k = 0; k < add.length; k += 6) {
+      const chunk = add.slice(k, k + 6), info = await Promise.all(chunk.map((f) => firstPage(f.file)));
+      const parts = [{ text: `COURSE MAP — subject id → {name, theory: {section: [existing "number. title"]}, practical: {...}}:\n${JSON.stringify(map)}\n${o.subj ? `The admin opened the uploader from subject "${o.subj}", kind "${o.kind || "theory"}"${o.section ? `, section "${o.section}"` : ""} — prefer it when the files fit.\n` : ""}FILES:` }];
+      chunk.forEach((f, j) => {
+        parts.push({ text: `FILE i=${j}: name «${f.file.name}», ${info[j].pages || "?"} pages. First-page text: «${info[j].text || (info[j].img ? "(scanned — see the image after this line)" : "(none)")}»` });
+        if (info[j].img) parts.push({ inlineData: { mimeType: "image/jpeg", data: info[j].img } });
+      });
+      try {
+        const out = String(await A.geminiRaw([{ role: "user", parts }], UP_SYS, { json: true, max: 3000 }));
+        const j = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
+        (Array.isArray(j.files) ? j.files : []).forEach((r) => { const f = chunk[r.i]; if (f && f.st === "ai") { apply(f, r); f.st = ""; } });
+      } catch (e) { console.warn("upload ai", e); }
+      chunk.forEach((f) => { if (f.st === "ai") { f.st = ""; f.open = !f.subj; f.warn = f.subj ? "" : "اختار المادة"; } });
+      draw();
+    }
+    return true;
+  }
+  const ufi = $("#uf", b); if (ufi) ufi.onchange = async (e) => {
+    const add = [...e.target.files].map((file) => { const g = guessTitle(file.name); return { file, title: g.title, number: g.number, numTo: g.numTo, subj: o.subj || "", kind: o.kind || "theory", section: o.section || "", st: "ai" }; });
+    e.target.value = ""; if (!add.length) return;
+    await need(o.subj); files = [...files, ...add]; draw();
+    let ok = false; try { ok = await detect(add); } catch (err) { console.warn("detect", err); }
+    if (!ok) add.forEach((f) => { f.st = ""; f.open = !f.subj; f.warn = f.subj ? "" : "اختار المادة"; });
+    await Promise.all([...new Set(files.map((f) => f.subj))].map(need));
+    files.sort((a, c) => (a.subj + a.kind + a.section).localeCompare(c.subj + c.kind + c.section) || (a.number || 999) - (c.number || 999)); draw();
   };
   const con = $("#ucon", b);
   if (con) con.onclick = async () => { con.disabled = true; con.textContent = "يحوّلك لـ Google…";
-    try { await connectDrive({ s: $("#us", b).value, k: $("#uk", b).value, c: $("#usec", b).value.trim() }); }
+    try { await connectDrive({ s: o.subj || "", k: o.kind || "theory", c: o.section || "" }); }
     catch (e) { con.disabled = false; con.textContent = "🔑 ربط حساب الرفع"; toast(e.message === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : "تعذر: " + e.message, "err"); } };
   $("#ugo", b).onclick = async () => {
-    const subj = $("#us", b).value, kind = $("#uk", b).value, section = $("#usec", b).value.trim();
-    if (files.some((f) => !String(f.title || "").trim())) return toast("كل ملف يحتاج عنوان", "err");
-
-    const btn = $("#ugo", b); btn.disabled = true; btn.textContent = "يطلب إذن Google…";
+    const todo = files.filter((f) => !f.done);
+    const bad = todo.find((f) => !f.subj || !String(f.title || "").trim());
+    if (bad) { bad.open = true; bad.warn = !bad.subj ? "اختار المادة" : "اكتب عنوان"; draw(); return toast(!bad.subj ? "اختار المادة لكل ملف" : "كل ملف يحتاج عنوان", "err"); }
+    const btn = $("#ugo", b); btn.disabled = true; btn.dataset.busy = "1"; btn.textContent = "يطلب إذن Google…";
+    const stop = (m) => { delete btn.dataset.busy; btn.disabled = false; draw(); if (m) toast(m, "err"); };
     try { if (!demo() && !useRelay()) await checkAccount(await token()); }
-    catch (e) { console.error(e); btn.disabled = false; btn.textContent = "رفع وإضافة";
-      const m = String(e.message || "");
-      return toast(m === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : m.startsWith("wrongacct:") ? `اخترت ${m.slice(10)} — اختار حساب الرفع المحدد بالإعدادات` : m === "auth" ? "انتهت صلاحية الربط — اربط حساب الرفع مرة ثانية" : /popup/i.test(m) ? "انسدت نافذة Google — اسمح بالنوافذ المنبثقة وحاول مرة ثانية" : "ما انطى Google إذن: " + m, "err"); }
-    const subjName = (o.SUBJ.find((s) => s.id === subj) || {}).name || subj;
-    let parent = null;
-    const rpath = [subjName, section || (kind === "practical" ? "عملي" : "نظري")];
-    try { if (!demo() && !useRelay()) { const r = await folder(ROOT, null), sf = await folder(subjName, r); parent = await folder(section || (kind === "practical" ? "عملي" : "نظري"), sf); } }
-    catch (e) { console.error(e); btn.disabled = false; btn.textContent = "رفع وإضافة"; return toast("تعذر إنشاء الفولدر: " + e.message, "err"); }
-    const same = o.existing(subj, kind, section);
-    let next = Math.max(0, ...same.map((x) => x.number || 0)) + 1;
-    const made = [];
+    catch (e) { console.error(e); const m = String(e.message || "");
+      return stop(m === "noclient" ? "حط Client ID حساب الرفع بالإدارة ← الإعدادات" : m.startsWith("wrongacct:") ? `اخترت ${m.slice(10)} — اختار حساب الرفع المحدد بالإعدادات` : m === "auth" ? "انتهت صلاحية الربط — اربط حساب الرفع مرة ثانية" : /popup/i.test(m) ? "انسدت نافذة Google — اسمح بالنوافذ المنبثقة وحاول مرة ثانية" : "ما انطى Google إذن: " + m); }
+    // المحاضرات الحالية (جديدة من الخادم) حتى الأرقام والمطابقة تكون صحيحة
+    for (const sb of new Set(todo.map((f) => f.subj))) LEC[sb] = (await getLecturesOf(sb, true).catch(() => null)) || lecs(sb);
+    let root = null; const next = {}, made = [];
     for (let i = 0; i < files.length; i++) {
       const f = files[i]; if (f.done) continue;
-      btn.textContent = `جاري الرفع ${i + 1} من ${files.length}…`;
+      const subjName = sName(f.subj) || f.subj, section = (f.section || "").trim(), key = `${f.subj}|${f.kind}|${section}`, fold = section || (f.kind === "practical" ? "عملي" : "نظري");
+      const same = lecs(f.subj).filter((x) => x.kind === f.kind && (x.section || "").trim() === section);
+      if (!(key in next)) next[key] = Math.max(0, ...same.map((x) => x.numTo || x.number || 0)) + 1;
+      btn.textContent = `جاري الرفع ${made.length + 1} من ${todo.length}…`;
+      const bar = (p) => { f.p = p; const el = $(`[data-i="${i}"] .up-bar i`, b); if (el) el.style.width = p * 100 + "%"; };
       try {
-        const id = demo() ? (await new Promise((r) => { let p = 0; const t = setInterval(() => { p += 0.25; f.p = p; draw(); if (p >= 1) { clearInterval(t); r("demo" + i); } }, 120); }))
-          : useRelay() ? await relayUpload(f.file, rpath, (p) => { f.p = p; const bar = $(`[data-i="${i}"] .up-bar i`, b); if (bar) bar.style.width = p * 100 + "%"; })
-          : await uploadOne(f.file, parent, (p) => { f.p = p; const bar = $(`[data-i="${i}"] .up-bar i`, b); if (bar) bar.style.width = p * 100 + "%"; });
-        const url = `https://drive.google.com/file/d/${id}/view`;
-        const ex = match(f);
+        let id;
+        if (demo()) id = await new Promise((r) => { let p = 0; const t = setInterval(() => { p += 0.25; bar(p); if (p >= 1) { clearInterval(t); r("demo" + i + Date.now()); } }, 120); });
+        else if (useRelay()) id = await relayUpload(f.file, [subjName, fold], bar);
+        else { root = root || (await folder(ROOT, null)); id = await uploadOne(f.file, await folder(fold, await folder(subjName, root)), bar); }
+        const url = `https://drive.google.com/file/d/${id}/view`, ex = match(f);
         if (ex) {
           const links = [...(ex.links || []).filter((x) => x.url !== url), { label: kindOf(f.file), url }].slice(-8);
-          await S.api.update(`lectures/${ex.id}`, { links, ...(/^(lec(ture)?|محاضرة)\s*\d+$/i.test((ex.title || "").trim()) && f.title.trim() && !/^(lec(ture)?|محاضرة)?\s*\d+$/i.test(f.title.trim()) ? { title: f.title.trim().slice(0, 140) } : {}) });
-          ex.links = links; audit("lecture_upload", ex.id, f.title); f.done = true; f.p = 1; f.err = ""; made.push(ex.title); draw(); continue;
+          const rename = /^(lec(ture)?|lab|محاضرة)\s*\d+$/i.test((ex.title || "").trim()) && f.title.trim() && !/^(lec(ture)?|lab|محاضرة)?\s*\d+$/i.test(f.title.trim());
+          await S.api.update(`lectures/${ex.id}`, { links, ...(rename ? { title: f.title.trim().slice(0, 140) } : {}) });
+          ex.links = links; if (rename) ex.title = f.title.trim().slice(0, 140); audit("lecture_upload", ex.id, f.title);
+          made.push({ f, title: ex.title, section });
+        } else {
+          const number = f.number || next[key]++;
+          next[key] = Math.max(next[key], (f.numTo || number) + 1);
+          const data = { numTo: f.numTo || null, subject: f.subj, kind: f.kind, section, title: f.title.trim().slice(0, 140), number, date: null, lecturer: "", links: [{ label: kindOf(f.file), url }], target: "all", order: Date.now() + i, createdBy: S.user.uid, createdAt: NOW };
+          const lid = await S.api.add("lectures", data);
+          LEC[f.subj] = [...lecs(f.subj), { id: lid, ...data }]; audit("lecture_upload", lid, f.title);
+          made.push({ f, title: data.title, section });
         }
-        const number = f.number || next++;
-        if (f.numTo) next = Math.max(next, f.numTo + 1);
-        const lid = await S.api.add("lectures", { numTo: f.numTo || null, subject: subj, kind, section, title: f.title.trim().slice(0, 140), number, date: null, lecturer: "", links: [{ label: kindOf(f.file), url }], target: "all", order: Date.now() + i, createdBy: S.user.uid, createdAt: NOW });
-        audit("lecture_upload", lid, f.title); f.done = true; f.p = 1; f.err = ""; made.push(f.title);
+        f.done = true; f.p = 1; f.err = "";
       } catch (e) { console.error(e); f.err = "فشل: " + (e.message || e); }
       draw();
     }
-    if (made.length && $("#uann", b) && $("#uann", b).checked) {
+    const ann = $("#uann", b); if (ann) try { localStorage.setItem(ANN, ann.checked ? "1" : "0"); } catch {}
+    if (made.length && ann && ann.checked) {
       const { publish } = await import("./compose.js");
-      const base = location.origin + location.pathname;
-      await publish({ title: `${subjName}: ملازم جديدة${section ? ` — ${section}` : kind === "practical" ? " — عملي" : ""}`, body: `انرفعت ${made.length} ${made.length === 1 ? "ملزمة" : "ملازم"}:\n${made.map((t) => "• " + t).join("\n")}`, category: "lectures", target: "all",
-        links: [`📚 افتح القسم | ${base}#lec/${subj}/${kind}/${encodeURIComponent(section)}`], pinned: false, requireAck: false }).catch((e) => console.error(e));
+      const base = location.origin + location.pathname, groups = {};
+      made.forEach((m) => { const k = `${m.f.subj}/${m.f.kind}/${m.section}`; (groups[k] = groups[k] || { m: m.f, section: m.section, t: [] }).t.push(m.title); });
+      const G = Object.values(groups), subs = [...new Set(G.map((g) => sName(g.m.subj)))];
+      const where = (g) => `${sName(g.m.subj)}${g.section ? ` — ${g.section}` : g.m.kind === "practical" ? " — عملي" : ""}`;
+      await publish({ title: G.length === 1 ? `${where(G[0])}: ملازم جديدة` : `ملازم جديدة: ${subs.join("، ")}`.slice(0, 120),
+        body: G.map((g) => `${G.length > 1 ? where(g) + ":\n" : ""}${g.t.map((t) => "• " + t).join("\n")}`).join("\n\n").slice(0, 3800), category: "lectures", target: "all",
+        links: G.slice(0, 4).map((g) => `📚 ${G.length > 1 ? where(g) : "افتح القسم"} | ${base}#lec/${g.m.subj}/${g.m.kind}/${encodeURIComponent(g.section)}`), pinned: false, requireAck: false }).catch((e) => console.error(e));
     }
-    const failed = files.filter((f) => !f.done).length;
-    if (!failed) { closeSheet(); toast(`انرفعت ${made.length} ✓`); o.done && o.done(subj, kind); }
-    else { btn.disabled = false; btn.textContent = `أعد رفع الفاشلة (${failed})`; toast(`${made.length} انرفعت، ${failed} فشلت`, "err"); o.done && o.done(subj, kind, true); }
+    const failed = files.filter((f) => !f.done).length, first = (made.find((m) => m.f.subj === o.subj) || made[0] || {}).f || {};
+    delete btn.dataset.busy;
+    if (!failed) { closeSheet(); toast(`انرفعت ${made.length} ✓`); o.done && o.done(first.subj || o.subj, first.kind || o.kind); }
+    else { btn.disabled = false; btn.textContent = `أعد رفع الفاشلة (${failed})`; toast(`${made.length} انرفعت، ${failed} فشلت`, "err"); o.done && o.done(first.subj || o.subj, first.kind || o.kind, true); }
   };
 }
 

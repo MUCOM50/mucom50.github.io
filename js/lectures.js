@@ -72,7 +72,7 @@ export async function renderLectures(v) {
 /* ---------- المستوى 1: المواد ---------- */
 function drawSubjects(v, stages) {
   v.innerHTML = `<section class="lectures lv">
-    <header class="lv-head"><h2>المواد</h2><p class="muted small">اختار المادة، بعدها نظري أو عملي.</p></header>
+    <header class="lv-head"><div><h2>المواد</h2><p class="muted small">اختار المادة، بعدها نظري أو عملي.</p></div>${canUp() ? `<button class="btn sm primary" id="lec-up0">📤 رفع ملازم</button>` : ""}</header>
     ${stages.length > 1 ? `<div class="seg small stage-seg">${stages.map((st) => `<button class="seg-b ${st === stage ? "on" : ""}" data-st="${st}">${STAGE_NAMES[st] || st}${st < currentStage() ? " · أرشيف" : ""}</button>`).join("")}</div>` : ""}
     <div class="subj-grid">${SUBJ.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}">
       <span class="sc-ab" dir="ltr">${esc(abbr(s.name))}</span>
@@ -80,6 +80,7 @@ function drawSubjects(v, stages) {
       <small data-c="${esc(s.id)}">${totals[s.id] != null ? `${pl(totals[s.id], "محاضرة")}` : "…"}</small></button>`).join("")}</div></section>`;
   $$("[data-st]", v).forEach((b) => (b.onclick = () => { stage = +b.dataset.st; renderLectures(v); }));
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goTo(b.dataset.s, null)));
+  const up0 = $("#lec-up0", v); if (up0) up0.onclick = async () => (await import("./upload.js")).openUpload({ ...upOpts(""), subj: null, kind: "theory" }); // من هنا المنصة تعرف المادة وحدها
   SUBJ.forEach(async (s) => {
     try {
       // الكادر يشوف نسبة المرفوع لكل المواد (يحمّل القائمة مرة وتنحفظ بالكاش)، والطلاب يشوفوها للمواد اللي فتحوها
@@ -112,6 +113,7 @@ const staffBtns = () => canLectures() ? `<div class="row-actions tight">${canUp(
 const upOpts = (section = "") => ({ SUBJ, subj, kind, section, KINDS,
   sections: (sb, k) => [...new Set((cache[sb] || []).filter((l) => l.kind === k).map((l) => (l.section || "").trim()).filter(Boolean))],
   existing: (sb, k, sec) => (cache[sb] || []).filter((l) => l.kind === k && (l.section || "").trim() === sec),
+  all: (sb) => cache[sb] || null, // 📤 الرفع الذكي: محاضرات المادة كلها (إذا محمّلة) حتى يعرف الأقسام والأرقام
   done: (sb, k) => { cache = {}; totals = {}; subj = sb; kind = k; renderLectures($("#view")); } });
 // محاضرات بنفس الرقم بنفس القسم (مثلاً «Lec 1» فارغة من القائمة + «Lec 1» مرفوعة)
 const dupNums = (L) => { const c = {}; L.forEach((l) => l.number && (c[l.number] = (c[l.number] || 0) + 1)); return Object.keys(c).filter((n) => c[n] > 1); };

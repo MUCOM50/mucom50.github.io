@@ -2952,3 +2952,9 @@ body.xmas .home-o::after{content:"";position:absolute;top:-7px;left:50%;width:52
 .ct-pick select,.ct-edit input,.ct-edit textarea{width:100%;font:inherit;font-size:.85rem;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
 .ct-done{text-align:center;padding:10px 4px}.ct-done .btn{margin-top:8px}.ct-big{font-size:56px;line-height:1;margin:6px 0 4px}
 .by-tag{font-size:.72rem;font-weight:700;margin-inline-start:4px;opacity:.85}
+/* 📤 رفع ملازم ذكي (js/upload.js) */
+.up-place{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:.8rem;color:var(--ink-2)}.up-place span{flex:1;min-width:60%}
+.up-warn{font-weight:700;color:#8A5A00}
+.up-pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.up-pick select,.up-pick input{width:100%;min-width:0;font:inherit;font-size:.85rem;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.up-it.ok{border-color:color-mix(in srgb,#2F855A 45%,var(--line));background:color-mix(in srgb,#2F855A 5%,transparent)}
