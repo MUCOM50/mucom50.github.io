@@ -68,7 +68,7 @@ service cloud.firestore {
       function orn(old) {
         let o = nd().o;
         let e = o[o.size() - 1];
-        return nd().keys().hasOnly(['o']) && o is list && o.size() == old.size() + 1 && o.size() <= 1000 && o[0:old.size()] == old
+        return nd().keys().hasOnly(['o']) && o is list && o.size() == old.size() + 1 && o.size() <= 1000 && (old.size() == 0 || o[0:old.size()] == old)
           && e is map && e.keys().hasOnly(['u', 'n', 'w', 'k', 'c', 'at']) && e.keys().hasAll(['u', 'n', 'w', 'k', 'c', 'at'])
           && e.u == uid() && okStr(e.n, 0, 24) && (e.n == '' || e.n == me().name.split(' ')[0] || e.n == me().get('officialName', '').split(' ')[0])
           && okStr(e.w, 0, 90) && e.k is int && e.k >= 0 && e.k <= 7 && e.c is int && e.c >= 0 && e.c <= 7
