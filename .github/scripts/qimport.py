@@ -48,7 +48,7 @@ subs = {(d.to_dict() or {}).get("name"): d.id for d in db.collection("subjects")
 idx_ref = db.document("qbank/_index"); idx = idx_ref.get().to_dict() or {"subjects": {}}
 S = idx.setdefault("subjects", {})
 v = int(datetime.now(timezone.utc).timestamp() * 1000); qv, total = {}, {}
-for b in P["bundles"]:
+for b in P.get("bundles") or []:
     sid = subs.get(b["subject"])
     if not sid: print("مادة ما موجودة:", b["subject"]); continue
     bid = f"{sid}__{b['kind']}__{sec_id(b['section'])}"
@@ -67,3 +67,19 @@ if qv:
     db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد الأسئلة", "action": "qbank_save", "target": "import",
                                 "detail": "أسئلة من الملازم: " + "، ".join(f"{k} {n}" for k, n in total.items()), "at": firestore.SERVER_TIMESTAMP})
 print("انضاف:", json.dumps(total, ensure_ascii=False), "| حزم:", len(qv))
+# 🎄 أسئلة أبواب الأعياد (عامة: علوم، ثقافة، ألغاز — مو من الملازم): qbank/_xmas
+#   يقراها الطالب المقبول (canRead)، وما يكدر يكتب بيها (معرّف يبدي بـ «_»). ما تدخل الفهرس ولا النسخة الثابتة ولا الجزيرة.
+#   config/public.xv = رقم نسختها: التلفون يحتفظ بيها لحد ما يتغيّر
+X = P.get("xmas")
+if X:
+    qs = X.get("qs") or []
+    okq = lambda q: isinstance(q, dict) and set(q) <= {"id", "d", "q", "o", "a", "x", "lecTitle"} and isinstance(q.get("o"), list) and len(q["o"]) == 4 \
+        and all(isinstance(o, str) and 0 < len(o) <= 300 for o in q["o"]) and isinstance(q.get("a"), int) and 0 <= q["a"] < 4 \
+        and isinstance(q.get("d"), int) and 1 <= q["d"] <= 25 and isinstance(q.get("q"), str) and 4 < len(q["q"]) <= 600
+    if not qs or not all(okq(q) for q in qs) or len({q["id"] for q in qs}) != len(qs): print("🎄 ملف أسئلة الأعياد مو سليم — ما انكتب شي")
+    else:
+        db.document("qbank/_xmas").set({"qs": qs, "v": v, "updatedAt": firestore.SERVER_TIMESTAMP})
+        db.document("config/public").set({"xv": v}, merge=True)
+        db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد الأسئلة", "action": "xmas_qs", "target": "import",
+                                    "detail": f"أسئلة أبواب الأعياد: {len(qs)} سؤال", "at": firestore.SERVER_TIMESTAMP})
+        print("🎄 أسئلة الأعياد:", len(qs), "سؤال ·", len({q["d"] for q in qs}), "باب")

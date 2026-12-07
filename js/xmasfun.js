@@ -1,11 +1,12 @@
 // 🎄 فعاليات الموسم (محادثة المنصة) — تنربط ببطاقة الرئيسية من xmas.js (Study mode) بسطر واحد: hook(card, P)
 //  • 🎄 شجرة الدفعة: كل طالب مقبول يعلّق كرة وحدة ويا أمنيته (قواعد v6.4: xmas/tree + علامة by/{uid} بنفس الدفعة).
 //    الشجرة وثيقة وحدة تنقرا مرة كل 30 دقيقة بالكثير، والكرات مكانها ثابت للكل (تسلسل R2 داخل الشجرة).
-//  • 🎁 باب اليوم (1→24 كانون الأول): كل باب 3 أسئلة من بنك الدفعة — نفسها لكل الدفعة — وسلسلة 🔥.
+//  • 🎁 باب اليوم (1→24 كانون الأول): كل باب 3 أسئلة عامة (علوم، فضاء، ثقافة، ألغاز — مو من الملازم، طلب حسن)، نفسها لكل الدفعة، وسلسلة 🔥.
+//    الأسئلة بـ qbank/_xmas (تنضاف مشفّرة عن طريق qimport، وتنقرا مرة وتبقى بالتلفون لحد ما يتغيّر config/public.xv).
 //    كل كم باب ينفتح شكل كرة نادر (ندفة، هدية، كبسولة، نبض). الأبواب بالتلفون بس — صفر Firebase.
 //  • 📤 صورة ستوري (1080×1920) للشجرة وكرتك، وللباب ونتيجتك — تتسوّى بالتلفون وتتشارك.
 import { UNION, REMOVE, NOW } from "./data.js";
-import { S, isStaff, audit, needMember, vcached, vcDrop } from "./state.js";
+import { S, isStaff, audit, needMember, vcached, vcDrop, pv } from "./state.js";
 import { $, $$, esc, toast, openSheet, ago, pl } from "./ui.js";
 
 const LSK = "mucom50.xf";
@@ -92,18 +93,13 @@ function streak() { // أيام ورا بعض فتحت بيها باب يومه�
   let n = 0; while (d >= 1 && D[d] && D[d].on) { n++; d--; }
   return n;
 }
-let DOORQ = null; // نفس الأسئلة لكل الدفعة: حزمة بالتاريخ + خلط بالبذرة
-async function doorQs(d) {
-  const { getIndex, bundleQs } = await import("./qbank.js");
-  const idx = await getIndex(), ids = [];
-  Object.values(idx.subjects || {}).forEach((s) => Object.entries(s.b || {}).forEach(([id, x]) => x && x.n >= 3 && ids.push([id, x.section || ""])));
-  if (!ids.length) return null;
-  ids.sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const [id, sec] = ids[(d * 7919 + 13) % ids.length];
-  let seed = 20261200 + d * 31; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const qs = (await bundleQs(id)).slice().map((q) => [rnd(), q]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 3).map((q) => ({ ...q, b: id }));
-  return qs.length ? { qs, sec, id } : null;
-}
+// الأسئلة: qbank/_xmas = {qs: [{id, d (رقم الباب), q, o, a, x, lecTitle (النوع)}]} — نفسها لكل الدفعة
+const getXQ = async () => {
+  const L = await vcached("xmq", pv("xv"), 30 * 864e5, () => S.api.get("qbank/_xmas").then((d) => (d && Array.isArray(d.qs) ? d.qs : [])));
+  if (!L.length) vcDrop("xmq"); // فارغة (بعدها ما انضافت): لا تنحفظ
+  return L;
+};
+async function doorQs(d) { const qs = (await getXQ()).filter((q) => q && q.d === d).slice(0, 3); return qs.length ? { qs } : null; }
 
 /* ---------- 🔗 الربط ببطاقة الرئيسية (xmas.js) ---------- */
 export function hook(card, P) {
@@ -220,7 +216,7 @@ async function removeOrn(e, b, done) {
 /* ---------- 🎁 صفحة الأبواب ---------- */
 export function openDoors() {
   const b = openSheet(`<div class="xf-page xf-dp"><canvas class="xf-snow" aria-hidden="true"></canvas>
-      <header class="xf-h"><small dir="ltr">MUCOM 50 · ADVENT</small><h2>أبواب الأعياد</h2><p>كل يوم باب: 3 أسئلة من ملازم الدفعة — <b>نفسها لكل الدفعة</b>. اسألوا بعض: «حليت باب اليوم؟» 😏</p></header>
+      <header class="xf-h"><small dir="ltr">MUCOM 50 · ADVENT</small><h2>أبواب الأعياد</h2><p>كل يوم باب: 3 أسئلة عامة — علوم، فضاء، ثقافة، وألغاز — <b>نفسها لكل الدفعة</b>. اسألوا بعض: «حليت باب اليوم؟» 😏</p></header>
       <div class="xf-stats" id="xf-st"></div>
       <div class="xf-doors" id="xf-ds"></div>
       <div class="xf-unl" id="xf-un"></div>
@@ -247,11 +243,11 @@ async function openDoor(d, el, redraw) {
   if (needMember()) return;
   if (el) { el.classList.add("opening"); await new Promise((res) => setTimeout(res, reduce() ? 0 : 520)); }
   let Q = null;
-  try { Q = (DOORQ && DOORQ.d === d && DOORQ.q) || (await doorQs(d)); DOORQ = { d, q: Q }; } catch (e) { console.error(e); }
+  try { Q = await doorQs(d); } catch (e) { console.error(e); }
   if (el) el.classList.remove("opening");
-  if (!Q) return toast("ماكو أسئلة كافية ببنك الدفعة بعد", "err");
+  if (!Q) return toast("🎁 أسئلة الأبواب تتجهز — جرّب بعد شوية", "err");
   const { quiz } = await import("./qbank.js");
-  quiz(Q.qs, { title: `🎁 باب ${d}${Q.sec ? ` · ${Q.sec}` : ""}`, bid: Q.id, practice: true, onDone: ({ ok, n }) => {
+  quiz(Q.qs, { title: `🎁 باب ${d}`, practice: true, track: false, onDone: ({ ok, n }) => { // track:false — أسئلة عامة، ما تدخل تقدّم الدراسة ولا دفتر الأغلاط
     const first = !r, on = I.today, D = st().doors;
     if (first || ok > (D[d].ok || 0)) { D[d] = { ok, n, at: Date.now(), on: (D[d] && D[d].on) || on }; save({ doors: D }); }
     const total = Object.keys(st().doors).length, unlockedNow = first ? KIND.find((x) => x.need === total) : null, sk = streak();
