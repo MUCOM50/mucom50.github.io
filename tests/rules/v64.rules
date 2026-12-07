@@ -16,6 +16,9 @@ service cloud.firestore {
     function pubPath() { return /databases/$(database)/documents/config/public; }
     function approvalOn() { return !exists(pubPath()) || get(pubPath()).data.get('requireApproval', true) != false; }
     function canRead() {
+      return hasProfile() && me().status != 'rejected'
+        && (isStaff() || me().status == 'approved' || !approvalOn());
+    }
     function okStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function nd() { return request.resource.data; }
