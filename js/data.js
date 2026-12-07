@@ -58,6 +58,7 @@ async function resolveConfig() {
 export const NOW = Object.freeze({ __now: true });
 export const INC = (n) => ({ __inc: n });     // زيادة/نقصان ذرّي (increment)          // وقت السيرفر
 export const UNION = (...xs) => ({ __union: xs }); // إضافة لقائمة بدون تكرار (arrayUnion) — ذرّية، وما تضيع إضافة أحد
+export const REMOVE = (...xs) => ({ __remove: xs }); // شيل عناصر من قائمة (arrayRemove) — ذرّي
 export const ts = (ms) => (ms == null ? null : { __ts: ms }); // وقت محدد
 
 export async function createApi(opts = {}) {
@@ -102,6 +103,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     if (v === NOW || v.__now) return F.serverTimestamp();
     if (typeof v === "object" && "__inc" in v) return F.increment(v.__inc);
     if (typeof v === "object" && "__union" in v) return F.arrayUnion(...v.__union.map(inn));
+    if (typeof v === "object" && "__remove" in v) return F.arrayRemove(...v.__remove.map(inn));
     if (typeof v === "object" && "__ts" in v) return F.Timestamp.fromMillis(v.__ts);
     if (Array.isArray(v)) return v.map(inn);
     if (typeof v === "object") { const o = {}; for (const k in v) o[k] = inn(v[k]); return o; }
@@ -247,6 +249,7 @@ function demoApi() {
     const prev = merge ? store.get(p) || {} : {}, nd = conv(data);
     for (const k in data) { const v = data[k]; if (!v || typeof v !== "object" || Array.isArray(v)) continue; // مثل Firestore: INC و UNION على القيمة القديمة
       if ("__inc" in v) nd[k] = (+(store.get(p) || {})[k] || 0) + v.__inc;
+      else if ("__remove" in v) { const old = Array.isArray((store.get(p) || {})[k]) ? (store.get(p) || {})[k] : [], J = (x) => JSON.stringify(x), rm = conv(v.__remove).map(J); nd[k] = old.filter((y) => !rm.includes(J(y))); }
       else if ("__union" in v) { const old = Array.isArray((store.get(p) || {})[k]) ? (store.get(p) || {})[k] : [], J = (x) => JSON.stringify(x); nd[k] = old.concat(conv(v.__union).filter((x) => !old.some((y) => J(y) === J(x)))); } }
     store.set(p, { ...prev, ...nd });
   };

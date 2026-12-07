@@ -28,7 +28,7 @@ export function phase(now = new Date()) {
 }
 export const active = () => !!phase() && !pref().off && !(S.pub && S.pub.xmas === false);
 const words = (P) => ({
-  pre: { t: "Season's Greetings", s: P.days === 1 ? "باچر الكريسماس — وتبدي فعاليات الأعياد 🎄" : `الكريسماس بعد ${pl(P.days, "يوم")} · الفعاليات تبدي 25/12` },
+  pre: { t: "Season's Greetings", s: P.days === 1 ? "باچر الكريسماس 🎄 — علّق كرتك قبل لا يجي" : `الكريسماس بعد ${pl(P.days, "يوم")} · علّق كرتك وافتح باب اليوم 🎁` }, // (المنصة) الشجرة والأبواب شغّالة من هسه — البطاقات بس تنتظر 25/12
   day: { t: "Merry Christmas", s: "عيد ميلاد مجيد، وكل عام وانتم بخير 🤍" },
   ny: { t: `Happy New Year ${P.y}`, s: P.days === 1 ? "باچر السنة الجديدة ✨" : `سنة جديدة سعيدة · باقي ${pl(P.days, "يوم")}` },
   nyd: { t: `Happy New Year ${P.y}`, s: "سنة سعيدة، وكل عام وانتم بخير ✨" },
@@ -127,6 +127,7 @@ export function feed(view) {
   snow($(".xm-snow", card), { n: 22, secs: 45, max: 2.3 });
   $("#xm-make", card).onclick = () => (P.ev ? maker() : toast(`🎄 بطاقات التهنئة تنفتح يوم الكريسماس (25/12)${P.days ? ` — باقي ${pl(P.days, "يوم")}` : ""}`));
   $("#xm-set", card).onclick = () => settings();
+  import("./xmasfun.js").then((m) => m.hook(card, P)).catch(() => {}); // (المنصة) 🎄 شجرة الدفعة + 🎁 أبواب الأعياد
 }
 
 /* ---------- 3) صفحة الدخول والزون: ثلج على الخلفية الداكنة ---------- */
