@@ -4,12 +4,14 @@
 //        ids: «pN» صفحة N من الـ PDF، «x…» صفحة مضافة (فارغة/مسطّرة/مربعات/نقاط)
 //        العناصر: خط { id, t: "s", k: "fp"|"pen"|"hl", c, w, d: [x,y,ضغط…] } · نص { id, t: "x", x, y, w, s, c, v }
 //  docs: key ← { key, kind: "handout"|"notebook"|"file", title, sub, url?, lecId?, pages, size, th (صورة صغيرة), at, op }
-const NAME = "mucom50-reader", VER = 2;
+//  img:  «key|id» ← { b: Blob, w, h }   صور ملصوقة على الصفحات (عنصر { id, t: "im", x, y, w, h, src })
+//  aud:  «key|id» ← { b: Blob, mime, dur } تسجيلات صوت المحاضرة (rec.au)، والخطوط اللي انكتبت وياها بيها { rid, ts }
+const NAME = "mucom50-reader", VER = 3;
 export const A4 = [595.28, 841.89];
 let P = null;
 export const db = () => P || (P = new Promise((res, rej) => {
   const r = indexedDB.open(NAME, VER);
-  r.onupgradeneeded = () => { const d = r.result; for (const s of ["pdf", "ink", "docs"]) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); };
+  r.onupgradeneeded = () => { const d = r.result; for (const s of ["pdf", "ink", "docs", "img", "aud"]) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); };
   r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); P = null; }; res(d); };
   r.onerror = () => { P = null; rej(r.error); };
 }));
@@ -18,6 +20,10 @@ export const get = (st, k) => tx(st, "readonly", (s) => s.get(k));
 export const put = (st, k, v) => tx(st, "readwrite", (s) => s.put(v, k));
 export const del = (st, k) => tx(st, "readwrite", (s) => s.delete(k));
 export const keys = (st) => tx(st, "readonly", (s) => s.getAllKeys());
+// كل مفاتيح «key|…» (صور وتسجيلات ملف واحد)
+export const range = (key) => IDBKeyRange.bound(key + "|", key + "|\uffff");
+export const keysOf = (st, key) => tx(st, "readonly", (s) => s.getAllKeys(range(key)));
+export const delOf = (st, key) => tx(st, "readwrite", (s) => s.delete(range(key)));
 async function entries(st) {
   const out = [];
   await tx(st, "readonly", (s) => { const q = s.openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; out.push([c.key, c.value]); c.continue(); }; return q; });
@@ -48,7 +54,7 @@ export async function list() {
 }
 export async function remove(key, all = true) {
   await del("pdf", key).catch(() => {});
-  if (all) { await del("ink", key).catch(() => {}); await del("docs", key).catch(() => {}); }
+  if (all) { await del("ink", key).catch(() => {}); await del("docs", key).catch(() => {}); await delOf("img", key).catch(() => {}); await delOf("aud", key).catch(() => {}); }
   else await setMeta(key, { local: false });
 }
 export async function usage() { try { const e = await navigator.storage.estimate(); return e.usage || 0; } catch { return 0; } }
@@ -56,10 +62,10 @@ export async function usage() { try { const e = await navigator.storage.estimate
 /* ---------- سجل الكتابة: النسخة 2 + نقل النسخة الأولى ---------- */
 const rid = () => Math.random().toString(36).slice(2, 9);
 export const newId = rid;
-export const blank = () => ({ v: 2, order: [], xp: {}, p: {}, bm: {}, last: null });
+export const blank = () => ({ v: 2, order: [], xp: {}, p: {}, bm: {}, au: [], last: null });
 export function migrate(rec, kind) {
   if (!rec) return blank();
-  if (rec.v === 2) { rec.xp = rec.xp || {}; rec.p = rec.p || {}; rec.bm = rec.bm || {}; rec.order = rec.order || []; return rec; }
+  if (rec.v === 2) { rec.xp = rec.xp || {}; rec.p = rec.p || {}; rec.bm = rec.bm || {}; rec.order = rec.order || []; rec.au = rec.au || []; return rec; }
   const out = blank(), one = (s) => ({ id: rid(), t: "s", k: s.k === "hl" ? "hl" : "fp", c: s.c, w: s.w, d: s.d });
   if (kind === "notebook") { // النسخة الأولى: الدفتر چان PDF مسطّر مولّد، صفحاته 0..np-1
     const n = Math.max(1, rec.np || 2, ...Object.keys(rec.p || {}).map((i) => +i + 1));

@@ -11,7 +11,9 @@ export const open = async (bytes) => { const m = await lib(), task = m.getDocume
 export const isPdf = (b) => String.fromCharCode(...b.subarray(0, Math.min(b.length, 1024))).includes("%PDF-");
 
 /* ---------- أوراق الصفحات ---------- */
-export const PAPERS = { blank: "فارغة", lined: "مسطّرة", grid: "مربعات", dots: "نقاط" };
+export const PAPERS = { blank: "فارغة", lined: "مسطّرة", grid: "مربعات", dots: "نقاط", cornell: "Cornell" };
+// Cornell: عمود الكلمات المفتاحية (يسار)، الملاحظات (يمين، مسطّرة)، والخلاصة (تحت)
+const CORNELL = (w, h) => ({ top: 92, cue: Math.round(w * 0.3), sum: Math.round(h * 0.8) });
 export function paper(g, t, w, h, k) { // نرسم الورقة على canvas (k = بكسل لكل وحدة)
   g.fillStyle = "#fff"; g.fillRect(0, 0, w * k, h * k);
   if (t === "lined") {
@@ -26,6 +28,11 @@ export function paper(g, t, w, h, k) { // نرسم الورقة على canvas (k
   } else if (t === "dots") {
     g.fillStyle = "rgba(150,165,185,.9)"; const r = Math.max(0.8, 0.9 * k);
     for (let x = 20; x <= w - 20; x += 20) for (let y = 20; y <= h - 20; y += 20) { g.beginPath(); g.arc(x * k, y * k, r, 0, 7); g.fill(); }
+  } else if (t === "cornell") {
+    const C = CORNELL(w, h); g.lineWidth = Math.max(1, 0.6 * k); g.strokeStyle = "rgba(170,190,215,.85)"; g.beginPath();
+    for (let y = C.top + 26; y < C.sum - 6; y += 26) { g.moveTo((C.cue + 8) * k, y * k); g.lineTo((w - 36) * k, y * k); }
+    g.stroke(); g.lineWidth = Math.max(1.2, 1 * k); g.strokeStyle = "rgba(140,106,46,.55)"; g.beginPath();
+    g.moveTo(36 * k, C.top * k); g.lineTo((w - 36) * k, C.top * k); g.moveTo(C.cue * k, C.top * k); g.lineTo(C.cue * k, C.sum * k); g.moveTo(36 * k, C.sum * k); g.lineTo((w - 36) * k, C.sum * k); g.stroke();
   }
 }
 function paperOps(t, w, h) { // نفس الورقة بأوامر PDF (الأصل تحت-يسار)
@@ -41,6 +48,10 @@ function paperOps(t, w, h) { // نفس الورقة بأوامر PDF (الأصل
   } else if (t === "dots") {
     s += "0.59 0.65 0.73 RG 1.8 w 1 J\n";
     for (let x = 20; x <= w - 20; x += 20) for (let y = 20; y <= h - 20; y += 20) s += `${f(x)} ${f(h - y)} m ${f(x)} ${f(h - y)} l S\n`;
+  } else if (t === "cornell") {
+    const C = CORNELL(w, h); s += "0.67 0.75 0.84 RG 0.6 w\n";
+    for (let y = C.top + 26; y < C.sum - 6; y += 26) s += `${f(C.cue + 8)} ${f(h - y)} m ${f(w - 36)} ${f(h - y)} l S\n`;
+    s += `0.70 0.58 0.38 RG 1 w 36 ${f(h - C.top)} m ${f(w - 36)} ${f(h - C.top)} l S ${f(C.cue)} ${f(h - C.top)} m ${f(C.cue)} ${f(h - C.sum)} l S 36 ${f(h - C.sum)} m ${f(w - 36)} ${f(h - C.sum)} l S\n`;
   }
   return s;
 }
@@ -105,17 +116,23 @@ export function textCanvas(it, k = 3) {
 
 /* ---------- التصدير ---------- */
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-async function annotate(doc, ids, idxOf, rec, seq) {
+const stampRect = (vp, x, y, w, h) => { const [x1, y1] = vp.convertToPdfPoint(x, y + h), [x2, y2] = vp.convertToPdfPoint(x + w, y); return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)]; };
+async function annotate(doc, ids, idxOf, rec, seq, opt = {}) {
   let n = 0;
   for (const id of ids) {
     const L = rec.p[id]; if (!L || !L.length) continue;
     const pi = idxOf(id), vp = (await doc.getPage(pi + 1)).getViewport({ scale: 1 }), groups = new Map();
     for (const it of L) {
+      if (it.t === "tp") continue; // شريط الإخفاء للمراجعة بس — ما يطلع بالملف
+      if (it.t === "im") { // الصورة ← Stamp
+        const bitmap = opt.img ? await opt.img(it.src).catch(() => null) : null; if (!bitmap) continue;
+        doc.annotationStorage.setValue(`pdfjs_internal_editor_${seq.n++}`, { annotationType: 13, pageIndex: pi, rect: stampRect(vp, it.x, it.y, it.w, it.h), rotation: 0, bitmap, bitmapId: `mucom_${seq.n}`, isSvg: false, structTreeParentId: null });
+        n++; continue;
+      }
       if (it.t === "x") { // النص ← صورة
         if (!String(it.v || "").trim() || typeof createImageBitmap !== "function") continue;
         const tc = textCanvas(it), bitmap = await createImageBitmap(tc);
-        const [x1, y1] = vp.convertToPdfPoint(it.x, it.y + tc.h), [x2, y2] = vp.convertToPdfPoint(it.x + it.w, it.y);
-        doc.annotationStorage.setValue(`pdfjs_internal_editor_${seq.n++}`, { annotationType: 13, pageIndex: pi, rect: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)], rotation: 0, bitmap, bitmapId: `mucom_${seq.n}`, isSvg: false, structTreeParentId: null });
+        doc.annotationStorage.setValue(`pdfjs_internal_editor_${seq.n++}`, { annotationType: 13, pageIndex: pi, rect: stampRect(vp, it.x, it.y, it.w, tc.h), rotation: 0, bitmap, bitmapId: `mucom_${seq.n}`, isSvg: false, structTreeParentId: null });
         n++; continue;
       }
       const g = `${it.k}|${it.c}|${it.w}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(it);
@@ -140,20 +157,20 @@ async function annotate(doc, ids, idxOf, rec, seq) {
   }
   return n;
 }
-// base: بايتات الملزمة (أو null للدفتر) · rec: سجل الكتابة · size(id) ← [w, h] للصفحات المضافة
-export async function exportPdf(base, rec, size) {
+// base: بايتات الملزمة (أو null للدفتر) · rec: سجل الكتابة · size(id) ← [w, h] للصفحات المضافة · opt.img(src) ← ImageBitmap للصور
+export async function exportPdf(base, rec, size, opt = {}) {
   const order = rec.order, xs = order.filter((id) => id[0] === "x"), ps = order.filter((id) => id[0] === "p"), seq = { n: 0 }, kill = [];
   const pagesOf = (ids) => ids.map((id) => { const [w, h] = size(id); return { t: (rec.xp[id] || {}).t || "blank", w, h }; });
   try {
     let bytesB = null;
     if (xs.length) {
       const tpl = papersPdf(pagesOf(xs)), B = await open(tpl); kill.push(B.task);
-      bytesB = (await annotate(B.doc, xs, (id) => xs.indexOf(id), rec, seq)) ? await B.doc.saveDocument() : tpl;
+      bytesB = (await annotate(B.doc, xs, (id) => xs.indexOf(id), rec, seq, opt)) ? await B.doc.saveDocument() : tpl;
       if (!base) return bytesB;
     }
     if (!base) return papersPdf([{ t: "blank", w: 595.28, h: 841.89 }]);
     const A = await open(base); kill.push(A.task);
-    const nA = await annotate(A.doc, ps, (id) => +id.slice(1), rec, seq);
+    const nA = await annotate(A.doc, ps, (id) => +id.slice(1), rec, seq, opt);
     const same = !xs.length && ps.length === A.doc.numPages && ps.every((id, i) => +id.slice(1) === i);
     if (same) return nA ? await A.doc.saveDocument() : base;
     const infos = [{ document: null, includePages: ps.map((id) => +id.slice(1)), pageIndices: ps.map((id) => order.indexOf(id)) }];

@@ -5,7 +5,7 @@
 import { esc, toast } from "./ui.js";
 import * as DB from "./inkdb.js";
 import * as X from "./inkpdf.js";
-import { css, overlay, swap, back, openDoc, newNotebook, openFile, cached, shareFile } from "./reader.js";
+import { css, overlay, swap, back, openDoc, newNotebook, openFile, cached, shareFile, imgResolver } from "./reader.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -93,7 +93,7 @@ async function draw() {
 }
 function card(d) {
   const [ic, kn] = KIND[d.kind] || KIND.file;
-  const meta = [d.kind === "handout" ? (d.subj || kn) : d.kind === "notebook" ? (d.lecId ? "دفتر محاضرة" : kn) : kn, d.pages ? `${d.pages} ص` : "", d.kind !== "notebook" && d.local === false ? "مو نازلة" : "", ago(d.op)].filter(Boolean).join(" · ");
+  const meta = [d.kind === "handout" ? (d.subj || kn) : d.kind === "notebook" ? (d.subj || (d.lecId ? "دفتر محاضرة" : kn)) : kn, d.pages ? `${d.pages} ص` : "", d.au ? `🎧 ${d.au}` : "", d.kind !== "notebook" && d.local === false ? "مو نازلة" : "", ago(d.op)].filter(Boolean).join(" · ");
   return `<div class="lib-c" data-k="${esc(d.key)}" role="button" tabindex="0" aria-label="${esc(d.title || kn)}">
     <div class="lib-th ${d.th ? "" : "none"}">${d.th ? `<img src="${esc(d.th)}" alt="" loading="lazy">` : `<span>${ic}</span>`}<i>${ic}</i>${d.ink ? `<em title="عليها كتابة">✎</em>` : ""}<button class="lib-m" data-m="${esc(d.key)}" aria-label="خيارات ${esc(d.title || kn)}">⋯</button></div>
     <b dir="auto">${esc(d.title || kn)}</b><small>${esc(meta)}</small></div>`;
@@ -194,7 +194,7 @@ async function exportDoc(d, withInk) {
       const rec = DB.migrate(await DB.get("ink", d.key).catch(() => null), d.kind);
       if (base) { const o = await X.open(base); DB.fixOrder(rec, o.doc.numPages); await o.task.destroy(); }
       else if (!rec.order.length) { const id = "x" + DB.newId(); rec.order.push(id); rec.xp[id] = { t: d.paper || "lined", w: DB.A4[0], h: DB.A4[1] }; }
-      bytes = await X.exportPdf(base, rec, (id) => { const x = rec.xp[id] || {}; return [x.w || DB.A4[0], x.h || DB.A4[1]]; });
+      bytes = await X.exportPdf(base, rec, (id) => { const x = rec.xp[id] || {}; return [x.w || DB.A4[0], x.h || DB.A4[1]]; }, { img: imgResolver(d.key) });
     }
     const name = String(d.title || "دفتري").replace(/[\\/:*?"<>|#%]+/g, " ").trim().slice(0, 80) + (withInk && d.kind !== "notebook" ? " — كتابتي" : "") + ".pdf";
     await shareFile(new File([bytes], name, { type: "application/pdf" }), (go) => L && pop(`<p class="rd-ph">الملف جاهز ✓</p><button class="btn primary block" data-now>📤 شارك هسه</button>`, (P) => ($("[data-now]", P).onclick = () => { closePop(); go(); })));
@@ -206,14 +206,15 @@ const b64 = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer())
 const unb64 = (s) => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
 async function backup() {
   try {
-    const docs = await DB.list(), ink = {}, pdf = {};
+    const docs = await DB.list(), ink = {}, pdf = {}, img = {};
     for (const d of docs) {
       const r = await DB.get("ink", d.key).catch(() => null); if (r) ink[d.key] = r;
       if (d.kind === "file") { const p = await DB.get("pdf", d.key).catch(() => null); if (p && p.b) pdf[d.key] = { t: p.t, d: await b64(p.b) }; } // الملازم ما نحطها — تنزل من Drive
+      for (const k of await DB.keysOf("img", d.key).catch(() => [])) { const x = await DB.get("img", k).catch(() => null); if (x && x.b) img[k] = { w: x.w, h: x.h, d: await b64(x.b) }; } // صورك اللي لصقتها
     }
     const n = Object.keys(ink).length;
     if (!docs.length) return toast("ماكو شي تسويله نسخة بعد", "err");
-    const day = new Date().toISOString().slice(0, 10), body = JSON.stringify({ app: "mucom50-ink", v: 1, at: Date.now(), docs, ink, pdf });
+    const day = new Date().toISOString().slice(0, 10), body = JSON.stringify({ app: "mucom50-ink", v: 1, at: Date.now(), docs, ink, pdf, img }); // التسجيلات الصوتية ما تدخل (كبيرة) — تتشارك من المشغّل
     await shareFile(new File([body], `دفتري-${day}.json`, { type: "application/json" }), (go) => L && pop(`<p class="rd-ph">النسخة جاهزة ✓</p><button class="btn primary block" data-now>💾 احفظها هسه</button>`, (P) => ($("[data-now]", P).onclick = () => { closePop(); go(); })));
     toast(`💾 النسخة بيها ${docs.length} ملف و${n} كتابة`);
   } catch (e) { console.error(e); toast("ما كدرت أسوي النسخة", "err"); }
@@ -233,6 +234,7 @@ async function restore(file) {
       await DB.put("docs", d.key, { ...d, ...(cur || {}), title: (cur && cur.title) || d.title, local: d.kind === "notebook" ? undefined : hasPdf, op: Math.max((cur && cur.op) || 0, d.op || 0) });
       n++;
     }
+    for (const [k, x] of Object.entries(o.img || {})) if (/^(d:|nb:|f:).+\|[\w]+$/.test(k) && x && x.d && !(await DB.get("img", k).catch(() => null))) await DB.put("img", k, { b: new Blob([unb64(x.d)], { type: "image/jpeg" }), w: x.w, h: x.h });
     DB.persist(); toast(`♻️ رجعت ${n} ملف${kept ? ` (${kept} عندك أحدث وبقت مثل ما هي)` : ""}`); draw();
   } catch (e) { console.error(e); toast("الملف خربان أو مو نسخة «دفتري»", "err"); }
 }

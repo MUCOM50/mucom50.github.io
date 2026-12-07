@@ -68,8 +68,10 @@ export function inPoly(x, y, poly) {
   }
   return inside;
 }
+const RECT = (it) => it.t === "tp" || it.t === "im"; // شريط الإخفاء والصورة: مستطيل { x, y, w, h }
 export function picked(it, poly) {
   if (it.t === "x") return inPoly(it.x + it.w / 2, it.y + textH(it) / 2, poly);
+  if (RECT(it)) return inPoly(it.x + it.w / 2, it.y + it.h / 2, poly);
   const n = it.d.length / 3; let k = 0;
   for (let i = 0; i < it.d.length; i += 3) if (inPoly(it.d[i], it.d[i + 1], poly)) k++;
   return n <= 2 ? k > 0 : k / n >= 0.5;
@@ -78,26 +80,28 @@ export function picked(it, poly) {
 export const textH = (it) => it.h || it.s * 1.35 * Math.max(1, String(it.v || "").split("\n").length);
 export function box(it) {
   if (it.t === "x") return [it.x, it.y, it.x + it.w, it.y + textH(it)];
+  if (RECT(it)) return [it.x, it.y, it.x + it.w, it.y + it.h];
   const b = bbox(it.d), m = it.w / 2; return [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
 }
 export function boxes(items) { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const it of items) { const x = box(it); b[0] = Math.min(b[0], x[0]); b[1] = Math.min(b[1], x[1]); b[2] = Math.max(b[2], x[2]); b[3] = Math.max(b[3], x[3]); } return b; }
 // نسخة متحركة/مكبّرة (حول النقطة ox,oy)
 export function moved(it, dx, dy) {
   const c = JSON.parse(JSON.stringify(it));
-  if (c.t === "x") { c.x = round(c.x + dx); c.y = round(c.y + dy); return c; }
+  if (c.t === "x" || RECT(c)) { c.x = round(c.x + dx); c.y = round(c.y + dy); return c; }
   for (let i = 0; i < c.d.length; i += 3) { c.d[i] = round(c.d[i] + dx); c.d[i + 1] = round(c.d[i + 1] + dy); }
   return c;
 }
 export function scaled(it, ox, oy, s) {
   const c = JSON.parse(JSON.stringify(it));
   if (c.t === "x") { c.x = round(ox + (c.x - ox) * s); c.y = round(oy + (c.y - oy) * s); c.w = round(c.w * s); c.s = round(Math.max(5, c.s * s)); if (c.h) c.h = round(c.h * s); return c; }
+  if (RECT(c)) { c.x = round(ox + (c.x - ox) * s); c.y = round(oy + (c.y - oy) * s); c.w = round(Math.max(4, c.w * s)); c.h = round(Math.max(4, c.h * s)); return c; }
   for (let i = 0; i < c.d.length; i += 3) { c.d[i] = round(ox + (c.d[i] - ox) * s); c.d[i + 1] = round(oy + (c.d[i + 1] - oy) * s); }
   c.w = round(Math.max(0.3, c.w * s)); return c;
 }
 
 /* ---------- الممحاة ---------- */
 export function touches(it, x, y, r) {
-  if (it.t === "x") { const b = box(it); return x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r; }
+  if (it.t === "x" || RECT(it)) { const b = box(it); return x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r; }
   const rr = r + it.w / 2, b = bbox(it.d);
   if (x < b[0] - rr || x > b[2] + rr || y < b[1] - rr || y > b[3] + rr) return false;
   const d = it.d;
@@ -128,3 +132,6 @@ function dense(d, step) {
   }
   return o;
 }
+
+// النقطة على عنصر؟ (ضغطة على شريط إخفاء أو صورة)
+export const hitRect = (it, x, y, pad = 0) => RECT(it) && x >= it.x - pad && x <= it.x + it.w + pad && y >= it.y - pad && y <= it.y + it.h + pad;
