@@ -1,5 +1,5 @@
 # 🔎 أي نسخة من قواعد Firestore منشورة هسة؟ يقارن البصمة بس (محتوى القواعد ما يطلع من السيرفر)
-# آخر فحص يدوي: 2026-12-07 14:55Z
+# آخر فحص يدوي: 2026-12-07 16:10Z (فحص تنزيل الملازم من Drive للقارئ)
 #    + نشاط دوري الكروبات: هل كتابات الطلاب الحقيقية دا تنقبل بعد نشر v3؟ (أرقام مجمّعة بس، بدون أسماء)
 import json, os, hashlib
 from google.oauth2 import service_account
@@ -64,6 +64,32 @@ try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كرو
                 have += 1; at = (snap.to_dict() or {}).get("updatedAt")
                 if at and at > since: newer += 1
         out["vault"] = {"users": len(us), "withBackup": have, "backupsSinceRules": newer}
+    # 📄 قارئ الملازم داخل المنصة: هل الملزمة تنزل للمتصفح مباشرة من Drive بمفتاح الموقع العام (بدون أي حمل على Firebase)؟
+    #    فحص يدوي بس. ما ينطبع أي رابط أو معرّف ملف — بس الحالة، وعدد الروابط حسب النوع.
+    if os.environ.get("GITHUB_EVENT_NAME") == "push":
+        try:
+            import re as _r, urllib.request, urllib.error
+            key = _r.search(r'apiKey:\s*"([^"]+)"', open(os.path.join(os.environ.get("GITHUB_WORKSPACE", "."), "js/config.js"), encoding="utf-8").read()).group(1)
+            DRV = _r.compile(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})")
+            kinds, fids, n = {}, [], 0
+            for d in db.collection("lectures").stream():
+                n += 1
+                for l in (d.to_dict() or {}).get("links") or []:
+                    u, lab = str(l.get("url", "")), str(l.get("label", ""))[:12]
+                    m = DRV.search(u); k = ("drive:" + lab) if m else ("other:" + (_r.sub(r"^https?://(www\.)?", "", u).split("/")[0][:30] or "?"))
+                    kinds[k] = kinds.get(k, 0) + 1
+                    if m and lab.upper() == "PDF" and len(fids) < 3: fids.append(m.group(1))
+            res = []
+            for fid in fids:
+                req = urllib.request.Request(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media&key={key}", headers={"Origin": "https://mucom50.github.io", "Referer": "https://mucom50.github.io/", "Range": "bytes=0-1023"})
+                try:
+                    with urllib.request.urlopen(req, timeout=25) as r:
+                        res.append({"status": r.status, "pdf": r.read(1024)[:4] == b"%PDF", "cors": r.headers.get("Access-Control-Allow-Origin"), "len": r.headers.get("Content-Range", "")[-12:]})
+                except urllib.error.HTTPError as e:
+                    j = e.read(3000).decode("utf-8", "ignore")
+                    res.append({"status": e.code, "reason": (_r.search(r'"reason":\s*"([^"]+)"', j) or [None, ""])[1], "msg": (_r.search(r'"message":\s*"([^"]{0,120})', j) or [None, ""])[1], "cors": e.headers.get("Access-Control-Allow-Origin")})
+            out["drive"] = {"lectures": n, "links": dict(sorted(kinds.items(), key=lambda x: -x[1])[:14]), "probe": res}
+        except Exception as e: out["driveErr"] = f"{type(e).__name__}: {str(e)[:120]}"
 except Exception as e: out["leagueErr"] = f"{type(e).__name__}: {str(e)[:160]}"
 print(json.dumps({k: v for k, v in out.items() if k not in ("league",)}, ensure_ascii=False))
 print("league weeks:", [(x["wk"], x.get("members"), x.get("membersSinceRules")) for x in out.get("league", [])])
