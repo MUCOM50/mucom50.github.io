@@ -3163,3 +3163,15 @@ body:has(#sheet-root.open) .hlp-pop{display:none}
 .xf-confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:70}
 @media (prefers-reduced-motion:reduce){.xf-tree .xo.tw,.xf-tree .xo-ring,.xf-tree .xf-star,.xf-go,.xf-d.today::after,.xf-gift,.xf-dot{animation:none}}
 @media (min-width:760px){.xf-page{min-height:0}.xf-stage{max-width:460px}.xf-bar{margin-top:6px}}
+/* 🔷 المساعد: شعار Gemini بس — زر مربّع مثل باقي الأدوات (طلب حسن) */
+.top-tools>#t-ai.gem{flex:none;padding:0 12px;gap:0;background:var(--card);border:1px solid var(--line)}
+#t-ai.gem .gem-logo{display:block;width:24px;height:24px;object-fit:contain}
+#t-ai.gem svg{color:var(--accent)}
+/* ✍️ «دفتري»: زر ذهبي بشعاره — بالتلفون ياخذ المكان اللي فضى، والاسم يبين إذا اكو مجال */
+.top-tools>.ink-tool{background:linear-gradient(140deg,#F7E9C4 0%,#E4C47F 52%,#C99B4F 100%);border:1px solid rgba(140,106,46,.5);color:#2E2822;box-shadow:0 4px 12px rgba(140,106,46,.22),inset 0 1px 0 rgba(255,255,255,.65)}
+.top-tools>.ink-tool span{font-weight:700;color:#2E2822}
+.top-tools>.ink-tool .ink-ic{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(60,40,10,.22))}
+.top-tools>.ink-tool:active{transform:scale(.96)}
+@media (max-width:520px){.top-tools>.ink-tool{flex:1;justify-content:center}}
+@media (min-width:405px) and (max-width:520px){.top-tools>.ink-tool span{display:inline}}
+@media (max-width:520px){.top-tools>#t-search{flex:none}.top-tools>#t-search span{display:none}}
