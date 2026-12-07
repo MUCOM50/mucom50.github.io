@@ -109,9 +109,11 @@ export function hook(card, P) {
   card.insertAdjacentHTML("beforeend", `<div class="xf-row">
       <button class="xf-b" id="xf-tree"><i>🎄</i><span><b>شجرة الدفعة</b><small id="xf-tn">علّق كرتك ويا أمنيتك</small></span></button>
       <button class="xf-b" id="xf-door"><i>🎁</i><span><b>${P.k === "pre" ? `باب ${dToday}` : "أبواب الأعياد"}</b><small>${P.k !== "pre" ? `${doorsOpen()}/24 · كمّل اللي فاتك` : opened ? `انفتح ✓ ${opened.ok}/${opened.n}${streak() > 1 ? ` · 🔥 ${streak()}` : ""}` : `3 أسئلة · ${streak() ? `🔥 ${streak()}` : "ابدي السلسلة"}`}</small></span>${P.k === "pre" && !opened ? `<em class="xf-dot"></em>` : ""}</button>
+          <button class="xf-b wide" id="xf-games"><i>🎮</i><span><b>ألعاب الكريسماس</b><small>كدّس الهدايا · لقّف الهدايا · طابق الزينة</small></span><em class="xf-new">جديد</em></button>
     </div>`);
   $("#xf-tree", card).onclick = () => openTree();
   $("#xf-door", card).onclick = () => openDoors();
+  $("#xf-games", card).onclick = () => import("./xmasgames.js").then((m) => m.openGames());
   // عدد الكرات: من الكاش إذا موجود، وإلا قراءة وحدة (تنحفظ 30 دقيقة)
   const show = (t) => { const el = $("#xf-tn", card); if (!el) return; const n = t.o.length, mine = t.o.some((e) => e.u === myUid()), td = t.o.filter((e) => e.at >= today0()).length;
     el.textContent = mine ? `كرتك معلّقة ✨ · ${pl(n, "كرة")}` : n ? `${pl(n, "كرة")}${td ? ` · +${td} اليوم` : ""} — علّق كرتك` : "كون أول واحد يعلّق كرة"; };
@@ -309,8 +311,14 @@ export async function storyCanvas(o) {
   let seed = 9; const R = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   for (let i = 0; i < 140; i++) { c.globalAlpha = 0.15 + R() * 0.55; c.fillStyle = "#fff"; c.beginPath(); c.arc(R() * W, R() * H, 1.4 + R() * 4.6, 0, 6.2832); c.fill(); }
   c.globalAlpha = 1; c.strokeStyle = "rgba(214,180,108,.6)"; c.lineWidth = 3; c.beginPath(); c.roundRect ? c.roundRect(44, 44, W - 88, H - 88, 38) : c.rect(44, 44, W - 88, H - 88); c.stroke();
-  c.textAlign = "center"; c.direction = "ltr"; c.fillStyle = "rgba(214,180,108,.92)"; fit(c, o.kind === "tree" ? "MUCOM 50 · CHRISTMAS TREE" : "MUCOM 50 · ADVENT", 540, 170, 900, 34, (z) => `600 ${z}px ${LAT}`);
-  if (o.kind === "tree") {
+  c.textAlign = "center"; c.direction = "ltr"; c.fillStyle = "rgba(214,180,108,.92)"; fit(c, o.kind === "tree" ? "MUCOM 50 · CHRISTMAS TREE" : o.kind === "game" ? "MUCOM 50 · CHRISTMAS GAMES" : "MUCOM 50 · ADVENT", 540, 170, 900, 34, (z) => `600 ${z}px ${LAT}`);
+  if (o.kind === "game") {
+    c.save(); c.translate(540, 640); c.shadowColor = "rgba(244,226,176,.6)"; c.shadowBlur = 70; c.font = `260px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.textBaseline = "middle"; c.fillText(o.e, 0, 0); c.restore(); c.textBaseline = "alphabetic";
+    c.direction = "rtl"; c.fillStyle = "#F4EBD9"; fit(c, o.t, 540, 960, 880, 80, (z) => `700 ${z}px ${AR}`);
+    c.direction = "ltr"; c.fillStyle = gold(c, 1010, 1260); fit(c, String(o.score), 540, 1250, 900, 260, (z) => `700 ${z}px ${LAT}`);
+    c.direction = "rtl"; c.fillStyle = "rgba(244,235,217,.88)"; c.font = `600 52px ${AR}`; c.fillText(o.unit, 540, 1340);
+    c.fillStyle = "rgba(244,235,217,.78)"; c.font = `500 44px ${AR}`; c.fillText(o.mem ? "طابقت كل الزينة — تگدر أسرع مني؟" : "تگدر تكسر رقمي؟ 😏", 540, 1460);
+  } else if (o.kind === "tree") {
     const L = o.tree.o, im = await svgImg(treeSvg(L, o.mine, { anim: false, ids: false }));
     if (im) c.drawImage(im, 90, 230, 900, 1125);
     c.direction = "rtl"; c.fillStyle = gold(c, 1380, 1470); fit(c, o.mine >= 0 ? "علّقت كرتي على شجرة الدفعة" : "شجرة الدفعة", 540, 1460, 880, 84, (z) => `700 ${z}px ${AR}`);
