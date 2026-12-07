@@ -3005,7 +3005,8 @@ body.xmas .home-o::after{content:"";position:absolute;top:-7px;left:50%;width:52
 .lpt i.yt{background:color-mix(in srgb,#E62117 12%,var(--card))}.lpt i.yt .yt-logo{width:24px;height:17px;font-size:.62rem;border-radius:5px}
 .lpt b{font-size:.92rem;line-height:1.3;align-self:end}
 .lpt small{font-size:.72rem;color:var(--muted);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:start}
-@media (min-width:640px){.lp-tools{grid-template-columns:repeat(4,1fr)}}
+.lpage.v2{container-type:inline-size}
+@container (min-width:620px){.lp-tools{grid-template-columns:repeat(4,1fr)}}
 .lp-comm{display:flex;flex-direction:column;gap:12px;margin-top:2px}
 .lpage.v2 .lp-tabs .seg-b{white-space:nowrap;font-size:.9rem;padding:10px 6px}
 .cmp{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;transition:box-shadow .2s,border-color .2s}
