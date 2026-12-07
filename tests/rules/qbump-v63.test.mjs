@@ -43,6 +43,7 @@ const CASES = [
   ["🚩 الطالب يرفع رقم بالمستقبل البعيد", () => append(a3, "b1", Q(), { v: Date.now() + 3 * 864e5 }), false],
   ["🚩 الطالب يرفع رقم حزمة مو موجودة", () => setDoc(doc(a3, "config/public"), bump("nope"), { merge: true }), false],
   ["🚩 طالب ينتظر الموافقة يضيف + يرفع", () => append(pend, "b1", Q({ by: "طالب ينتظر", uid: "pend" })), false],
+  ["🚩 الطالب يمسح حزمة + رقمها بنفس الدفعة", async () => { const b = writeBatch(a3); b.delete(doc(a3, "qbank/b2")); b.set(doc(a3, "config/public"), bump("b2"), { merge: true }); await b.commit(); }, false],
   ["🚩 الطالب يكتب الفهرس", () => setDoc(doc(a3, "qbank/_index"), { subjects: { x: 1 } }), false],
   ["الليدر: الحزمة + الفهرس + رقمها بدفعة وحدة (saveBundle)", async () => {
     const b = writeBatch(lead), v = Date.now();
@@ -50,6 +51,10 @@ const CASES = [
     b.set(doc(lead, "qbank/_index"), { subjects: { patho: { b: { b2: { kind: "theory", section: "S2", n: 1 } } } }, papers: {}, updatedAt: serverTimestamp() });
     b.set(doc(lead, "config/public"), bump("b2", {}, v), { merge: true }); await b.commit(); }, true],
   ["🚩 الليدر يرفع الرقم لوحده", () => setDoc(doc(lead, "config/public"), bump("b2"), { merge: true }), false],
+  ["الليدر يمسح ورقة + رقمها بنفس الدفعة (deletePaper)", async () => {
+    await admin((x) => setDoc(doc(x, "qbank/pp__t1"), { subject: "patho", paper: true, qs: [], updatedAt: Timestamp.fromMillis(T0) }));
+    const b = writeBatch(lead); b.delete(doc(lead, "qbank/pp__t1")); b.set(doc(lead, "config/public"), bump("pp__t1"), { merge: true }); await b.commit(); }, true],
+  ["🚩 الليدر يرفع رقم ورقة ممسوحة من قبل (بدون ما يمسحها هسه)", () => setDoc(doc(lead, "config/public"), bump("pp__t1"), { merge: true }), false],
   ["صاحب صلاحية المحاضرات يرفع أرقام لوحده (مثل قبل)", () => setDoc(doc(lec, "config/public"), { qVer: Date.now(), qv: { b1: Date.now(), b2: Date.now() } }, { merge: true }), true],
   ["الكادر يرفع أرقام لوحده (مثل قبل)", () => setDoc(doc(boss, "config/public"), { qVer: Date.now(), qv: { b1: Date.now() } }, { merge: true }), true],
   ["ما تمسح أرقام الحزم الثانية (الدمج يحافظ عليها)", async () => {

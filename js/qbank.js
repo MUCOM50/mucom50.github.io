@@ -305,8 +305,8 @@ export function addQuestion(ctx) {
 }
 
 // رقم نسخة الحزمة (qv) ينكتب بنفس الدفعة ويا الحزمة نفسها — القواعد (v6.3) ما تقبل رفع الرقم بدون كتابة حقيقية على الحزمة
-const qvOp = (id, v) => ({ op: "set", path: "config/public", data: { qVer: v, qb: id, qv: { [id]: v } }, merge: true });
-const markQv = (id, v) => { if (S.pub) { S.pub.qVer = v; S.pub.qv = { ...(S.pub.qv || {}), [id]: v }; } };
+export const qvOp = (id, v) => ({ op: "set", path: "config/public", data: { qVer: v, qb: id, qv: { [id]: v } }, merge: true });
+export const markQv = (id, v) => { if (S.pub) { S.pub.qVer = v; S.pub.qv = { ...(S.pub.qv || {}), [id]: v }; } };
 
 // الطالب: يضيف سؤاله بآخر حزمة الموضوع مباشرة (القواعد تسمح بالإضافة بس، وما يغيّر أسئلة غيره)
 export async function studentAppend(ctx, q) {

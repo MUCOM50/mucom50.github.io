@@ -3,7 +3,9 @@
 import { NOW } from "./data.js";
 import { S, isStaff, isLeader, canLectures, audit, getLecturesOf, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick } from "./ui.js";
-import { quiz, parseQs, shuffle, getIndex, dropCache } from "./qbank.js";
+import { quiz, parseQs, shuffle, getIndex, dropCache, qvOp, markQv } from "./qbank.js";
+// الليدر: رقم نسخة الورقة بنفس دفعة كتابتها أو مسحها (قواعد v6.3). الكادر: state.js يرفعه
+const withQv = async (ops, id) => { if (isStaff()) return S.api.batch(ops); const v = Date.now(); try { await S.api.batch([...ops, qvOp(id, v)]); markQv(id, v); } catch { await S.api.batch(ops); } };
 
 export const TYPES = {
   past: { n: "سنوات سابقة", one: "نهائي", i: "📜", d: "أسئلة امتحانات النهائي للسنين اللي فاتت" },
@@ -46,17 +48,17 @@ async function savePaper(id, meta, qs) {
   const sc = {}; qs.forEach((q) => q.sec && (sc[q.sec] = (sc[q.sec] || 0) + 1));
   const papers = { ...(idx.papers || {}) };
   papers[id] = { s: meta.subject, t: meta.type, y: meta.year || "", ti: meta.title || "", k: meta.kind || "theory", m: +meta.minutes || 0, n: qs.length, fp: qs.map((q) => q.fp), sc, at: Date.now() };
-  await S.api.batch([
+  await withQv([
     { op: "set", path: `qbank/${id}`, data: { ...meta, paper: true, qs, updatedAt: NOW } },
     { op: "set", path: "qbank/_index", data: { subjects: idx.subjects || {}, papers, updatedAt: NOW } }
-  ]);
+  ], id);
   dropCache(id); LS("mucom50.qb." + id, { t: Date.now(), d: { ...meta, paper: true, qs } });
   audit("paper_save", id, `${label(papers[id])}: ${qs.length}`);
   return papers[id];
 }
 async function deletePaper(id) {
   const idx = await getIndex(true); const papers = { ...(idx.papers || {}) }; delete papers[id];
-  await S.api.batch([{ op: "delete", path: `qbank/${id}` }, { op: "set", path: "qbank/_index", data: { subjects: idx.subjects || {}, papers, updatedAt: NOW } }]);
+  await withQv([{ op: "delete", path: `qbank/${id}` }, { op: "set", path: "qbank/_index", data: { subjects: idx.subjects || {}, papers, updatedAt: NOW } }], id);
   dropCache(id); audit("paper_delete", id, "");
 }
 const sectionsOf = async (subj, kind) => {

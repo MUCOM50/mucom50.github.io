@@ -20,7 +20,7 @@ V5 = "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed"
 V6 = "e2bd41e8f5ee34d51f0994e26813c63585b2f2371a0c33fb5d362343ae7806fd"
 V6B = "2ae6c70afc700c0efb1496afb5c918c8a7a2112cdde6a86fd6d420cf187c6e48"
 V6C = "4f6ff919ea9e43731805f7ecd0a245c0f644243836c01fc6224a73c280b82dd1"   # v6.2 = v6.1 + sec-v6c.json (الصلاحيات للممثل بس) — انتشرت 2026-12-06   # v6.1 = v6 + sec-v6b.json — انتشرت 2026-12-06   # v5 + أمان (sec-v6.json) — انتشرت 2026-12-06
-V6D = "59db3237dfcd0bcb2588f30fe8fd063d467f87f799277f89256beb5023a63e06"   # v6.3 = v6.2 + sec-v6d.json (رقم نسخة الحزمة بنفس دفعة كتابتها)
+V6D = "ce7f163131095eab22b61a8495314bda524759097f1b01b6331860c2108a10fb"   # v6.3 = v6.2 + sec-v6d.json (رقم نسخة الحزمة بنفس دفعة كتابتها)
 NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5", V6: "v6", V6B: "v6.1", V6C: "v6.2", V6D: "v6.3"}
 PREV = {V6D: V6C, V6C: V6B, V6B: V6, V6: V5, V5: V4, V4: V3, V3: V1}   # الرجوع: v6.3 ← v6.2 ← v6.1 ← v6 ← v5 ← v4 ← v3 ← v1
 API = "https://firebaserules.googleapis.com/v1"

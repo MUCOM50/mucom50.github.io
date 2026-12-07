@@ -28,14 +28,17 @@ service cloud.firestore {
         && (o.size() < 5 || okStr(o[4], 0, 500)) && (o.size() < 6 || okStr(o[5], 0, 500));
     }
     function msNear(v) { return v is int && v > 1600000000000 && v < request.time.toMillis() + 86400000; }
-    // v6.3: الطالب (والليدر) يرفع رقم نسخة حزمة وحدة بس (qb)، وبنفس الدفعة اللي كتب بيها الحزمة نفسها (getAfter ← updatedAt == request.time).
-    //       ما يكدر يرفع الرقم لوحده، فما يكدر يكسر كاش الفهرس الثابت ويحوّل قراءات الكل لـ Firestore. الكادر وأصحاب perms.lectures مثل ما چانوا.
+    // v6.3: الطالب (والليدر) يرفع رقم نسخة حزمة وحدة بس (qb)، وبنفس الدفعة اللي كتب بيها الحزمة نفسها (getAfter ← updatedAt == request.time)،
+    //       أو الدفعة اللي مسحتها (الليدر يمسح ورقة امتحان). ما يكدر يرفع الرقم لوحده، فما يكسر كاش الفهرس الثابت ويحوّل قراءات الكل لـ Firestore.
+    //       الكادر وأصحاب perms.lectures مثل ما چانوا.
     function okQBump() {
       return onlyKeys(['qv', 'qVer', 'qb']) && msNear(nd().qVer)
         && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 200
         && nd().qv is map && nd().qv.diff(resource.data.get('qv', {})).affectedKeys().hasOnly([nd().qb])
         && msNear(nd().qv[nd().qb])
-        && getAfter(/databases/$(database)/documents/qbank/$(nd().qb)).data.get('updatedAt', null) == request.time;
+        && (existsAfter(/databases/$(database)/documents/qbank/$(nd().qb))
+          ? getAfter(/databases/$(database)/documents/qbank/$(nd().qb)).data.get('updatedAt', null) == request.time
+          : exists(/databases/$(database)/documents/qbank/$(nd().qb)));
     }
     match /config/public  {
       allow read: if true;
