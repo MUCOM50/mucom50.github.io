@@ -26,11 +26,13 @@ const KIND_ICON = {
   link: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>`
 };
 const safeUrl = (u) => /^https:\/\/\S+$/.test(String(u || "").trim());
+// ملف PDF على Drive ← ينفتح بقارئ المنصة (js/reader.js) ويا الأقلام. PPT و Word يبقون بدرايف
+const RD = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)[\w-]{20,}/;
 export function fileBtn(x) {
   if (!safeUrl(x.url)) return "";
-  const k = linkKind(x.url);
-  return `<a class="fbtn k-${k}" href="${esc(x.url)}" target="_blank" rel="noopener"><i>${KIND_ICON[k]}</i>
-    <span><strong>${esc(x.label || KIND_NAME[k])}</strong><small>${KIND_NAME[k]} · يفتح بصفحة جديدة</small></span></a>`;
+  const k = linkKind(x.url), rd = RD.test(x.url) && !/ppt|power|word|docx?|excel|xls/i.test(x.label || "");
+  return `<a class="fbtn k-${k}" href="${esc(x.url)}" target="_blank" rel="noopener"${rd ? ` data-rd="1" data-lb="${esc(x.label || "")}"` : ""}><i>${rd ? "📖" : KIND_ICON[k]}</i>
+    <span><strong>${esc(x.label || KIND_NAME[k])}</strong><small>${rd ? "تنفتح هنا · بيها أقلام وتنحفظ بتلفونك" : `${KIND_NAME[k]} · يفتح بصفحة جديدة`}</small></span></a>`;
 }
 
 /* ---------- المحفوظات (المحاضرات اللي حفظها الطالب) ---------- */
@@ -73,6 +75,12 @@ export async function openLecturePage(l, ctx = {}) {
     <div id="lp-body"><div class="skel"></div></div>`}
   </article>`, "full");
 
+  // 📖 الملزمة تنفتح بقارئ المنصة (بالتلفون، بدون Firebase) — وإذا ما انفتح القارئ، Drive مثل قبل
+  b.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest(".fbtn[data-rd]"); if (!a) return;
+    e.preventDefault();
+    import("./reader.js").then((m) => m.openHandout(l, a.getAttribute("href"), a.dataset.lb || "", { subjName: ctx.subjName })).catch(() => { location.href = a.href; });
+  });
   if (l.kind === "practical" && !S.guest) import("./slides.js").then((m) => {
     const box = $("#lp-slides", b); if (!box) return;
     m.lectureSlides(box, l, { subj: l.subject, reopen: () => openLecturePage(l, ctx) });
@@ -230,9 +238,11 @@ export async function openLecturePage(l, ctx = {}) {
   // ملاحظتي الخاصة: وحدة لكل محاضرة، محد يشوفها غيري، وتنحفظ وحدها
   const drawMine = async (el) => {
     if (mine === null) { try { mine = (await noteGet(l.id)) || { text: "" }; } catch { mine = { text: "" }; } }
-    el.innerHTML = `<p class="sec-hint">ملاحظة خاصة بيك — محد يشوفها غيرك، وتطلعلك بـ«دراستي».</p>
+    el.innerHTML = `<button class="btn block nb-open" id="my-nb">✍️ دفتري — صفحات تكتب بيها بالقلم أو بإصبعك <small>(بتلفونك بس)</small></button>
+      <p class="sec-hint">ملاحظة خاصة بيك — محد يشوفها غيرك، وتطلعلك بـ«دراستي».</p>
       <textarea id="myn" class="mynote" rows="9" maxlength="5000" dir="auto" placeholder="اكتب شنو تريد تتذكر من هالمحاضرة…">${esc(mine.text || "")}</textarea>
       <p class="muted small" id="mys">${mine.updatedAt ? "آخر حفظ " + ago(mine.updatedAt) : "تنحفظ تلقائياً بتلفونك وانت تكتب"}</p>`;
+    $("#my-nb", el).onclick = () => import("./reader.js").then((m) => m.openNotebook(l, { subjName: ctx.subjName }));
     const ta = $("#myn", el), st = $("#mys", el); let t;
     const save = async () => {
       const text = ta.value.trim();

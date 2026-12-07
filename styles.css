@@ -2958,3 +2958,35 @@ body.xmas .home-o::after{content:"";position:absolute;top:-7px;left:50%;width:52
 .up-pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .up-pick select,.up-pick input{width:100%;min-width:0;font:inherit;font-size:.85rem;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
 .up-it.ok{border-color:color-mix(in srgb,#2F855A 45%,var(--line));background:color-mix(in srgb,#2F855A 5%,transparent)}
+/* 📖 قارئ الملازم + الأقلام (js/reader.js) */
+.rd{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:#E9E6DF;color:var(--ink);direction:rtl}
+html.dark .rd,[data-theme=dark] .rd{background:#141311}
+.rd-top{display:flex;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 4px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.rd-tt{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 6px}.rd-tt b{font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rd-tt small{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-i,.rd-t{width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border:0;border-radius:12px;background:transparent;color:var(--ink);cursor:pointer}
+.rd-i svg,.rd-t svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rd-i:disabled{opacity:.3}.rd-i.busy{animation:rdp 1s infinite}@keyframes rdp{50%{opacity:.35}}
+.rd-tools{display:flex;align-items:center;gap:3px;padding:4px 8px 6px;overflow-x:auto;scrollbar-width:none;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.rd-tools::-webkit-scrollbar{display:none}
+.rd-t.on{background:var(--accent);color:var(--accent-ink)}
+.rd-sep{width:1px;height:24px;background:var(--line);margin:0 2px;flex:0 0 auto}.rd-sep[hidden]{display:none}
+.rd-cs,.rd-ws{display:flex;align-items:center;gap:5px}
+.rd-cl{width:24px;height:24px;border-radius:50%;border:2px solid var(--card);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;flex:0 0 auto}.rd-cl.on{box-shadow:0 0 0 2px var(--accent)}
+.rd-w{width:28px;height:28px;border-radius:10px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer}.rd-w i{width:var(--d);height:var(--d);border-radius:50%;background:var(--ink)}.rd-w.on{background:var(--accent-soft)}
+.rd-sc{flex:1;overflow:auto;touch-action:none;overscroll-behavior:contain;-webkit-user-select:none;user-select:none}
+.rd-pp{margin:0 auto;box-sizing:border-box}
+.rd-p{position:relative;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px -8px rgba(0,0,0,.25);border-radius:2px;overflow:hidden}
+.rd-p canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rd-k,.rd-live{mix-blend-mode:multiply;pointer-events:none}.rd-live.hl{opacity:.38}
+.rd.draw .rd-p{cursor:crosshair}
+.rd-add{display:block;margin:4px auto 0;padding:12px 18px;border-radius:14px;border:1.5px dashed var(--muted);background:transparent;color:var(--ink);font:inherit;font-weight:800;cursor:pointer}
+.rd-pg{position:absolute;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:7px 12px;border-radius:999px;border:0;background:rgba(20,18,15,.72);color:#fff;font:inherit;font-size:.8rem;font-weight:700;direction:ltr;cursor:pointer}.rd-pg[hidden]{display:none}
+.rd-msg:empty{display:none}
+.rd-msg{position:absolute;inset:120px 0 auto;display:grid;place-items:center;padding:16px}
+.rd-load{display:grid;gap:10px;justify-items:center;color:var(--muted);font-weight:700}.rd-load i{display:block;width:0;height:4px;border-radius:9px;background:var(--accent);transition:width .2s;min-width:6px;max-width:220px}
+.rd-fb{max-width:420px;width:100%;background:var(--card);border-radius:20px;padding:18px;display:grid;gap:10px;box-shadow:0 10px 30px -12px rgba(0,0,0,.3)}.rd-fb p{margin:0;color:var(--muted);font-size:.9rem}
+.rd-pop{position:absolute;top:calc(56px + env(safe-area-inset-top,0px));left:10px;width:min(320px,calc(100% - 20px));background:var(--card);border-radius:18px;padding:8px;display:grid;gap:4px;box-shadow:0 14px 40px -10px rgba(0,0,0,.35);border:1px solid var(--line)}.rd-pop[hidden]{display:none}
+.rd-mi{display:grid;gap:2px;text-align:start;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}.rd-mi:hover,.rd-mi:active{background:var(--accent-soft)}.rd-mi small{color:var(--muted);font-size:.75rem}.rd-mi.sub b{font-weight:600;font-size:.9rem}
+.rd-ph{display:grid;gap:6px;margin:4px 6px;font-weight:700;font-size:.85rem}.rd-ph input{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);direction:ltr}
+.nb-open{margin-bottom:10px;font-weight:800}.nb-open small{font-weight:600;color:var(--muted)}
+body:has(.rd) .hlp-pop{display:none!important} /* بطاقات «أول مرة» ما تطلع فوق الملزمة */
