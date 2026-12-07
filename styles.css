@@ -2932,3 +2932,23 @@ body.xmas .home-o::after{content:"";position:absolute;top:-7px;left:50%;width:52
 .xm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
 @media (prefers-reduced-motion:reduce){.xm-lights i,.xm-star{animation:none}}
 .xm-mk.lock{background:rgba(255,255,255,.06);color:#E9E1CF;border:1px dashed rgba(214,180,108,.5);font-weight:700}
+/* ➕ ساهم بسؤال (js/contrib.js) */
+.lv-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ct-where{font-size:.85rem;font-weight:700;color:var(--ink-2);margin:6px 0 10px}
+.ct-cam{display:flex;align-items:center;justify-content:center;gap:6px;padding:14px;font-weight:800;border:1.5px dashed var(--accent);background:var(--accent-soft);color:var(--accent);cursor:pointer}
+.ct-or{display:flex;align-items:center;gap:10px;margin:10px 0;color:var(--muted);font-size:.8rem}.ct-or::before,.ct-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.ct textarea{width:100%;margin-bottom:8px}
+.ct-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}.ct-top h3{margin:0}
+.ct-q{flex:1;min-width:0}.ct-q strong{display:block;line-height:1.5}
+.ct-q ol{margin:8px 0;padding-inline-start:22px}
+.ct-q li{padding:7px 8px;margin:3px 0;border-radius:10px;border:1px solid var(--line);cursor:pointer;line-height:1.4}
+.ct-q li.ok{background:color-mix(in srgb,#2F855A 12%,transparent);border-color:#2F855A}
+.ct-q li.maybe{background:color-mix(in srgb,#C98A00 12%,transparent);border:1px dashed #C98A00;font-weight:700}
+.ct-tag{font-size:.8rem;font-weight:700;padding:6px 10px;border-radius:10px;margin:6px 0;background:color-mix(in srgb,#C98A00 14%,transparent);color:var(--ink)}
+.ct-tag.same{background:color-mix(in srgb,#2F855A 12%,transparent)}.ct-tag a{color:inherit}
+.ct-place{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:.8rem;color:var(--muted);margin-top:6px}.ct-place span{flex:1;min-width:60%}
+.ct-link{background:none;border:0;padding:4px 2px;font:inherit;font-size:.8rem;font-weight:800;color:var(--accent);cursor:pointer}
+.ct-pick,.ct-edit{display:grid;gap:6px;margin-top:8px}
+.ct-pick select,.ct-edit input,.ct-edit textarea{width:100%;font:inherit;font-size:.85rem;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.ct-done{text-align:center;padding:10px 4px}.ct-done .btn{margin-top:8px}.ct-big{font-size:56px;line-height:1;margin:6px 0 4px}
+.by-tag{font-size:.72rem;font-weight:700;margin-inline-start:4px;opacity:.85}

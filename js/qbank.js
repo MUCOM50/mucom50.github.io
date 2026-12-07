@@ -81,7 +81,7 @@ function drawHome(v, cur, idx) {
   const all = cur.reduce((a, s) => a + total(idx, s.id), 0);
   v.innerHTML = `<section class="qb">
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${pl(all, "سؤال")} MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
-      ${canReview() ? `<button class="btn sm primary-soft" id="q-review">المراجعة</button>` : ""}</header>
+      <div class="lv-acts"><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button>` : ""}</div></header>
     ${canReview() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
     <button class="qb-ai" id="q-ai"><i>🤖</i><span><strong>أسئلة بالذكاء الاصطناعي</strong><small>اختار المادة والملزمة، والمساعد يولّدلك MCQs منها هسة</small></span><b>←</b></button>
     <div class="qb-cards">
@@ -101,6 +101,7 @@ function drawHome(v, cur, idx) {
   $("#q-arch", v).onclick = () => import("./papers.js").then((m) => m.openArchiveAll(cur, idx, (s) => goQ({ subj: s, kind: null })));
   const w = $("#q-wrong", v); if (w) w.onclick = () => reviewWrong();
   const r = $("#q-review", v); if (r) r.onclick = () => openReview();
+  $("#q-contrib", v).onclick = () => needMember() || import("./contrib.js").then((m) => m.openContribute());
 }
 const crumbs = (cur) => `<nav class="crumbs"><button data-up="0">بنك الأسئلة</button><i>‹</i>${nav.kind ? `<button data-up="1" dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</button><i>‹</i><span>${KN[nav.kind]}</span>` : `<span dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") nav = { subj: null, kind: null }; else nav.kind = null; renderBank(v); }));
@@ -161,7 +162,7 @@ export async function openTopic(sec, lecs, subj = nav.subj, kind = nav.kind, onl
     const g = $("#qt-go", b); if (g) g.onclick = () => go(pool, 10);
     const a = $("#qt-all", b); if (a) a.onclick = () => go(pool, pool.length);
     const nw = $("#qt-new", b); if (nw) nw.onclick = () => go(pool.filter((q) => !prog().q[q.id]), 10);
-    $("#qt-add", b).onclick = () => addQuestion({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
+    $("#qt-add", b).onclick = () => import("./contrib.js").then((m) => m.openContribute({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" }));
     const ai = $("#qt-ai", b); if (ai) ai.onclick = () => aiGenerate({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
     const ps = $("#qt-paste", b); if (ps) ps.onclick = () => pasteQuestions({ subj, kind, sec, lecs, lec: pick !== "all" ? pick : "" });
     const mg = $("#qt-manage", b); if (mg) mg.onclick = () => manage(id, sec);
@@ -198,7 +199,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
     $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
       <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
-      ${q.lecTitle || q.paper || q.rep || q.lv ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${+q.rep > 0 ? ` <span class="rep-tag">🔁 تكرر ×${(+q.rep | 0) + 1}</span>` : ""}</p>` : ""}
+      ${q.lecTitle || q.paper || q.rep || q.lv || (q.src === "student" && q.by) ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${+q.rep > 0 ? ` <span class="rep-tag">🔁 تكرر ×${(+q.rep | 0) + 1}</span>` : ""}${q.src === "student" && q.by ? ` <span class="by-tag">✍️ ${esc(String(q.by).trim().split(/\s+/).slice(0, 2).join(" "))}</span>` : ""}</p>` : ""}
       ${q.img ? `<div class="qz-img" data-qimg="${esc(q.img)}"><div class="skel"></div></div>` : ""}
       <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
       <div class="qz-opts">${it.order.map((oi, k) => {
@@ -286,7 +287,7 @@ function readQ(f, ctx) {
   const lec = ctx.lecs.find((l) => l.id === f.lec.value);
   return { q: f.q.value.trim(), o: opts, a: opts.indexOf(o[a]), x: f.x.value.trim(), src: f.src.value, lecId: lec ? lec.id : "", lecTitle: lec ? lec.title : "" };
 }
-function addQuestion(ctx) {
+export function addQuestion(ctx) {
   if (needMember()) return;
   const b = openSheet(`<form id="qf" class="form"><h2>سؤال جديد · <span dir="auto">${esc(ctx.sec)}</span></h2>${qForm(ctx)}
     <p class="muted small">${canReview() ? "بما إنك من الكادر، السؤال ينضاف مباشرة." : "سؤالك ينضاف للبنك مباشرة ويطلع للدفعة كلها باسمك 🙏 — تأكد من الجواب قبل الإرسال. إذا اكو غلط، أي طالب يكدر يبلّغ عليه."}</p>
@@ -303,19 +304,36 @@ function addQuestion(ctx) {
   };
 }
 
+// رقم نسخة الحزمة (qv) ينكتب بنفس الدفعة ويا الحزمة نفسها — القواعد (v6.3) ما تقبل رفع الرقم بدون كتابة حقيقية على الحزمة
+const qvOp = (id, v) => ({ op: "set", path: "config/public", data: { qVer: v, qb: id, qv: { [id]: v } }, merge: true });
+const markQv = (id, v) => { if (S.pub) { S.pub.qVer = v; S.pub.qv = { ...(S.pub.qv || {}), [id]: v }; } };
+
 // الطالب: يضيف سؤاله بآخر حزمة الموضوع مباشرة (القواعد تسمح بالإضافة بس، وما يغيّر أسئلة غيره)
 export async function studentAppend(ctx, q) {
   const id = bundleId(ctx.subj, ctx.kind, ctx.sec);
   const item = { id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q: q.q.slice(0, 1500), o: q.o.map((x) => String(x).slice(0, 300)), a: q.a, x: (q.x || "").slice(0, 1500),
     src: ["past", "handout", "student", "ai"].includes(q.src) ? q.src : "student", lecId: String(q.lecId || "").slice(0, 40), lecTitle: String(q.lecTitle || "").slice(0, 140), by: S.profile.officialName || S.profile.name, uid: S.user.uid, ...(q.img ? { img: String(q.img).slice(0, 40) } : {}) };
   for (let t = 0; ; t++) {
-    const cur = await S.api.get(`qbank/${id}`);
+    const cur = await S.api.get(`qbank/${id}`), v = Date.now();
+    if (cur && Array.isArray(cur.qs) && cur.qs.some((x) => x.id === item.id)) { dropCache(id); return id; } // انكتب فعلاً بالمحاولة اللي قبل (النت قطع وقت الرد)
+    const main = cur && Array.isArray(cur.qs) ? { op: "update", path: `qbank/${id}`, data: { qs: [...cur.qs, item], updatedAt: NOW } }
+      : { op: "set", path: `qbank/${id}`, data: { subject: ctx.subj, kind: ctx.kind, section: ctx.sec, qs: [item], updatedAt: NOW } };
     try {
-      if (cur && Array.isArray(cur.qs)) await S.api.update(`qbank/${id}`, { qs: [...cur.qs, item], updatedAt: NOW });
-      else await S.api.set(`qbank/${id}`, { subject: ctx.subj, kind: ctx.kind, section: ctx.sec, qs: [item], updatedAt: NOW });
+      try { await S.api.batch([main, qvOp(id, v)]); markQv(id, v); }
+      // القواعد القديمة (v6.2) ما تقبل رقم النسخة ويا حزمة جديدة بنفس الدفعة — نكتب الحزمة لوحدها والرقم وراها (state.js)
+      catch (e) { if (main.op === "update") await S.api.update(main.path, main.data); else await S.api.set(main.path, main.data); }
       dropCache(id); return id;
     } catch (e) { if (t >= 2) throw e; await new Promise((r) => setTimeout(r, 400 + Math.random() * 600)); } // طالب ثاني ضاف بنفس اللحظة — نعيد
   }
+}
+
+// ➕ المساهمة (contrib.js): الكادر يكتب الحزمة كاملة مرة وحدة، والطالب سؤال سؤال (القواعد تسمح بسؤال وحد بكل كتابة)
+export const bundleQs = async (id) => (await getBundle(id)).qs || [];
+export async function contribAdd(ctx, list) {
+  if (canReview()) { await addToBundle(ctx, list.map((q) => ({ ...q, by: S.profile.officialName || S.profile.name }))); return list.length; }
+  let n = 0;
+  for (const q of list) { try { await studentAppend(ctx, q); n++; } catch (e) { if (!n) throw e; console.warn("append", e); } }
+  return n;
 }
 
 /* ---------- الحزمة والفهرس (الكادر والليدرية) ---------- */
@@ -332,10 +350,14 @@ async function saveBundle(id, ctx, qs) {
   const subj = idx.subjects[ctx.subj] || { b: {} }; subj.b = subj.b || {};
   subj.b[id] = { kind: ctx.kind, section: ctx.sec, n: qs.length };
   idx.subjects[ctx.subj] = subj;
-  await S.api.batch([
+  const ops = [
     { op: "set", path: `qbank/${id}`, data: { subject: ctx.subj, kind: ctx.kind, section: ctx.sec, qs, updatedAt: NOW } },
     { op: "set", path: "qbank/_index", data: { subjects: idx.subjects, papers: idx.papers || {}, updatedAt: NOW } }
-  ]);
+  ];
+  // الليدر: رقم النسخة بنفس الدفعة (مثل الطالب). الكادر: يرفعه state.js لكل الحزم مرة وحدة
+  const v = Date.now();
+  if (isStaff()) await S.api.batch(ops);
+  else { try { await S.api.batch([...ops, qvOp(id, v)]); markQv(id, v); } catch { await S.api.batch(ops); } }
   dropCache(id);
   audit("qbank_save", id, `${ctx.sec}: ${qs.length}`);
 }
