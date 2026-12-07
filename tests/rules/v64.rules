@@ -1,0 +1,91 @@
+rules_version = '2';
+// 🧪 مقتطف من قواعد v6.4 (نفس النص حرفياً للدوال والمسارات المذكورة، بدون الإيميل): صور ملاحظات الطلبة + شجرة الدفعة.
+//    ينبني من .github/rules/sec-v6e.json على v6.3 المنشورة. الباقي من القواعد مو هنا (المحاكي يمنع أي مسار ثاني).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowedEmail(email) { return true; }
+    function signedIn() { return request.auth != null && allowedEmail(request.auth.token.email); }
+    function uid() { return request.auth.uid; }
+    function myPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(myPath()); }
+    function me() { return get(myPath()).data; }
+    function isStaff() { return hasProfile() && me().role in ['admin', 'assistant']; }
+    function isAdmin() { return isStaff(); }
+    function isLeader() { return hasProfile() && me().role == 'leader' && me().status == 'approved' && me().leaderOf != ''; }
+    function canLec() { return isStaff() || (hasProfile() && me().status == 'approved' && me().get('perms', []).hasAny(['academic', 'lectures'])); }
+    function pubPath() { return /databases/$(database)/documents/config/public; }
+    function approvalOn() { return !exists(pubPath()) || get(pubPath()).data.get('requireApproval', true) != false; }
+    function canRead() {
+    function okStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function nd() { return request.resource.data; }
+    function validTarget(t) { return t is string && (t == 'all' || t.matches('[A-D]') || t.matches('[A-D][1-9]')); }
+    function okImg(v, max) { return v is string && v.size() < max && v.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*'); }
+    match /lectures/{id} {
+      allow read: if canRead();
+      allow create, update: if canLec() && okStr(nd().title, 1, 140) && nd().kind in ['theory','practical'] && nd().subject is string
+        && validTarget(nd().target) && nd().links is list && nd().links.size() <= 8;
+      allow delete: if canLec();
+      function okContrib(d) {
+        return d.type in ['note','video'] && okStr(d.title, 0, 120) && okStr(d.body, 0, 3000)
+          && d.url is string && d.url.size() <= 500 && (d.url == '' || d.url.matches('https://[^ ]+'))
+          && (d.type == 'video' ? (d.url != '' && d.title.size() > 0) : (d.body.size() > 0 || d.url != '' || 'img' in d || 'imgs' in d));
+      }
+      // v6.4: ملاحظة الطالب بيها لحد 4 صور (imgs) — كل وحدة وثيقة nimg موجودة. وملاحظة بصورة بس (بدون نص) صارت مقبولة
+      function imgAt(L, i) { return L.size() <= i || (L[i] is string && L[i].size() <= 30 && exists(/databases/$(database)/documents/nimg/$(L[i]))); }
+      function okImgs(d) {
+        return !('imgs' in d) || (d.imgs is list && d.imgs.size() >= 1 && d.imgs.size() <= 4 && !('img' in d)
+          && imgAt(d.imgs, 0) && imgAt(d.imgs, 1) && imgAt(d.imgs, 2) && imgAt(d.imgs, 3));
+      }
+      match /contribs/{cid} {
+        allow read: if canRead();
+        allow create: if canRead() && nd().uid == uid()
+          && nd().keys().hasOnly(['type','title','body','url','uid','authorName','subgroup','likes','createdAt','img','imgs'])
+          && okContrib(nd()) && (nd().authorName == me().name || nd().authorName == me().officialName)
+          && (!('img' in nd()) || (nd().img is string && nd().img.size() <= 30 && exists(/databases/$(database)/documents/nimg/$(nd().img))))
+          && okImgs(nd())
+          && nd().subgroup == me().subgroup && nd().likes == [] && nd().createdAt == request.time;
+        allow create: if canLec() && nd().uid == uid()
+          && nd().keys().hasOnly(['type','title','body','url','uid','authorName','subgroup','likes','createdAt','src','media'])
+          && okContrib(nd()) && okStr(nd().authorName, 1, 80) && nd().src == 'telegram'
+          && nd().media in ['', 'img', 'video', 'file'] && nd().subgroup == '' && nd().likes == [] && nd().createdAt == request.time;
+        allow update: if (signedIn() && resource.data.uid == uid() && onlyKeys(['title','body','url','updatedAt']) && okContrib(nd()))
+          || (canRead() && onlyKeys(['likes']) && nd().likes is list && nd().likes.size() <= 1000
+              && nd().likes.toSet().difference(resource.data.likes.toSet()).hasOnly([uid()])
+              && resource.data.likes.toSet().difference(nd().likes.toSet()).hasOnly([uid()]));
+        allow delete: if canLec() || (signedIn() && resource.data.uid == uid());
+      }
+    }
+    // v6.4 🎄 شجرة الدفعة: كل طالب مقبول يعلّق كرة وحدة — عنصر وحد ينضاف بآخر القائمة، والقديم حرفياً مثل ما هو، ويا علامة باسمه بنفس الدفعة.
+    match /xmas/tree {
+      allow read: if canRead();
+      allow create: if canRead() && orn([]);
+      allow update: if (canRead() && orn(resource.data.o)) || isStaff();
+      allow delete: if isStaff();
+      function orn(old) {
+        let o = nd().o;
+        let e = o[o.size() - 1];
+        return nd().keys().hasOnly(['o']) && o is list && o.size() == old.size() + 1 && o.size() <= 1000 && o[0:old.size()] == old
+          && e is map && e.keys().hasOnly(['u', 'n', 'w', 'k', 'c', 'at']) && e.keys().hasAll(['u', 'n', 'w', 'k', 'c', 'at'])
+          && e.u == uid() && okStr(e.n, 0, 24) && (e.n == '' || e.n == me().name.split(' ')[0] || e.n == me().get('officialName', '').split(' ')[0])
+          && okStr(e.w, 0, 90) && e.k is int && e.k >= 0 && e.k <= 7 && e.c is int && e.c >= 0 && e.c <= 7
+          && e.at is int && e.at > request.time.toMillis() - 900000 && e.at < request.time.toMillis() + 900000
+          && !exists(/databases/$(database)/documents/xmas/tree/by/$(uid()))
+          && existsAfter(/databases/$(database)/documents/xmas/tree/by/$(uid()));
+      }
+      match /by/{u} {
+        allow get: if signedIn() && (uid() == u || isStaff());
+        allow create: if canRead() && uid() == u && nd().keys().hasOnly(['at']) && nd().at == request.time
+          && getAfter(/databases/$(database)/documents/xmas/tree).data.o.size() == (exists(/databases/$(database)/documents/xmas/tree) ? get(/databases/$(database)/documents/xmas/tree).data.o.size() : 0) + 1;
+        allow delete: if isStaff();
+      }
+    }
+    match /nimg/{id} {
+      allow read: if canRead();
+      allow create: if canRead() && nd().keys().hasOnly(['d','uid','lec','at']) && nd().uid == uid()
+        && okImg(nd().d, 310000)
+        && okStr(nd().lec, 0, 60) && nd().at == request.time;
+      allow delete: if canLec() || (signedIn() && resource.data.uid == uid());
+    }
+  }
+}

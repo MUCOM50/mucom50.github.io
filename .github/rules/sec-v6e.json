@@ -1,0 +1,19 @@
+{
+ "from": "ce7f163131095eab22b61a8495314bda524759097f1b01b6331860c2108a10fb",
+ "to_redacted": "24e68986632fc4507c8663c8c962ab0f73f2df303e75ee7407348b15ddf77a90",
+ "note": "v6.4 = v6.3 + ملاحظات الطلبة بيها لحد 4 صور (imgs) وملاحظة بصورة بس صارت مقبولة + 🎄 شجرة الدفعة (xmas/tree: كرة وحدة لكل طالب مقبول، الكادر يشيل). للرجوع: rollback ويا at جديد",
+ "replace": [
+  {
+   "old": "          && (d.type == 'video' ? (d.url != '' && d.title.size() > 0) : (d.body.size() > 0 || d.url != ''));\n      }",
+   "new": "          && (d.type == 'video' ? (d.url != '' && d.title.size() > 0) : (d.body.size() > 0 || d.url != '' || 'img' in d || 'imgs' in d));\n      }\n      // v6.4: ملاحظة الطالب بيها لحد 4 صور (imgs) — كل وحدة وثيقة nimg موجودة. وملاحظة بصورة بس (بدون نص) صارت مقبولة\n      function imgAt(L, i) { return L.size() <= i || (L[i] is string && L[i].size() <= 30 && exists(/databases/$(database)/documents/nimg/$(L[i]))); }\n      function okImgs(d) {\n        return !('imgs' in d) || (d.imgs is list && d.imgs.size() >= 1 && d.imgs.size() <= 4 && !('img' in d)\n          && imgAt(d.imgs, 0) && imgAt(d.imgs, 1) && imgAt(d.imgs, 2) && imgAt(d.imgs, 3));\n      }"
+  },
+  {
+   "old": "          && nd().keys().hasOnly(['type','title','body','url','uid','authorName','subgroup','likes','createdAt','img'])\n          && okContrib(nd()) && (nd().authorName == me().name || nd().authorName == me().officialName)\n          && (!('img' in nd()) || (nd().img is string && nd().img.size() <= 30 && exists(/databases/$(database)/documents/nimg/$(nd().img))))",
+   "new": "          && nd().keys().hasOnly(['type','title','body','url','uid','authorName','subgroup','likes','createdAt','img','imgs'])\n          && okContrib(nd()) && (nd().authorName == me().name || nd().authorName == me().officialName)\n          && (!('img' in nd()) || (nd().img is string && nd().img.size() <= 30 && exists(/databases/$(database)/documents/nimg/$(nd().img))))\n          && okImgs(nd())"
+  },
+  {
+   "old": "    match /nimg/{id} {",
+   "new": "    // v6.4 🎄 شجرة الدفعة: كل طالب مقبول يعلّق كرة وحدة — عنصر وحد ينضاف بآخر القائمة، والقديم حرفياً مثل ما هو، ويا علامة باسمه بنفس الدفعة.\n    //   الكادر يشيل أي كرة (ويمسح العلامة حتى يرجع يعلّق). القراءة: وثيقة وحدة للشجرة كلها\n    match /xmas/tree {\n      allow read: if canRead();\n      allow create: if canRead() && orn([]);\n      allow update: if (canRead() && orn(resource.data.o)) || isStaff();\n      allow delete: if isStaff();\n      function orn(old) {\n        let o = nd().o;\n        let e = o[o.size() - 1];\n        return nd().keys().hasOnly(['o']) && o is list && o.size() == old.size() + 1 && o.size() <= 1000 && o[0:old.size()] == old\n          && e is map && e.keys().hasOnly(['u', 'n', 'w', 'k', 'c', 'at']) && e.keys().hasAll(['u', 'n', 'w', 'k', 'c', 'at'])\n          && e.u == uid() && okStr(e.n, 0, 24) && (e.n == '' || e.n == me().name.split(' ')[0] || e.n == me().get('officialName', '').split(' ')[0])\n          && okStr(e.w, 0, 90) && e.k is int && e.k >= 0 && e.k <= 7 && e.c is int && e.c >= 0 && e.c <= 7\n          && e.at is int && e.at > request.time.toMillis() - 900000 && e.at < request.time.toMillis() + 900000\n          && !exists(/databases/$(database)/documents/xmas/tree/by/$(uid()))\n          && existsAfter(/databases/$(database)/documents/xmas/tree/by/$(uid()));\n      }\n      match /by/{u} {\n        allow get: if signedIn() && (uid() == u || isStaff());\n        allow create: if canRead() && uid() == u && nd().keys().hasOnly(['at']) && nd().at == request.time\n          && getAfter(/databases/$(database)/documents/xmas/tree).data.o.size() == (exists(/databases/$(database)/documents/xmas/tree) ? get(/databases/$(database)/documents/xmas/tree).data.o.size() : 0) + 1;\n        allow delete: if isStaff();\n      }\n    }\n    match /nimg/{id} {"
+  }
+ ]
+}
