@@ -26,25 +26,9 @@ export function css() {
   return new Promise((r) => { l.onload = r; l.onerror = r; setTimeout(r, 2500); });
 }
 
-/* ---------- الطبقات فوق الصفحة وزر الرجوع ----------
-   كل طبقة (المكتبة، الملزمة) إلها خطوة بسجل المتصفح: زر الرجوع يسد اللي فوق بس. الاستبدال (ملف بمكان ملف) بدون خطوة جديدة. */
-const STACK = [];
-const setOpen = () => { window.__rdOpen = STACK.length > 0; };
-addEventListener("popstate", () => {
-  if (!STACK.length) return;
-  window.__navHandled = true; // المحاضرات والورقة والدراسة ما يتحركون
-  const top = STACK.pop();
-  try { top(true); } catch (e) { console.error(e); }
-  setTimeout(setOpen, 0); // ui.js يشيك __rdOpen بنفس الحدث — يبقى true لحد ما يخلص
-}, true);
-export function overlay(fn) { STACK.push(fn); window.__rdOpen = true; try { history.pushState({ rd: STACK.length }, ""); } catch {} }
-export function swap(oldFn, fn) { const i = STACK.lastIndexOf(oldFn); if (i < 0) return overlay(fn); STACK[i] = fn; }
-export function back(fn) {
-  if (STACK[STACK.length - 1] === fn && history.state && history.state.rd) { try { history.back(); return; } catch {} }
-  const i = STACK.lastIndexOf(fn); if (i >= 0) STACK.splice(i, 1); fn(true); setOpen();
-}
-export function dropOverlay(fn) { const i = STACK.lastIndexOf(fn); if (i >= 0) STACK.splice(i, 1); setOpen(); }
-export const overlays = () => STACK.length;
+/* ---------- الطبقات فوق الصفحة وزر الرجوع: js/overlay.js (مشتركة ويا معرض الصور) ---------- */
+import { overlay, swap, back, dropOverlay, overlays } from "./overlay.js";
+export { overlay, swap, back, dropOverlay, overlays };
 
 /* ---------- الإعدادات (بالتلفون) ---------- */
 const PAL = { pen: ["#111827", "#1d4ed8", "#dc2626", "#15803d", "#7c3aed", "#ea580c", "#0e7490", "#be185d"], hl: ["#facc15", "#4ade80", "#f472b6", "#60a5fa", "#fb923c", "#c084fc"], tp: ["#F2B84B", "#7FB7E6", "#9AD3A8", "#F29C9C", "#C3B1E1", "#B9B3A8"] };
@@ -1116,21 +1100,33 @@ async function doShare(withInk) {
   finally { b.disabled = false; b.classList.remove("busy"); }
 }
 // صفحة من الدفتر أو الملزمة كصورة (canvas) — لملاحظات الطلبة
-export async function pageImage(key, pos = 0, width = 1400) {
-  const rec = DB.migrate(await DB.get("ink", key).catch(() => null), DB.kindOf(key));
-  const base = DB.kindOf(key) === "notebook" ? null : await cached(key); let doc = null, task = null;
+// صفحة من ملف كصورة (canvas) — للمشاركة ويا الدفعة. الملف لازم يكون بالتلفون (الدفتر دايماً)
+async function withDoc(key, fn) {
+  const kind = DB.kindOf(key), rec = DB.migrate(await DB.get("ink", key).catch(() => null), kind);
+  const base = kind === "notebook" ? null : await cached(key); let doc = null, task = null;
+  if (kind !== "notebook" && !base) return null;
   try {
     if (base) { const o = await X.open(base); doc = o.doc; task = o.task; DB.fixOrder(rec, doc.numPages); }
     if (!rec.order.length) return null;
-    const id = rec.order[clamp(pos, 0, rec.order.length - 1)];
-    let w, h, page = null; if (id[0] === "p") { page = await doc.getPage(+id.slice(1) + 1); const vp = page.getViewport({ scale: 1 }); w = vp.width; h = vp.height; } else { const x = rec.xp[id] || {}; w = x.w || DB.A4[0]; h = x.h || DB.A4[1]; }
-    const k = width / w, c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext("2d");
-    if (!page) X.paper(g, (rec.xp[id] || {}).t, w, h, k); else { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); await page.render({ canvasContext: g, viewport: page.getViewport({ scale: k }) }).promise; }
-    const imgs = new Map(), res = imgResolver(key); for (const it of rec.p[id] || []) if (it.t === "im" && !imgs.has(it.src)) { const bm = await res(it.src).catch(() => null); if (bm) imgs.set(it.src, bm); }
-    drawAll(g, (rec.p[id] || []).filter((it) => it.t !== "tp"), k, c.width, c.height, imgs);
-    return c;
+    return await fn(rec, doc);
   } finally { if (task) task.destroy().catch(() => {}); }
 }
+async function renderId(key, rec, doc, id, width, imgs) {
+  let w, h, page = null; if (id[0] === "p") { page = await doc.getPage(+id.slice(1) + 1); const vp = page.getViewport({ scale: 1 }); w = vp.width; h = vp.height; } else { const x = rec.xp[id] || {}; w = x.w || DB.A4[0]; h = x.h || DB.A4[1]; }
+  const k = width / w, c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext("2d");
+  if (!page) X.paper(g, (rec.xp[id] || {}).t, w, h, k); else { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); await page.render({ canvasContext: g, viewport: page.getViewport({ scale: k }) }).promise; }
+  const res = imgResolver(key); for (const it of rec.p[id] || []) if (it.t === "im" && !imgs.has(it.src)) { const bm = await res(it.src).catch(() => null); if (bm) imgs.set(it.src, bm); }
+  drawAll(g, (rec.p[id] || []).filter((it) => it.t !== "tp"), k, c.width, c.height, imgs);
+  return c;
+}
+export const pageImage = (key, pos = 0, width = 1400) => withDoc(key, (rec, doc) => renderId(key, rec, doc, rec.order[clamp(pos, 0, rec.order.length - 1)], width, new Map()));
+// مصغّرات الصفحات: اللي بيها كتابة أول (لحد max) — وإذا ماكو كتابة، أول الصفحات. الملف ينفتح مرة وحدة
+export const pageThumbs = (key, width = 240, max = 12) => withDoc(key, async (rec, doc) => {
+  const all = rec.order.map((id, pos) => ({ id, pos })), inked = all.filter((x) => (rec.p[x.id] || []).some((it) => it.t !== "tp"));
+  const out = [], imgs = new Map();
+  for (const x of (inked.length ? inked : all).slice(0, max)) out.push({ pos: x.pos, n: rec.order.length, inked: inked.length > 0, c: await renderId(key, rec, doc, x.id, width, imgs) });
+  return out;
+});
 function moreMenu(anchor) {
   const nb = R.src.kind === "notebook", any = changed(), id = R.rec.order[R.cur], tapes = Object.values(R.rec.p).some((L) => (L || []).some((it) => it.t === "tp"));
   pop(`${any || nb ? `<button class="rd-mi" data-x="ink"><b>📤 ${nb ? "شارك الدفتر (PDF)" : "شارك ويا كتابتي (PDF)"}</b><small>الكتابة تبقى تتعدّل بأي برنامج PDF</small></button>` : ""}
@@ -1235,7 +1231,7 @@ function close(popped = false, me = R, swapping = false) {
   me.el.remove(); if (R === me) R = null;
   done.finally(() => { me.pages.forEach((p) => { for (const c of [p.c, p.m, p.k, p.t2]) c.width = c.height = 0; }); me.imgs.forEach((b) => b.close && b.close()); if (me.task) me.task.destroy().catch(() => {}); dispatchEvent(new CustomEvent("ink:closed", { detail: me.src.key })); });
   if (!popped && !swapping) dropOverlay(me.closeFn);
-  if (!swapping && !STACK.length && !document.querySelector("#sheet-root.open")) document.body.classList.remove("locked");
+  if (!swapping && !overlays() && !document.querySelector("#sheet-root.open")) document.body.classList.remove("locked");
 }
 function hint() {
   if (LSg("mucom50.ink.hint3")) return; LSs("mucom50.ink.hint3", "1");

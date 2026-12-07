@@ -26,10 +26,41 @@ export async function getImg(id) {
   const p = S.api.get(`annimg/${id}`).then((x) => imgSrc(x && x.d)).catch(() => "");
   mem.set(id, p); return p;
 }
-// صور ملاحظات الطلبة: nimg/{id} (أصغر — لحد ~300KB)
-const nmem = new Map();
-export function getNoteImg(id) { if (!nmem.has(id)) nmem.set(id, S.api.get(`nimg/${id}`).then((x) => imgSrc(x && x.d)).catch(() => "")); return nmem.get(id); }
-export const setNoteImg = (id, d) => nmem.set(id, Promise.resolve(imgSrc(d)));
+// صور ملاحظات الطلبة: nimg/{id} (أصغر — لحد ~300KB). الصورة ما تتغير أبداً (تنخلق وتنحذف بس)،
+// فتنحفظ بكاش التلفون (mucom50-data): نفس الصورة = قراءة وحدة بالعمر، مو بكل فتحة
+const nmem = new Map(), NC = "mucom50-data", nkey = (id) => `/__cache/nimg-${id}`, NMAX = 160;
+const ncGet = async (id) => { try { const r = await (await caches.open(NC)).match(nkey(id)); return r ? imgSrc(await r.text()) : ""; } catch { return ""; } };
+const ncPut = async (id, d) => {
+  try {
+    const c = await caches.open(NC); await c.put(nkey(id), new Response(d, { headers: { "content-type": "text/plain" } }));
+    const ks = (await c.keys()).filter((r) => r.url.includes("/__cache/nimg-")); // الأقدم أول — نخلي آخر NMAX
+    if (ks.length > NMAX) await Promise.all(ks.slice(0, ks.length - NMAX).map((r) => c.delete(r)));
+  } catch {}
+};
+export function getNoteImg(id) {
+  if (!nmem.has(id)) nmem.set(id, ncGet(id).then((d) => d || S.api.get(`nimg/${id}`).then((x) => { const v = imgSrc(x && x.d); if (v) ncPut(id, v); return v; })).catch(() => ""));
+  return nmem.get(id);
+}
+export const setNoteImg = (id, d) => { const v = imgSrc(d); nmem.set(id, Promise.resolve(v)); if (v) ncPut(id, v); };
+export const dropNoteImg = (id) => { nmem.delete(id); caches.open(NC).then((c) => c.delete(nkey(id))).catch(() => {}); };
+
+// 🖼 معرض: سحب أو أسهم بين الصور، وزر الرجوع يسده (js/overlay.js) — نفس الشكل بكل المنصة
+export function viewImages(srcs, k = 0) {
+  srcs = (srcs || []).filter(Boolean); if (!srcs.length) return;
+  k = Math.max(0, Math.min(srcs.length - 1, k | 0));
+  const z = document.createElement("div"); z.className = "img-zoom gal"; z.setAttribute("role", "dialog"); z.setAttribute("aria-label", "الصور");
+  let closeFn = null, ov = null;
+  const draw = () => (z.innerHTML = `<img src="${srcs[k]}" alt="" draggable="false"><button class="zx" aria-label="إغلاق">✕</button>${srcs.length > 1 ? `<button class="zn zp" aria-label="السابقة">‹</button><button class="zn zf" aria-label="التالية">›</button><span class="zc" dir="ltr">${k + 1} / ${srcs.length}</span>` : ""}`);
+  const go = (d) => { k = (k + d + srcs.length) % srcs.length; draw(); };
+  const close = () => { if (ov) ov.back(closeFn); else closeFn(); };
+  closeFn = () => { z.remove(); removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") go(1); else if (e.key === "ArrowRight") go(-1); };
+  z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) return go(-1); if (t.classList.contains("zf")) return go(1); if (t.tagName === "IMG" && srcs.length > 1) return; close(); };
+  let x0 = null; z.ontouchstart = (e) => (x0 = e.touches.length === 1 ? e.touches[0].clientX : null);
+  z.ontouchend = (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); };
+  draw(); document.body.appendChild(z); addEventListener("keydown", key);
+  import("./overlay.js").then((m) => { if (!z.isConnected) return; ov = m; m.overlay(closeFn); }).catch(() => {});
+}
 export const setImgCache = (id, d) => mem.set(id, Promise.resolve(imgSrc(d)));
 // يحمّل الصور لما توصل للشاشة بس
 let io = null;
@@ -43,17 +74,9 @@ export function hydrateImgs(root) {
 // زوم مع تنقّل بين كل صور التبليغ (سحب أو أسهم)
 export function zoomable(root) {
   const els = $$(".ann-img.full", root);
-  els.forEach((el, i) => (el.onclick = async () => {
+  els.forEach((el) => (el.onclick = async () => {
     const srcs = (await Promise.all(els.map((x) => getImg(x.dataset.aimg)))).filter(Boolean); if (!srcs.length) return;
-    const mine = await getImg(el.dataset.aimg);
-    let k = Math.max(0, srcs.indexOf(mine));
-    const z = document.createElement("div"); z.className = "img-zoom";
-    const draw = () => (z.innerHTML = `<img src="${srcs[k]}" alt=""><button class="zx" aria-label="إغلاق">✕</button>${srcs.length > 1 ? `<button class="zn zp" aria-label="السابقة">‹</button><button class="zn zf" aria-label="التالية">›</button><span class="zc" dir="ltr">${k + 1} / ${srcs.length}</span>` : ""}`);
-    const go = (d) => { k = (k + d + srcs.length) % srcs.length; draw(); };
-    z.onclick = (e) => { const t = e.target; if (t.classList.contains("zp")) return go(-1); if (t.classList.contains("zf")) return go(1); if (t.tagName === "IMG" && srcs.length > 1) return; z.remove(); };
-    let x0 = null; z.ontouchstart = (e) => (x0 = e.touches[0].clientX);
-    z.ontouchend = (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1); };
-    draw(); document.body.appendChild(z);
+    viewImages(srcs, Math.max(0, srcs.indexOf(await getImg(el.dataset.aimg))));
   }));
 }
 // عدة صور: الأولى annimg/{id}، والباقي annimg/{id}__{k}

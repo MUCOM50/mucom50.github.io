@@ -489,6 +489,7 @@ export async function renderStudyTab(v) {
       <button data-room="lab"><i>${zi("lab", 26)}</i><b>المختبر</b><small>سلايدات حقيقية</small></button>
       <button data-room="arena"><i>${zi("arena", 26)}</i><b>الساحة</b><small>أسئلة وتحديات</small></button>
       <button data-room="coach"><i>${zi("coach", 26)}</i><b>المدرّب</b><small id="zx-en">خطة يومك</small></button>
+      <button data-room="ink" class="zx-ink"><i><svg class="zi" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h9.5L18 7v5.5M5 3.5v17h7M8 9h6M8 12.5h4"/><path d="M14.5 20.5l5.7-5.7a1.4 1.4 0 0 1 2 2l-5.7 5.7H14.5z"/></svg></i><span><b>دفتري</b><small>اكتب على ملازمك ودفاترك بالقلم — بتلفونك</small></span></button>
     </div>
     <h3 class="sx-h">خريطة الإتقان <small class="sx-hs">كل مربع محاضرة — يذهّب كل ما تتقنها</small></h3>
     <div class="zx-map" id="zx-map"><div class="skel"></div></div>
@@ -524,6 +525,7 @@ export async function renderStudyTab(v) {
   $$("[data-room]", v).forEach((b) => (b.onclick = async () => {
     const k = b.dataset.room;
     if (k === "focus") return open({});
+    if (k === "ink") return import("./reader.js").then((m) => m.openLibrary()); // ✍️ «دفتري» (من محادثة المنصة)
     if (k === "review") return reviewRoom(open);
     if (k === "arena") return window.__goTab && window.__goTab("qbank");
     if (k === "coach") return ZCTX ? import("./zcoach.js").then((m) => m.coachRoom(ZCTX)) : toast("لحظة — دا يجهّز بياناتك");

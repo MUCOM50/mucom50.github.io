@@ -7,6 +7,18 @@ import { openLecturePage, linkKind } from "./lecture.js";
 const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const KINDS = { theory: "نظري", practical: "عملي" };
+const rdFid = (u) => (String(u || "").match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/) || [])[1] || "";
+// علامات «دفتري» على بطاقات المحاضرات: الملزمة اللي بيها كتابتك تبين ✎ — قائمة التلفون تنقرا مرة كل 4 ثواني بالكثير
+let inkList = null, inkAt = 0;
+async function inkMarks(el) {
+  if (!el.querySelector("[data-rdl]")) return;
+  try {
+    if (!inkList || Date.now() - inkAt > 4000) { inkAt = Date.now(); inkList = import("./inkdb.js").then((DB) => DB.list()).then((L) => new Map(L.map((d) => [d.key, d]))).catch(() => new Map()); }
+    const m = await inkList;
+    $$("[data-rdl]", el).forEach((b) => { const d = m.get("d:" + b.dataset.fid); if (d && d.ink) { b.classList.add("ink"); b.innerHTML = `✎ <span>ملزمتي</span>`; } });
+  } catch {}
+}
+addEventListener("ink:closed", () => { inkList = null; if (document.querySelector("[data-rdl]")) inkMarks(document); });
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 // التنقّل بثلاث مستويات: المواد ← (نظري / عملي) ← المحاضرات ← صفحة المحاضرة
 let stage = null, subj = null, kind = null;
@@ -391,7 +403,9 @@ function draw() {
   [...list].sort((x, y) => ord(x) - ord(y)).forEach((l) => { const k = (l.section || "").trim(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l); });
   const keys = [...groups.keys()].sort((x, y) => (x === "" ? 1 : y === "" ? -1 : 0));
   const open = q || todo || keys.length === 1;
-  const fileOf = (l) => ((l.links || []).find((x) => linkKind(x.url) !== "yt" && /^https:\/\//.test(x.url)) || {}).url || "";
+  const fileLink = (l) => (l.links || []).find((x) => linkKind(x.url) !== "yt" && /^https:\/\//.test(x.url)) || null;
+  const fileOf = (l) => (fileLink(l) || {}).url || "";
+  const rdOk = (l) => { const f = fileLink(l); return !!f && !!rdFid(f.url) && !/ppt|power|word|docx?|excel|xls/i.test(f.label || ""); };
   const nVid = (l) => (l.links || []).filter((x) => linkKind(x.url) === "yt").length + (l.ytv || []).length;
   const card = (l) => `<article class="lec v2 ${done.has(l.id) ? "done" : ""}" data-l="${esc(l.id)}">
     <span class="lnum ${l.numTo ? "wide" : ""}">${l.number ? esc(numLabel(l)) : "•"}</span>
@@ -399,7 +413,7 @@ function draw() {
       <div class="card-meta">${l.target !== "all" ? `<span class="tgt">${esc(targetLabel(l.target))}</span>` : ""}${l.date ? `<time>${fmtDate(l.date)}</time>` : ""}</div>
       <h3 dir="auto">${esc(l.title)}</h3>
       ${l.lecturer ? `<p class="muted small">${esc(l.lecturer)}</p>` : ""}
-      <div class="lec-act">${fileOf(l) ? `<a class="qa file" href="${esc(fileOf(l))}" target="_blank" rel="noopener">📄 الملزمة</a>` : `<span class="qa none">⏳ الملف بعده</span>`}
+      <div class="lec-act">${rdOk(l) ? `<button class="qa file" data-rdl="${esc(l.id)}" data-fid="${esc(rdFid(fileOf(l)))}">📖 <span>الملزمة</span></button>` : fileOf(l) ? `<a class="qa file" href="${esc(fileOf(l))}" target="_blank" rel="noopener">📄 الملزمة</a>` : `<span class="qa none">⏳ الملف بعده</span>`}
         <button class="qa ytq" data-yt="${esc(l.id)}"><span class="yt-logo">▶</span> شرح${nVid(l) ? ` · ${nVid(l)}` : ""}</button>
         <button class="qa aiq" data-ai="${esc(l.id)}">🧠 لخّصلي${l.ai ? " ✓" : ""}</button>
         <button class="qa nts" data-notes="${esc(l.id)}">💬 ملاحظات الطلبة</button></div>
@@ -427,6 +441,12 @@ function draw() {
   $$("[data-ren]", el).forEach((x) => (x.onclick = () => renameSection(x.dataset.ren)));
   $$("[data-links]", el).forEach((x) => (x.onclick = () => openSectionLinks(x.dataset.links)));
   $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
+  // 📖 الملزمة تنفتح مباشرة بـ«دفتري» — واللي كتب عليها تبين عنده ✎ (من التلفون، بدون قراءات)
+  $$("[data-rdl]", el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.rdl), f = l && fileLink(l); if (!f) return;
+    import("./reader.js").then((m) => m.openHandout(l, f.url, f.label || "", { subjName: subjName(l.subject), staff: isStaff() })).catch(() => window.open(f.url, "_blank", "noopener"));
+  }));
+  inkMarks(el);
   $$("[data-ai]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.ai); if (l) import("./lecai.js").then((m) => m.openLectureAI(l, { subjName: subjName(l.subject), onChange: () => draw() })); }));
   $$("[data-prep]", el).forEach((x) => (x.onclick = () => import("./lecai.js").then((m) => m.prepSection(groups.get(x.dataset.prep) || [], () => draw()))));
   $$("[data-notes]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = cache[subj].find((x) => x.id === b.dataset.notes); if (l) openLecturePage(l, { subjName: subjName(l.subject), done, onDone: (id) => toggleDone(id), onEdit: (x) => openLecture(x), focus: "notes" }); }));

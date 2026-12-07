@@ -105,5 +105,5 @@ export function firstTip(k) {
   el.querySelector('[data-a="more"]').onclick = () => { done(); openHelp(k); };
   // نافذة وحدة بس: إذا انطلبت مرتين ورا بعض (تنقّل سريع) آخر طلب يفوز، واللي قبله ينشال
   const tok = (firstTip.tok = (firstTip.tok || 0) + 1);
-  setTimeout(() => { if (tok !== firstTip.tok || S.tab !== k) return; document.querySelectorAll(".hlp-pop").forEach((x) => x.remove()); document.body.appendChild(el); }, 900);
+  setTimeout(() => { if (tok !== firstTip.tok || S.tab !== k || document.querySelector("#sheet-root.open") || window.__rdOpen) return; /* ورقة أو «دفتري» فوق: تطلع المرة الجاية */ document.querySelectorAll(".hlp-pop").forEach((x) => x.remove()); document.body.appendChild(el); }, 900);
 }
