@@ -34,6 +34,7 @@ jobs:
           python3 - <<'PY'
           import json, os, re, time
           from datetime import datetime, timezone
+          import re
           import firebase_admin
           from firebase_admin import credentials, firestore, messaging, exceptions
           firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["SA"])))
@@ -116,14 +117,20 @@ jobs:
               ref.set({"topicsV2": True}, merge=True); print("migrated", len(toks), "tokens")
           # (ب) طابور الاشتراكات الجديدة (عادة فارغ = قراءة وحدة). نجمع الأجهزة ونشتركها دفعة وحدة لكل موضوع
           qs = list(db.collection("subq").limit(300).stream())
-          done, by = [], {}
+          done, by, newu = [], {}, set()
           for q in qs:
               d = q.to_dict() or {}; u = db.document(f"users/{d.get('uid', '-')}").get().to_dict()
               if not u or u.get("status") == "rejected": done.append(q); continue
               if not ok_user(u): continue   # ينتظر القبول
               for t in topics_for(u): by.setdefault(t, []).append(q.id)
-              done.append(q)
+              done.append(q); newu.add(str(d.get("uid", "")))
           toks = sorted({t for L in by.values() for t in L})
+          # 🔔 عدّاد بدون أسماء: منو فعّل الإشعارات (pushu/{uid} = وقت بس؛ لوحة الصحة تعدّها، وما تنقرا من أي تلفون)
+          newu = [x for x in newu if re.fullmatch(r"[A-Za-z0-9]{10,64}", x)]
+          if newu:
+              wb = db.batch()
+              for x in newu[:450]: wb.set(db.document(f"pushu/{x}"), {"at": firestore.SERVER_TIMESTAMP}, merge=True)
+              wb.commit()
           if toks:
               for g in GROUPS + ["ops"]:   # نشيلهم من الكروبات القديمة (إذا تبدّل كروب أحد أو ما بقى أدمن)
                   try: messaging.unsubscribe_from_topic(toks, "t_" + g)

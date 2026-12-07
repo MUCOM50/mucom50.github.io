@@ -3,10 +3,12 @@ import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
 import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
 import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
-import { openCompose, kickPush } from "./compose.js";
+// كود الإدارة (النشر + لوحة الإدارة) ينزل بس لما يحتاجه الكادر — الطالب ما يحمّله بأول فتحة
+const openCompose = (...a) => import("./compose.js").then((m) => m.openCompose(...a));
+const kickPush = (...a) => import("./compose.js").then((m) => m.kickPush(...a));
 import { renderInfo } from "./info.js";
 import { renderTickets, openNew as openTicketForm } from "./tickets.js";
-import { renderAdmin } from "./admin.js";
+const renderAdmin = (...a) => import("./admin.js").then((m) => m.renderAdmin(...a));
 import { renderLectures, openPath, openLectureById, lecLevel, lecBack } from "./lectures.js";
 import { renderLanding } from "./site.js";
 import { openSearch, openAssistant } from "./ai.js";
@@ -700,7 +702,11 @@ function notifBanner() {
   }
   if (!("Notification" in window)) return "";
   const perm = Notification.permission;
-  if (perm === "granted") return "";
+  if (perm === "granted") { // مسموحة بس الربط فشل: الطالب يحسبها شغالة وهي ما توصله — نطلّع زر إعادة الربط
+    let bad = 0; try { bad = S.user ? +localStorage.getItem(`mucom50.pushErr.${S.user.uid}`) || 0 : 0; } catch {}
+    return bad && Date.now() >= snooze ? `<div class="nb off" id="nb"><i>🔁</i><div><strong>الإشعارات ما انربطت بجهازك</strong><small>مسموحة بس الربط ما كمل، فالتبليغات ما توصلك. جرّب مرة ثانية.</small></div>
+      <div class="nb-act"><button class="btn sm primary" id="nb-on">إعادة الربط</button>${later}</div></div>` : "";
+  }
   if (perm === "denied") {
     if (Date.now() < snooze) return "";
     return `<div class="nb off" id="nb"><i>🔕</i><div><strong>الإشعارات مسدودة من المتصفح</strong><small>اضغط 🔒 يم الرابط ← الأذونات ← الإشعارات ← سماح.</small></div><div class="nb-act">${later}</div></div>`;
@@ -1005,15 +1011,16 @@ async function registerPush(force = false) {
   const k = `mucom50.push.${S.user.uid}`;
   const sig = `${S.profile.status}|${S.profile.mainGroup}|${S.profile.subgroup}${S.profile.role === "admin" ? "|ops" : ""}`; // إذا تغيّر الكروب أو القبول (أو صار أدمن: تنبيهات الإدارة) نعيد الاشتراك
   let o = null; try { o = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
-  if (!force && o && o.v === 2 && o.sig === sig && Date.now() - o.at < 7 * 864e5) return true;
+  if (!force && o && o.v === 3 && o.sig === sig && Date.now() - o.at < 7 * 864e5) return true; // v3: كل جهاز يعيد التسجيل مرة وحدة حتى ينحسب بعدّاد الإشعارات
   try {
     const reg = S.swReg || (await navigator.serviceWorker.ready);
     const token = await S.api.enablePush(vk, reg);
     // الإشعارات صارت بـ «مواضيع» FCM: الجهاز يدخل طابور الاشتراك مرة وحدة، والمرسل يرسل للموضوع بدون ما يقرا كل الأجهزة
     if (S.profile.status !== "approved" && !isStaff()) return true; // يشترك بعد القبول (sig يتغيّر وقتها)
-    if (!o || o.v !== 2 || o.sig !== sig || o.t !== token.slice(-24) || Date.now() - o.at > 30 * 864e5)
+    if (!o || o.v !== 3 || o.sig !== sig || o.t !== token.slice(-24) || Date.now() - o.at > 30 * 864e5)
       { await S.api.set(`subq/${token.slice(0, 1400)}`, { uid: S.user.uid, at: NOW, ua: navigator.userAgent.slice(0, 120) }); if (S.profile.role === "admin") kickPush(); } // الممثل: يشترك فوراً بتنبيهات الإدارة بدل انتظار الدورة
-    localStorage.setItem(k, JSON.stringify({ at: Date.now(), v: 2, sig, t: token.slice(-24) }));
+    localStorage.setItem(k, JSON.stringify({ at: Date.now(), v: 3, sig, t: token.slice(-24) }));
+    try { localStorage.removeItem(`mucom50.pushErr.${S.user.uid}`); } catch {}
     return true;
-  } catch (e) { console.warn("push", e); return false; }
+  } catch (e) { console.warn("push", e); try { localStorage.setItem(`mucom50.pushErr.${S.user.uid}`, String(Date.now())); } catch {} return false; }
 }

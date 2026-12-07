@@ -1,0 +1,50 @@
+# 🚦 نشر الموقع بعد الفحص — حتى ما يتكرر عطل «المنصة علكت على شاشة التحميل»
+#   كل تحديث يمر على .github/scripts/sitecheck.py: قراءة كل ملفات JS، وربط الـ imports، وتشغيل حقيقي بـ Chrome.
+#   إذا فشل الفحص: ما ينشر، والموقع يبقى على آخر نسخة سليمة، ولوحة الصحة تنبّه الممثل.
+#   النشر الحقيقي من هنا يشتغل وحده لما مصدر GitHub Pages يصير «GitHub Actions» (إعداد واحد بالمستودع).
+#   قبلها يفحص بس (والنشر يبقى من الفرع مثل ما چان).
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - run: python3 .github/scripts/sitecheck.py .
+  mode:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: { pages: read }
+    outputs: { workflow: "${{ steps.m.outputs.workflow }}" }
+    steps:
+      - id: m
+        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+        run: |
+          t=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/pages" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin).get('build_type',''))" || true)
+          echo "مصدر النشر: ${t:-?}"
+          if [ "$t" = workflow ]; then echo "workflow=1" >> "$GITHUB_OUTPUT"; else echo "workflow=0" >> "$GITHUB_OUTPUT"; fi
+  deploy:
+    needs: mode
+    if: needs.mode.outputs.workflow == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.dep.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with: { path: ".", include-hidden-files: true }   # .well-known (ربط تطبيق الأندرويد) لازم ينشر؛ .git و .github ما ينشرون
+      - id: dep
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

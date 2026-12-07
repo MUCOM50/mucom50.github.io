@@ -103,8 +103,9 @@ def gh(path):
 # التبليغ الجديد ما ينتظر الجدولة: المنصة تشغّل الإرسال فوراً (رمز «الإرسال الفوري» بالإعدادات).
 WATCH = [("push.yml", "الإشعارات", 150), ("anns.yml", "النسخة الثابتة للتبليغات والمحتوى", 150),
          ("backup.yml", "النسخ الاحتياطي اليومي", 27 * 60), ("news.yml", "الأخبار الطبية", 27 * 60),
-         ("isle.yml", "جزيرة الكنز (تحدي اليوم والتصحيح)", 150)]
-for wf, label, maxmin in WATCH:
+         ("isle.yml", "جزيرة الكنز (تحدي اليوم والتصحيح)", 150),
+         ("pages.yml", "فحص الموقع قبل النشر", 30 * 24 * 60, 1)]   # 4) أول فشل ينبّه (تحديث فيه خطأ ما ينشر)
+for wf, label, maxmin, *mf in WATCH:
     try:
         runs = gh(f"actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true").get("workflow_runs", [])
         done = [r for r in runs if r.get("status") == "completed"]
@@ -116,7 +117,7 @@ for wf, label, maxmin in WATCH:
             if r.get("conclusion") in ("failure", "timed_out", "startup_failure"): fails += 1
         age = int((now - last_ok).total_seconds() / 60) if last_ok else None
         msg = (f"آخر نجاح قبل {age} دقيقة" if age is not None and age < 120 else f"آخر نجاح قبل {age // 60} ساعة" if age is not None else "ماكو تشغيل ناجح بعد") + (f" · {fails} فشل متتالي" if fails else "")
-        chk(f"wf:{wf}", last_ok is not None and age <= maxmin and fails < 2, f"{label}: {msg}")
+        chk(f"wf:{wf}", last_ok is not None and age <= maxmin and fails < (mf[0] if mf else 2), f"{label}: {msg}" + (" — آخر تحديث بيه خطأ وما انتشر" if fails and mf else ""))
     except Exception as e:
         print("gh check", wf, e)
 def fetch(u): return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mucom50-health"}), timeout=20).read().decode("utf-8", "replace")
@@ -129,6 +130,12 @@ try:
     chk("assetlinks", "8B:09:A7:19:12:F8" in al, "ربط تطبيق الأندرويد بالموقع" + ("" if "8B:09:A7:19:12:F8" in al else " مفقود — التطبيق راح يطلع بيه شريط رابط"))
 except Exception as e: chk("assetlinks", False, f"ملف ربط التطبيق ما ينقرا: {str(e)[:60]}")
 # تنبيهات الإدارة توصل؟ (لازم جهاز واحد على الأقل من حساب الإدارة مفعّل الإشعارات)
+try:   # 🔔 كم طالب فعّل الإشعارات (عدّ بدون أسماء: قراءة وحدة لكل 1000)
+    from google.cloud.firestore_v1.base_query import FieldFilter
+    pn = db.collection("pushu").count().get()[0][0].value
+    ap = db.collection("users").where(filter=FieldFilter("status", "==", "approved")).count().get()[0][0].value
+    chk("pushreach", True, f"الإشعارات: مفعّلة عند {pn} من {ap} طالب مقبول ({round(100 * pn / ap) if ap else 0}%)")
+except Exception as e: print("pushreach", type(e).__name__)
 chk("ops", bool(ops.get("opsAt")), "إشعارات الإدارة: تلفونك يستلم التنبيهات" if ops.get("opsAt") else
     "إشعارات الإدارة: تلفونك بعده ما مشترك — افتح المنصة من تلفونك وخلي الإشعارات مفعّلة", once=True, grace=24)
 # قواعد Firestore: أي نسخة منشورة؟ وإذا تغيّرت نبلغ الممثل مرة وحدة (حماية من نشر قديم بالغلط أو تلاعب)

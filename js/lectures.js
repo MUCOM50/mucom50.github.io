@@ -2,7 +2,7 @@
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
 import { S, needMember, isStaff, canLectures, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, doneSet, setDone } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel } from "./ui.js";
-import { publish } from "./compose.js";
+const publish = (...a) => import("./compose.js").then((m) => m.publish(...a)); // كود النشر ينزل بس للكادر وقت النشر
 import { openLecturePage, linkKind } from "./lecture.js";
 const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
