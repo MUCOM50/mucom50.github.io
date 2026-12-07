@@ -173,7 +173,7 @@ export function openFile(file, meta = {}) {
 
 async function open(src) {
   if (R) close(true);
-  const el = document.createElement("div"); el.className = "rd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "قارئ الملزمة");
+  const el = document.createElement("div"); el.className = "rdr"; // «rdr» مو «rd»: «rd» محجوزة لشارة «📖 النص كامل» بالتبليغات el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "قارئ الملزمة");
   el.innerHTML = `<header class="rd-top"><button class="rd-i" data-a="x" aria-label="سد">${svg("x")}</button>
       <div class="rd-tt"><b dir="auto">${esc(src.title)}</b><small dir="auto">${esc(src.sub || "")}</small></div>
       <button class="rd-i" data-a="undo" aria-label="تراجع" disabled>${svg("undo")}</button><button class="rd-i" data-a="redo" aria-label="إعادة" disabled>${svg("redo")}</button>
