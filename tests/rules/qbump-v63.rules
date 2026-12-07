@@ -43,6 +43,21 @@ service cloud.firestore {
       allow update: if canLec() && onlyKeys(['lv', 'contentVer', 'qv', 'qVer', 'qb']);
       allow update: if canRead() && okQBump();
     }
-    match /qbank/{id}
+    match /qbank/{id} {
+      allow read: if canRead();
+      allow write: if isStaff() || isLeader() || canLec();
+      function okStuQ(q) {
+        return q.keys().hasOnly(['id','q','o','a','x','src','lecId','lecTitle','by','uid','img']) && q.uid == uid() && okStr(q.get('img', ''), 0, 40)
+          && (q.by == me().name || q.by == me().officialName) && q.src in ['past','handout','student','ai']
+          && q.id is string && q.id.size() <= 30 && okStr(q.q, 5, 1500) && okOpts(q.o)
+          && q.a is int && q.a >= 0 && q.a < q.o.size() && okStr(q.x, 0, 1500) && okStr(q.lecId, 0, 40) && okStr(q.lecTitle, 0, 140);
+      }
+      allow create: if canRead() && !id.matches('(pp__|lx__|_).*')
+        && nd().keys().hasOnly(['subject','kind','section','qs','updatedAt']) && nd().kind in ['theory','practical']
+        && okStr(nd().subject, 1, 60) && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && nd().updatedAt == request.time && okStuQ(nd().qs[0]);
+      allow update: if canRead() && !id.matches('(pp__|lx__|_).*') && onlyKeys(['qs','updatedAt']) && nd().updatedAt == request.time
+        && nd().qs.size() == resource.data.qs.size() + 1 && (resource.data.qs.size() == 0 || nd().qs[0:resource.data.qs.size()] == resource.data.qs)
+        && okStuQ(nd().qs[resource.data.qs.size()]);
+    }
   }
 }
