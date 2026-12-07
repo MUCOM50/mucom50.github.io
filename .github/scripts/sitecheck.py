@@ -1,7 +1,7 @@
 # 🚦 فحص الموقع قبل ما ينشر أي تحديث (بدون أسرار، وبدون أي حزم خارجية): إذا أي فحص فشل، التحديث ما ينشر والموقع يبقى على آخر نسخة سليمة
 #  1) كل ملف JS ينقرا بدون خطأ: ملفات التطبيق كـ modules، والسكربتات العادية (frame، boot-guard، sw) كسكربتات
 #  2) كل import يأشّر على ملف موجود، وكل اسم مستورد موجود فعلاً بالملف (هذا نوع العطل اللي يوكّف التطبيق كله)
-#  3) كل ملف تطلبه الصفحات (index.html و hx/index.html) موجود
+#  3) كل ملف تطلبه الصفحات (index.html و hx/index.html) موجود، وماكو كلاسين بنفس الاسم بـ styles.css واحد منهم يغطي الشاشة
 #  4) تشغيل حقيقي بمتصفح Chrome بدون شاشة: الصفحة لازم توصل لواجهة الدخول (تنرسم بالـ JS، فإذا التطبيق ما اشتغل ما تطلع)
 #  الاستعمال: python3 sitecheck.py <جذر الموقع> [--no-browser]
 import os, re, sys, subprocess, glob, threading, http.server, functools, socket
@@ -77,6 +77,26 @@ for page in ["index.html", "hx/index.html"]:
         if re.match(r"^(https?:|data:|//|mailto:)", spec): continue
         t = os.path.normpath(os.path.join(os.path.dirname(page), spec.split("?")[0]))
         if not os.path.exists(os.path.join(ROOT, t)): bad(f"{page}: يطلب ملف مو موجود «{spec}»")
+
+# 3ب) تعارض أسماء الكلاسات بـ styles.css (عطل 7/12: جذر القارئ «.rd» چان طبقة بحجم الشاشة، ونفس الاسم لشارة «النص كامل» بالتبليغات ← دائرة رمادية فوق الرئيسية)
+#     إذا كلاس وحده (‎.x‎) يغطي الشاشة (position fixed/absolute + inset/top…:0)، وبنفس الوقت اكو قاعدة ‎.y .x‎ تستهدفه بسياق ثاني ← غالباً شغلتين بنفس الاسم
+CSS_OK = {("lx-top", ".preview-frame .lx-top"), ("zp", ".img-zoom .zp"), ("sl-slide", ".sc-eye .sl-slide")}   # راجعناهن: نفس الشي بمكان ثاني، مو تعارض
+if os.path.exists(os.path.join(ROOT, "styles.css")):
+    css = re.sub(r"/\*.*?\*/", "", src("styles.css"), flags=re.S)
+    rules = re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+    cover = set()
+    for sel, body in rules:
+        if re.search(r"position\s*:\s*(fixed|absolute)", body) and re.search(r"inset\s*:\s*0|(?<![\w-])(top|left|right|bottom)\s*:\s*0", body):
+            for one in sel.split(","):
+                m = re.fullmatch(r"\s*\.([A-Za-z][\w-]*)\s*", one)
+                if m: cover.add(m.group(1))
+    for sel, body in rules:
+        for one in sel.split(","):
+            one = one.strip(); m = re.fullmatch(r"(.+?)\s+\.([A-Za-z][\w-]*)", one)
+            if not m or m.group(2) not in cover or (m.group(2), one) in CSS_OK: continue
+            anc = m.group(1).strip()
+            if re.match(r"^(html|body|:root|\[data-theme)", anc) or re.search(r"(^|[\s>+~])\." + re.escape(m.group(2)) + r"(?![\w-])", anc): continue
+            bad(f"styles.css: الكلاس «.{m.group(2)}» يغطي الشاشة، وبنفس الوقت «{one}» يستعمله بمكان ثاني — بدّل اسم وحد منهم")
 
 # 4) تشغيل حقيقي
 if "--no-browser" not in sys.argv and not errs:
