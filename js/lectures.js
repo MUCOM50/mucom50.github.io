@@ -29,7 +29,7 @@ function goTo(s, k) {
 export const lecLevel = () => (V && document.body.contains(V) ? level() : 0);
 export function lecBack() { if (kind) kind = null; else subj = null; q = ""; renderLectures(V); }
 addEventListener("popstate", (e) => {
-  if (window.__navHandled || !V || !document.body.contains(V) || S.tab !== "lectures" || !level()) return;
+  if (window.__navHandled || window.__rdOpen || !V || !document.body.contains(V) || S.tab !== "lectures" || !level()) return; // __rdOpen: «دفتري» فوق — هو يتعامل ويا الرجوع
   if (document.querySelector("#sheet-root.open")) return;
   window.__navHandled = true;
   if (kind) kind = null; else subj = null;

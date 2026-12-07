@@ -11,6 +11,7 @@
   - بنك الأسئلة (المحتوى والاستيراد).
   - جزيرة الكنز (`js/zisland.js` + `.github/scripts/isle.py`).
   - الإدارة والتبليغات.
+  - «دفتري» (الكتابة على الملازم والدفاتر + «مكتبتي»): `js/reader.js`، `inklib.js`، `inkdb.js`، `inkgeo.js`، `inkpdf.js`، `write.js`، `ink.css`، وصفحة `/write/` المستقلة. كلها بالتلفون (IndexedDB `mucom50-reader`)، ولا شي على Firebase.
 - **«Study mode feature design»** (انفصلت من الأولى للشغل على الزون):
   - الزون والدراسة: `js/studio.js`، `zgame.js`، `zonecore.js`، `studymode.js`، `examhub.js`، المختبر، المجهر، التوأم.
   - خزنة الطالب `js/vault.js`.

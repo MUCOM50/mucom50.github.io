@@ -79,7 +79,7 @@ export async function openLecturePage(l, ctx = {}) {
   b.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest(".fbtn[data-rd]"); if (!a) return;
     e.preventDefault();
-    import("./reader.js").then((m) => m.openHandout(l, a.getAttribute("href"), a.dataset.lb || "", { subjName: ctx.subjName })).catch(() => { location.href = a.href; });
+    import("./reader.js").then((m) => m.openHandout(l, a.getAttribute("href"), a.dataset.lb || "", { subjName: ctx.subjName, staff: isStaff() })).catch(() => { location.href = a.href; });
   });
   if (l.kind === "practical" && !S.guest) import("./slides.js").then((m) => {
     const box = $("#lp-slides", b); if (!box) return;
@@ -239,10 +239,12 @@ export async function openLecturePage(l, ctx = {}) {
   const drawMine = async (el) => {
     if (mine === null) { try { mine = (await noteGet(l.id)) || { text: "" }; } catch { mine = { text: "" }; } }
     el.innerHTML = `<button class="btn block nb-open" id="my-nb">✍️ دفتري — صفحات تكتب بيها بالقلم أو بإصبعك <small>(بتلفونك بس)</small></button>
+      <button class="nb-lib" id="my-lib">📚 مكتبتي — كل ملازمك ودفاترك اللي بتلفونك</button>
       <p class="sec-hint">ملاحظة خاصة بيك — محد يشوفها غيرك، وتطلعلك بـ«دراستي».</p>
       <textarea id="myn" class="mynote" rows="9" maxlength="5000" dir="auto" placeholder="اكتب شنو تريد تتذكر من هالمحاضرة…">${esc(mine.text || "")}</textarea>
       <p class="muted small" id="mys">${mine.updatedAt ? "آخر حفظ " + ago(mine.updatedAt) : "تنحفظ تلقائياً بتلفونك وانت تكتب"}</p>`;
     $("#my-nb", el).onclick = () => import("./reader.js").then((m) => m.openNotebook(l, { subjName: ctx.subjName }));
+    $("#my-lib", el).onclick = () => import("./reader.js").then((m) => m.openLibrary());
     const ta = $("#myn", el), st = $("#mys", el); let t;
     const save = async () => {
       const text = ta.value.trim();

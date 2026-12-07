@@ -58,7 +58,7 @@ const goQ = (n) => { const deeper = (n.subj ? (n.kind ? 2 : 1) : 0) > qLevel(); 
 export const qbLevel = () => (V && document.body.contains(V) ? qLevel() : 0);
 export function qbBack() { if (nav.kind) nav.kind = null; else nav.subj = null; renderBank(V); }
 addEventListener("popstate", () => {
-  if (window.__navHandled || !V || !document.body.contains(V) || S.tab !== "qbank" || !qLevel()) return;
+  if (window.__navHandled || window.__rdOpen || !V || !document.body.contains(V) || S.tab !== "qbank" || !qLevel()) return;
   if (document.querySelector("#sheet-root.open")) return;
   window.__navHandled = true; qbBack();
 });

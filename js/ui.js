@@ -94,7 +94,7 @@ export function closeSheet(fromPop = false) {
   setTimeout(() => dispatchEvent(new Event("navchange")), 0);
   setTimeout(() => { if (!r.classList.contains("open")) r.innerHTML = ""; }, 220);
 }
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !window.__rdOpen && document.querySelector("#sheet-root.open")) closeSheet(); }); // «دفتري» فوق الورقة: Escape يسده هو بس
 addEventListener("popstate", () => { if (window.__rdOpen) return; const r = $("#sheet-root"); if (r && r.classList.contains("open")) { closeSheet(true); window.__navHandled = true; } }); // __rdOpen: قارئ الملزمة فوق الورقة — هو يتعامل ويا الرجوع
 
 /* ---------- الأسماء ---------- */

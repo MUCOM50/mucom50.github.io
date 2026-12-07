@@ -70,7 +70,7 @@ for f in MODULES:
             if t and not os.path.exists(os.path.join(ROOT, t)): bad(f"{f}: يحمّل ملف مو موجود «{spec}»")
 
 # 3) ملفات الصفحات
-for page in ["index.html", "hx/index.html"]:
+for page in ["index.html", "hx/index.html", "write/index.html"]:
     if not os.path.exists(os.path.join(ROOT, page)): continue
     h = src(page)
     for spec in re.findall(r"<(?:script|link)[^>]+(?:src|href)=[\"']([^\"'#]+)[\"']", h):
@@ -81,8 +81,9 @@ for page in ["index.html", "hx/index.html"]:
 # 3ب) تعارض أسماء الكلاسات بـ styles.css (عطل 7/12: جذر القارئ «.rd» چان طبقة بحجم الشاشة، ونفس الاسم لشارة «النص كامل» بالتبليغات ← دائرة رمادية فوق الرئيسية)
 #     إذا كلاس وحده (‎.x‎) يغطي الشاشة (position fixed/absolute + inset/top…:0)، وبنفس الوقت اكو قاعدة ‎.y .x‎ تستهدفه بسياق ثاني ← غالباً شغلتين بنفس الاسم
 CSS_OK = {("lx-top", ".preview-frame .lx-top"), ("zp", ".img-zoom .zp"), ("sl-slide", ".sc-eye .sl-slide")}   # راجعناهن: نفس الشي بمكان ثاني، مو تعارض
-if os.path.exists(os.path.join(ROOT, "styles.css")):
-    css = re.sub(r"/\*.*?\*/", "", src("styles.css"), flags=re.S)
+CSS_FILES = [f for f in ["styles.css", "ink.css"] if os.path.exists(os.path.join(ROOT, f))]   # ink.css: «دفتري» (يتحمّل فوق المنصة)
+if CSS_FILES:
+    css = re.sub(r"/\*.*?\*/", "", "\n".join(src(f) for f in CSS_FILES), flags=re.S)
     rules = re.findall(r"([^{}]+)\{([^{}]*)\}", css)
     cover = set()
     for sel, body in rules:
@@ -96,7 +97,23 @@ if os.path.exists(os.path.join(ROOT, "styles.css")):
             if not m or m.group(2) not in cover or (m.group(2), one) in CSS_OK: continue
             anc = m.group(1).strip()
             if re.match(r"^(html|body|:root|\[data-theme)", anc) or re.search(r"(^|[\s>+~])\." + re.escape(m.group(2)) + r"(?![\w-])", anc): continue
-            bad(f"styles.css: الكلاس «.{m.group(2)}» يغطي الشاشة، وبنفس الوقت «{one}» يستعمله بمكان ثاني — بدّل اسم وحد منهم")
+            bad(f"styles.css/ink.css: الكلاس «.{m.group(2)}» يغطي الشاشة، وبنفس الوقت «{one}» يستعمله بمكان ثاني — بدّل اسم وحد منهم")
+
+# 3ج) كلاس يغطي الشاشة بـ ink.css لازم ما يكون مستعمل بأي مكان ثاني بالمنصة أو Hx50 (مثل «lib» بأزرار Hx50 — لهذا جذر المكتبة «.rdl»)
+INK_OWN = {"js/reader.js", "js/inklib.js", "js/write.js", "js/inkpdf.js", "js/inkdb.js", "js/inkgeo.js", "write/index.html"}
+if os.path.exists(os.path.join(ROOT, "ink.css")):
+    ic = re.sub(r"/\*.*?\*/", "", src("ink.css"), flags=re.S); icover = set()
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", ic):
+        if re.search(r"position\s*:\s*(fixed|absolute)", body) and re.search(r"inset\s*:\s*0", body):
+            for one in sel.split(","):
+                m = re.fullmatch(r"\s*\.([A-Za-z][\w-]*)\s*", one)
+                if m: icover.add(m.group(1))
+    others = [f for f in sorted(glob.glob(os.path.join(ROOT, "js", "*.js")) + glob.glob(os.path.join(ROOT, "hx", "*.js")) + [os.path.join(ROOT, "index.html"), os.path.join(ROOT, "hx", "index.html")]) if os.path.relpath(f, ROOT) not in INK_OWN and os.path.exists(f)]
+    for f in others:
+        t = open(f, encoding="utf-8", errors="replace").read()
+        for c in icover:
+            if re.search(r"class(?:Name)?\s*=\s*[\"'`][^\"'`]*(?<![\w-])" + re.escape(c) + r"(?![\w-])", t) or re.search(r"classList\.(?:add|toggle)\(\s*[\"']" + re.escape(c) + r"[\"']", t):
+                bad(f"{os.path.relpath(f, ROOT)}: يستعمل الكلاس «{c}» — وهو بـ ink.css طبقة تغطي الشاشة. بدّل الاسم")
 
 # 4) تشغيل حقيقي
 if "--no-browser" not in sys.argv and not errs:
@@ -108,7 +125,7 @@ if "--no-browser" not in sys.argv and not errs:
     chrome = next((c for c in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"] if subprocess.run(["which", c], capture_output=True).returncode == 0), None)
     if not chrome: bad("ماكو متصفح Chrome بالجهاز حتى أجرّب التشغيل")
     else:
-        for path, mark, what in [("/?demo", r'class="landing|id="g"', "واجهة الدخول")]:
+        for path, mark, what in [("/?demo", r'class="landing|id="g"', "واجهة الدخول"), ("/write/?demo", r'class="rdl', "مكتبة «دفتري» المستقلة")]:
             ok = False
             for attempt in range(2):   # مرتين: النت البطيء مرات يأخّر مكتبات الـ CDN
                 r = subprocess.run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-extensions", "--virtual-time-budget=20000",
