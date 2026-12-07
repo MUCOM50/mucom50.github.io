@@ -12,7 +12,8 @@ KNOWN = {
     "c055a27e37e433a842464bbf5d080185d1148bcafcfb1c19ff3a4c65256596ed": "v5 — v4 + خزنة الطالب (السيرفر يقبل بس قطع النسخة _vault)",
     "e2bd41e8f5ee34d51f0994e26813c63585b2f2371a0c33fb5d362343ae7806fd": "v6 — v5 + أمان (صور data: بس، الزائر يشوف العام بس، حدود أحجام، رقم حزمة وحدة للطالب)",
     "2ae6c70afc700c0efb1496afb5c918c8a7a2112cdde6a86fd6d420cf187c6e48": "v6.1 — v6 + معرّف الحزمة لحد 200 حرف ولازم موجودة، ووقت السيرفر لإضافات الطلاب",
-    "4f6ff919ea9e43731805f7ecd0a245c0f644243836c01fc6224a73c280b82dd1": "v6.2 ✅ — v6.1 + الصلاحيات (الدور، ليدر، الأذونات) يغيّرها الممثل بس",
+    "4f6ff919ea9e43731805f7ecd0a245c0f644243836c01fc6224a73c280b82dd1": "v6.2 — v6.1 + الصلاحيات (الدور، ليدر، الأذونات) يغيّرها الممثل بس",
+    "59db3237dfcd0bcb2588f30fe8fd063d467f87f799277f89256beb5023a63e06": "v6.3 ✅ — v6.2 + رقم نسخة الحزمة يرتفع بس ويا كتابة الحزمة نفسها (الطالب والليدر)",
 }
 info = json.loads(os.environ["SA"]); pid = info["project_id"]
 ses = AuthorizedSession(service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/firebase.readonly"]))
@@ -29,7 +30,8 @@ for e in re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", norm):
 for i, e in enumerate(seen): red = red.replace(e, f"<email-{i + 1}>")
 KNOWN_R = {"15b74d1fd7f7cc736921e7cf1b6c13ffa62973c6718473338f6562771b47bf49": "v6 ⚠️ النص بدون الإيميل يطابق، بس البصمة الكاملة لا — تأكد إن إيميل المالك ما تغيّر",
            "f2f8e0d0535cb5315fffca7d372bdaef96ad1da1541e5ccbb869955e53e59e3f": "v6.1 ⚠️ النص بدون الإيميل يطابق، بس البصمة الكاملة لا",
-           "7dd5296a5c5b923a77f78e6fde0810cbea5f25a6fcc858250635a339aad9a617": "v6.2 ⚠️ النص بدون الإيميل يطابق، بس البصمة الكاملة لا"}
+           "7dd5296a5c5b923a77f78e6fde0810cbea5f25a6fcc858250635a339aad9a617": "v6.2 ⚠️ النص بدون الإيميل يطابق، بس البصمة الكاملة لا",
+           "72b74eaff7e5cd1113034255eaf4856feaca9f4d1dcf911f7f8a533f01d6576c": "v6.3 ⚠️ النص بدون الإيميل يطابق، بس البصمة الكاملة لا"}
 out = {"live": KNOWN.get(h) or KNOWN_R.get(hashlib.sha256(red.encode()).hexdigest(), "نسخة غير معروفة (مو وحدة من نسخنا)"), "sha": h[:16], "updated": R.get("updateTime"),
        "hasLeague": "match /league/{wk}" in src, "hasLeagueMember": "match /m/{u}" in src, "lines": src.count("\n") + 1}
 try:   # نشاط الدوري: آخر أسبوعين — مجموع كل كروب + كم سجل طالب انكتب بعد آخر نشر للقواعد

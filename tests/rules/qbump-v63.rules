@@ -1,0 +1,48 @@
+rules_version = '2';
+// 🧪 مقتطف من قواعد v6.3 (نفس النص حرفياً للدوال والمسارات المذكورة، بدون الإيميل): رقم نسخة الحزمة + إضافة الطالب للبنك.
+//    ينبني من .github/rules/sec-v6d.json على v6.2 المنشورة. الباقي من القواعد مو هنا (المحاكي يمنع أي مسار ثاني).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowedEmail(email) { return true; }
+    function signedIn() { return request.auth != null && allowedEmail(request.auth.token.email); }
+    function uid() { return request.auth.uid; }
+    function myPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(myPath()); }
+    function me() { return get(myPath()).data; }
+    function isStaff() { return hasProfile() && me().role in ['admin', 'assistant']; }
+    function isAdmin() { return isStaff(); }
+    function isLeader() { return hasProfile() && me().role == 'leader' && me().status == 'approved' && me().leaderOf != ''; }
+    function canLec() { return isStaff() || (hasProfile() && me().status == 'approved' && me().get('perms', []).hasAny(['academic', 'lectures'])); }
+    function pubPath() { return /databases/$(database)/documents/config/public; }
+    function approvalOn() { return !exists(pubPath()) || get(pubPath()).data.get('requireApproval', true) != false; }
+    function canRead() {
+      return hasProfile() && me().status != 'rejected'
+        && (isStaff() || me().status == 'approved' || !approvalOn());
+    }
+    function okStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function nd() { return request.resource.data; }
+    function okOpts(o) {
+      return o is list && o.size() >= 2 && o.size() <= 6 && okStr(o[0], 0, 500) && okStr(o[1], 0, 500)
+        && (o.size() < 3 || okStr(o[2], 0, 500)) && (o.size() < 4 || okStr(o[3], 0, 500))
+        && (o.size() < 5 || okStr(o[4], 0, 500)) && (o.size() < 6 || okStr(o[5], 0, 500));
+    }
+    function msNear(v) { return v is int && v > 1600000000000 && v < request.time.toMillis() + 86400000; }
+    // v6.3: الطالب (والليدر) يرفع رقم نسخة حزمة وحدة بس (qb)، وبنفس الدفعة اللي كتب بيها الحزمة نفسها (getAfter ← updatedAt == request.time).
+    //       ما يكدر يرفع الرقم لوحده، فما يكدر يكسر كاش الفهرس الثابت ويحوّل قراءات الكل لـ Firestore. الكادر وأصحاب perms.lectures مثل ما چانوا.
+    function okQBump() {
+      return onlyKeys(['qv', 'qVer', 'qb']) && msNear(nd().qVer)
+        && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 200
+        && nd().qv is map && nd().qv.diff(resource.data.get('qv', {})).affectedKeys().hasOnly([nd().qb])
+        && msNear(nd().qv[nd().qb])
+        && getAfter(/databases/$(database)/documents/qbank/$(nd().qb)).data.get('updatedAt', null) == request.time;
+    }
+    match /config/public  {
+      allow read: if true;
+      allow write: if isAdmin();
+      allow update: if canLec() && onlyKeys(['lv', 'contentVer', 'qv', 'qVer', 'qb']);
+      allow update: if canRead() && okQBump();
+    }
+    match /qbank/{id}
+  }
+}

@@ -1,0 +1,11 @@
+{
+ "from": "4f6ff919ea9e43731805f7ecd0a245c0f644243836c01fc6224a73c280b82dd1",
+ "to_redacted": "72b74eaff7e5cd1113034255eaf4856feaca9f4d1dcf911f7f8a533f01d6576c",
+ "note": "v6.3: رقم نسخة الحزمة (qVer/qv) يرفعه الطالب والليدر بس بنفس دفعة كتابة الحزمة (getAfter) — ما ينرفع لوحده. js/qbank.js يكتبه بنفس الدفعة من v289. للرجوع: rollback ويا at جديد",
+ "replace": [
+  {
+   "old": "    // v6: الطالب يرفع رقم نسخة حزمة وحدة بس (qb) — رقم وقت حقيقي، وما يكدر يمسح أو يكبّر config/public\n    function okQBump() {\n      return (onlyKeys(['qVer']) && msNear(nd().qVer))\n        || (onlyKeys(['qv', 'qVer', 'qb']) && msNear(nd().qVer)\n          && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 200\n          && (nd().qb in resource.data.get('qv', {}) || exists(/databases/$(database)/documents/qbank/$(nd().qb)))\n          && nd().qv is map && nd().qv.diff(resource.data.get('qv', {})).affectedKeys().hasOnly([nd().qb])\n          && msNear(nd().qv[nd().qb]));\n    }",
+   "new": "    // v6.3: الطالب (والليدر) يرفع رقم نسخة حزمة وحدة بس (qb)، وبنفس الدفعة اللي كتب بيها الحزمة نفسها (getAfter ← updatedAt == request.time).\n    //       ما يكدر يرفع الرقم لوحده، فما يكدر يكسر كاش الفهرس الثابت ويحوّل قراءات الكل لـ Firestore. الكادر وأصحاب perms.lectures مثل ما چانوا.\n    function okQBump() {\n      return onlyKeys(['qv', 'qVer', 'qb']) && msNear(nd().qVer)\n        && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 200\n        && nd().qv is map && nd().qv.diff(resource.data.get('qv', {})).affectedKeys().hasOnly([nd().qb])\n        && msNear(nd().qv[nd().qb])\n        && getAfter(/databases/$(database)/documents/qbank/$(nd().qb)).data.get('updatedAt', null) == request.time;\n    }"
+  }
+ ]
+}
