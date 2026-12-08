@@ -30,7 +30,24 @@ const I = {
   search: sv(`<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>`, 18),
   clock: sv(`<circle cx="12" cy="12" r="8"/><path d="M12 8v4.4l2.8 1.7"/>`, 15),
   ext: sv(`<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>`, 15),
+  info: sv(`<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.4"/>`, 16),
+  lib: sv(`<path d="M5 4.5h3v15H5zM10 4.5h3v15h-3zM15.2 5.3l2.9-.8 3.6 14.4-2.9.8z"/>`, 15),
 };
+// 📚 مصادر موثوقة لكل مادة (مجانية وقانونية — تأكدنا منها 2026-12-08). الكادر يبدّلها من «أدوات المادة» (subjects/{id}.res)
+const SP = { t: "StatPearls", d: "مقالة لكل موضوع + MCQs", u: "https://www.ncbi.nlm.nih.gov/books/NBK430685/" };
+const MSD = { t: "MSD Manual", d: "مرجع الأمراض — مجاني", u: "https://www.msdmanuals.com/professional" };
+const ECG = { t: "LITFL ECG", d: "مكتبة تخطيط القلب", u: "https://litfl.com/ecg-library/" };
+const RES = [
+  [/patho|أمراض|امراض/i, [{ t: "WebPath", d: "صور + تمارين + أسئلة", u: "https://webpath.med.utah.edu/" }, { t: "Leeds Pathology", d: "سلايدات تكبّرها", u: "https://elearning.virtualpathology.leeds.ac.uk/" }, SP]],
+  [/micro|مجهري/i, [SP, MSD]],
+  [/parasit|طفيلي/i, [{ t: "CDC DPDx", d: "دورات الحياة + صور البيوض", u: "https://www.cdc.gov/dpdx/index.html" }, SP]],
+  [/pharma|أدوية|ادوية/i, [{ t: "IUPHAR PEP", d: "أساسيات الأدوية", u: "https://www.pharmacologyeducation.org/" }, SP, MSD]],
+  [/community|مجتمع/i, [{ t: "CDC Epidemiology", d: "Risk · Surveillance · Outbreaks", u: "https://archive.cdc.gov/www_cdc_gov/csels/dsepd/ss1978/index.html" }, { t: "WHO Fact sheets", d: "حقائق وأرقام الأمراض", u: "https://www.who.int/news-room/fact-sheets" }]],
+  [/internal|باطن/i, [MSD, SP, ECG]],
+  [/surg|جراح/i, [{ t: "TeachMeSurgery", d: "+400 موضوع جراحي", u: "https://teachmesurgery.com/" }, { t: "Geeky Medics", d: "ملخصات الجراحة", u: "https://geekymedics.com/category/surgery/" }]],
+  [/clinical|سريري/i, [{ t: "Geeky Medics OSCE", d: "خطوات الفحص + فيديو", u: "https://geekymedics.com/category/osce/" }, ECG]],
+];
+const resOf = (s) => (s && Array.isArray(s.res) ? s.res : ((RES.find(([re]) => re.test((s && s.name) || "")) || [])[1] || [])).filter((r) => r && r.t && /^https:\/\//.test(r.u || ""));
 
 // التنقّل: الرئيسية (المواد) ← صفحة المادة (نظري / عملي بنفس الصفحة) ← صفحة المحاضرة
 let stage = null, subj = null, kind = null;
@@ -209,6 +226,7 @@ function fillHome() {
       <span class="lk-st1"><span class="lk-mono" dir="auto">${esc(monoOf(s))}</span>${nw ? `<span class="lk-dot">${nw} جديد</span>` : ""}</span>
       <strong dir="auto">${esc(s.name)}</strong>
       <small>${meta}${isStaff() && L && L.length ? " " + upChip(L, true) : ""}</small>
+      ${s.note ? `<span class="lk-snote">${I.info}<span dir="auto">${esc(s.note)}</span></span>` : ""}
       ${t ? `<span class="lk-pb"><span class="lk-bar"><i style="width:${pc}%"></i></span>${pc ? `<em>${pc}%</em>` : ""}</span>` : ""}</button>`;
   }).join("");
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goSubject(b.dataset.s)));
@@ -527,6 +545,8 @@ function drawSubject(v) {
       <div class="lk-ht"><h2 dir="auto">${esc(s.name || subjName(subj))}</h2><p id="lk-hs"></p></div>
       <div class="ring sm lk-ring" id="lk-ring" style="--p:0"><b>0%</b></div>
     </header>
+    ${s.note ? `<p class="lk-note">${I.info}<span dir="auto">${esc(s.note)}</span></p>` : ""}
+    ${resOf(s).length ? `<div class="lk-res" aria-label="مصادر موثوقة"><span class="lk-rl">${I.lib}<b>مصادر</b></span>${resOf(s).map((r) => `<a class="lk-rs" href="${esc(safeHref(r.u))}" target="_blank" rel="noopener"><b dir="auto">${esc(r.t)}</b><small dir="auto">${esc(r.d || "")}</small></a>`).join("")}</div>` : ""}
     ${both ? `<div class="lk-kinds" role="tablist">${["theory", "practical"].map((k) => `<button role="tab" aria-selected="${k === kind}" class="${k === kind ? "on" : ""}" data-k="${k}">${KINDS[k]} <em>${K[k].length}</em></button>`).join("")}</div>` : ""}
     ${canLectures() ? `<div class="lk-staff">${canUp() ? `<button class="btn sm primary" id="lec-up">📤 رفع ملازم</button>` : ""}<button class="btn sm" id="lk-tools">${I.more} أدوات المادة</button></div>` : ""}
     <div id="lk-next"></div>
@@ -555,6 +575,7 @@ function draw() {
   const dA = every.filter((l) => done.has(l.id)).length, pA = every.length ? Math.round((dA / every.length) * 100) : 0;
   const hs = $("#lk-hs"), rg = $("#lk-ring");
   if (hs) hs.innerHTML = every.length ? `${pl(every.length, "محاضرة")}${dA ? ` · خلصت ${dA}` : ""}${isStaff() ? " " + upChip(every) : ""}` : "ماكو محاضرات بعد";
+  const sec0 = el.closest(".lk-subj"); if (sec0) sec0.classList.toggle("none", !every.length); // مادة بدون محاضرات: لا نسبة ولا بحث
   if (rg) { rg.style.setProperty("--p", pA); rg.innerHTML = `<b>${pA}%</b>`; }
   // ترتيب الأقسام حسب أول محاضرة انضافت بيها، والمحاضرات بالرقم
   const secOrd = []; [...all].sort((x, y) => ordOf(x) - ordOf(y)).forEach((l) => { const k = (l.section || "").trim(); if (!secOrd.includes(k)) secOrd.push(k); });
@@ -585,7 +606,7 @@ function draw() {
   // البحث يشمل اسم القسم، وكل كلمة لوحدها (wbc disorder ← WBC Disorders)
   if (q) { const ws = nz(q).split(" ").filter(Boolean); list = list.filter((l) => matches(l, ws)); }
   if (!list.length) {
-    el.innerHTML = `<div class="lk-empty">${all.length ? `<b>${q ? "ماكو نتائج" : filter === "todo" ? "خلصتها كلها 🔥" : "ماكو شي هنا"}</b>${q ? `<span>جرّب كلمة ثانية</span>` : ""}` : `<b>ماكو محاضرات ${KINDS[kind]} بهالمادة بعد</b>${canLectures() ? `<span>ارفع الملازم أو الصق قائمة المادة من «أدوات المادة»</span>` : `<span>أول ما تنرفع تبين هنا</span>`}`}</div>`;
+    el.innerHTML = `<div class="lk-empty">${all.length ? `<b>${q ? "ماكو نتائج" : filter === "todo" ? "خلصتها كلها 🔥" : "ماكو شي هنا"}</b>${q ? `<span>جرّب كلمة ثانية</span>` : ""}` : `<b>ماكو محاضرات ${every.length ? KINDS[kind] + " " : ""}بهالمادة بعد</b>${canLectures() ? `<span>ارفع الملازم أو الصق قائمة المادة من «أدوات المادة»</span>` : `<span>أول ما تنرفع تبين هنا</span>`}`}</div>`;
     return;
   }
   const groups = new Map();
@@ -664,9 +685,41 @@ function toolsMenu() {
     <button data-a="links">🔗 لصق الروابط <small>${KINDS[kind]} — كلها مرة وحدة</small></button>
     <button data-a="sec">＋ قسم جديد</button>
     <button data-a="add">＋ محاضرة</button>
-    ${isStaff() ? `<button data-a="import">📥 استيراد من Excel</button>` : ""}</div>`);
-  const A = { menu: openMenuPaste, links: openLinksPaste, sec: openSectionAdd, add: () => openLecture(), import: openImport };
+    ${isStaff() ? `<button data-a="import">📥 استيراد من Excel</button>
+    <button data-a="res">📚 مصادر المادة <small>${resOf(SUBJ.find((x) => x.id === subj)).length} رابط</small></button>
+    <button data-a="note">ⓘ تنويه المادة <small>يبين فوك الصفحة وعلى بطاقتها</small></button>` : ""}</div>`);
+  const A = { menu: openMenuPaste, links: openLinksPaste, sec: openSectionAdd, add: () => openLecture(), import: openImport, res: editRes, note: editNote };
   $$("[data-a]", b).forEach((x) => (x.onclick = () => A[x.dataset.a]()));
+}
+// الكادر (الممثل والمساعدين — قواعد subjects): المصادر والتنويه حقول بوثيقة المادة، وتبين للكل خلال دقايق (contentVer يرتفع وحده)
+async function saveSubj(data, ok) {
+  const s = SUBJ.find((x) => x.id === subj); if (!s) return;
+  try { await S.api.update(`subjects/${subj}`, data); Object.assign(s, data); audit("subject_edit", subj, Object.keys(data).join(",")); closeSheet(); toast(ok); renderLectures($("#view")); }
+  catch (e) { console.error(e); toast("تعذر الحفظ", "err"); }
+}
+function editRes() {
+  const s = SUBJ.find((x) => x.id === subj) || {}, cur = resOf(s);
+  const b = openSheet(`<form id="rsf" class="form"><h2>📚 مصادر ${esc(s.name || "")}</h2>
+    <p class="muted small">سطر لكل مصدر: <b>الاسم | الرابط | وصف قصير</b>. لحد 6 — مواقع مجانية وقانونية بس.</p>
+    <textarea name="t" rows="7" dir="ltr" class="mynote" placeholder="WebPath | https://webpath.med.utah.edu/ | صور + أسئلة">${esc(cur.map((r) => [r.t, r.u, r.d || ""].join(" | ")).join("\n"))}</textarea>
+    <button class="btn primary block" type="submit">حفظ</button>
+    ${Array.isArray(s.res) ? `<button class="btn block" type="button" id="rsd">رجّع المصادر الافتراضية</button>` : ""}</form>`);
+  $("#rsf", b).onsubmit = (e) => {
+    e.preventDefault();
+    const L = e.target.t.value.split("\n").map((x) => x.trim()).filter(Boolean).map((line) => { const [t, u, ...d] = line.split("|").map((x) => x.trim()); return { t: (t || "").slice(0, 40), u: (u || "").slice(0, 300), d: d.join(" ").slice(0, 60) }; });
+    if (L.length > 6) return toast("لحد 6 مصادر", "err");
+    if (L.some((r) => !r.t || !/^https:\/\/[^\s"'<>]+$/.test(r.u))) return toast("كل سطر: الاسم | رابط يبدي بـ https://", "err");
+    saveSubj({ res: L }, "انحفظت المصادر ✓");
+  };
+  const d = $("#rsd", b); if (d) d.onclick = () => saveSubj({ res: null }, "رجعت المصادر الافتراضية");
+}
+function editNote() {
+  const s = SUBJ.find((x) => x.id === subj) || {};
+  const b = openSheet(`<form id="snf" class="form"><h2>ⓘ تنويه ${esc(s.name || "")}</h2>
+    <p class="muted small">جملة قصيرة تبين للطلاب فوك صفحة المادة وعلى بطاقتها. فرّغها حتى تنشال.</p>
+    <textarea name="t" rows="3" maxlength="300" dir="auto" class="mynote" placeholder="مثلاً: المادة بدون فصليات — سعيها 30 نصف السنة + 70 نهائي">${esc(s.note || "")}</textarea>
+    <button class="btn primary block" type="submit">حفظ</button></form>`);
+  $("#snf", b).onsubmit = (e) => { e.preventDefault(); const t = e.target.t.value.trim().slice(0, 300); saveSubj({ note: t || null }, t ? "انحفظ التنويه ✓" : "انشال التنويه"); };
 }
 function secMenu(k, L) {
   const dups = dupNums(L).length, ai = L.filter((l) => l.ai).length;

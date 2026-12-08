@@ -381,8 +381,9 @@ function seed(store) {
   put("drafts/dr1", { title: "تذكير: آخر موعد لتسليم استمارة التدريب", body: "آخر موعد لتسليم استمارة التدريب السريري يوم الخميس.", category: "general", target: "all", pinned: false, requireAck: false, links: [], expiresAt: null, publishAt: now + 20 * H, isTemplate: false, createdBy: "me", authorName: "حسن رائد سعدون", createdAt: now - H });
   put("drafts/tp1", { title: "توزيع قاعات امتحان …", body: "تم نشر توزيع القاعات لامتحان … .\nتشوف قاعتك ومقعدك من تبويب «دراستي».\nالحضور قبل الموعد بـ 20 دقيقة.", category: "exams", target: "all", pinned: true, requireAck: true, links: [], expiresAt: null, publishAt: null, isTemplate: true, createdBy: "me", authorName: "حسن رائد سعدون", createdAt: now - 4 * D });
   // المواد: المرحلة الثالثة (الحالية) + أرشيف الثانية
-  ["Pathology", "Pharmacology", "Microbiology", "Parasitology", "Community Medicine", "Internal Medicine", "Surgery", "اللغة العربية"].forEach((n, i) =>
-    put(`subjects/${["patho", "pharma", "micro", "para", "community", "medicine", "surgery", "arabic"][i]}`, { name: n, stage: 3, order: i, createdAt: now }));
+  ["Pathology", "Pharmacology", "Microbiology", "Parasitology", "Community Medicine", "Internal Medicine", "Surgery", "Clinical Skills", "اللغة العربية"].forEach((n, i) =>
+    put(`subjects/${["patho", "pharma", "micro", "para", "community", "medicine", "surgery", "clinical", "arabic"][i]}`, { name: n, stage: 3, order: i, createdAt: now,
+      ...(n === "Clinical Skills" ? { note: "تنويه: مو مادة بمنهج المرحلة الثالثة — خليناها مرجع إضافي للمهارات السريرية (الفحص، الهستري، OSCE)." } : {}) }));
   ["Anatomy", "Physiology", "Biochemistry"].forEach((n, i) => put(`subjects/s2-${i}`, { name: n, stage: 2, order: i, createdAt: now }));
   put("lectures/old1", { subject: "s2-1", number: 1, title: "Cardiac cycle", lecturer: "د. ليث", kind: "theory", date: now - 300 * D, links: [], target: "all", createdBy: "me", createdAt: now - 300 * D });
   // المحاضرات

@@ -3413,3 +3413,22 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .lk-menu button:active{transform:scale(.99)}
 .lk-menu button.warn{color:var(--urgent);border-color:color-mix(in srgb,var(--urgent) 35%,var(--line));background:var(--urgent-soft)}
 @media (prefers-reduced-motion:reduce){.lk,.lk-sub,.lk-sec,.lk-row,.lk-dot{animation:none!important}}
+/* المحاضرات v3: تنويه المادة + مصادر موثوقة */
+.lk-note{display:flex;align-items:flex-start;gap:8px;padding:11px 14px;border-radius:14px;background:color-mix(in srgb,#C9A061 13%,var(--card));border:1px solid color-mix(in srgb,#C9A061 32%,var(--line));color:var(--ink-2);font-size:.86rem;line-height:1.6}
+.lk-note svg{flex:none;margin-top:3px;color:var(--gold)}
+.lk-snote{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:.7rem;color:var(--gold);font-weight:600;min-width:0}
+.lk-snote svg{flex:none;width:12px;height:12px}
+.lk-snote span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lk-res{display:flex;align-items:stretch;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:2px 16px 4px;scroll-snap-type:x proximity}
+.lk-res::-webkit-scrollbar{display:none}
+@media (min-width:720px){.lk-res{margin-inline:0;padding-inline:0;flex-wrap:wrap;overflow:visible}}
+.lk-rl{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 6px;color:var(--sc);font-size:.7rem}
+.lk-rl b{font-weight:800}
+.lk-rs{flex:none;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:118px;max-width:190px;padding:8px 12px;border-radius:13px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;scroll-snap-align:start;position:relative;transition:transform .15s,border-color .15s}
+.lk-rs::after{content:"↗";position:absolute;top:6px;left:8px;font-size:.7rem;color:var(--muted)}
+.lk-rs:active{transform:scale(.97)}
+@media (hover:hover){.lk-rs:hover{border-color:color-mix(in srgb,var(--sc) 40%,var(--line))}}
+.lk-rs b{font-size:.84rem;font-weight:700;padding-left:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk-rs small{padding-left:2px}
+.lk-subj.none .lk-ring,.lk-subj.none .lk-tools{display:none}
+.lk-rs small{font-size:.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
