@@ -531,9 +531,10 @@ function backTab() {
 }
 addEventListener("popstate", () => {
   if (!$(".shell")) return;
+  const hashNav = (location.hash || "").length > 1; // رابط داخلي (#lec/… #lecture/… #hub/…): routeHash يتعامل وياه — مو زر رجوع
   setTimeout(() => {
     if (window.__navHandled) { window.__navHandled = false; return updBack(); } // الورقة أو المحاضرات تعاملت وياها
-    if (NAV.length) backTab();
+    if (NAV.length && !hashNav) backTab();
     updBack();
   }, 0);
 });

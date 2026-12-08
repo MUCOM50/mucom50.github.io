@@ -1201,7 +1201,7 @@ function bindUI() {
     else if (!mod && /^[1-8]$/.test(e.key)) setTool(TOOLS[+e.key - 1]);
   };
   addEventListener("keydown", me.key);
-  me.vis2 = () => { if (document.visibilityState === "hidden") { if (me.au && me.au.mr) recStop(me); save(me); } };
+  me.vis2 = () => { if (document.visibilityState === "hidden") { if (me.au && me.au.mr) recStop(me); save(me); if (me.cur >= 0) DB.setMeta(me.src.key, { pg: me.cur + 1, pages: me.pages.length }); } }; // pg: «كمّل من وين وقفت» بالمحاضرات حتى لو التطبيق انسد
   document.addEventListener("visibilitychange", me.vis2); addEventListener("pagehide", me.vis2);
   me.rs = () => { if (R !== me || !me.pages.length) return; const keep = me.sc.scrollTop / Math.max(1, me.sc.scrollHeight); layout(); me.sc.scrollTop = keep * me.sc.scrollHeight; me.vis.forEach((i) => want(me.pages[i])); };
   addEventListener("resize", (me.rsT = () => { clearTimeout(me.rt); me.rt = setTimeout(me.rs, 200); }));
@@ -1212,7 +1212,7 @@ async function cover(me) {
     const p = me.pages[0]; if (!p || !me.ready) return;
     const c = document.createElement("canvas"); c.width = 160; c.height = Math.round((160 * p.h) / p.w);
     await thumb(me, p, c);
-    await DB.setMeta(me.src.key, { th: c.toDataURL("image/jpeg", 0.72), pages: me.pages.length, ink: Object.values(me.rec.p).reduce((n, L) => n + (L ? L.length : 0), 0), au: (me.rec.au || []).length });
+    await DB.setMeta(me.src.key, { th: c.toDataURL("image/jpeg", 0.72), pages: me.pages.length, pg: me.cur >= 0 ? me.cur + 1 : 1, ink: Object.values(me.rec.p).reduce((n, L) => n + (L ? L.length : 0), 0), au: (me.rec.au || []).length });
   } catch (e) { console.warn("cover", e); }
 }
 function close(popped = false, me = R, swapping = false) {

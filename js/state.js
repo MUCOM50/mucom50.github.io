@@ -83,6 +83,13 @@ export async function getSubjects(force = false) {
   return S.subjects;
 }
 export const cachedLectures = (subj) => cacheGet("lec." + subj);
+// لملخص صفحة «المحاضرات» الرئيسية: الكاش ← النسخة الثابتة ← نسخة التلفون الأقدم — بدون قراءات Firestore (null إذا ماكو شي)
+export async function peekLectures(subj) {
+  const c = cacheGet("lec." + subj); if (c) return c;
+  const st = await import("./static.js").then((m) => m.staticLectures(subj)).catch(() => null);
+  if (st) { cacheSet("lec." + subj, st); return st; }
+  try { const x = JSON.parse(localStorage.getItem(CK + "lec." + subj) || "null"); return (x && x.d) || null; } catch { return null; }
+}
 export async function getLecturesOf(subj, force = false) {
   let list = !force && cacheGet("lec." + subj);
   if (!list) { list = (!force && (await import("./static.js").then((m) => m.staticLectures(subj)).catch(() => null))) || (await S.api.query("lectures", { where: [["subject", "==", subj]] })); cacheSet("lec." + subj, list); }

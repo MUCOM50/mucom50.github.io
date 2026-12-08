@@ -240,7 +240,7 @@ export async function openUpload(o) {
         if (ex) {
           const links = [...(ex.links || []).filter((x) => x.url !== url), { label: kindOf(f.file), url }].slice(-8);
           const rename = /^(lec(ture)?|lab|محاضرة)\s*\d+$/i.test((ex.title || "").trim()) && f.title.trim() && !/^(lec(ture)?|lab|محاضرة)?\s*\d+$/i.test(f.title.trim());
-          await S.api.update(`lectures/${ex.id}`, { links, ...(rename ? { title: f.title.trim().slice(0, 140) } : {}) });
+          await S.api.update(`lectures/${ex.id}`, { links, fileAt: NOW, ...(rename ? { title: f.title.trim().slice(0, 140) } : {}) }); // fileAt: «جديد» عند الطلاب
           ex.links = links; if (rename) ex.title = f.title.trim().slice(0, 140); audit("lecture_upload", ex.id, f.title);
           made.push({ f, title: ex.title, section });
         } else {
