@@ -83,3 +83,41 @@ if X:
         db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد الأسئلة", "action": "xmas_qs", "target": "import",
                                     "detail": f"أسئلة أبواب الأعياد: {len(qs)} سؤال", "at": firestore.SERVER_TIMESTAMP})
         print("🎄 أسئلة الأعياد:", len(qs), "سؤال ·", len({q["d"] for q in qs}), "باب")
+# 📚 المواد (طلب حسن 2026-12-08): مادة ناقصة تنضاف بالاسم (ما تتكرر) بعد مادة معيّنة، أو تنويه لمادة.
+#   الترتيب يتعاد 0..n لكل مواد المرحلة بنفس ترتيبها الحالي (مثل «ترتيب» بالإدارة)، وcontentVer يرتفع حتى التلفونات والنسخة الثابتة تحدّث
+SJ = P.get("subjects") or []
+if SJ:
+    nn = lambda s: " ".join(str(s or "").lower().split())
+    allS = [[d.id, d.to_dict() or {}] for d in db.collection("subjects").stream()]
+    did = []
+    for op in SJ:
+        st = int(op.get("stage") or 3)
+        same = sorted([x for x in allS if str(x[1].get("stage")) == str(st)],
+                      key=lambda x: (x[1].get("order") if isinstance(x[1].get("order"), (int, float)) else 99, str(x[1].get("name") or "")))
+        hit = next((x for x in same if nn(x[1].get("name")) == nn(op.get("name"))), None)
+        if op.get("op") == "add":
+            name = str(op.get("name") or "").strip()
+            if not (0 < len(name) <= 60): print("📚 اسم مادة مو صالح"); continue
+            if hit: print("📚 موجودة أصلاً:", name); continue
+            at = next((k + 1 for k, x in enumerate(same) if nn(x[1].get("name")) == nn(op.get("after"))), len(same))
+            ref = db.collection("subjects").document()
+            new = [ref.id, {"name": name, "stage": st}]
+            seq = same[:at] + [new] + same[at:]
+            b = db.batch()
+            for k, x in enumerate(seq):
+                if x is new: b.set(ref, {"name": name, "stage": st, "order": k, "createdAt": firestore.SERVER_TIMESTAMP})
+                elif x[1].get("order") != k: b.update(db.document(f"subjects/{x[0]}"), {"order": k})
+                x[1]["order"] = k
+            b.commit(); allS.append(new)
+            did.append(f"انضافت {name} (المرحلة {st}، بعد {op.get('after') or 'الأخيرة'})")
+            db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "subject_create", "target": ref.id, "detail": f"{name} · {st}", "at": firestore.SERVER_TIMESTAMP})
+        elif op.get("op") == "note":
+            if not hit: print("📚 ما لگيت المادة:", op.get("name")); continue
+            note = str(op.get("note") or "").strip()[:300]
+            db.document(f"subjects/{hit[0]}").update({"note": note if note else firestore.DELETE_FIELD})
+            did.append(f"تنويه على {hit[1].get('name')}")
+            db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "subject_note", "target": hit[0], "detail": note[:120], "at": firestore.SERVER_TIMESTAMP})
+    if did:
+        db.document("config/public").set({"contentVer": v}, merge=True)
+        print("📚 المواد:", " · ".join(did))
+        print("📚 مواد المرحلة 3 هسه:", " · ".join(str(x[1].get("name")) for x in sorted([x for x in allS if str(x[1].get("stage")) == "3"], key=lambda x: x[1].get("order") if isinstance(x[1].get("order"), (int, float)) else 99)))
