@@ -121,3 +121,45 @@ if SJ:
         db.document("config/public").set({"contentVer": v}, merge=True)
         print("📚 المواد:", " · ".join(did))
         print("📚 مواد المرحلة 3 هسه:", " · ".join(str(x[1].get("name")) for x in sorted([x for x in allS if str(x[1].get("stage")) == "3"], key=lambda x: x[1].get("order") if isinstance(x[1].get("order"), (int, float)) else 99)))
+# 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
+#   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
+#   fmt (اختياري): شكل الامتحان [{i: إيموجي, t: سطر}] ≤ 10 أسطر. drop: مفاتيح قديمة لنفس الامتحان تنشال (مثلاً تبدّل تاريخ بدايته).
+#   dry: ما يكتب شي. العناوين والملاحظات تروح للتقرير المشفّر (scope.json) بس — السجل العام أعداد بس.
+SC = P.get("scopes") or []
+if SC:
+    import re
+    OUT = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "o"); os.makedirs(OUT, exist_ok=True)
+    sref = db.document("site/examScope"); scopes = dict((sref.get().to_dict() or {}).get("scopes") or {})
+    rep, did = {"keys_before": sorted(scopes), "before": {k: x for k, x in scopes.items() if k[:7] >= "2026-12"}, "ops": []}, []
+    num = lambda l: l.get("number") if isinstance(l.get("number"), (int, float)) else 999
+    for op in SC:
+        key, sid = str(op.get("key") or ""), subs.get(op.get("subject"))
+        if not re.match(r"^\d{4}-\d{2}-\d{2}\|.{2,80}$", key) or not sid: print("🎯 مفتاح أو مادة مو صالحة"); continue
+        kind, sec = op.get("kind") or "practical", str(op.get("section") or "عام")
+        allL = [{"id": d.id, **(d.to_dict() or {})} for d in db.collection("lectures").where("subject", "==", sid).stream()]
+        L = sorted([l for l in allL if l.get("kind") == kind and ((l.get("section") or "").strip() or "عام") == sec], key=lambda l: (num(l), l.get("order") or 0))
+        rx = re.compile(op["skip_re"], re.I) if op.get("skip_re") else None
+        skipN, want = set(op.get("skip_n") or []), op.get("ids")
+        inc, rows = [], []
+        for l in L:
+            why = ("not listed" if l["id"] not in want else "") if isinstance(want, list) else \
+                  ("number" if l.get("number") in skipN else ("title" if rx and rx.search(str(l.get("title") or "")) else ""))
+            rows.append({"id": l["id"], "n": l.get("number"), "t": l.get("title"), "files": len(l.get("links") or []), "target": l.get("target"), **({"skip": why} if why else {})})
+            if not why: inc.append(l["id"])
+        miss = [i for i in want if i not in {l["id"] for l in L}] if isinstance(want, list) else []
+        fmt = [{"i": str(f.get("i") or "")[:4], "t": str(f.get("t") or "")[:220]} for f in (op.get("fmt") or []) if isinstance(f, dict) and f.get("t")][:10]
+        bank = {b: x for b, x in ((S.get(sid) or {}).get("b") or {}).items()}
+        rep["ops"].append({"key": key, "rows": rows, "include": len(inc), "missing_ids": miss, "sections": sorted({f'{l.get("kind")}|{(l.get("section") or "").strip() or "عام"}' for l in allL}), "bank": bank, "dry": bool(op.get("dry"))})
+        print(f"🎯 {'تجربة' if op.get('dry') else 'مادة امتحان'}: {len(inc)} من {len(L)} محاضرة · شكل الامتحان {len(fmt)} سطر" + (f" · {len(miss)} معرّف مو موجود" if miss else ""))
+        if op.get("dry") or not inc or miss: continue
+        scopes[key] = {"secs": [{"s": sid, "k": kind, "c": sec, "ids": inc}], "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}), "by": "الممثلية"}
+        for k in op.get("drop") or []:
+            if k != key: scopes.pop(k, None)
+        did.append(key)
+    if did:
+        sref.set({"scopes": scopes, "updatedAt": firestore.SERVER_TIMESTAMP})
+        db.document("config/public").set({"contentVer": v}, merge=True)
+        for k in did: db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "exam_scope", "target": k, "detail": f"{len(scopes[k]['secs'][0]['ids'])} محاضرة", "at": firestore.SERVER_TIMESTAMP})
+        print("🎯 انكتبت مادة", len(did), "امتحان · المفاتيح هسه:", len(scopes))
+    rep["keys_after"] = sorted(scopes)
+    json.dump(rep, open(os.path.join(OUT, "scope.json"), "w"), ensure_ascii=False, indent=1, default=str)
