@@ -3,6 +3,7 @@
 //     📸 ph=1: صورة حقيقية من مختبرنا (ملف حسن «صور الأدوات واسماؤها»)، n = اسمها بالمعرض. بالمختبر تطلع «صور من مختبرنا»: معرض بالأسماء + تدريب عليها بس.
 //     📌 imp=1 (Spot وOral): الدكتورة قالت عليه مهم — وسم بالبطاقة + «بس المهم» بالقوائم، والـ Oral بالتجريبي نص المرات منه.
 //     💡 D.hint (اختياري): تلميح عام بالرئيسية وقبل التجريبي (مثلاً «طبيعة الأسئلة» من المحاضرة).
+//     🎬 D.vids (اختياري): فيديو من المختبر (ملف Drive مشارك بالرابط) يطلع بقائمة مختبره، وزر «🎬» بأي محطة/سؤال بـ rel بعد ما ينكشف الجواب.
 //   • امتحان تجريبي: 10 محطات (8 Spot + Oral + Handling). تبدي من محطة عشوائية وتدور ويّا السهم، وبيها محطتين استراحة.
 //     بالنهاية «ورقة الإجابة» مرقّمة حسب المحطة، نفس قاعدة الامتحان الحقيقي (بديت بـ 4 ← تخلص بـ 3).
 //   • Oral: أسئلة شفهية من العملي · Handling: رتّب خطوات العمل.
@@ -58,6 +59,7 @@ export async function openSpot(id = "mp1") {
   ID = id; const b = openSheet(`<div class="stn" id="stn"><div class="skel"></div><div class="skel"></div></div>`, "full"); R = $("#stn", b);
   D = await load(id).catch(() => null);
   if (!R.isConnected) return;
+  R.addEventListener("click", (e) => { const b = e.target.closest("[data-vid]"); if (b && D && D.vids) openVid(D.vids[+b.dataset.vid]); });
   if (!D) { R.innerHTML = `<div class="empty"><p>المحاكي ما وصل لتلفونك بعد. تأكد من النت وارجع جرّب.</p></div>`; return; }
   home();
 }
@@ -91,8 +93,9 @@ function home() {
       <button class="stn-mode" data-m="steps"><i>🧫</i><b>Handling</b><small>رتّب خطوات العمل</small></button>
     </div>
     ${wrong ? `<button class="btn ghost block" data-m="wrong">🔁 أعد اللي ما عرفتها (${wrong})</button>` : ""}
+    ${(D.vids || []).length ? `<button class="btn ghost block" data-m="vids">🎬 فيديوهات من المختبر (${D.vids.length})</button>` : ""}
     <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة · 📌 = الدكتورة قالت مهم</p>`);
-  $$("[data-m]", R).forEach((b) => (b.onclick = () => ({ mock: mockSetup, spot: spotMenu, oral: oralMenu, steps: stepsMenu, wrong: redo })[b.dataset.m]()));
+  $$("[data-m]", R).forEach((b) => (b.onclick = () => ({ mock: mockSetup, spot: spotMenu, oral: oralMenu, steps: stepsMenu, wrong: redo, vids: vidsMenu })[b.dataset.m]()));
 }
 
 /* ---------- Spot حسب المختبر ---------- */
@@ -105,6 +108,7 @@ function spotMenu(lab = "") {
     <button class="btn primary block" id="stn-go">ابدأ (${L.length})</button>
     ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}
     ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس اللي قالت عليه الدكتورة مهم (${IM.length})</button>` : ""}
+    ${vlist((D.vids || []).map((v, i) => [v, i]).filter(([v]) => !lab || v.lab === +lab))}
     ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية لأدوات وأجهزة مختبرنا، مو من الملزمة</small></div>
       <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`);
   $$("[data-l]", R).forEach((b) => (b.onclick = () => spotMenu(b.dataset.l)));
@@ -130,13 +134,35 @@ function redo() {
 // بطاقة وحدة: Spot (صورة + أسئلة) أو Oral (سؤال) — تجاوب بذهنك، «شوف الجواب»، وتقيّم نفسك
 function card(it, kind) {
   if (kind === "oral") return `<div class="stn-card"><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}${it.imp ? IMPT : ""}</p>
-      <p class="stn-q" dir="ltr">${esc(it.q)}</p><div class="stn-a stn-oa" dir="ltr" hidden>${esc(it.a)}</div></div>`;
+      <p class="stn-q" dir="ltr">${esc(it.q)}</p><div class="stn-a stn-oa" dir="ltr" hidden>${esc(it.a)}</div>${vbtns(it.k)}</div>`;
   return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}${it.imp ? IMPT : ""}</p>
     <ol class="stn-qs" dir="ltr">${it.q.map((q, i) => `<li><span>${esc(q)}</span><div class="stn-a" hidden>${esc(it.a[i] || "")}</div></li>`).join("")}</ol>
-    ${it.t ? `<p class="stn-tip" dir="auto" hidden>💡 ${esc(it.t)}</p>` : ""}</div>`;
+    ${it.t ? `<p class="stn-tip" dir="auto" hidden>💡 ${esc(it.t)}</p>` : ""}${vbtns(it.k)}</div>`;
 }
 const IMPT = `<span class="stn-tag imp">📌 مهم</span>`;
-const reveal = (el) => $$(".stn-a, .stn-tip", el).forEach((a) => (a.hidden = false));
+const reveal = (el) => $$(".stn-a, .stn-tip, .stn-vbtn", el).forEach((a) => (a.hidden = false));
+
+/* ---------- 🎬 فيديو من المختبر ---------- */
+const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+// أزرار الفيديو المرتبط بمحطة أو سؤال (مخفية لحد ما ينكشف الجواب — حتى ما تكشفه)
+const vbtns = (k) => (D.vids || []).map((v, i) => ((v.rel || []).includes(k) ? `<button class="btn ghost stn-vbtn" data-vid="${i}" hidden>🎬 ${esc(v.t)}</button>` : "")).join("");
+const vlist = (L) => (L.length ? `<div class="stn-vids"><b>🎬 فيديو من المختبر</b>${L.map(([v, i]) => `<button class="stn-vli" data-vid="${i}"><i>▶</i><span><b dir="auto">${esc(v.t)}</b><small class="muted">${esc(v.dur || "")}${v.n ? ` · ${esc(v.n)}` : ""}</small></span></button>`).join("")}</div>` : "");
+function vidsMenu() {
+  const labs = [...new Set((D.vids || []).map((v) => v.lab))].sort((a, b) => a - b);
+  view(`${bar("🎬 فيديوهات من المختبر")}${labs.map((l) => `<p class="stn-kind" dir="ltr">Lab ${l}${D.labs && D.labs[l] ? ` · ${esc(D.labs[l])}` : ""}</p>${vlist(D.vids.map((v, i) => [v, i]).filter(([v]) => v.lab === l))}`).join("")}`);
+}
+// مشغّل فوق كلشي (مثل تكبير الصورة) حتى التدريب يبقى بمكانه. ملف Drive بـ /preview (frame-src يسمح بـ drive.google.com)
+function openVid(v) {
+  if (!v || !/^[\w-]{20,80}$/.test(v.id || "")) return;
+  const z = document.createElement("div"); z.className = "stn-vz";
+  z.innerHTML = `<div class="stn-vbox"><div class="stn-vhead"><b dir="auto">🎬 ${esc(v.t)}</b><button class="zx" aria-label="إغلاق">✕</button></div>
+    <div class="stn-vframe" style="aspect-ratio:${v.w && v.h ? `${v.w}/${v.h}` : "16/9"}"><iframe src="https://drive.google.com/file/d/${v.id}/preview" title="فيديو" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    ${v.n ? `<p class="stn-vnote" dir="auto">${esc(v.n)}</p>` : ""}
+    ${(v.ch || []).length ? `<ol class="stn-vch">${v.ch.map((c) => `<li><time dir="ltr">${mmss(c.s)}</time><span dir="auto">${esc(c.t)}</span></li>`).join("")}</ol>` : ""}
+    <a class="stn-vext" href="https://drive.google.com/file/d/${v.id}/view" target="_blank" rel="noopener">ما اشتغل؟ افتحه بـ Google Drive ↗</a></div>`;
+  z.onclick = (e) => { if (e.target === z || e.target.closest(".zx")) z.remove(); };
+  document.body.appendChild(z);
+}
 
 function practice(list, kind, back) {
   if (!list.length) return back();
@@ -206,7 +232,7 @@ function drill(s, back) {
   $(".stn-back", R).onclick = back;
   orderUI($("#stn-o", R), s, (sc) => {
     put((x) => { x.h[s.k] = Math.max(x.h[s.k] || 0, sc); });
-    $("#stn-act", R).innerHTML = `<div class="stn-row"><button class="btn primary" id="stn-re">إعادة</button><button class="btn" id="stn-out">رجوع</button></div>`;
+    $("#stn-act", R).innerHTML = `<div class="stn-row"><button class="btn primary" id="stn-re">إعادة</button><button class="btn" id="stn-out">رجوع</button></div>${vbtns(s.k).replace(/ hidden>/g, ">")}`;
     $("#stn-re", R).onclick = () => drill(s, back); $("#stn-out", R).onclick = back;
   });
 }

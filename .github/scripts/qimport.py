@@ -121,7 +121,7 @@ if SJ:
         db.document("config/public").set({"contentVer": v}, merge=True)
         print("📚 المواد:", " · ".join(did))
         print("📚 مواد المرحلة 3 هسه:", " · ".join(str(x[1].get("name")) for x in sorted([x for x in allS if str(x[1].get("stage")) == "3"], key=lambda x: x[1].get("order") if isinstance(x[1].get("order"), (int, float)) else 99)))
-# 🧫 محاكي محطات العملي (طلب حسن 2026-12-09): qbank/_spot_<id> = {id, title, labs, spot[], oral[], steps[], hint?, v} — js/spot.js
+# 🧫 محاكي محطات العملي (طلب حسن 2026-12-09): qbank/_spot_<id> = {id, title, labs, spot[], oral[], steps[], hint?, vids?, v} — js/spot.js
 #   يقراه الطالب المقبول (canRead) وما يكتب بيه (معرّف يبدي بـ «_»)، وconfig/public.spv رقم نسخته (التلفون يحتفظ بيه لحد ما يتغيّر).
 #   الصور بالمستودع (data/<id>/sNN.webp بأسماء محايدة)، والأسئلة والأجوبة هنا بس. السجل العام أعداد بس.
 SP = P.get("spot")
@@ -135,10 +135,16 @@ if SP:
     ok_oral = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and x.get("br") in ("bac", "vir", "imm") and oks(x.get("q"), 5, 300) and oks(x.get("a"), 5, 1500)
     ok_step = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and oks(x.get("t"), 3, 120) and isinstance(x.get("s"), list) and 3 <= len(x["s"]) <= 12 \
         and all(oks(t, 3, 200) for t in x["s"]) and len(set(x["s"])) == len(x["s"])
-    L1, L2, L3 = SP.get("spot") or [], SP.get("oral") or [], SP.get("steps") or []
-    bad = sum(not ok_spot(x) for x in L1) + sum(not ok_oral(x) for x in L2) + sum(not ok_step(x) for x in L3)
+    # 🎬 فيديو من المختبر: معرّف ملف Drive (مشارك بالرابط) + فصول {s ثانية, t} + rel مفاتيح المحطات المرتبطة (بدون مصفوفات متداخلة — Firestore ما يقبلها)
+    ok_vid = lambda x: isinstance(x, dict) and isinstance(x.get("lab"), int) and oks(x.get("t"), 3, 120) and bool(re.match(r"^[A-Za-z0-9_-]{20,80}$", str(x.get("id") or ""))) \
+        and oks(x.get("dur", ""), 0, 8) and oks(x.get("n", ""), 0, 200) and all(isinstance(x.get(k, 0), int) for k in ("w", "h")) \
+        and isinstance(x.get("ch", []), list) and len(x.get("ch", [])) <= 20 and all(isinstance(c, dict) and isinstance(c.get("s"), int) and oks(c.get("t"), 1, 120) for c in x.get("ch", [])) \
+        and isinstance(x.get("rel", []), list) and len(x.get("rel", [])) <= 40 and all(oks(r, 1, 24) for r in x.get("rel", []))
+    L1, L2, L3, L4 = SP.get("spot") or [], SP.get("oral") or [], SP.get("steps") or [], SP.get("vids") or []
+    bad = sum(not ok_spot(x) for x in L1) + sum(not ok_oral(x) for x in L2) + sum(not ok_step(x) for x in L3) + sum(not ok_vid(x) for x in L4)
     doc = {"id": sid_, "title": str(SP.get("title") or "")[:80], "labs": {str(k): str(n)[:80] for k, n in (SP.get("labs") or {}).items()}, "spot": L1, "oral": L2, "steps": L3, "v": v}
     if SP.get("hint"): doc["hint"] = str(SP["hint"])[:300]   # 💡 تلميح عام يطلع بالمحاكي (مثلاً «طبيعة الأسئلة» من المحاضرة)
+    if L4: doc["vids"] = L4
     size = len(json.dumps(doc, ensure_ascii=False).encode())
     dup = len({x.get("k") for x in L1}) != len(L1) or len({x.get("k") for x in L2}) != len(L2) or len({x.get("k") for x in L3}) != len(L3)
     if not re.match(r"^[a-z0-9]{2,12}$", sid_) or not L1 or bad or dup or size > 900000:
@@ -148,7 +154,7 @@ if SP:
         db.document("config/public").set({"spv": v}, merge=True)
         db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "spot_set", "target": sid_,
                                     "detail": f"محاكي المحطات: {len(L1)} Spot · {len(L2)} Oral · {len(L3)} Handling", "at": firestore.SERVER_TIMESTAMP})
-        print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling · الحجم", size // 1024, "KB")
+        print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling ·", len(L4), "فيديو · الحجم", size // 1024, "KB")
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
 #   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)

@@ -3533,6 +3533,26 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .stn-start{margin-top:6px}
 /* 📸 صور من مختبرنا (ph): وسم بالبطاقة + معرض بالأسماء */
 .stn-tag{display:inline-block;margin-inline-start:6px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:700;vertical-align:1px}
+/* 🎬 فيديو من المختبر (js/spot.js): قائمة + زر بعد الجواب + مشغّل فوق كلشي */
+.stn-vids{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.stn-vids>b{font-size:.92rem}
+.stn-vli{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-align:start;width:100%}
+.stn-vli i{flex:none;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-style:normal;font-size:.85rem}
+.stn-vli span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.stn-vli small{font-size:.76rem;line-height:1.45}
+.stn-vbtn{margin-top:2px}
+.stn-vz{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));overflow:auto}
+.stn-vbox{width:100%;max-width:760px;display:flex;flex-direction:column;gap:10px;color:#fff;margin:auto 0}
+.stn-vhead{display:flex;align-items:center;gap:10px}
+.stn-vhead b{flex:1;font-size:.98rem;line-height:1.5}
+.stn-vhead .zx{flex:none;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:1.1rem;border:0}
+.stn-vframe{width:100%;border-radius:12px;overflow:hidden;background:#000}
+.stn-vframe iframe{width:100%;height:100%;border:0;display:block}
+.stn-vnote{margin:0;font-size:.82rem;line-height:1.6;color:rgba(255,255,255,.8)}
+.stn-vch{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:.84rem;line-height:1.5}
+.stn-vch li{display:flex;gap:10px;align-items:baseline;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.07)}
+.stn-vch time{flex:none;font-variant-numeric:tabular-nums;color:#9fd3ff;font-weight:700}
+.stn-vext{color:#9fd3ff;font-size:.8rem;text-align:center;text-decoration:underline}
 .stn-hint{margin:0;padding:10px 12px;border-radius:12px;white-space:pre-line;background:var(--exams-soft,#FBF1DC);color:var(--exams,#8A5A00);font-size:.85rem;line-height:1.65}
 .stn-tag.imp{background:var(--exams-soft,#FBF1DC);color:var(--exams,#8A5A00)}
 .stn-real{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent-soft) 60%,var(--card))}
