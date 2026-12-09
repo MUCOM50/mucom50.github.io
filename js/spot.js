@@ -2,7 +2,8 @@
 //   • Spot: صور الملازم نفسها + سؤال أو سؤالين. تجاوب بذهنك، تشوف الجواب، وتقيّم نفسك.
 //     📸 ph=1: صورة حقيقية من مختبرنا (ملف حسن «صور الأدوات واسماؤها»)، n = اسمها بالمعرض. بالمختبر تطلع «صور من مختبرنا»: معرض بالأسماء + تدريب عليها بس.
 //     📌 imp=1 (Spot وOral): الدكتورة قالت عليه مهم — وسم بالبطاقة + «بس المهم» بالقوائم، والـ Oral بالتجريبي نص المرات منه.
-//     💡 D.hint (اختياري): تلميح عام بالرئيسية وقبل التجريبي (مثلاً «طبيعة الأسئلة» من المحاضرة).
+//     💡 D.hints (اختياري) {مختبر: نص}: «طبيعة الأسئلة» من محاضرة كل مختبر — بالرئيسية وقبل التجريبي (كلها)، وبـ Spot لما تختار المختبر (مالته).
+//        D.hint: تلميح عام قديم، يطلع بس إذا ماكو hints.
 //     🎬 D.vids (اختياري): فيديو من المختبر (ملف Drive مشارك بالرابط) يطلع بقائمة مختبره، وزر «🎬» بأي محطة/سؤال بـ rel بعد ما ينكشف الجواب.
 //   • امتحان تجريبي: 10 محطات (8 Spot + Oral + Handling). تبدي من محطة عشوائية وتدور ويّا السهم، وبيها محطتين استراحة.
 //     بالنهاية «ورقة الإجابة» مرقّمة حسب المحطة، نفس قاعدة الامتحان الحقيقي (بديت بـ 4 ← تخلص بـ 3).
@@ -76,6 +77,15 @@ function fig(it) {
 function bindFig(el) { $$(".stn-fig", el).forEach((f) => { const im = $("img", f); f.onclick = () => zoom(im.src); im.onerror = () => { f.classList.add("bad"); f.innerHTML = `<p class="muted small">ما تحمّلت الصورة — تأكد من النت</p>`; }; }); }
 
 /* ---------- الرئيسية ---------- */
+// 💡 طبيعة الأسئلة من المحاضرات: D.hints {مختبر: نص المحاضرة نفسه}، وإذا ماكو نرجع لـ D.hint القديم
+const HL = () => Object.entries(D.hints || {}).filter(([l, t]) => +l && t).sort((a, b) => a[0] - b[0]);
+const hq = (t) => { const a = String(t).split("» · «"); return `<ul dir="ltr">${a.map((q, i) => `<li>${esc((i ? "«" : "") + q + (i < a.length - 1 ? "»" : ""))}</li>`).join("")}</ul>`; };   // كل سؤال بسطر
+function hintsBox(open) {
+  const L = HL();
+  if (!L.length) return D.hint ? `<p class="stn-hint" dir="rtl">${esc(D.hint)}</p>` : "";
+  return `<details class="stn-hint stn-hints" dir="rtl"${open ? " open" : ""}><summary>💡 طبيعة الأسئلة من المحاضرات <small><bdi dir="ltr">(${L.map(([l]) => `Lab ${+l}`).join(" · ")})</bdi></small></summary>${L.map(([l, t]) => `<div class="stn-hl" dir="ltr"><b>Lab ${+l}</b>${hq(t)}</div>`).join("")}</details>`;
+}
+const labHint = (lab) => { const t = lab && D.hints && D.hints[lab]; return t ? `<div class="stn-hint stn-hints" dir="rtl"><b>💡 طبيعة أسئلة <bdi dir="ltr">Lab ${+lab}</bdi> بالمحاضرة:</b><div class="stn-hl" dir="ltr">${hq(t)}</div></div>` : ""; };
 const labRange = () => { const k = Object.keys(D.labs || {}).map(Number).filter(Boolean); return k.length ? `Lab ${Math.min(...k)}–${Math.max(...k)}` : ""; };
 function home() {
   const x = st(), sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, wrong = sp.filter((i) => x.s[i.k] === 0).length + D.oral.filter((i) => x.o[i.k] === 0).length;
@@ -83,7 +93,7 @@ function home() {
   const last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length;
   view(`<header class="stn-top"><p class="muted small">مادة الامتحان · <span dir="ltr">${esc(D.title || "")}</span></p><h2>🧫 محاكي محطات العملي</h2>
       <p class="muted">صور الملازم${nPh ? " وصور من مختبرنا" : ""}، والأجوبة من الملازم · <bdi dir="ltr" style="white-space:nowrap">${labRange()}</bdi></p></header>
-    ${D.hint ? `<p class="stn-hint" dir="rtl">${esc(D.hint)}</p>` : ""}
+    ${hintsBox(false)}
     <div class="ring-row stn-ring"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>عرفت ${ok} من ${pl(sp.length, "صورة")}</strong>
       <small class="muted">Oral ${oralOk}/${D.oral.length} · Handling ${hOk}/${D.steps.length}${last ? ` · آخر تجريبي ${last.sc}/10` : ""}</small></div></div>
     <div class="stn-modes">
@@ -105,6 +115,7 @@ function spotMenu(lab = "") {
   view(`${bar("🔬 Spot")}
     <div class="chips stn-labs"><button class="chip ${lab ? "" : "on"}" data-l="">الكل</button>${labs.map((n) => `<button class="chip ${+lab === n ? "on" : ""}" data-l="${n}">Lab ${n}</button>`).join("")}</div>
     <div class="stn-sum"><b dir="ltr">${lab ? esc(D.labs[lab] || "") : labRange()}</b><small class="muted">${pl(L.length, "صورة")} · عرفت ${done}</small></div>
+    ${labHint(lab)}
     <button class="btn primary block" id="stn-go">ابدأ (${L.length})</button>
     ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}
     ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس اللي قالت عليه الدكتورة مهم (${IM.length})</button>` : ""}
@@ -245,7 +256,7 @@ function mockSetup() {
     view(`${bar("🎯 امتحان تجريبي")}
       <div class="stn-card"><p>نفس شكل الامتحان: <b>10 محطات</b> — 8 Spot، ومحطة Oral، ومحطة Handling، وبيها محطتين استراحة.</p>
       <p>تبدي من محطة عشوائية وتمشي ويّا السهم لحد المحطة اللي قبلها. كل جواب بخانة رقم محطته، وبالنهاية تطلعلك ورقة الإجابة.</p></div>
-      ${D.hint ? `<p class="stn-hint" dir="rtl">${esc(D.hint)}</p>` : ""}
+      ${hintsBox(true)}
       <p class="stn-kind">وقت كل محطة <small class="muted">(تدريبي — الفرع ما حدد الوقت)</small></p>
       <div class="chips">${TIMES.map(([t, n]) => `<button class="chip ${t === sec ? "on" : ""}" data-t="${t}">${n}</button>`).join("")}</div>
       <button class="btn primary block stn-start" id="stn-go">ابدأ الامتحان</button>`);
