@@ -3,6 +3,8 @@ import { GROUPS, TARGETS, CATEGORIES, NOW, ts } from "./data.js";
 import { S, isStaff, audit } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, targetLabel, toLocalInput, parseLink, isInternal } from "./ui.js";
 import { getSubjects, getLecturesOf } from "./state.js";
+// ⏰ ساعة الانتهاء بالفورم: القديم (23:59:59 = بدون ساعة) يطلع 2:00 الظهر — نفس expAt بـ state.js
+const expTime = (src) => { const t = src && src.expiresAt; if (!t) return "14:00"; const d = new Date(t); if (d.getHours() === 23 && d.getMinutes() === 59 && d.getSeconds() === 59) return "14:00"; return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 
 // mode: new | edit (ann) | draft (draft doc) | template (template doc → new)
 export async function openCompose({ ann = null, draft = null } = {}) {
@@ -27,8 +29,8 @@ export async function openCompose({ ann = null, draft = null } = {}) {
       ${isStaff() ? `<label class="btn sm primary-soft file-btn">📎 إرفاق ملف<input type="file" id="attf" hidden></label>` : ""}
       <button type="button" class="btn sm ghost" id="add-lec-btn">📚 زر يودي للمحاضرات</button></div>
       <div id="lecpick"></div></div>
-    <div class="two">
-      <label class="field"><span>ينتهي بتاريخ <em>(اختياري)</em></span><input type="date" name="exp" value="${toLocalInput(src.expiresAt)}"></label>
+    <label class="field"><span>ينتهي بتاريخ <em>(اختياري — اليوم يخلص 2 الظهر)</em></span><span class="exp-row"><input type="date" name="exp" value="${toLocalInput(src.expiresAt)}"><input type="time" name="expt" aria-label="الساعة" value="${expTime(src)}"></span></label>
+    <div class="two-sw">
       <div class="stack-sw">
         <label class="switch"><input type="checkbox" name="pinned" ${src.pinned ? "checked" : ""}><i></i><span>تثبيت بالأعلى</span></label>
         <label class="switch"><input type="checkbox" name="ack" ${src.requireAck ? "checked" : ""}><i></i><span>يتطلب «تأكدت»</span></label>
@@ -108,7 +110,7 @@ export async function openCompose({ ann = null, draft = null } = {}) {
     }
     return {
       title, body: text, category: f.category.value, target: f.target.value, pinned: f.pinned.checked, requireAck: f.ack.checked, public: !!(f.pub && f.pub.checked),
-      links: links.slice(0, 10), expiresAt: f.exp.value ? new Date(f.exp.value + "T23:59:59").getTime() : null
+      links: links.slice(0, 10), expiresAt: f.exp.value ? new Date(`${f.exp.value}T${(f.expt && f.expt.value) || "14:00"}:00`).getTime() : null
     };
   };
 

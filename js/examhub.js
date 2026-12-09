@@ -48,7 +48,12 @@ export async function mistakesOf() {
 }
 
 export const studyHubActive = () => (hubActive() ? { title: HUB.title } : null);
-export const hubActive = () => Date.now() < new Date(HUB.ends).getTime() && !S.guest && !!S.profile;
+// ⏰ (طلب حسن 2026-12-09) اليوم الدراسي يخلص 2 الظهر: الخانة تبقى لحد 2 الظهر من يوم امتحان الطالب (أو نهاية امتحانه إذا بعد 2)
+//   وبعدها تختفي عنده حتى لو بعد كروبات ثانية ما امتحنت. اللي ما معروف كروبه: لحد 2 الظهر من آخر يوم امتحان.
+//   الوقت ينحسب من الجدول (async) وينحفظ بالتلفون، فـ hubActive يبقى فوري للزون ووضع الدراسة.
+const EK = () => `mucom50.hubend.${HUB.id}.${S.user ? S.user.uid : "x"}`;
+const myEnd = () => { try { return +localStorage.getItem(EK()) || 0; } catch { return 0; } };
+export const hubActive = () => { const n = Date.now(), e = myEnd(); return n < new Date(HUB.ends).getTime() && (!e || n < e) && !S.guest && !!S.profile; };
 
 /* ---------- التقدّم (بتلفون الطالب) ---------- */
 const LK = () => `mucom50.hub.${HUB.id}.${S.user ? S.user.uid : "x"}`;
@@ -88,6 +93,13 @@ async function slots() {
 }
 const atOf = (x, h) => { const d = new Date(x.date); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
 async function mySlot() { const sub = S.profile && S.profile.subgroup; return sub ? (await slots())[sub] || null : null; }
+const endOf = (x) => Math.max(atOf(x, 14), atOf(x, x.e)); // 2 الظهر من يوم امتحانه، أو نهاية امتحانه إذا بعدها
+async function calcEnd() {
+  const L = Object.values(await slots().catch(() => ({}))), x = await mySlot().catch(() => null);
+  const e = Math.min(new Date(HUB.ends).getTime(), x ? endOf(x) : L.length ? Math.max(...L.map(endOf)) : Infinity);
+  try { if (isFinite(e)) localStorage.setItem(EK(), String(e)); } catch {}
+  return e;
+}
 function whenTxt(x) { return `${DAYS[x.date.getDay()]} <bdi dir="ltr">${fmtD(x.date)}</bdi> · <bdi dir="ltr">${hh(x.s)}–${hh(x.e)}</bdi>`; }
 function countdown(x) {
   if (!x) return "";
@@ -100,11 +112,13 @@ function countdown(x) {
 }
 
 /* ---------- بطاقة الرئيسية ---------- */
+const badgeOf = (x) => { if (!x) return "امتحان الأسبوع"; const d = Math.round((new Date(x.date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY); return d <= 0 ? "امتحانك اليوم" : d === 1 ? "امتحانك باچر" : d < 7 ? "امتحان هالأسبوع" : "امتحان الأسبوع الجاي"; };
 export async function hubCard(el) {
   if (!el || !hubActive()) return;
+  await calcEnd(); if (!hubActive()) { el.innerHTML = ""; return; } // يومه الامتحاني خلص
   const x = await mySlot(), p = pct(), sp = steps(), nx = sp.find((s) => !s.ok);
   el.innerHTML = `<article class="hb-card" id="hb-open" tabindex="0">
-    <div class="hb-c-top"><span class="hb-badge">🔬 امتحان الأسبوع الجاي</span>${countdown(x)}</div>
+    <div class="hb-c-top"><span class="hb-badge">🔬 ${badgeOf(x)}</span>${countdown(x)}</div>
     <h3>${esc(HUB.title)}</h3>
     <p class="hb-c-en"><bdi dir="ltr">Labs 6–10 · ${HUB.stations} Stations</bdi> · ${HUB.grade} درجات من السعي</p>
     <div class="hb-c-when">📍 ${x ? `موعدك <b>${whenTxt(x)}</b> <small>(${esc(x.sub)}${x.moved ? " — موعد معدّل" : ""})</small>` : `من ${fmtD(parse(HUB.starts))} لحد 9/12 — كل كروب بوقت مختبر الطفيليات مالته`}</div>

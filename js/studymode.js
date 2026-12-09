@@ -130,14 +130,14 @@ const nav = (d) => { if (V !== "read") return; const k = K.IDS.indexOf(CUR) + d;
 /* ---------- الواجهة الرئيسية للجلسة ---------- */
 async function home() {
   V = "home";
-  const x = await K.mySlot().catch(() => null), at = x ? K.atOf(x, x.s) : 0, dl = at ? Math.max(0, Math.ceil((at - Date.now()) / DAY)) : null;
+  const x = await K.mySlot().catch(() => null), at = x ? K.atOf(x, x.s) : 0, dl0 = at ? Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY) : null, dl = dl0 == null ? null : Math.max(0, dl0); // أيام تقويم (مو ساعات/24)
   const left = K.IDS.filter((i) => !done(i)), per = dl ? Math.ceil(left.length / Math.max(1, dl - 1)) : left.length;
   const weak = K.IDS.filter((i) => D.flag[i] || (acc(i) != null && acc(i) < 0.6));
   const p = K.pct(), td = D.days[today()] || 0, sk = streak(), nx = CUR || left[0] || K.IDS[0];
   st(`<section class="sm-home">
     <p class="sm-k">🎧 وضع الدراسة</p>
     <h1>${esc(K.HUB.title)}</h1>
-    ${x ? `<p class="sm-when">📍 ${K.whenTxt(x)} ${dl != null ? `<span class="sm-chip ${dl <= 1 ? "hot" : ""}">${dl ? `باقي ${pl(dl, "يوم")}` : "اليوم"}</span>` : ""}</p>` : ""}
+    ${x ? `<p class="sm-when">📍 ${K.whenTxt(x)} ${dl0 != null ? `<span class="sm-chip ${dl0 >= 0 && dl0 <= 1 ? "hot" : ""}">${dl0 < 0 ? "خلص" : dl0 === 0 ? "اليوم" : dl0 === 1 ? "باچر" : `باقي ${pl(dl0, "يوم")}`}</span>` : ""}</p>` : ""}
     <div class="sm-ready"><div class="sm-big" style="--p:${p}"><span><b>${p}%</b><small>جاهزيتك</small></span></div>
       <div class="sm-kv col"><div><b>${fmtM(td)}</b><small>درست اليوم</small></div><div><b>${fmtM(D.secs)}</b><small>المجموع</small></div><div><b>${sk ? `🔥 ${sk}` : "—"}</b><small>أيام متتالية</small></div></div></div>
     ${left.length ? `<div class="sm-plan">🗓️ <b>خطتك:</b> باقيلك ${pl(left.length, "طفيلي")}${dl ? ` — يعني <b>${per} باليوم</b>${dl > 1 ? " وآخر يوم للمراجعة والتجريبي" : ""}` : ""}.</div>` : `<div class="sm-plan ok">🎉 خلصت كل الطفيليات — هسة وقت الامتحان التجريبي ومراجعة الأخطاء.</div>`}

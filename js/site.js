@@ -1,7 +1,7 @@
 // الصفحة الرئيسية العامة (بدون تسجيل دخول) + محرر محتواها للممثل
 import { CATEGORIES, NOW, DEMO, MAIN_GROUPS } from "./data.js";
 import { APP } from "./config.js";
-import { S, audit } from "./state.js";
+import { S, audit, isExpired } from "./state.js";
 import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons } from "./ui.js";
 const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
@@ -22,7 +22,7 @@ export async function loadSite(fresh = false) {
 }
 async function loadPublicAnns() {
   const st = await stat("anns.json");
-  if (st && Array.isArray(st.list)) return st.list.filter((a) => a.public && !(a.expiresAt && a.expiresAt < Date.now())).slice(0, 8);
+  if (st && Array.isArray(st.list)) return st.list.filter((a) => a.public && !isExpired(a)).slice(0, 8);
   // بدون ترتيب بالسيرفر حتى ما نحتاج فهرس مركّب — نرتّب هنا
   return S.api.query("announcements", { where: [["public", "==", true]], limit: 40 })
     .then((l) => l.sort((a, b) => b.createdAt - a.createdAt).slice(0, 8)).catch((e) => { console.warn(e); return []; });

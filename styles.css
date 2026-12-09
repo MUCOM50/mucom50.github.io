@@ -3434,3 +3434,7 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .lk-rs small{font-size:.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 🔐 صفحة الدخول: الجلسة ضاعت بدون ما يطلع بنفسه (session.js) */
 .lx-lost{margin:0 0 12px;padding:11px 14px;border-radius:14px;font-size:.86rem;line-height:1.7;text-align:center;color:#F3E6C8;background:rgba(217,179,110,.1);border:1px solid rgba(217,179,110,.35);animation:lkIn .4s ease both}
+/* ⏰ فورم التبليغ: تاريخ + ساعة الانتهاء (الافتراضي 2 الظهر) */
+.exp-row{display:flex;gap:8px;align-items:center}
+.exp-row input[type=date]{flex:1;min-width:0}
+.exp-row input[type=time]{flex:none;width:122px}

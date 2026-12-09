@@ -1,7 +1,7 @@
 import { createApi, pressureKind, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
 import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
-import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
+import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, expAt, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
 import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
 // كود الإدارة (النشر + لوحة الإدارة) ينزل بس لما يحتاجه الكادر — الطالب ما يحمّله بأول فتحة
 const openCompose = (...a) => import("./compose.js").then((m) => m.openCompose(...a));
@@ -784,11 +784,14 @@ function renderFeedList() {
   if (list.length && !S.guest) import("./react.js").then((m) => m.hydrateRx(el));
   const ob = $("#older"); if (ob) ob.onclick = () => loadOlder(ob);
 }
+// الساعة بالعربي: 2:00 الظهر، 9:30 الصبح، 7:00 المسا
+const hm = (t) => { const d = new Date(t), h = d.getHours(), m = d.getMinutes(); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "الصبح" : h < 17 ? "الظهر" : "المسا"}`; };
 // ⏳ كم باقي على الانتهاء (يطلع بس إذا قريب: أقل من 7 أيام)
 function leftChip(a) {
-  if (!a.expiresAt || isExpired(a)) return "";
-  const h = (a.expiresAt - Date.now()) / 36e5; if (h > 24 * 7) return "";
-  const t = h < 24 ? (new Date(a.expiresAt).toDateString() === new Date().toDateString() ? "ينتهي اليوم" : "ينتهي باچر") : `باقي ${pl(Math.ceil(h / 24), "يوم")}`;
+  const ex = expAt(a);
+  if (!ex || isExpired(a)) return "";
+  const h = (ex - Date.now()) / 36e5; if (h > 24 * 7) return "";
+  const t = h < 24 ? (new Date(ex).toDateString() === new Date().toDateString() ? `ينتهي اليوم ${hm(ex)}` : "ينتهي باچر") : `باقي ${pl(Math.ceil(h / 24), "يوم")}`;
   return `<span class="left ${h < 24 ? "hot" : ""}">⏳ ${t}</span>`;
 }
 const nImg = (a) => a.imgs || (a.img ? 1 : 0);
@@ -822,7 +825,7 @@ async function openAnn(id) {
   const b = openSheet(`<article class="detail">
     <div class="card-meta"><span class="tag ${a.category}">${CATEGORIES[a.category] || "عام"}</span><span class="tgt">${esc(targetLabel(a.target))}</span>${a.pinned ? `<span class="pinned">${icon.pin}مثبّت</span>` : ""}</div>
     <h2>${esc(a.title)}</h2>
-    <p class="byline">${esc(a.authorName || "")} · ${fmtDate(a.createdAt)}${a.updatedAt ? " · معدّل" : ""}${a.expiresAt ? ` · ينتهي ${fmtDate(a.expiresAt)}` : ""}</p>
+    <p class="byline">${esc(a.authorName || "")} · ${fmtDate(a.createdAt)}${a.updatedAt ? " · معدّل" : ""}${a.expiresAt ? ` · ينتهي ${fmtDate(expAt(a))} ${hm(expAt(a))}` : ""}</p>
     ${a.requireAck && !S.guest && !r.ack ? `<div class="ackbar top">✋ اقرأ التبليغ كامل وبعدين اضغط «تأكدت من الاطلاع» جوّا</div>` : ""}
     <div class="body">${linkify(a.body)}</div>
     ${a.img ? `<div id="gal"></div>` : ""}

@@ -31,7 +31,12 @@ export const canPost = () => isStaff();
 // (محاضرات، ملاحظات، بنك أسئلة) فوك دوره الأساسي — الليدر يبقى ليدر، والطالب يبقى طالب بكل شي ثاني
 export const isAcademic = () => !!(S.profile && S.profile.status === "approved" && (S.profile.perms || []).some((x) => x === "academic" || x === "lectures"));
 export const canLectures = () => isStaff() || isAcademic();
-export const isExpired = (a) => !!(a.expiresAt && a.expiresAt < Date.now());
+// ⏰ اليوم الدراسي يخلص 2 الظهر (طلب حسن 2026-12-09): أي شي مربوط بيوم (تبليغ ينتهي بتاريخ، امتحان) يروح 2 الظهر من ذاك اليوم
+export const SCHOOL_END = 14;
+export const dayEnd = (t) => { const d = new Date(t); d.setHours(SCHOOL_END, 0, 0, 0); return d.getTime(); };
+// تاريخ انتهاء بدون ساعة (الصيغة القديمة 23:59:59) = 2 الظهر من نفس اليوم. الساعة اللي يختارها الكادر تبقى مثل ما هي
+export const expAt = (a) => { const t = a && a.expiresAt; if (!t) return 0; const d = new Date(t); return d.getHours() === 23 && d.getMinutes() === 59 && d.getSeconds() === 59 ? dayEnd(t) : t; };
+export const isExpired = (a) => { const t = expAt(a); return !!(t && t < Date.now()); };
 
 // هل الهدف (all / A / A3) يشمل الطالب؟
 export const targetsMe = (t, p = S.profile) => !!p && (t === "all" || t === p.mainGroup || t === p.subgroup);

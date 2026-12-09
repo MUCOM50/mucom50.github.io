@@ -173,7 +173,8 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
     }
     // وقت العد التنازلي: موعد الطالب بالمختبر إذا معروف، وإلا بداية يوم الامتحان
     x.at = x.my ? new Date(x.my.date).setHours(Math.floor(x.my.s), Math.round((x.my.s % 1) * 60), 0, 0) : st.getTime();
-    x.endAt = (x.my ? new Date(x.my.date).setHours(x.my.e, 0, 0, 0) : new Date(en).setHours(23, 59, 59, 999));
+    // انتهاؤه: نهاية موعد الطالب إذا معروف، وإلا 2 الظهر من آخر يوم (اليوم الدراسي يخلص 2 الظهر — طلب حسن 2026-12-09)
+    x.endAt = (x.my ? new Date(x.my.date).setHours(x.my.e, 0, 0, 0) : new Date(en).setHours(14, 0, 0, 0));
     return x;
   }).sort((a, b) => a.at - b.at);
 }
