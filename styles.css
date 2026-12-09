@@ -3536,3 +3536,6 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .es-spot span{display:flex;flex-direction:column;gap:2px;flex:1}
 .es-spot small{opacity:.78;font-size:.78rem;line-height:1.45}
 .es-spot em{font-style:normal;font-size:1.3rem}
+/* 🧫 بطاقة محاكي المحطات بالزون («اليوم») — js/studio.js */
+.zx-spot{display:flex;align-items:center;gap:12px;width:100%;padding:14px;margin:8px 0 4px;border-radius:var(--z-r,16px);border:1px solid var(--z-gold,#c9a764);background:var(--z-gold-soft,#F5ECD9);color:var(--z-ink,var(--ink));font:inherit;text-align:start;cursor:pointer}
+.zx-spot span{font-size:1.5rem;flex:none}.zx-spot div{flex:1}.zx-spot b{display:block;font-size:.9rem}.zx-spot small{font-size:.72rem;color:var(--z-muted,var(--muted))}.zx-spot i{font-style:normal;color:var(--z-gold,#c9a764)}

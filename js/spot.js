@@ -37,6 +37,19 @@ function toBook(it, ok, kind) {
 }
 function grade(kind, it, ok) { put((x) => { x[kind === "oral" ? "o" : "s"][it.k] = ok ? 1 : 0; }); toBook(it, ok, kind); }
 
+/* ---------- المحاكيات الفعّالة (للزون والمختبر) ---------- */
+// امتحان جاي مادته بيها محاكي (scope.spot). تختفي وحدها 2 الظهر من يوم الامتحان أو بعد ما يخلص (قاعدة اليوم الدراسي)
+export async function activeSpots() {
+  const [T, ES, ST] = await Promise.all([import("./timetable.js"), import("./examscope.js"), import("./state.js")]);
+  const [L, sc] = await Promise.all([T.examsFor().catch(() => []), ES.getScopes().catch(() => ({}))]);
+  const out = [];
+  for (const x of L) {
+    const s = sc[ES.examKey(x)];
+    if (s && s.spot && !ST.isGone(x.my ? x.my.date : x.en, x.endAt) && !out.some((o) => o.id === s.spot)) out.push({ id: s.spot, title: x.title, at: x.at });
+  }
+  return out;
+}
+
 /* ---------- الهيكل ---------- */
 export async function openSpot(id = "mp1") {
   ID = id; const b = openSheet(`<div class="stn" id="stn"><div class="skel"></div><div class="skel"></div></div>`, "full"); R = $("#stn", b);

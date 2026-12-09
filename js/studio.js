@@ -477,6 +477,7 @@ export async function renderStudyTab(v) {
     </div>
     <div id="zx-eve"></div>
     <div id="zx-ms" class="zx-ms skel"></div>
+    <div id="zx-spot"></div>
     <button class="zx-up" id="zx-up"><i>${zi("file", 24)}</i><span><b>عندك ملزمة؟ جيبها ندخلها الزون</b><small>PDF أو صوّر صفحاتها · تنفتح هنا مباشرة</small></span><em>＋</em></button>
     <div id="zx-ex"></div>
     ${D.seenHow ? "" : `<div class="sx-how" id="sx-how"><b>شلون يشتغل الزون؟</b><ol><li><b>«المهمة الجاية»</b> تختارلك أهم شي تسويه هسه — زر واحد وتبدي.</li><li><b>ادرس بالاستذكار</b>: تذكّر وقيّم نفسك، والمراجعة ترجعلك وحدها بوقتها.</li><li><b>خريطة الإتقان</b> تذهّب كل ما تتقن، و<b>الجاهزية</b> تگلك شكد انت جاهز لكل امتحان.</li></ol><button class="btn sm" id="sx-ok">تمام ✓</button></div>`}
@@ -530,13 +531,15 @@ export async function renderStudyTab(v) {
     if (k === "arena") return window.__goTab && window.__goTab("qbank");
     if (k === "coach") return ZCTX ? import("./zcoach.js").then((m) => m.coachRoom(ZCTX)) : toast("لحظة — دا يجهّز بياناتك");
     if (k === "lab") {
-      const hub = await hubP, LB = await import("./zlab.js");
-      if (!hub) return LB.detective();
+      // 🧫 + محاكي محطات العملي (محادثة المنصة — js/spot.js) إذا امتحان جاي مادته بيها محاكي
+      const [hub, LB, sps] = await Promise.all([hubP, import("./zlab.js"), import("./spot.js").then((m) => m.activeSpots()).catch(() => [])]);
+      if (!hub && !sps.length) return LB.detective();
       const { openSheet, closeSheet } = await import("./ui.js");
       const s = openSheet(`<div class="form zx-room"><p class="zx-mk">${zi("lab", 16)} <span>المختبر</span></p><h2>شنو تريد؟</h2>
+        ${sps.map((x, i) => `<button class="zx-ro hot" data-l="sp${i}"><b>🧫 محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi></b><small>صور الملازم · امتحان تجريبي بـ 10 محطات · Oral · Handling</small></button>`).join("")}
         <button class="zx-ro" data-l="det"><b>محقق السلايدات</b><small>سلايد حقيقي — حدد الطفيلي والطور واوصف الـ features</small></button>
-        <button class="zx-ro" data-l="hub"><b>${esc(hub.title)}</b><small>المايكروسكوب الحي، التوأم المخادع، دورات الحياة، الأسئلة</small></button></div>`);
-      $$("[data-l]", s).forEach((x) => (x.onclick = () => { closeSheet(); setTimeout(() => (x.dataset.l === "det" ? LB.detective() : import("./examhub.js").then((m) => m.openHub("info"))), 220); }));
+        ${hub ? `<button class="zx-ro" data-l="hub"><b>${esc(hub.title)}</b><small>المايكروسكوب الحي، التوأم المخادع، دورات الحياة، الأسئلة</small></button>` : ""}</div>`);
+      $$("[data-l]", s).forEach((x) => (x.onclick = () => { const l = x.dataset.l; closeSheet(); setTimeout(() => (l === "det" ? LB.detective() : l === "hub" ? import("./examhub.js").then((m) => m.openHub("info")) : import("./spot.js").then((m) => m.openSpot(sps[+l.slice(2)].id))), 220); }));
       return;
     }
   }));
@@ -561,6 +564,10 @@ export async function renderStudyTab(v) {
       <div class="zx-rg" style="--p:${e.r.pct}"><b>${e.r.pct}<small>%</small></b></div>
       <div class="zx-ei"><b dir="ltr">${esc(e.x.title)}</b><small>${dleft(e.x.at)}${e.r.tot ? ` · غطيت ${e.r.cov}/${e.r.tot}` : ""}${e.r.rc != null ? ` · تذكّرت ${e.r.rc}%` : ""}</small>${e.scoped ? "" : `<em>حسب كل المادة — مادة الامتحان بعدها ما تحددت</em>`}</div></button>`).join("")}</div>
     <p class="zx-note">الجاهزية = خلصت المحاضرة (نص الدرجة) + شكد تتذكرها بالاستذكار (النص الثاني).</p>`;
+  // 🧫 محاكي محطات العملي (محادثة المنصة — js/spot.js): بطاقة بـ«اليوم» لحد ما يخلص الامتحان
+  import("./spot.js").then(async (SPm) => { const sp = await SPm.activeSpots(), el = $("#zx-spot", v); if (!sp.length || !el || !v.isConnected) return;
+    el.innerHTML = sp.map((x, i) => `<button class="zx-spot" data-sp="${i}"><span>🧫</span><div><b>محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi></b><small>صور الملازم · امتحان تجريبي بـ 10 محطات · Oral · Handling</small></div><i>←</i></button>`).join("");
+    $$("[data-sp]", el).forEach((b) => (b.onclick = () => SPm.openSpot(sp[+b.dataset.sp].id))); }).catch(() => {});
   // تشريح الامتحان: امتحان خلص قريب وبعد ما انشرح
   import("./zlab.js").then((LB) => { const pa = LB.pendingAutopsy(L)[0], el = $("#zx-ex", v); if (!pa || !el) return;
     el.insertAdjacentHTML("afterbegin", `<button class="zx-aut" id="zx-aut">${zi("exam", 20)}<div><b>شلون چان ${esc(pa.x.title)}؟</b><small>اكتب شنو إجا — المدرّب يقارنه بتحضيرك ويجهّزك للفاينل</small></div><i>←</i></button>`);
