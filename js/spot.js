@@ -163,11 +163,12 @@ function vidsMenu() {
   view(`${bar("🎬 فيديوهات من المختبر")}${labs.map((l) => `<p class="stn-kind" dir="ltr">Lab ${l}${D.labs && D.labs[l] ? ` · ${esc(D.labs[l])}` : ""}</p>${vlist(D.vids.map((v, i) => [v, i]).filter(([v]) => v.lab === l))}`).join("")}`);
 }
 // مشغّل فوق كلشي (مثل تكبير الصورة) حتى التدريب يبقى بمكانه. ملف Drive بـ /preview (frame-src يسمح بـ drive.google.com)
+// الفيديو الطولي (تلفون): ارتفاعه ما يعدّي ثلثين الشاشة، حتى الفصول تبين تحته
 function openVid(v) {
   if (!v || !/^[\w-]{20,80}$/.test(v.id || "")) return;
   const z = document.createElement("div"); z.className = "stn-vz";
   z.innerHTML = `<div class="stn-vbox"><div class="stn-vhead"><b dir="auto">🎬 ${esc(v.t)}</b><button class="zx" aria-label="إغلاق">✕</button></div>
-    <div class="stn-vframe" style="aspect-ratio:${v.w && v.h ? `${v.w}/${v.h}` : "16/9"}"><iframe src="https://drive.google.com/file/d/${v.id}/preview" title="فيديو" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    <div class="stn-vframe" style="aspect-ratio:${v.w && v.h ? `${v.w}/${v.h}` : "16/9"}${v.w && v.h > v.w ? `;width:min(100%,calc(64vh * ${v.w} / ${v.h}));margin-inline:auto` : ""}"><iframe src="https://drive.google.com/file/d/${v.id}/preview" title="فيديو" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
     ${v.n ? `<p class="stn-vnote" dir="auto">${esc(v.n)}</p>` : ""}
     ${(v.ch || []).length ? `<ol class="stn-vch">${v.ch.map((c) => `<li><time dir="ltr">${mmss(c.s)}</time><span dir="auto">${esc(c.t)}</span></li>`).join("")}</ol>` : ""}
     <a class="stn-vext" href="https://drive.google.com/file/d/${v.id}/view" target="_blank" rel="noopener">ما اشتغل؟ افتحه بـ Google Drive ↗</a></div>`;
