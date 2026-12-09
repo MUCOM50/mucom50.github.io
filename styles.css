@@ -3533,6 +3533,7 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .stn-start{margin-top:6px}
 /* 📸 صور من مختبرنا (ph): وسم بالبطاقة + معرض بالأسماء */
 .stn-tag{display:inline-block;margin-inline-start:6px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:700;vertical-align:1px}
+.stn-hint{margin:0;padding:10px 12px;border-radius:12px;white-space:pre-line;background:var(--exams-soft,#FBF1DC);color:var(--exams,#8A5A00);font-size:.85rem;line-height:1.65}
 .stn-tag.imp{background:var(--exams-soft,#FBF1DC);color:var(--exams,#8A5A00)}
 .stn-real{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent-soft) 60%,var(--card))}
 .stn-real>div:first-child{display:flex;flex-direction:column;gap:2px}

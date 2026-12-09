@@ -2,6 +2,7 @@
 //   • Spot: صور الملازم نفسها + سؤال أو سؤالين. تجاوب بذهنك، تشوف الجواب، وتقيّم نفسك.
 //     📸 ph=1: صورة حقيقية من مختبرنا (ملف حسن «صور الأدوات واسماؤها»)، n = اسمها بالمعرض. بالمختبر تطلع «صور من مختبرنا»: معرض بالأسماء + تدريب عليها بس.
 //     📌 imp=1 (Spot وOral): الدكتورة قالت عليه مهم — وسم بالبطاقة + «بس المهم» بالقوائم، والـ Oral بالتجريبي نص المرات منه.
+//     💡 D.hint (اختياري): تلميح عام بالرئيسية وقبل التجريبي (مثلاً «طبيعة الأسئلة» من المحاضرة).
 //   • امتحان تجريبي: 10 محطات (8 Spot + Oral + Handling). تبدي من محطة عشوائية وتدور ويّا السهم، وبيها محطتين استراحة.
 //     بالنهاية «ورقة الإجابة» مرقّمة حسب المحطة، نفس قاعدة الامتحان الحقيقي (بديت بـ 4 ← تخلص بـ 3).
 //   • Oral: أسئلة شفهية من العملي · Handling: رتّب خطوات العمل.
@@ -80,6 +81,7 @@ function home() {
   const last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length;
   view(`<header class="stn-top"><p class="muted small">مادة الامتحان · <span dir="ltr">${esc(D.title || "")}</span></p><h2>🧫 محاكي محطات العملي</h2>
       <p class="muted">صور الملازم${nPh ? " وصور من مختبرنا" : ""}، والأجوبة من الملازم · <bdi dir="ltr" style="white-space:nowrap">${labRange()}</bdi></p></header>
+    ${D.hint ? `<p class="stn-hint" dir="rtl">${esc(D.hint)}</p>` : ""}
     <div class="ring-row stn-ring"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>عرفت ${ok} من ${pl(sp.length, "صورة")}</strong>
       <small class="muted">Oral ${oralOk}/${D.oral.length} · Handling ${hOk}/${D.steps.length}${last ? ` · آخر تجريبي ${last.sc}/10` : ""}</small></div></div>
     <div class="stn-modes">
@@ -217,6 +219,7 @@ function mockSetup() {
     view(`${bar("🎯 امتحان تجريبي")}
       <div class="stn-card"><p>نفس شكل الامتحان: <b>10 محطات</b> — 8 Spot، ومحطة Oral، ومحطة Handling، وبيها محطتين استراحة.</p>
       <p>تبدي من محطة عشوائية وتمشي ويّا السهم لحد المحطة اللي قبلها. كل جواب بخانة رقم محطته، وبالنهاية تطلعلك ورقة الإجابة.</p></div>
+      ${D.hint ? `<p class="stn-hint" dir="rtl">${esc(D.hint)}</p>` : ""}
       <p class="stn-kind">وقت كل محطة <small class="muted">(تدريبي — الفرع ما حدد الوقت)</small></p>
       <div class="chips">${TIMES.map(([t, n]) => `<button class="chip ${t === sec ? "on" : ""}" data-t="${t}">${n}</button>`).join("")}</div>
       <button class="btn primary block stn-start" id="stn-go">ابدأ الامتحان</button>`);

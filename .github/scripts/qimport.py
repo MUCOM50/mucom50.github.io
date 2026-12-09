@@ -121,7 +121,7 @@ if SJ:
         db.document("config/public").set({"contentVer": v}, merge=True)
         print("📚 المواد:", " · ".join(did))
         print("📚 مواد المرحلة 3 هسه:", " · ".join(str(x[1].get("name")) for x in sorted([x for x in allS if str(x[1].get("stage")) == "3"], key=lambda x: x[1].get("order") if isinstance(x[1].get("order"), (int, float)) else 99)))
-# 🧫 محاكي محطات العملي (طلب حسن 2026-12-09): qbank/_spot_<id> = {id, title, labs, spot[], oral[], steps[], v} — js/spot.js
+# 🧫 محاكي محطات العملي (طلب حسن 2026-12-09): qbank/_spot_<id> = {id, title, labs, spot[], oral[], steps[], hint?, v} — js/spot.js
 #   يقراه الطالب المقبول (canRead) وما يكتب بيه (معرّف يبدي بـ «_»)، وconfig/public.spv رقم نسخته (التلفون يحتفظ بيه لحد ما يتغيّر).
 #   الصور بالمستودع (data/<id>/sNN.webp بأسماء محايدة)، والأسئلة والأجوبة هنا بس. السجل العام أعداد بس.
 SP = P.get("spot")
@@ -138,6 +138,7 @@ if SP:
     L1, L2, L3 = SP.get("spot") or [], SP.get("oral") or [], SP.get("steps") or []
     bad = sum(not ok_spot(x) for x in L1) + sum(not ok_oral(x) for x in L2) + sum(not ok_step(x) for x in L3)
     doc = {"id": sid_, "title": str(SP.get("title") or "")[:80], "labs": {str(k): str(n)[:80] for k, n in (SP.get("labs") or {}).items()}, "spot": L1, "oral": L2, "steps": L3, "v": v}
+    if SP.get("hint"): doc["hint"] = str(SP["hint"])[:300]   # 💡 تلميح عام يطلع بالمحاكي (مثلاً «طبيعة الأسئلة» من المحاضرة)
     size = len(json.dumps(doc, ensure_ascii=False).encode())
     dup = len({x.get("k") for x in L1}) != len(L1) or len({x.get("k") for x in L2}) != len(L2) or len({x.get("k") for x in L3}) != len(L3)
     if not re.match(r"^[a-z0-9]{2,12}$", sid_) or not L1 or bad or dup or size > 900000:
