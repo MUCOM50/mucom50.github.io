@@ -9,7 +9,7 @@ const DAY = 864e5, GAP = [0, 1, 3, 7, 16], MAX = 400;
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 const sod = (t = Date.now()) => new Date(t).setHours(0, 0, 0, 0);
 const LK = () => `mucom50.mist.${(S.user && S.user.uid) || "x"}`;
-export const SRC = { qb: ["❓", "بنك الأسئلة"], mic: ["🔬", "المايكروسكوب"], twin: ["👯", "التوأم المخادع"], cyc: ["🧬", "دورة الحياة"], mock: ["🎯", "الامتحان التجريبي"], quick: ["⚡", "أسئلة سريعة"], card: ["🃏", "البطاقات"], q18: ["🗂️", "الأسئلة الـ18"], hub: ["📕", "خانة الامتحان"], viva: ["🎙️", "الفايفا"], eve: ["🌙", "ورقة الليلة"] };
+export const SRC = { qb: ["❓", "بنك الأسئلة"], mic: ["🔬", "المايكروسكوب"], twin: ["👯", "التوأم المخادع"], cyc: ["🧬", "دورة الحياة"], mock: ["🎯", "الامتحان التجريبي"], quick: ["⚡", "أسئلة سريعة"], card: ["🃏", "البطاقات"], q18: ["🗂️", "الأسئلة الـ18"], hub: ["📕", "خانة الامتحان"], spot: ["🧫", "محاكي المحطات"], viva: ["🎙️", "الفايفا"], eve: ["🌙", "ورقة الليلة"] };
 const SUBJ = { pharmacology: "Pharmacology", pathology: "Pathology", microbiology: "Microbiology", parasitology: "Parasitology", "community medicine": "Community Medicine", "internal medicine": "Internal Medicine", surgery: "Surgery" };
 // معرّف ثابت من نص (نفس السؤال = نفس الغلطة)
 export const hid = (s) => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.codePointAt(0)) | 0; return (h >>> 0).toString(36); };

@@ -48,6 +48,7 @@ export async function openExamScope(x, fmtWhen) {
   } else {
     const pct = st.total ? Math.round((st.fin / st.total) * 100) : 0;
     box.innerHTML = `${head}
+      ${st.sc.spot ? `<button class="es-spot" id="es-spot"><i>🧫</i><span><b>محاكي محطات العملي</b><small>صور الملازم · امتحان تجريبي بـ 10 محطات · Oral · Handling</small></span><em>‹</em></button>` : ""}
       <div class="ring-row"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>${st.left ? `باقيلك ${pl(st.left, st.unit)}` : "خلصت المادة كلها 👏"}</strong><small class="muted">خلصت ${st.fin} من ${st.total}</small></div></div>
       ${st.sc.note ? `<div class="note-card" dir="auto">${esc(st.sc.note)}</div>` : ""}
       ${fmtCard(st.sc.fmt)}
@@ -61,6 +62,7 @@ export async function openExamScope(x, fmtWhen) {
     $$("[data-open]", box).forEach((y) => (y.onclick = () => { const g = st.groups[+y.dataset.open]; location.hash = `#lec/${g.s}/${g.k}/${encodeURIComponent(g.c)}`; }));
     $$("[data-q]", box).forEach((y) => (y.onclick = async () => { const g = st.groups[+y.dataset.q]; (await import("./qbank.js")).openTopic(g.c, g.lecs, g.s, g.k); }));
     $("#es-mock", box).onclick = async () => (await import("./qbank.js")).mockFor(st.groups, x.title);
+    const sp = $("#es-spot", box); if (sp) sp.onclick = async () => (await import("./spot.js")).openSpot(st.sc.spot); // 🧫 محاكي المحطات (js/spot.js)
     $$("[data-l]", box).forEach((li) => (li.onclick = async () => (await import("./lectures.js")).openLectureById(li.dataset.l)));
   }
   const ed = $("#es-edit", box); if (ed) ed.onclick = () => editScope(x, fmtWhen);
@@ -109,7 +111,7 @@ async function editScope(x, fmtWhen) {
       return { s, k, c: c.join("|"), ...(r ? { ...(r.xn ? { xn: r.xn } : {}), ...(r.xre ? { xre: r.xre } : {}) } : {}), ...(only[p] ? { ids: [...only[p]] } : {}) }; });
     try {
       const all = await getScopes();
-      all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), ...(Array.isArray(cur.fmt) && cur.fmt.length ? { fmt: cur.fmt } : {}), by: S.profile.name }; // شكل الامتحان (من الاستيراد) يبقى
+      all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), ...(Array.isArray(cur.fmt) && cur.fmt.length ? { fmt: cur.fmt } : {}), ...(cur.spot ? { spot: cur.spot } : {}), by: S.profile.name }; // شكل الامتحان والمحاكي (من الاستيراد) يبقون
       await S.api.set("site/examScope", { scopes: all, updatedAt: NOW });
       audit("exam_scope", examKey(x), `${pl(secs.length, "قسم")}`); toast("انحفظت مادة الامتحان ✓"); closeSheet();
       setTimeout(() => openExamScope(x, fmtWhen), 300);

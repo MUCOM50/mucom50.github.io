@@ -121,6 +121,33 @@ if SJ:
         db.document("config/public").set({"contentVer": v}, merge=True)
         print("📚 المواد:", " · ".join(did))
         print("📚 مواد المرحلة 3 هسه:", " · ".join(str(x[1].get("name")) for x in sorted([x for x in allS if str(x[1].get("stage")) == "3"], key=lambda x: x[1].get("order") if isinstance(x[1].get("order"), (int, float)) else 99)))
+# 🧫 محاكي محطات العملي (طلب حسن 2026-12-09): qbank/_spot_<id> = {id, title, labs, spot[], oral[], steps[], v} — js/spot.js
+#   يقراه الطالب المقبول (canRead) وما يكتب بيه (معرّف يبدي بـ «_»)، وconfig/public.spv رقم نسخته (التلفون يحتفظ بيه لحد ما يتغيّر).
+#   الصور بالمستودع (data/<id>/sNN.webp بأسماء محايدة)، والأسئلة والأجوبة هنا بس. السجل العام أعداد بس.
+SP = P.get("spot")
+if SP:
+    import re
+    sid_ = str(SP.get("id") or "")
+    oks = lambda x, a, b: isinstance(x, str) and a <= len(x) <= b
+    ok_spot = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and isinstance(x.get("lab"), int) and bool(re.match(r"^s\d{2,3}$", str(x.get("img") or ""))) \
+        and isinstance(x.get("q"), list) and 1 <= len(x["q"]) <= 3 and all(oks(q, 3, 300) for q in x["q"]) \
+        and isinstance(x.get("a"), list) and len(x["a"]) == len(x["q"]) and all(oks(a, 1, 700) for a in x["a"]) and oks(x.get("t", ""), 0, 400)
+    ok_oral = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and x.get("br") in ("bac", "vir", "imm") and oks(x.get("q"), 5, 300) and oks(x.get("a"), 5, 1500)
+    ok_step = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and oks(x.get("t"), 3, 120) and isinstance(x.get("s"), list) and 3 <= len(x["s"]) <= 12 \
+        and all(oks(t, 3, 200) for t in x["s"]) and len(set(x["s"])) == len(x["s"])
+    L1, L2, L3 = SP.get("spot") or [], SP.get("oral") or [], SP.get("steps") or []
+    bad = sum(not ok_spot(x) for x in L1) + sum(not ok_oral(x) for x in L2) + sum(not ok_step(x) for x in L3)
+    doc = {"id": sid_, "title": str(SP.get("title") or "")[:80], "labs": {str(k): str(n)[:80] for k, n in (SP.get("labs") or {}).items()}, "spot": L1, "oral": L2, "steps": L3, "v": v}
+    size = len(json.dumps(doc, ensure_ascii=False).encode())
+    dup = len({x.get("k") for x in L1}) != len(L1) or len({x.get("k") for x in L2}) != len(L2) or len({x.get("k") for x in L3}) != len(L3)
+    if not re.match(r"^[a-z0-9]{2,12}$", sid_) or not L1 or bad or dup or size > 900000:
+        print("🧫 ملف المحاكي مو سليم — ما انكتب شي · عناصر غلط:", bad, "· تكرار:", dup, "· الحجم:", size)
+    else:
+        db.document(f"qbank/_spot_{sid_}").set({**doc, "updatedAt": firestore.SERVER_TIMESTAMP})
+        db.document("config/public").set({"spv": v}, merge=True)
+        db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "spot_set", "target": sid_,
+                                    "detail": f"محاكي المحطات: {len(L1)} Spot · {len(L2)} Oral · {len(L3)} Handling", "at": firestore.SERVER_TIMESTAMP})
+        print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling · الحجم", size // 1024, "KB")
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
 #   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)
@@ -156,7 +183,8 @@ if SC:
         auto = bool(op.get("auto")) and not isinstance(want, list)
         # ids الحالية تنكتب ويّا القاعدة دائماً: التلفونات اللي على نسخة قديمة تقراها (الجديدة تمشي بالقاعدة)
         sd = {"s": sid, "k": kind, "c": sec, "ids": inc, **({"xn": sorted(skipN)} if auto and skipN else {}), **({"xre": str(op["skip_re"])[:80]} if auto and op.get("skip_re") else {})}
-        scopes[key] = {"secs": [sd], "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}), "by": "الممثلية"}
+        scopes[key] = {"secs": [sd], "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}),
+                       **({"spot": str(op["spot"])} if re.match(r"^[a-z0-9]{2,12}$", str(op.get("spot") or "")) else {}), "by": "الممثلية"}
         for k in op.get("drop") or []:
             if k != key: scopes.pop(k, None)
         did.append((key, len(inc), auto))
