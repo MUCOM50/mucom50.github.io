@@ -3531,6 +3531,21 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .stn-box.n b{color:var(--urgent)}
 .stn-box.st{outline:2px solid var(--ink);outline-offset:2px}
 .stn-start{margin-top:6px}
+/* 📸 صور من مختبرنا (ph): وسم بالبطاقة + معرض بالأسماء */
+.stn-tag{display:inline-block;margin-inline-start:6px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:700;vertical-align:1px}
+.stn-real{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent-soft) 60%,var(--card))}
+.stn-real>div:first-child{display:flex;flex-direction:column;gap:2px}
+.stn-gal{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.stn-gi{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:var(--card);border:1px solid var(--line);min-width:0}
+.stn-gi .stn-fig{aspect-ratio:1/1 !important;max-height:none;display:block;border-radius:10px}
+.stn-gi .stn-fig img{width:100%;height:100%;max-height:none;object-fit:contain}
+.stn-gi .stn-zoom{width:24px;height:24px;top:6px;right:6px;font-size:.75rem}
+.stn-gi summary{font-weight:700;font-size:.84rem;line-height:1.35;cursor:pointer;list-style:none;text-align:left;padding:2px 2px 0}
+.stn-gi summary::-webkit-details-marker{display:none}
+.stn-gi details[open] summary{color:var(--accent)}
+.stn-gi details div{margin-top:6px;font-size:.78rem;line-height:1.5;color:var(--ink-2);text-align:left}
+.stn-gi details div p{margin:0 0 4px}
+.stn-gt{margin:4px 0 0;padding:6px 8px;border-radius:8px;background:var(--exams-soft,#FBF1DC);color:var(--exams,#8A5A00);font-size:.75rem;line-height:1.55}
 .es-spot{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:16px;background:var(--ink);color:var(--paper);border:0;text-align:start;margin:0 0 12px}
 .es-spot i{font-style:normal;font-size:1.6rem}
 .es-spot span{display:flex;flex-direction:column;gap:2px;flex:1}

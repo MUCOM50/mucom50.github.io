@@ -1,5 +1,6 @@
 // 🧫 محاكي محطات العملي (طلب حسن 2026-12-09) — تدريب على امتحان العملي بنفس شكله:
 //   • Spot: صور الملازم نفسها + سؤال أو سؤالين. تجاوب بذهنك، تشوف الجواب، وتقيّم نفسك.
+//     📸 ph=1: صورة حقيقية من مختبرنا (ملف حسن «صور الأدوات واسماؤها»)، n = اسمها بالمعرض. بالمختبر تطلع «صور من مختبرنا»: معرض بالأسماء + تدريب عليها بس.
 //   • امتحان تجريبي: 10 محطات (8 Spot + Oral + Handling). تبدي من محطة عشوائية وتدور ويّا السهم، وبيها محطتين استراحة.
 //     بالنهاية «ورقة الإجابة» مرقّمة حسب المحطة، نفس قاعدة الامتحان الحقيقي (بديت بـ 4 ← تخلص بـ 3).
 //   • Oral: أسئلة شفهية من العملي · Handling: رتّب خطوات العمل.
@@ -75,14 +76,14 @@ const labRange = () => { const k = Object.keys(D.labs || {}).map(Number).filter(
 function home() {
   const x = st(), sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, wrong = sp.filter((i) => x.s[i.k] === 0).length + D.oral.filter((i) => x.o[i.k] === 0).length;
   const oralOk = D.oral.filter((i) => x.o[i.k] === 1).length, hOk = D.steps.filter((i) => (x.h[i.k] || 0) >= 1).length, pct = Math.round((ok / sp.length) * 100);
-  const last = (x.m || [])[0];
+  const last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length;
   view(`<header class="stn-top"><p class="muted small">مادة الامتحان · <span dir="ltr">${esc(D.title || "")}</span></p><h2>🧫 محاكي محطات العملي</h2>
-      <p class="muted">صور الملازم نفسها، والأجوبة منها (<span dir="ltr">${labRange()}</span>).</p></header>
+      <p class="muted">صور الملازم${nPh ? " وصور من مختبرنا" : ""}، والأجوبة من الملازم · <bdi dir="ltr" style="white-space:nowrap">${labRange()}</bdi></p></header>
     <div class="ring-row stn-ring"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>عرفت ${ok} من ${pl(sp.length, "صورة")}</strong>
       <small class="muted">Oral ${oralOk}/${D.oral.length} · Handling ${hOk}/${D.steps.length}${last ? ` · آخر تجريبي ${last.sc}/10` : ""}</small></div></div>
     <div class="stn-modes">
       <button class="stn-mode hero" data-m="mock"><i>🎯</i><b>امتحان تجريبي</b><small>10 محطات بنفس الدوران: 8 Spot + Oral + Handling</small></button>
-      <button class="stn-mode" data-m="spot"><i>🔬</i><b>Spot</b><small>${pl(sp.length, "صورة")} حسب المختبر</small></button>
+      <button class="stn-mode" data-m="spot"><i>🔬</i><b>Spot</b><small>${pl(sp.length, "صورة")} حسب المختبر${nPh ? ` · 📸 ${nPh} من مختبرنا` : ""}</small></button>
       <button class="stn-mode" data-m="oral"><i>🗣️</i><b>Oral</b><small>${pl(D.oral.length, "سؤال")} من العملي</small></button>
       <button class="stn-mode" data-m="steps"><i>🧫</i><b>Handling</b><small>رتّب خطوات العمل</small></button>
     </div>
@@ -94,15 +95,27 @@ function home() {
 /* ---------- Spot حسب المختبر ---------- */
 function spotMenu(lab = "") {
   const x = st(), labs = Object.keys(D.labs || {}).map(Number);
-  const L = D.spot.filter((i) => !lab || i.lab === +lab), done = L.filter((i) => x.s[i.k] === 1).length;
+  const L = D.spot.filter((i) => !lab || i.lab === +lab), done = L.filter((i) => x.s[i.k] === 1).length, P = L.filter((i) => i.ph);
   view(`${bar("🔬 Spot")}
     <div class="chips stn-labs"><button class="chip ${lab ? "" : "on"}" data-l="">الكل</button>${labs.map((n) => `<button class="chip ${+lab === n ? "on" : ""}" data-l="${n}">Lab ${n}</button>`).join("")}</div>
     <div class="stn-sum"><b dir="ltr">${lab ? esc(D.labs[lab] || "") : labRange()}</b><small class="muted">${pl(L.length, "صورة")} · عرفت ${done}</small></div>
     <button class="btn primary block" id="stn-go">ابدأ (${L.length})</button>
-    ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}`);
+    ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}
+    ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية لأدوات وأجهزة مختبرنا، مو من الملزمة</small></div>
+      <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`);
   $$("[data-l]", R).forEach((b) => (b.onclick = () => spotMenu(b.dataset.l)));
   $("#stn-go", R).onclick = () => practice(shuffle(L), "spot", () => spotMenu(lab));
   const lf = $("#stn-left", R); if (lf) lf.onclick = () => practice(shuffle(L.filter((i) => st().s[i.k] !== 1)), "spot", () => spotMenu(lab));
+  const gl = $("#stn-gal", R); if (gl) gl.onclick = () => gallery(P, () => spotMenu(lab));
+  const rl = $("#stn-real", R); if (rl) rl.onclick = () => practice(shuffle(P), "spot", () => spotMenu(lab));
+}
+// 📸 معرض صور مختبرنا: الصورة واسمها — تضغط الصورة تتكبّر، وتضغط الاسم يطلع شنو هي وشنو تستعمل
+function gallery(list, back) {
+  view(`${bar("📸 صور مختبرنا", list.length)}<p class="muted small">اضغط الصورة تتكبّر، واضغط الاسم يطلع الجواب الكامل.</p>
+    <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it)}<details><summary dir="ltr">${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
+    <button class="btn primary block" id="stn-real">تدرّب عليها (${list.length})</button>`);
+  $(".stn-back", R).onclick = back; bindFig(R);
+  $("#stn-real", R).onclick = () => practice(shuffle(list), "spot", back);
 }
 function redo() {
   const x = st();
@@ -113,7 +126,7 @@ function redo() {
 function card(it, kind) {
   if (kind === "oral") return `<div class="stn-card"><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}</p>
       <p class="stn-q" dir="ltr">${esc(it.q)}</p><div class="stn-a stn-oa" dir="ltr" hidden>${esc(it.a)}</div></div>`;
-  return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}</p>
+  return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}</p>
     <ol class="stn-qs" dir="ltr">${it.q.map((q, i) => `<li><span>${esc(q)}</span><div class="stn-a" hidden>${esc(it.a[i] || "")}</div></li>`).join("")}</ol>
     ${it.t ? `<p class="stn-tip" dir="auto" hidden>💡 ${esc(it.t)}</p>` : ""}</div>`;
 }
@@ -208,8 +221,9 @@ function mockSetup() {
 }
 function buildMock() {
   const x = st(), labs = shuffle([...new Set(D.spot.map((i) => i.lab))]).slice(0, 8);
-  // محطة من كل مختبر (8 مختبرات مختلفة)، ونفضّل الصور اللي بعدك ما عرفتها
-  const spots = labs.map((l) => { const L = D.spot.filter((i) => i.lab === l), w = L.filter((i) => x.s[i.k] !== 1); return pick(w.length ? w : L); });
+  // محطة من كل مختبر (8 مختبرات مختلفة)، ونفضّل الصور اللي بعدك ما عرفتها.
+  // 📸 المختبر اللي بيه صور من مختبرنا: نص المرات محطته منها (أقرب لشي راح تشوفه بالامتحان)
+  const spots = labs.map((l) => { let L = D.spot.filter((i) => i.lab === l); const ph = L.filter((i) => i.ph); if (ph.length && Math.random() < 0.5) L = ph; const w = L.filter((i) => x.s[i.k] !== 1); return pick(w.length ? w : L); });
   while (spots.length < 8) spots.push(pick(D.spot.filter((i) => !spots.includes(i))));
   const hs = D.steps.filter((s) => s.h), st10 = shuffle([...spots.map((it) => ({ t: "spot", it })), { t: "oral", it: pick(D.oral) }, { t: "steps", it: pick(hs.length ? hs : D.steps) }]);
   const start = 1 + Math.floor(Math.random() * 10), order = Array.from({ length: 10 }, (_, n) => ((start - 1 + n) % 10) + 1);
