@@ -185,7 +185,7 @@ if os.environ.get("TEST_ALERT"):  # يتأكد إن التنبيهات توصل
     print("test alert sent:", notify("✅ تجربة: تنبيهات المنصة", "تنبيهات «صحة المنصة» والطلبات الجديدة صارت توصلك هنا كإشعار — بدون تلگرام.", tag="test"), "| admin device subscribed:", bool(ops.get("opsAt")))
 lines = notes + list(alert_lines)
 quota = {k: n for k, n in groups.items() if k[0] == "quota"}
-bugs = {k: n for k, n in groups.items() if k[0] != "quota"}
+bugs = {k: n for k, n in groups.items() if k[0] not in ("quota", "session")}  # session = طالب رجع دخل بعد ما ضاعت جلسته (session.js) — يبين بصفحة الصحة، بلا إشعار
 if quota:
     n = len(set().union(*[g["users"] for g in quota.values()]))
     lines.append(f"⚡ {n} طالب واجهوا ضغط بالمنصة (السيرفر ما رد / الحصة اليومية خلصت). المنصة كمّلت تعرض المحفوظ بتلفوناتهم.")

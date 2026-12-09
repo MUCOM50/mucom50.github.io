@@ -72,11 +72,18 @@ setInterval(pressBar, 30e3);
   catch (e) { console.error(e); hideSplash(); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
   registerSW();
   watchContentWrites(S.api);
+  let firstAuth = true;
   S.api.onAuth(async (u) => {
+    const atBoot = firstAuth; firstAuth = false;
     S.unsubs.forEach((f) => f()); S.unsubs = [];
     Object.assign(S, { bootErr: false, user: u, profile: undefined, anns: [], live: [], older: [], annsLoaded: false, known: null, users: null, roster: null, reads: new Map(), checked: new Set() });
-    if (!u) { let g = false; try { g = sessionStorage.getItem("mucom50.guest") === "1"; } catch {} if (g) return enterGuest(); render(); return relogin(); }
-    S.guest = false; try { sessionStorage.removeItem("mucom50.guest"); } catch {}
+    if (!u) {
+      // 🔐 الجلسة ضاعت بدون ما يطلع بنفسه؟ نوضّحله بصفحة الدخول (session.js)
+      if (!S.api.demo) { try { S.lostSession = await (await import("./session.js")).onSignedOut(atBoot); } catch { S.lostSession = null; } }
+      let g = false; try { g = sessionStorage.getItem("mucom50.guest") === "1"; } catch {} if (g) return enterGuest(); render(); return relogin();
+    }
+    S.guest = false; S.lostSession = null; try { sessionStorage.removeItem("mucom50.guest"); } catch {}
+    if (!S.api.demo) import("./session.js").then((m) => m.onSignedIn()).catch(() => {});
     render();
     // الإعدادات العامة + الملف الشخصي: نحفظ آخر نسخة بالتلفون. إذا السيرفر ما رد (ضغط/نت)
     // نكمل بالمحفوظ بدل ما الطالب يطلعله «سجّل من جديد» بالغلط

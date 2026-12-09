@@ -61,6 +61,11 @@ export const UNION = (...xs) => ({ __union: xs }); // إضافة لقائمة ب
 export const REMOVE = (...xs) => ({ __remove: xs }); // شيل عناصر من قائمة (arrayRemove) — ذرّي
 export const ts = (ms) => (ms == null ? null : { __ts: ms }); // وقت محدد
 
+// علامة «هالجهاز چان داخل» (cookie ما ينمسح بضيق الذاكرة + localStorage). تنشال بس لما الطالب يطلع بنفسه — session.js
+export function sessMark(on) {
+  try { document.cookie = on ? "m50s=1; Max-Age=34560000; Path=/; SameSite=Lax; Secure" : "m50s=; Max-Age=0; Path=/; SameSite=Lax; Secure"; } catch {}
+  try { on ? localStorage.setItem("mucom50.was", String(Date.now())) : localStorage.removeItem("mucom50.was"); } catch {}
+}
 export async function createApi(opts = {}) {
   CONFIG = await resolveConfig();
   DEMO = !CONFIG;
@@ -76,7 +81,14 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)
   ]);
   const app = initializeApp(firebaseConfig);
-  const auth = A.getAuth(app);
+  // 🔐 الجلسة بـ localStorage أولاً، وبعدها IndexedDB: لما ذاكرة التلفون تضيق المتصفح يمسح IndexedDB (وتطلع الجلسة وياه)
+  // بس localStorage ما ينمسح. Firebase ينقل الجلسة الموجودة وحده من IndexedDB أول مرة — محد يطلع من حسابه.
+  let auth = null;
+  const per = [A.browserLocalPersistence, A.indexedDBLocalPersistence, A.browserSessionPersistence];
+  if (A.initializeAuth && A.browserPopupRedirectResolver && per.every(Boolean)) {
+    try { auth = A.initializeAuth(app, { persistence: per, popupRedirectResolver: A.browserPopupRedirectResolver }); } catch (e) { console.warn("auth init", e); }
+  }
+  if (!auth) auth = A.getAuth(app); // الافتراضي (IndexedDB أولاً) — نفس السابق
   // Hx50 يستعمل ذاكرة مؤقتة بس، حتى ما يتزاحم ويا المنصة على قاعدة بيانات المتصفح (IndexedDB) ويعلّگها
   const db = F.initializeFirestore(app, { localCache: opts.memory ? F.memoryLocalCache() : F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
   const provider = new A.GoogleAuthProvider();
@@ -133,7 +145,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
         else if (!/popup-closed|cancelled-popup/.test(c)) throw e;
       }
     },
-    signOut() { return A.signOut(auth); },
+    signOut() { sessMark(false); return A.signOut(auth); },
     idToken() { return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("auth")); },
     // صلاحية إضافية (مثل رفع الملفات على Drive) — نافذة Google صغيرة، وترجّع access token لساعة
     async googleToken(scope) {

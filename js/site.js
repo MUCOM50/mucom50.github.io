@@ -43,7 +43,8 @@ export function landingHtml(site, anns, preview = false) {
       <button class="lx-cta ghost" id="g-new">${icon.me}<span>تجربة التسجيل كطالب جديد</span></button>
       <button class="lx-cta ghost" id="g-guest">👀<span>قراءة التبليغات كزائر</span></button>
       <p class="lx-fine">نسخة تجريبية ببيانات وهمية — ما ينحفظ شي.</p>`
-    : `<button class="lx-cta" id="g">${icon.google}<span>الدخول بحساب Google</span></button>
+    : `${S.lostSession ? `<p class="lx-lost" role="status">🔐 طلعت من حسابك على هالجهاز. ادخل بنفس إيميل Google وحسابك يرجع مثل ما هو.</p>` : ""}
+      <button class="lx-cta" id="g">${icon.google}<span>الدخول بحساب Google</span></button>
       <button class="lx-cta ghost" id="g-guest">👀<span>قراءة التبليغات كزائر</span></button>
       <p class="lx-fine">الاستخدام الكامل خاص بطلبة الدفعة 50 · حسابك يتفعّل بعد موافقة الممثلية</p>`;
   return `<div class="landing lx">
