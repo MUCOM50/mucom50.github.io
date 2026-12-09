@@ -3438,3 +3438,10 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .exp-row{display:flex;gap:8px;align-items:center}
 .exp-row input[type=date]{flex:1;min-width:0}
 .exp-row input[type=time]{flex:none;width:122px}
+/* 🎯 شكل الامتحان بخانة «مادة الامتحان» (المحطات، الشفهي، الدوران…) */
+.es-fmt{padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin:0 0 10px;animation:rise .35s ease both}
+.es-fmt h3{margin:0 0 8px;font-size:.9rem;font-weight:700}
+.es-fmt ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.es-fmt li{display:flex;gap:10px;align-items:flex-start;font-size:.85rem;line-height:1.6;color:var(--ink-2)}
+.es-fmt .es-fi{flex:0 0 1.5em;text-align:center;line-height:1.5}
+.es-auto{display:block;margin-top:6px;font-size:.74rem}

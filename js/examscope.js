@@ -7,6 +7,16 @@ const KN = { theory: "نظري", practical: "عملي" };
 export const examKey = (x) => `${x.start}|${x.title}`;
 export async function getScopes() { return ((await cachedDoc("site/examScope")) || {}).scopes || {}; }
 
+// قسم بمادة الامتحان: كل محاضراته، أو محاضرات معيّنة (ids)، أو الكل ناقص أرقام/عناوين (xn/xre)
+//   الأخيرة «ذكية»: أي مختبر ينرفع بعدين يدخل وحده، والمستثنى (مثلاً Biosafety وNeisseria) يبقى برا حتى لو انرفع.
+//   ويّا القاعدة تنكتب ids الحالية هم — للتلفونات اللي بعدها على نسخة قديمة (تقرا ids بس)
+const rxOf = (s) => { try { return s ? new RegExp(String(s).slice(0, 80), "i") : null; } catch { return null; } };
+const isRule = (g) => !!(g && ((g.xn || []).length || g.xre));
+const ruleOut = (g) => { const rx = rxOf(g.xre), xn = g.xn || []; return (l) => xn.includes(l.number) || !!(rx && rx.test(l.title || "")); };
+const secName = (g) => (g.k === "practical" && g.c === "عام" ? "المختبرات" : g.c);
+// عرض بس: ذيل اسم الملف «(26-27)2 261101 103005» ما يفيد الطالب (العنوان الأصلي ما يتغيّر)
+const tidy = (t) => String(t || "").replace(/\s*\(\d{2}-\d{2}\)[\s\d]*$/, "").replace(/\s+\d{6}\s+\d{6}$/, "").trim() || String(t || "");
+
 // نجيب محاضرات مادة الامتحان + اللي خلصها الطالب
 export async function scopeStatus(x) {
   const sc = (await getScopes())[examKey(x)];
@@ -14,13 +24,17 @@ export async function scopeStatus(x) {
   const done = await doneSet(), subs = await getSubjects().catch(() => []);
   const groups = [];
   for (const g of sc.secs) {
-    const lecs = (await getLecturesOf(g.s).catch(() => [])).filter((l) => l.kind === g.k && ((l.section || "").trim() || "عام") === g.c && (!g.ids || g.ids.includes(l.id)) && (isStaff() || targetsMe(l.target)))
+    const out = ruleOut(g), rule = isRule(g);
+    const lecs = (await getLecturesOf(g.s).catch(() => [])).filter((l) => l.kind === g.k && ((l.section || "").trim() || "عام") === g.c && (rule ? !out(l) : !g.ids || g.ids.includes(l.id)) && (isStaff() || targetsMe(l.target)))
       .sort((a, b) => (a.number || 999) - (b.number || 999));
     groups.push({ ...g, name: (subs.find((s) => s.id === g.s) || {}).name || "", lecs, done: lecs.filter((l) => done.has(l.id)).length });
   }
   const total = groups.reduce((a, g) => a + g.lecs.length, 0), fin = groups.reduce((a, g) => a + g.done, 0);
-  return { sc, groups, total, fin, left: total - fin };
+  return { sc, groups, total, fin, left: total - fin, unit: groups.every((g) => g.k === "practical") ? "مختبر" : "محاضرة" };
 }
+
+// شكل الامتحان (اختياري، من الاستيراد): [{i: إيموجي, t: سطر}] — المحطات، الشفهي، طريقة الدوران…
+const fmtCard = (f) => (Array.isArray(f) && f.length ? `<section class="es-fmt"><h3>شكل الامتحان</h3><ul>${f.slice(0, 10).map((r) => `<li><span class="es-fi" aria-hidden="true">${esc(r.i || "•")}</span><span dir="auto">${esc(r.t || "")}</span></li>`).join("")}</ul></section>` : "");
 
 export async function openExamScope(x, fmtWhen) {
   if (x.hub && x.endAt > Date.now()) return (await import("./examhub.js")).openHub("info");
@@ -34,11 +48,12 @@ export async function openExamScope(x, fmtWhen) {
   } else {
     const pct = st.total ? Math.round((st.fin / st.total) * 100) : 0;
     box.innerHTML = `${head}
-      <div class="ring-row"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>${st.left ? `باقيلك ${pl(st.left, "محاضرة")}` : "خلصت المادة كلها 👏"}</strong><small class="muted">خلصت ${st.fin} من ${st.total}</small></div></div>
+      <div class="ring-row"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>${st.left ? `باقيلك ${pl(st.left, st.unit)}` : "خلصت المادة كلها 👏"}</strong><small class="muted">خلصت ${st.fin} من ${st.total}</small></div></div>
       ${st.sc.note ? `<div class="note-card" dir="auto">${esc(st.sc.note)}</div>` : ""}
-      ${st.groups.map((g, i) => `<section class="es-g"><header><div><strong dir="auto">${esc(g.c)}</strong><small dir="auto">${esc(g.name)} · ${KN[g.k]} · ${g.done}/${g.lecs.length}</small></div>
+      ${fmtCard(st.sc.fmt)}
+      ${st.groups.map((g, i) => `<section class="es-g"><header><div><strong dir="auto">${esc(secName(g))}</strong><small dir="auto">${esc(g.name)} · ${KN[g.k]} · ${g.done}/${g.lecs.length}</small></div>
           <div class="row-actions tight"><button class="btn sm" data-open="${i}">المحاضرات</button><button class="btn sm primary-soft" data-q="${i}">🧠 أسئلة</button></div></header>
-          <ul>${g.lecs.map((l) => `<li class="${(st.doneIds || new Set()).has ? "" : ""}" data-l="${esc(l.id)}">${esc(l.title)}</li>`).join("") || `<li class="muted">ماكو محاضرات مضافة بهالقسم بعد</li>`}</ul></section>`).join("")}
+          <ul>${g.lecs.map((l) => `<li class="${(st.doneIds || new Set()).has ? "" : ""}" data-l="${esc(l.id)}" dir="auto">${esc(tidy(l.title))}</li>`).join("") || `<li class="muted">ماكو محاضرات مضافة بهالقسم بعد</li>`}</ul></section>`).join("")}
       <button class="btn primary block mt" id="es-mock">⏱️ امتحان تجريبي على كل المادة</button>
       ${isStaff() ? `<button class="btn ghost block" id="es-edit">✏️ تعديل مادة الامتحان</button>` : ""}`;
     const done = await doneSet();
@@ -65,6 +80,7 @@ async function editScope(x, fmtWhen) {
     <button class="btn primary block" id="esgo">حفظ</button></div>`);
   let picked = (cur.secs || []).map((g) => `${g.s}|${g.k}|${g.c}`);
   const only = {}; (cur.secs || []).forEach((g) => { if (g.ids) only[`${g.s}|${g.k}|${g.c}`] = new Set(g.ids); });
+  const rule = {}, touched = new Set(); (cur.secs || []).forEach((g) => { if (isRule(g)) rule[`${g.s}|${g.k}|${g.c}`] = g; });
   let byKey = {};
   const draw = async () => {
     const s = $("#ess", b).value, lecs = await getLecturesOf(s).catch(() => []);
@@ -72,12 +88,14 @@ async function editScope(x, fmtWhen) {
     [...lecs].sort((a, c) => ord(a) - ord(c)).forEach((l) => { const k = `${s}|${l.kind}|${(l.section || "").trim() || "عام"}`; if (!keys.includes(k)) keys.push(k); });
     const list = kindGuess ? [...keys.filter((k) => k.split("|")[1] === kindGuess), ...keys.filter((k) => k.split("|")[1] !== kindGuess)] : keys;
     byKey = {}; [...lecs].sort((a, c) => (a.number || 999) - (c.number || 999) || ord(a) - ord(c)).forEach((l) => { const k = `${s}|${l.kind}|${(l.section || "").trim() || "عام"}`; (byKey[k] = byKey[k] || []).push(l); });
+    Object.keys(rule).forEach((k) => { if (touched.has(k) || !byKey[k]) return; const out = ruleOut(rule[k]), L = byKey[k], set = new Set(L.filter((l) => !out(l)).map((l) => l.id)); if (set.size < L.length) only[k] = set; else delete only[k]; });
     const paint = () => {
       $("#esc", b).innerHTML = list.map((k) => { const [, kd, c] = k.split("|"), on = picked.includes(k), L = byKey[k] || [], set = only[k];
         return `<div class="es-sec ${on ? "on" : ""}"><label class="es-sh"><input type="checkbox" data-sec="${esc(k)}" ${on ? "checked" : ""}><span dir="auto">${esc(c)} · ${KN[kd]}</span><small>${on ? `${set ? set.size : L.length}/${L.length}` : L.length}</small></label>
+          ${on && rule[k] && !touched.has(k) ? `<small class="muted es-auto">✨ تلقائي: أي محاضرة تنرفع بعدين تدخل وحدها (عدا المستثناة)</small>` : ""}
           ${on ? `<div class="es-lecs">${L.map((l) => `<label class="chip-check"><input type="checkbox" data-lec="${esc(l.id)}" data-k="${esc(k)}" ${!set || set.has(l.id) ? "checked" : ""}><span dir="auto">${esc(l.title)}</span></label>`).join("")}</div>` : ""}</div>`; }).join("") || `<p class="muted small">ماكو أقسام بهالمادة بعد — ضيف المحاضرات أول</p>`;
-      $$("[data-sec]", b).forEach((i) => (i.onchange = () => { const k = i.dataset.sec; picked = picked.filter((p) => p !== k); delete only[k]; if (i.checked) picked.push(k); paint(); }));
-      $$("[data-lec]", b).forEach((i) => (i.onchange = () => { const k = i.dataset.k, L = byKey[k] || [];
+      $$("[data-sec]", b).forEach((i) => (i.onchange = () => { const k = i.dataset.sec; touched.add(k); picked = picked.filter((p) => p !== k); delete only[k]; if (i.checked) picked.push(k); paint(); }));
+      $$("[data-lec]", b).forEach((i) => (i.onchange = () => { const k = i.dataset.k, L = byKey[k] || []; touched.add(k);
         const set = only[k] || new Set(L.map((l) => l.id)); i.checked ? set.add(i.dataset.lec) : set.delete(i.dataset.lec);
         if (set.size === L.length) delete only[k]; else only[k] = set;
         if (!set.size) { picked = picked.filter((p) => p !== k); delete only[k]; }
@@ -87,10 +105,11 @@ async function editScope(x, fmtWhen) {
   };
   $("#ess", b).onchange = draw; draw();
   $("#esgo", b).onclick = async () => {
-    const secs = picked.map((p) => { const [s, k, ...c] = p.split("|"); return { s, k, c: c.join("|"), ...(only[p] ? { ids: [...only[p]] } : {}) }; });
+    const secs = picked.map((p) => { const [s, k, ...c] = p.split("|"), r = !touched.has(p) && rule[p];
+      return { s, k, c: c.join("|"), ...(r ? { ...(r.xn ? { xn: r.xn } : {}), ...(r.xre ? { xre: r.xre } : {}) } : {}), ...(only[p] ? { ids: [...only[p]] } : {}) }; });
     try {
       const all = await getScopes();
-      all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), by: S.profile.name };
+      all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), ...(Array.isArray(cur.fmt) && cur.fmt.length ? { fmt: cur.fmt } : {}), by: S.profile.name }; // شكل الامتحان (من الاستيراد) يبقى
       await S.api.set("site/examScope", { scopes: all, updatedAt: NOW });
       audit("exam_scope", examKey(x), `${pl(secs.length, "قسم")}`); toast("انحفظت مادة الامتحان ✓"); closeSheet();
       setTimeout(() => openExamScope(x, fmtWhen), 300);

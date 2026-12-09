@@ -165,11 +165,13 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
   if (!X) return [];
   return X.exams.map((e) => {
     const st = parse(e.start), en = parse(e.end), x = { ...e, st, en, multi: e.start !== e.end };
-    if (e.lab && T && sub) {
-      const sl = T.slots.find((s) => s.k !== "lec" && s.subj === e.lab && s.tgt === sub && s.g === sub[0]);
-      if (sl) { const sun = new Date(st.getTime() - st.getDay() * DAY); x.my = { date: new Date(sun.getTime() + sl.day * DAY), s: sl.s, e: sl.e, lab: LAB_NAME[sl.subj] }; }
-      // موعد معدّل لكروب معيّن (مثلاً الخميس عطلة)
-      const o = (e.ovr || {})[sub]; if (o) x.my = { date: parse(o.date), s: o.s, e: o.e, lab: LAB_NAME[e.lab], moved: true };
+    if (T && sub) {
+      // امتحان بوقت المختبر: يوم الطالب وساعته من الجدول — بس إذا يطيح ضمن أيام الامتحان.
+      //   (امتحان «الاثنين–الأربعاء» ومختبرك الأحد أو الخميس = ما نخمّن؛ يبين المدى لحد ما ينكتب موعد كروبك بـ ovr)
+      const sl = e.lab && T.slots.find((s) => s.k !== "lec" && s.subj === e.lab && s.tgt === sub && s.g === sub[0]);
+      if (sl) { const sun = new Date(st.getTime() - st.getDay() * DAY), d = new Date(sun.getTime() + sl.day * DAY); if (d >= st && d <= en) x.my = { date: d, s: sl.s, e: sl.e, lab: LAB_NAME[sl.subj] }; }
+      // موعد كروب معيّن من الفرع (معدّل، أو توزيع الكروبات على أيام الامتحان) — يمشي حتى بدون مختبر
+      const o = (e.ovr || {})[sub]; if (o) x.my = { date: parse(o.date), s: o.s, e: o.e, lab: LAB_NAME[e.lab] || "", moved: true };
     }
     // وقت العد التنازلي: موعد الطالب بالمختبر إذا معروف، وإلا بداية يوم الامتحان
     x.at = x.my ? new Date(x.my.date).setHours(Math.floor(x.my.s), Math.round((x.my.s % 1) * 60), 0, 0) : st.getTime();
@@ -179,9 +181,9 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
   }).sort((a, b) => a.at - b.at);
 }
 export const fmtExamWhen = (x) => x.my
-  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} بوقت ${x.my.lab} مالتك`
-  : x.multi ? `${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}`;
+  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} ${x.my.moved ? "موعد كروبك" : `بوقت ${x.my.lab} مالتك`}`
+  : x.multi ? `${DAYS[x.st.getDay()] && DAYS[x.en.getDay()] ? `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} · ` : ""}${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}`;
 export async function examsContext() {
   const L = await examsFor().catch(() => []);
-  return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحانات الأسبوع الكامل تصير بوقت مختبر الطالب)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : ""}`).join("\n")}` : "";
+  return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحان المختبر يصير بوقت مختبر الطالب إذا يطيح ضمن أيامه، وإلا حسب توزيع الفرع — إذا ماكو موعد طالب، يومه مو معروف بعد)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : ""}`).join("\n")}` : "";
 }

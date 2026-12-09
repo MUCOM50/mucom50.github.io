@@ -123,6 +123,7 @@ if SJ:
         print("📚 مواد المرحلة 3 هسه:", " · ".join(str(x[1].get("name")) for x in sorted([x for x in allS if str(x[1].get("stage")) == "3"], key=lambda x: x[1].get("order") if isinstance(x[1].get("order"), (int, float)) else 99)))
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
+#   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)
 #   fmt (اختياري): شكل الامتحان [{i: إيموجي, t: سطر}] ≤ 10 أسطر. drop: مفاتيح قديمة لنفس الامتحان تنشال (مثلاً تبدّل تاريخ بدايته).
 #   dry: ما يكتب شي. العناوين والملاحظات تروح للتقرير المشفّر (scope.json) بس — السجل العام أعداد بس.
 SC = P.get("scopes") or []
@@ -152,14 +153,17 @@ if SC:
         rep["ops"].append({"key": key, "rows": rows, "include": len(inc), "missing_ids": miss, "sections": sorted({f'{l.get("kind")}|{(l.get("section") or "").strip() or "عام"}' for l in allL}), "bank": bank, "dry": bool(op.get("dry"))})
         print(f"🎯 {'تجربة' if op.get('dry') else 'مادة امتحان'}: {len(inc)} من {len(L)} محاضرة · شكل الامتحان {len(fmt)} سطر" + (f" · {len(miss)} معرّف مو موجود" if miss else ""))
         if op.get("dry") or not inc or miss: continue
-        scopes[key] = {"secs": [{"s": sid, "k": kind, "c": sec, "ids": inc}], "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}), "by": "الممثلية"}
+        auto = bool(op.get("auto")) and not isinstance(want, list)
+        # ids الحالية تنكتب ويّا القاعدة دائماً: التلفونات اللي على نسخة قديمة تقراها (الجديدة تمشي بالقاعدة)
+        sd = {"s": sid, "k": kind, "c": sec, "ids": inc, **({"xn": sorted(skipN)} if auto and skipN else {}), **({"xre": str(op["skip_re"])[:80]} if auto and op.get("skip_re") else {})}
+        scopes[key] = {"secs": [sd], "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}), "by": "الممثلية"}
         for k in op.get("drop") or []:
             if k != key: scopes.pop(k, None)
-        did.append(key)
+        did.append((key, len(inc), auto))
     if did:
         sref.set({"scopes": scopes, "updatedAt": firestore.SERVER_TIMESTAMP})
         db.document("config/public").set({"contentVer": v}, merge=True)
-        for k in did: db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "exam_scope", "target": k, "detail": f"{len(scopes[k]['secs'][0]['ids'])} محاضرة", "at": firestore.SERVER_TIMESTAMP})
+        for k, n, a in did: db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "exam_scope", "target": k, "detail": f"{n} محاضرة" + (" · تلقائي" if a else ""), "at": firestore.SERVER_TIMESTAMP})
         print("🎯 انكتبت مادة", len(did), "امتحان · المفاتيح هسه:", len(scopes))
     rep["keys_after"] = sorted(scopes)
     json.dump(rep, open(os.path.join(OUT, "scope.json"), "w"), ensure_ascii=False, indent=1, default=str)
