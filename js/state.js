@@ -34,6 +34,9 @@ export const canLectures = () => isStaff() || isAcademic();
 // ⏰ اليوم الدراسي يخلص 2 الظهر (طلب حسن 2026-12-09): أي شي مربوط بيوم (تبليغ ينتهي بتاريخ، امتحان) يروح 2 الظهر من ذاك اليوم
 export const SCHOOL_END = 14;
 export const dayEnd = (t) => { const d = new Date(t); d.setHours(SCHOOL_END, 0, 0, 0); return d.getTime(); };
+// أي بطاقة/موعد مربوط بيوم: يختفي 2 الظهر من ذاك اليوم، أو بعد ما يخلص إذا وقته بعد 2 (امتحان، سمنار، موعد، تبليغ…)
+export const goneAt = (day, end = 0) => Math.max(dayEnd(day), +end || 0);
+export const isGone = (day, end = 0) => Date.now() >= goneAt(day, end);
 // تاريخ انتهاء بدون ساعة (الصيغة القديمة 23:59:59) = 2 الظهر من نفس اليوم. الساعة اللي يختارها الكادر تبقى مثل ما هي
 export const expAt = (a) => { const t = a && a.expiresAt; if (!t) return 0; const d = new Date(t); return d.getHours() === 23 && d.getMinutes() === 59 && d.getSeconds() === 59 ? dayEnd(t) : t; };
 export const isExpired = (a) => { const t = expAt(a); return !!(t && t < Date.now()); };

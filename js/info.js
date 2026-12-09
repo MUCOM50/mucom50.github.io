@@ -1,7 +1,7 @@
 // تبويب «دراستي»: لوحة الطالب الشخصية
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
-import { S, vcached, vcGet, vcSet, vcDrop, pv, myList, noteSet, noteDel, newNoteId, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired } from "./state.js";
+import { S, vcached, vcGet, vcSet, vcDrop, pv, myList, noteSet, noteDel, newNoteId, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired, isGone, goneAt } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
@@ -125,8 +125,8 @@ async function drawCountdown(list) {
   // نجمع امتحانات الجدول الفصلي ويا مواعيد الكادر، وناخذ أقرب امتحان ما خلص
   const ex = (await examsFor().catch(() => [])).filter((x) => x.endAt >= now)
     .map((x) => ({ x, title: x.title, type: "exam", at: x.at, endAt: x.endAt, when: fmtExamWhen(x), hasTime: !!x.my }));
-  const evs = list.filter((e) => new Date(e.date).setHours(23, 59, 59, 999) >= now)
-    .map((e) => ({ title: e.title, type: e.type, at: new Date(e.date).setHours(0, 0, 0, 0), endAt: new Date(e.date).setHours(23, 59, 59, 999), when: fmtDay(e.date) + (e.note ? " · " + e.note : ""), hasTime: false }));
+  const evs = list.filter((e) => !isGone(e.date)) // ⏰ اليوم الدراسي يخلص 2 الظهر
+    .map((e) => ({ title: e.title, type: e.type, at: new Date(e.date).setHours(0, 0, 0, 0), endAt: goneAt(e.date), when: fmtDay(e.date) + (e.note ? " · " + e.note : ""), hasTime: false }));
   const all = [...ex, ...evs].sort((a, b) => a.at - b.at);
   const ev = all.find((e) => e.type === "exam") || all[0];
   if (!ev) { el.innerHTML = ""; return; }
@@ -251,7 +251,7 @@ async function loadEvents() {
   try {
     const raw = isStaff() ? await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 })
       : await vcached("ev", pv("evVer"), 30 * 6e4, () => S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 }));
-    const list = raw.filter((e) => (e.date || 0) >= Date.now() - DAY).filter((e) => isStaff() || targetsMe(e.target));
+    const list = raw.filter((e) => e.date && !isGone(e.date)).filter((e) => isStaff() || targetsMe(e.target)); // ⏰ يروح 2 الظهر من يومه
     drawCountdown(list);
     if (!el) return;
     if (!list.length) { el.innerHTML = `<p class="muted small pad">ماكو مواعيد قادمة.</p>`; return; }

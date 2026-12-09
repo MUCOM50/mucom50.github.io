@@ -1,6 +1,6 @@
 // 🎤 سمنارات المواد: كل طالب يشوف سمناره (الموضوع، القاعة، زملاءه) + جدول كل الكروبات
 // البيانات بـ Firestore: personalInfo/seminars-pathology (يرفعها الممثل من ملف JSON — ما تنحفظ بملف عام لأن بيها أسماء الطلبة)
-import { S, isStaff, needMember, vcached, vcDrop, pv } from "./state.js";
+import { S, isStaff, needMember, vcached, vcDrop, pv, isGone } from "./state.js";
 import { $, $$, esc, toast, openSheet, nameTokens } from "./ui.js";
 import { NOW } from "./data.js";
 
@@ -42,7 +42,13 @@ async function slotOf(d, g) {
   const [y, mo, da] = w.weekStart.split("-").map(Number); let date = new Date(y, mo - 1, da + sl.day), moved = false;
   const mv = (w.moved || {})[String(sl.day)]; if (mv) { const [a, b2, c] = mv.split("-").map(Number); date = new Date(a, b2 - 1, c); moved = true; }
   const end = new Date(date); end.setHours(sl.e, 0, 0, 0);
-  return { date, s: sl.s, e: sl.e, moved, past: Date.now() > end.getTime() };
+  return { date, s: sl.s, e: sl.e, moved, end: end.getTime(), past: Date.now() > end.getTime() };
+}
+// كل الكروبات ناقشت ويومها خلص؟ (إذا ماكو موعد لأي كروب ما نخمّن — تبقى)
+async function allGone(d) {
+  const gs = [...new Set((d.rows || []).map(grp))]; if (!gs.length) return false;
+  const ts = await Promise.all(gs.map((g) => slotOf(d, g).catch(() => null)));
+  return ts.every((t) => t && isGone(t.date, t.end));
 }
 const whenTxt = (x) => `${DAYS[x.date.getDay()]} <bdi dir="ltr">${x.date.getDate()}/${x.date.getMonth() + 1}</bdi> · <bdi dir="ltr">${hh(x.s)}–${hh(x.e)}</bdi>`;
 const roomIcon = (r) => (/مختبر/.test(r) ? "🔬" : "🏛️");
@@ -56,6 +62,10 @@ export async function semCard(el) {
     const o = $("#sem-open", el); if (o) o.onclick = () => openSeminars(); return;
   }
   const m = findMine(d);
+  // ⏰ (طلب حسن 2026-12-09) سمنارك يختفي 2 الظهر من يوم مناقشته (أو بعد ما تخلص إذا بعدها)؛
+  //   و«نزل جدول السمنارات» يختفي بعد آخر يوم مناقشات لكل الكروبات. الجدول الكامل يبقى بـ «كل السمنارات»
+  if (m) { const t = await slotOf(d, grp(m.row)); if (t && isGone(t.date, t.end)) { el.innerHTML = ""; return; } }
+  else if (await allGone(d)) { el.innerHTML = ""; return; }
   el.innerHTML = m ? `<article class="sem-card" id="sem-open" tabindex="0">
       <div class="sem-top"><span class="sem-badge">🎤 سمنارك · ${esc(d.title || "")}</span><b dir="ltr">${esc(m.row.c)}</b></div>
       <h3 dir="ltr">${esc(m.row.t)}</h3>
