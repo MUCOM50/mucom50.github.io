@@ -1,6 +1,7 @@
 // 🧫 محاكي محطات العملي (طلب حسن 2026-12-09) — تدريب على امتحان العملي بنفس شكله:
 //   • Spot: صور الملازم نفسها + سؤال أو سؤالين. تجاوب بذهنك، تشوف الجواب، وتقيّم نفسك.
 //     📸 ph=1: صورة حقيقية من مختبرنا (ملف حسن «صور الأدوات واسماؤها»)، n = اسمها بالمعرض. بالمختبر تطلع «صور من مختبرنا»: معرض بالأسماء + تدريب عليها بس.
+//     📌 imp=1 (Spot وOral): الدكتورة قالت عليه مهم — وسم بالبطاقة + «بس المهم» بالقوائم، والـ Oral بالتجريبي نص المرات منه.
 //   • امتحان تجريبي: 10 محطات (8 Spot + Oral + Handling). تبدي من محطة عشوائية وتدور ويّا السهم، وبيها محطتين استراحة.
 //     بالنهاية «ورقة الإجابة» مرقّمة حسب المحطة، نفس قاعدة الامتحان الحقيقي (بديت بـ 4 ← تخلص بـ 3).
 //   • Oral: أسئلة شفهية من العملي · Handling: رتّب خطوات العمل.
@@ -88,31 +89,33 @@ function home() {
       <button class="stn-mode" data-m="steps"><i>🧫</i><b>Handling</b><small>رتّب خطوات العمل</small></button>
     </div>
     ${wrong ? `<button class="btn ghost block" data-m="wrong">🔁 أعد اللي ما عرفتها (${wrong})</button>` : ""}
-    <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة</p>`);
+    <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة · 📌 = الدكتورة قالت مهم</p>`);
   $$("[data-m]", R).forEach((b) => (b.onclick = () => ({ mock: mockSetup, spot: spotMenu, oral: oralMenu, steps: stepsMenu, wrong: redo })[b.dataset.m]()));
 }
 
 /* ---------- Spot حسب المختبر ---------- */
 function spotMenu(lab = "") {
   const x = st(), labs = Object.keys(D.labs || {}).map(Number);
-  const L = D.spot.filter((i) => !lab || i.lab === +lab), done = L.filter((i) => x.s[i.k] === 1).length, P = L.filter((i) => i.ph);
+  const L = D.spot.filter((i) => !lab || i.lab === +lab), done = L.filter((i) => x.s[i.k] === 1).length, P = L.filter((i) => i.ph), IM = L.filter((i) => i.imp);
   view(`${bar("🔬 Spot")}
     <div class="chips stn-labs"><button class="chip ${lab ? "" : "on"}" data-l="">الكل</button>${labs.map((n) => `<button class="chip ${+lab === n ? "on" : ""}" data-l="${n}">Lab ${n}</button>`).join("")}</div>
     <div class="stn-sum"><b dir="ltr">${lab ? esc(D.labs[lab] || "") : labRange()}</b><small class="muted">${pl(L.length, "صورة")} · عرفت ${done}</small></div>
     <button class="btn primary block" id="stn-go">ابدأ (${L.length})</button>
     ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}
+    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس اللي قالت عليه الدكتورة مهم (${IM.length})</button>` : ""}
     ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية لأدوات وأجهزة مختبرنا، مو من الملزمة</small></div>
       <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`);
   $$("[data-l]", R).forEach((b) => (b.onclick = () => spotMenu(b.dataset.l)));
   $("#stn-go", R).onclick = () => practice(shuffle(L), "spot", () => spotMenu(lab));
   const lf = $("#stn-left", R); if (lf) lf.onclick = () => practice(shuffle(L.filter((i) => st().s[i.k] !== 1)), "spot", () => spotMenu(lab));
+  const im = $("#stn-imp", R); if (im) im.onclick = () => practice(shuffle(IM), "spot", () => spotMenu(lab));
   const gl = $("#stn-gal", R); if (gl) gl.onclick = () => gallery(P, () => spotMenu(lab));
   const rl = $("#stn-real", R); if (rl) rl.onclick = () => practice(shuffle(P), "spot", () => spotMenu(lab));
 }
 // 📸 معرض صور مختبرنا: الصورة واسمها — تضغط الصورة تتكبّر، وتضغط الاسم يطلع شنو هي وشنو تستعمل
 function gallery(list, back) {
   view(`${bar("📸 صور مختبرنا", list.length)}<p class="muted small">اضغط الصورة تتكبّر، واضغط الاسم يطلع الجواب الكامل.</p>
-    <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it)}<details><summary dir="ltr">${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
+    <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it)}<details><summary dir="ltr">${it.imp ? "📌 " : ""}${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
     <button class="btn primary block" id="stn-real">تدرّب عليها (${list.length})</button>`);
   $(".stn-back", R).onclick = back; bindFig(R);
   $("#stn-real", R).onclick = () => practice(shuffle(list), "spot", back);
@@ -124,12 +127,13 @@ function redo() {
 
 // بطاقة وحدة: Spot (صورة + أسئلة) أو Oral (سؤال) — تجاوب بذهنك، «شوف الجواب»، وتقيّم نفسك
 function card(it, kind) {
-  if (kind === "oral") return `<div class="stn-card"><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}</p>
+  if (kind === "oral") return `<div class="stn-card"><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}${it.imp ? IMPT : ""}</p>
       <p class="stn-q" dir="ltr">${esc(it.q)}</p><div class="stn-a stn-oa" dir="ltr" hidden>${esc(it.a)}</div></div>`;
-  return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}</p>
+  return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}${it.imp ? IMPT : ""}</p>
     <ol class="stn-qs" dir="ltr">${it.q.map((q, i) => `<li><span>${esc(q)}</span><div class="stn-a" hidden>${esc(it.a[i] || "")}</div></li>`).join("")}</ol>
     ${it.t ? `<p class="stn-tip" dir="auto" hidden>💡 ${esc(it.t)}</p>` : ""}</div>`;
 }
+const IMPT = `<span class="stn-tag imp">📌 مهم</span>`;
 const reveal = (el) => $$(".stn-a, .stn-tip", el).forEach((a) => (a.hidden = false));
 
 function practice(list, kind, back) {
@@ -158,13 +162,15 @@ function practice(list, kind, back) {
 
 /* ---------- Oral ---------- */
 function oralMenu(br = "") {
-  const x = st(), L = D.oral.filter((i) => !br || i.br === br);
+  const x = st(), L = D.oral.filter((i) => !br || i.br === br), IM = L.filter((i) => i.imp);
   view(`${bar("🗣️ Oral")}<p class="muted">محطة شفهية من العملي مو النظري: واحدة من الثلاث.</p>
     <div class="chips stn-labs"><button class="chip ${br ? "" : "on"}" data-b="">الكل</button>${Object.entries(BR).map(([k, n]) => `<button class="chip ${br === k ? "on" : ""}" data-b="${k}">${n}</button>`).join("")}</div>
     <div class="stn-sum"><b>${pl(L.length, "سؤال")}</b><small class="muted">عرفت ${L.filter((i) => x.o[i.k] === 1).length}</small></div>
-    <button class="btn primary block" id="stn-go">ابدأ</button>`);
+    <button class="btn primary block" id="stn-go">ابدأ</button>
+    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس اللي قالت عليه الدكتورة مهم (${IM.length})</button>` : ""}`);
   $$("[data-b]", R).forEach((b) => (b.onclick = () => oralMenu(b.dataset.b)));
   $("#stn-go", R).onclick = () => practice(shuffle(L), "oral", () => oralMenu(br));
+  const im = $("#stn-imp", R); if (im) im.onclick = () => practice(shuffle(IM), "oral", () => oralMenu(br));
 }
 
 /* ---------- Handling: رتّب الخطوات ---------- */
@@ -225,7 +231,8 @@ function buildMock() {
   // 📸 المختبر اللي بيه صور من مختبرنا: نص المرات محطته منها (أقرب لشي راح تشوفه بالامتحان)
   const spots = labs.map((l) => { let L = D.spot.filter((i) => i.lab === l); const ph = L.filter((i) => i.ph); if (ph.length && Math.random() < 0.5) L = ph; const w = L.filter((i) => x.s[i.k] !== 1); return pick(w.length ? w : L); });
   while (spots.length < 8) spots.push(pick(D.spot.filter((i) => !spots.includes(i))));
-  const hs = D.steps.filter((s) => s.h), st10 = shuffle([...spots.map((it) => ({ t: "spot", it })), { t: "oral", it: pick(D.oral) }, { t: "steps", it: pick(hs.length ? hs : D.steps) }]);
+  const hs = D.steps.filter((s) => s.h), oi = D.oral.filter((o) => o.imp); // 📌 الـ Oral نص المرات من اللي قالت عليه الدكتورة مهم
+  const st10 = shuffle([...spots.map((it) => ({ t: "spot", it })), { t: "oral", it: pick(oi.length && Math.random() < 0.5 ? oi : D.oral) }, { t: "steps", it: pick(hs.length ? hs : D.steps) }]);
   const start = 1 + Math.floor(Math.random() * 10), order = Array.from({ length: 10 }, (_, n) => ((start - 1 + n) % 10) + 1);
   const rest = shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 2); // استراحتين بين المحطات (مو بالبداية)
   const path = []; order.forEach((no, n) => { if (rest.includes(n)) path.push({ rest: true }); path.push({ no, ...st10[no - 1] }); });
