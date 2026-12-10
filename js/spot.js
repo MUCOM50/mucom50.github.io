@@ -18,6 +18,8 @@
 // الأسئلة والأجوبة بـ qbank/_spot_<id> (تنقرا مرة وتبقى بالتلفون لحد ما يتغيّر config/public.spv) — مو بالمستودع العام.
 // الصور بـ data/<id>/sNN.webp بأسماء محايدة (اسم الملف ما يكشف الجواب). التقدّم بالتلفون (صفر كتابات)، والغلط يروح لـ «📕 دفتر أغلاطي».
 // 💾 الامتحان التجريبي والتمرين اللي بنصّهم ينحفظون وحدهم بالتلفون بس، ويرجعون من نفس المكان (runOf/runPut — شوف «الحفظ التلقائي» تحت).
+// 📜 أسئلة السنوات السابقة (طلب حسن 2026-12-10، ملف دفعة 49): pq=1 إجا بامتحانات سابقة · y49=1 صورة/سؤال من الملف نفسه (الجواب مدقق على الملازم)
+//    · fix = وين ملف الدفعة 49 غلط (يطلع ويا الجواب). خانة «📜 أسئلة السنوات السابقة»، علامة على المحطات، ووزن أكبر بالتجريبي.
 import { S, vcached, vcGet, vcDrop, pv, isGone, needMember, isStaff, doneSet } from "./state.js";
 import { $, $$, esc, openSheet } from "./ui.js";
 import * as MB from "./mistakes.js";
@@ -188,6 +190,7 @@ function reviewTasks(d, x, t) {
   return [
     { t: "🎯 امتحان تجريبي كامل", s: "10 محطات بنفس الدوران — إذا تلحق سوّي اثنين", ok: (x.m || []).some((m) => day0(m.at) === t), go: "mock" },
     nI ? { t: "📌 المهم بس", s: `${impTxt(d.spot.filter((i) => i.imp).length, d.oral.filter((i) => i.imp).length)} مأشّرة مهم`, ok: day0(x.impAt || 0) === t, go: "imp" } : null,
+    d.spot.some((i) => i.y49) ? { t: "📜 أسئلة السنوات السابقة", s: "صور وأسئلة إجت بامتحانات قبل — مصححة", ok: day0(x.pqAt || 0) === t, go: "past" } : null,
     { t: "🔁 اللي ما عرفتها", s: w ? `${pl(w, "سؤال")} ترجعلها` : "ماكو شي — كل اللي جربته عرفته 👌", ok: !w || day0(x.wAt || 0) === t, go: "wrong" },
     bTasks(d).length ? { t: "🧫 المحطة العملية", s: "مهمة عشوائية بوضع الامتحان — تسويها بإيدك", ok: day0(x.bAt || 0) === t, go: "bench:rnd:exam" } : null
   ].filter(Boolean);
@@ -255,6 +258,7 @@ export async function eveSteps(x, ws = 0) {
     steps: [
       { k: "spl", t: left.length ? `📖 المختبرات اللي بعدك ما متقنها (${left.length})` : "📖 كل المختبرات متقنة", s: left.length ? left.slice(0, 5).map((q) => `Lab ${q.l}`).join(" · ") : `${nLab(r.L.length)} 👏`, ok: !left.length, go: go(left.length ? `lab:${left[0].l}` : "labs") },
       nI ? { k: "spi", t: "📌 المهم بس", s: `${impTxt(d.spot.filter((i) => i.imp).length, d.oral.filter((i) => i.imp).length)} مأشّرة مهم`, ok: (y.impAt || 0) >= ws, go: go("imp") } : null,
+      d.spot.some((i) => i.y49) ? { k: "spq", t: "📜 أسئلة السنوات السابقة", s: "صور وأسئلة إجت بامتحانات قبل — مصححة", ok: (y.pqAt || 0) >= ws, go: go("past") } : null,
       { k: "spm", t: "🎯 امتحان تجريبي كامل", s: "10 محطات بنفس الدوران: 8 Spot + Oral + Handling", ok: (y.m || []).some((m) => m.at >= ws), go: go("mock") },
       bTasks(d).length ? { k: "spb", t: "🧫 المحطة العملية", s: "مهمة عشوائية بوضع الامتحان — مثل محطة الـ Handling", ok: (y.bAt || 0) >= ws, go: go("bench:rnd:exam") } : null,
       { k: "spw", t: w ? `🔁 اللي ما عرفتها (${w})` : "🔁 اللي ما عرفتها", s: w ? "ارجعلها قبل الامتحان" : "ماكو شي — كل اللي جربته عرفته", ok: !w, go: go("wrong") },
@@ -301,6 +305,8 @@ function goTo(g, here = home) {
     case "steps": return stepsMenu(l, here);
     case "bench": return bTasks(D).length ? (a ? benchRun(a, a2 || "", here) : benchMenu(here)) : stepsMenu(0, here);
     case "imp": return impMenu(l, here);
+    case "past": return pastMenu(here);
+    case "pastl": { put((y) => { y.pqAt = Date.now(); }); return practice(shuffle([...D.spot.filter((i) => i.pq && i.lab === l).map((i) => ({ ...i, _k: "spot" })), ...D.oral.filter((i) => i.pq && i.lab === l).map((i) => ({ ...i, _k: "oral" }))]), "mix", here); }
     case "gal": return gallery(D.spot.filter((i) => i.ph && (!l || i.lab === l)), here);
     case "vids": return vidsMenu(here);
     case "hand": return handouts(here);
@@ -348,7 +354,7 @@ function myBox(my, cd, sub) {
 function home() {
   const x = st(), r = ready(D, x), my = EX && EX.x.my, cd = cdOf(my), sub = (S.profile && S.profile.subgroup) || "";
   const sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, oOk = D.oral.filter((i) => x.o[i.k] === 1).length, HI = hItems(D), hOk = HI.filter((i) => (x.h[i.k] || 0) >= 1).length, BT = bTasks(D), bOk = BT.filter((t) => (x.h[`b:${t.id}`] || 0) >= 1).length;
-  const wrong = wrongOf(D, x), last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length, nV = (D.vids || []).length, iS = sp.filter((i) => i.imp).length, iO = D.oral.filter((i) => i.imp).length;
+  const nY = sp.filter((i) => i.y49).length, wrong = wrongOf(D, x), last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length, nV = (D.vids || []).length, iS = sp.filter((i) => i.imp).length, iO = D.oral.filter((i) => i.imp).length;
   const mc = MB.counts(SK), P = planOf(ID, D, my), over = !!(P && P.over), nx = over ? null : nextOf(ID, D, x, my), td = P && !over ? P.days[0] : null, ar = arOf(D.title || (EX && EX.x.title));
   const dr = runOf(ID, "drill");
   const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس" : td.kind === "review" ? "اليوم: مراجعة + امتحان تجريبي" : `اليوم: ${td.labs.map((l) => `Lab ${l}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
@@ -372,6 +378,7 @@ function home() {
       ${WAY("oralm", "🗣️", "Oral", `${pl(D.oral.length, "سؤال")} · عرفت ${oOk}`)}
       ${BT.length ? WAY("bench", "🧫", "المحطة العملية", `تسويها بإيدك على البنچ · عبرت ${bOk} من ${BT.length}`, "bn-way") : WAY("steps", "🧫", "Handling", `${nEx(D.steps.length)} ترتيب خطوات`)}
       ${iS + iO ? WAY("imp", "📌", "المهم بس", `${impTxt(iS, iO)} مأشّرة مهم`) : ""}
+      ${nY ? WAY("past", "📜", "أسئلة السنوات السابقة", `${pl(nY, "صورة")} من امتحانات قبل · مصححة`, "past") : ""}
       ${nPh ? WAY("gal", "📸", "صور مختبرنا", `${pl(nPh, "صورة")} حقيقية بأسمائها`) : ""}
       ${nV ? WAY("vids", "🎬", "فيديوهات", `${pl(nV, "فيديو")} من المختبر`) : ""}
       ${WAY("quick", "⚡", "جولة سريعة", "10 أسئلة بخمس دقايق")}
@@ -397,6 +404,7 @@ const STEP = (attr, ic, b, sm, em = "", cls = "") => `<button class="px-st ${cls
 function labPage(l) {
   const x = st(), s = labStat(D, l, x), L = labsOf(D), i = L.indexOf(l), here = () => labPage(l), m = Math.round(s.m * 100);
   const V = (D.vids || []).map((v, j) => [v, j]).filter(([v]) => v.lab === l), P = s.Sp.filter((it) => it.ph), iS = s.Sp.filter((it) => it.imp).length, iO = s.O.filter((it) => it.imp).length;
+  const pS = s.Sp.filter((it) => it.pq).length, pO = s.O.filter((it) => it.pq).length;
   const bH = s.H.filter((i) => i.bench), sH = s.H.filter((i) => !i.bench);
   view(`${bar(`Lab ${l}`, `<bdi dir="ltr">${m}%</bdi>`)}
     <div class="px-lh"><h2 dir="ltr">${esc(D.labs[l] || "")}</h2>
@@ -412,6 +420,7 @@ function labPage(l) {
       ${bH.length ? STEP(`data-go="bench"`, "🧫", "المحطة العملية — على البنچ", `تسويها بإيدك مثل الامتحان · عبرت ${bH.filter((i) => (x.h[i.k] || 0) >= 1).length} من ${bH.length}`, bH.every((i) => (x.h[i.k] || 0) >= 1) ? "✓" : "", "bn-way") : ""}
       ${sH.length ? STEP(`data-go="steps:${l}"`, "🧫", "رتّب الخطوات", nEx(sH.length), sH.every((i) => (x.h[i.k] || 0) >= 1) ? "✓" : "") : ""}
       ${iS + iO ? STEP(`data-go="imp:${l}"`, "📌", "المهم بس", `${impTxt(iS, iO)} مأشّرة مهم`) : ""}
+      ${pS + pO ? STEP(`data-go="pastl:${l}"`, "📜", "إجا بالسنين السابقة", `${impTxt(pS, pO)} — من امتحانات قبل`) : ""}
       ${P.length ? STEP(`data-go="gal:${l}"`, "📸", "صور مختبرنا", `${pl(P.length, "صورة")} حقيقية بأسمائها`) : ""}
     </div>
     ${vlist(V)}
@@ -430,10 +439,10 @@ function learn(l, back = () => labPage(l)) {
     ${labHint(l)}
     <div class="px-lrn" id="px-lrn">
       <h3 class="px-h">🔬 الصور <small>${s.Sp.length}</small></h3>
-      ${s.Sp.map((it, n) => `<article class="px-li">${fig(it, true)}<p class="stn-kind">${n + 1} · ${it.ph ? "📸 من مختبرنا" : "من الملزمة"}${it.imp ? IMPT : ""}</p>
+      ${s.Sp.map((it, n) => `<article class="px-li">${fig(it, true)}<p class="stn-kind">${n + 1} · ${it.ph ? "📸 من مختبرنا" : it.y49 ? "📜 امتحان سابق" : "من الملزمة"}${it.imp ? IMPT : ""}${it.pq && !it.y49 ? PQT(it) : ""}</p>
         <ol class="stn-qs" dir="ltr">${it.q.map((q, j) => `<li><span>${esc(q)}</span><div class="stn-a px-ans">${esc(it.a[j] || "")}</div></li>`).join("")}</ol>
-        ${it.t ? `<p class="stn-tip px-ans" dir="auto">💡 ${esc(it.t)}</p>` : ""}</article>`).join("")}
-      ${s.O.length ? `<h3 class="px-h">🗣️ Oral <small>${s.O.length}</small></h3>${s.O.map((o) => `<article class="px-li"><p class="stn-kind">${esc(BR[o.br] || "")}${o.imp ? IMPT : ""}</p><p class="stn-q" dir="ltr">${esc(o.q)}</p><div class="stn-a stn-oa px-ans" dir="ltr">${esc(o.a)}</div></article>`).join("")}` : ""}
+        ${it.t ? `<p class="stn-tip px-ans" dir="auto">💡 ${esc(it.t)}</p>` : ""}${FIXN(it, "px-ans")}</article>`).join("")}
+      ${s.O.length ? `<h3 class="px-h">🗣️ Oral <small>${s.O.length}</small></h3>${s.O.map((o) => `<article class="px-li"><p class="stn-kind">${esc(BR[o.br] || "")}${o.imp ? IMPT : ""}${PQT(o)}</p><p class="stn-q" dir="ltr">${esc(o.q)}</p><div class="stn-a stn-oa px-ans" dir="ltr">${esc(o.a)}</div>${FIXN(o, "px-ans")}</article>`).join("")}` : ""}
       ${HS.length ? `<h3 class="px-h">🧫 الخطوات <small>${HS.length}</small></h3>${HS.map((h) => `<article class="px-li"><p class="stn-q" dir="ltr">${esc(h.t)}</p><ol class="stn-ord key px-ans" dir="ltr">${h.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol></article>`).join("")}` : ""}
       ${s.H.some((i) => i.bench) ? `<button class="btn block bn-cta" data-go="bench">🧫 جرّبها بإيدك على البنچ — مثل محطة الامتحان</button>` : ""}
       ${vlist(V)}
@@ -560,6 +569,25 @@ function impMenu(lab = 0, back = home) {
     practice(shuffle(k === "s" ? sp : k === "o" ? or : [...sp, ...or]), "mix", here);
   }));
 }
+// 📜 أسئلة السنوات السابقة: صور الملف نفسها (y49) + نفس المحطات بصور الخانة (pq) + الـ Oral اللي إجا، ووين الملف غلط
+function pastMenu(back = home) {
+  const x = st(), Y = D.spot.filter((i) => i.y49), S0 = D.spot.filter((i) => i.pq && !i.y49), O = D.oral.filter((i) => i.pq), here = () => pastMenu(back);
+  const F = [...new Map([...D.spot, ...D.oral].filter((i) => i.fix).map((i) => [i.fix, i])).values()].sort((a, b) => a.lab - b.lab);
+  const kn = Y.filter((i) => x.s[i.k] === 1).length;
+  view(`${bar("📜 أسئلة السنوات السابقة")}
+    <p class="muted">صور وأسئلة إجت بامتحانات الدفعات السابقة — من الملف اللي ينتشر بين الطلبة (دفعة 49). كل جواب مدقق على الملازم، ووين الملف غلط يطلعلك ⚠️ ويا الجواب.</p>
+    <div class="stn-sum"><b>${pl(Y.length, "صورة")}${O.length ? ` · ${O.length} Oral` : ""}</b><small class="muted">عرفت ${kn} من ${Y.length}</small></div>
+    <button class="btn primary block" data-pq="y">📜 صور الامتحانات السابقة (${Y.length})</button>
+    <div class="stn-row">${O.length ? `<button class="btn" data-pq="o">🗣️ الـ Oral اللي إجا (${O.length})</button>` : ""}${S0.length ? `<button class="btn" data-pq="s">🔁 نفس المحطات بصور الخانة (${S0.length})</button>` : ""}</div>
+    <button class="btn ghost block" data-pq="g">🖼️ شوف الصور بأجوبتها</button>
+    ${F.length ? `<h3 class="px-h">⚠️ أغلاط بالملف <small>انتبهلها إذا عندك الملف — الصح بالخانة</small></h3><div class="px-fixl">${F.map((i) => `<p><b dir="ltr">Lab ${i.lab}</b>${esc(i.fix)}</p>`).join("")}</div>` : ""}
+    <p class="stn-note">ℹ️ ترقيم المختبرات بالملف قديم — هنا كل سؤال بمختبره بالخانة. المختبر الأول (Biosafety) مو من مادة امتحاننا، وأمثلة BSL-2 وBSL-3 بالملف مبدّلة.</p>`, back);
+  $$("[data-pq]", R).forEach((b) => (b.onclick = () => {
+    const k = b.dataset.pq; put((y) => { y.pqAt = Date.now(); });
+    if (k === "g") return gallery(Y, here, "📜 صور الامتحانات السابقة");
+    practice(shuffle(k === "o" ? O : k === "s" ? S0 : Y), k === "o" ? "oral" : "spot", here);
+  }));
+}
 function quick(back = home) {
   const x = st(), lean = (L, m) => [...shuffle(L.filter((i) => m[i.k] !== 1)), ...shuffle(L.filter((i) => m[i.k] === 1))];
   put((y) => { y.qAt = Date.now(); });
@@ -588,8 +616,8 @@ function spotMenu(lab = "", back = home) {
   const rl = $("#stn-real", R); if (rl) rl.onclick = () => practice(shuffle(P), "spot", here);
 }
 // 📸 معرض صور مختبرنا: الصورة واسمها — تضغط الصورة تتكبّر، وتضغط الاسم يطلع شنو هي وشنو تستعمل
-function gallery(list, back) {
-  view(`${bar("📸 صور مختبرنا", list.length)}<p class="muted small">اضغط الصورة تتكبّر، واضغط الاسم يطلع الجواب الكامل.</p>
+function gallery(list, back, title = "📸 صور مختبرنا") {
+  view(`${bar(title, list.length)}<p class="muted small">اضغط الصورة تتكبّر، واضغط الاسم يطلع الجواب الكامل.</p>
     <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it, true)}<details><summary dir="ltr">${it.imp ? "📌 " : ""}${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
     <button class="btn primary block" id="stn-real">تدرّب عليها (${list.length})</button>`, back);
   bindFig(R);
@@ -603,14 +631,16 @@ function redo(back = home) {
 
 // بطاقة وحدة: Spot (صورة + أسئلة) أو Oral (سؤال) — تجاوب بذهنك، «شوف الجواب»، وتقيّم نفسك
 function card(it, kind) {
-  if (kind === "oral") return `<div class="stn-card"><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}${it.imp ? IMPT : ""}</p>
-      <p class="stn-q" dir="ltr">${esc(it.q)}</p><div class="stn-a stn-oa" dir="ltr" hidden>${esc(it.a)}</div>${vbtns(it.k)}</div>`;
-  return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}${it.imp ? IMPT : ""}</p>
+  if (kind === "oral") return `<div class="stn-card"><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}${it.imp ? IMPT : ""}${PQT(it)}</p>
+      <p class="stn-q" dir="ltr">${esc(it.q)}</p><div class="stn-a stn-oa" dir="ltr" hidden>${esc(it.a)}</div>${FIXN(it)}${vbtns(it.k)}</div>`;
+  return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}${it.imp ? IMPT : ""}${PQT(it)}</p>
     <ol class="stn-qs" dir="ltr">${it.q.map((q, i) => `<li><span>${esc(q)}</span><div class="stn-a" hidden>${esc(it.a[i] || "")}</div></li>`).join("")}</ol>
-    ${it.t ? `<p class="stn-tip" dir="auto" hidden>💡 ${esc(it.t)}</p>` : ""}${vbtns(it.k)}</div>`;
+    ${it.t ? `<p class="stn-tip" dir="auto" hidden>💡 ${esc(it.t)}</p>` : ""}${FIXN(it)}${vbtns(it.k)}</div>`;
 }
 const IMPT = `<span class="stn-tag imp">📌 مهم</span>`;
-const reveal = (el) => $$(".stn-a, .stn-tip, .stn-vbtn", el).forEach((a) => (a.hidden = false));
+const PQT = (it) => (it.pq ? `<span class="stn-tag pq">${it.y49 ? "📜 من امتحان سابق" : "🔁 إجا بالسنين السابقة"}</span>` : "");
+const FIXN = (it, cls = "") => (it.fix ? `<p class="stn-fix ${cls}" dir="rtl" ${cls ? "" : "hidden"}>⚠️ ${esc(it.fix)}</p>` : "");
+const reveal = (el) => $$(".stn-a, .stn-tip, .stn-vbtn, .stn-fix", el).forEach((a) => (a.hidden = false));
 
 /* ---------- 🎬 فيديو من المختبر ---------- */
 const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
@@ -829,10 +859,12 @@ function buildMock() {
   const x = st(), labs = shuffle([...new Set(D.spot.map((i) => i.lab))]).slice(0, 8);
   // محطة من كل مختبر (8 مختبرات مختلفة)، ونفضّل الصور اللي بعدك ما عرفتها.
   // 📸 المختبر اللي بيه صور من مختبرنا: نص المرات محطته منها (أقرب لشي راح تشوفه بالامتحان)
-  const spots = labs.map((l) => { let L = D.spot.filter((i) => i.lab === l); const ph = L.filter((i) => i.ph); if (ph.length && Math.random() < 0.5) L = ph; const w = L.filter((i) => x.s[i.k] !== 1); return pick(w.length ? w : L); });
+  // 📜 صور ومحطات إجت بالسنين السابقة: تقريباً نص المرات منها (الأقرب للي راح يجي)
+  const spots = labs.map((l) => { let L = D.spot.filter((i) => i.lab === l); const pq = L.filter((i) => i.pq), ph = L.filter((i) => i.ph), r = Math.random();
+    if (pq.length && r < 0.45) L = pq; else if (ph.length && r < 0.75) L = ph; const w = L.filter((i) => x.s[i.k] !== 1); return pick(w.length ? w : L); });
   while (spots.length < 8) spots.push(pick(D.spot.filter((i) => !spots.includes(i))));
-  const hs = D.steps.filter((s) => s.h), oi = D.oral.filter((o) => o.imp); // 📌 الـ Oral نص المرات من اللي قالت عليه الدكتورة مهم
-  const st10 = shuffle([...spots.map((it) => ({ t: "spot", it })), { t: "oral", it: pick(oi.length && Math.random() < 0.5 ? oi : D.oral) }, bTasks(D).length ? { t: "bench", it: pick(bTasks(D)) } : { t: "steps", it: pick(hs.length ? hs : D.steps) }]);
+  const hs = D.steps.filter((s) => s.h), oi = D.oral.filter((o) => o.imp), op = D.oral.filter((o) => o.pq), ro = Math.random(); // 📌 الـ Oral: اللي إجا قبل، أو اللي قالت عليه الدكتورة مهم
+  const st10 = shuffle([...spots.map((it) => ({ t: "spot", it })), { t: "oral", it: pick(op.length && ro < 0.4 ? op : oi.length && ro < 0.7 ? oi : D.oral) }, bTasks(D).length ? { t: "bench", it: pick(bTasks(D)) } : { t: "steps", it: pick(hs.length ? hs : D.steps) }]);
   const start = 1 + Math.floor(Math.random() * 10), order = Array.from({ length: 10 }, (_, n) => ((start - 1 + n) % 10) + 1);
   const rest = shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, Math.random() < 0.5 ? 2 : 3); // 2–3 استراحات بين المحطات (مو بالبداية) — مثل شكل الامتحان
   const path = []; order.forEach((no, n) => { if (rest.includes(n)) path.push({ rest: true }); path.push({ no, ...st10[no - 1] }); });

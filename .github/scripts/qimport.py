@@ -129,10 +129,12 @@ if SP:
     import re
     sid_ = str(SP.get("id") or "")
     oks = lambda x, a, b: isinstance(x, str) and a <= len(x) <= b
+    # 📜 أسئلة السنوات السابقة (2026-12-10): pq=1 إجا بامتحانات سابقة · y49=1 من ملف الدفعة 49 · fix = وين الملف غلط (عربي ≤400)
+    okx = lambda x: oks(x.get("fix", ""), 0, 400) and x.get("pq", 1) == 1 and x.get("y49", 1) == 1
     ok_spot = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and isinstance(x.get("lab"), int) and bool(re.match(r"^s\d{2,3}$", str(x.get("img") or ""))) \
         and isinstance(x.get("q"), list) and 1 <= len(x["q"]) <= 3 and all(oks(q, 3, 300) for q in x["q"]) \
-        and isinstance(x.get("a"), list) and len(x["a"]) == len(x["q"]) and all(oks(a, 1, 700) for a in x["a"]) and oks(x.get("t", ""), 0, 400)
-    ok_oral = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and x.get("br") in ("bac", "vir", "imm") and oks(x.get("q"), 5, 300) and oks(x.get("a"), 5, 1500)
+        and isinstance(x.get("a"), list) and len(x["a"]) == len(x["q"]) and all(oks(a, 1, 700) for a in x["a"]) and oks(x.get("t", ""), 0, 400) and okx(x)
+    ok_oral = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and x.get("br") in ("bac", "vir", "imm") and oks(x.get("q"), 5, 300) and oks(x.get("a"), 5, 1500) and okx(x)
     ok_step = lambda x: isinstance(x, dict) and oks(x.get("k"), 1, 24) and oks(x.get("t"), 3, 120) and isinstance(x.get("s"), list) and 3 <= len(x["s"]) <= 12 \
         and all(oks(t, 3, 200) for t in x["s"]) and len(set(x["s"])) == len(x["s"])
     # 🎬 فيديو من المختبر: معرّف ملف Drive (مشارك بالرابط) + فصول {s ثانية, t} + rel مفاتيح المحطات المرتبطة (بدون مصفوفات متداخلة — Firestore ما يقبلها)
