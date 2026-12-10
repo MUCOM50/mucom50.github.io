@@ -72,6 +72,7 @@ const dDiff = (a, b) => Math.round((day0(a) - day0(b)) / DAY);
 const isPar = (room) => /طفيل/.test(room || "");
 const goneOf = (x) => isGone(x.my ? x.my.date : x.en, x.endAt);
 const arOf = (t) => AR[String(t || "").split(/\s+/)[0].toLowerCase()] || "";
+const lil = (a) => "ل" + a.replace(/^ا/, "");   // الأحياء المجهرية ← للأحياء المجهرية («الامتحان العملي للأحياء المجهرية»)
 const enOf = (t) => String(t || "").replace(/\s*practical\s*$/i, "").trim();
 // امتحان المحاكي: الامتحان اللي مادته بيها هالمحاكي (scope.spot) + موعد الطالب (x.my) + توزيع كل الكروبات (x.ovr)
 async function examCtx(id) {
@@ -202,7 +203,7 @@ export async function hubCard(el) {
   const d = peek(sp.id), my = sp.my, cd = cdOf(my), r = d ? ready(d, stOf(sp.id)) : null, nx = d ? nextOf(sp.id, d, stOf(sp.id), my) : null, x = sp.x, ar = arOf(x.title);
   el.innerHTML = `<article class="px-card" id="px-card" tabindex="0" role="button">
     <div class="px-c-top"><span class="px-badge">🧫 ${badgeOf(my)}</span>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
-    <h3>الامتحان العملي ${ar ? `<span>${esc(ar)}</span>` : `<bdi dir="ltr">${esc(x.title)}</bdi>`}</h3>
+    <h3>الامتحان العملي ${ar ? `<span>${esc(lil(ar))}</span>` : `<bdi dir="ltr">${esc(x.title)}</bdi>`}</h3>
     <div class="px-c-when">📍 ${my ? `موعدك <b>${whenH(my)}</b>${my.room ? `<small>${esc(my.room)}</small>` : ""}` : `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} <bdi dir="ltr">${dm(x.st)} – ${dm(x.en)}</bdi><small>كل كروب بموعده — شوف التوزيع بالخانة</small>`}</div>
     ${r ? `<div class="px-prog"><div class="px-pbar"><i style="width:${r.pct}%"></i></div><b>جاهزيتك <bdi dir="ltr">${r.pct}%</bdi></b></div>` : ""}
     ${nx ? `<p class="px-c-next">الخطوة الجاية: <b>${esc(nx.t)}</b></p>` : ""}
@@ -318,7 +319,7 @@ function home() {
   const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس" : td.kind === "review" ? "اليوم: مراجعة + امتحان تجريبي" : `اليوم: ${td.labs.map((l) => `Lab ${l}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
   view(`<header class="px-hero">
       <div class="px-h1"><span class="px-eb">خانة الامتحان</span><span class="px-brand" dir="ltr">MUCOM 50</span></div>
-      <h2>الامتحان العملي${ar ? ` <span>${esc(ar)}</span>` : ""}</h2>
+      <h2>الامتحان العملي${ar ? ` <span>${esc(lil(ar))}</span>` : ""}</h2>
       <p class="px-en" dir="ltr">${esc(enOf(D.title || (EX && EX.x.title) || ""))} Practical · ${esc(labRange())} · 10 Stations</p>
       ${myBox(my, cd, sub)}
       <div class="px-rd"><div class="px-ring" style="--p:${r.pct}"><b>${r.pct}<small>%</small></b></div>
