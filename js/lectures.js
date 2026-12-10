@@ -32,6 +32,8 @@ const I = {
   ext: sv(`<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>`, 15),
   info: sv(`<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.4"/>`, 16),
   lib: sv(`<path d="M5 4.5h3v15H5zM10 4.5h3v15h-3zM15.2 5.3l2.9-.8 3.6 14.4-2.9.8z"/>`, 15),
+  folder: sv(`<path d="M3.5 7.2a1.7 1.7 0 0 1 1.7-1.7h4.2l2 2.1h7.4a1.7 1.7 0 0 1 1.7 1.7v8.5a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z"/><path d="M8 12.6h8M8 15.6h5"/>`, 17),
+  chat: sv(`<path d="M5.2 5.5h13.6a1.7 1.7 0 0 1 1.7 1.7v8.1a1.7 1.7 0 0 1-1.7 1.7h-7.3L7 20.3V17H5.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7z"/>`, 18),
 };
 // 📚 مصادر موثوقة لكل مادة (مجانية وقانونية — تأكدنا منها 2026-12-08). الكادر يبدّلها من «أدوات المادة» (subjects/{id}.res)
 const SP = { t: "StatPearls", d: "مقالة لكل موضوع + MCQs", u: "https://www.ncbi.nlm.nih.gov/books/NBK430685/" };
@@ -56,11 +58,18 @@ let SUBJ = [], ALLS = []; // مواد المرحلة المختارة، وكل �
 let V = null, openSecs = new Set(), shutSecs = new Set(), focusSec = "", JUST = "";
 const H = {}; // قوائم المحاضرات لملخص الرئيسية (من الكاش أو النسخة الثابتة — بدون قراءات)
 let DOCS = new Map(), DOCF = new Map(), SEEN = new Set(); // «دفتري» بالتلفون: آخر ملزمة/دفتر لكل محاضرة، والملزمات حسب الملف
+// 📂 الفهرس (مثل قائمة قنوات التليكرام): null = مسدود · { s: null } = قائمة المواد · { s, k } = لستة المادة
+let fx = null;
+const FXK = "mucom50.fx.seen";
 // يستخدمها «دراستي» حتى يفتح المحاضرات على مادة معينة
-export function setSubject(id) { subj = id; kind = null; q = ""; filter = "all"; }
-export function openPath(s, k, sec) { subj = s; kind = k || null; q = ""; filter = "all"; focusSec = sec || ""; if (k && sec) { openSecs.add(s + k + sec); shutSecs.delete(s + k + sec); } }
+export function setSubject(id) { fx = null; subj = id; kind = null; q = ""; filter = "all"; }
+export function openPath(s, k, sec) { fx = null; subj = s; kind = k || null; q = ""; filter = "all"; focusSec = sec || ""; if (k && sec) { openSecs.add(s + k + sec); shutSecs.delete(s + k + sec); } }
+// 📂 يفتح الفهرس (قائمة المواد، أو لستة مادة معينة نظري/عملي) — للرابط #fihris وأي مكان ثاني
+export function openIndex(s = null, k = null) { subj = null; kind = null; q = ""; fx = s ? { s, k: k === "theory" || k === "practical" ? k : null } : { s: null }; }
 const subjName = (id) => (ALLS.find((x) => x.id === id) || SUBJ.find((x) => x.id === id) || {}).name || "";
-const level = () => (subj ? 1 : 0);
+const level = () => (fx ? (fx.s ? 2 : 1) : subj ? 1 : 0);
+// رجوع مستوى وحد: لستة الفهرس ← قائمته ← المحاضرات · صفحة المادة ← المحاضرات
+const stepBack = () => { if (fx) fx = fx.s ? { s: null } : null; else { subj = null; kind = null; q = ""; } };
 // زر الرجوع بالتلفون يرجع للمواد بدل ما يطلع من الموقع
 function goSubject(s) {
   const deeper = !subj && !!s;
@@ -69,14 +78,14 @@ function goSubject(s) {
   renderLectures(V).then(() => scrollTo({ top: 0 }));
 }
 export const lecLevel = () => (V && document.body.contains(V) ? level() : 0);
-export function lecBack() { subj = null; kind = null; q = ""; renderLectures(V); }
+export function lecBack() { stepBack(); renderLectures(V); }
 const backHome = () => { if (history.state && history.state.lec) { try { history.back(); return; } catch {} } lecBack(); };
 addEventListener("popstate", () => {
   if ((location.hash || "").length > 1) return; // رابط داخلي (#lec/…): routeHash يفتحه — مو رجوع
   if (window.__navHandled || window.__rdOpen || !V || !document.body.contains(V) || S.tab !== "lectures" || !level()) return; // __rdOpen: «دفتري» فوق — هو يتعامل ويا الرجوع
   if (document.querySelector("#sheet-root.open")) return;
   window.__navHandled = true;
-  subj = null; kind = null; q = "";
+  stepBack();
   renderLectures(V);
 });
 
@@ -107,7 +116,7 @@ function loadDocs(force = false) {
 addEventListener("ink:closed", () => {
   docsP = null;
   if (!V || !document.body.contains(V) || S.tab !== "lectures") return;
-  loadDocs(true).then(() => (level() ? draw() : fillHome()));
+  loadDocs(true).then(refreshView);
 });
 const seenNow = () => { SEEN = new Set([...recents().map((x) => x.i), ...DOCS.keys()]); };
 
@@ -167,6 +176,10 @@ export async function renderLectures(v) {
     const other = all.find((s) => s.id === subj);
     if (other) { stage = other.stage; SUBJ = all.filter((s) => s.stage === stage); } else { subj = null; kind = null; }
   }
+  if (fx && fx.s && !SUBJ.some((s) => s.id === fx.s)) { // رابط فهرس لمادة بمرحلة ثانية
+    const other = all.find((s) => s.id === fx.s);
+    if (other) { stage = other.stage; SUBJ = all.filter((s) => s.stage === stage); } else fx = { s: null };
+  }
   if (!SUBJ.length) {
     v.innerHTML = `<div class="empty"><p>${isStaff() ? "ماكو مواد بعد. ضيف مواد المرحلة من الإدارة ← المواد." : "ماكو محاضرات منشورة بعد."}</p></div>`;
     return;
@@ -174,6 +187,7 @@ export async function renderLectures(v) {
   try { (await doneSet()).forEach((id) => done.add(id)); } catch {}
   await Promise.race([loadDocs(), new Promise((r) => setTimeout(r, 600))]);
   seenNow();
+  if (fx) return drawFx(v);
   if (!subj) return drawHome(v, stages);
   await load();
   drawSubject(v);
@@ -183,7 +197,8 @@ export async function renderLectures(v) {
 let hqT = null, hqLoaded = false;
 function drawHome(v, stages) {
   v.innerHTML = `<section class="lk lk-home">
-    <header class="lk-top"><div><h2>المحاضرات</h2><p class="lk-sum" id="lk-sum">&nbsp;</p></div>${canUp() ? `<button class="btn sm primary" id="lec-up0">📤 رفع ملازم</button>` : ""}</header>
+    <header class="lk-top"><div><h2>المحاضرات</h2><p class="lk-sum" id="lk-sum">&nbsp;</p></div>
+      <div class="lk-topb"><button class="lk-fxb${LS(FXK) ? "" : " fxnew"}" id="lk-fx" aria-label="الفهرس: كل المحاضرات بلستة مرقمة">${I.folder}<span>الفهرس</span></button>${canUp() ? `<button class="btn sm primary" id="lec-up0">📤 رفع ملازم</button>` : ""}</div></header>
     ${stages.length > 1 ? `<div class="lk-stages" role="tablist">${stages.map((st) => `<button role="tab" class="${st === stage ? "on" : ""}" data-st="${st}">${STAGE_NAMES[st] || st}${st < currentStage() ? " · أرشيف" : ""}</button>`).join("")}</div>` : ""}
     <label class="lk-search">${I.search}<input id="lkq" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث بكل المحاضرات — Necrosis، WBC 2…" value="${esc(hq)}"></label>
     <div id="lk-res"></div>
@@ -194,6 +209,7 @@ function drawHome(v, stages) {
       <div class="lk-subs" id="lk-subs"></div>
     </div></section>`;
   $$("[data-st]", v).forEach((b) => (b.onclick = () => { stage = +b.dataset.st; hqLoaded = false; renderLectures(v); }));
+  $("#lk-fx", v).onclick = () => goFx(null);
   const up0 = $("#lec-up0", v); if (up0) up0.onclick = async () => (await import("./upload.js")).openUpload({ ...upOpts(""), subj: null, kind: "theory" }); // من هنا المنصة تعرف المادة وحدها
   $("#lkq", v).oninput = (e) => { hq = e.target.value.trim(); clearTimeout(hqT); hqT = setTimeout(homeSearch, 140); };
   SUBJ.forEach((s) => { if (!H[s.id]) H[s.id] = cache[s.id] || cachedLectures(s.id) || null; });
@@ -296,6 +312,109 @@ const upStat = (L) => { const n = L.filter(hasFile).length; return { n, t: L.len
 const upChip = (L, short = false) => { const u = upStat(L); return u.t ? `<span class="up-chip ${u.pc === 100 ? "full" : u.pc < 50 ? "low" : ""}">📄 ${short ? `${u.pc}%` : `مرفوع ${u.n}/${u.t}`}</span>` : ""; };
 // إنكليزي: الحروف الأولى (Internal Medicine ← IM) أو أول 3 (Pathology ← PAT) · عربي: آخر كلمة بدون «ال» (اللغة العربية ← عربية)
 const abbr = (name) => { const w = String(name).replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/); return /[a-z]/i.test(name) ? (w.length > 1 ? w.map((x) => x[0]).join("").slice(0, 3) : w[0].slice(0, 3)).toUpperCase() : (w.at(-1) || "").replace(/^ال(?=\p{L}{2})/u, "").slice(0, 5); };
+
+/* ---------- 📂 الفهرس: نظري / عملي ← المادة ← لستة مرقمة، وضغطة وحدة على المحاضرة تفتح ملزمتها ---------- */
+// (اقتراح طالب: مثل قائمة قنوات الملازم بالتليكرام) — نفس قوائم المحاضرات المحفوظة بالتلفون، فما يزيد قراءات على صفحة المادة
+function goFx(s, k) {
+  fx = s ? { s, k: k || null } : { s: null };
+  LS(FXK, "1");
+  try { history.pushState({ lec: 1 }, ""); } catch {}
+  renderLectures(V).then(() => scrollTo({ top: 0 }));
+}
+function drawFx(v) { return fx && fx.s ? drawFxList(v) : drawFxMenu(v); }
+function drawFxMenu(v, again = false) {
+  SUBJ.forEach((s) => { if (!H[s.id]) H[s.id] = cache[s.id] || cachedLectures(s.id) || null; });
+  const blk = (k) => {
+    // مادة قائمتها ما وصلت بعد: تبين مرة وحدة (تحت النظري) بعددها الكلي، وإذا صفر ما تبين
+    const its = SUBJ.map((s) => ({ s, L: H[s.id] ? vis(H[s.id]).filter((l) => l.kind === k) : null }))
+      .filter((x) => (x.L ? x.L.length : k === "theory" && totals[x.s.id] !== 0));
+    return its.length ? `<div class="fx-blk"><div class="lk-h"><h3>${KINDS[k]}</h3><small>${pl(its.length, "مادة")}</small></div>
+      <div class="lk-group">${its.map(({ s, L }) => {
+        const n = L ? L.length : totals[s.id], d = L ? L.filter((l) => done.has(l.id)).length : 0, nw = L ? L.filter(isNew).length : 0;
+        return `<button class="fx-it c${subjIdx(s.id)}" data-fs="${esc(s.id)}" data-fk="${k}">
+          <span class="lk-mono" dir="auto">${esc(monoOf(s))}</span>
+          <span class="fx-nm"><b dir="auto">${esc(s.name)}</b><small>${n == null ? "…" : pl(n, "محاضرة")}${d ? ` · خلصت ${d}` : ""}</small></span>
+          ${nw ? `<span class="lk-dot">${nw} جديد</span>` : ""}<span class="fx-go">${I.go}</span></button>`;
+      }).join("")}</div></div>` : "";
+  };
+  const body = blk("theory") + blk("practical");
+  v.innerHTML = `<section class="lk lk-fx">
+    <button class="lk-back" id="fx-back">${I.back}<span>المحاضرات</span></button>
+    <header class="fx-hd"><span class="fx-ic">${sv(`<path d="M3.5 7.2a1.7 1.7 0 0 1 1.7-1.7h4.2l2 2.1h7.4a1.7 1.7 0 0 1 1.7 1.7v8.5a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z"/><path d="M8 12.6h8M8 15.6h5"/>`, 24)}</span>
+      <div><h2>الفهرس</h2><p>اختار المادة، وضغطة على المحاضرة تفتح ملزمتها</p></div></header>
+    ${body || `<div class="lk-empty"><b>ماكو محاضرات منشورة بعد</b><span>أول ما تنرفع تبين هنا</span></div>`}</section>`;
+  $("#fx-back", v).onclick = backHome;
+  $$("[data-fs]", v).forEach((b) => (b.onclick = () => goFx(b.dataset.fs, b.dataset.fk)));
+  // القوائم اللي مو بالتلفون: نفس تحميل صفحة المحاضرات (الكاش ← النسخة الثابتة)، مرة وحدة
+  if (!again && SUBJ.some((s) => !H[s.id])) loadHome().then(() => { if (V === v && document.body.contains(v) && fx && !fx.s) drawFxMenu(v, true); });
+}
+async function drawFxList(v) {
+  const s = SUBJ.find((x) => x.id === fx.s);
+  if (!s) { fx = { s: null }; return drawFxMenu(v); }
+  if (!cache[s.id]) {
+    if (!v.querySelector(".lk-fx")) v.innerHTML = `<div class="skel"></div>`;
+    try { cache[s.id] = await getLecturesOf(s.id); } catch (e) { console.error(e); cache[s.id] = H[s.id] || []; toast("تعذر تحميل المحاضرات", "err"); }
+    if (!fx || fx.s !== s.id || V !== v) return; // طلع قبل ما يخلص التحميل
+  }
+  const all = vis(cache[s.id]), K = { theory: all.filter((l) => l.kind === "theory"), practical: all.filter((l) => l.kind === "practical") };
+  if (!fx.k || (!K[fx.k].length && K[fx.k === "theory" ? "practical" : "theory"].length)) fx.k = K.theory.length || !K.practical.length ? "theory" : "practical";
+  v.innerHTML = `<section class="lk lk-fx c${subjIdx(s.id)}">
+    <button class="lk-back" id="fx-back">${I.back}<span>الفهرس</span></button>
+    <header class="fx-lh"><span class="lk-mono lg" dir="auto">${esc(monoOf(s))}</span><div class="lk-ht"><h2 dir="auto">${esc(s.name)}</h2><p id="fx-meta"></p></div></header>
+    ${K.theory.length && K.practical.length ? `<div class="lk-kinds" role="tablist">${["theory", "practical"].map((k) => `<button role="tab" aria-selected="${k === fx.k}" class="${k === fx.k ? "on" : ""}" data-xk="${k}">${KINDS[k]} <em>${K[k].length}</em></button>`).join("")}</div>` : ""}
+    <div id="fxlist" class="fx-list"></div></section>`;
+  $("#fx-back", v).onclick = backHome;
+  $$("[data-xk]", v).forEach((b) => (b.onclick = () => {
+    if (!fx || fx.k === b.dataset.xk) return;
+    fx.k = b.dataset.xk;
+    $$("[data-xk]", v).forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+    fillFx();
+  }));
+  fillFx();
+}
+function fillFx() {
+  const el = V && $("#fxlist", V); if (!el || !fx || !fx.s) return;
+  seenNow();
+  const L = vis(cache[fx.s]).filter((l) => l.kind === fx.k), d = L.filter((l) => done.has(l.id)).length;
+  const meta = $("#fx-meta", V); if (meta) meta.textContent = `${KINDS[fx.k]} · ${pl(L.length, "محاضرة")}${d ? ` · خلصت ${d}` : ""}`;
+  if (!L.length) { el.innerHTML = `<div class="lk-empty"><b>ماكو محاضرات ${KINDS[fx.k]} بهالمادة بعد</b><span>أول ما تنرفع تبين هنا</span></div>`; return; }
+  // نفس ترتيب صفحة المادة: الأقسام حسب أول محاضرة انضافت بيها، والمحاضرات بالرقم
+  const secOrd = []; [...L].sort((x, y) => ordOf(x) - ordOf(y)).forEach((l) => { const k = (l.section || "").trim(); if (!secOrd.includes(k)) secOrd.push(k); });
+  const sIdx = (k) => (k === "" ? 1e6 : secOrd.indexOf(k));
+  const byNum = (x, y) => (x.number || 999) - (y.number || 999) || ordOf(x) - ordOf(y) || String(x.title).localeCompare(String(y.title));
+  const G = new Map(); L.forEach((l) => { const k = (l.section || "").trim(); if (!G.has(k)) G.set(k, []); G.get(k).push(l); });
+  const keys = [...G.keys()].sort((a, b) => sIdx(a) - sIdx(b)), heads = keys.length > 1 || keys[0] !== "";
+  const nameOf = (k) => k || (fx.k === "practical" ? (keys.length > 1 ? "مختبرات أخرى" : "المختبرات") : "محاضرات أخرى");
+  el.innerHTML = keys.map((k) => `${heads ? `<div class="fx-sh"><b dir="auto">${esc(nameOf(k))}</b><small>${G.get(k).length}</small></div>` : ""}<div class="lk-group">${G.get(k).sort(byNum).map(fxRow).join("")}</div>`).join("");
+  bindFx(el);
+}
+const extName = (f) => { const t = String(f.label || ""); return /ppt|power/i.test(t) ? "PowerPoint" : /word|docx?/i.test(t) ? "Word" : /excel|xls/i.test(t) ? "Excel" : "ملف"; };
+// صف الفهرس: الضغط على الصف = الملزمة مباشرة (أو صفحة المحاضرة إذا ملفها بعده) · الدائرة = «خلصتها» · 💬 = ملاحظات الدفعة
+function fxRow(l) {
+  const dn = done.has(l.id), f = fileLink(l), rd = !!f && rdOk(l), dc = rd ? DOCF.get(rdFid(f.url)) : null;
+  const ft = !f ? `<span class="fx-f none">${I.clock}بعدها ما نزلت</span>`
+    : rd ? `<span class="fx-f${dc && dc.ink ? " ink" : ""}">${dc && dc.ink ? I.pen : I.book}${dc && dc.ink ? "ملزمتي" : "الملزمة"}${dc && dc.local ? `<i class="fx-off" title="محفوظة بالتلفون — تنفتح بدون نت"></i>` : ""}</span>`
+    : `<span class="fx-f ext">${I.ext}${esc(extName(f))}</span>`;
+  return `<div class="lk-row fx-row ${dn ? "done" : ""} ${f ? "" : "nof"} ${JUST === l.id ? "pop" : ""}" data-fo="${esc(l.id)}" role="button" tabindex="0">
+    <button class="lk-ck ${l.numTo ? "w" : ""}" data-done="${esc(l.id)}" aria-pressed="${dn}" aria-label="${dn ? "إلغاء «خلصتها»" : "تأشير «خلصتها»"}"><span class="n">${l.number ? esc(numLabel(l)) : "•"}</span><span class="c">${I.check}</span></button>
+    <div class="lk-tx"><b dir="auto">${esc(l.title)}</b><small>${isNew(l) ? `<span class="lk-new">جديد</span>` : ""}${ft}</small></div>
+    ${f ? `<button class="fx-nt" data-fn="${esc(l.id)}" aria-label="ملاحظات الدفعة على المحاضرة">${I.chat}</button>` : ""}
+  </div>`;
+}
+function bindFx(el) {
+  $$("[data-done]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.done); }));
+  $$("[data-fn]", el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = findLec(b.dataset.fn); if (l) openLP(l, { focus: "notes" }); }));
+  $$("[data-fo]", el).forEach((r) => {
+    const go = (e) => {
+      if (e.target.closest("button,a")) return;
+      const l = findLec(r.dataset.fo); if (!l) return;
+      if (!fileLink(l)) return openLP(l);
+      openPdf(l);
+      if (!rdOk(l)) setTimeout(fillFx, 400); // ملف برا «دفتري»: نشيل «جديد» (الملزمة تتحدث وحدها من تنسد)
+    };
+    r.onclick = go; r.onkeydown = (e) => { if (e.key === "Enter") go(e); };
+  });
+}
 
 /* ---------- تحميل محاضرات المادة + اللي خلصها الطالب ---------- */
 async function load(force = false) {
@@ -676,7 +795,13 @@ async function toggleDone(id) {
   try { await setDone(id, !was); }
   catch { was ? done.add(id) : done.delete(id); redraw(); toast("تعذر الحفظ", "err"); }
 }
-const redraw = () => { if (!V || !document.body.contains(V)) return; if (level()) draw(); else { fillHome(); if (hq) homeSearch(); } JUST = ""; };
+function refreshView() {
+  if (!V || !document.body.contains(V)) return;
+  if (fx) { if (fx.s && $("#fxlist", V)) fillFx(); else drawFx(V); }
+  else if (level()) draw();
+  else { fillHome(); if (hq) homeSearch(); }
+}
+const redraw = () => { refreshView(); JUST = ""; };
 
 /* ---------- أدوات الكادر (بقائمة — حتى الصفحة تبقى نظيفة) ---------- */
 function toolsMenu() {
@@ -820,7 +945,9 @@ function openLecture(l = null, presetSection = "") {
           await publish({ title: `${sName}: ${data.title}`, body: `انضافت محاضرة جديدة (${KINDS[data.kind]}${data.number ? ` · رقم ${numLabel(data)}` : ""}) — تلكاها بتبويب «المحاضرات».`, category: "lectures", target: data.target, links: links.map((x) => x.url), pinned: false, requireAck: false });
         }
       }
-      cache = {}; totals = {}; closeSheet(); toast("تم الحفظ"); subj = data.subject; kind = data.kind; renderLectures($("#view"));
+      cache = {}; totals = {}; closeSheet(); toast("تم الحفظ");
+      if (fx) fx = { s: data.subject, k: data.kind }; else { subj = data.subject; kind = data.kind; } // من الفهرس: نبقى بالفهرس
+      renderLectures($("#view"));
     } catch (err) { console.error(err); toast("تعذر الحفظ", "err"); }
   };
   confirmClick($("#ldel", b), async () => { await S.api.del(`lectures/${l.id}`); audit("lecture_delete", l.id, l.title); cache = {}; totals = {}; closeSheet(); renderLectures($("#view")); });

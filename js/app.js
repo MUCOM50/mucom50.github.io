@@ -9,7 +9,7 @@ const kickPush = (...a) => import("./compose.js").then((m) => m.kickPush(...a));
 import { renderInfo } from "./info.js";
 import { renderTickets, openNew as openTicketForm } from "./tickets.js";
 const renderAdmin = (...a) => import("./admin.js").then((m) => m.renderAdmin(...a));
-import { renderLectures, openPath, openLectureById, lecLevel, lecBack } from "./lectures.js";
+import { renderLectures, openPath, openLectureById, lecLevel, lecBack, openIndex } from "./lectures.js";
 import { renderLanding } from "./site.js";
 import { openSearch, openAssistant } from "./ai.js";
 // 🔷 شعار Gemini الرسمي من سيرفرات Google نفسها (مو مرسوم هنا) — وإذا ما حمّل (بدون نت): يرجع رمز البريق
@@ -591,7 +591,7 @@ async function resumeUpload() {
 async function routeHash() {
   const h = decodeURIComponent(location.hash || "");
   if (!S.profile || !$(".tabs")) return;
-  if (S.guest && /^#(lec|lecture)\//.test(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return needMember(); }
+  if (S.guest && /^#(lec\/|lecture\/|fihris\b)/.test(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return needMember(); }
   let m;
   if ((m = h.match(/^#ann\/([\w-]+)/))) {
     history.replaceState(null, "", location.pathname + location.search);
@@ -608,6 +608,15 @@ async function routeHash() {
   // 🧫 خانة الامتحان العملي: #spot/mp1 أو #spot/mp1/<وين> (info · plan · mock · imp · lab:5 …) — للتبليغ والإشعار
   if ((m = h.match(/^#spot\/([\w-]+)(?:\/([\w:]+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./spot.js")).openSpot(m[1], m[2] ? { to: m[2] } : {}); }
   if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return openLectureById(m[1]); }
+  // 📂 الفهرس: #fihris أو #fihris/مادة/theory|practical
+  if ((m = h.match(/^#fihris(?:\/([\w-]+))?(?:\/(theory|practical))?/))) {
+    history.replaceState(null, "", location.pathname + location.search);
+    closeSheet(true);
+    if (S.tab !== "lectures") NAV.push(S.tab);
+    S.tab = "lectures"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
+    openIndex(m[1] || null, m[2] || null); renderTab(); scrollTo(0, 0);
+    return;
+  }
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
     history.replaceState(null, "", location.pathname + location.search);
     closeSheet(true); // بدون history.back حتى ما يلغي التنقّل

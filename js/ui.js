@@ -211,7 +211,7 @@ export function parseLink(x) {
   const url = (i >= 0 ? t.slice(i + 1) : t).trim(), label = i >= 0 ? t.slice(0, i).trim() : "";
   return /^https:\/\/\S+$/.test(url) || (url.startsWith(location.origin + "/") && !/\s/.test(url)) ? { label, url } : null;
 }
-export const isInternal = (url) => { try { const u = new URL(url); return u.origin === location.origin && /^#(lec|lecture)\//.test(u.hash); } catch { return false; } };
+export const isInternal = (url) => { try { const u = new URL(url); return u.origin === location.origin && /^#(lec\/|lecture\/|fihris\b)/.test(u.hash); } catch { return false; } };
 export function linkButtons(links) {
   const L = (links || []).map(parseLink).filter(Boolean);
   if (!L.length) return "";
@@ -222,6 +222,6 @@ export function linkButtons(links) {
 }
 
 // جمع عربي صحيح للعدد: 1–2 و11+ مفرد، 3–10 جمع (3 محاضرات، 12 محاضرة)
-const PLURALS = { "محاضرة": "محاضرات", "سؤال": "أسئلة", "امتحان": "امتحانات", "ملزمة": "ملازم", "قسم": "أقسام", "طلب": "طلبات", "يوم": "أيام", "جهاز": "أجهزة", "صورة": "صور", "تبليغ": "تبليغات", "ساعة": "ساعات", "دقيقة": "دقايق", "غلطة": "غلطات", "نقطة": "نقاط", "بطاقة": "بطاقات", "محطة": "محطات", "مختبر": "مختبرات", "تمرين": "تمارين", "فيديو": "فيديوهات" };
+const PLURALS = { "مادة": "مواد", "محاضرة": "محاضرات", "سؤال": "أسئلة", "امتحان": "امتحانات", "ملزمة": "ملازم", "قسم": "أقسام", "طلب": "طلبات", "يوم": "أيام", "جهاز": "أجهزة", "صورة": "صور", "تبليغ": "تبليغات", "ساعة": "ساعات", "دقيقة": "دقايق", "غلطة": "غلطات", "نقطة": "نقاط", "بطاقة": "بطاقات", "محطة": "محطات", "مختبر": "مختبرات", "تمرين": "تمارين", "فيديو": "فيديوهات" };
 export const pl = (n, w) => { const v = Number.isFinite(+n) ? +n : 0, k = Math.abs(v) % 100; return `${v} ${k >= 3 && k <= 10 && PLURALS[w] ? PLURALS[w] : w}`; }; // 🛡️ رقم بس (حتى لو القيمة نص من البيانات)
 window.pl = pl;

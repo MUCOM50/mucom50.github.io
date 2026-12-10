@@ -3415,6 +3415,45 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .lk-menu button:active{transform:scale(.99)}
 .lk-menu button.warn{color:var(--urgent);border-color:color-mix(in srgb,var(--urgent) 35%,var(--line));background:var(--urgent-soft)}
 @media (prefers-reduced-motion:reduce){.lk,.lk-sub,.lk-sec,.lk-row,.lk-dot{animation:none!important}}
+/* 📂 الفهرس: قائمة المواد (نظري / عملي) ← لستة مرقمة، والضغط على المحاضرة يفتح ملزمتها */
+.lk-top{flex-wrap:wrap}
+.lk-topb{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
+.lk-fxb{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 15px;border-radius:99px;background:var(--card);border:1px solid color-mix(in srgb,var(--gold) 48%,var(--line));color:var(--ink);font-weight:700;font-size:.9rem;box-shadow:var(--shadow);transition:transform .15s}
+.lk-fxb svg{color:var(--gold)}
+.lk-fxb:active{transform:scale(.95)}
+.lk-fxb.fxnew::after{content:"";position:absolute;top:-1px;inset-inline-end:-1px;width:10px;height:10px;border-radius:50%;background:#B03A2E;border:2px solid var(--paper)}
+.lk-fx{max-width:760px}
+.fx-hd{display:flex;align-items:center;gap:12px}
+.fx-ic{flex:none;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;color:var(--gold);background:color-mix(in srgb,var(--gold) 13%,var(--card));border:1px solid color-mix(in srgb,var(--gold) 26%,var(--line))}
+.fx-hd h2{font-size:1.45rem;line-height:1.2}
+.fx-hd p{font-size:.8rem;color:var(--muted);margin-top:3px}
+.fx-blk{display:flex;flex-direction:column;gap:8px}
+.fx-it{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:62px;text-align:start;color:var(--ink);transition:background .15s}
+.fx-it+.fx-it::before{content:"";position:absolute;top:0;inset-inline:70px 14px;border-top:1px solid var(--line)}
+.fx-it:active{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+@media (hover:hover){.fx-it:hover{background:color-mix(in srgb,var(--sc) 5%,transparent)}}
+.fx-it .lk-mono{flex:none}
+.fx-nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fx-nm b{font-size:.98rem;font-weight:700;line-height:1.35;overflow-wrap:anywhere;text-align:right;unicode-bidi:plaintext}
+.fx-nm small{font-size:.74rem;color:var(--muted)}
+.fx-go{flex:none;display:grid;place-items:center;color:var(--muted)}
+.fx-lh{display:flex;align-items:center;gap:14px}
+.fx-lh .lk-ht h2{text-align:right;unicode-bidi:plaintext}
+.fx-lh .lk-ht p{font-size:.8rem}
+.lk-topb .btn.sm{height:38px;padding:0 14px;border-radius:99px;display:inline-flex;align-items:center;gap:6px}
+.fx-list{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fx-sh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:8px 4px 0}
+.fx-sh b{font-size:.86rem;font-weight:700;color:var(--ink-2);text-align:right;unicode-bidi:plaintext}
+.fx-sh small{font-size:.72rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.fx-row{padding-inline-end:10px}
+.fx-f{display:inline-flex;align-items:center;gap:3px;font-weight:700;color:var(--accent)}
+.fx-f svg{width:13px;height:13px}
+.fx-f.ink{color:var(--gold)}
+.fx-f.ext{color:var(--ink-2)}
+.fx-f.none{color:var(--muted);font-weight:600}
+.fx-off{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3E8E5B;margin-inline-start:4px}
+.fx-nt{flex:none;width:40px;height:40px;margin-inline-end:-4px;border-radius:12px;display:grid;place-items:center;color:color-mix(in srgb,var(--ink) 48%,transparent);background:none;transition:transform .15s,background .15s}
+.fx-nt:active{transform:scale(.92);background:color-mix(in srgb,var(--ink) 6%,transparent)}
 /* المحاضرات v3: تنويه المادة + مصادر موثوقة */
 .lk-note{display:flex;align-items:flex-start;gap:8px;padding:11px 14px;border-radius:14px;background:color-mix(in srgb,#C9A061 13%,var(--card));border:1px solid color-mix(in srgb,#C9A061 32%,var(--line));color:var(--ink-2);font-size:.86rem;line-height:1.6}
 .lk-note svg{flex:none;margin-top:3px;color:var(--gold)}
