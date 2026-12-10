@@ -6,7 +6,7 @@
 //    كل كم باب ينفتح شكل كرة نادر (ندفة، هدية، كبسولة، نبض). الأبواب بالتلفون بس — صفر Firebase.
 //  • 📤 صورة ستوري (1080×1920) للشجرة وكرتك، وللباب ونتيجتك — تتسوّى بالتلفون وتتشارك.
 import { UNION, REMOVE, NOW } from "./data.js";
-import { S, isStaff, audit, needMember, vcached, vcDrop, pv } from "./state.js";
+import { S, isStaff, audit, needMember, vcached, vcGet, vcSet, vcDrop, pv } from "./state.js";
 import { $, $$, esc, toast, openSheet, ago, pl } from "./ui.js";
 
 const LSK = "mucom50.xf";
@@ -73,10 +73,23 @@ function treeSvg(list, mine = -1, { anim = true, ids = true } = {}) {
   </svg>`;
 }
 
-/* ---------- البيانات: وثيقة وحدة ---------- */
-const TTL = 30 * 6e4;
-const getTree = (force = false) => { if (force) vcDrop("xmtree"); return vcached("xmtree", 0, TTL, () => S.api.get("xmas/tree").then((d) => ({ o: (d && Array.isArray(d.o) ? d.o : []).filter((e) => e && typeof e === "object") })).catch(() => ({ o: [] }))); };
+/* ---------- البيانات: وثيقة وحدة — تنحفظ بالتلفون (طلب حسن 15:36: «حفظ تلقائي لجهاز الطالب مو عالمنصة») ----------
+   الشجرة لازم تكون عالمنصة (كل الدفعة تشوف الكرات)، بس نسختها تبقى بالتلفون:
+   • بطاقة الرئيسية: من التلفون بس — صفر قراءات.
+   • صفحة الشجرة: تبين فوراً من التلفون، وتنقرا من المنصة مرة وحدة بس إذا اللي بالتلفون أقدم من 10 دقايق.
+   • بعد ما تعلّق (أو الكادر يشيل): النسخة اللي بالتلفون تتحدّث بمكانها — بدون قراءة ثانية.
+   • إذا النت مقطوع: آخر نسخة بالتلفون (لحد أسبوع) — وما تنحفظ «شجرة فارغة» بالغلط. */
+const FRESH = 10 * 6e4, KEEP = 7 * 864e5;
+const norm = (d) => ({ o: (d && Array.isArray(d.o) ? d.o : []).filter((e) => e && typeof e === "object") });
+const onPhone = () => vcGet("xmtree", 0, KEEP);   // اللي بالتلفون — بدون أي قراءة
+const keepTree = (t) => vcSet("xmtree", 0, { o: t.o });
+async function getTree(force = false) {
+  const c = !force && vcGet("xmtree", 0, FRESH); if (c) return c;
+  try { const t = norm(await S.api.get("xmas/tree")); keepTree(t); return t; } catch { return onPhone() || { o: [] }; }
+}
+const sig = (t) => `${t.o.length}:${t.o.reduce((m, e) => Math.max(m, +e.at || 0), 0)}`;
 const myUid = () => (S.user && S.user.uid) || "";
+const hungMe = () => { const H = st().hung; return !!(H && typeof H === "object" && H[myUid()]); };   // علّقت من هالتلفون (لكل حساب)
 // 🎄 الكرة باسم الطالب الحقيقي بس (طلب حسن 15:19: «علمود ما تصير تجاوزات وإساءات») — أول اسمين من الاسم الرسمي، وإذا ماكو فمن اسمه بالحساب.
 //    نفس حساب قواعد v6.5 حرفياً (nm2: trim ثم split بالفراغات) — السيرفر يرفض «مجهول» وأي اسم مو اسمه.
 const realName = () => { const p = S.profile || {}; for (const v of [p.officialName, p.name]) { const w = String(v || "").trim().split(/ +/), n = w.length > 1 ? `${w[0]} ${w[1]}` : w[0]; if (n && n.length <= 40) return n; } return ""; };
@@ -116,11 +129,10 @@ export function hook(card, P) {
   $("#xf-tree", card).onclick = () => openTree();
   $("#xf-door", card).onclick = () => openDoors();
   $("#xf-games", card).onclick = () => import("./xmasgames.js").then((m) => m.openGames());
-  // عدد الكرات: من الكاش إذا موجود، وإلا قراءة وحدة (تنحفظ 30 دقيقة)
-  const show = (t) => { const el = $("#xf-tn", card); if (!el) return; const n = t.o.length, mine = t.o.some((e) => e.u === myUid()), td = t.o.filter((e) => e.at >= today0()).length;
-    el.textContent = mine ? `كرتك معلّقة ✨ · ${pl(n, "كرة")}` : n ? `${pl(n, "كرة")}${td ? ` · +${td} اليوم` : ""} — علّق كرتك` : "كون أول واحد يعلّق كرة"; };
-  // شجرة فارغة بالكاش: نتأكد مرة وحدة بالجلسة (حتى ما يبقى «كون أول واحد» 30 دقيقة والشجرة مليانة)
-  if (!S.guest) getTree().then((t) => { show(t); let again = false; try { again = !t.o.length && !sessionStorage.getItem("xf.re"); if (again) sessionStorage.setItem("xf.re", "1"); } catch {} if (again) getTree(true).then(show); }).catch(() => {});
+  // عدد الكرات: من نسخة التلفون بس (صفر قراءات عالمنصة) — تتحدّث كلما الطالب يفتح الشجرة
+  const show = (t) => { const el = $("#xf-tn", card); if (!el) return; const n = t.o.length, mine = hungMe() || t.o.some((e) => e.u === myUid()), td = t.o.filter((e) => e.at >= today0()).length;
+    el.textContent = mine ? `كرتك معلّقة ✨${n ? ` · ${pl(n, "كرة")}` : ""}` : n ? `${pl(n, "كرة")}${td ? ` · +${td} اليوم` : ""} — علّق كرتك` : "علّق كرتك ويا أمنيتك"; };
+  if (!S.guest) { const t = onPhone(); if (t || hungMe()) show(t || { o: [] }); }
 }
 
 /* ---------- 🎄 صفحة الشجرة ---------- */
@@ -133,8 +145,10 @@ export async function openTree() {
       <div class="xf-bar" id="xf-bar"></div>
     </div>`, "full xf-sheet");
   snow($(".xf-snow", b));
-  let tree = { o: [] };
-  try { tree = await getTree(); } catch {}
+  let tree = onPhone() || null;   // من التلفون فوراً
+  if (!tree) tree = await getTree().catch(() => ({ o: [] }));   // أول مرة بس: قراءة وحدة
+  // اللوحة تشتغل على الشجرة الحالية دائماً (حتى لو انقرت نسخة أجدد بالخلفية وهي مفتوحة)
+  const live = { get o() { return tree.o; }, set o(v) { tree = { o: v }; } };
   const draw = (fresh = -1) => {
     const L = tree.o, mine = L.findIndex((e) => e.u === myUid()), td = L.filter((e) => e.at >= today0()).length;
     $("#xf-sub", b).innerHTML = L.length ? `<b>${pl(L.length, "كرة")}</b> من الدفعة${td ? ` · <b>+${td}</b> اليوم` : ""} — اضغط على أي كرة وشوف أمنيتها` : "الشجرة تنتظر أول كرة — كون انت 🤍";
@@ -143,7 +157,7 @@ export async function openTree() {
     $("#xf-bar", b).innerHTML = mine < 0
       ? `<button class="xf-go" id="xf-hang">🎄 علّق كرتك</button><button class="xf-sec" id="xf-doors">🎁 الأبواب <small>${doorsOpen()}/24</small></button>`
       : `<button class="xf-go" id="xf-share">📤 شارك الشجرة وكرتك</button><button class="xf-sec" id="xf-find">✨ وين كرتي</button><button class="xf-sec" id="xf-doors">🎁 <small>${doorsOpen()}/24</small></button>`;
-    const h = $("#xf-hang", b); if (h) h.onclick = () => hangPanel(b, tree, (i) => draw(i));
+    const h = $("#xf-hang", b); if (h) h.onclick = () => hangPanel(b, live, (i) => draw(i));
     const s = $("#xf-share", b); if (s) s.onclick = () => shareStory({ kind: "tree", tree, mine });
     const f = $("#xf-find", b); if (f) f.onclick = () => showBub(mine, true);
     $("#xf-doors", b).onclick = () => openDoors();
@@ -156,18 +170,20 @@ export async function openTree() {
     bub.innerHTML = `<p dir="auto">${e.w ? esc(e.w) : "🎄"}</p><small>${me ? "كرتك ✨" : e.n ? `— ${esc(e.n)}` : "— مجهول"} · ${KIND[e.k] ? KIND[e.k].n : ""} ${CNAME[e.c] || ""}${e.at ? ` · ${ago(e.at)}` : ""}</small>${isStaff() && !me ? `<button class="xf-rm" id="xf-rm">🗑 شيلها</button>` : ""}`;
     bub.hidden = false; bub.style.left = `${Math.max(8, Math.min(S0.width - 8, x))}px`; bub.style.top = `${y}px`;
     bub.classList.toggle("down", y < 90);
-    const rm = $("#xf-rm", bub); if (rm) rm.onclick = () => removeOrn(e, b, () => { tree = { o: tree.o.filter((x) => x !== e) }; draw(); });
+    const rm = $("#xf-rm", bub); if (rm) rm.onclick = () => removeOrn(e, b, () => { tree = { o: tree.o.filter((x) => x !== e) }; keepTree(tree); draw(); });
     if (focus) g.scrollIntoView && g.scrollIntoView({ block: "center", behavior: "smooth" });
   };
   $("#xf-stage", b).onclick = (ev) => { const g = ev.target.closest && ev.target.closest(".xo"); const bub = $("#xf-bub", b); if (g) return showBub(+g.dataset.i); if (bub && !ev.target.closest(".xf-bub")) { bub.hidden = true; $$(".xo.sel", b).forEach((x) => x.classList.remove("sel")); } };
   draw();
-  // تحديث خفيف: إذا الكاش قديم شوية، نجيب الجديد بالخلفية
-  if (!tree.o.length || Math.random() < 0.34) getTree(true).then((t) => { if (!document.body.contains(b) || t.o.length === tree.o.length) return; tree = t; draw(); }).catch(() => {});
+  // 🔄 اللي بالتلفون أقدم من 10 دقايق؟ قراءة وحدة بالخلفية، وإذا تغيّر شي ترسم من جديد
+  if (!vcGet("xmtree", 0, FRESH)) getTree(true).then((t) => { if (!document.body.contains(b) || sig(t) === sig(tree)) return; tree = t; draw(); }).catch(() => {});
 }
 
 function hangPanel(b, tree, done) {
   const unlocked = doorsOpen();
-  let k = 0, c = 0; const who = realName();
+  // 💾 مسودتك (الشكل واللون والأمنية) تنحفظ بالتلفون أول بأول — تسد اللوحة وترجع تلكاها
+  const dr = ((st().draft || {})[myUid()]) || {};
+  let k = KIND[dr.k] && unlocked >= KIND[dr.k].need ? +dr.k : 0, c = COL[dr.c] ? +dr.c : 0; const who = realName();
   const box = document.createElement("div"); box.className = "xf-hang"; box.setAttribute("role", "dialog");
   box.innerHTML = `<div class="xf-hang-in">
       <button class="xf-x" aria-label="إغلاق">✕</button>
@@ -175,28 +191,31 @@ function hangPanel(b, tree, done) {
       <p class="xf-l">الشكل</p><div class="xf-ks">${KIND.map((x, i) => `<button class="xf-k ${i === k ? "on" : ""} ${unlocked < x.need ? "lock" : ""}" data-k="${i}" aria-label="${x.n}">${ornSvg(i, c, 34)}${unlocked < x.need ? `<em>🔒 ${x.need}</em>` : ""}</button>`).join("")}</div>
       <p class="xf-hint">${unlocked < 15 ? `🔓 الأشكال النادرة تنفتح ويا 🎁 الأبواب (فتحت ${unlocked}) — والكرة تتعلّق مرة وحدة، فاختار على راحتك` : "✨ فتحت كل الأشكال النادرة!"}</p>
       <p class="xf-l">اللون</p><div class="xf-cs">${COL.map((x, i) => `<button class="xf-c ${i === c ? "on" : ""}" data-c="${i}" style="--c:${x}" aria-label="${CNAME[i]}"></button>`).join("")}</div>
-      <label class="xf-w"><textarea id="xf-wish" maxlength="90" rows="2" dir="auto" placeholder="أمنيتك للدفعة بـ2027… (اختياري)"></textarea><small id="xf-wn">0/90</small></label>
+      <label class="xf-w"><textarea id="xf-wish" maxlength="90" rows="2" dir="auto" placeholder="أمنيتك للدفعة بـ2027… (اختياري)">${esc(String(dr.w || "").slice(0, 90))}</textarea><small id="xf-wn">${String(dr.w || "").slice(0, 90).length}/90</small></label>
       ${who ? `<p class="xf-who">🎄 تتعلّق باسمك: <b dir="auto">${esc(who)}</b></p>` : `<p class="xf-who no">اسمك مو موجود بحسابك — راجع الممثلية حتى تكدر تعلّق</p>`}
       <button class="xf-go" id="xf-do" ${who ? "" : "disabled"}>علّق على الشجرة 🎄</button>
       <p class="xf-note">الكرة باسمك الحقيقي، والأمنية يشوفها كل طلاب الدفعة · الكادر يشيل أي شي مو مناسب</p>
     </div>`;
   $(".xf-tp", b).appendChild(box); requestAnimationFrame(() => box.classList.add("on"));
   const pv = () => ($("#xf-pv", box).innerHTML = ornSvg(k, c, 92));
+  const draft = (v) => { const D0 = { ...(st().draft || {}) }; if (v) D0[myUid()] = v; else delete D0[myUid()]; save({ draft: D0 }); };
+  const keepDraft = () => draft({ k, c, w: $("#xf-wish", box).value.slice(0, 90) });
   const close = () => { box.classList.remove("on"); setTimeout(() => box.remove(), 260); };
   $(".xf-x", box).onclick = close;
   box.onclick = (e) => { if (e.target === box) close(); };
   $$("[data-k]", box).forEach((x) => (x.onclick = () => {
     const i = +x.dataset.k; if (unlocked < KIND[i].need) return toast(`🔒 «${KIND[i].n}» تنفتح لما تفتح ${KIND[i].need} أبواب 🎁 (فتحت ${unlocked})`);
-    k = i; $$("[data-k]", box).forEach((y) => y.classList.toggle("on", y === x)); pv();
+    k = i; $$("[data-k]", box).forEach((y) => y.classList.toggle("on", y === x)); pv(); keepDraft();
   }));
-  $$("[data-c]", box).forEach((x) => (x.onclick = () => { c = +x.dataset.c; $$("[data-c]", box).forEach((y) => y.classList.toggle("on", y === x)); $$("[data-k]", box).forEach((y) => { y.querySelector("svg").outerHTML = ornSvg(+y.dataset.k, c, 34); }); pv(); }));
-  const wi = $("#xf-wish", box); wi.oninput = () => ($("#xf-wn", box).textContent = `${wi.value.length}/90`);
+  $$("[data-c]", box).forEach((x) => (x.onclick = () => { c = +x.dataset.c; $$("[data-c]", box).forEach((y) => y.classList.toggle("on", y === x)); $$("[data-k]", box).forEach((y) => { y.querySelector("svg").outerHTML = ornSvg(+y.dataset.k, c, 34); }); pv(); keepDraft(); }));
+  const wi = $("#xf-wish", box); wi.oninput = () => { $("#xf-wn", box).textContent = `${wi.value.length}/90`; keepDraft(); };
   $("#xf-do", box).onclick = async () => {
     const btn = $("#xf-do", box); if (btn.disabled || !who) return; btn.disabled = true; btn.textContent = "يتعلّق…";
     const e = { u: myUid(), n: who, w: wi.value.trim().slice(0, 90), k, c, at: Date.now() };
     try {
       await S.api.batch([{ op: "set", path: "xmas/tree", data: { o: UNION(e) }, merge: true }, { op: "set", path: `xmas/tree/by/${myUid()}`, data: { at: NOW } }]);
-      vcDrop("xmtree"); tree.o.push(e); save({ hung: e.at });
+      tree.o.push(e); keepTree(tree); draft(null);   // نسخة التلفون تتحدّث بمكانها (بدون قراءة)، والمسودة تنمسح
+      { const H = st().hung; save({ hung: { ...(H && typeof H === "object" ? H : {}), [myUid()]: e.at } }); }
       close(); done(tree.o.length - 1); burst($(".xf-tp", b));
       toast("🎄 تعلّقت كرتك! شاركها ويا أصحابك");
     } catch (err) {
@@ -212,7 +231,7 @@ async function removeOrn(e, b, done) {
   if (!isStaff()) return;
   try {
     await S.api.batch([{ op: "update", path: "xmas/tree", data: { o: REMOVE(e) } }, { op: "delete", path: `xmas/tree/by/${e.u}` }]);
-    vcDrop("xmtree"); audit("xmas_remove", e.u, String(e.w || "").slice(0, 120)); toast("انشالت — يگدر يعلّق من جديد"); done();
+    audit("xmas_remove", e.u, String(e.w || "").slice(0, 120)); toast("انشالت — يگدر يعلّق من جديد"); done();
   } catch (err) { console.error(err); toast("تعذر", "err"); }
 }
 

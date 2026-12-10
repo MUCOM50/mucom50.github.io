@@ -3115,7 +3115,7 @@ body:has(#sheet-root.open) .hlp-pop{display:none}
 .xf-hang.on{opacity:1}
 .xf-hang-in{position:relative;width:100%;max-width:520px;max-height:92dvh;overflow:auto;padding:22px 18px calc(18px + var(--safe-b));border-radius:24px 24px 0 0;background:linear-gradient(180deg,#183f30,#0c251c);border:1px solid rgba(214,180,108,.35);border-bottom:0;color:#F4EBD9;transform:translateY(30px);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 .xf-hang.on .xf-hang-in{transform:none}
-.xf-x{position:absolute;top:12px;inset-inline-end:12px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);color:#F4EBD9}
+.xf-x{position:absolute;top:12px;inset-inline-end:12px;z-index:2;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.08);color:#F4EBD9}
 .xf-pv{display:grid;place-items:center;height:104px;filter:drop-shadow(0 6px 18px rgba(244,226,176,.35))}
 .xf-l{font-size:.78rem;font-weight:700;color:#D6B46C;margin:10px 2px 6px}
 .xf-ks,.xf-cs{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
@@ -3618,6 +3618,17 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .px-qk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .px-qk button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.78rem;font-weight:700}
 .px-qk i{font-style:normal;font-size:1.15rem}
+/* 💾 «كمّل من وين وقفت» — التمرين والامتحان المحفوظين بالتلفون */
+.px-res{display:flex;gap:8px;align-items:stretch;margin:0 0 10px}
+.px-rs{flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:11px 13px;border-radius:14px;border:1px solid rgba(201,162,91,.6);background:rgba(201,162,91,.13);color:var(--ink);font:inherit;text-align:start;transition:transform .12s}
+.px-rs:active{transform:scale(.98)}
+.px-rs i{font-style:normal;font-size:1.2rem}
+.px-rs span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.px-rs b{font-size:.92rem}
+.px-rs small{font-size:.74rem;line-height:1.45;color:var(--muted)}
+.px-rx{flex:0 0 46px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-size:1rem}
+.os-resume{border:1px solid rgba(201,162,91,.6)!important;background:rgba(201,162,91,.1)!important}
+.os-resume .stn-row{margin-top:10px}
 .px-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin:6px 0 0;font-size:1.02rem;scroll-margin-top:12px}
 .px-h small{font-size:.76rem;font-weight:500;color:var(--muted)}
 .px-ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}

@@ -17,6 +17,7 @@
 //     وهي محطة الـ Handling بالامتحان التجريبي. الرابط: #spot/<id>/bench[:<مهمة>|rnd[:exam]].
 // الأسئلة والأجوبة بـ qbank/_spot_<id> (تنقرا مرة وتبقى بالتلفون لحد ما يتغيّر config/public.spv) — مو بالمستودع العام.
 // الصور بـ data/<id>/sNN.webp بأسماء محايدة (اسم الملف ما يكشف الجواب). التقدّم بالتلفون (صفر كتابات)، والغلط يروح لـ «📕 دفتر أغلاطي».
+// 💾 الامتحان التجريبي والتمرين اللي بنصّهم ينحفظون وحدهم بالتلفون بس، ويرجعون من نفس المكان (runOf/runPut — شوف «الحفظ التلقائي» تحت).
 import { S, vcached, vcGet, vcDrop, pv, isGone, needMember, isStaff, doneSet } from "./state.js";
 import { $, $$, esc, openSheet } from "./ui.js";
 import * as MB from "./mistakes.js";
@@ -34,7 +35,7 @@ const nDay = (n) => cnt(n, "يوم", "يومين", "أيام"), nLab = (n) => cn
 const impTxt = (a, b) => [a ? cnt(a, "صورة وحدة", "صورتين", "صور").replace(/^(\d+) صورة وحدة$/, "$1 صورة") : "", b ? cnt(b, "سؤال واحد", "سؤالين", "أسئلة").replace(/^(\d+) سؤال واحد$/, "$1 سؤال") : ""].filter(Boolean).join(" و");
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-let D = null, ID = "", R = null, TM = null, EX = null, LECS = null, VN = 0, CARDL = false;
+let D = null, ID = "", R = null, TM = null, OFF = null, EX = null, LECS = null, VN = 0, CARDL = false;
 
 /* ---------- البيانات والتقدّم ---------- */
 const MEM = new Map(); // نسخة بالذاكرة (ليلة الامتحان بالزون تسأل كل دقيقة)
@@ -60,6 +61,26 @@ const st = () => stOf(ID);
 const put = (f) => putOf(ID, f);
 const imgOf = (it) => `data/${ID}/${it.img}.webp`;
 const mid = (k) => `spot:${ID}:${k}`;
+// 💾 الحفظ التلقائي — بالتلفون بس (طلب حسن 15:36: «اريد حفظ تلقائي لجهاز الطالب مو عالمنصة»)، صفر كتابات عالمنصة:
+//    الامتحان التجريبي (OSPE والسريع) والتمرين (Spot/Oral) اللي بنصّهم ينحفظون أول بأول بـ localStorage.
+//    إذا التطبيق انسد، أو التلفون طفى، أو طلع من الخانة: «⏸️ كمّل من وين وقفت» — نفس المحطة، نفس اللي كتبه، ونفس تصحيحه.
+//    الـ OSPE يرجع بنفس الوقت الباقي، وساعته توكف إذا طلع من التطبيق وتكمل لما يرجع. المحطة العملية ترجع من أولها (البنچ ما ينحفظ بنصّه).
+//    الطلعة المقصودة (‹ مرتين) تلغي الامتحان، والنتيجة تمسحه، ويبقى يومين بالكثير. المحطات تنحفظ بمفاتيحها بس وترجع من نفس البيانات.
+const RKo = (kind, id = ID) => `mucom50.spot.${kind}.${id}.${(S.user && S.user.uid) || "x"}`;
+function runOf(id, kind) { try { const r = JSON.parse(localStorage.getItem(RKo(kind, id)) || "null"); if (r && r.v === 1 && Date.now() - (r.at || 0) < 2 * DAY) return r; if (r) localStorage.removeItem(RKo(kind, id)); } catch {} return null; }
+const runPut = (kind, r) => { try { localStorage.setItem(RKo(kind), JSON.stringify({ ...r, v: 1, at: Date.now() })); } catch {} };
+const runDrop = (kind) => { try { localStorage.removeItem(RKo(kind)); } catch {} };
+const pOut = (path) => path.map((q) => (q.rest ? { rest: 1 } : { no: q.no, t: q.t, k: q.t === "bench" ? q.it.id : q.it.k }));
+function pIn(path) {
+  const src = { spot: D.spot, oral: D.oral, steps: D.steps, bench: bTasks(D) }, out = [];
+  for (const q of Array.isArray(path) ? path : []) {
+    if (q.rest) { out.push({ rest: true }); continue; }
+    const it = (src[q.t] || []).find((i) => (q.t === "bench" ? i.id : i.k) === q.k); if (!it) return null; // البيانات تغيّرت (نسخة جديدة)
+    out.push({ no: q.no, t: q.t, it });
+  }
+  return out.length ? out : null;
+}
+const runTxt = (r) => { if (r.ph === "mark" || r.ph === "over") return "باقي تصحّح ورقتك"; const P = (r.M && r.M.path) || [], q = P[r.p] || {}, n = P.slice(0, (r.p || 0) + 1).filter((z) => !z.rest).length; return q.rest ? `محطة استراحة · خلصت ${n}/10` : `محطة ${q.no} · ${n}/10`; };
 // 📕 الغلطة تروح للدفتر (ترجعلك بالمراجعة المتباعدة)، والصح يحسب مراجعة ناجحة
 function toBook(it, ok, kind) {
   try {
@@ -172,6 +193,7 @@ function reviewTasks(d, x, t) {
   ].filter(Boolean);
 }
 function nextOf(id, d, x, my, now = Date.now()) {
+  const rn = runOf(id, "run"); if (rn) return { t: `⏸️ كمّل ${rn.kind === "ospe" ? "امتحانك التجريبي" : "التجريبي السريع"} — ${runTxt(rn)}`, go: "resume" };
   if (!x.rd) return { t: "📋 اقرأ موعدك وشكل الامتحان", go: "info" };
   const P = planOf(id, d, my, now), y = stOf(id);
   if (P && !P.over) {
@@ -209,15 +231,15 @@ export async function hubCard(el) {
   if (S.guest || !S.profile) { el.innerHTML = ""; return; }
   const sp = (await activeSpots().catch(() => []))[0];
   if (!sp) { el.innerHTML = ""; return; }
-  const d = peek(sp.id), my = sp.my, cd = cdOf(my), r = d ? ready(d, stOf(sp.id)) : null, nx = d ? nextOf(sp.id, d, stOf(sp.id), my) : null, x = sp.x, ar = arOf(x.title);
+  const d = peek(sp.id), my = sp.my, cd = cdOf(my), r = d ? ready(d, stOf(sp.id)) : null, nx = d ? nextOf(sp.id, d, stOf(sp.id), my) : null, x = sp.x, ar = arOf(x.title), rs = !!(nx && nx.go === "resume");
   el.innerHTML = `<article class="px-card" id="px-card" tabindex="0" role="button">
     <div class="px-c-top"><span class="px-badge">🧫 ${badgeOf(my)}</span>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
     <h3>الامتحان العملي ${ar ? `<span>${esc(lil(ar))}</span>` : `<bdi dir="ltr">${esc(x.title)}</bdi>`}</h3>
     <div class="px-c-when">📍 ${my ? `موعدك <b>${whenH(my)}</b>${my.room ? `<small>${esc(my.room)}</small>` : ""}` : `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} <bdi dir="ltr">${dm(x.st)} – ${dm(x.en)}</bdi><small>كل كروب بموعده — شوف التوزيع بالخانة</small>`}</div>
     ${r ? `<div class="px-prog"><div class="px-pbar"><i style="width:${r.pct}%"></i></div><b>جاهزيتك <bdi dir="ltr">${r.pct}%</bdi></b></div>` : ""}
     ${nx ? `<p class="px-c-next">الخطوة الجاية: <b>${esc(nx.t)}</b></p>` : ""}
-    <div class="px-c-act"><button class="btn primary" type="button">${r && r.pct ? "كمّل التحضير ←" : "افتح خانة الامتحان ←"}</button></div></article>`;
-  const go = () => openSpot(sp.id, nx && r && r.pct ? { to: nx.go } : {});
+    <div class="px-c-act"><button class="btn primary" type="button">${rs ? "كمّل الامتحان ←" : r && r.pct ? "كمّل التحضير ←" : "افتح خانة الامتحان ←"}</button></div></article>`;
+  const go = () => openSpot(sp.id, rs || (nx && r && r.pct) ? { to: nx.go } : {});
   $("#px-card", el).onclick = go;
   $("#px-card", el).onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
 }
@@ -257,7 +279,7 @@ export async function openSpot(id = "mp1", opt = {}) {
   if (!D) { R.innerHTML = `<div class="empty"><p>المحاكي ما وصل لتلفونك بعد. تأكد من النت وارجع جرّب.</p></div>`; return; }
   if (opt.to) goTo(opt.to); else home();
 }
-function stopT() { if (TM) clearInterval(TM); TM = null; }
+function stopT() { if (TM) clearInterval(TM); TM = null; if (OFF) { const f = OFF; OFF = null; f(); } }
 function view(html, back = home, dark = false) {
   stopT(); VN++; R.innerHTML = html; R.scrollTop = 0;
   const sh = R.closest(".sheet"); if (sh) { sh.scrollTop = 0; sh.classList.toggle("px-dark", dark); }
@@ -286,6 +308,7 @@ function goTo(g, here = home) {
     case "wrong": return redo(here);
     case "book": return MB.open({ sk: SK });
     case "mock": return mockSetup(here);
+    case "resume": return a === "drill" ? resumeDrill(here) : resumeRun(here);
     case "spotm": return spotMenu("", here);
     case "oralm": return oralMenu("", here);
     default: return home();
@@ -327,6 +350,7 @@ function home() {
   const sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, oOk = D.oral.filter((i) => x.o[i.k] === 1).length, HI = hItems(D), hOk = HI.filter((i) => (x.h[i.k] || 0) >= 1).length, BT = bTasks(D), bOk = BT.filter((t) => (x.h[`b:${t.id}`] || 0) >= 1).length;
   const wrong = wrongOf(D, x), last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length, nV = (D.vids || []).length, iS = sp.filter((i) => i.imp).length, iO = D.oral.filter((i) => i.imp).length;
   const mc = MB.counts(SK), P = planOf(ID, D, my), over = !!(P && P.over), nx = over ? null : nextOf(ID, D, x, my), td = P && !over ? P.days[0] : null, ar = arOf(D.title || (EX && EX.x.title));
+  const dr = runOf(ID, "drill");
   const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس" : td.kind === "review" ? "اليوم: مراجعة + امتحان تجريبي" : `اليوم: ${td.labs.map((l) => `Lab ${l}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
   view(`<header class="px-hero">
       <div class="px-h1"><span class="px-eb">خانة الامتحان</span><span class="px-brand" dir="ltr">MUCOM 50</span></div>
@@ -337,6 +361,7 @@ function home() {
         <div><b>جاهزيتك</b><small>عرفت <bdi dir="ltr">${ok}/${sp.length}</bdi> صورة · <bdi dir="ltr">Oral ${oOk}/${D.oral.length}</bdi> · <bdi dir="ltr">Handling ${hOk}/${HI.length}</bdi>${last ? ` · آخر تجريبي <bdi dir="ltr">${last.pct != null ? `${last.pct}%` : `${last.sc}/10`}</bdi>` : ""}</small></div></div>
       ${over ? `<p class="px-over">✓ خلص امتحانك — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button class="px-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(nx.t)}</b></span><i aria-hidden="true">←</i></button>`}
     </header>
+    ${dr ? `<div class="px-res"><button class="px-rs" data-go="resume:drill"><i aria-hidden="true">▶️</i><span><b>كمّل تمرينك من وين وقفت</b><small>${dr.kind === "oral" ? "🗣️ Oral" : dr.kind === "mix" ? "🔁 مراجعة" : "🔬 Spot"} · وصلت <bdi dir="ltr">${dr.i}/${(dr.L || []).length}</bdi> · محفوظ بتلفونك</small></span></button><button class="px-rx" data-rx="drill" aria-label="انسى هالتمرين">✕</button></div>` : ""}
     <div class="px-qk"><button data-go="info:fmt"><i aria-hidden="true">📝</i>شكل الامتحان</button><button data-go="info:dist"><i aria-hidden="true">🗓️</i>توزيع المجاميع</button><button data-go="info:mat"><i aria-hidden="true">📚</i>المادة</button></div>
     <h3 class="px-h">شلون تدرس؟ <small>كل الطرق على نفس مادة الامتحان — اختار اللي يناسبك</small></h3>
     <div class="px-ways">
@@ -358,6 +383,7 @@ function home() {
     ${hintsBox(false)}
     <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة · 📌 = مأشّر مهم (الدكتورة، أو صور تجي بالامتحان)</p>`, home, true);
   bindGo(R, home);
+  $$("[data-rx]", R).forEach((b) => (b.onclick = () => { runDrop(b.dataset.rx); home(); }));
 }
 function labRow(s) {
   const nV = (D.vids || []).filter((v) => v.lab === s.l).length, m = Math.round(s.m * 100);
@@ -609,15 +635,19 @@ function openVid(v) {
   document.body.appendChild(z);
 }
 
-function practice(list, kind, back) {
+function practice(list, kind, back, R0 = null) {
   if (!list.length) return back();
-  let i = 0, right = 0;
+  let i = R0 ? Math.min(R0.i || 0, list.length) : 0, right = R0 ? R0.right || 0 : 0;
+  // 💾 مكانك بالتمرين ينحفظ بالتلفون (من أول سؤال تجاوبه) — إذا طلعت، الخانة تكلك «▶️ كمّل تمرينك»
+  const snap = () => { if (i > 0) runPut("drill", { kind, i, right, L: list.map((it) => [it._k || (kind === "oral" ? "oral" : "spot"), it.k]) }); };
   const show = () => {
     if (i >= list.length) {
+      runDrop("drill");
       view(`${bar(kind === "oral" ? "🗣️ Oral" : "🔬 Spot")}<div class="stn-end"><p class="stn-big">${right}/${list.length}</p><p>عرفت ${pl(right, "سؤال")} من ${list.length}</p>
         <div class="stn-row"><button class="btn primary" id="stn-again">مرة ثانية</button><button class="btn" id="stn-out">رجوع</button></div></div>`, back);
       $("#stn-again", R).onclick = () => practice(shuffle(list), kind, back); $("#stn-out", R).onclick = () => back(); return;
     }
+    snap();
     const it = list[i], k = it._k || kind;
     view(`${bar(k === "oral" ? "🗣️ Oral" : "🔬 Spot", `${i + 1}/${list.length}`)}<div class="stn-line"><i style="width:${(i / list.length) * 100}%"></i></div>
       ${card(it, k)}
@@ -747,9 +777,11 @@ const hush = () => { try { if (canSay()) speechSynthesis.cancel(); } catch {} };
 function mockSetup(back = home) {
   const c = ocfg();
   const paint = () => {
-    const os = c.mode === "ospe", hb = bTasks(D).length;
+    const os = c.mode === "ospe", hb = bTasks(D).length, rn = runOf(ID, "run");
     if (os && !c.sec) c.sec = 60;
     view(`${bar("🎯 امتحان تجريبي")}
+      ${rn ? `<div class="stn-card os-resume"><p class="stn-kind">⏸️ عندك امتحان ما خلص — محفوظ بتلفونك</p><p><b>${rn.kind === "ospe" ? "🎯 OSPE" : "⚡ تدريب سريع"}</b> · ${runTxt(rn)}</p>
+        <div class="stn-row"><button class="btn primary" id="os-rs">▶️ كمّله</button><button class="btn" id="os-rx">الغيه</button></div><p class="muted small">إذا بديت امتحان جديد، هذا ينمسح.</p></div>` : ""}
       <div class="bn-modes" role="radiogroup" aria-label="نوع الامتحان">
         <button class="bn-md ${os ? "on" : ""}" data-md="ospe" role="radio" aria-checked="${os}"><b>🎯 OSPE حقيقي</b><small>الجرس ينقلك · تكتب بالورقة · تصحّح بالنهاية</small></button>
         <button class="bn-md ${os ? "" : "on"}" data-md="quick" role="radio" aria-checked="${!os}"><b>⚡ تدريب سريع</b><small>تشوف الجواب بعد كل محطة</small></button>
@@ -770,8 +802,28 @@ function mockSetup(back = home) {
     if (w) w.onchange = () => { c.write = w.checked; osave(c); paint(); };
     if (sn) sn.onchange = () => { c.snd = sn.checked; osave(c); };
     $("#stn-go", R).onclick = () => { if (c.snd) { const a = actx(); if (a && a.resume) a.resume().catch(() => {}); } if (c.mode === "ospe") ospe(c, back); else mock(c.sec, back); };
+    const rs = $("#os-rs", R), rx = $("#os-rx", R);
+    if (rs) rs.onclick = () => resumeRun(back);
+    if (rx) rx.onclick = () => { runDrop("run"); paint(); };
   };
   paint();
+}
+// ⏸️ يرجّع الامتحان أو التمرين المحفوظ بالتلفون
+function resumeRun(back = home) {
+  const r = runOf(ID, "run"), path = r && D && pIn(r.M && r.M.path);
+  if (!r || !path) { runDrop("run"); return home(); }
+  const M = { start: r.M.start, end: r.M.end, path, res: r.M.res || {}, ans: r.M.ans || {}, br: r.M.br || {}, mk: r.M.mk || null, t0: r.M.t0 || Date.now() };
+  if (r.kind !== "ospe") return mock(+r.sec || 0, back, { M, p: +r.p || 0 });
+  const c = { ...ocfg(), ...(r.c || {}) };
+  if (c.snd) { const a = actx(); if (a && a.resume) a.resume().catch(() => {}); }
+  return ospe(c, back, { M, p: +r.p || 0, ph: r.ph || "run", left: r.left });
+}
+function resumeDrill(back = home) {
+  const r = runOf(ID, "drill"); if (!r || !D) return home();
+  const src = { spot: D.spot, oral: D.oral }, L = []; let i = 0;
+  (Array.isArray(r.L) ? r.L : []).forEach((e, n) => { const [k, key] = Array.isArray(e) ? e : []; const it = (src[k] || []).find((q) => q.k === key); if (!it) return; if (n < (r.i || 0)) i++; L.push({ ...it, _k: k }); });
+  if (!L.length || i >= L.length) { runDrop("drill"); return home(); }
+  practice(L, r.kind || "spot", back, { i, right: Math.min(r.right || 0, i) });
 }
 function buildMock() {
   const x = st(), labs = shuffle([...new Set(D.spot.map((i) => i.lab))]).slice(0, 8);
@@ -786,8 +838,10 @@ function buildMock() {
   const path = []; order.forEach((no, n) => { if (rest.includes(n)) path.push({ rest: true }); path.push({ no, ...st10[no - 1] }); });
   return { start, end: order[9], path, res: {} };
 }
-function mock(sec, back = home) {
-  const M = buildMock(); let p = 0;
+function mock(sec, back = home, R0 = null) {
+  const M = R0 ? R0.M : buildMock(); let p = R0 ? Math.max(0, R0.p) : 0;
+  // 💾 كل محطة تبدي تنحفظ بالتلفون — إذا انقطع يرجع لنفس المحطة بوقتها الكامل
+  const snap = () => runPut("run", { kind: "quick", sec, p, M: { start: M.start, end: M.end, path: pOut(M.path), res: M.res, br: M.br || {} } });
   const dots = (cur) => `<div class="stn-rot" dir="ltr">${Array.from({ length: 10 }, (_, n) => n + 1).map((n) => `<i class="${n === cur ? "cur" : M.res[n] != null ? "dn" : ""}">${n}</i>`).join("")}</div>`;
   const timer = (onEnd) => {
     if (!sec) return;
@@ -802,6 +856,7 @@ function mock(sec, back = home) {
   const quit = () => { stopT(); back(); };
   const next = () => { p++; p < M.path.length ? station() : sheet(); };
   const station = () => {
+    snap();
     const s = M.path[p], tm = sec ? `<div class="stn-tm"><i></i><span></span></div>` : "";
     if (s.rest) {
       view(`${bar("🎯 امتحان تجريبي")}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس، وبعدها كمّل ويّا السهم.</p>${tm}</div><button class="btn primary block" id="stn-n">كمّل ←</button>`, quit);
@@ -847,7 +902,7 @@ function mock(sec, back = home) {
   const sheet = () => {
     const sc = Object.values(M.res).filter((v) => v === 1).length, ic = { spot: "🔬", oral: "🗣️", steps: "🧫", bench: "🧫" }, byNo = {};
     M.path.forEach((q) => { if (!q.rest) byNo[q.no] = q; });
-    if (!M.saved) { M.saved = 1; put((x) => { x.m = [{ at: Date.now(), sc }, ...(x.m || [])].slice(0, 10); }); }
+    if (!M.saved) { M.saved = 1; runDrop("run"); put((x) => { x.m = [{ at: Date.now(), sc }, ...(x.m || [])].slice(0, 10); }); }
     view(`${bar("🎯 ورقة الإجابة")}<div class="stn-end"><p class="stn-big">${sc}/10</p><p>بديت بمحطة <b>${M.start}</b> وخلصت بمحطة <b>${M.end}</b> — كل جواب بخانة رقم محطته.</p></div>
       <div class="stn-sheet" dir="ltr">${Array.from({ length: 10 }, (_, n) => n + 1).map((n) => { const q = byNo[n]; return `<button class="stn-box ${M.res[n] === 1 ? "y" : "n"} ${n === M.start ? "st" : ""}" data-no="${n}"><small>${n}</small><b>${M.res[n] === 1 ? "✓" : "✗"}</b><i>${ic[q.t]}</i></button>`; }).join("")}</div>
       <p class="muted small">اضغط أي خانة حتى تشوف محطتها وجوابها.</p>
@@ -865,44 +920,62 @@ function mock(sec, back = home) {
       reveal(R); bindFig(R); $("#stn-bk", R).onclick = sheet;
     }));
   };
-  station();
+  if (p >= M.path.length) sheet(); else station();
 }
 
 /* ---------- 🎯 OSPE حقيقي: الجرس · ورقة الإجابة · التصحيح ---------- */
-function ospe(c, back = home) {
-  const M = buildMock(); M.ans = {}; M.br = {}; M.t0 = Date.now();
-  let p = -1, armed = 0;
+function ospe(c, back = home, R0 = null) {
+  const M = R0 ? R0.M : buildMock(); if (!R0) { M.ans = {}; M.br = {}; M.t0 = Date.now(); }
+  let p = R0 ? R0.p : -1, armed = 0, cur = null, KT = 0;
   const secOf = (s) => (s.t === "bench" ? Math.max(c.sec, bsec()) : c.sec);
   const dots = (cur) => `<div class="stn-rot" dir="ltr">${Array.from({ length: 10 }, (_, n) => n + 1).map((n) => `<i class="${n === cur ? "cur" : M.path.slice(0, p).some((q) => q.no === n) ? "dn" : ""}">${n}</i>`).join("")}</div>`;
   const QN = `<p class="os-quit" hidden>اضغط ‹ مرة ثانية حتى تطلع — الامتحان ينلغي</p>`;
   // ⏩ تسريع الوقت (طلب حسن 13:59): يخلّص وقت المحطة هسه ويرن الجرس — للاستراحة، لانتظار الجرس، أو إذا خلصت قبل الوقت
   let FF = null;
   const TMH = (t) => `<div class="os-tmr"><div class="stn-tm"><i></i><span></span></div><button class="os-ff" id="os-ff">${t}</button></div>`;
-  // الرجوع بنص الامتحان: ضغطتين (مثل ما تطلع من القاعة)
-  const quit = () => { if (Date.now() - armed < 3000) { stopT(); hush(); return back(); } armed = Date.now(); const n = $(".os-quit", R); if (n) { n.hidden = false; setTimeout(() => { if (n.isConnected) n.hidden = true; }, 3000); } };
-  const clock = (secs, onEnd) => {
-    const t0 = Date.now(); let last = -1;
+  // 💾 كل شي ينحفظ بالتلفون أول بأول: المحطة، الوقت الباقي، اللي كتبته، ورقة البنچ، وتصحيحك
+  const snap = (ph, left = 0) => runPut("run", { kind: "ospe", c, p, ph, left: Math.max(0, Math.round(left * 10) / 10), M: { start: M.start, end: M.end, path: pOut(M.path), ans: M.ans, br: M.br, mk: M.mk || null, t0: M.t0 } });
+  M.sv = () => snap("mark");
+  const soon = () => { clearTimeout(KT); KT = setTimeout(() => { if (cur) snap(cur.ph, cur.left()); }, 350); };
+  // الرجوع بنص الامتحان: ضغطتين (مثل ما تطلع من القاعة) — وهالطلعة تلغيه (ينمسح من التلفون)
+  const quit = () => { if (Date.now() - armed < 3000) { stopT(); hush(); runDrop("run"); return back(); } armed = Date.now(); const n = $(".os-quit", R); if (n) { n.hidden = false; setTimeout(() => { if (n.isConnected) n.hidden = true; }, 3000); } };
+  // الساعة (total = وقت المحطة الكامل للشريط): توكف إذا التطبيق انخفى (مكالمة، قفل الشاشة…) وتكمل من نفس الثانية لما يرجع
+  const clock = (secs, onEnd, ph = "run", total = secs) => {
+    let t0 = Date.now(), hid = document.hidden ? Date.now() : 0, last = -1, sv = Date.now();
+    const leftNow = () => Math.max(0, secs - ((hid || Date.now()) - t0) / 1000);
+    cur = { ph, left: leftNow };
     FF = () => { FF = null; stopT(); onEnd(); };
     const fb = $("#os-ff", R); if (fb) fb.onclick = () => { fb.disabled = true; if (FF) FF(); };
+    const vis = () => { if (document.hidden) { if (!hid) { hid = Date.now(); snap(ph, leftNow()); } } else if (hid) { t0 += Date.now() - hid; hid = 0; } };
+    const bye = () => snap(ph, leftNow());
+    document.addEventListener("visibilitychange", vis); addEventListener("pagehide", bye);
+    OFF = () => { document.removeEventListener("visibilitychange", vis); removeEventListener("pagehide", bye); cur = null; };
     const run = () => {
-      if (!R.isConnected) return stopT();
-      const left = Math.max(0, secs - (Date.now() - t0) / 1000), L = Math.ceil(left), b = $(".stn-tm i", R), sp = $(".stn-tm span", R), box = $(".stn-tm", R);
-      if (b) b.style.width = `${(left / secs) * 100}%`; if (sp) sp.textContent = `${Math.floor(L / 60)}:${String(L % 60).padStart(2, "0")}`;
+      if (!R.isConnected) { snap(ph, leftNow()); return stopT(); }
+      const left = leftNow(), L = Math.ceil(left), b = $(".stn-tm i", R), sp = $(".stn-tm span", R), box = $(".stn-tm", R);
+      if (b) b.style.width = `${Math.min(100, (left / total) * 100)}%`; if (sp) sp.textContent = `${Math.floor(L / 60)}:${String(L % 60).padStart(2, "0")}`;
       if (box) box.classList.toggle("low", L <= 10);
-      if (L !== last && [10, 3, 2, 1].includes(L)) { last = L; tick(c.snd); }
+      if (L !== last && [10, 3, 2, 1].includes(L) && !hid) { last = L; tick(c.snd); }
+      if (Date.now() - sv > 2000) { sv = Date.now(); snap(ph, left); }
       if (left <= 0) { stopT(); onEnd(); }
     };
-    TM = setInterval(run, 200); run();
+    snap(ph, secs); TM = setInterval(run, 200); run();
   };
   const ring = () => { bell(c.snd); hush(); next(); };
   const next = () => { p++; if (p < M.path.length) station(); else over(); };
-  const keep = () => $$(".os-in", R).forEach((t) => (t.oninput = () => { (M.ans[t.dataset.no] || (M.ans[t.dataset.no] = []))[+t.dataset.i] = t.value; }));
-  const station = () => {
+  const keep = () => $$(".os-in", R).forEach((t) => (t.oninput = () => { (M.ans[t.dataset.no] || (M.ans[t.dataset.no] = []))[+t.dataset.i] = t.value; soon(); }));
+  const was = (no, i) => esc(String((M.ans[no] || [])[i] || ""));   // اللي كتبه قبل (إذا رجع من الحفظ)
+  // left0: الوقت الباقي إذا رجع من الحفظ · ph0 «wait»: سلّم البنچ وينتظر الجرس
+  const station = (left0 = null, ph0 = "run") => {
     const s = M.path[p], secs = secOf(s), t0 = Date.now(), nth = M.path.slice(0, p + 1).filter((q) => !q.rest).length;
-    if (s.rest) { view(`${bar("🎯 OSPE")}${QN}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس — الجرس ينقلك.</p>${TMH("⏩ سرّع الاستراحة")}</div>`, quit); return clock(secs, ring); }
+    const L0 = left0 == null ? secs : Math.max(0, Math.min(secs, +left0 || 0));
+    if (s.rest) { view(`${bar("🎯 OSPE")}${QN}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس — الجرس ينقلك.</p>${TMH("⏩ سرّع الاستراحة")}</div>`, quit); return clock(L0, ring, "run", secs); }
     const head = `<div class="stn-sthead"><div class="stn-num"><small>محطة</small><b>${s.no}</b></div>${dots(s.no)}</div>`, ttl = bar("🎯 OSPE", `${nth}/10`);
     if (s.t === "bench") {
       view(`${ttl}${QN}${head}<p class="stn-kind" dir="ltr">🧫 Practical skills · Handling of bacterial cultures</p><div id="bn-host"></div>`, quit);
+      const waitBell = (left) => { $("#bn-host", R).innerHTML = `<div class="stn-rest"><p class="stn-big">✋</p><h3>سلّمت للممتحن</h3><p class="muted">انتظر الجرس — ما تتحرك قبله.</p>${TMH("⏩ سرّع للجرس")}</div>`; clock(left, ring, "wait"); };
+      if (ph0 === "wait" && M.br[s.no]) return waitBell(L0);
+      snap("run", secs);   // 💾 البنچ ما ينحفظ بنصّه: إذا انقطع، المحطة ترجع من أولها بوقتها الكامل
       const vn = VN;
       import("./bench.js").then((BN) => {
         if (vn !== VN) return;
@@ -911,8 +984,7 @@ function ospe(c, back = home) {
           M.br[s.no] = res; saveBench(res);
           const left = secs - (Date.now() - t0) / 1000 - (res.ff || 0);   // ⏩ التبريد المسرَّع انحسب من وقت المحطة
           if (left < 1) return ring();
-          $("#bn-host", R).innerHTML = `<div class="stn-rest"><p class="stn-big">✋</p><h3>سلّمت للممتحن</h3><p class="muted">انتظر الجرس — ما تتحرك قبله.</p>${TMH("⏩ سرّع للجرس")}</div>`;
-          clock(left, ring);
+          waitBell(left);
         } });
       }).catch(() => ring());
       return;
@@ -920,22 +992,27 @@ function ospe(c, back = home) {
     if (s.t === "oral") {
       view(`${ttl}${QN}${head}${TMH("⏩ خلصت — سرّع للجرس")}<div class="stn-card os-oral"><p class="stn-kind">🗣️ Oral — الممتحن يسألك</p><p class="stn-q" dir="ltr">${esc(s.it.q)}</p>
         ${canSay() ? `<button class="btn ghost" id="os-say">🔊 اسمع السؤال مرة ثانية</button>` : ""}<p class="muted small">جاوب بصوتك مثل قدّام الممتحن${c.write ? "، وإذا تحب اكتب رؤوس أقلام:" : "."}</p>
-        ${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="0" rows="3" dir="ltr" placeholder="Key points…"></textarea>` : ""}</div>`, quit);
+        ${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="0" rows="3" dir="ltr" placeholder="Key points…">${was(s.no, 0)}</textarea>` : ""}</div>`, quit);
       if (c.snd && canSay()) setTimeout(() => { if (R.isConnected) say(s.it.q); }, 450);
       const sy = $("#os-say", R); if (sy) sy.onclick = () => say(s.it.q);
     } else {
       view(`${ttl}${QN}${head}${TMH("⏩ خلصت — سرّع للجرس")}<div class="stn-card">${fig(s.it)}<p class="stn-kind" dir="ltr">Station ${s.no}</p>
-        <ol class="stn-qs os-qs" dir="ltr">${s.it.q.map((q, i) => `<li><span>${esc(q)}</span>${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="${i}" rows="2" dir="ltr" placeholder="${s.no}${s.it.q.length > 1 ? "abc"[i] : ""} — your answer"></textarea>` : ""}</li>`).join("")}</ol></div>`, quit);
+        <ol class="stn-qs os-qs" dir="ltr">${s.it.q.map((q, i) => `<li><span>${esc(q)}</span>${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="${i}" rows="2" dir="ltr" placeholder="${s.no}${s.it.q.length > 1 ? "abc"[i] : ""} — your answer">${was(s.no, i)}</textarea>` : ""}</li>`).join("")}</ol></div>`, quit);
       bindFig(R);
       const nx = M.path.slice(p + 1).find((q) => q.t === "spot"); if (nx) { const im = new Image(); im.src = imgOf(nx.it); }
     }
-    keep(); clock(secs, ring);
+    keep(); clock(L0, ring, "run", secs);
   };
   const over = () => {
-    stopT(); hush();
+    stopT(); hush(); snap("over");
     view(`${bar("🎯 OSPE")}<div class="stn-end"><p class="stn-big">🔔</p><h3>انتهى الامتحان</h3><p>بديت بمحطة <b>${M.start}</b> وخلصت بمحطة <b>${M.end}</b>.</p><p class="muted">هسه صحّح ورقتك مثل الممتحن: جوابك جنب الجواب النموذجي.</p></div><button class="btn primary block" id="os-mark">✍️ صحّح ورقتي</button>`, back);
     $("#os-mark", R).onclick = () => marking(M, c, back);
   };
+  if (R0) {   // ⏸️ رجع من الحفظ: نفس المكان
+    if (R0.ph === "mark") return marking(M, c, back);
+    if (R0.ph === "over" || p >= M.path.length) return over();
+    p = Math.max(0, p); return station(R0.left, R0.ph);
+  }
   // قبل الجرس الأول: ورقة التعليمات ومحطتك الأولى
   view(`${bar("🎯 OSPE")}<div class="stn-end"><p class="stn-kind">محطتك الأولى</p><p class="stn-big">${M.start}</p><p>بعدها تمشي ويّا السهم لحد محطة <b>${M.end}</b> · ${c.sec >= 60 ? (c.sec % 60 ? `${Math.floor(c.sec / 60)}:${String(c.sec % 60).padStart(2, "0")} دقيقة` : `${c.sec / 60 === 1 ? "دقيقة" : "دقيقتين"}`) : `${c.sec} ثانية`} لكل محطة</p><p class="muted small">${M.path.filter((q) => q.rest).length} محطات استراحة بالطريق. أول ما تضغط يبدي الوقت.</p></div><button class="btn primary block stn-start" id="os-go">🔔 ابدأ</button>`, back);
   $("#os-go", R).onclick = () => { if (c.snd) { const a = actx(); if (a && a.resume) a.resume().catch(() => {}); } next(); };
@@ -946,6 +1023,7 @@ function marking(M, c, back) {
   const byNo = {}; M.path.forEach((q) => { if (!q.rest) byNo[q.no] = q; });
   const nos = Object.keys(byNo).map(Number).sort((a, b) => a - b), mxOf = (q) => (q.t === "spot" ? q.it.q.length : 2);
   if (!M.mk) { M.mk = {}; nos.forEach((n) => { const q = byNo[n], A = M.ans[n] || []; M.mk[n] = q.t === "bench" ? [benchMk(M.br[n])] : q.t === "oral" ? [null] : q.it.q.map((_, i) => (c.write && !String(A[i] || "").trim() ? 0 : null)); }); }
+  if (M.sv) M.sv();   // 💾 التصحيح ينحفظ بالتلفون — إذا طلعت ترجع لنفس الورقة
   const sum = () => nos.reduce((a, n) => a + M.mk[n].reduce((b, v) => b + (v || 0), 0), 0), mx = nos.reduce((a, n) => a + mxOf(byNo[n]), 0), left = () => nos.reduce((a, n) => a + M.mk[n].filter((v) => v == null).length, 0);
   const btns = (n, i, vals) => `<div class="os-btns" role="group">${vals.map(([v, t]) => `<button class="${M.mk[n][i] === v ? "on" : ""} ${v === 0 ? "z" : ""}" data-n="${n}" data-i="${i}" data-v="${v}">${t}</button>`).join("")}</div>`;
   const yours = (n, i) => { const a = String((M.ans[n] || [])[i] || "").trim(); return c.write ? `<p class="os-your" dir="ltr">${a ? esc(a) : "<span class='muted'>— ما كتبت شي</span>"}</p>` : ""; };
@@ -964,7 +1042,7 @@ function marking(M, c, back) {
       ${nos.map(row).join("")}<button class="btn primary block" id="os-done" ${L ? "disabled" : ""}>${L ? `صحّح الباقي (${L})` : "✓ خلصت التصحيح — طلّع النتيجة"}</button>`, back);
     if (keepY) { R.scrollTop = y; if (sh) sh.scrollTop = sy; }
     bindFig(R);
-    $$("[data-v]", R).forEach((b) => (b.onclick = () => { M.mk[b.dataset.n][+b.dataset.i] = +b.dataset.v; paint(true); }));
+    $$("[data-v]", R).forEach((b) => (b.onclick = () => { M.mk[b.dataset.n][+b.dataset.i] = +b.dataset.v; if (M.sv) M.sv(); paint(true); }));
     $$("[data-sheet]", R).forEach((b) => (b.onclick = () => import("./bench.js").then((BN) => { view(`${bar("📋 ورقة الممتحن")}${BN.resultHTML(D.bench, M.br[b.dataset.sheet])}<button class="btn block" id="os-bk">رجوع للتصحيح</button>`, () => paint()); BN.bindResult(R); $("#os-bk", R).onclick = () => paint(); })));
     const d = $("#os-done", R); if (d) d.onclick = () => { if (!left()) osResult(M, c, back); };
   };
@@ -975,7 +1053,7 @@ function osResult(M, c, back) {
   const nos = Object.keys(byNo).map(Number).sort((a, b) => a - b), mxOf = (q) => (q.t === "spot" ? q.it.q.length : 2), got = (n) => M.mk[n].reduce((b, v) => b + (v || 0), 0);
   const tot = nos.reduce((a, n) => a + got(n), 0), mx = nos.reduce((a, n) => a + mxOf(byNo[n]), 0), pct = mx ? Math.round((tot / mx) * 100) : 0, pass = nos.filter((n) => got(n) >= mxOf(byNo[n]) / 2).length;
   if (!M.saved) {
-    M.saved = 1;
+    M.saved = 1; runDrop("run");   // خلص: النتيجة بسجلّك، والامتحان المحفوظ ينمسح
     put((x) => { x.m = [{ at: Date.now(), sc: pass, pct, mk: tot, mx, os: 1 }, ...(x.m || [])].slice(0, 10); });
     nos.forEach((n) => { const q = byNo[n]; if (q.t === "spot" || q.t === "oral") grade(q.t, q.it, got(n) >= mxOf(q)); });
   }
