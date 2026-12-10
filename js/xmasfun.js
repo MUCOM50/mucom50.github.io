@@ -77,7 +77,9 @@ function treeSvg(list, mine = -1, { anim = true, ids = true } = {}) {
 const TTL = 30 * 6e4;
 const getTree = (force = false) => { if (force) vcDrop("xmtree"); return vcached("xmtree", 0, TTL, () => S.api.get("xmas/tree").then((d) => ({ o: (d && Array.isArray(d.o) ? d.o : []).filter((e) => e && typeof e === "object") })).catch(() => ({ o: [] }))); };
 const myUid = () => (S.user && S.user.uid) || "";
-const firstName = () => { const p = S.profile || {}; for (const v of [p.officialName, p.name]) { const f = String(v || "").split(" ")[0]; if (f && f.length <= 24) return f; } return ""; };
+// 🎄 الكرة باسم الطالب الحقيقي بس (طلب حسن 15:19: «علمود ما تصير تجاوزات وإساءات») — أول اسمين من الاسم الرسمي، وإذا ماكو فمن اسمه بالحساب.
+//    نفس حساب قواعد v6.5 حرفياً (nm2: trim ثم split بالفراغات) — السيرفر يرفض «مجهول» وأي اسم مو اسمه.
+const realName = () => { const p = S.profile || {}; for (const v of [p.officialName, p.name]) { const w = String(v || "").trim().split(/ +/), n = w.length > 1 ? `${w[0]} ${w[1]}` : w[0]; if (n && n.length <= 40) return n; } return ""; };
 const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return +d; };
 
 /* ---------- 🎁 الأبواب ---------- */
@@ -165,7 +167,7 @@ export async function openTree() {
 
 function hangPanel(b, tree, done) {
   const unlocked = doorsOpen();
-  let k = 0, c = 0, anon = !firstName();
+  let k = 0, c = 0; const who = realName();
   const box = document.createElement("div"); box.className = "xf-hang"; box.setAttribute("role", "dialog");
   box.innerHTML = `<div class="xf-hang-in">
       <button class="xf-x" aria-label="إغلاق">✕</button>
@@ -174,9 +176,9 @@ function hangPanel(b, tree, done) {
       <p class="xf-hint">${unlocked < 15 ? `🔓 الأشكال النادرة تنفتح ويا 🎁 الأبواب (فتحت ${unlocked}) — والكرة تتعلّق مرة وحدة، فاختار على راحتك` : "✨ فتحت كل الأشكال النادرة!"}</p>
       <p class="xf-l">اللون</p><div class="xf-cs">${COL.map((x, i) => `<button class="xf-c ${i === c ? "on" : ""}" data-c="${i}" style="--c:${x}" aria-label="${CNAME[i]}"></button>`).join("")}</div>
       <label class="xf-w"><textarea id="xf-wish" maxlength="90" rows="2" dir="auto" placeholder="أمنيتك للدفعة بـ2027… (اختياري)"></textarea><small id="xf-wn">0/90</small></label>
-      <div class="xf-nm"><button class="${anon ? "" : "on"}" data-nm="1" ${firstName() ? "" : "disabled"}>باسمي${firstName() ? ` (${esc(firstName())})` : ""}</button><button class="${anon ? "on" : ""}" data-nm="0">مجهول</button></div>
-      <button class="xf-go" id="xf-do">علّق على الشجرة 🎄</button>
-      <p class="xf-note">الأمنية يشوفها كل طلاب الدفعة · الكادر يشيل أي شي مو مناسب</p>
+      ${who ? `<p class="xf-who">🎄 تتعلّق باسمك: <b dir="auto">${esc(who)}</b></p>` : `<p class="xf-who no">اسمك مو موجود بحسابك — راجع الممثلية حتى تكدر تعلّق</p>`}
+      <button class="xf-go" id="xf-do" ${who ? "" : "disabled"}>علّق على الشجرة 🎄</button>
+      <p class="xf-note">الكرة باسمك الحقيقي، والأمنية يشوفها كل طلاب الدفعة · الكادر يشيل أي شي مو مناسب</p>
     </div>`;
   $(".xf-tp", b).appendChild(box); requestAnimationFrame(() => box.classList.add("on"));
   const pv = () => ($("#xf-pv", box).innerHTML = ornSvg(k, c, 92));
@@ -188,11 +190,10 @@ function hangPanel(b, tree, done) {
     k = i; $$("[data-k]", box).forEach((y) => y.classList.toggle("on", y === x)); pv();
   }));
   $$("[data-c]", box).forEach((x) => (x.onclick = () => { c = +x.dataset.c; $$("[data-c]", box).forEach((y) => y.classList.toggle("on", y === x)); $$("[data-k]", box).forEach((y) => { y.querySelector("svg").outerHTML = ornSvg(+y.dataset.k, c, 34); }); pv(); }));
-  $$("[data-nm]", box).forEach((x) => (x.onclick = () => { anon = x.dataset.nm === "0"; $$("[data-nm]", box).forEach((y) => y.classList.toggle("on", y === x)); }));
   const wi = $("#xf-wish", box); wi.oninput = () => ($("#xf-wn", box).textContent = `${wi.value.length}/90`);
   $("#xf-do", box).onclick = async () => {
-    const btn = $("#xf-do", box); if (btn.disabled) return; btn.disabled = true; btn.textContent = "يتعلّق…";
-    const e = { u: myUid(), n: anon ? "" : firstName(), w: wi.value.trim().slice(0, 90), k, c, at: Date.now() };
+    const btn = $("#xf-do", box); if (btn.disabled || !who) return; btn.disabled = true; btn.textContent = "يتعلّق…";
+    const e = { u: myUid(), n: who, w: wi.value.trim().slice(0, 90), k, c, at: Date.now() };
     try {
       await S.api.batch([{ op: "set", path: "xmas/tree", data: { o: UNION(e) }, merge: true }, { op: "set", path: `xmas/tree/by/${myUid()}`, data: { at: NOW } }]);
       vcDrop("xmtree"); tree.o.push(e); save({ hung: e.at });
@@ -202,7 +203,7 @@ function hangPanel(b, tree, done) {
       console.error(err);
       const t = await getTree(true).catch(() => null);
       if (t && t.o.some((x) => x.u === myUid())) { tree.o = t.o; close(); done(); return toast("كرتك معلّقة من قبل ✨"); }
-      toast(/permission|denied/i.test(String(err && (err.code || err.message))) ? "ما انقبلت — تأكد إن وقت التلفون مضبوط وحسابك مقبول" : "تعذر — جرّب مرة ثانية", "err");
+      toast(/permission|denied/i.test(String(err && (err.code || err.message))) ? "ما انقبلت — تأكد إن وقت التلفون مضبوط، وإن اسمك بحسابك هو اسمك الحقيقي" : "تعذر — جرّب مرة ثانية", "err");
       btn.disabled = false; btn.textContent = "علّق على الشجرة 🎄";
     }
   };

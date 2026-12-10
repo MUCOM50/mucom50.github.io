@@ -3133,6 +3133,8 @@ body:has(#sheet-root.open) .hlp-pop{display:none}
 .xf-nm{display:flex;gap:6px;margin:10px 0 12px}
 .xf-nm button{flex:1;height:38px;border-radius:99px;border:1px solid rgba(214,180,108,.35);color:#E9E1CF;font-size:.82rem;font-weight:700}
 .xf-nm button.on{background:#F4E2B0;color:#2E2822;border-color:#F4E2B0}.xf-nm button:disabled{opacity:.4}
+.xf-who{margin:12px 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(214,180,108,.35);background:rgba(244,226,176,.07);color:#E9E1CF;font-size:.85rem;text-align:center}.xf-who b{color:#F4E2B0}.xf-who.no{color:#F2B8A8;border-color:rgba(242,184,168,.4)}
+.xf-go:disabled{opacity:.45}
 .xf-hang .xf-go{width:100%;flex:none}
 .xf-note{margin-top:8px;font-size:.68rem;color:#B9AE96;text-align:center}
 .xf-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
