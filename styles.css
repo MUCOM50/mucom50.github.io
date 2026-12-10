@@ -3795,7 +3795,7 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .bn-score small{color:var(--muted);line-height:1.5}
 .bn-score.ok b,.bn-score.ok span{color:#2F855A}.bn-score.no b,.bn-score.no span{color:var(--urgent)}
 .bn-out{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--paper);border:1px solid var(--line)}
-.bn-opic svg{display:block;width:96px;height:96px}
+.bn-opic svg{display:block;width:120px;height:120px}
 .bn-out p{margin:4px 0 0;font-size:.86rem;line-height:1.55}
 .bn-ph{margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .bn-ph{max-width:320px;align-self:center;width:100%}
@@ -3815,3 +3815,37 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .bn-ans{color:var(--accent);font-weight:600}
 .bn-cta{margin-top:4px}
 @media (max-width:340px){.bn-o b{font-size:.68rem}.bn-o small{font-size:.6rem}.bn-o.big .bn-pic svg,.bn-o.lp .bn-pic{height:64px}}
+
+/* 🎯 OSPE: التعليمات · ورقة الإجابة · التصحيح (js/spot.js، 2026-12-10) */
+.os-rules ul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:5px;font-size:.88rem;line-height:1.6}
+.os-quit{margin:0;padding:8px 12px;border-radius:12px;background:var(--urgent-soft);color:var(--urgent);font-weight:700;text-align:center}
+.stn-tm.low{background:var(--urgent-soft)}.stn-tm.low span{color:var(--urgent)}
+.os-qs li{display:flex;flex-direction:column;gap:6px}
+.os-in{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;border:1.5px dashed var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:.95rem;line-height:1.45;resize:vertical}
+.os-in:focus{outline:none;border-style:solid;border-color:var(--accent);background:var(--card)}
+.os-oral .btn{align-self:flex-start}
+.os-tot{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--paper);margin-bottom:8px}
+.os-tot b{font-size:1.2rem}.os-tot span{font-size:.85rem;opacity:.85}
+.os-mk{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
+.os-mh{display:flex;align-items:center;gap:8px}.os-mh span{flex:1;color:var(--muted);font-size:.85rem}.os-mh em{font-style:normal;font-weight:800}
+.os-mk .stn-fig{max-height:180px}
+.os-q{margin:4px 0 0;font-weight:700;line-height:1.5}
+.os-your{margin:0;padding:8px 10px;border-radius:10px;background:var(--paper);border:1px dashed var(--line);line-height:1.5;white-space:pre-wrap}
+.os-key{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#2F855A 10%,var(--card));color:#1E6B3A;line-height:1.55}
+.os-btns{display:flex;gap:6px}
+.os-btns button{flex:1;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.os-btns button.on{border-color:#2F855A;background:color-mix(in srgb,#2F855A 14%,var(--card));color:#1E6B3A}
+.os-btns button.z.on{border-color:var(--urgent);background:var(--urgent-soft);color:var(--urgent)}
+.stn-box.h{border-color:var(--exams);background:var(--exams-soft)}.stn-box.h b{color:var(--exams)}
+.os-res .stn-big{margin:0}
+/* 🧫 البنچ: الضغط المطوّل للّهب · لوحة الرسم بالإصبع */
+.bn-a{position:relative;overflow:hidden}.bn-a span{position:relative}
+.bn-a.hold::before{content:"";position:absolute;inset:0;width:calc(var(--p,0) * 100%);background:linear-gradient(90deg,rgba(255,154,61,.35),rgba(255,90,31,.55));transition:none}
+.bn-a.hold.heat{border-color:#ff7a2b}
+.bn-alt{align-self:center;background:none;border:0;color:var(--muted);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;padding:4px}
+.bn-pad{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:18px;border:1.5px solid var(--accent);background:var(--card)}
+.bn-pt{margin:0;font-weight:800;text-align:center}.bn-pp{margin:0;font-size:.82rem;text-align:center;line-height:1.5}
+.bn-cv{touch-action:none;border-radius:14px;background:#2b3138;display:block;cursor:crosshair}
+.bn-pb{display:flex;gap:8px;width:100%}.bn-pb .btn{flex:1}
+.bn-pmsg{margin:0;color:var(--urgent);font-weight:700;font-size:.85rem;text-align:center}
+.bn-acts[hidden]{display:none}

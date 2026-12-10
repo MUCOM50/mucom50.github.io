@@ -5,6 +5,10 @@
 //     أسئلته) تجي ويّا المحاكي من qbank/_spot_<id>.bench — للطلاب المقبولين بس، مو بالمستودع.
 //   • runBench(el, B, task, {mode: "train"|"exam", sec, onDone(res)}) يرسم بحاوية من الخانة (js/spot.js).
 //     resultHTML(B, res) ورقة النتيجة (تنعاد بمراجعة الامتحان التجريبي). nextOf(s) = التلميح «شنو بعدين؟» بالتدريب.
+//   • أقرب للواقع (2026-12-10 13:32): الـ loop يحمر بس إذا ضغطت مطوّل باللهب (HOLD)، ويبرد بوقت حقيقي (10 ثواني — الملزمة 10–15 s)
+//     وإذا لمست البكتريا وهو حار «تشششش». التخطيط بإصبعك (طبق · slant · semisolid): الرسمة تنفحص (دوّرت الطبق؟ عبرت المنطقة
+//     اللي قبلها مرة؟ zig-zag من الأسفل؟ الطعنة عمودية وعميقة؟) والنمو بعد 24 ساعة يطلع على خطوطك. أصوات: اللهب والتشششش.
+//     للفحص الآلي: localStorage mucom50.bench.cool / .hold (ms) و mucom50.bench.draw = "0" (أزرار بدل الرسم).
 import { $, $$, esc } from "./ui.js";
 
 const TUBE = (k) => k !== "plate";
@@ -21,23 +25,37 @@ const ACTS = {
   inc: { plate: ["incInv", "incUp"], tube: ["incRack", "incFlat"] }
 };
 const NOFIRE = "الـ Bunsen مطفي — شغّله أول";
+const LS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } };
+const COOL = () => { const v = +LS("mucom50.bench.cool", 10000); return v > 0 ? v : 10000; };   // يبرد بـ 10 ثواني
+const HOLD = () => { const v = +LS("mucom50.bench.hold", 1100); return v >= 0 ? v : 1100; };      // كم لازم يبقى باللهب حتى يحمر
+export const hotOf = (L, now = Date.now()) => Math.max(0, Math.min(1, ((L.hotUntil || 0) - now) / COOL()));
+// 🔊 أصوات بسيطة (WebAudio، بدون ملفات): اشتعال الـ Bunsen، اللهب، تشششش
+let AX = null;
+const ax = () => { try { return AX || (AX = new (window.AudioContext || window.webkitAudioContext)()); } catch { return null; } };
+function noise(dur, f0, f1, vol) {
+  const a = ax(); if (!a) return;
+  try { if (a.state === "suspended") a.resume(); const n = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime; src.buffer = n; bp.type = "bandpass"; bp.frequency.setValueAtTime(f0, t); bp.frequency.linearRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); src.connect(bp).connect(g).connect(a.destination); src.start(); } catch {}
+}
+const SND = { fire: () => noise(0.7, 250, 900, 0.3), flame: () => noise(1.1, 1800, 3200, 0.07), sizzle: () => noise(0.8, 4500, 7000, 0.35) };
 // نص عربي بيه اقتباس إنگليزي «…» أو (…) إنگليزي: نعزله LTR حتى ما يتلخبط ترتيبه بالسطر
 const fmt = (t) => esc(t).replace(/«([^»]*[A-Za-z][^»]*)»/g, '<bdi dir="ltr">«$1»</bdi>').replace(/\(([A-Za-z0-9][^()]*)\)/g, (m, x) => (/[\u0600-\u06FF]/.test(x) ? m : `<bdi dir="ltr">(${x})</bdi>`));
 
 export function fresh(task) {
   return {
     T: task, n: 0, alc: -1, ppe: -1, fireAt: -1, fire: 0, start: -1,
-    L: { hot: 0, ster: 0, load: 0, bad: 0, dead: 0, used: 0 },
+    L: { hotUntil: 0, ster: 0, load: 0, bad: 0, dead: 0, used: 0 },
     src: { k: task.src, open: 0, cap: "on", m1: 0, m2: 0, inv: 0, lift: 0, off: 0, took: 0 },
-    dst: { k: task.dst, open: 0, cap: "on", m1: 0, m2: 0, inv: 0, lift: 0, off: 0, lab: 0, inoc: 0, meth: "", empty: 0, q: 0, qs: [], fq: 0, wall: 0 },
+    dst: { k: task.dst, open: 0, cap: "on", m1: 0, m2: 0, inv: 0, lift: 0, off: 0, lab: 0, inoc: 0, meth: "", empty: 0, q: 0, qs: [], fq: 0, wall: 0, paths: [] },
     endFl: 0, inc: "", fin: 0, codes: [], log: [], pure: 1, contam: 0, t0: Date.now()
   };
 }
 
 /* ---------- الفيزياء: فعل واحد ← شنو يصير ---------- */
 // يرجّع { b: "سبب" } إذا الفعل ما يصير أصلاً (الأنبوبة مسدودة…) — بلا تغيير. وإلا { e: [أغلاط] } (فاضي = تمام).
-export function act(s, o, a) {
-  const L = s.L, S = s.src, T = s.dst, C = o === "src" ? S : o === "dst" ? T : null, e = [];
+export function act(s, o, a, ex = {}) {
+  const L = s.L, S = s.src, T = s.dst, C = o === "src" ? S : o === "dst" ? T : null, e = [], now = Date.now(), hot = now < (L.hotUntil || 0);
   const E = (c) => { e.push(c); if (!s.codes.includes(c)) s.codes.push(c); };
   const work = () => { if (s.start < 0) s.start = s.n; };
   const inocDone = () => T.inoc && (T.k !== "plate" || T.q >= 4);
@@ -49,11 +67,12 @@ export function act(s, o, a) {
     case "lFlame":
       if (!s.fire) return { b: NOFIRE };
       if (L.load && !T.inoc) E("burnLoad");
+      if (ex.part) { E("notRed"); Object.assign(L, { hotUntil: now + Math.min(COOL(), 3000), ster: 0, load: 0, dead: 0 }); break; }   // ما احمرّ: دافي بس مو معقّم
       if (T.k === "plate" && T.q >= 1 && T.q < 4) T.fq = 1;
       if (inocDone()) s.endFl = 1;
-      Object.assign(L, { hot: 1, ster: 1, load: 0, bad: 0, dead: 0, used: 0 });
+      Object.assign(L, { hotUntil: now + COOL(), ster: 1, load: 0, bad: 0, dead: 0, used: 0 });
       break;
-    case "lCool": if (!L.hot) return { b: "الـ loop بارد" }; L.hot = 0; break;
+    case "lCool": if (!hot) return { b: "الـ loop بارد" }; L.hotUntil = 0; break;
     case "lDown":
       if (L.load) { E("loadTouch"); L.bad = 1; s.contam = 1; }
       else if (T.inoc && !s.endFl && L.used) E("noEndFlame");
@@ -83,7 +102,7 @@ export function act(s, o, a) {
       if (L.load) return { b: "الـ loop بيه بكتريا" };
       work();
       if (!L.ster || L.bad) { E("unster"); L.bad = 1; s.contam = 1; }
-      if (L.hot) { E("hotTouch"); L.dead = 1; }
+      if (hot) { E("hotTouch"); L.dead = 1; }
       if (TUBE(S.k) && !S.m1) E("noM1");
       if (a === "takeDeep") { E("deep"); L.bad = 1; s.contam = 1; }
       if (a === "pickMany") { E("pickMany"); s.pure = 0; }
@@ -94,6 +113,7 @@ export function act(s, o, a) {
       if (T.inoc) return { b: "زرعتها" };
       if (!T.m1) E("noM1");
       if (!L.load) { E("emptyInoc"); T.empty = 1; } else if (L.dead) T.empty = 1;
+      (ex.codes || []).forEach(E);
       if (a === "zigDown") E("wrongDir");
       if (a === "stabWig") E("wiggle");
       if (a === "stabSl" || a === "zigSemi") E("wrongMeth");
@@ -107,7 +127,8 @@ export function act(s, o, a) {
       if (T.q >= 1) return { b: "خطّطت المنطقة 1" };
       if (!L.load) E("emptyInoc");
       if (a === "qCut") E("cut");
-      T.q = 1; T.qs = [L.load && !L.dead ? "h" : "x"]; T.inoc = 1; T.fq = 0;
+      if (hot) E("hotStreak");
+      T.q = 1; T.qs = [L.load && !L.dead && !hot ? "h" : "x"]; T.inoc = 1; T.fq = 0; T.paths[0] = ex.paths || null;
       Object.assign(L, { load: T.qs[0] === "h" ? 1 : 0, ster: 0, used: 1 });
       break;
     case "q2x": case "q2n": case "q3x": case "q3n": case "q4x": case "q4n": {
@@ -117,9 +138,11 @@ export function act(s, o, a) {
       let st;
       if (!x) { E("noCross"); st = !T.fq && L.load ? "h" : "x"; }            // ما عبرت: الـ loop المعقّم ما يجيب شي
       else if (!T.fq) { E("noFlameQ"); st = prev === "x" && !L.load ? "x" : "h"; } // ما لهّبت: النمو الكثيف ينسحب ويّاك
-      else if (L.hot) { E("hotStreak"); st = "x"; }                            // حار: البكتريا تموت
+      else if (hot) { E("hotStreak"); st = "x"; }                              // حار: البكتريا تموت
       else st = prev === "x" ? "x" : "t";                                       // تخفيف صحيح
-      T.qs[k - 1] = st; T.q = k; T.fq = 0;
+      // من الرسم: رجعت على نفس المنطقة (ما دوّرت)، أو عبرت اللي قبلها هواية مرات ← ينسحب نمو كثيف وما تتعزل
+      for (const c of ex.codes || []) { E(c); if ((c === "noRotate" || c === "overCross") && st === "t") st = "h"; }
+      T.qs[k - 1] = st; T.q = k; T.fq = 0; T.paths[k - 1] = ex.paths || null;
       Object.assign(L, { load: st === "x" ? 0 : 1, ster: 0, used: 1 });
       break;
     }
@@ -149,9 +172,9 @@ export function evaluate(s, timeout = false) {
   if (S.k === "plate") add("k_pick", S.took && !c("pickMany"), 1);
   add("k_touch", S.took && !c("loadTouch"), 1);
   add("k_inoc", T.inoc && !T.empty && !c("emptyInoc") && !c("wrongMeth") && (T.k !== "plate" || T.qs[0] === "h"), 1);
-  if (T.k === "plate") { add("k_quad", T.q >= 4 && !c("noCross")); add("k_between", T.q >= 4 && !c("noFlameQ") && !c("hotStreak")); add("k_light", T.q >= 1 && !c("cut")); }
-  if (T.k === "slant") add("k_zig", T.meth === "zigUp");
-  if (T.k === "semi") add("k_stab", T.meth === "stab");
+  if (T.k === "plate") { add("k_quad", T.q >= 4 && !c("noCross") && !c("overCross") && !c("noRotate")); add("k_between", T.q >= 4 && !c("noFlameQ") && !c("hotStreak")); add("k_light", T.q >= 1 && !c("cut")); }
+  if (T.k === "slant") add("k_zig", T.meth === "zigUp" && !c("noZig") && !c("noBottom"));
+  if (T.k === "semi") add("k_stab", T.meth === "stab" && !c("shallow"));
   if (T.k === "broth") { add("k_gentle", T.inoc && !c("stir")); add("k_wall", T.wall); }
   if (S.k === "broth" || T.k === "broth") add("k_handle", s.start >= 0 && !c("deep"));
   const shut = (C) => (TUBE(C.k) ? !C.open : !(C.lift || C.off));
@@ -162,7 +185,7 @@ export function evaluate(s, timeout = false) {
   const w = it.reduce((a, i) => a + (i.crit ? 2 : 1), 0), g = it.reduce((a, i) => a + (i.ok ? (i.crit ? 2 : 1) : 0), 0);
   const crit = it.filter((i) => i.crit && !i.ok).map((i) => i.k), sc = w ? g / w : 0;
   if (!s.inc && !timeout && !c("noInc")) s.codes.push("noInc");
-  return { task: s.T.id, sc, pass: sc >= 0.8 && !crit.length, crit, items: it, codes: s.codes.slice(), out: outcome(s), qs: T.qs.slice(), meth: T.meth, k: T.k,
+  return { task: s.T.id, sc, pass: sc >= 0.8 && !crit.length, crit, items: it, codes: s.codes.slice(), out: outcome(s), qs: T.qs.slice(), paths: T.paths.slice(), meth: T.meth, k: T.k,
     log: s.log.slice(), t: Math.round((Date.now() - s.t0) / 1000), timeout: !!timeout, at: Date.now() };
 }
 function outcome(s) {
@@ -172,7 +195,7 @@ function outcome(s) {
   else if (!grew) o.push("none");
   else {
     if (T.k === "plate") {
-      if (T.qs.includes("t") && !c("noFlameQ")) o.push("iso"); else if (c("noFlameQ")) o.push("noiso");
+      if (T.qs[2] === "t" || T.qs[3] === "t") o.push("iso"); else if (T.qs.includes("h") && T.q >= 2) o.push("noiso");
       if (T.q < 4 || T.qs.slice(1).includes("x")) o.push("empty");
       if (s.inc === "incUp") o.push("smear");
     } else o.push(T.meth === "stabSl" ? "slstab" : T.meth === "stabWig" ? "wig" : T.meth === "zigSemi" ? "semizig" : T.k);
@@ -191,7 +214,7 @@ export function nextOf(s) {
   const needLoad = !T.inoc && !L.load, inPlate = T.k === "plate" && T.q >= 1 && T.q < 4;
   if (needLoad) {
     if (!L.ster || L.bad) return ["loop", "lFlame"];
-    if (L.hot) return ["loop", "lCool"];
+    if (Date.now() < L.hotUntil) return ["loop", "lCool"];
     if (tube(S)) { if (!S.open) return ["src", "capHand"]; if (!S.m1) return ["src", "mouth"]; return ["src", "take"]; }
     if (!S.lift && !S.off) return S.inv ? ["src", "lift"] : ["src", "inv"];
     return ["src", "pick1"];
@@ -204,7 +227,7 @@ export function nextOf(s) {
     if (!T.lift && !T.off) return T.inv ? ["dst", "lift"] : ["dst", "inv"];
     if (!T.q) return ["dst", "q1"];
     if (!T.fq) return ["loop", "lFlame"];
-    if (L.hot) return ["loop", "lCool"];
+    if (Date.now() < L.hotUntil) return ["loop", "lCool"];
     return ["dst", `q${T.q + 1}x`];
   }
   if (T.k === "broth" && T.open && !T.wall) return ["dst", "wall"];
@@ -224,9 +247,10 @@ function svgFire(on) {
     ${on ? `<path d="M30 4 C40 16 40 26 30 34 C20 26 20 16 30 4Z" fill="#7cc4ff" opacity=".55"/><path d="M30 14 C35 21 35 27 30 32 C25 27 25 21 30 14Z" fill="#2f7fe0"/>` : ""}</svg>`;
 }
 function svgLoop(L) {
-  const w = L.hot ? "#ff5a1f" : L.used && !L.ster ? "#9b8a6a" : "#9aa3ad";
+  const h = hotOf(L), mx = (a, b) => Math.round(a + (b - a) * h);
+  const w = h > 0 ? `rgb(${mx(154, 255)},${mx(163, 90)},${mx(173, 31)})` : L.used && !L.ster ? "#9b8a6a" : "#9aa3ad";
   return `<svg viewBox="0 0 120 40" aria-hidden="true"><rect x="2" y="16" width="44" height="9" rx="4" fill="#38404a"/><line x1="46" y1="20.5" x2="96" y2="20.5" stroke="${w}" stroke-width="2.4"/>
-    <circle cx="104" cy="20.5" r="7.5" fill="none" stroke="${w}" stroke-width="2.4"/>${L.hot ? `<circle cx="104" cy="20.5" r="12" fill="#ff5a1f" opacity=".18"/>` : ""}${L.load ? `<circle cx="104" cy="20.5" r="5" fill="${L.dead ? "#b9b2a1" : "#e9d79a"}"/>` : ""}</svg>`;
+    <circle cx="104" cy="20.5" r="7.5" fill="none" stroke="${w}" stroke-width="2.4"/>${h > 0.04 ? `<circle cx="104" cy="20.5" r="12" fill="#ff5a1f" opacity="${(0.28 * h).toFixed(2)}"/>` : ""}${L.load ? `<circle cx="104" cy="20.5" r="5" fill="${L.dead ? "#b9b2a1" : "#e9d79a"}"/>` : ""}</svg>`;
 }
 function svgTube(k, C, culture, pat = "") {
   const lvl = { broth: 60, slant: 0, semi: 42 }[k] ?? 60, glass = `<path d="M14 18 V96 a12 12 0 0 0 24 0 V18" fill="rgba(210,225,235,.25)" stroke="#9fb0be" stroke-width="2"/>`;
@@ -243,9 +267,12 @@ function svgTube(k, C, culture, pat = "") {
   return `<svg viewBox="0 0 60 120" aria-hidden="true">${fill}${glass}${cap}${C.open && (C.m1 || C.m2) ? fl(26, 14, 0.55) : ""}${C.lab ? `<rect x="15" y="66" width="22" height="9" rx="1.5" fill="#fff" stroke="#9fb0be"/><path d="M18 71h15" stroke="#2b3138" stroke-width="1.2"/>` : ""}</svg>`;
 }
 // مناطق الـ streak: 1 فوق يمين، 2 يمين تحت، 3 يسار تحت، 4 للوسط
+// خطوط الطالب (إحداثيات الطبق: المركز 0,0 ونص القطر 1) ← SVG الطبق (المركز 50,52 ونص قطر الـ agar 37)
+const P2S = (p) => `${(50 + p[0] * 37).toFixed(1)},${(52 + p[1] * 37).toFixed(1)}`;
+const pathsSvg = (strokes, col, w) => (strokes || []).map((st) => (st.length > 1 ? `<polyline points="${st.map(P2S).join(" ")}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>` : "")).join("");
 const QP = ["M60 22 l6 6 l4 -9 l6 8 l3 -9 l5 9", "M80 58 l-8 5 l9 4 l-9 5 l9 4 l-8 5", "M52 84 l-5 -8 l-4 9 l-6 -8 l-3 9 l-6 -8", "M30 58 l9 -2 l-5 8 l10 -3 l-5 7"];
 function svgPlate(P, culture = "") {
-  const q = (P.qs || []).map((st, i) => `<path d="${QP[i]}" fill="none" stroke="${st === "x" ? "#d6cfa8" : "#b89c4d"}" stroke-width="2.4" stroke-linecap="round"/>`).join("");
+  const q = (P.qs || []).map((st, i) => (P.paths && P.paths[i] ? pathsSvg(P.paths[i], st === "x" ? "#d6cfa8" : "#b89c4d", 1.6) : `<path d="${QP[i]}" fill="none" stroke="${st === "x" ? "#d6cfa8" : "#b89c4d"}" stroke-width="2.4" stroke-linecap="round"/>`)).join("");
   const col = culture === "mixed" ? [[34, 40, "#f4f1e6"], [44, 66, "#e6c25a"], [66, 40, "#f4f1e6"], [70, 64, "#d9d4c1"], [52, 52, "#e6c25a"], [40, 54, "#c9ae73"], [60, 72, "#f4f1e6"], [56, 34, "#d9d4c1"]]
     : culture === "pure" ? [[36, 42, "#f4f1e6"], [46, 64, "#f4f1e6"], [62, 40, "#f4f1e6"], [68, 62, "#f4f1e6"], [52, 50, "#f4f1e6"], [58, 70, "#f4f1e6"]] : [];
   const dots = col.map(([x, y, f]) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${f}" stroke="#bfae7a" stroke-width=".6"/>`).join("");
@@ -261,26 +288,71 @@ const svgAlc = (d) => `<svg viewBox="0 0 50 70" aria-hidden="true"><rect x="12" 
 const svgPpe = (d) => `<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M16 66 V30 q0 -6 5 -6 V10 q0 -4 4 -4 q4 0 4 4 V8 q0 -4 4 -4 q4 0 4 4 v4 q0 -4 4 -4 q4 0 4 4 V36 l4 -6 q4 -4 7 0 l-9 18 V66Z" fill="${d ? "#7cb7ff" : "#c9d6e3"}" stroke="#6f86a0" stroke-width="2"/></svg>`;
 const svgMk = (d) => `<svg viewBox="0 0 70 50" aria-hidden="true"><rect x="8" y="20" width="44" height="12" rx="3" fill="#2b3138" transform="rotate(-20 30 26)"/><path d="M50 14 l10 -4 l-3 10Z" fill="#e2483d" transform="rotate(-20 30 26)"/>${d ? `<path d="M10 44 h30" stroke="#2b3138" stroke-width="2"/>` : ""}</svg>`;
 
+/* ---------- ✍️ تحليل الرسمة (إحداثيات مستقلة عن تدوير العرض) ---------- */
+const plen = (st) => st.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - st[i - 1][0], p[1] - st[i - 1][1]) : 0), 0);
+// ذهاب وإياب: لفّات حادة (زاوية أكثر من ~110°) على طول الخط
+const turns = (st) => { let k = 0; for (let i = 2; i < st.length; i++) { const a = [st[i - 1][0] - st[i - 2][0], st[i - 1][1] - st[i - 2][1]], b = [st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]], la = Math.hypot(...a), lb = Math.hypot(...b); if (la > 1e-4 && lb > 1e-4 && (a[0] * b[0] + a[1] * b[1]) / (la * lb) < -0.35) k++; } return k; };
+// الطبق: المركز 0,0 ونص القطر 1. المنطقة n: لازم بمكان جديد (دوّرت الطبق) وتعبر اللي قبلها مرة أو مرتين، والرابعة توصل للوسط
+export function anaPlate(n, strokes, prevs) {
+  const pts = strokes.flat().filter((p) => Math.hypot(p[0], p[1]) <= 1.02), len = strokes.reduce((a, st) => a + plen(st), 0);
+  if (pts.length < 4 || len < 0.45) return { b: "خطّك قصير — خطّط ذهاب وإياب على سطح الـ agar" };
+  const codes = [], D2 = 0.08 * 0.08, near = (p, P) => { for (const q of P) if ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 < D2) return true; return false; };
+  const out = { n, codes, rev: strokes.reduce((a, st) => a + turns(st), 0) };
+  if (n === 1) return { ...out, a: "q1" };
+  const prev = (prevs[n - 2] || []).flat(), all = prevs.flatMap((q) => (q || []).flat());
+  let ent = 0; for (const st of strokes) { let inn = false; for (const p of st) { const k = near(p, prev); if (k && !inn) ent++; inn = k; } }
+  const fresh = pts.filter((p) => !near(p, all)).length / pts.length;
+  if (all.length && fresh < 0.45) codes.push("noRotate");
+  if (ent >= 3) codes.push("overCross");
+  if (n === 4 && Math.min(...pts.map((p) => Math.hypot(p[0], p[1]))) > 0.35) codes.push("notCenter");
+  return { ...out, a: `q${n}${prev.length && ent ? "x" : prev.length ? "n" : "x"}`, ent, fresh };
+}
+// الـ slant (تشوف سطحه من فوق: الأنبوبة نايمة، القاع يسار والفوهة يمين): u على طول السطح من القاع (0) للطرف (1)، v بالعرض
+const SX0 = 0.12, SX1 = 0.82, SHW = 0.18;
+export function anaSlant(strokes) {
+  const pts = strokes.flat(), len = strokes.reduce((a, st) => a + plen(st), 0);
+  if (!pts.length) return { b: "ارسم على سطح الـ slant" };
+  if (len < 0.08) return { a: "stabSl", codes: [] };   // نقرة بمكان وحد = طعنة بالـ agar
+  const u = (p) => (p[0] - SX0) / (SX1 - SX0), us = pts.map(u), span = Math.max(...us) - Math.min(...us);
+  if (span < 0.35) return { b: "الرسمة قصيرة — امشي على طول سطح الـ slant" };
+  const u0 = u(strokes[0][0]), last = strokes[strokes.length - 1], u1 = u(last[last.length - 1]), codes = [], tn = strokes.reduce((a, st) => a + turns(st), 0);
+  if (tn < 3) codes.push("noZig");
+  if (u0 - u1 > 0.25) return { a: "zigDown", codes };
+  if (u0 > 0.35) codes.push("noBottom");
+  return { a: "zigUp", codes };
+}
+// الـ semisolid (أنبوبة واقفة): السطح y=0.28 والقاع 0.92، عرض الأنبوبة 0.4
+export function anaSemi(strokes) {
+  const pts = strokes.flat().filter((p) => p[1] > 0.25); if (pts.length < 3) return { b: "اطعن من سطح الـ semisolid لتحت" };
+  const ys = pts.map((p) => p[1]), xs = pts.map((p) => p[0]), depth = (Math.max(...ys) - 0.28) / 0.64, span = (Math.max(...xs) - Math.min(...xs)) / 0.4, tn = strokes.reduce((a, st) => a + turns(st), 0);
+  if (depth < 0.15 && span > 0.35) return { a: "zigSemi", codes: [] };
+  if (span > 0.3 || tn >= 3) return { a: "stabWig", codes: [] };
+  return { a: "stab", codes: depth < 0.5 ? ["shallow"] : [] };
+}
+
 /* ---------- البنچ التفاعلي ---------- */
+const DRAWN = { plate: ["q1", "qCut", "q2x", "q2n", "q3x", "q3n", "q4x", "q4n"], slant: ["zigUp", "zigDown", "stabSl"], semi: ["stab", "stabWig", "zigSemi"] };
 export function runBench(el, B, task, opt = {}) {
   const s = fresh(task), train = opt.mode !== "exam", A = B.acts || {}, M = B.msg || {};
-  const ORD = new Map(shuffle([...new Set([...Object.values(ACTS).flatMap((v) => (Array.isArray(v) ? v : Object.values(v).flat()))])]).map((a, i) => [a, i]));
+  const DRAW = (opt.draw ?? LS("mucom50.bench.draw", "1") !== "0") && !!DRAWN[task.dst], SON = opt.snd ?? LS("mucom50.bench.snd", "1") !== "0";
+  const snd = (k) => { if (SON && SND[k]) SND[k](); };
+  const ORD = new Map(shuffle([...new Set([...Object.values(ACTS).flatMap((v) => (Array.isArray(v) ? v : Object.values(v).flat())), "draw"])]).map((a, i) => [a, i]));
   const nm = { src: task.sn || task.src, dst: task.dn || task.dst, loop: "Loop", fire: "Bunsen", alc: "70% alcohol", ppe: "PPE", mk: "Marker", inc: "الحاضنة" };
-  let sel = "", fb = "", hint = null, TM = null, left = opt.sec || 0;
+  let sel = "", fb = "", hint = null, TM = null, HT = null, left = opt.sec || 0, busy = 0, alt = 0, padOn = 0;
   const lbl = (a, o) => { const k = o === "src" ? task.src : o === "dst" || o === "mk" ? task.dst : ""; return A[`${a}.${k}`] || A[a] || a; };
-  // الأفعال اللي ممكن تصير بحالة الأداة هسه (الصح والغلط سوا، بترتيب عشوائي ثابت بالمحاولة)
+  // الأفعال اللي ممكن تصير بحالة الأداة هسه (الصح والغلط سوا، بترتيب عشوائي ثابت بالمحاولة). بالرسم: «✍️» بدل أزرار التخطيط
   const list = (o) => {
-    const C = o === "src" ? s.src : o === "dst" ? s.dst : null, L = [];
+    const C = o === "src" ? s.src : o === "dst" ? s.dst : null, L = [], dr = (xs) => (DRAW && !alt ? ["draw"] : xs);
     if (C && TUBE(C.k)) {
       if (!C.open) L.push("capHand", "capBench");
-      else { L.push("mouth", "close"); L.push(...(o === "src" ? ACTS.take[C.k] : ACTS.inoc[C.k].filter((a) => a !== "wall" || C.inoc))); }
+      else { L.push("mouth", "close"); L.push(...(o === "src" ? ACTS.take[C.k] : DRAWN[C.k] ? (C.inoc ? [] : dr(ACTS.inoc[C.k])) : ACTS.inoc[C.k].filter((a) => a !== "wall" || C.inoc))); }
     } else if (C) {
       const op = C.lift || C.off;
       if (!op) L.push(C.inv ? "lift" : "inv", "lidOff"); else L.push(C.lift ? "back" : "lidOn");
-      if (op) L.push(...(o === "src" ? ACTS.take.plate : C.q >= 4 ? [] : C.q ? [`q${C.q + 1}x`, `q${C.q + 1}n`] : ["q1", "qCut"]));
+      if (op) L.push(...(o === "src" ? ACTS.take.plate : C.q >= 4 ? [] : dr(C.q ? [`q${C.q + 1}x`, `q${C.q + 1}n`] : ["q1", "qCut"])));
     } else if (o === "inc") L.push(...ACTS.inc[TUBE(task.dst) ? "tube" : "plate"]);
     else if (o === "fire") L.push(s.fire ? "fireOff" : "fireOn");
-    else if (o === "loop") L.push("lFlame", ...(s.L.hot ? ["lCool"] : []), "lDown");
+    else if (o === "loop") L.push("lFlame", ...(hotOf(s.L) > 0 ? ["lCool"] : []), "lDown");
     else L.push(...(ACTS[o] || []));
     return L.sort((a, b) => ORD.get(a) - ORD.get(b));
   };
@@ -291,7 +363,7 @@ export function runBench(el, B, task, opt = {}) {
     if (o === "fire") return s.fire ? "شغّال" : "مطفي";
     if (o === "mk") return s.dst.lab ? "✓ كتبت" : "";
     if (o === "inc") return s.inc ? "✓ بالحاضنة" : "37°C";
-    if (o === "loop") return L.hot ? "حار 🔴" : L.load ? "بيه بكتريا" : "بارد";
+    if (o === "loop") return hotOf(L) > 0 ? "حار 🔴" : L.load ? "بيه بكتريا" : "بارد";
     if (TUBE(C.k)) return C.open ? (C.cap === "bench" ? "مفتوحة · الغطاء عالبنچ" : "مفتوحة · الغطاء بإيدك") : o === "dst" && C.inoc ? "مزروعة · مسدودة" : "مسدودة";
     const st = C.off ? "الغطاء مشال" : C.lift ? "القاعدة مرفوعة" : C.inv ? "مقلوب" : "مسدود";
     return o === "dst" && C.q ? `${st} · خطّطت ${C.q}/4` : st;
@@ -310,8 +382,11 @@ export function runBench(el, B, task, opt = {}) {
   };
   const obj = (o, cls = "") => `<button class="bn-o ${cls} ${sel === o ? "on" : ""} ${hint && hint[0] === o ? "hint" : ""}" data-o="${o}"><span class="bn-pic">${pic(o)}</span><b dir="auto">${esc(nm[o])}</b><small>${esc(chip(o))}</small></button>`;
   const timeH = () => (opt.sec ? `<span class="bn-tm ${left <= 20 ? "low" : ""}">⏱️ <bdi dir="ltr">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</bdi></span>` : "");
+  const hintA = (a) => (DRAW && !alt && Object.values(DRAWN).some((x) => x.includes(a)) ? "draw" : a);
+  const actBtn = (a) => `<button class="bn-a ${a === "lFlame" ? "hold" : ""} ${hint && hint[0] === sel && hintA(hint[1]) === a ? "hint" : ""}" data-a="${a}" dir="auto"><span>${a === "draw" ? esc(A[`draw.${task.dst}`] || "✍️ خطّط بإصبعك") : fmt(lbl(a, sel))}</span></button>`;
   const paint = () => {
     if (!el.isConnected) return stop();
+    const L = sel ? list(sel) : [], T0 = s.dst, canAlt = DRAW && sel === "dst" && (L.includes("draw") || (alt && (T0.k === "plate" ? (T0.lift || T0.off) && T0.q < 4 : T0.open && !T0.inoc)));
     el.innerHTML = `<div class="bn ${train ? "train" : "exam"}">
       <div class="bn-task"><div class="bn-th"><small>${train ? "🎓 تدريب" : "🎯 امتحان"} · المطلوب</small>${timeH()}</div><p>${fmt(task.q)}</p></div>
       <div class="bn-bench" role="group" aria-label="البنچ">
@@ -319,27 +394,113 @@ export function runBench(el, B, task, opt = {}) {
         <div class="bn-r3">${obj("src", "big")}${obj("loop", "big lp")}${obj("dst", "big")}</div>
         ${obj("inc", "wide")}
       </div>
-      <div class="bn-acts" aria-live="polite">${sel ? `<p class="bn-ah">شنو تسوي بـ <b dir="auto">${esc(nm[sel])}</b>؟</p>${list(sel).map((a) => `<button class="bn-a ${hint && hint[0] === sel && hint[1] === a ? "hint" : ""}" data-a="${a}" dir="auto">${fmt(lbl(a, sel))}</button>`).join("")}` : `<p class="bn-ah muted">اضغط أي أداة على البنچ حتى تشتغل بيها.</p>`}</div>
+      <div class="bn-acts" aria-live="polite">${sel ? `<p class="bn-ah">شنو تسوي بـ <b dir="auto">${esc(nm[sel])}</b>؟</p>${L.map(actBtn).join("")}${canAlt ? `<button class="bn-alt" id="bn-alt">${alt ? "✍️ رجّع الرسم بإصبعك" : "⋯ بدون رسم (اختار من خيارات)"}</button>` : ""}` : `<p class="bn-ah muted">اضغط أي أداة على البنچ حتى تشتغل بيها.</p>`}</div>
+      <div class="bn-padh"></div>
       ${fb ? `<div class="bn-fb ${fb.c}" dir="auto">${fb.h}</div>` : ""}
       ${s.log.length ? `<details class="bn-log" ${train ? "open" : ""}><summary>خطواتك (${s.log.length})</summary><ol>${s.log.map((g) => `<li class="${train ? g.c : ""}" dir="auto">${fmt(g.t)}</li>`).join("")}</ol></details>` : ""}
       <div class="bn-foot">${train ? `<button class="btn" id="bn-hint">💡 شنو بعدين؟</button>` : ""}<button class="btn ${s.log.length ? "primary" : ""}" id="bn-end">✋ خلصت — سلّم للممتحن</button></div></div>`;
-    $$("[data-o]", el).forEach((b) => (b.onclick = () => { sel = sel === b.dataset.o ? "" : b.dataset.o; fb = ""; hint = null; paint(); const p = $(".bn-acts", el); if (sel && p && p.scrollIntoView) p.scrollIntoView({ block: "nearest", behavior: "smooth" }); }));
-    $$("[data-a]", el).forEach((b) => (b.onclick = () => doAct(sel, b.dataset.a)));
-    const h = $("#bn-hint", el); if (h) h.onclick = () => { hint = nextOf(s); sel = hint[0]; fb = { c: "hi", h: `💡 ${esc(nm[hint[0]])}: ${fmt(lbl(hint[1], hint[0]))}` }; paint(); };
-    $("#bn-end", el).onclick = () => finish(false);
+    $$("[data-o]", el).forEach((b) => (b.onclick = () => { if (busy || padOn) return; sel = sel === b.dataset.o ? "" : b.dataset.o; fb = ""; hint = null; alt = 0; paint(); const p = $(".bn-acts", el); if (sel && p && p.scrollIntoView) p.scrollIntoView({ block: "nearest", behavior: "smooth" }); }));
+    $$("[data-a]", el).forEach((b) => { if (b.dataset.a === "lFlame") return holdFlame(b); b.onclick = () => doAct(sel, b.dataset.a); });
+    const al = $("#bn-alt", el); if (al) al.onclick = () => { alt = alt ? 0 : 1; paint(); };
+    const h = $("#bn-hint", el); if (h) h.onclick = () => { if (busy || padOn) return; hint = nextOf(s); sel = hint[0]; alt = 0; fb = { c: "hi", h: `💡 ${esc(nm[hint[0]])}: ${hint[1] === "lFlame" ? "اضغط مطوّل على «لهّب» لحد ما يحمر الـ loop" : fmt(lbl(hint[1], hint[0]))}` }; paint(); };
+    $("#bn-end", el).onclick = () => { if (!padOn) finish(false); };
   };
-  const doAct = (o, a) => {
-    const r = act(s, o, a), t = lbl(a, o);
+  // 🔥 اللهب: تضغط مطوّل لحد ما يحمر (HOLD) — إذا رفعت قبلها ما يتعقّم. من الكيبورد: يلهّب وحده
+  const holdFlame = (b) => {
+    let t0 = 0, raf = 0;
+    const end = (part) => { cancelAnimationFrame(raf); t0 = 0; b.classList.remove("heat"); b.style.removeProperty("--p"); doAct("loop", "lFlame", { part }); };
+    const run = () => { if (!t0) return; const k = HOLD() ? Math.min(1, (Date.now() - t0) / HOLD()) : 1; b.style.setProperty("--p", k.toFixed(3)); if (k >= 1) end(false); else raf = requestAnimationFrame(run); };
+    b.onpointerdown = (e) => { if (busy || e.button > 0) return; e.preventDefault(); if (!s.fire) return doAct("loop", "lFlame"); try { b.setPointerCapture(e.pointerId); } catch {} t0 = Date.now(); b.classList.add("heat"); snd("flame"); run(); };
+    b.onpointerup = b.onpointercancel = () => { if (t0) end(true); };
+    b.onclick = (e) => { if (e.detail === 0 && !t0) { t0 = Date.now() - HOLD(); run(); } };   // Enter/Space
+  };
+  // ⏳ «انتظر يبرد»: وقت حقيقي (الملزمة 10–15 s) — البنچ يوكف لحد ما يبرد
+  const coolWait = () => {
+    if (hotOf(s.L) <= 0) { fb = { c: "bl", h: "↯ الـ loop بارد" }; return paint(); }
+    busy = 1; fb = { c: "wa", h: `⏳ يبرد… <b class="bn-cd"></b>` }; paint();
+    const tick = () => { if (!el.isConnected) return; const ms = s.L.hotUntil - Date.now(), c = $(".bn-cd", el); if (c) c.textContent = `${Math.max(0, Math.ceil(ms / 1000))}s`; if (ms > 0) return setTimeout(tick, 200); busy = 0; act(s, "loop", "lCool"); s.L.hotUntil = 0; s.n++; s.log.push({ t: lbl("lCool", "loop"), c: "y" }); fb = train ? { c: "ok", h: "✓ برد — هسه تكدر تلمس البكتريا" } : { c: "ex", h: `↳ سوّيت: ${fmt(lbl("lCool", "loop"))}` }; paint(); };
+    tick();
+  };
+  // حرارة الـ loop تخفت بالوقت: نحدّث صورته بس (بدون ما نعيد رسم البنچ)
+  HT = setInterval(() => { if (!el.isConnected) return stop(); const b = $('[data-o="loop"]', el); if (!b || hotOf(s.L) <= 0 && !b.dataset.hot) return; b.dataset.hot = hotOf(s.L) > 0 ? "1" : ""; $(".bn-pic", b).innerHTML = svgLoop(s.L); $("small", b).textContent = chip("loop"); }, 300);
+  // ✍️ لوحة الرسم بمكان الأفعال: طبق (تدوّره) · slant نايمة · semisolid واقفة
+  const openPad = () => {
+    const T = s.dst, k = T.k;
+    if (TUBE(k) ? !T.open : !(T.lift || T.off)) { fb = { c: "bl", h: `↯ ${TUBE(k) ? "الأنبوبة مسدودة — افتحها أول" : "الطبق مسدود — افتحه أول"}` }; return paint(); }
+    const n = k === "plate" ? T.q + 1 : 0, host = $(".bn-padh", el), W = Math.max(240, Math.min(el.clientWidth - 24, 340));
+    const cw = k === "semi" ? Math.round(W * 0.62) : W, ch = k === "plate" ? W : k === "slant" ? Math.round(W * 0.62) : Math.round(W * 1.15), dpr = window.devicePixelRatio || 1;
+    const ttl = k === "plate" ? `✍️ المنطقة ${n} — خطّط بإصبعك على الـ agar` : k === "slant" ? "✍️ ارسم بإصبعك على سطح الـ slant" : "✍️ اطعن بإصبعك بالـ semisolid";
+    const tip = !train ? "لمّا تخلص اضغط ✓" : k === "plate" ? (n === 1 ? "ذهاب وإياب بخفة على جزء من الطبق" : n < 4 ? `دوّر الطبق ~90° وخطّط بمكان جديد وانت تعبر المنطقة ${n - 1} مرة وحدة` : "آخر مرة: من المنطقة 3 باتجاه الوسط") : k === "slant" ? "من الأسفل (جهة القاع) للأعلى — zig-zag على السطح" : "طعنة وحدة عمودية وعميقة، من الوسط";
+    padOn = 1; sel = "dst";
+    $(".bn-acts", el).hidden = true;
+    host.innerHTML = `<div class="bn-pad"><p class="bn-pt" dir="auto">${ttl}</p><p class="bn-pp muted" dir="auto">${tip}</p>
+      <canvas class="bn-cv" width="${cw * dpr}" height="${ch * dpr}" style="width:${cw}px;height:${ch}px" aria-label="${ttl}"></canvas>
+      <div class="bn-pb">${k === "plate" ? `<button class="btn" data-p="rot">↻ دوّر الطبق 90°</button>` : ""}<button class="btn" data-p="undo">↩️ امسح آخر خط</button></div>
+      <div class="bn-pb"><button class="btn" data-p="x">إلغاء</button><button class="btn primary" data-p="ok">✓ خلصت</button></div><p class="bn-pmsg" dir="auto" hidden></p></div>`;
+    if (host.scrollIntoView) host.scrollIntoView({ block: "center" });   // فوري — حتى اللوحة ما تتحرك وانت تبدي ترسم
+    const cv = $(".bn-cv", host), g = cv.getContext("2d"), strokes = []; let cur = null, rot = 0;
+    g.scale(dpr, dpr);
+    const RR = cw * 0.42, th = () => (rot * Math.PI) / 2;
+    const toP = (x, y) => { if (k !== "plate") return [x / cw, y / ch]; const dx = (x - cw / 2) / RR, dy = (y - ch / 2) / RR, t = th(); return [dx * Math.cos(t) + dy * Math.sin(t), -dx * Math.sin(t) + dy * Math.cos(t)]; };
+    const toS = (p) => { if (k !== "plate") return [p[0] * cw, p[1] * ch]; const t = th(), sx = p[0] * Math.cos(t) - p[1] * Math.sin(t), sy = p[0] * Math.sin(t) + p[1] * Math.cos(t); return [cw / 2 + sx * RR, ch / 2 + sy * RR]; };
+    const line = (st, col, w) => { if (st.length < 2) return; g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.beginPath(); st.forEach((p, i) => { const q = toS(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); };
+    const draw = () => {
+      g.clearRect(0, 0, cw, ch);
+      if (k === "plate") {
+        g.fillStyle = "#f3f0e8"; g.strokeStyle = "#a9b4bf"; g.lineWidth = 2; g.beginPath(); g.arc(cw / 2, ch / 2, RR * 1.1, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = AGAR; g.beginPath(); g.arc(cw / 2, ch / 2, RR, 0, 7); g.fill();
+        const tab = toS([0, 1.1]); g.fillStyle = "#6b7480"; g.beginPath(); g.arc(tab[0], tab[1], 4, 0, 7); g.fill();   // علامة على حافة الطبق حتى يبين التدوير
+        (T.paths || []).forEach((q) => (q || []).forEach((st) => line(st, "rgba(150,120,50,.55)", 2.5)));
+      } else if (k === "slant") {
+        g.fillStyle = "rgba(210,225,235,.35)"; g.strokeStyle = "#9fb0be"; g.lineWidth = 2; g.beginPath(); g.moveTo(cw * 0.96, ch * 0.26); g.lineTo(cw * 0.1, ch * 0.26); g.arc(cw * 0.1, ch * 0.5, ch * 0.24, -Math.PI / 2, Math.PI / 2, true); g.lineTo(cw * 0.96, ch * 0.74); g.fill(); g.stroke();
+        const y0 = ch * 0.5, hw = ch * SHW;   // سطح الـ agar (من فوق): عريض جهة القاع ويدق لحد الطرف
+        g.fillStyle = AGAR; g.beginPath(); g.moveTo(cw * SX0, y0 - hw); g.lineTo(cw * (SX1 - 0.08), y0 - hw * 0.5); g.quadraticCurveTo(cw * SX1, y0 - hw * 0.35, cw * SX1, y0); g.quadraticCurveTo(cw * SX1, y0 + hw * 0.35, cw * (SX1 - 0.08), y0 + hw * 0.5); g.lineTo(cw * SX0, y0 + hw); g.arc(cw * SX0, y0, hw, Math.PI / 2, -Math.PI / 2, false); g.closePath(); g.fill();
+        g.fillStyle = "#6b7480"; g.font = "12px system-ui"; g.textAlign = "center"; g.fillText("القاع", cw * 0.1, ch * 0.92); g.fillText("الفوهة", cw * 0.92, ch * 0.92);
+      } else {
+        g.fillStyle = "rgba(210,225,235,.35)"; g.strokeStyle = "#9fb0be"; g.lineWidth = 2; g.beginPath(); g.moveTo(cw * 0.3, ch * 0.04); g.lineTo(cw * 0.3, ch * 0.88); g.arc(cw * 0.5, ch * 0.88, cw * 0.2, Math.PI, 0, true); g.lineTo(cw * 0.7, ch * 0.04); g.fill(); g.stroke();
+        g.fillStyle = SEMI; g.beginPath(); g.moveTo(cw * 0.31, ch * 0.28); g.lineTo(cw * 0.69, ch * 0.28); g.lineTo(cw * 0.69, ch * 0.88); g.arc(cw * 0.5, ch * 0.88, cw * 0.19, 0, Math.PI, false); g.closePath(); g.fill();
+        g.fillStyle = "#6b7480"; g.font = "12px system-ui"; g.textAlign = "center"; g.fillText("الفوهة", cw * 0.5, ch * 0.03 + 10);
+      }
+      strokes.forEach((st) => line(st, "#7a5d1e", 3.2));
+      const lp = cur && cur[cur.length - 1]; if (lp) { const q = toS(lp); g.strokeStyle = "#9aa3ad"; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.stroke(); }
+    };
+    const add = (e) => { const r = cv.getBoundingClientRect(), p = toP(e.clientX - r.left, e.clientY - r.top), lp = cur[cur.length - 1]; if (!lp || Math.hypot(p[0] - lp[0], p[1] - lp[1]) > 0.018) cur.push(p); };
+    cv.onpointerdown = (e) => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {} cur = []; strokes.push(cur); add(e); draw(); };
+    cv.onpointermove = (e) => { if (!cur) return; e.preventDefault(); add(e); draw(); };
+    cv.onpointerup = cv.onpointercancel = () => { if (cur && cur.length < 2) strokes.pop(); cur = null; draw(); };
+    const close = () => { padOn = 0; host.innerHTML = ""; const ac = $(".bn-acts", el); if (ac) ac.hidden = false; };
+    $$("[data-p]", host).forEach((bt) => (bt.onclick = () => {
+      const w = bt.dataset.p, msg = $(".bn-pmsg", host);
+      if (w === "rot") { rot = (rot + 1) % 4; draw(); }
+      if (w === "undo") { strokes.pop(); draw(); }
+      if (w === "x") { close(); paint(); }
+      if (w === "ok") {
+        const r = k === "plate" ? anaPlate(n, strokes, (T.paths || []).slice(0, n - 1).map((q) => q || [])) : k === "slant" ? anaSlant(strokes) : anaSemi(strokes);
+        if (r.b) { msg.hidden = false; msg.textContent = r.b; return; }
+        close();
+        doAct("dst", r.a, { codes: r.codes || [], paths: strokes.map((st) => st.map((p) => [+p[0].toFixed(3), +p[1].toFixed(3)])), drawn: k === "plate" ? `✍️ خطّطت المنطقة ${n} بإصبعك` : k === "slant" ? "✍️ رسمت بإصبعك على الـ slant" : "✍️ طعنت بإصبعك بالـ semisolid" });
+      }
+    }));
+    draw();
+  };
+  const doAct = (o, a, ex = {}) => {
+    if (busy) return;
+    if (a === "draw") return openPad();
+    if (a === "lCool") return coolWait();
+    try { const c = ax(); if (SON && c && c.state === "suspended") c.resume(); } catch {}
+    const r = act(s, o, a, ex), t = ex.drawn || lbl(a, o);
     hint = null;
     if (r.b) { fb = { c: "bl", h: `↯ ${esc(r.b)}` }; return paint(); }
     s.n++;
-    const bad = r.e.filter((c) => c !== "burnLoad"), warn = r.e.includes("burnLoad");
+    if (a === "fireOn") snd("fire");
+    if (r.e.includes("hotTouch") || r.e.includes("hotStreak")) snd("sizzle");
+    const bad = r.e.filter((c) => c !== "burnLoad" && c !== "notCenter"), warn = r.e.filter((c) => c === "burnLoad" || c === "notCenter");
     s.log.push({ t, c: bad.length ? "n" : "y" });
-    fb = train ? (bad.length ? { c: "no", h: bad.map((c) => `✗ ${fmt(M[c] || c)}`).join("<br>") } : warn ? { c: "wa", h: `⚠️ ${fmt(M.burnLoad || "")}` } : { c: "ok", h: "✓ تمام" }) : { c: "ex", h: `↳ سوّيت: ${fmt(t)}` };
+    fb = train ? (bad.length ? { c: "no", h: bad.map((c) => `✗ ${fmt(M[c] || c)}`).join("<br>") } : warn.length ? { c: "wa", h: warn.map((c) => `⚠️ ${fmt(M[c] || "")}`).join("<br>") } : { c: "ok", h: a === "lFlame" ? "✓ احمرّ — خلّيه يبرد 10–15 ثانية قبل ما يلمس البكتريا" : "✓ تمام" }) : { c: "ex", h: `↳ سوّيت: ${fmt(t)}` };
     if (s.fin) return finish(false);
     paint();
   };
-  const stop = () => { if (TM) clearInterval(TM); TM = null; };
+  const stop = () => { if (TM) clearInterval(TM); if (HT) clearInterval(HT); TM = HT = null; };
   let ended = false;
   const finish = (timeout) => { if (ended) return; ended = true; stop(); const res = evaluate(s, timeout); res.mode = train ? "train" : "exam"; if (opt.onDone) opt.onDone(res); };
   if (opt.sec) TM = setInterval(() => { if (!el.isConnected) return stop(); left = Math.max(0, left - 1); const t = $(".bn-tm", el); if (t) { t.querySelector("bdi").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; t.classList.toggle("low", left <= 20); } if (!left) finish(true); }, 1000);
@@ -352,8 +513,16 @@ function svgOut(res, task) {
   const o = res.out, none = o.includes("none") || o.includes("noinc");
   if (res.k === "plate") {
     const qs = none ? [] : res.qs, cont = o.includes("contam"), mix = o.includes("mixed"), sm = o.includes("smear");
-    const lines = qs.map((st, i) => (st === "x" ? "" : `<path d="${QP[i]}" fill="none" stroke="${st === "h" || o.includes("noiso") ? "#d8c27a" : "#e9dca6"}" stroke-width="${st === "h" ? 6 : 3}" stroke-linecap="round" opacity=".95"/>`)).join("");
-    const iso = !none && o.includes("iso") ? qs.map((st, i) => (st === "t" ? (i === 3 ? [[30, 60], [38, 56], [44, 60], [36, 63]] : i === 2 ? [[48, 80], [42, 78], [36, 83], [54, 86]] : []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#f7efd2" stroke="#c4ad66" stroke-width=".6"/>`).join("") : "")).join("") : "";
+    // 🧫 النمو على خطوطك نفسها (إذا رسمت بإصبعك)، وإلا رسمة المنطقة الثابتة
+    const P = res.paths || [], dotsAt = (strokes, step) => { const out = []; for (const st of strokes || []) { let acc = 0; for (let j = 1; j < st.length; j++) { const d = Math.hypot(st[j][0] - st[j - 1][0], st[j][1] - st[j - 1][1]); acc += d; if (acc >= step) { acc = 0; out.push(st[j]); } } } return out; };
+    const col = (p, r) => `<circle cx="${(50 + p[0] * 37).toFixed(1)}" cy="${(52 + p[1] * 37).toFixed(1)}" r="${r}" fill="#f7efd2" stroke="#c4ad66" stroke-width=".6"/>`;
+    const lines = qs.map((st, i) => {
+      if (st === "x") return "";
+      if (P[i]) return st === "h" || o.includes("noiso") ? pathsSvg(P[i], "#d8c27a", 4.5) : i < 2 ? pathsSvg(P[i], "#e3d39a", 2.6) : "";
+      return `<path d="${QP[i]}" fill="none" stroke="${st === "h" || o.includes("noiso") ? "#d8c27a" : "#e9dca6"}" stroke-width="${st === "h" ? 6 : 3}" stroke-linecap="round" opacity=".95"/>`;
+    }).join("");
+    const iso = !none && o.includes("iso") ? qs.map((st, i) => (st !== "t" ? "" : P[i] ? (i >= 2 ? dotsAt(P[i], i === 3 ? 0.16 : 0.1).map((p) => col(p, i === 3 ? 2.6 : 2.2)).join("") : dotsAt(P[i], 0.07).map((p) => col(p, 1.6)).join(""))
+      : (i === 3 ? [[30, 60], [38, 56], [44, 60], [36, 63]] : i === 2 ? [[48, 80], [42, 78], [36, 83], [54, 86]] : []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#f7efd2" stroke="#c4ad66" stroke-width=".6"/>`).join(""))).join("") : "";
     const cc = cont ? [[24, 36], [72, 30], [70, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#f0f0f0" stroke="#9a9a9a" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="1.6" fill="#c9c9c9"/>`).join("") : "";
     const mx = mix ? [[66, 26], [84, 52], [58, 88]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#e6c25a"/>`).join("") : "";
     const smr = sm ? `<path d="M40 40 q10 18 0 34" stroke="#e9dca6" stroke-width="9" opacity=".7" fill="none"/>` : "";

@@ -52,7 +52,8 @@ const Z0 = () => ({ s: {}, o: {}, h: {}, m: [], rv: {} });
 // 🧫 مهام البنچ تنحسب ويّا الـ Handling بمختبرها (عبرت المحطة = 1)
 const bTasks = (d) => (d && d.bench && Array.isArray(d.bench.tasks) ? d.bench.tasks : []);
 const hItems = (d) => [...d.steps, ...bTasks(d).map((t) => ({ k: `b:${t.id}`, lab: t.lab || 4, bench: 1 }))];
-const BMODE = "mucom50.bench.mode", BSEC = 120;
+const BMODE = "mucom50.bench.mode";
+const bsec = () => { try { return +localStorage.getItem("mucom50.bench.sec") || 150; } catch { return 150; } };   // دقيقتين ونص: تلهّب وتنتظر يبرد (وقت حقيقي) وتخطّط بإيدك   // وقت المحطة العملية (للفحص الآلي ينقص)
 function stOf(id) { try { const v = JSON.parse(localStorage.getItem(LKo(id)) || "{}"); return { ...Z0(), ...(v && typeof v === "object" ? v : {}) }; } catch { return Z0(); } }
 function putOf(id, f) { const x = stOf(id); f(x); try { localStorage.setItem(LKo(id), JSON.stringify(x)); } catch {} return x; }
 const st = () => stOf(ID);
@@ -333,7 +334,7 @@ function home() {
       <p class="px-en" dir="ltr">${esc(enOf(D.title || (EX && EX.x.title) || ""))} Practical · ${esc(labRange())} · 10 Stations</p>
       ${myBox(my, cd, sub)}
       <div class="px-rd"><div class="px-ring" style="--p:${r.pct}"><b>${r.pct}<small>%</small></b></div>
-        <div><b>جاهزيتك</b><small>عرفت <bdi dir="ltr">${ok}/${sp.length}</bdi> صورة · <bdi dir="ltr">Oral ${oOk}/${D.oral.length}</bdi> · <bdi dir="ltr">Handling ${hOk}/${HI.length}</bdi>${last ? ` · آخر تجريبي <bdi dir="ltr">${last.sc}/10</bdi>` : ""}</small></div></div>
+        <div><b>جاهزيتك</b><small>عرفت <bdi dir="ltr">${ok}/${sp.length}</bdi> صورة · <bdi dir="ltr">Oral ${oOk}/${D.oral.length}</bdi> · <bdi dir="ltr">Handling ${hOk}/${HI.length}</bdi>${last ? ` · آخر تجريبي <bdi dir="ltr">${last.pct != null ? `${last.pct}%` : `${last.sc}/10`}</bdi>` : ""}</small></div></div>
       ${over ? `<p class="px-over">✓ خلص امتحانك — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button class="px-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(nx.t)}</b></span><i aria-hidden="true">←</i></button>`}
     </header>
     <div class="px-qk"><button data-go="info:fmt"><i aria-hidden="true">📝</i>شكل الامتحان</button><button data-go="info:dist"><i aria-hidden="true">🗓️</i>توزيع المجاميع</button><button data-go="info:mat"><i aria-hidden="true">📚</i>المادة</button></div>
@@ -350,7 +351,7 @@ function home() {
       ${nV ? WAY("vids", "🎬", "فيديوهات", `${pl(nV, "فيديو")} من المختبر`) : ""}
       ${WAY("quick", "⚡", "جولة سريعة", "10 أسئلة بخمس دقايق")}
       ${wrong ? WAY("wrong", "🔁", "اللي ما عرفتها", `${pl(wrong, "سؤال")} ترجعلها`, "hot") : WAY("book", "📕", "دفتر أغلاطي", mc.due ? `${pl(mc.due, "غلطة")} مستحقة` : "مراجعة متباعدة لأغلاطك")}
-      ${WAY("mock", "🎯", "امتحان تجريبي", `10 محطات بنفس الدوران: 8 Spot + Oral + Handling${BT.length ? " على البنچ" : ""}${last ? ` · آخر نتيجة ${last.sc}/10` : ""}`, "wide mock")}
+      ${WAY("mock", "🎯", "امتحان تجريبي OSPE", `10 محطات بالجرس، ورقة إجابة وتصحيح — 8 Spot + Oral + Handling${BT.length ? " على البنچ" : ""}${last ? ` · آخر نتيجة ${last.pct != null ? `${last.pct}%` : `${last.sc}/10`}` : ""}`, "wide mock")}
     </div>
     <h3 class="px-h" id="px-labs">المختبرات <small>${nLab(r.L.length)} — اضغط أي واحد</small></h3>
     <div class="px-labs">${r.L.map(labRow).join("")}</div>
@@ -691,7 +692,7 @@ function benchMenu(back = home) {
         <p class="muted small">هنا نفس الشي: تضغط الأداة وتختار شنو تسوي بيها، والصح والغلط كله ممكن مثل الواقع. بالنهاية ورقة الممتحن وشكل الوسط بعد 24 ساعة.</p></div>
       <div class="bn-modes" role="radiogroup" aria-label="الوضع">
         <button class="bn-md ${mode === "train" ? "on" : ""}" data-m="train" role="radio" aria-checked="${mode === "train"}"><b>🎓 تدريب</b><small>ينبهك بكل غلطة، وبيه 💡 «شنو بعدين؟»</small></button>
-        <button class="bn-md ${mode === "exam" ? "on" : ""}" data-m="exam" role="radio" aria-checked="${mode === "exam"}"><b>🎯 امتحان</b><small>ساكت لحد ما تسلّم · دقيقتين</small></button>
+        <button class="bn-md ${mode === "exam" ? "on" : ""}" data-m="exam" role="radio" aria-checked="${mode === "exam"}"><b>🎯 امتحان</b><small>ساكت لحد ما تسلّم · دقيقتين ونص</small></button>
       </div>
       <button class="btn primary block bn-rnd" data-t="rnd">🎲 مهمة عشوائية مثل الامتحان</button>
       <div class="stn-list">${T.map((t) => { const v = x.h[`b:${t.id}`]; return `<button class="stn-li" data-t="${esc(t.id)}"><span><b dir="ltr">${esc(t.t)}</b><small class="muted" dir="auto">${esc(t.pur || "")}</small></span><em>${v == null ? "" : v >= 1 ? "✓" : `<bdi dir="ltr">${Math.round(v * 100)}%</bdi>`}</em></button>`; }).join("")}</div>
@@ -710,7 +711,7 @@ async function benchRun(id, mode, back = home) {
   const vn = VN, BN = await import("./bench.js").catch(() => null);
   if (vn !== VN) return;
   if (!BN) { $("#bn-host", R).innerHTML = `<p class="muted">ما انفتح المحاكي — تأكد من النت وارجع جرّب.</p>`; return; }
-  BN.runBench($("#bn-host", R), D.bench, task, { mode: md, sec: md === "exam" ? BSEC : 0, onDone: (res) => { if (vn !== VN) return; saveBench(res); benchResult(BN, res, md, back); } });
+  BN.runBench($("#bn-host", R), D.bench, task, { mode: md, sec: md === "exam" ? bsec() : 0, onDone: (res) => { if (vn !== VN) return; saveBench(res); benchResult(BN, res, md, back); } });
 }
 function benchResult(BN, res, md, back) {
   view(`${bar("📋 ورقة الممتحن")}${BN.resultHTML(D.bench, res)}
@@ -723,20 +724,52 @@ function benchResult(BN, res, md, back) {
   $("#bn-out", R).onclick = () => back();
 }
 
-/* ---------- امتحان تجريبي: 10 محطات بنفس الدوران ---------- */
+/* ---------- 🎯 امتحان تجريبي: 10 محطات بنفس الدوران ---------- */
+// OSPE حقيقي (طلب حسن 2026-12-10 13:32: «اريده يصير كامتحان OSPE متكامل»): وقت ثابت لكل محطة، والجرس (صوت + اهتزاز) ينقلك
+//   وحدك — ما ترجع ولا تتخطى. تكتب أجوبتك بخانة رقم المحطة (a/b)، بالـ Oral الممتحن «يقرا» السؤال بصوت وتجاوب بصوتك،
+//   والمحطة العملية على البنچ. بعد الجرس الأخير «صحّح ورقتك» جنب الجواب النموذجي (✓ / ½ / ✗) ← المجموع والمحطات اللي عبرتها.
+//   ⚡ تدريب سريع: مثل قبل — تشوف الجواب بعد كل محطة وتقيّم نفسك (mock).
+const OSK = "mucom50.ospe";
+const ocfg = () => { const d = { mode: "ospe", sec: 60, write: true, snd: true }; try { return { ...d, ...JSON.parse(localStorage.getItem(OSK) || "{}") }; } catch { return d; } };
+const osave = (c) => { try { localStorage.setItem(OSK, JSON.stringify(c)); } catch {} };
+let AC = null;
+const actx = () => { try { return AC || (AC = new (window.AudioContext || window.webkitAudioContext)()); } catch { return null; } };
+// 🔔 جرس المحطة: نغمتين تخفت + اهتزاز · تكة بآخر الثواني · صوت الممتحن (قراءة السؤال بالإنگليزي)
+function bell(on) {
+  const a = on && actx();
+  if (a) { const t = a.currentTime; [880, 1318.5].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 / (i + 1), t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4); o.connect(g).connect(a.destination); o.start(t); o.stop(t + 1.5); }); }
+  try { if (navigator.vibrate) navigator.vibrate([180, 90, 180]); } catch {}
+}
+function tick(on) { const a = on && actx(); if (!a) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1500; g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08); o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.1); }
+const canSay = () => typeof window !== "undefined" && "speechSynthesis" in window;
+const say = (t) => { try { const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
+const hush = () => { try { if (canSay()) speechSynthesis.cancel(); } catch {} };
 function mockSetup(back = home) {
-  let sec = +(localStorage.getItem("mucom50.spot.t") ?? 60);
-  if (!TIMES.some(([t]) => t === sec)) sec = 60;
+  const c = ocfg();
   const paint = () => {
+    const os = c.mode === "ospe", hb = bTasks(D).length;
+    if (os && !c.sec) c.sec = 60;
     view(`${bar("🎯 امتحان تجريبي")}
-      <div class="stn-card"><p>نفس شكل الامتحان: <b>10 محطات</b> — 8 Spot، ومحطة Oral، ومحطة Handling${bTasks(D).length ? " تسويها بإيدك على البنچ (وقتها أقل شي دقيقتين)" : ""}، وبيها محطتين استراحة.</p>
-      <p>تبدي من محطة عشوائية وتمشي ويّا السهم لحد المحطة اللي قبلها. كل جواب بخانة رقم محطته، وبالنهاية تطلعلك ورقة الإجابة.</p></div>
-      ${hintsBox(true)}
-      <p class="stn-kind">وقت كل محطة <small class="muted">(تدريبي — الفرع ما حدد الوقت)</small></p>
-      <div class="chips">${TIMES.map(([t, n]) => `<button class="chip ${t === sec ? "on" : ""}" data-t="${t}">${n}</button>`).join("")}</div>
+      <div class="bn-modes" role="radiogroup" aria-label="نوع الامتحان">
+        <button class="bn-md ${os ? "on" : ""}" data-md="ospe" role="radio" aria-checked="${os}"><b>🎯 OSPE حقيقي</b><small>الجرس ينقلك · تكتب بالورقة · تصحّح بالنهاية</small></button>
+        <button class="bn-md ${os ? "" : "on"}" data-md="quick" role="radio" aria-checked="${!os}"><b>⚡ تدريب سريع</b><small>تشوف الجواب بعد كل محطة</small></button>
+      </div>
+      <div class="stn-card os-rules"><p class="stn-kind">قبل ما تبدي — مثل ورقة التعليمات</p><ul>
+        <li>10 محطات: 8 Spot، ومحطة Oral، ومحطة Handling${hb ? " تسويها بإيدك على البنچ" : ""} — وبيها 2–3 محطات استراحة.</li>
+        <li>تبدي من محطة عشوائية وتمشي ويّا السهم لحد المحطة اللي قبلها (بديت بـ 4؟ تخلص بـ 3). كل جواب بخانة رقم محطته.</li>
+        ${os ? `<li>🔔 الجرس يرن بآخر كل محطة وتتحرك وحدك — ما ترجع لمحطة وما تتخطى.</li><li>${c.write ? "✍️ تكتب جوابك بخانة المحطة" : "🧠 تجاوب بذهنك"}، وبعد الجرس الأخير تصحّح ورقتك جنب الجواب النموذجي.</li><li>🗣️ بالـ Oral الممتحن يقرا السؤال بصوت، وانت تجاوب بصوتك.</li>` : `<li>بعد كل محطة تشوف الجواب وتقيّم نفسك.</li>`}
+      </ul></div>
+      <p class="stn-kind">وقت كل محطة <small class="muted">(تدريبي — الفرع ما حدد الوقت${hb ? " · المحطة العملية أقل شي دقيقتين ونص" : ""})</small></p>
+      <div class="chips">${TIMES.filter(([t]) => !os || t).map(([t, n]) => `<button class="chip ${t === c.sec ? "on" : ""}" data-t="${t}">${n}</button>`).join("")}</div>
+      ${os ? `<label class="switch"><input type="checkbox" id="os-w" ${c.write ? "checked" : ""}><i></i><span>✍️ أكتب أجوبتي بالورقة (مثل الامتحان)</span></label>
+        <label class="switch"><input type="checkbox" id="os-s" ${c.snd ? "checked" : ""}><i></i><span>🔔 صوت الجرس والممتحن</span></label>` : hintsBox(true)}
       <button class="btn primary block stn-start" id="stn-go">ابدأ الامتحان</button>`, back);
-    $$("[data-t]", R).forEach((b) => (b.onclick = () => { sec = +b.dataset.t; try { localStorage.setItem("mucom50.spot.t", sec); } catch {} paint(); }));
-    $("#stn-go", R).onclick = () => mock(sec, back);
+    $$("[data-md]", R).forEach((b) => (b.onclick = () => { c.mode = b.dataset.md; osave(c); paint(); }));
+    $$("[data-t]", R).forEach((b) => (b.onclick = () => { c.sec = +b.dataset.t; osave(c); try { localStorage.setItem("mucom50.spot.t", c.sec); } catch {} paint(); }));
+    const w = $("#os-w", R), sn = $("#os-s", R);
+    if (w) w.onchange = () => { c.write = w.checked; osave(c); paint(); };
+    if (sn) sn.onchange = () => { c.snd = sn.checked; osave(c); };
+    $("#stn-go", R).onclick = () => { if (c.snd) { const a = actx(); if (a && a.resume) a.resume().catch(() => {}); } if (c.mode === "ospe") ospe(c, back); else mock(c.sec, back); };
   };
   paint();
 }
@@ -749,7 +782,7 @@ function buildMock() {
   const hs = D.steps.filter((s) => s.h), oi = D.oral.filter((o) => o.imp); // 📌 الـ Oral نص المرات من اللي قالت عليه الدكتورة مهم
   const st10 = shuffle([...spots.map((it) => ({ t: "spot", it })), { t: "oral", it: pick(oi.length && Math.random() < 0.5 ? oi : D.oral) }, bTasks(D).length ? { t: "bench", it: pick(bTasks(D)) } : { t: "steps", it: pick(hs.length ? hs : D.steps) }]);
   const start = 1 + Math.floor(Math.random() * 10), order = Array.from({ length: 10 }, (_, n) => ((start - 1 + n) % 10) + 1);
-  const rest = shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 2); // استراحتين بين المحطات (مو بالبداية)
+  const rest = shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, Math.random() < 0.5 ? 2 : 3); // 2–3 استراحات بين المحطات (مو بالبداية) — مثل شكل الامتحان
   const path = []; order.forEach((no, n) => { if (rest.includes(n)) path.push({ rest: true }); path.push({ no, ...st10[no - 1] }); });
   return { start, end: order[9], path, res: {} };
 }
@@ -780,7 +813,7 @@ function mock(sec, back = home) {
       view(`${bar("🎯 امتحان تجريبي", `${Object.keys(M.res).length + 1}/10`)}${head.replace(tm, "")}<p class="stn-kind" dir="ltr">🧫 Practical skills · Handling of bacterial cultures</p><div id="bn-host"></div><div class="stn-act" id="stn-act"></div>`, quit);
       const vn = VN;
       import("./bench.js").then((BN) => { if (vn !== VN) return;
-        BN.runBench($("#bn-host", R), D.bench, s.it, { mode: "exam", sec: sec ? Math.max(sec, BSEC) : 0, onDone: (res) => {
+        BN.runBench($("#bn-host", R), D.bench, s.it, { mode: "exam", sec: sec ? Math.max(sec, bsec()) : 0, onDone: (res) => {
           if (vn !== VN) return;
           M.res[s.no] = res.pass ? 1 : 0; (M.br || (M.br = {}))[s.no] = res; saveBench(res);
           $("#bn-host", R).innerHTML = `<div class="stn-rest"><p class="stn-big">✋</p><h3>${res.timeout ? "⏰ خلص الوقت — الممتحن وكّفك" : "سلّمت للممتحن"}</h3><p class="muted">ورقته تطلع بورقة الإجابة بالنهاية.</p></div>`;
@@ -833,4 +866,121 @@ function mock(sec, back = home) {
     }));
   };
   station();
+}
+
+/* ---------- 🎯 OSPE حقيقي: الجرس · ورقة الإجابة · التصحيح ---------- */
+function ospe(c, back = home) {
+  const M = buildMock(); M.ans = {}; M.br = {}; M.t0 = Date.now();
+  let p = -1, armed = 0;
+  const secOf = (s) => (s.t === "bench" ? Math.max(c.sec, bsec()) : c.sec);
+  const dots = (cur) => `<div class="stn-rot" dir="ltr">${Array.from({ length: 10 }, (_, n) => n + 1).map((n) => `<i class="${n === cur ? "cur" : M.path.slice(0, p).some((q) => q.no === n) ? "dn" : ""}">${n}</i>`).join("")}</div>`;
+  const QN = `<p class="os-quit" hidden>اضغط ‹ مرة ثانية حتى تطلع — الامتحان ينلغي</p>`, TMH = `<div class="stn-tm"><i></i><span></span></div>`;
+  // الرجوع بنص الامتحان: ضغطتين (مثل ما تطلع من القاعة)
+  const quit = () => { if (Date.now() - armed < 3000) { stopT(); hush(); return back(); } armed = Date.now(); const n = $(".os-quit", R); if (n) { n.hidden = false; setTimeout(() => { if (n.isConnected) n.hidden = true; }, 3000); } };
+  const clock = (secs, onEnd) => {
+    const t0 = Date.now(); let last = -1;
+    const run = () => {
+      if (!R.isConnected) return stopT();
+      const left = Math.max(0, secs - (Date.now() - t0) / 1000), L = Math.ceil(left), b = $(".stn-tm i", R), sp = $(".stn-tm span", R), box = $(".stn-tm", R);
+      if (b) b.style.width = `${(left / secs) * 100}%`; if (sp) sp.textContent = `${Math.floor(L / 60)}:${String(L % 60).padStart(2, "0")}`;
+      if (box) box.classList.toggle("low", L <= 10);
+      if (L !== last && [10, 3, 2, 1].includes(L)) { last = L; tick(c.snd); }
+      if (left <= 0) { stopT(); onEnd(); }
+    };
+    TM = setInterval(run, 200); run();
+  };
+  const ring = () => { bell(c.snd); hush(); next(); };
+  const next = () => { p++; if (p < M.path.length) station(); else over(); };
+  const keep = () => $$(".os-in", R).forEach((t) => (t.oninput = () => { (M.ans[t.dataset.no] || (M.ans[t.dataset.no] = []))[+t.dataset.i] = t.value; }));
+  const station = () => {
+    const s = M.path[p], secs = secOf(s), t0 = Date.now(), nth = M.path.slice(0, p + 1).filter((q) => !q.rest).length;
+    if (s.rest) { view(`${bar("🎯 OSPE")}${QN}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس — الجرس ينقلك.</p>${TMH}</div>`, quit); return clock(secs, ring); }
+    const head = `<div class="stn-sthead"><div class="stn-num"><small>محطة</small><b>${s.no}</b></div>${dots(s.no)}</div>`, ttl = bar("🎯 OSPE", `${nth}/10`);
+    if (s.t === "bench") {
+      view(`${ttl}${QN}${head}<p class="stn-kind" dir="ltr">🧫 Practical skills · Handling of bacterial cultures</p><div id="bn-host"></div>`, quit);
+      const vn = VN;
+      import("./bench.js").then((BN) => {
+        if (vn !== VN) return;
+        BN.runBench($("#bn-host", R), D.bench, s.it, { mode: "exam", sec: secs, snd: c.snd, onDone: (res) => {
+          if (vn !== VN) return;
+          M.br[s.no] = res; saveBench(res);
+          const left = secs - (Date.now() - t0) / 1000;
+          if (left < 1) return ring();
+          $("#bn-host", R).innerHTML = `<div class="stn-rest"><p class="stn-big">✋</p><h3>سلّمت للممتحن</h3><p class="muted">انتظر الجرس — ما تتحرك قبله.</p>${TMH}</div>`;
+          clock(left, ring);
+        } });
+      }).catch(() => ring());
+      return;
+    }
+    if (s.t === "oral") {
+      view(`${ttl}${QN}${head}${TMH}<div class="stn-card os-oral"><p class="stn-kind">🗣️ Oral — الممتحن يسألك</p><p class="stn-q" dir="ltr">${esc(s.it.q)}</p>
+        ${canSay() ? `<button class="btn ghost" id="os-say">🔊 اسمع السؤال مرة ثانية</button>` : ""}<p class="muted small">جاوب بصوتك مثل قدّام الممتحن${c.write ? "، وإذا تحب اكتب رؤوس أقلام:" : "."}</p>
+        ${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="0" rows="3" dir="ltr" placeholder="Key points…"></textarea>` : ""}</div>`, quit);
+      if (c.snd && canSay()) setTimeout(() => { if (R.isConnected) say(s.it.q); }, 450);
+      const sy = $("#os-say", R); if (sy) sy.onclick = () => say(s.it.q);
+    } else {
+      view(`${ttl}${QN}${head}${TMH}<div class="stn-card">${fig(s.it)}<p class="stn-kind" dir="ltr">Station ${s.no}</p>
+        <ol class="stn-qs os-qs" dir="ltr">${s.it.q.map((q, i) => `<li><span>${esc(q)}</span>${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="${i}" rows="2" dir="ltr" placeholder="${s.no}${s.it.q.length > 1 ? "abc"[i] : ""} — your answer"></textarea>` : ""}</li>`).join("")}</ol></div>`, quit);
+      bindFig(R);
+      const nx = M.path.slice(p + 1).find((q) => q.t === "spot"); if (nx) { const im = new Image(); im.src = imgOf(nx.it); }
+    }
+    keep(); clock(secs, ring);
+  };
+  const over = () => {
+    stopT(); hush();
+    view(`${bar("🎯 OSPE")}<div class="stn-end"><p class="stn-big">🔔</p><h3>انتهى الامتحان</h3><p>بديت بمحطة <b>${M.start}</b> وخلصت بمحطة <b>${M.end}</b>.</p><p class="muted">هسه صحّح ورقتك مثل الممتحن: جوابك جنب الجواب النموذجي.</p></div><button class="btn primary block" id="os-mark">✍️ صحّح ورقتي</button>`, back);
+    $("#os-mark", R).onclick = () => marking(M, c, back);
+  };
+  // قبل الجرس الأول: ورقة التعليمات ومحطتك الأولى
+  view(`${bar("🎯 OSPE")}<div class="stn-end"><p class="stn-kind">محطتك الأولى</p><p class="stn-big">${M.start}</p><p>بعدها تمشي ويّا السهم لحد محطة <b>${M.end}</b> · ${c.sec >= 60 ? (c.sec % 60 ? `${Math.floor(c.sec / 60)}:${String(c.sec % 60).padStart(2, "0")} دقيقة` : `${c.sec / 60 === 1 ? "دقيقة" : "دقيقتين"}`) : `${c.sec} ثانية`} لكل محطة</p><p class="muted small">${M.path.filter((q) => q.rest).length} محطات استراحة بالطريق. أول ما تضغط يبدي الوقت.</p></div><button class="btn primary block stn-start" id="os-go">🔔 ابدأ</button>`, back);
+  $("#os-go", R).onclick = () => { if (c.snd) { const a = actx(); if (a && a.resume) a.resume().catch(() => {}); } next(); };
+}
+// ✍️ التصحيح: كل فرع Spot درجة (✓ 1 · ½ · ✗ 0)، الـ Oral درجتين، والمحطة العملية من ورقة الممتحن (درجتين بأنصاف — الغلطة الأساسية = نص درجة بالأكثر)
+const benchMk = (r) => (!r ? 0 : Math.min(r.crit.length ? 0.5 : 2, Math.round(r.sc * 4) / 2));
+function marking(M, c, back) {
+  const byNo = {}; M.path.forEach((q) => { if (!q.rest) byNo[q.no] = q; });
+  const nos = Object.keys(byNo).map(Number).sort((a, b) => a - b), mxOf = (q) => (q.t === "spot" ? q.it.q.length : 2);
+  if (!M.mk) { M.mk = {}; nos.forEach((n) => { const q = byNo[n], A = M.ans[n] || []; M.mk[n] = q.t === "bench" ? [benchMk(M.br[n])] : q.t === "oral" ? [null] : q.it.q.map((_, i) => (c.write && !String(A[i] || "").trim() ? 0 : null)); }); }
+  const sum = () => nos.reduce((a, n) => a + M.mk[n].reduce((b, v) => b + (v || 0), 0), 0), mx = nos.reduce((a, n) => a + mxOf(byNo[n]), 0), left = () => nos.reduce((a, n) => a + M.mk[n].filter((v) => v == null).length, 0);
+  const btns = (n, i, vals) => `<div class="os-btns" role="group">${vals.map(([v, t]) => `<button class="${M.mk[n][i] === v ? "on" : ""} ${v === 0 ? "z" : ""}" data-n="${n}" data-i="${i}" data-v="${v}">${t}</button>`).join("")}</div>`;
+  const yours = (n, i) => { const a = String((M.ans[n] || [])[i] || "").trim(); return c.write ? `<p class="os-your" dir="ltr">${a ? esc(a) : "<span class='muted'>— ما كتبت شي</span>"}</p>` : ""; };
+  const row = (n) => {
+    const q = byNo[n], m = M.mk[n].reduce((b, v) => b + (v || 0), 0), mxx = mxOf(q);
+    if (q.t === "bench") { const r = M.br[n]; return `<article class="os-mk"><div class="os-mh"><b>محطة ${n}</b><span>🧫 Handling</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div><p dir="auto" class="muted small">${r ? `ورقة الممتحن: <bdi dir="ltr">${Math.round(r.sc * 100)}%</bdi> · ${r.pass ? "✓ عبرت" : "✗ ما عبرت"}${r.crit.length ? " · غلطة أساسية" : ""} — الدرجة من الورقة نفسها.` : "ما سلّمت — صفر."}</p>${r ? `<button class="btn ghost" data-sheet="${n}">📋 شوف ورقة الممتحن</button>` : ""}</article>`; }
+    if (q.t === "oral") return `<article class="os-mk"><div class="os-mh"><b>محطة ${n}</b><span>🗣️ Oral</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div><p class="os-q" dir="ltr">${esc(q.it.q)}</p>${yours(n, 0)}<p class="os-key" dir="ltr">${esc(q.it.a)}</p>${btns(n, 0, [[2, "✓ كامل"], [1, "½ نص"], [0, "✗"]])}</article>`;
+    return `<article class="os-mk"><div class="os-mh"><b>محطة ${n}</b><span>🔬 Spot · Lab ${q.it.lab}</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div>${fig(q.it, true)}
+      ${q.it.q.map((qq, i) => `<p class="os-q" dir="ltr">${q.it.q.length > 1 ? `(${"abc"[i]}) ` : ""}${esc(qq)}</p>${yours(n, i)}<p class="os-key" dir="ltr">${esc(q.it.a[i] || "")}</p>${btns(n, i, [[1, "✓"], [0.5, "½"], [0, "✗"]])}`).join("")}
+      ${q.it.t ? `<p class="stn-tip" dir="auto">💡 ${esc(q.it.t)}</p>` : ""}</article>`;
+  };
+  const paint = (keepY) => {
+    const y = keepY ? R.scrollTop : 0, sh = R.closest(".sheet"), sy = sh ? sh.scrollTop : 0, L = left();
+    view(`${bar("✍️ صحّح ورقتك")}<div class="os-tot"><b><bdi dir="ltr">${sum()} / ${mx}</bdi></b><span>${L ? `باقي ${L} ما صححته` : "✓ كلشي مصحح"}</span></div>
+      <p class="muted small">قارن جوابك بالجواب النموذجي وكون عادل مثل الممتحن: ✓ كامل · ½ ناقص · ✗ غلط.${c.write ? " الفارغ ينحسب صفر." : ""}</p>
+      ${nos.map(row).join("")}<button class="btn primary block" id="os-done" ${L ? "disabled" : ""}>${L ? `صحّح الباقي (${L})` : "✓ خلصت التصحيح — طلّع النتيجة"}</button>`, back);
+    if (keepY) { R.scrollTop = y; if (sh) sh.scrollTop = sy; }
+    bindFig(R);
+    $$("[data-v]", R).forEach((b) => (b.onclick = () => { M.mk[b.dataset.n][+b.dataset.i] = +b.dataset.v; paint(true); }));
+    $$("[data-sheet]", R).forEach((b) => (b.onclick = () => import("./bench.js").then((BN) => { view(`${bar("📋 ورقة الممتحن")}${BN.resultHTML(D.bench, M.br[b.dataset.sheet])}<button class="btn block" id="os-bk">رجوع للتصحيح</button>`, () => paint()); BN.bindResult(R); $("#os-bk", R).onclick = () => paint(); })));
+    const d = $("#os-done", R); if (d) d.onclick = () => { if (!left()) osResult(M, c, back); };
+  };
+  paint();
+}
+function osResult(M, c, back) {
+  const byNo = {}; M.path.forEach((q) => { if (!q.rest) byNo[q.no] = q; });
+  const nos = Object.keys(byNo).map(Number).sort((a, b) => a - b), mxOf = (q) => (q.t === "spot" ? q.it.q.length : 2), got = (n) => M.mk[n].reduce((b, v) => b + (v || 0), 0);
+  const tot = nos.reduce((a, n) => a + got(n), 0), mx = nos.reduce((a, n) => a + mxOf(byNo[n]), 0), pct = mx ? Math.round((tot / mx) * 100) : 0, pass = nos.filter((n) => got(n) >= mxOf(byNo[n]) / 2).length;
+  if (!M.saved) {
+    M.saved = 1;
+    put((x) => { x.m = [{ at: Date.now(), sc: pass, pct, mk: tot, mx, os: 1 }, ...(x.m || [])].slice(0, 10); });
+    nos.forEach((n) => { const q = byNo[n]; if (q.t === "spot" || q.t === "oral") grade(q.t, q.it, got(n) >= mxOf(q)); });
+  }
+  const weak = [...new Set(nos.filter((n) => got(n) < mxOf(byNo[n])).map((n) => byNo[n].it.lab || 4))].filter((l) => D.labs && D.labs[l]).sort((a, b) => a - b);
+  const ic = { spot: "🔬", oral: "🗣️", bench: "🧫", steps: "🧫" };
+  view(`${bar("🎯 نتيجة الـ OSPE")}<div class="stn-end os-res"><p class="stn-big"><bdi dir="ltr">${pct}%</bdi></p><p><b><bdi dir="ltr">${tot} / ${mx}</bdi></b> · عبرت <b>${pass}</b> من 10 محطات</p><p class="muted small">التصحيح تدريبي — توزيع الدرجات الحقيقي يقرره الفرع.</p></div>
+    <div class="stn-sheet" dir="ltr">${nos.map((n) => { const g = got(n), m = mxOf(byNo[n]); return `<div class="stn-box ${g >= m ? "y" : g >= m / 2 ? "h" : "n"} ${n === M.start ? "st" : ""}"><small>${n}</small><b>${g}/${m}</b><i>${ic[byNo[n].t] || ""}</i></div>`; }).join("")}</div>
+    ${weak.length ? `<h3 class="px-h">راجع هالمختبرات</h3><div class="px-sts">${weak.map((l) => STEP(`data-go="lab:${l}"`, "📖", `Lab ${l}`, esc(D.labs[l] || ""), "←")).join("")}</div>` : `<p class="px-ok">👏 كل المحطات كاملة</p>`}
+    <p class="muted small">الأسئلة اللي ما أخذت درجتها كاملة راحت لـ «📕 دفتر أغلاطي».</p>
+    <div class="stn-row"><button class="btn primary" id="os-new">امتحان جديد</button><button class="btn" id="os-out">رجوع</button></div>`, back);
+  bindGo(R, () => osResult(M, c, back));
+  $("#os-new", R).onclick = () => ospe(c, back); $("#os-out", R).onclick = () => back();
 }
