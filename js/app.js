@@ -605,6 +605,8 @@ async function routeHash() {
   if (/^#sem\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).openSeminars(); }
   if ((m = (location.hash || "").match(/^#duel\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./zgame.js")).duelOpen(m[1]); } // ⚔️ مبارزة الزون
   if ((m = h.match(/^#hub\/([\w-]+)(?:\/(\w+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./examhub.js")).openHub(m[2] || "info"); }
+  // 🧫 خانة الامتحان العملي: #spot/mp1 أو #spot/mp1/<وين> (info · plan · mock · imp · lab:5 …) — للتبليغ والإشعار
+  if ((m = h.match(/^#spot\/([\w-]+)(?:\/([\w:]+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./spot.js")).openSpot(m[1], m[2] ? { to: m[2] } : {}); }
   if ((m = h.match(/^#lecture\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return openLectureById(m[1]); }
   if ((m = h.match(/^#lec\/([\w-]+)(?:\/(theory|practical))?(?:\/(.+))?/))) {
     history.replaceState(null, "", location.pathname + location.search);
@@ -634,7 +636,7 @@ function updateBadge() {
 function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
     ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${greeting()}
-    ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
+    ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
     <div class="feed-h"><h2>📣 التبليغات</h2><span class="fh-r"><button id="fh-n" type="button"></button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث في التبليغات">${icon.search}</button></span></div>
     <div class="search" id="fsearch" ${S.q ? "" : "hidden"}>${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
     <div class="cats" role="tablist">
@@ -645,7 +647,7 @@ function renderFeed() {
     ${funShell()}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
   else { bindNotifBanner(); renderFun(); startPresence();
-    Promise.allSettled([import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard")))]).then(nowStrip); }
+    Promise.allSettled([import("./spot.js").then((m) => m.hubCard($("#prcard"))), import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard")))]).then(nowStrip); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   $("#fh-q").onclick = () => { const f = $("#fsearch"); f.hidden = !f.hidden; if (!f.hidden) $("#q").focus(); else if (S.q) { S.q = ""; $("#q").value = ""; renderFeedList(); } };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));

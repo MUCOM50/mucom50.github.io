@@ -536,7 +536,7 @@ export async function renderStudyTab(v) {
       if (!hub && !sps.length) return LB.detective();
       const { openSheet, closeSheet } = await import("./ui.js");
       const s = openSheet(`<div class="form zx-room"><p class="zx-mk">${zi("lab", 16)} <span>المختبر</span></p><h2>شنو تريد؟</h2>
-        ${sps.map((x, i) => `<button class="zx-ro hot" data-l="sp${i}"><b>🧫 محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi></b><small>صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling</small></button>`).join("")}
+        ${sps.map((x, i) => `<button class="zx-ro hot" data-l="sp${i}"><b>🧫 ${x.name ? esc(x.name) : `محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi>`}</b><small>${esc(x.sub || "صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling")}</small></button>`).join("")}
         <button class="zx-ro" data-l="det"><b>محقق السلايدات</b><small>سلايد حقيقي — حدد الطفيلي والطور واوصف الـ features</small></button>
         ${hub ? `<button class="zx-ro" data-l="hub"><b>${esc(hub.title)}</b><small>المايكروسكوب الحي، التوأم المخادع، دورات الحياة، الأسئلة</small></button>` : ""}</div>`);
       $$("[data-l]", s).forEach((x) => (x.onclick = () => { const l = x.dataset.l; closeSheet(); setTimeout(() => (l === "det" ? LB.detective() : l === "hub" ? import("./examhub.js").then((m) => m.openHub("info")) : import("./spot.js").then((m) => m.openSpot(sps[+l.slice(2)].id))), 220); }));
@@ -566,7 +566,7 @@ export async function renderStudyTab(v) {
     <p class="zx-note">الجاهزية = خلصت المحاضرة (نص الدرجة) + شكد تتذكرها بالاستذكار (النص الثاني).</p>`;
   // 🧫 محاكي محطات العملي (محادثة المنصة — js/spot.js): بطاقة بـ«اليوم» لحد ما يخلص الامتحان
   import("./spot.js").then(async (SPm) => { const sp = await SPm.activeSpots(), el = $("#zx-spot", v); if (!sp.length || !el || !v.isConnected) return;
-    el.innerHTML = sp.map((x, i) => `<button class="zx-spot" data-sp="${i}"><span>🧫</span><div><b>محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi></b><small>صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling</small></div><i>←</i></button>`).join("");
+    el.innerHTML = sp.map((x, i) => `<button class="zx-spot" data-sp="${i}"><span>🧫</span><div><b>${x.name ? esc(x.name) : `محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi>`}</b><small>${esc(x.sub || "صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling")}</small></div><i>←</i></button>`).join("");
     $$("[data-sp]", el).forEach((b) => (b.onclick = () => SPm.openSpot(sp[+b.dataset.sp].id))); }).catch(() => {});
   // تشريح الامتحان: امتحان خلص قريب وبعد ما انشرح
   import("./zlab.js").then((LB) => { const pa = LB.pendingAutopsy(L)[0], el = $("#zx-ex", v); if (!pa || !el) return;

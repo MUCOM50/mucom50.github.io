@@ -48,7 +48,7 @@ export async function openExamScope(x, fmtWhen) {
   } else {
     const pct = st.total ? Math.round((st.fin / st.total) * 100) : 0;
     box.innerHTML = `${head}
-      ${st.sc.spot ? `<button class="es-spot" id="es-spot"><i>🧫</i><span><b>محاكي محطات العملي</b><small>صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling</small></span><em>‹</em></button>` : ""}
+      ${st.sc.spot ? `<button class="es-spot" id="es-spot"><i>🧫</i><span><b>خانة الامتحان العملي</b><small>موعدك وتوزيع المجاميع · طرق الدراسة · امتحان تجريبي بـ 10 محطات</small></span><em>‹</em></button>` : ""}
       <div class="ring-row"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>${st.left ? `باقيلك ${pl(st.left, st.unit)}` : "خلصت المادة كلها 👏"}</strong><small class="muted">خلصت ${st.fin} من ${st.total}</small></div></div>
       ${st.sc.note ? `<div class="note-card" dir="auto">${esc(st.sc.note)}</div>` : ""}
       ${fmtCard(st.sc.fmt)}

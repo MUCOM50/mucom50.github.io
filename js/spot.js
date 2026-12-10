@@ -1,85 +1,295 @@
-// 🧫 محاكي محطات العملي (طلب حسن 2026-12-09) — تدريب على امتحان العملي بنفس شكله:
+// 🧫 خانة الامتحان العملي + محاكي المحطات (المحاكي 2026-12-09 · الخانة الشاملة 2026-12-10 — طلب حسن)
+// كل شي يخص امتحان العملي بمكان واحد. تنفتح من: بطاقة الرئيسية (hubCard)، الزون («اليوم» و«المختبر»)، «مادة الامتحان»، والرابط #spot/<id>[/<وين>].
+//   • الخانة: موعد الطالب ومختبره من توزيع الفرع (ovr + room بـ data/exams.json) وعد تنازلي، جاهزيته، والخطوة الجاية.
+//     «شلون تدرس؟»: خطة لحد الامتحان · ادرس مختبر مختبر (اقرأ ← اختبر) · الملازم («دفتري») · Spot · Oral · Handling · المهم بس
+//     · صور مختبرنا · فيديوهات · جولة سريعة · اللي ما عرفتها / دفتر أغلاطي · امتحان تجريبي. وصفحة لكل مختبر بكل طرق دراسته.
+//     تفاصيل الامتحان: موعدك، توزيع المجاميع (نفس ألوان بوستر الممثلية)، شكل الامتحان (scope.fmt)، والمادة.
+//     تختفي وحدها 2 الظهر من يوم امتحان الطالب (قاعدة اليوم الدراسي — isGone). وبـ«ليلة الامتحان» بالزون خطواتها من eveSteps.
 //   • Spot: صور الملازم نفسها + سؤال أو سؤالين. تجاوب بذهنك، تشوف الجواب، وتقيّم نفسك.
-//     📸 ph=1: صورة حقيقية من مختبرنا (ملف حسن «صور الأدوات واسماؤها»)، n = اسمها بالمعرض. بالمختبر تطلع «صور من مختبرنا»: معرض بالأسماء + تدريب عليها بس.
-//     📌 imp=1 (Spot وOral): الدكتورة قالت عليه مهم — وسم بالبطاقة + «بس المهم» بالقوائم، والـ Oral بالتجريبي نص المرات منه.
-//     💡 D.hints (اختياري) {مختبر: نص}: «طبيعة الأسئلة» من محاضرة كل مختبر — بالرئيسية وقبل التجريبي (كلها)، وبـ Spot لما تختار المختبر (مالته).
-//     📌 D.focus (اختياري) {مختبر: نص عربي}: «أهم شي بالمختبر» — يطلع تحت طبيعة أسئلة نفس المختبر.
-//        D.hint: تلميح عام قديم، يطلع بس إذا ماكو hints.
-//     🎬 D.vids (اختياري): فيديو من المختبر (ملف Drive مشارك بالرابط) يطلع بقائمة مختبره، وزر «🎬» بأي محطة/سؤال بـ rel بعد ما ينكشف الجواب.
+//     📸 ph=1: صورة حقيقية من مختبرنا، n = اسمها بالمعرض. 📌 imp=1 (Spot وOral): مأشّر مهم (الدكتورة، أو صور تجي بالامتحان).
+//     💡 D.hints {مختبر: نص}: «طبيعة الأسئلة» من محاضرة كل مختبر · 📌 D.focus {مختبر: نص عربي}: «أهم شي بالمختبر». D.hint: تلميح عام قديم.
+//     🎬 D.vids: فيديو من المختبر (ملف Drive مشارك بالرابط) بقائمة مختبره، وزر «🎬» بأي محطة/سؤال بـ rel بعد ما ينكشف الجواب.
 //   • امتحان تجريبي: 10 محطات (8 Spot + Oral + Handling). تبدي من محطة عشوائية وتدور ويّا السهم، وبيها محطتين استراحة.
 //     بالنهاية «ورقة الإجابة» مرقّمة حسب المحطة، نفس قاعدة الامتحان الحقيقي (بديت بـ 4 ← تخلص بـ 3).
 //   • Oral: أسئلة شفهية من العملي · Handling: رتّب خطوات العمل.
 // الأسئلة والأجوبة بـ qbank/_spot_<id> (تنقرا مرة وتبقى بالتلفون لحد ما يتغيّر config/public.spv) — مو بالمستودع العام.
 // الصور بـ data/<id>/sNN.webp بأسماء محايدة (اسم الملف ما يكشف الجواب). التقدّم بالتلفون (صفر كتابات)، والغلط يروح لـ «📕 دفتر أغلاطي».
-import { S, vcached, vcDrop, pv } from "./state.js";
+import { S, vcached, vcGet, vcDrop, pv, isGone, needMember, isStaff, doneSet } from "./state.js";
 import { $, $$, esc, openSheet } from "./ui.js";
 import * as MB from "./mistakes.js";
 
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 const BR = { bac: "Bacteriology", vir: "Virology", imm: "Immunology" };
 const TIMES = [[45, "45 ثانية"], [60, "دقيقة"], [90, "دقيقة ونص"], [120, "دقيقتين"], [0, "بلا وقت"]];
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const DAY = 864e5, TTL = 30 * 864e5, MASTER = 0.8, SK = "microbiology";
+const AR = { microbiology: "الأحياء المجهرية", pathology: "الأمراض", parasitology: "الطفيليات", pharmacology: "الأدوية" };
+// العدد بالعامية: «يومين» و«مختبرين» بدل «2 يوم»
+const cnt = (n, one, two, many) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${many}` : `${n} ${one}`);
+const nDay = (n) => cnt(n, "يوم", "يومين", "أيام"), nLab = (n) => cnt(n, "مختبر", "مختبرين", "مختبرات"), nEx = (n) => (n === 1 ? "تمرين واحد" : cnt(n, "تمرين", "تمرينين", "تمارين"));
+// «3 صور وسؤالين» — واللي صفر ما ينكتب
+const impTxt = (a, b) => [a ? cnt(a, "صورة وحدة", "صورتين", "صور").replace(/^(\d+) صورة وحدة$/, "$1 صورة") : "", b ? cnt(b, "سؤال واحد", "سؤالين", "أسئلة").replace(/^(\d+) سؤال واحد$/, "$1 سؤال") : ""].filter(Boolean).join(" و");
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-let D = null, ID = "", R = null, TM = null;
+let D = null, ID = "", R = null, TM = null, EX = null, LECS = null, VN = 0, CARDL = false;
 
 /* ---------- البيانات والتقدّم ---------- */
+const MEM = new Map(); // نسخة بالذاكرة (ليلة الامتحان بالزون تسأل كل دقيقة)
 async function load(id) {
-  const d = await vcached("spot." + id, pv("spv"), 30 * 864e5, () => S.api.get("qbank/_spot_" + id).then((x) => (x && Array.isArray(x.spot) && x.spot.length ? x : null)));
+  const k = `${id}|${pv("spv")}`; if (MEM.has(k)) return MEM.get(k);
+  const d = await vcached("spot." + id, pv("spv"), TTL, () => S.api.get("qbank/_spot_" + id).then((x) => (x && Array.isArray(x.spot) && x.spot.length ? x : null)));
   if (!d) vcDrop("spot." + id); // ما ننحفظ «ماكو» — حتى أول ما ينضاف يبين
+  else MEM.set(k, d);
   return d;
 }
-const LK = () => `mucom50.spot.${ID}.${(S.user && S.user.uid) || "x"}`;
-function st() { const z = { s: {}, o: {}, h: {}, m: [] }; try { return { ...z, ...JSON.parse(localStorage.getItem(LK()) || "{}") }; } catch { return z; } }
-function put(f) { const x = st(); f(x); try { localStorage.setItem(LK(), JSON.stringify(x)); } catch {} }
+// بدون أي قراءة: إذا المحاكي مو بالتلفون بعد، بطاقة الرئيسية تطلع بدون جاهزية
+const peek = (id) => MEM.get(`${id}|${pv("spv")}`) || vcGet("spot." + id, pv("spv"), TTL) || null;
+const LKo = (id) => `mucom50.spot.${id}.${(S.user && S.user.uid) || "x"}`;
+const Z0 = () => ({ s: {}, o: {}, h: {}, m: [], rv: {} });
+function stOf(id) { try { const v = JSON.parse(localStorage.getItem(LKo(id)) || "{}"); return { ...Z0(), ...(v && typeof v === "object" ? v : {}) }; } catch { return Z0(); } }
+function putOf(id, f) { const x = stOf(id); f(x); try { localStorage.setItem(LKo(id), JSON.stringify(x)); } catch {} return x; }
+const st = () => stOf(ID);
+const put = (f) => putOf(ID, f);
 const imgOf = (it) => `data/${ID}/${it.img}.webp`;
 const mid = (k) => `spot:${ID}:${k}`;
 // 📕 الغلطة تروح للدفتر (ترجعلك بالمراجعة المتباعدة)، والصح يحسب مراجعة ناجحة
 function toBook(it, ok, kind) {
   try {
     if (ok) return MB.right(mid(it.k));
-    if (kind === "oral") MB.add({ id: mid(it.k), src: "spot", sk: "microbiology", tag: `Oral · ${BR[it.br] || ""}`, q: it.q, a: it.a });
-    else MB.add({ id: mid(it.k), src: "spot", sk: "microbiology", tag: `Lab ${it.lab}`, q: it.q.join("\n"), a: it.a.map((x, i) => (it.a.length > 1 ? `${i + 1}) ` : "") + x).join("\n"), x: it.t || "", img: imgOf(it) });
+    if (kind === "oral") MB.add({ id: mid(it.k), src: "spot", sk: SK, tag: `Oral · ${BR[it.br] || ""}`, q: it.q, a: it.a });
+    else MB.add({ id: mid(it.k), src: "spot", sk: SK, tag: `Lab ${it.lab}`, q: it.q.join("\n"), a: it.a.map((x, i) => (it.a.length > 1 ? `${i + 1}) ` : "") + x).join("\n"), x: it.t || "", img: imgOf(it) });
   } catch {}
 }
 function grade(kind, it, ok) { put((x) => { x[kind === "oral" ? "o" : "s"][it.k] = ok ? 1 : 0; }); toBook(it, ok, kind); }
 
-/* ---------- المحاكيات الفعّالة (للزون والمختبر) ---------- */
+/* ---------- الموعد: جدول الامتحانات + توزيع الفرع ---------- */
+const parseD = (s) => { const [y, m, d] = String(s || "").split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const hh = (h) => { const H = Math.floor(h), m = Math.round((h - H) * 60); return `${H > 12 ? H - 12 : H}:${String(m).padStart(2, "0")}`; };
+const dm = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
+const atOf = (date, h) => { const d = new Date(date); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
+const day0 = (t) => new Date(t).setHours(0, 0, 0, 0);
+const dDiff = (a, b) => Math.round((day0(a) - day0(b)) / DAY);
+const isPar = (room) => /طفيل/.test(room || "");
+const goneOf = (x) => isGone(x.my ? x.my.date : x.en, x.endAt);
+const arOf = (t) => AR[String(t || "").split(/\s+/)[0].toLowerCase()] || "";
+const enOf = (t) => String(t || "").replace(/\s*practical\s*$/i, "").trim();
+// امتحان المحاكي: الامتحان اللي مادته بيها هالمحاكي (scope.spot) + موعد الطالب (x.my) + توزيع كل الكروبات (x.ovr)
+async function examCtx(id) {
+  const [T, ES] = await Promise.all([import("./timetable.js"), import("./examscope.js")]);
+  const [L, sc] = await Promise.all([T.examsFor().catch(() => []), ES.getScopes().catch(() => ({}))]);
+  const mine = L.filter((x) => (sc[ES.examKey(x)] || {}).spot === id);
+  if (!mine.length) return null;
+  const x = mine.find((e) => !goneOf(e)) || mine[mine.length - 1];
+  const slots = Object.entries(x.ovr || {}).map(([sub, o]) => ({ sub, date: parseD(o.date), s: +o.s, e: +o.e, room: String(o.room || "") }))
+    .filter((o) => !isNaN(o.date.getTime()) && o.e > o.s)
+    .sort((a, b) => atOf(a.date, a.s) - atOf(b.date, b.s) || isPar(a.room) - isPar(b.room) || a.sub.localeCompare(b.sub));
+  return { x, sc: sc[ES.examKey(x)] || {}, slots };
+}
+const whenH = (my) => `${DAYS[my.date.getDay()]} <bdi dir="ltr">${dm(my.date)}</bdi> · <bdi class="px-nw" dir="ltr">${hh(my.s)} – ${hh(my.e)}</bdi>`;
+function cdOf(my, now = Date.now()) {
+  if (!my) return null;
+  const a = atOf(my.date, my.s), b = atOf(my.date, my.e), d = dDiff(a, now);
+  if (now >= b) return { t: "✓ خلص امتحانك", c: "done" };
+  if (now >= a) return { t: "🔴 امتحانك هسة", c: "now" };
+  if (d <= 0) return { t: `⏳ اليوم <bdi dir="ltr">${hh(my.s)}</bdi>`, c: "hot" };
+  if (d === 1) return { t: `⏳ باچر <bdi dir="ltr">${hh(my.s)}</bdi>`, c: "hot" };
+  return { t: `⏳ باقي ${nDay(d)}`, c: d <= 3 ? "warm" : "" };
+}
+const badgeOf = (my, now = Date.now()) => {
+  if (!my) return "امتحان العملي";
+  if (now >= atOf(my.date, my.e)) return "خلص امتحانك";
+  const d = dDiff(atOf(my.date, my.s), now);
+  return d <= 0 ? "امتحانك اليوم" : d === 1 ? "امتحانك باچر" : d < 7 ? "امتحانك هالأسبوع" : "امتحانك الجاي";
+};
+
+/* ---------- الجاهزية والخطة ---------- */
+const labsOf = (d) => Object.keys(d.labs || {}).map(Number).filter(Boolean).sort((a, b) => a - b);
+// إتقان المختبر: صوره 55% · الـ Oral 25% · الـ Handling 10% · قريته 10% (اللي ماكو بالمختبر ما ينحسب)
+function labStat(d, l, x) {
+  const Sp = d.spot.filter((i) => i.lab === l), O = d.oral.filter((i) => i.lab === l), H = d.steps.filter((i) => i.lab === l);
+  const ks = Sp.filter((i) => x.s[i.k] === 1).length, ko = O.filter((i) => x.o[i.k] === 1).length, kh = H.filter((i) => (x.h[i.k] || 0) >= 1).length, rv = !!(x.rv || {})[l];
+  let w = 10, v = rv ? 10 : 0;
+  const add = (wt, n, t) => { if (t) { w += wt; v += (wt * n) / t; } };
+  add(55, ks, Sp.length); add(25, ko, O.length); add(10, kh, H.length);
+  return { l, Sp, O, H, ks, ko, kh, rv, m: v / w, n: Sp.length + O.length + 2 * H.length };
+}
+// الجاهزية = إتقان المختبرات (حسب حجم كل واحد) 85% + أحسن تجريبي من آخر 3 بـ 15%
+function ready(d, x) {
+  const L = labsOf(d).map((l) => labStat(d, l, x)), tot = L.reduce((a, s) => a + s.n, 0);
+  const lab = tot ? L.reduce((a, s) => a + s.m * s.n, 0) / tot : 0;
+  const best = Math.max(0, ...(x.m || []).slice(0, 3).map((r) => +r.sc || 0)) / 10;
+  return { pct: Math.round((lab * 0.85 + best * 0.15) * 100), L };
+}
+const wrongOf = (d, x) => d.spot.filter((i) => x.s[i.k] === 0).length + d.oral.filter((i) => x.o[i.k] === 0).length;
+const impOf = (d) => d.spot.filter((i) => i.imp).length + d.oral.filter((i) => i.imp).length;
+// 🗓️ الخطة: أيام الدراسة = من اليوم لحد اليوم اللي قبل الامتحان. آخر يوم منها مراجعة (تجريبي + المهم + اللي ما عرفتها)،
+//   وقبله تتوزّع المختبرات اللي بعدك ما متقنها (أقل من 80%) بالترتيب وحسب حجمها. تنحسب أول مرة تفتح باليوم وتنحفظ،
+//   حتى «خطة اليوم» ما تتغيّر وانت تخلصها — وباچر تتعدّل وحدها على اللي باقي.
+function planOf(id, d, my, now = Date.now()) {
+  if (!my) return null;
+  if (now >= atOf(my.date, my.e)) return { over: true };
+  const t0 = day0(now), ex = day0(my.date), n = Math.max(0, Math.round((ex - t0) / DAY)), key = `${t0}|${ex}`;
+  let x = stOf(id);
+  if (!x.plan || x.plan.k !== key) x = putOf(id, (y) => { y.plan = { k: key, left: ready(d, y).L.filter((s) => s.m < MASTER).map((s) => s.l) }; });
+  const left = (x.plan.left || []).filter((l) => d.labs && d.labs[l]), b = new Date(t0);
+  const dt = (i) => new Date(b.getFullYear(), b.getMonth(), b.getDate() + i).getTime();
+  const days = [];
+  if (n >= 1) {
+    const review = n >= 2, nl = review ? n - 1 : 1, W = left.map((l) => labStat(d, l, x).n), tgt = W.reduce((a, c) => a + c, 0) / nl, ch = Array.from({ length: nl }, () => []);
+    let k = 0, cur = 0;
+    left.forEach((l, i) => { if (ch[k].length && cur + W[i] / 2 > tgt && k < nl - 1) { k++; cur = 0; } ch[k].push(l); cur += W[i]; });
+    for (let i = 0; i < nl; i++) days.push({ t: dt(i), kind: ch[i].length ? "learn" : "review", labs: ch[i], both: !review });
+    if (review) days.push({ t: dt(nl), kind: "review", labs: [] });
+  }
+  days.push({ t: ex, kind: "exam", labs: [] });
+  return { days, left, n };
+}
+// شغلة المختبر الجاية: اقرأه ← صوره ← الـ Oral ← الخطوات (70% يكفي حتى تكمّل)
+function labTask(d, l, x) {
+  const s = labStat(d, l, x);
+  if (!s.rv) return { t: `📖 اقرأ Lab ${l}`, go: `learn:${l}` };
+  if (s.Sp.length && s.ks / s.Sp.length < 0.7) return { t: `🔬 اختبر نفسك بصور Lab ${l}`, go: `spot:${l}` };
+  if (s.O.length && s.ko / s.O.length < 0.7) return { t: `🗣️ Oral Lab ${l}`, go: `oral:${l}` };
+  if (s.H.length && s.kh < s.H.length) return { t: `🧫 رتّب خطوات Lab ${l}`, go: `steps:${l}` };
+  return null;
+}
+function reviewTasks(d, x, t) {
+  const w = wrongOf(d, x), nI = impOf(d);
+  return [
+    { t: "🎯 امتحان تجريبي كامل", s: "10 محطات بنفس الدوران — إذا تلحق سوّي اثنين", ok: (x.m || []).some((m) => day0(m.at) === t), go: "mock" },
+    nI ? { t: "📌 المهم بس", s: `${impTxt(d.spot.filter((i) => i.imp).length, d.oral.filter((i) => i.imp).length)} مأشّرة مهم`, ok: day0(x.impAt || 0) === t, go: "imp" } : null,
+    { t: "🔁 اللي ما عرفتها", s: w ? `${pl(w, "سؤال")} ترجعلها` : "ماكو شي — كل اللي جربته عرفته 👌", ok: !w || day0(x.wAt || 0) === t, go: "wrong" }
+  ].filter(Boolean);
+}
+function nextOf(id, d, x, my, now = Date.now()) {
+  if (!x.rd) return { t: "📋 اقرأ موعدك وشكل الامتحان", go: "info" };
+  const P = planOf(id, d, my, now), y = stOf(id);
+  if (P && !P.over) {
+    const dd = P.days[0];
+    if (dd.kind === "exam") return { t: "📌 المهم بس — مراجعة خفيفة", go: "imp" };
+    if (dd.kind === "learn") for (const l of dd.labs) { const t = labTask(d, l, y); if (t) return t; }
+    const rv = reviewTasks(d, y, dd.t).find((t) => !t.ok); if (rv && (dd.kind === "review" || dd.both)) return rv;
+    const nx = P.days.find((q, i) => i > 0 && q.kind === "learn");
+    if (nx) for (const l of nx.labs) { const t = labTask(d, l, y); if (t) return { ...t, t: `${t.t} (تقدّم من خطة باچر)` }; }
+  }
+  const s = ready(d, y).L.find((q) => q.m < MASTER);
+  if (s) return labTask(d, s.l, y) || { t: `ادرس Lab ${s.l}`, go: `lab:${s.l}` };
+  return { t: "🎯 امتحان تجريبي كامل", go: "mock" };
+}
+
+/* ---------- المحاكيات الفعّالة (الرئيسية، الزون، ليلة الامتحان) ---------- */
 // امتحان جاي مادته بيها محاكي (scope.spot). تختفي وحدها 2 الظهر من يوم الامتحان أو بعد ما يخلص (قاعدة اليوم الدراسي)
 export async function activeSpots() {
-  const [T, ES, ST] = await Promise.all([import("./timetable.js"), import("./examscope.js"), import("./state.js")]);
+  const [T, ES] = await Promise.all([import("./timetable.js"), import("./examscope.js")]);
   const [L, sc] = await Promise.all([T.examsFor().catch(() => []), ES.getScopes().catch(() => ({}))]);
   const out = [];
   for (const x of L) {
     const s = sc[ES.examKey(x)];
-    if (s && s.spot && !ST.isGone(x.my ? x.my.date : x.en, x.endAt) && !out.some((o) => o.id === s.spot)) out.push({ id: s.spot, title: x.title, at: x.at });
+    if (!s || !s.spot || goneOf(x) || out.some((o) => o.id === s.spot)) continue;
+    const d = peek(s.spot), r = d ? ready(d, stOf(s.spot)) : null, my = x.my || null;
+    out.push({ id: s.spot, title: x.title, at: x.at, x, my, name: `خانة امتحان ${enOf(x.title)} العملي`,
+      sub: [my ? `موعدك ${DAYS[my.date.getDay()]} ${dm(my.date)} · ${hh(my.s)}` : "طرق الدراسة · امتحان تجريبي", r ? `جاهزيتك ${r.pct}%` : ""].filter(Boolean).join(" · ") });
   }
   return out;
 }
+// 🏠 بطاقة الخانة بالرئيسية (شريط «مهم هسة»)
+export async function hubCard(el) {
+  if (!el) return;
+  if (!CARDL) { CARDL = true; addEventListener("navchange", () => { const c = document.getElementById("prcard"); if (c && !document.querySelector("#sheet-root.open")) hubCard(c).catch(() => {}); }); }
+  if (S.guest || !S.profile) { el.innerHTML = ""; return; }
+  const sp = (await activeSpots().catch(() => []))[0];
+  if (!sp) { el.innerHTML = ""; return; }
+  const d = peek(sp.id), my = sp.my, cd = cdOf(my), r = d ? ready(d, stOf(sp.id)) : null, nx = d ? nextOf(sp.id, d, stOf(sp.id), my) : null, x = sp.x, ar = arOf(x.title);
+  el.innerHTML = `<article class="px-card" id="px-card" tabindex="0" role="button">
+    <div class="px-c-top"><span class="px-badge">🧫 ${badgeOf(my)}</span>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
+    <h3>الامتحان العملي ${ar ? `<span>${esc(ar)}</span>` : `<bdi dir="ltr">${esc(x.title)}</bdi>`}</h3>
+    <div class="px-c-when">📍 ${my ? `موعدك <b>${whenH(my)}</b>${my.room ? `<small>${esc(my.room)}</small>` : ""}` : `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} <bdi dir="ltr">${dm(x.st)} – ${dm(x.en)}</bdi><small>كل كروب بموعده — شوف التوزيع بالخانة</small>`}</div>
+    ${r ? `<div class="px-prog"><div class="px-pbar"><i style="width:${r.pct}%"></i></div><b>جاهزيتك <bdi dir="ltr">${r.pct}%</bdi></b></div>` : ""}
+    ${nx ? `<p class="px-c-next">الخطوة الجاية: <b>${esc(nx.t)}</b></p>` : ""}
+    <div class="px-c-act"><button class="btn primary" type="button">${r && r.pct ? "كمّل التحضير ←" : "افتح خانة الامتحان ←"}</button></div></article>`;
+  const go = () => openSpot(sp.id, nx && r && r.pct ? { to: nx.go } : {});
+  $("#px-card", el).onclick = go;
+  $("#px-card", el).onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+}
+// 🌙 «ليلة الامتحان» بالزون (zeve.js): خطوات الامتحان العملي من الخانة بدل الخطوات العامة. null = هالامتحان ما إله محاكي
+export async function eveSteps(x, ws = 0) {
+  const ES = await import("./examscope.js"), s = (await ES.getScopes().catch(() => ({})))[ES.examKey(x)];
+  if (!s || !s.spot) return null;
+  const id = s.spot, d = await load(id).catch(() => null); if (!d) return null;
+  const y = stOf(id), r = ready(d, y), left = r.L.filter((q) => q.m < MASTER), w = wrongOf(d, y), nI = impOf(d), mc = MB.counts(SK);
+  const go = (to) => () => openSpot(id, { to });
+  return {
+    pct: r.pct,
+    steps: [
+      { k: "spl", t: left.length ? `📖 المختبرات اللي بعدك ما متقنها (${left.length})` : "📖 كل المختبرات متقنة", s: left.length ? left.slice(0, 5).map((q) => `Lab ${q.l}`).join(" · ") : `${nLab(r.L.length)} 👏`, ok: !left.length, go: go(left.length ? `lab:${left[0].l}` : "labs") },
+      nI ? { k: "spi", t: "📌 المهم بس", s: `${impTxt(d.spot.filter((i) => i.imp).length, d.oral.filter((i) => i.imp).length)} مأشّرة مهم`, ok: (y.impAt || 0) >= ws, go: go("imp") } : null,
+      { k: "spm", t: "🎯 امتحان تجريبي كامل", s: "10 محطات بنفس الدوران: 8 Spot + Oral + Handling", ok: (y.m || []).some((m) => m.at >= ws), go: go("mock") },
+      { k: "spw", t: w ? `🔁 اللي ما عرفتها (${w})` : "🔁 اللي ما عرفتها", s: w ? "ارجعلها قبل الامتحان" : "ماكو شي — كل اللي جربته عرفته", ok: !w, go: go("wrong") },
+      mc.all ? { k: "mist", t: `📕 دفتر أغلاطي${mc.due ? ` (${mc.due})` : ""}`, s: mc.due ? "اللي غلطت بيه — راجعه هسه" : "ماكو شي مستحق", ok: !mc.due, go: () => MB.open({ sk: SK }) } : null
+    ].filter(Boolean),
+    weak: [], traps: []
+  };
+}
 
 /* ---------- الهيكل ---------- */
-export async function openSpot(id = "mp1") {
-  ID = id; const b = openSheet(`<div class="stn" id="stn"><div class="skel"></div><div class="skel"></div></div>`, "full"); R = $("#stn", b);
-  D = await load(id).catch(() => null);
+export async function openSpot(id = "mp1", opt = {}) {
+  if (needMember()) return;
+  ID = id; LECS = null;
+  const b = openSheet(`<div class="stn" id="stn"><div class="skel"></div><div class="skel"></div></div>`, "full pxs"); R = $("#stn", b);
+  const [d, ex] = await Promise.all([load(id).catch(() => null), examCtx(id).catch(() => null)]);
   if (!R.isConnected) return;
-  R.addEventListener("click", (e) => { const b = e.target.closest("[data-vid]"); if (b && D && D.vids) openVid(D.vids[+b.dataset.vid]); });
+  D = d; EX = ex;
+  R.addEventListener("click", (e) => {
+    const v = e.target.closest("[data-vid]"); if (v && D && D.vids) return openVid(D.vids[+v.dataset.vid]);
+    const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); // «خبّي الأجوبة»: تضغط الجواب يبين
+  });
   if (!D) { R.innerHTML = `<div class="empty"><p>المحاكي ما وصل لتلفونك بعد. تأكد من النت وارجع جرّب.</p></div>`; return; }
-  home();
+  if (opt.to) goTo(opt.to); else home();
 }
 function stopT() { if (TM) clearInterval(TM); TM = null; }
-function view(html) { stopT(); R.innerHTML = html; R.scrollTop = 0; const sh = R.closest(".sheet"); if (sh) sh.scrollTop = 0; const bk = $(".stn-back", R); if (bk) bk.onclick = home; }
-const bar = (title, right = "") => `<div class="stn-bar"><button class="stn-back" aria-label="رجوع">‹</button><span>${title}</span>${right ? `<b>${right}</b>` : ""}</div>`;
+function view(html, back = home, dark = false) {
+  stopT(); VN++; R.innerHTML = html; R.scrollTop = 0;
+  const sh = R.closest(".sheet"); if (sh) { sh.scrollTop = 0; sh.classList.toggle("px-dark", dark); }
+  const bk = $(".stn-back", R); if (bk) bk.onclick = () => back();
+}
+const bar = (title, right = "") => `<div class="stn-bar"><button class="stn-back" aria-label="رجوع">‹</button><span>${title}</span>${right !== "" ? `<b>${right}</b>` : ""}</div>`;
+// التنقّل داخل الخانة: data-go="info:dist" · "lab:5" · "learn:5" · "spot:5" · "mock"…  (here = الشاشة الحالية — الرجوع إلها)
+function goTo(g, here = home) {
+  const [k, a] = String(g || "").split(":"), l = +a || 0, x = st();
+  const unk = (L, m) => [...shuffle(L.filter((i) => m[i.k] !== 1)), ...shuffle(L.filter((i) => m[i.k] === 1))]; // اللي ما عرفتها أول
+  switch (k) {
+    case "info": return infoView(a || "", here);
+    case "plan": return planView(here);
+    case "labs": { home(); const el = $("#px-labs", R); if (el) setTimeout(() => el.scrollIntoView({ block: "start", behavior: "smooth" }), 60); return; }
+    case "lab": return D.labs && D.labs[l] ? labPage(l) : home();
+    case "learn": return D.labs && D.labs[l] ? learn(l) : home();
+    case "spot": return practice(unk(D.spot.filter((i) => i.lab === l), x.s), "spot", here);
+    case "oral": return practice(unk(D.oral.filter((i) => i.lab === l), x.o), "oral", here);
+    case "steps": return stepsMenu(l, here);
+    case "imp": return impMenu(l, here);
+    case "gal": return gallery(D.spot.filter((i) => i.ph && (!l || i.lab === l)), here);
+    case "vids": return vidsMenu(here);
+    case "hand": return handouts(here);
+    case "quick": return quick(here);
+    case "wrong": return redo(here);
+    case "book": return MB.open({ sk: SK });
+    case "mock": return mockSetup(here);
+    case "spotm": return spotMenu("", here);
+    case "oralm": return oralMenu("", here);
+    default: return home();
+  }
+}
+function bindGo(el, here) { $$("[data-go]", el).forEach((b) => (b.onclick = () => goTo(b.dataset.go, here))); }
 function zoom(src) {
   const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${esc(src)}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`;
   z.onclick = () => z.remove(); document.body.appendChild(z);
 }
-function fig(it) {
-  return `<figure class="stn-fig" style="aspect-ratio:${it.w || 4}/${it.h || 3}"><img src="${esc(imgOf(it))}" alt="" decoding="async"><figcaption class="stn-zoom">⤢</figcaption></figure>`;
+function fig(it, lazy = false) {
+  return `<figure class="stn-fig" style="aspect-ratio:${it.w || 4}/${it.h || 3}"><img src="${esc(imgOf(it))}" alt="" decoding="async"${lazy ? ` loading="lazy"` : ""}><figcaption class="stn-zoom">⤢</figcaption></figure>`;
 }
 function bindFig(el) { $$(".stn-fig", el).forEach((f) => { const im = $("img", f); f.onclick = () => zoom(im.src); im.onerror = () => { f.classList.add("bad"); f.innerHTML = `<p class="muted small">ما تحمّلت الصورة — تأكد من النت</p>`; }; }); }
 
-/* ---------- الرئيسية ---------- */
-// 💡 طبيعة الأسئلة من المحاضرات: D.hints {مختبر: نص المحاضرة نفسه}، وإذا ماكو نرجع لـ D.hint القديم
-// 💡 طبيعة الأسئلة (D.hints) + 📌 «أهم شي» (D.focus) لكل مختبر — نص المحاضرة نفسه
+/* ---------- 💡 طبيعة الأسئلة (D.hints) + 📌 «أهم شي» (D.focus) لكل مختبر — نص المحاضرة نفسه ---------- */
 const HL = () => [...new Set([...Object.keys(D.hints || {}), ...Object.keys(D.focus || {})])].filter((l) => +l && ((D.hints || {})[l] || (D.focus || {})[l])).sort((a, b) => a - b);
 const hq = (t) => { const a = String(t).split("» · «"); return `<ul dir="ltr">${a.map((q, i) => `<li>${esc((i ? "«" : "") + q + (i < a.length - 1 ? "»" : ""))}</li>`).join("")}</ul>`; };   // كل سؤال بسطر
 const hf = (l) => { const f = D.focus && D.focus[l]; return f ? `<p class="stn-hf" dir="rtl">📌 ${esc(f)}</p>` : ""; };
@@ -89,32 +299,236 @@ function hintsBox(open) {
   return `<details class="stn-hint stn-hints" dir="rtl"${open ? " open" : ""}><summary>💡 طبيعة الأسئلة من المحاضرات <small><bdi dir="ltr">(${L.map((l) => `Lab ${+l}`).join(" · ")})</bdi></small></summary>${L.map((l) => `<div class="stn-hl" dir="ltr"><b>Lab ${+l}</b>${D.hints && D.hints[l] ? hq(D.hints[l]) : ""}${hf(l)}</div>`).join("")}</details>`;
 }
 const labHint = (lab) => { const t = lab && D.hints && D.hints[lab], f = lab && D.focus && D.focus[lab]; return t || f ? `<div class="stn-hint stn-hints" dir="rtl"><b>💡 ${t ? "طبيعة أسئلة " : ""}<bdi dir="ltr">Lab ${+lab}</bdi>${t ? " بالمحاضرة" : ""}:</b>${t ? `<div class="stn-hl" dir="ltr">${hq(t)}</div>` : ""}${hf(lab)}</div>` : ""; };
-const labRange = () => { const k = Object.keys(D.labs || {}).map(Number).filter(Boolean); return k.length ? `Lab ${Math.min(...k)}–${Math.max(...k)}` : ""; };
+const labRange = () => { const k = labsOf(D); return k.length ? `Lab ${k[0]}–${k[k.length - 1]}` : ""; };
+
+/* ---------- 🏠 الخانة ---------- */
+const WAY = (go, ic, b, sm, cls = "") => `<button class="px-w ${cls}" data-go="${go}"><i aria-hidden="true">${ic}</i><span><b>${b}</b><small>${sm}</small></span>${/wide/.test(cls) ? "<em>←</em>" : ""}</button>`;
+function myBox(my, cd, sub) {
+  if (my) return `<div class="px-me"><div><small>📍 موعدك</small><strong>${whenH(my)}</strong><em>${my.room ? `${esc(my.room)} · ` : ""}كروب <bdi dir="ltr">${esc(sub)}</bdi></em></div>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>`;
+  if (!EX) return "";
+  if (EX.slots.length) return `<button class="px-me" data-go="info:dist"><div><small>📍 موعدك</small><strong>${sub ? `كروب <bdi dir="ltr">${esc(sub)}</bdi> مو بالتوزيع` : "كل كروب بموعده"}</strong><em>شوف توزيع المجاميع ←</em></div></button>`;
+  const x = EX.x;
+  return `<div class="px-me"><div><small>📅 الامتحان</small><strong>${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} <bdi dir="ltr">${dm(x.st)} – ${dm(x.en)}</bdi></strong><em>توزيع المجاميع بعده ما نزل</em></div></div>`;
+}
 function home() {
-  const x = st(), sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, wrong = sp.filter((i) => x.s[i.k] === 0).length + D.oral.filter((i) => x.o[i.k] === 0).length;
-  const oralOk = D.oral.filter((i) => x.o[i.k] === 1).length, hOk = D.steps.filter((i) => (x.h[i.k] || 0) >= 1).length, pct = Math.round((ok / sp.length) * 100);
-  const last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length;
-  view(`<header class="stn-top"><p class="muted small">مادة الامتحان · <span dir="ltr">${esc(D.title || "")}</span></p><h2>🧫 محاكي محطات العملي</h2>
-      <p class="muted">صور الملازم${nPh ? " وصور من مختبرنا" : ""}، والأجوبة من الملازم · <bdi dir="ltr" style="white-space:nowrap">${labRange()}</bdi></p></header>
-    ${hintsBox(false)}
-    <div class="ring-row stn-ring"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><strong>عرفت ${ok} من ${pl(sp.length, "صورة")}</strong>
-      <small class="muted">Oral ${oralOk}/${D.oral.length} · Handling ${hOk}/${D.steps.length}${last ? ` · آخر تجريبي ${last.sc}/10` : ""}</small></div></div>
-    <div class="stn-modes">
-      <button class="stn-mode hero" data-m="mock"><i>🎯</i><b>امتحان تجريبي</b><small>10 محطات بنفس الدوران: 8 Spot + Oral + Handling</small></button>
-      <button class="stn-mode" data-m="spot"><i>🔬</i><b>Spot</b><small>${pl(sp.length, "صورة")} حسب المختبر${nPh ? ` · 📸 ${nPh} من مختبرنا` : ""}</small></button>
-      <button class="stn-mode" data-m="oral"><i>🗣️</i><b>Oral</b><small>${pl(D.oral.length, "سؤال")} من العملي</small></button>
-      <button class="stn-mode" data-m="steps"><i>🧫</i><b>Handling</b><small>رتّب خطوات العمل</small></button>
+  const x = st(), r = ready(D, x), my = EX && EX.x.my, cd = cdOf(my), sub = (S.profile && S.profile.subgroup) || "";
+  const sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, oOk = D.oral.filter((i) => x.o[i.k] === 1).length, hOk = D.steps.filter((i) => (x.h[i.k] || 0) >= 1).length;
+  const wrong = wrongOf(D, x), last = (x.m || [])[0], nPh = sp.filter((i) => i.ph).length, nV = (D.vids || []).length, iS = sp.filter((i) => i.imp).length, iO = D.oral.filter((i) => i.imp).length;
+  const mc = MB.counts(SK), P = planOf(ID, D, my), over = !!(P && P.over), nx = over ? null : nextOf(ID, D, x, my), td = P && !over ? P.days[0] : null, ar = arOf(D.title || (EX && EX.x.title));
+  const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس" : td.kind === "review" ? "اليوم: مراجعة + امتحان تجريبي" : `اليوم: ${td.labs.map((l) => `Lab ${l}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
+  view(`<header class="px-hero">
+      <div class="px-h1"><span class="px-eb">خانة الامتحان</span><span class="px-brand" dir="ltr">MUCOM 50</span></div>
+      <h2>الامتحان العملي${ar ? ` <span>${esc(ar)}</span>` : ""}</h2>
+      <p class="px-en" dir="ltr">${esc(enOf(D.title || (EX && EX.x.title) || ""))} Practical · ${esc(labRange())} · 10 Stations</p>
+      ${myBox(my, cd, sub)}
+      <div class="px-rd"><div class="px-ring" style="--p:${r.pct}"><b>${r.pct}<small>%</small></b></div>
+        <div><b>جاهزيتك</b><small>عرفت <bdi dir="ltr">${ok}/${sp.length}</bdi> صورة · <bdi dir="ltr">Oral ${oOk}/${D.oral.length}</bdi> · <bdi dir="ltr">Handling ${hOk}/${D.steps.length}</bdi>${last ? ` · آخر تجريبي <bdi dir="ltr">${last.sc}/10</bdi>` : ""}</small></div></div>
+      ${over ? `<p class="px-over">✓ خلص امتحانك — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button class="px-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(nx.t)}</b></span><i aria-hidden="true">←</i></button>`}
+    </header>
+    <div class="px-qk"><button data-go="info:fmt"><i aria-hidden="true">📝</i>شكل الامتحان</button><button data-go="info:dist"><i aria-hidden="true">🗓️</i>توزيع المجاميع</button><button data-go="info:mat"><i aria-hidden="true">📚</i>المادة</button></div>
+    <h3 class="px-h">شلون تدرس؟ <small>كل الطرق على نفس مادة الامتحان — اختار اللي يناسبك</small></h3>
+    <div class="px-ways">
+      ${td ? WAY("plan", "🗓️", "خطتي لحد الامتحان", esc(teaser), "wide plan") : ""}
+      ${WAY("labs", "📖", "ادرس مختبر مختبر", "اقرأ الصور والأجوبة ← اختبر نفسك")}
+      ${EX ? WAY("hand", "📄", "الملازم", "ملزمة كل مختبر بـ«دفتري»") : ""}
+      ${WAY("spotm", "🔬", "Spot", `${pl(sp.length, "صورة")} · عرفت ${ok}`)}
+      ${WAY("oralm", "🗣️", "Oral", `${pl(D.oral.length, "سؤال")} · عرفت ${oOk}`)}
+      ${WAY("steps", "🧫", "Handling", `${nEx(D.steps.length)} ترتيب خطوات`)}
+      ${iS + iO ? WAY("imp", "📌", "المهم بس", `${impTxt(iS, iO)} مأشّرة مهم`) : ""}
+      ${nPh ? WAY("gal", "📸", "صور مختبرنا", `${pl(nPh, "صورة")} حقيقية بأسمائها`) : ""}
+      ${nV ? WAY("vids", "🎬", "فيديوهات", `${pl(nV, "فيديو")} من المختبر`) : ""}
+      ${WAY("quick", "⚡", "جولة سريعة", "10 أسئلة بخمس دقايق")}
+      ${wrong ? WAY("wrong", "🔁", "اللي ما عرفتها", `${pl(wrong, "سؤال")} ترجعلها`, "hot") : WAY("book", "📕", "دفتر أغلاطي", mc.due ? `${pl(mc.due, "غلطة")} مستحقة` : "مراجعة متباعدة لأغلاطك")}
+      ${WAY("mock", "🎯", "امتحان تجريبي", `10 محطات بنفس الدوران: 8 Spot + Oral + Handling${last ? ` · آخر نتيجة ${last.sc}/10` : ""}`, "wide mock")}
     </div>
-    ${wrong ? `<button class="btn ghost block" data-m="wrong">🔁 أعد اللي ما عرفتها (${wrong})</button>` : ""}
-    ${(D.vids || []).length ? `<button class="btn ghost block" data-m="vids">🎬 فيديوهات من المختبر (${D.vids.length})</button>` : ""}
-    <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة · 📌 = مأشّر مهم (الدكتورة، أو صور تجي بالامتحان)</p>`);
-  $$("[data-m]", R).forEach((b) => (b.onclick = () => ({ mock: mockSetup, spot: spotMenu, oral: oralMenu, steps: stepsMenu, wrong: redo, vids: vidsMenu })[b.dataset.m]()));
+    <h3 class="px-h" id="px-labs">المختبرات <small>${nLab(r.L.length)} — اضغط أي واحد</small></h3>
+    <div class="px-labs">${r.L.map(labRow).join("")}</div>
+    ${hintsBox(false)}
+    <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة · 📌 = مأشّر مهم (الدكتورة، أو صور تجي بالامتحان)</p>`, home, true);
+  bindGo(R, home);
+}
+function labRow(s) {
+  const nV = (D.vids || []).filter((v) => v.lab === s.l).length, m = Math.round(s.m * 100);
+  return `<button class="px-lab ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${s.l}"><span class="px-ln">${s.l}</span>
+    <span class="px-lt"><b dir="ltr">${esc(D.labs[s.l] || "")}</b><small>${pl(s.Sp.length, "صورة")} · <bdi dir="ltr">${s.O.length} Oral</bdi>${s.H.length ? ` · <bdi dir="ltr">${s.H.length} Handling</bdi>` : ""}${nV ? ` · 🎬 ${nV}` : ""}${s.rv ? " · 📖 قريته" : ""}</small><i class="px-bar"><u style="width:${m}%"></u></i></span>
+    <em><bdi dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</bdi></em></button>`;
+}
+
+/* ---------- 🧪 صفحة المختبر: كل طرق دراسته ---------- */
+const STEP = (attr, ic, b, sm, em = "", cls = "") => `<button class="px-st ${cls}" ${attr}><i aria-hidden="true">${ic}</i><span><b>${b}</b><small>${sm}</small></span><em>${em}</em></button>`;
+function labPage(l) {
+  const x = st(), s = labStat(D, l, x), L = labsOf(D), i = L.indexOf(l), here = () => labPage(l), m = Math.round(s.m * 100);
+  const V = (D.vids || []).map((v, j) => [v, j]).filter(([v]) => v.lab === l), P = s.Sp.filter((it) => it.ph), iS = s.Sp.filter((it) => it.imp).length, iO = s.O.filter((it) => it.imp).length;
+  view(`${bar(`Lab ${l}`, `<bdi dir="ltr">${m}%</bdi>`)}
+    <div class="px-lh"><h2 dir="ltr">${esc(D.labs[l] || "")}</h2>
+      <div class="px-lst"><span><b>${s.ks}/${s.Sp.length}</b><small>Spot</small></span>${s.O.length ? `<span><b>${s.ko}/${s.O.length}</b><small>Oral</small></span>` : ""}${s.H.length ? `<span><b>${s.kh}/${s.H.length}</b><small>Handling</small></span>` : ""}<span class="${s.rv ? "ok" : ""}"><b>${s.rv ? "✓" : "—"}</b><small>قريته</small></span></div>
+      <i class="px-bar"><u style="width:${m}%"></u></i></div>
+    ${labHint(l)}
+    <h3 class="px-h">ادرسه بهالطرق</h3>
+    <div class="px-sts">
+      ${STEP(`data-go="learn:${l}"`, "📖", "اقرأ المختبر", `${pl(s.Sp.length, "صورة")} وأجوبتها${s.O.length ? " · الـ Oral" : ""}${s.H.length ? " · الخطوات" : ""}`, s.rv ? "✓" : "", s.rv ? "" : "hot")}
+      <div id="px-ho" hidden></div>
+      ${STEP(`data-go="spot:${l}"`, "🔬", "اختبرني بالصور", `عرفت ${s.ks} من ${s.Sp.length} · اللي ما عرفتها تجي أول`, s.Sp.length && s.ks === s.Sp.length ? "✓" : "")}
+      ${s.O.length ? STEP(`data-go="oral:${l}"`, "🗣️", "Oral المختبر", `عرفت ${s.ko} من ${s.O.length}`, s.ko === s.O.length ? "✓" : "") : ""}
+      ${s.H.length ? STEP(`data-go="steps:${l}"`, "🧫", "رتّب الخطوات", nEx(s.H.length), s.kh === s.H.length ? "✓" : "") : ""}
+      ${iS + iO ? STEP(`data-go="imp:${l}"`, "📌", "المهم بس", `${impTxt(iS, iO)} مأشّرة مهم`) : ""}
+      ${P.length ? STEP(`data-go="gal:${l}"`, "📸", "صور مختبرنا", `${pl(P.length, "صورة")} حقيقية بأسمائها`) : ""}
+    </div>
+    ${vlist(V)}
+    <div class="stn-row px-nav">${i > 0 ? `<button class="btn" data-go="lab:${L[i - 1]}">→ Lab ${L[i - 1]}</button>` : ""}${i >= 0 && i < L.length - 1 ? `<button class="btn" data-go="lab:${L[i + 1]}">Lab ${L[i + 1]} ←</button>` : ""}</div>`);
+  bindGo(R, here);
+  const vn = VN;
+  lecFor(l).then((h) => { const el = $("#px-ho", R); if (!h || !el || vn !== VN) return; el.outerHTML = STEP(`data-lec="${esc(h.l.id)}"`, "📄", "الملزمة", rdLink(h.l) ? "تنفتح بـ«دفتري» — تكدر تكتب وتأشّر عليها" : "صفحة المحاضرة", "←"); bindLec(R); }).catch(() => {});
+}
+
+/* ---------- 📖 اقرأ المختبر: كل صوره بأجوبتها + الـ Oral + الخطوات (وتكدر تخبّي الأجوبة) ---------- */
+function learn(l, back = () => labPage(l)) {
+  const x = st(), s = labStat(D, l, x), L = labsOf(D), nxt = L[L.indexOf(l) + 1], V = (D.vids || []).map((v, j) => [v, j]).filter(([v]) => v.lab === l);
+  view(`${bar(`📖 Lab ${l}`)}
+    <div class="px-lrnh"><h2 dir="ltr">${esc(D.labs[l] || "")}</h2>
+      <label class="switch"><input type="checkbox" id="px-hd"><i></i><span>خبّي الأجوبة — اضغط الجواب حتى يبين</span></label></div>
+    ${labHint(l)}
+    <div class="px-lrn" id="px-lrn">
+      <h3 class="px-h">🔬 الصور <small>${s.Sp.length}</small></h3>
+      ${s.Sp.map((it, n) => `<article class="px-li">${fig(it, true)}<p class="stn-kind">${n + 1} · ${it.ph ? "📸 من مختبرنا" : "من الملزمة"}${it.imp ? IMPT : ""}</p>
+        <ol class="stn-qs" dir="ltr">${it.q.map((q, j) => `<li><span>${esc(q)}</span><div class="stn-a px-ans">${esc(it.a[j] || "")}</div></li>`).join("")}</ol>
+        ${it.t ? `<p class="stn-tip px-ans" dir="auto">💡 ${esc(it.t)}</p>` : ""}</article>`).join("")}
+      ${s.O.length ? `<h3 class="px-h">🗣️ Oral <small>${s.O.length}</small></h3>${s.O.map((o) => `<article class="px-li"><p class="stn-kind">${esc(BR[o.br] || "")}${o.imp ? IMPT : ""}</p><p class="stn-q" dir="ltr">${esc(o.q)}</p><div class="stn-a stn-oa px-ans" dir="ltr">${esc(o.a)}</div></article>`).join("")}` : ""}
+      ${s.H.length ? `<h3 class="px-h">🧫 الخطوات <small>${s.H.length}</small></h3>${s.H.map((h) => `<article class="px-li"><p class="stn-q" dir="ltr">${esc(h.t)}</p><ol class="stn-ord key px-ans" dir="ltr">${h.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol></article>`).join("")}` : ""}
+      ${vlist(V)}
+    </div>
+    <div class="px-lrnf" id="px-lrnf"></div>`, back);
+  bindFig(R);
+  $("#px-hd", R).onchange = (e) => $("#px-lrn", R).classList.toggle("px-hide", e.target.checked);
+  const foot = () => {
+    const f = $("#px-lrnf", R), rv = !!(st().rv || {})[l]; if (!f) return;
+    f.innerHTML = rv ? `<p class="px-ok">✓ قريت Lab ${l} — هسه اختبر نفسك</p><div class="stn-row"><button class="btn primary" data-go="spot:${l}">🔬 اختبرني بصوره</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">📖 Lab ${nxt} ←</button>` : ""}</div>`
+      : `<button class="btn primary block" id="px-rv">✓ خلصت قراءة Lab ${l}</button>`;
+    bindGo(f, () => labPage(l));
+    const b = $("#px-rv", f); if (b) b.onclick = () => { put((y) => { y.rv = { ...(y.rv || {}), [l]: Date.now() }; }); foot(); };
+  };
+  foot();
+}
+
+/* ---------- 🗓️ خطتي لحد الامتحان ---------- */
+function planLab(l, y) {
+  const s = labStat(D, l, y), sOk = !s.Sp.length || s.ks / s.Sp.length >= 0.7, oOk = !s.O.length || s.ko / s.O.length >= 0.7, done = s.m >= MASTER;
+  return `<button class="px-pl ${done ? "ok" : ""}" data-go="lab:${l}"><span class="px-ln">${done ? "✓" : l}</span><span><b dir="ltr">Lab ${l} · ${esc(D.labs[l] || "")}</b>
+    <small><i class="${s.rv ? "y" : ""}">📖 ${s.rv ? "قريته" : "اقرأ"}</i><i class="${sOk ? "y" : ""}">🔬 ${s.ks}/${s.Sp.length}</i>${s.O.length ? `<i class="${oOk ? "y" : ""}">🗣️ ${s.ko}/${s.O.length}</i>` : ""}${s.H.length ? `<i class="${s.kh === s.H.length ? "y" : ""}">🧫 ${s.kh}/${s.H.length}</i>` : ""}</small></span><em>${done ? "✓" : "←"}</em></button>`;
+}
+const taskRow = (t) => `<button class="px-pl task ${t.ok ? "ok" : ""}" data-go="${esc(t.go)}"><span class="px-ln">${t.ok ? "✓" : "•"}</span><span><b>${esc(t.t)}</b>${t.s ? `<small>${esc(t.s)}</small>` : ""}</span><em>${t.ok ? "✓" : "←"}</em></button>`;
+function planView(back = home) {
+  const my = EX && EX.x.my, P = planOf(ID, D, my), now = Date.now(), here = () => planView(back);
+  if (!P || P.over) {
+    view(`${bar("🗓️ خطتي لحد الامتحان")}<div class="empty"><p>${P ? "✓ خلص امتحانك — بالتوفيق 🤍" : "الخطة تحتاج موعد امتحانك: كروبك مو بتوزيع المجاميع، أو التوزيع بعده ما نزل."}</p></div>`, back);
+    return;
+  }
+  const y = st(), mastered = ready(D, y).L.filter((s) => s.m >= MASTER).map((s) => s.l);
+  const card = (dd, i) => {
+    const t = dd.t, dn = dDiff(t, now), lbl = dn === 0 ? "اليوم" : dn === 1 ? "باچر" : DAYS[new Date(t).getDay()];
+    const tag = dd.kind === "exam" ? "يوم امتحانك" : dd.kind === "review" ? "مراجعة وتجريبي" : `${nLab(dd.labs.length)}${dd.both ? " + تجريبي" : ""}`;
+    let body = "";
+    if (dd.kind === "learn") body = dd.labs.map((l) => planLab(l, y)).join("") + (dd.both ? reviewTasks(D, y, t).map(taskRow).join("") : "");
+    else if (dd.kind === "review") body = reviewTasks(D, y, t).map(taskRow).join("");
+    else body = `<p class="px-exn">☀️ لا تبدي شي جديد يوم الامتحان: راجع المهم وأغلاطك بس، واطلع بوقتك.</p>${reviewTasks(D, y, t).filter((q) => q.go !== "mock").map(taskRow).join("")}<p class="px-exw">📍 <bdi dir="ltr">${hh(my.s)} – ${hh(my.e)}</bdi>${my.room ? ` · ${esc(my.room)}` : ""}</p>`;
+    return `<section class="px-day ${i === 0 ? "now" : ""} ${dd.kind}"><header><b>${lbl}</b><small>${dn <= 1 ? `${DAYS[new Date(t).getDay()]} ` : ""}<bdi dir="ltr">${dm(new Date(t))}</bdi></small><em>${tag}</em></header>${body}</section>`;
+  };
+  view(`${bar("🗓️ خطتي لحد الامتحان")}
+    <div class="px-plh"><p>امتحانك <b>${whenH(my)}</b>${my.room ? ` · ${esc(my.room)}` : ""}</p>
+      <small>${P.n ? `عندك ${P.n === 1 ? "يوم واحد" : nDay(P.n)} دراسة قبله` : "امتحانك اليوم"} · الخطة تتعدّل وحدها كل يوم على اللي باقي</small></div>
+    ${P.days.map(card).join("")}
+    ${mastered.length ? `<p class="px-mst">✓ متقن: ${mastered.map((l) => `Lab ${l}`).join(" · ")}</p>` : ""}
+    <p class="stn-note">«متقن» = 80% وأكثر: قريته، وعرفت صوره والـ Oral مالته. المختبرات اللي باقية تتوزّع حسب حجمها، وآخر يوم قبل الامتحان للمراجعة والتجريبي.</p>`, back);
+  bindGo(R, here);
+}
+
+/* ---------- 📋 تفاصيل الامتحان: موعدك · توزيع المجاميع · شكل الامتحان · المادة ---------- */
+const FMT0 = [
+  { i: "🔟", t: "10 محطات (Stations)، وورقة الإجابة من الفرع — بيها خانة لكل سؤال" },
+  { i: "🔬", t: "8 محطات Spot من مادة العملي: أدوات وتستات وميديا (صورة أو الشي نفسه)، وبكتيريا (سلايد عالمجهر أو صورة). أغلب الأسئلة فرعين وبعضها فرع واحد" },
+  { i: "🗣️", t: "محطة Oral من العملي مو النظري: Bacteriology أو Virology أو Immunology" },
+  { i: "🧫", t: "محطة مهارة عملية: Handling of bacterial cultures" },
+  { i: "🔁", t: "تبدي من المحطة اللي توكف عندها وتمشي ويه السهم لحد المحطة اللي قبلها (بديت بـ 4؟ تخلص بـ 3). كل جواب بخانة رقم محطته" },
+  { i: "☕", t: "بيها 2–3 محطات استراحة تقريباً" }
+];
+function distH(L, me) {
+  const days = new Map();
+  L.forEach((o) => { const k = day0(o.date); if (!days.has(k)) days.set(k, new Map()); const T = days.get(k), kk = `${o.s}|${o.e}`; if (!T.has(kk)) T.set(kk, []); T.get(kk).push(o); });
+  return `<div class="px-dist">${[...days.entries()].map(([k, T]) => {
+    const d = new Date(k), mine = [...T.values()].flat().some((o) => o.sub === me);
+    return `<div class="px-dd ${mine ? "me" : ""}"><div class="px-dh"><b>${DAYS[d.getDay()]}</b><small dir="ltr">${dm(d)}</small></div>
+      ${[...T.values()].map((G) => `<div class="px-ts"><p dir="ltr">${hh(G[0].s)} – ${hh(G[0].e)}</p><div class="px-gs">${G.map((o) => `<span class="px-g ${isPar(o.room) ? "par" : "mic"} ${o.sub === me ? "me" : ""}"><b dir="ltr">${esc(o.sub)}</b><small>${esc(o.room.replace(/^مختبر\s+/, ""))}</small>${o.sub === me ? "<i>انت</i>" : ""}</span>`).join("")}</div></div>`).join("")}</div>`;
+  }).join("")}</div>`;
+}
+function infoView(sec = "", back = home) {
+  put((x) => { if (!x.rd) x.rd = Date.now(); });
+  const my = EX && EX.x.my, sub = (S.profile && S.profile.subgroup) || "", cd = cdOf(my), sc = (EX && EX.sc) || {};
+  const fmt = (Array.isArray(sc.fmt) && sc.fmt.length ? sc.fmt : FMT0).slice(0, 10), rooms = [...new Set(((EX && EX.slots) || []).map((o) => o.room).filter(Boolean))].sort((a, b) => isPar(a) - isPar(b));
+  view(`${bar("📋 تفاصيل الامتحان")}
+    ${my ? `<section class="px-sec" id="px-s-me"><h3>📍 موعدك</h3><div class="px-myc"><div><strong>${whenH(my)}</strong><span>${my.room ? `${esc(my.room)} · ` : ""}كروب <bdi dir="ltr">${esc(sub)}</bdi></span></div>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
+      <button class="btn sm" id="px-ics">📅 ضيف موعدي لتقويم التلفون</button></section>` : ""}
+    <section class="px-sec" id="px-s-dist"><h3>🗓️ توزيع المجاميع على المختبرات</h3>${EX && EX.slots.length ? `${distH(EX.slots, sub)}<p class="px-leg">${rooms.map((rm) => `<span><i class="${isPar(rm) ? "par" : "mic"}"></i>${esc(rm)}</span>`).join("")}</p>` : `<p class="muted">توزيع المجاميع بعده ما نزل — أول ما ينزل يطلع هنا ويّا موعدك.</p>`}</section>
+    <section class="px-sec" id="px-s-fmt"><h3>📝 شكل الامتحان</h3><ul class="px-fmt">${fmt.map((f) => `<li><span aria-hidden="true">${esc(f.i || "•")}</span><span dir="auto">${esc(f.t || "")}</span></li>`).join("")}</ul></section>
+    <section class="px-sec" id="px-s-mat"><h3>📚 المادة <small>${nLab(labsOf(D).length)}</small></h3><div class="px-mat">${labsOf(D).map((l) => `<button data-go="lab:${l}"><b dir="ltr">Lab ${l}</b><span dir="ltr">${esc(D.labs[l] || "")}</span></button>`).join("")}</div>${sc.note ? `<p class="px-note" dir="auto">${esc(sc.note)}</p>` : ""}</section>
+    ${hintsBox(true)}`, back);
+  bindGo(R, () => infoView("", back));
+  const ics = $("#px-ics", R); if (ics) ics.onclick = () => import("./focus.js").then((m) => m.exportICS("exams")).catch(() => {});
+  if (sec) { const el = $(`#px-s-${sec}`, R); if (el) setTimeout(() => el.scrollIntoView({ block: "start", behavior: "smooth" }), 60); }
+}
+
+/* ---------- 📄 الملازم (محاضرات العملي اللي بمادة الامتحان) — تنفتح بـ«دفتري» فوق الخانة ---------- */
+const RDX = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)[\w-]{20,}/;
+const rdLink = (l) => (l.links || []).find((f) => f && RDX.test(f.url || "") && !/ppt|power|word|docx?|excel|xls/i.test(f.label || ""));
+const tidy = (t) => String(t || "").replace(/\s*\(\d{2}-\d{2}\)[\s\d]*$/, "").replace(/\s+\d{6}\s+\d{6}$/, "").trim() || String(t || "");
+async function lecsAll() {
+  if (LECS) return LECS;
+  if (!EX) return [];
+  const ES = await import("./examscope.js"), s = await ES.scopeStatus(EX.x).catch(() => null);
+  return (LECS = s ? s.groups.flatMap((g) => g.lecs.map((l) => ({ l, sn: g.name }))) : []);
+}
+const lecFor = async (lab) => (await lecsAll()).find((h) => +h.l.number === +lab) || null;
+function openLec(l, sn = "") {
+  const f = rdLink(l);
+  if (f) return import("./reader.js").then((m) => m.openHandout(l, f.url, f.label || "", { subjName: sn, staff: isStaff() })).catch(() => window.open(f.url, "_blank", "noopener"));
+  return import("./lectures.js").then((m) => m.openLectureById(l.id));
+}
+function bindLec(el) { $$("[data-lec]", el).forEach((b) => (b.onclick = async () => { const h = (await lecsAll()).find((o) => o.l.id === b.dataset.lec); if (h) openLec(h.l, h.sn); })); }
+async function handouts(back = home) {
+  view(`${bar("📄 الملازم")}<div class="skel"></div><div class="skel"></div>`, back);
+  const vn = VN, [L, done] = await Promise.all([lecsAll().catch(() => []), doneSet().catch(() => new Set())]);
+  if (vn !== VN || !R.isConnected) return;
+  view(`${bar("📄 الملازم", L.length || "")}<p class="muted">ملزمة كل مختبر تنفتح بـ«دفتري»: تقرا، تكتب، وتأشّر عليها — وتبقى بتلفونك. وتكدر تحدد «خلصتها» من صفحة المحاضرة.</p>
+    ${L.length ? `<div class="px-labs">${L.map(({ l }) => `<button class="px-lab ${done.has(l.id) ? "ok" : ""}" data-lec="${esc(l.id)}"><span class="px-ln">${esc(String(l.number || "•"))}</span><span class="px-lt"><b dir="auto">${esc(tidy(l.title))}</b><small>${done.has(l.id) ? "✓ خلصتها · " : ""}${rdLink(l) ? "📄 تنفتح بدفتري" : "صفحة المحاضرة"}</small></span><em>←</em></button>`).join("")}</div>` : `<div class="empty"><p>الملازم مو متوفرة هسه — تأكد من النت.</p></div>`}`, back);
+  bindLec(R);
+}
+
+/* ---------- 📌 المهم بس · ⚡ جولة سريعة ---------- */
+function impMenu(lab = 0, back = home) {
+  const x = st(), labs = labsOf(D).filter((n) => D.spot.some((i) => i.imp && i.lab === n) || D.oral.some((i) => i.imp && i.lab === n));
+  const A = D.spot.filter((i) => i.imp && (!lab || i.lab === lab)), B = D.oral.filter((i) => i.imp && (!lab || i.lab === lab)), here = () => impMenu(lab, back);
+  const kn = A.filter((i) => x.s[i.k] === 1).length + B.filter((i) => x.o[i.k] === 1).length;
+  view(`${bar("📌 المهم بس")}<p class="muted">اللي أشّرت عليه الدكتورة «مهم» بالمحاضرة، والصور اللي تجي بالامتحان.</p>
+    <div class="chips stn-labs"><button class="chip ${lab ? "" : "on"}" data-il="0">الكل</button>${labs.map((n) => `<button class="chip ${lab === n ? "on" : ""}" data-il="${n}">Lab ${n}</button>`).join("")}</div>
+    <div class="stn-sum"><b>${[A.length ? pl(A.length, "صورة") : "", B.length ? `${B.length} Oral` : ""].filter(Boolean).join(" · ") || "ماكو شي مأشّر"}</b><small class="muted">عرفت ${kn} من ${A.length + B.length}</small></div>
+    <button class="btn primary block" data-im="all">ابدأ الكل (${A.length + B.length})</button>
+    ${A.length && B.length ? `<div class="stn-row"><button class="btn" data-im="s">🔬 الصور بس (${A.length})</button><button class="btn" data-im="o">🗣️ الـ Oral بس (${B.length})</button></div>` : ""}`, back);
+  $$("[data-il]", R).forEach((b) => (b.onclick = () => impMenu(+b.dataset.il, back)));
+  $$("[data-im]", R).forEach((b) => (b.onclick = () => {
+    const k = b.dataset.im, sp = A.map((i) => ({ ...i, _k: "spot" })), or = B.map((i) => ({ ...i, _k: "oral" }));
+    put((y) => { y.impAt = Date.now(); });
+    practice(shuffle(k === "s" ? sp : k === "o" ? or : [...sp, ...or]), "mix", here);
+  }));
+}
+function quick(back = home) {
+  const x = st(), lean = (L, m) => [...shuffle(L.filter((i) => m[i.k] !== 1)), ...shuffle(L.filter((i) => m[i.k] === 1))];
+  put((y) => { y.qAt = Date.now(); });
+  practice(shuffle([...lean(D.spot, x.s).slice(0, 7).map((i) => ({ ...i, _k: "spot" })), ...lean(D.oral, x.o).slice(0, 3).map((i) => ({ ...i, _k: "oral" }))]), "mix", back);
 }
 
 /* ---------- Spot حسب المختبر ---------- */
-function spotMenu(lab = "") {
-  const x = st(), labs = Object.keys(D.labs || {}).map(Number);
-  const L = D.spot.filter((i) => !lab || i.lab === +lab), done = L.filter((i) => x.s[i.k] === 1).length, P = L.filter((i) => i.ph), IM = L.filter((i) => i.imp);
+function spotMenu(lab = "", back = home) {
+  const x = st(), labs = labsOf(D);
+  const L = D.spot.filter((i) => !lab || i.lab === +lab), done = L.filter((i) => x.s[i.k] === 1).length, P = L.filter((i) => i.ph), IM = L.filter((i) => i.imp), here = () => spotMenu(lab, back);
   view(`${bar("🔬 Spot")}
     <div class="chips stn-labs"><button class="chip ${lab ? "" : "on"}" data-l="">الكل</button>${labs.map((n) => `<button class="chip ${+lab === n ? "on" : ""}" data-l="${n}">Lab ${n}</button>`).join("")}</div>
     <div class="stn-sum"><b dir="ltr">${lab ? esc(D.labs[lab] || "") : labRange()}</b><small class="muted">${pl(L.length, "صورة")} · عرفت ${done}</small></div>
@@ -124,25 +538,26 @@ function spotMenu(lab = "") {
     ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس المأشّر مهم (${IM.length})</button>` : ""}
     ${vlist((D.vids || []).map((v, i) => [v, i]).filter(([v]) => !lab || v.lab === +lab))}
     ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية من مختبرنا (أدوات وأجهزة وأطباق وفحوصات وصور مجهر)، مو من الملزمة</small></div>
-      <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`);
-  $$("[data-l]", R).forEach((b) => (b.onclick = () => spotMenu(b.dataset.l)));
-  $("#stn-go", R).onclick = () => practice(shuffle(L), "spot", () => spotMenu(lab));
-  const lf = $("#stn-left", R); if (lf) lf.onclick = () => practice(shuffle(L.filter((i) => st().s[i.k] !== 1)), "spot", () => spotMenu(lab));
-  const im = $("#stn-imp", R); if (im) im.onclick = () => practice(shuffle(IM), "spot", () => spotMenu(lab));
-  const gl = $("#stn-gal", R); if (gl) gl.onclick = () => gallery(P, () => spotMenu(lab));
-  const rl = $("#stn-real", R); if (rl) rl.onclick = () => practice(shuffle(P), "spot", () => spotMenu(lab));
+      <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`, back);
+  $$("[data-l]", R).forEach((b) => (b.onclick = () => spotMenu(b.dataset.l, back)));
+  $("#stn-go", R).onclick = () => practice(shuffle(L), "spot", here);
+  const lf = $("#stn-left", R); if (lf) lf.onclick = () => practice(shuffle(L.filter((i) => st().s[i.k] !== 1)), "spot", here);
+  const im = $("#stn-imp", R); if (im) im.onclick = () => practice(shuffle(IM), "spot", here);
+  const gl = $("#stn-gal", R); if (gl) gl.onclick = () => gallery(P, here);
+  const rl = $("#stn-real", R); if (rl) rl.onclick = () => practice(shuffle(P), "spot", here);
 }
 // 📸 معرض صور مختبرنا: الصورة واسمها — تضغط الصورة تتكبّر، وتضغط الاسم يطلع شنو هي وشنو تستعمل
 function gallery(list, back) {
   view(`${bar("📸 صور مختبرنا", list.length)}<p class="muted small">اضغط الصورة تتكبّر، واضغط الاسم يطلع الجواب الكامل.</p>
-    <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it)}<details><summary dir="ltr">${it.imp ? "📌 " : ""}${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
-    <button class="btn primary block" id="stn-real">تدرّب عليها (${list.length})</button>`);
-  $(".stn-back", R).onclick = back; bindFig(R);
+    <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it, true)}<details><summary dir="ltr">${it.imp ? "📌 " : ""}${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
+    <button class="btn primary block" id="stn-real">تدرّب عليها (${list.length})</button>`, back);
+  bindFig(R);
   $("#stn-real", R).onclick = () => practice(shuffle(list), "spot", back);
 }
-function redo() {
+function redo(back = home) {
   const x = st();
-  practice(shuffle([...D.spot.filter((i) => x.s[i.k] === 0).map((i) => ({ ...i, _k: "spot" })), ...D.oral.filter((i) => x.o[i.k] === 0).map((i) => ({ ...i, _k: "oral" }))]), "mix", home);
+  put((y) => { y.wAt = Date.now(); });
+  practice(shuffle([...D.spot.filter((i) => x.s[i.k] === 0).map((i) => ({ ...i, _k: "spot" })), ...D.oral.filter((i) => x.o[i.k] === 0).map((i) => ({ ...i, _k: "oral" }))]), "mix", back);
 }
 
 // بطاقة وحدة: Spot (صورة + أسئلة) أو Oral (سؤال) — تجاوب بذهنك، «شوف الجواب»، وتقيّم نفسك
@@ -161,9 +576,9 @@ const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 // أزرار الفيديو المرتبط بمحطة أو سؤال (مخفية لحد ما ينكشف الجواب — حتى ما تكشفه)
 const vbtns = (k) => (D.vids || []).map((v, i) => ((v.rel || []).includes(k) ? `<button class="btn ghost stn-vbtn" data-vid="${i}" hidden>🎬 ${esc(v.t)}</button>` : "")).join("");
 const vlist = (L) => (L.length ? `<div class="stn-vids"><b>🎬 فيديو من المختبر</b>${L.map(([v, i]) => `<button class="stn-vli" data-vid="${i}"><i>▶</i><span><b dir="auto">${esc(v.t)}</b><small class="muted">${esc(v.dur || "")}${v.n ? ` · ${esc(v.n)}` : ""}</small></span></button>`).join("")}</div>` : "");
-function vidsMenu() {
+function vidsMenu(back = home) {
   const labs = [...new Set((D.vids || []).map((v) => v.lab))].sort((a, b) => a - b);
-  view(`${bar("🎬 فيديوهات من المختبر")}${labs.map((l) => `<p class="stn-kind" dir="ltr">Lab ${l}${D.labs && D.labs[l] ? ` · ${esc(D.labs[l])}` : ""}</p>${vlist(D.vids.map((v, i) => [v, i]).filter(([v]) => v.lab === l))}`).join("")}`);
+  view(`${bar("🎬 فيديوهات من المختبر")}${labs.map((l) => `<p class="stn-kind" dir="ltr">Lab ${l}${D.labs && D.labs[l] ? ` · ${esc(D.labs[l])}` : ""}</p>${vlist(D.vids.map((v, i) => [v, i]).filter(([v]) => v.lab === l))}`).join("")}`, back);
 }
 // مشغّل فوق كلشي (مثل تكبير الصورة) حتى التدريب يبقى بمكانه. ملف Drive بـ /preview (frame-src يسمح بـ drive.google.com)
 // الفيديو الطولي (تلفون): ارتفاعه ما يعدّي ثلثين الشاشة، حتى الفصول تبين تحته
@@ -185,14 +600,14 @@ function practice(list, kind, back) {
   const show = () => {
     if (i >= list.length) {
       view(`${bar(kind === "oral" ? "🗣️ Oral" : "🔬 Spot")}<div class="stn-end"><p class="stn-big">${right}/${list.length}</p><p>عرفت ${pl(right, "سؤال")} من ${list.length}</p>
-        <div class="stn-row"><button class="btn primary" id="stn-again">مرة ثانية</button><button class="btn" id="stn-out">رجوع</button></div></div>`);
-      $("#stn-again", R).onclick = () => practice(shuffle(list), kind, back); $("#stn-out", R).onclick = back; $(".stn-back", R).onclick = back; return;
+        <div class="stn-row"><button class="btn primary" id="stn-again">مرة ثانية</button><button class="btn" id="stn-out">رجوع</button></div></div>`, back);
+      $("#stn-again", R).onclick = () => practice(shuffle(list), kind, back); $("#stn-out", R).onclick = () => back(); return;
     }
     const it = list[i], k = it._k || kind;
     view(`${bar(k === "oral" ? "🗣️ Oral" : "🔬 Spot", `${i + 1}/${list.length}`)}<div class="stn-line"><i style="width:${(i / list.length) * 100}%"></i></div>
       ${card(it, k)}
-      <div class="stn-act" id="stn-act"><button class="btn primary block" id="stn-show">👀 شوف الجواب</button><button class="btn ghost block" id="stn-skip">التالي ⏭</button></div>`);
-    $(".stn-back", R).onclick = back; bindFig(R);
+      <div class="stn-act" id="stn-act"><button class="btn primary block" id="stn-show">👀 شوف الجواب</button><button class="btn ghost block" id="stn-skip">التالي ⏭</button></div>`, back);
+    bindFig(R);
     $("#stn-skip", R).onclick = () => { i++; show(); };
     $("#stn-show", R).onclick = () => {
       reveal(R);
@@ -204,24 +619,24 @@ function practice(list, kind, back) {
 }
 
 /* ---------- Oral ---------- */
-function oralMenu(br = "") {
-  const x = st(), L = D.oral.filter((i) => !br || i.br === br), IM = L.filter((i) => i.imp);
+function oralMenu(br = "", back = home) {
+  const x = st(), L = D.oral.filter((i) => !br || i.br === br), IM = L.filter((i) => i.imp), here = () => oralMenu(br, back);
   view(`${bar("🗣️ Oral")}<p class="muted">محطة شفهية من العملي مو النظري: واحدة من الثلاث.</p>
     <div class="chips stn-labs"><button class="chip ${br ? "" : "on"}" data-b="">الكل</button>${Object.entries(BR).map(([k, n]) => `<button class="chip ${br === k ? "on" : ""}" data-b="${k}">${n}</button>`).join("")}</div>
     <div class="stn-sum"><b>${pl(L.length, "سؤال")}</b><small class="muted">عرفت ${L.filter((i) => x.o[i.k] === 1).length}</small></div>
     <button class="btn primary block" id="stn-go">ابدأ</button>
-    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس المأشّر مهم (${IM.length})</button>` : ""}`);
-  $$("[data-b]", R).forEach((b) => (b.onclick = () => oralMenu(b.dataset.b)));
-  $("#stn-go", R).onclick = () => practice(shuffle(L), "oral", () => oralMenu(br));
-  const im = $("#stn-imp", R); if (im) im.onclick = () => practice(shuffle(IM), "oral", () => oralMenu(br));
+    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس المأشّر مهم (${IM.length})</button>` : ""}`, back);
+  $$("[data-b]", R).forEach((b) => (b.onclick = () => oralMenu(b.dataset.b, back)));
+  $("#stn-go", R).onclick = () => practice(shuffle(L), "oral", here);
+  const im = $("#stn-imp", R); if (im) im.onclick = () => practice(shuffle(IM), "oral", here);
 }
 
 /* ---------- Handling: رتّب الخطوات ---------- */
-function stepsMenu() {
-  const x = st();
-  view(`${bar("🧫 Handling")}<p class="muted">محطة المهارة العملية تقيّم <bdi dir="ltr">Handling of bacterial cultures</bdi> (Lab 4). رتّب خطوات كل شغلة بالتسلسل الصحيح.</p>
-    <div class="stn-list">${D.steps.map((s, n) => { const b = x.h[s.k]; return `<button class="stn-li" data-s="${n}"><span><b dir="ltr">${esc(s.t)}</b><small class="muted">Lab ${s.lab} · ${pl(s.s.length, "خطوة")}${s.h ? " · ⭐ محطة الـ handling" : ""}</small></span><em>${b == null ? "" : b >= 1 ? "✓" : `${Math.round(b * 100)}%`}</em></button>`; }).join("")}</div>`);
-  $$("[data-s]", R).forEach((b) => (b.onclick = () => drill(D.steps[+b.dataset.s], stepsMenu)));
+function stepsMenu(lab = 0, back = home) {
+  const x = st(), L = D.steps.map((s, n) => [s, n]).filter(([s]) => !lab || s.lab === lab), here = () => stepsMenu(lab, back);
+  view(`${bar(lab ? `🧫 Handling · <bdi dir="ltr">Lab ${lab}</bdi>` : "🧫 Handling")}<p class="muted">محطة المهارة العملية تقيّم <bdi dir="ltr">Handling of bacterial cultures</bdi> (Lab 4). رتّب خطوات كل شغلة بالتسلسل الصحيح.</p>
+    <div class="stn-list">${L.map(([s, n]) => { const b = x.h[s.k]; return `<button class="stn-li" data-s="${n}"><span><b dir="ltr">${esc(s.t)}</b><small class="muted">Lab ${s.lab} · ${pl(s.s.length, "خطوة")}${s.h ? " · ⭐ محطة الـ handling" : ""}</small></span><em>${b == null ? "" : b >= 1 ? "✓" : `${Math.round(b * 100)}%`}</em></button>`; }).join("")}</div>`, back);
+  $$("[data-s]", R).forEach((b) => (b.onclick = () => drill(D.steps[+b.dataset.s], here)));
 }
 // ترتيب بالضغط (أسهل من السحب بالتلفون): تضغط الخطوات بالتسلسل، وتگدر ترجّع أي وحدة بضغطة
 function orderUI(el, s, onDone) {
@@ -243,17 +658,16 @@ function orderUI(el, s, onDone) {
   paint();
 }
 function drill(s, back) {
-  view(`${bar("🧫 Handling")}<div class="stn-card"><p class="stn-kind">Lab ${s.lab}</p><h3 class="stn-q" dir="ltr">${esc(s.t)}</h3><p class="muted small">اضغط الخطوات بالترتيب الصحيح، وإذا غلطت اضغط الخطوة حتى ترجع.</p><div id="stn-o"></div></div><div class="stn-act" id="stn-act"></div>`);
-  $(".stn-back", R).onclick = back;
+  view(`${bar("🧫 Handling")}<div class="stn-card"><p class="stn-kind">Lab ${s.lab}</p><h3 class="stn-q" dir="ltr">${esc(s.t)}</h3><p class="muted small">اضغط الخطوات بالترتيب الصحيح، وإذا غلطت اضغط الخطوة حتى ترجع.</p><div id="stn-o"></div></div><div class="stn-act" id="stn-act"></div>`, back);
   orderUI($("#stn-o", R), s, (sc) => {
     put((x) => { x.h[s.k] = Math.max(x.h[s.k] || 0, sc); });
     $("#stn-act", R).innerHTML = `<div class="stn-row"><button class="btn primary" id="stn-re">إعادة</button><button class="btn" id="stn-out">رجوع</button></div>${vbtns(s.k).replace(/ hidden>/g, ">")}`;
-    $("#stn-re", R).onclick = () => drill(s, back); $("#stn-out", R).onclick = back;
+    $("#stn-re", R).onclick = () => drill(s, back); $("#stn-out", R).onclick = () => back();
   });
 }
 
 /* ---------- امتحان تجريبي: 10 محطات بنفس الدوران ---------- */
-function mockSetup() {
+function mockSetup(back = home) {
   let sec = +(localStorage.getItem("mucom50.spot.t") ?? 60);
   if (!TIMES.some(([t]) => t === sec)) sec = 60;
   const paint = () => {
@@ -263,9 +677,9 @@ function mockSetup() {
       ${hintsBox(true)}
       <p class="stn-kind">وقت كل محطة <small class="muted">(تدريبي — الفرع ما حدد الوقت)</small></p>
       <div class="chips">${TIMES.map(([t, n]) => `<button class="chip ${t === sec ? "on" : ""}" data-t="${t}">${n}</button>`).join("")}</div>
-      <button class="btn primary block stn-start" id="stn-go">ابدأ الامتحان</button>`);
+      <button class="btn primary block stn-start" id="stn-go">ابدأ الامتحان</button>`, back);
     $$("[data-t]", R).forEach((b) => (b.onclick = () => { sec = +b.dataset.t; try { localStorage.setItem("mucom50.spot.t", sec); } catch {} paint(); }));
-    $("#stn-go", R).onclick = () => mock(sec);
+    $("#stn-go", R).onclick = () => mock(sec, back);
   };
   paint();
 }
@@ -282,7 +696,7 @@ function buildMock() {
   const path = []; order.forEach((no, n) => { if (rest.includes(n)) path.push({ rest: true }); path.push({ no, ...st10[no - 1] }); });
   return { start, end: order[9], path, res: {} };
 }
-function mock(sec) {
+function mock(sec, back = home) {
   const M = buildMock(); let p = 0;
   const dots = (cur) => `<div class="stn-rot" dir="ltr">${Array.from({ length: 10 }, (_, n) => n + 1).map((n) => `<i class="${n === cur ? "cur" : M.res[n] != null ? "dn" : ""}">${n}</i>`).join("")}</div>`;
   const timer = (onEnd) => {
@@ -295,17 +709,17 @@ function mock(sec) {
     };
     TM = setInterval(tick, 250); tick();
   };
+  const quit = () => { stopT(); back(); };
   const next = () => { p++; p < M.path.length ? station() : sheet(); };
   const station = () => {
     const s = M.path[p], tm = sec ? `<div class="stn-tm"><i></i><span></span></div>` : "";
     if (s.rest) {
-      view(`${bar("🎯 امتحان تجريبي")}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس، وبعدها كمّل ويّا السهم.</p>${tm}</div><button class="btn primary block" id="stn-n">كمّل ←</button>`);
-      $(".stn-back", R).onclick = quit; $("#stn-n", R).onclick = next; timer(next); return;
+      view(`${bar("🎯 امتحان تجريبي")}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس، وبعدها كمّل ويّا السهم.</p>${tm}</div><button class="btn primary block" id="stn-n">كمّل ←</button>`, quit);
+      $("#stn-n", R).onclick = next; timer(next); return;
     }
     const head = `<div class="stn-sthead"><div class="stn-num"><small>محطة</small><b>${s.no}</b></div>${dots(s.no)}</div>${tm}`;
     if (s.t === "steps") {
-      view(`${bar("🎯 امتحان تجريبي", `${Object.keys(M.res).length + 1}/10`)}${head}<div class="stn-card"><p class="stn-kind">🧫 Practical skills · Lab ${s.it.lab}</p><h3 class="stn-q" dir="ltr">${esc(s.it.t)}</h3><div id="stn-o"></div></div><div class="stn-act" id="stn-act"></div>`);
-      $(".stn-back", R).onclick = quit;
+      view(`${bar("🎯 امتحان تجريبي", `${Object.keys(M.res).length + 1}/10`)}${head}<div class="stn-card"><p class="stn-kind">🧫 Practical skills · Lab ${s.it.lab}</p><h3 class="stn-q" dir="ltr">${esc(s.it.t)}</h3><div id="stn-o"></div></div><div class="stn-act" id="stn-act"></div>`, quit);
       const done = (sc) => { stopT(); M.res[s.no] = sc >= 1 ? 1 : 0; put((x) => { x.h[s.it.k] = Math.max(x.h[s.it.k] || 0, sc); }); $("#stn-act", R).innerHTML = `<button class="btn primary block" id="stn-n">المحطة الجاية ←</button>`; $("#stn-n", R).onclick = next; };
       orderUI($("#stn-o", R), s.it, done);
       // خلص الوقت: إذا رتّب كلشي نصحّح، وإلا تنحسب غلط ويطلع الترتيب الصحيح (بدون أزرار تنضغط بعد)
@@ -314,8 +728,8 @@ function mock(sec) {
         $("#stn-act", R).innerHTML = `<button class="btn primary block" id="stn-n">المحطة الجاية ←</button>`; $("#stn-n", R).onclick = next; });
       return;
     }
-    view(`${bar("🎯 امتحان تجريبي", `${Object.keys(M.res).length + 1}/10`)}${head}${card(s.it, s.t)}<div class="stn-act" id="stn-act"><button class="btn primary block" id="stn-show">خلصت — شوف الجواب</button></div>`);
-    $(".stn-back", R).onclick = quit; bindFig(R);
+    view(`${bar("🎯 امتحان تجريبي", `${Object.keys(M.res).length + 1}/10`)}${head}${card(s.it, s.t)}<div class="stn-act" id="stn-act"><button class="btn primary block" id="stn-show">خلصت — شوف الجواب</button></div>`, quit);
+    bindFig(R);
     const show = (late) => {
       stopT(); reveal(R);
       $("#stn-act", R).innerHTML = `${late ? `<p class="stn-tout">⏰ خلص الوقت</p>` : ""}<div class="stn-grade"><button class="btn stn-ok" data-g="1">✓ جاوبت صح</button><button class="btn stn-no" data-g="0">✗ غلط أو ناقص</button></div>`;
@@ -326,7 +740,6 @@ function mock(sec) {
     // الصورة الجاية تتحمّل من هسه
     const nx = M.path.slice(p + 1).find((q) => q.t === "spot"); if (nx) { const im = new Image(); im.src = imgOf(nx.it); }
   };
-  const quit = () => { stopT(); home(); };
   const sheet = () => {
     const sc = Object.values(M.res).filter((v) => v === 1).length, ic = { spot: "🔬", oral: "🗣️", steps: "🧫" }, byNo = {};
     M.path.forEach((q) => { if (!q.rest) byNo[q.no] = q; });
@@ -334,12 +747,12 @@ function mock(sec) {
     view(`${bar("🎯 ورقة الإجابة")}<div class="stn-end"><p class="stn-big">${sc}/10</p><p>بديت بمحطة <b>${M.start}</b> وخلصت بمحطة <b>${M.end}</b> — كل جواب بخانة رقم محطته.</p></div>
       <div class="stn-sheet" dir="ltr">${Array.from({ length: 10 }, (_, n) => n + 1).map((n) => { const q = byNo[n]; return `<button class="stn-box ${M.res[n] === 1 ? "y" : "n"} ${n === M.start ? "st" : ""}" data-no="${n}"><small>${n}</small><b>${M.res[n] === 1 ? "✓" : "✗"}</b><i>${ic[q.t]}</i></button>`; }).join("")}</div>
       <p class="muted small">اضغط أي خانة حتى تشوف محطتها وجوابها.</p>
-      <div class="stn-row"><button class="btn primary" id="stn-new">امتحان جديد</button><button class="btn" id="stn-out">رجوع</button></div>`);
-    $("#stn-new", R).onclick = () => mock(sec); $("#stn-out", R).onclick = home;
+      <div class="stn-row"><button class="btn primary" id="stn-new">امتحان جديد</button><button class="btn" id="stn-out">رجوع</button></div>`, back);
+    $("#stn-new", R).onclick = () => mock(sec, back); $("#stn-out", R).onclick = () => back();
     $$("[data-no]", R).forEach((b) => (b.onclick = () => {
       const q = byNo[+b.dataset.no], body = q.t === "steps" ? `<div class="stn-card"><h3 class="stn-q" dir="ltr">${esc(q.it.t)}</h3><ol class="stn-ord key" dir="ltr">${q.it.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol></div>` : card(q.it, q.t);
-      view(`${bar(`محطة ${q.no}`)}${body}<button class="btn block" id="stn-bk">رجوع لورقة الإجابة</button>`);
-      reveal(R); bindFig(R); $(".stn-back", R).onclick = sheet; $("#stn-bk", R).onclick = sheet;
+      view(`${bar(`محطة ${q.no}`)}${body}<button class="btn block" id="stn-bk">رجوع لورقة الإجابة</button>`, sheet);
+      reveal(R); bindFig(R); $("#stn-bk", R).onclick = sheet;
     }));
   };
   station();

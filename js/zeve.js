@@ -114,7 +114,8 @@ export async function render(el, ctx) {
       $("#zev-on", el).onclick = () => { st.off = 0; Z.save(); ctx.onMode && ctx.onMode(true); lastSig = ""; draw(); };
       return;
     }
-    const data = isHub(e) ? await hubSteps(e, ws, () => draw()).catch((err) => (console.warn(err), null)) : null;
+    // 🧫 امتحان مادته بيها محاكي محطات (محادثة المنصة — spot.js): خطوات خانة العملي بدل الخطوات العامة
+    const data = isHub(e) ? await hubSteps(e, ws, () => draw()).catch((err) => (console.warn(err), null)) : await import("./spot.js").then((m) => m.eveSteps(x, ws)).catch(() => null);
     if (!data && qn == null) qn = await import("./qbank.js").then((m) => m.countFor(groupsOf(lecsOf(e)))).catch(() => 0);
     const M = data || genSteps(e, ws, ctx, st, qn);
     if (!el.isConnected) return off();

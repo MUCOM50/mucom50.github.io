@@ -171,7 +171,8 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
       const sl = e.lab && T.slots.find((s) => s.k !== "lec" && s.subj === e.lab && s.tgt === sub && s.g === sub[0]);
       if (sl) { const sun = new Date(st.getTime() - st.getDay() * DAY), d = new Date(sun.getTime() + sl.day * DAY); if (d >= st && d <= en) x.my = { date: d, s: sl.s, e: sl.e, lab: LAB_NAME[sl.subj] }; }
       // موعد كروب معيّن من الفرع (معدّل، أو توزيع الكروبات على أيام الامتحان) — يمشي حتى بدون مختبر
-      const o = (e.ovr || {})[sub]; if (o) x.my = { date: parse(o.date), s: o.s, e: o.e, lab: LAB_NAME[e.lab] || "", moved: true };
+      //   e.dist = توزيع الفرع الرسمي (مو تعديل): moved يبقى false حتى ما ينكتب «موعد معدّل»، و room = المختبر اللي يمتحن بيه الكروب
+      const o = (e.ovr || {})[sub]; if (o) x.my = { date: parse(o.date), s: o.s, e: o.e, lab: LAB_NAME[e.lab] || "", room: String(o.room || ""), moved: !e.dist, dist: !!e.dist };
     }
     // وقت العد التنازلي: موعد الطالب بالمختبر إذا معروف، وإلا بداية يوم الامتحان
     x.at = x.my ? new Date(x.my.date).setHours(Math.floor(x.my.s), Math.round((x.my.s % 1) * 60), 0, 0) : st.getTime();
@@ -181,7 +182,7 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
   }).sort((a, b) => a.at - b.at);
 }
 export const fmtExamWhen = (x) => x.my
-  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} ${x.my.moved ? "موعد كروبك" : `بوقت ${x.my.lab} مالتك`}`
+  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} ${x.my.moved || x.my.dist ? "موعد كروبك" : `بوقت ${x.my.lab} مالتك`}${x.my.room ? ` · ${x.my.room}` : ""}`
   : x.multi ? `${DAYS[x.st.getDay()] && DAYS[x.en.getDay()] ? `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} · ` : ""}${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}`;
 export async function examsContext() {
   const L = await examsFor().catch(() => []);
