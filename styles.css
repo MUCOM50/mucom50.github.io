@@ -3954,3 +3954,61 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .os-ff{flex:none;min-height:34px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
 .os-ff:disabled{opacity:.5}
 .bn-ff{margin-inline-start:6px;padding:4px 10px;border-radius:999px;border:1px solid currentColor;background:var(--card);color:inherit;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+
+/* ===================== 🖥️ نسخة الحاسبة (لابتوب وديسكتوب) =====================
+   بس للشاشة العريضة ويا ماوس/تاتش باد — التلفون والآيباد (لمس) ما يتأثرون أبداً.
+   1) كل المنصة تكبر (الخط والمسافات بالـ rem) حسب عرض الشاشة
+   2) القائمة السفلية تصير قائمة جانبية ثابتة (يم اليمين)
+   3) المحتوى أعرض، والهيدر بسطر واحد، والنوافذ أكبر */
+@media (min-width:1024px) and (hover:hover) and (pointer:fine){
+  :root{--side:15.5rem}
+  html{font-size:clamp(17px, calc(7.4px + .75vw), 21px)}
+  body{font-size:1rem}
+  body:has(.shell > .tabs5 > :nth-child(2)){padding-inline-start:var(--side)} /* صفحة الدخول والزائر (بدون قائمة) يبقون بالنص */
+  .shell{max-width:58rem;padding-bottom:2.5rem}
+  #view{padding:1.4rem 1.6rem 2rem}
+
+  /* القائمة الجانبية */
+  .tabs.tabs5{top:0;bottom:0;inset-inline-start:0;inset-inline-end:auto;width:var(--side);flex-direction:column;justify-content:flex-start;align-items:stretch;gap:.3rem;
+    padding:1.2rem .85rem 1.2rem;border-top:0;border-inline-end:1px solid var(--line);overflow-y:auto;background:var(--card);backdrop-filter:none}
+  body .tabs.tabs5::before,body.xmas .tabs.tabs5::before{content:"MUCOM 50";order:-2;display:block;position:static;inset:auto;height:auto;z-index:auto;margin:0 0 .7rem;padding:4.3rem 0 1rem;
+    border-bottom:1px solid var(--line);background:url("icons/logo-160.webp") center .1rem/3.9rem no-repeat;text-align:center;direction:ltr;
+    font-family:"Cinzel",serif;font-weight:700;font-size:1.12rem;letter-spacing:.06em;color:var(--ink);filter:none}
+  body .tabs.tabs5::after,body.xmas .tabs.tabs5::after{display:none}
+  .tabs.tabs5 button,.tabs.tabs5 button.home{flex:none;max-width:none;width:100%;flex-direction:row;justify-content:flex-start;align-items:center;gap:.75rem;
+    padding:.72rem .95rem;border-radius:14px;font-size:.98rem;font-weight:700;color:var(--ink-2)}
+  .tabs.tabs5 button.home{order:-1}
+  .tabs.tabs5 button::before{display:none}
+  .tabs.tabs5 button svg,.tabs.tabs5 button.home svg{width:1.3rem;height:1.3rem;stroke:currentColor}
+  .tabs.tabs5 button:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+  .tabs.tabs5 button.on,.tabs.tabs5 button.home.on{background:var(--accent-soft);color:var(--accent)}
+  .tabs.tabs5 .home-o,.tabs.tabs5 button.home.on .home-o{display:contents;width:auto;height:auto;margin:0;background:none;box-shadow:none;transform:none;filter:none;color:inherit}
+  body.xmas .tabs.tabs5 .home-o::after{display:none}
+  .tabs.tabs5 button.home span{color:inherit}
+  .tabs.tabs5 button .badge,.tabs.tabs5 button.home .badge{position:static;margin-inline-start:auto;transform:none}
+  body.tab-study .tabs.tabs5{background:#0B1511;border-inline-end-color:#1F2F29}
+  body.tab-study .tabs.tabs5::before{color:#E9D9B0;border-bottom-color:#1F2F29}
+  body.tab-study .tabs.tabs5 button{color:#B9C4BE}
+  body.tab-study .tabs.tabs5 button.on{background:rgba(214,180,108,.14);color:#D6B46C}
+
+  /* الهيدر: سطر واحد — الحساب يمين، الأدوات بالنص، الروابط السريعة يسار (الشعار صار بالقائمة) */
+  .top.top2{grid-template-columns:auto minmax(0,1fr) auto;justify-items:stretch;align-items:center;gap:1rem;padding:.85rem 1.6rem}
+  .top2 .top-center{display:none}
+  .top2 .top-side{position:static;grid-column:1;grid-row:1;flex-direction:row;align-items:center}
+  .top2 .top-start{position:static;grid-column:3;grid-row:1;flex-direction:row;align-items:center;gap:.5rem}
+  .top-tools,.top-tools:has(.top-back:not([hidden])){grid-column:2;grid-row:1;max-width:none;justify-self:center;width:100%}
+
+  /* النوافذ (صفحة المحاضرة، الأدوات…) أكبر بالنص */
+  #sheet-root .sheet{max-width:46rem;width:calc(100% - var(--side) - 4rem)}
+  #sheet-root .sheet,#sheet-root.open .sheet{left:calc(50% - var(--side) / 2);right:auto;margin:0;translate:-50% 0}
+  #sheet-root .sheet{transform:translateY(-45%)}
+  #sheet-root.open .sheet{transform:translateY(-50%)}
+
+  /* الصفحات اللي عرضها بالبكسل: تكبر ويا الخط */
+  .lk{max-width:none}
+  .lk-subj,.lk-fx{max-width:48rem}
+
+  /* الأشياء الطايفة: بدون شريط سفلي تنزل لتحت، وبنص منطقة المحتوى */
+  .fab{bottom:1.6rem;inset-inline-end:1.6rem}
+  #toast{left:calc(50% - var(--side) / 2);bottom:1.6rem}
+}
