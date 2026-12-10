@@ -147,33 +147,51 @@ export async function openTree() {
   snow($(".xf-snow", b));
   let tree = onPhone() || null;   // من التلفون فوراً
   if (!tree) tree = await getTree().catch(() => ({ o: [] }));   // أول مرة بس: قراءة وحدة
+  // 🎄 الشجرة 3D (طلب حسن 22:07) — إذا ما اشتغلت لأي سبب، الشجرة المسطحة مثل قبل
+  const T3 = await import("./xmas3d.js").catch(() => null);
+  let ctl = null;
   // اللوحة تشتغل على الشجرة الحالية دائماً (حتى لو انقرت نسخة أجدد بالخلفية وهي مفتوحة)
   const live = { get o() { return tree.o; }, set o(v) { tree = { o: v }; } };
   const draw = (fresh = -1) => {
     const L = tree.o, mine = L.findIndex((e) => e.u === myUid()), td = L.filter((e) => e.at >= today0()).length;
-    $("#xf-sub", b).innerHTML = L.length ? `<b>${pl(L.length, "كرة")}</b> من الدفعة${td ? ` · <b>+${td}</b> اليوم` : ""} — اضغط على أي كرة وشوف أمنيتها` : "الشجرة تنتظر أول كرة — كون انت 🤍";
-    $("#xf-stage", b).innerHTML = treeSvg(L, mine) + `<div class="xf-bub" id="xf-bub" hidden></div>`;
-    if (fresh >= 0) { const g = $(`.xo[data-i="${fresh}"]`, b); if (g) g.classList.add("drop"); }
+    if (T3) {
+      if (!ctl) {
+        $("#xf-stage", b).innerHTML = `<div class="xf-bub" id="xf-bub" hidden></div>`;
+        const inBub = (x, y) => { const bub = $("#xf-bub", b); if (!bub || bub.hidden) return false; const r = bub.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+        try { ctl = T3.mountTree3D($("#xf-stage", b), { list: L, mine, svgFn: ornSvg, onPick: (i, x, y) => showBub(i, false, x, y), onBlank: hideBub, skip: inBub }); $("#xf-stage", b).classList.add("t3"); }
+        catch (e) { console.error(e); ctl = null; }
+      }
+      if (ctl) { hideBub(); ctl.set(L, mine, fresh); }
+    }
+    if (!ctl) {
+      $("#xf-stage", b).innerHTML = treeSvg(L, mine) + `<div class="xf-bub" id="xf-bub" hidden></div>`;
+      if (fresh >= 0) { const g = $(`.xo[data-i="${fresh}"]`, b); if (g) g.classList.add("drop"); }
+    }
+    $("#xf-sub", b).innerHTML = L.length ? `<b>${pl(L.length, "كرة")}</b> من الدفعة${td ? ` · <b>+${td}</b> اليوم` : ""} — ${ctl ? "اسحب حتى تلف الشجرة، واضغط على أي كرة" : "اضغط على أي كرة وشوف أمنيتها"}` : "الشجرة تنتظر أول كرة — كون انت 🤍";
     $("#xf-bar", b).innerHTML = mine < 0
       ? `<button class="xf-go" id="xf-hang">🎄 علّق كرتك</button><button class="xf-sec" id="xf-doors">🎁 الأبواب <small>${doorsOpen()}/24</small></button>`
       : `<button class="xf-go" id="xf-share">📤 شارك الشجرة وكرتك</button><button class="xf-sec" id="xf-find">✨ وين كرتي</button><button class="xf-sec" id="xf-doors">🎁 <small>${doorsOpen()}/24</small></button>`;
     const h = $("#xf-hang", b); if (h) h.onclick = () => hangPanel(b, live, (i) => draw(i));
     const s = $("#xf-share", b); if (s) s.onclick = () => shareStory({ kind: "tree", tree, mine });
-    const f = $("#xf-find", b); if (f) f.onclick = () => showBub(mine, true);
+    const f = $("#xf-find", b); if (f) f.onclick = () => (ctl ? ctl.focus(mine, (x, y) => showBub(mine, false, x, y)) : showBub(mine, true));
     $("#xf-doors", b).onclick = () => openDoors();
   };
-  const showBub = (i, focus = false) => {
-    const e = tree.o[i], g = $(`.xo[data-i="${i}"]`, b), bub = $("#xf-bub", b), stage = $("#xf-stage", b); if (!e || !g || !bub) return;
-    $$(".xo.sel", b).forEach((x) => x.classList.remove("sel")); g.classList.add("sel");
-    const R = g.getBoundingClientRect(), S0 = stage.getBoundingClientRect(), x = R.left + R.width / 2 - S0.left, y = R.top - S0.top;
+  const hideBub = () => { const bub = $("#xf-bub", b); if (bub) bub.hidden = true; $$(".xo.sel", b).forEach((x) => x.classList.remove("sel")); ctl && ctl.release(); };
+  // الفقاعة فوك الكرة: بالـ 3D المكان يجي من الشجرة نفسها (px, py)، وبالمسطحة من عنصر الكرة
+  const showBub = (i, focus = false, px = null, py = null) => {
+    const e = tree.o[i], g = ctl ? null : $(`.xo[data-i="${i}"]`, b), bub = $("#xf-bub", b), stage = $("#xf-stage", b); if (!e || (!ctl && !g) || !bub) return;
+    let x = px, y = py;
+    if (g) { $$(".xo.sel", b).forEach((z) => z.classList.remove("sel")); g.classList.add("sel"); const R = g.getBoundingClientRect(), S0 = stage.getBoundingClientRect(); x = R.left + R.width / 2 - S0.left; y = R.top - S0.top; }
+    else y = py - ((ctl.at(i) || {}).r || 8) - 2;
+    const S0 = stage.getBoundingClientRect();
     const me = e.u === myUid();
     bub.innerHTML = `<p dir="auto">${e.w ? esc(e.w) : "🎄"}</p><small>${me ? "كرتك ✨" : e.n ? `— ${esc(e.n)}` : "— مجهول"} · ${KIND[e.k] ? KIND[e.k].n : ""} ${CNAME[e.c] || ""}${e.at ? ` · ${ago(e.at)}` : ""}</small>${isStaff() && !me ? `<button class="xf-rm" id="xf-rm">🗑 شيلها</button>` : ""}`;
     bub.hidden = false; bub.style.left = `${Math.max(8, Math.min(S0.width - 8, x))}px`; bub.style.top = `${y}px`;
     bub.classList.toggle("down", y < 90);
     const rm = $("#xf-rm", bub); if (rm) rm.onclick = () => removeOrn(e, b, () => { tree = { o: tree.o.filter((x) => x !== e) }; keepTree(tree); draw(); });
-    if (focus) g.scrollIntoView && g.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (focus && g) g.scrollIntoView && g.scrollIntoView({ block: "center", behavior: "smooth" });
   };
-  $("#xf-stage", b).onclick = (ev) => { const g = ev.target.closest && ev.target.closest(".xo"); const bub = $("#xf-bub", b); if (g) return showBub(+g.dataset.i); if (bub && !ev.target.closest(".xf-bub")) { bub.hidden = true; $$(".xo.sel", b).forEach((x) => x.classList.remove("sel")); } };
+  $("#xf-stage", b).onclick = (ev) => { if (ctl) return; const g = ev.target.closest && ev.target.closest(".xo"); const bub = $("#xf-bub", b); if (g) return showBub(+g.dataset.i); if (bub && !ev.target.closest(".xf-bub")) hideBub(); };
   draw();
   // 🔄 اللي بالتلفون أقدم من 10 دقايق؟ قراءة وحدة بالخلفية، وإذا تغيّر شي ترسم من جديد
   if (!vcGet("xmtree", 0, FRESH)) getTree(true).then((t) => { if (!document.body.contains(b) || sig(t) === sig(tree)) return; tree = t; draw(); }).catch(() => {});
@@ -339,8 +357,10 @@ export async function storyCanvas(o) {
     c.direction = "rtl"; c.fillStyle = "rgba(244,235,217,.88)"; c.font = `600 52px ${AR}`; c.fillText(o.unit, 540, 1340);
     c.fillStyle = "rgba(244,235,217,.78)"; c.font = `500 44px ${AR}`; c.fillText(o.mem ? "طابقت كل الزينة — تگدر أسرع مني؟" : "تگدر تكسر رقمي؟ 😏", 540, 1460);
   } else if (o.kind === "tree") {
-    const L = o.tree.o, im = await svgImg(treeSvg(L, o.mine, { anim: false, ids: false }));
-    if (im) c.drawImage(im, 90, 230, 900, 1125);
+    const L = o.tree.o;
+    const t3 = await import("./xmas3d.js").then((m) => m.snapshotTree(L, o.mine, 900, 1125, ornSvg)).catch((e) => { console.warn("3d story", e); return null; });
+    if (t3) c.drawImage(t3, 90, 230, 900, 1125);
+    else { const im = await svgImg(treeSvg(L, o.mine, { anim: false, ids: false })); if (im) c.drawImage(im, 90, 230, 900, 1125); }
     c.direction = "rtl"; c.fillStyle = gold(c, 1380, 1470); fit(c, o.mine >= 0 ? "علّقت كرتي على شجرة الدفعة" : "شجرة الدفعة", 540, 1460, 880, 84, (z) => `700 ${z}px ${AR}`);
     const e = L[o.mine]; c.fillStyle = "#F4EBD9"; c.font = `500 46px ${AR}`;
     if (e && e.w) { fit(c, `«${e.w}»`, 540, 1560, 900, 46, (z) => `500 ${z}px ${AR}`); }
