@@ -123,7 +123,7 @@ function spotMenu(lab = "") {
     ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}
     ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس المأشّر مهم (${IM.length})</button>` : ""}
     ${vlist((D.vids || []).map((v, i) => [v, i]).filter(([v]) => !lab || v.lab === +lab))}
-    ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية من مختبرنا (أجهزة وأدوات وصور مجهر)، مو من الملزمة</small></div>
+    ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية من مختبرنا (أدوات وأجهزة وأطباق وفحوصات وصور مجهر)، مو من الملزمة</small></div>
       <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`);
   $$("[data-l]", R).forEach((b) => (b.onclick = () => spotMenu(b.dataset.l)));
   $("#stn-go", R).onclick = () => practice(shuffle(L), "spot", () => spotMenu(lab));
