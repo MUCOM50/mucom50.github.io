@@ -147,6 +147,9 @@ if SP:
     HN = SP.get("hints") if isinstance(SP.get("hints"), dict) else {}   # 💡 طبيعة الأسئلة لكل مختبر (نص المحاضرة) {"3": "..."}
     HN = {str(k): str(t)[:300] for k, t in HN.items() if re.match(r"^\d{1,2}$", str(k)) and isinstance(t, str) and t.strip()}
     if HN: doc["hints"] = dict(sorted(HN.items(), key=lambda kv: int(kv[0]))[:12])
+    FO = SP.get("focus") if isinstance(SP.get("focus"), dict) else {}   # 📌 «أهم شي» لكل مختبر (عربي) {"5": "..."}
+    FO = {str(k): str(t)[:300] for k, t in FO.items() if re.match(r"^\d{1,2}$", str(k)) and isinstance(t, str) and t.strip()}
+    if FO: doc["focus"] = dict(sorted(FO.items(), key=lambda kv: int(kv[0]))[:12])
     if L4: doc["vids"] = L4
     size = len(json.dumps(doc, ensure_ascii=False).encode())
     dup = len({x.get("k") for x in L1}) != len(L1) or len({x.get("k") for x in L2}) != len(L2) or len({x.get("k") for x in L3}) != len(L3)
@@ -157,7 +160,7 @@ if SP:
         db.document("config/public").set({"spv": v}, merge=True)
         db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "spot_set", "target": sid_,
                                     "detail": f"محاكي المحطات: {len(L1)} Spot · {len(L2)} Oral · {len(L3)} Handling", "at": firestore.SERVER_TIMESTAMP})
-        print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling ·", len(L4), "فيديو ·", len(HN), "مختبر بيه طبيعة أسئلة · الحجم", size // 1024, "KB")
+        print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling ·", len(L4), "فيديو ·", len(HN), "مختبر بيه طبيعة أسئلة ·", len(FO), "بيه «أهم شي» · الحجم", size // 1024, "KB")
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
 #   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)

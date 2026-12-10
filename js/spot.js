@@ -3,6 +3,7 @@
 //     📸 ph=1: صورة حقيقية من مختبرنا (ملف حسن «صور الأدوات واسماؤها»)، n = اسمها بالمعرض. بالمختبر تطلع «صور من مختبرنا»: معرض بالأسماء + تدريب عليها بس.
 //     📌 imp=1 (Spot وOral): الدكتورة قالت عليه مهم — وسم بالبطاقة + «بس المهم» بالقوائم، والـ Oral بالتجريبي نص المرات منه.
 //     💡 D.hints (اختياري) {مختبر: نص}: «طبيعة الأسئلة» من محاضرة كل مختبر — بالرئيسية وقبل التجريبي (كلها)، وبـ Spot لما تختار المختبر (مالته).
+//     📌 D.focus (اختياري) {مختبر: نص عربي}: «أهم شي بالمختبر» — يطلع تحت طبيعة أسئلة نفس المختبر.
 //        D.hint: تلميح عام قديم، يطلع بس إذا ماكو hints.
 //     🎬 D.vids (اختياري): فيديو من المختبر (ملف Drive مشارك بالرابط) يطلع بقائمة مختبره، وزر «🎬» بأي محطة/سؤال بـ rel بعد ما ينكشف الجواب.
 //   • امتحان تجريبي: 10 محطات (8 Spot + Oral + Handling). تبدي من محطة عشوائية وتدور ويّا السهم، وبيها محطتين استراحة.
@@ -78,14 +79,16 @@ function bindFig(el) { $$(".stn-fig", el).forEach((f) => { const im = $("img", f
 
 /* ---------- الرئيسية ---------- */
 // 💡 طبيعة الأسئلة من المحاضرات: D.hints {مختبر: نص المحاضرة نفسه}، وإذا ماكو نرجع لـ D.hint القديم
-const HL = () => Object.entries(D.hints || {}).filter(([l, t]) => +l && t).sort((a, b) => a[0] - b[0]);
+// 💡 طبيعة الأسئلة (D.hints) + 📌 «أهم شي» (D.focus) لكل مختبر — نص المحاضرة نفسه
+const HL = () => [...new Set([...Object.keys(D.hints || {}), ...Object.keys(D.focus || {})])].filter((l) => +l && ((D.hints || {})[l] || (D.focus || {})[l])).sort((a, b) => a - b);
 const hq = (t) => { const a = String(t).split("» · «"); return `<ul dir="ltr">${a.map((q, i) => `<li>${esc((i ? "«" : "") + q + (i < a.length - 1 ? "»" : ""))}</li>`).join("")}</ul>`; };   // كل سؤال بسطر
+const hf = (l) => { const f = D.focus && D.focus[l]; return f ? `<p class="stn-hf" dir="rtl">📌 ${esc(f)}</p>` : ""; };
 function hintsBox(open) {
   const L = HL();
   if (!L.length) return D.hint ? `<p class="stn-hint" dir="rtl">${esc(D.hint)}</p>` : "";
-  return `<details class="stn-hint stn-hints" dir="rtl"${open ? " open" : ""}><summary>💡 طبيعة الأسئلة من المحاضرات <small><bdi dir="ltr">(${L.map(([l]) => `Lab ${+l}`).join(" · ")})</bdi></small></summary>${L.map(([l, t]) => `<div class="stn-hl" dir="ltr"><b>Lab ${+l}</b>${hq(t)}</div>`).join("")}</details>`;
+  return `<details class="stn-hint stn-hints" dir="rtl"${open ? " open" : ""}><summary>💡 طبيعة الأسئلة من المحاضرات <small><bdi dir="ltr">(${L.map((l) => `Lab ${+l}`).join(" · ")})</bdi></small></summary>${L.map((l) => `<div class="stn-hl" dir="ltr"><b>Lab ${+l}</b>${D.hints && D.hints[l] ? hq(D.hints[l]) : ""}${hf(l)}</div>`).join("")}</details>`;
 }
-const labHint = (lab) => { const t = lab && D.hints && D.hints[lab]; return t ? `<div class="stn-hint stn-hints" dir="rtl"><b>💡 طبيعة أسئلة <bdi dir="ltr">Lab ${+lab}</bdi> بالمحاضرة:</b><div class="stn-hl" dir="ltr">${hq(t)}</div></div>` : ""; };
+const labHint = (lab) => { const t = lab && D.hints && D.hints[lab], f = lab && D.focus && D.focus[lab]; return t || f ? `<div class="stn-hint stn-hints" dir="rtl"><b>💡 طبيعة أسئلة <bdi dir="ltr">Lab ${+lab}</bdi> بالمحاضرة:</b>${t ? `<div class="stn-hl" dir="ltr">${hq(t)}</div>` : ""}${hf(lab)}</div>` : ""; };
 const labRange = () => { const k = Object.keys(D.labs || {}).map(Number).filter(Boolean); return k.length ? `Lab ${Math.min(...k)}–${Math.max(...k)}` : ""; };
 function home() {
   const x = st(), sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, wrong = sp.filter((i) => x.s[i.k] === 0).length + D.oral.filter((i) => x.o[i.k] === 0).length;
@@ -120,7 +123,7 @@ function spotMenu(lab = "") {
     ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}
     ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس اللي قالت عليه الدكتورة مهم (${IM.length})</button>` : ""}
     ${vlist((D.vids || []).map((v, i) => [v, i]).filter(([v]) => !lab || v.lab === +lab))}
-    ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية لأدوات وأجهزة مختبرنا، مو من الملزمة</small></div>
+    ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية من مختبرنا (أجهزة وأدوات وصور مجهر)، مو من الملزمة</small></div>
       <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`);
   $$("[data-l]", R).forEach((b) => (b.onclick = () => spotMenu(b.dataset.l)));
   $("#stn-go", R).onclick = () => practice(shuffle(L), "spot", () => spotMenu(lab));

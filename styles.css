@@ -3556,6 +3556,7 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .stn-hint{margin:0;padding:10px 12px;border-radius:12px;white-space:pre-line;background:var(--exams-soft,#FBF1DC);color:var(--exams,#8A5A00);font-size:.85rem;line-height:1.65}
 .stn-hints{white-space:normal}.stn-hints summary{cursor:pointer;font-weight:700}.stn-hints summary small{font-weight:400;opacity:.8}
 .stn-hl{margin-top:.45rem;text-align:left}.stn-hl ul{margin:.15rem 0 0;padding-inline-start:1.15rem}.stn-hl li{margin:.12rem 0}
+.stn-hf{margin:.35rem 0 0;text-align:right;line-height:1.7}
 .stn-tag.imp{background:var(--exams-soft,#FBF1DC);color:var(--exams,#8A5A00)}
 .stn-real{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent-soft) 60%,var(--card))}
 .stn-real>div:first-child{display:flex;flex-direction:column;gap:2px}
