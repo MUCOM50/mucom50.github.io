@@ -2,6 +2,7 @@
 import { NOW } from "./data.js";
 import { S, isStaff, canLectures, audit, getLecturesOf, needMember, noteGet, noteSet, noteDel, savedHas, savedSet, vcached, vcDrop } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, ago, icon, linkify , numLabel } from "./ui.js";
+import * as MF from "./myfiles.js"; // 📎 ملف الطالب (درايفه هو)
 
 const KINDS = { theory: "نظري", practical: "عملي" };
 
@@ -48,6 +49,8 @@ const LSs = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const MAXI = 4, IMGMAX = 290 * 1024;
 const nid = () => "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const imgsOf = (x) => (Array.isArray(x.imgs) && x.imgs.length ? x.imgs.slice(0, MAXI) : x.img ? [x.img] : []).filter((v) => typeof v === "string" && v);
+// 📎 ملف رفعه طالب: نوعه وحجمه من الرابط — PDF ينفتح بـ«دفتري»، و PowerPoint و Word بدرايف
+const noteLabel = (x) => { const f = MF.fileInfo(x.url); return f ? `${f.n}${f.size ? " · " + MF.sizeTxt(f.size) : ""}` : x.title ? "افتح المرفق" : ""; };
 const NBIC = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H17a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6.5A1.5 1.5 0 0 1 5 19.5z"/><path d="M8.5 3v18"/><path d="M12 15.5l4.6-4.6a1.4 1.4 0 0 0-2-2L10 13.5 9.5 16z"/></svg>`;
 export async function openLecturePage(l, ctx = {}) {
   const official = (l.links || []).filter((x) => safeUrl(x.url));
@@ -162,19 +165,35 @@ export async function openLecturePage(l, ctx = {}) {
     ? (a, c) => (c.createdAt || 0) - (a.createdAt || 0)
     : (a, c) => (c.likes || []).length - (a.likes || []).length || (c.createdAt || 0) - (a.createdAt || 0));
 
-  /* ---------- الكتابة: ملاحظة بنص، لحد 4 صور (كاميرا/استوديو أو صفحة من «دفتري»)، ورابط ---------- */
+  /* ---------- الكتابة: ملاحظة بنص، لحد 4 صور (كاميرا/استوديو أو صفحة من «دفتري»)، ورابط أو 📎 ملف من التلفون ---------- */
   let att = [], busy = false; // [{ d, from }]
-  const draft = { body: "", title: "", url: "", link: false };
-  const composer = () => `<div class="cmp ${draft.body || draft.title || att.length || draft.link ? "open" : ""}" id="cmp">
+  let curBox = null, curReady = () => {}; // الكتابة الحالية (القائمة ممكن تنرسم من جديد والملف بعده يرفع)
+  const draft = { body: "", title: "", url: "", link: false, file: null }; // file: { name, kind, size, p, st: up|ok, job, id, url }
+  if (ctx.draft) { draft.body = String(ctx.draft.body || ""); draft.title = String(ctx.draft.title || ""); att = (ctx.draft.att || []).filter((x) => x && typeof x.d === "string").slice(0, MAXI); } // رجعنا من إذن Google
+  const fileOn = () => !!draft.file;
+  const mfCtl = () => MF.ready()
+    ? `<label class="cmp-b" id="cmp-pl">📎<span>ملف</span><input type="file" id="cmp-pf" accept="${MF.ACCEPT}" hidden></label>`
+    : `<button class="cmp-b" id="cmp-pb" type="button">📎<span>ملف</span></button>`;
+  const fileChip = () => {
+    const f = draft.file; if (!f) return "";
+    const pc = Math.round((f.p || 0) * 100);
+    return `<div class="cmp-fc k-${f.kind} ${f.st}"><i>${f.kind === "pdf" ? "PDF" : f.kind === "ppt" ? "PPT" : "DOC"}</i>
+      <span><b dir="auto">${esc(f.name)}</b><small>${f.st === "ok" ? `✓ انرفع على درايفك · <bdi dir="ltr">${MF.sizeTxt(f.size)}</bdi>` : `يرفع… <bdi dir="ltr">${pc}%</bdi> · <bdi dir="ltr">${MF.sizeTxt(f.size)}</bdi>`}</small>${f.st === "up" ? `<em><s style="width:${pc}%"></s></em>` : ""}</span>
+      <button type="button" class="cmp-x" id="cmp-fx" aria-label="شيل الملف">✕</button></div>`;
+  };
+  const composer = () => `<div class="cmp ${draft.body || draft.title || att.length || draft.link || fileOn() ? "open" : ""}" id="cmp">
       <div class="cmp-top"><span class="avatar xs">${esc((myName || "?").trim()[0] || "?")}</span>
         <textarea id="cmp-t" rows="1" maxlength="3000" dir="auto" placeholder="شارك ملاحظة، سؤال متوقع، أو صورة سلايد…">${esc(draft.body)}</textarea></div>
       <input id="cmp-ti" class="cmp-ti" maxlength="120" dir="auto" placeholder="عنوان قصير (اختياري) — مثلاً: أهم 10 نقاط" value="${esc(draft.title)}">
       <div class="cmp-att" id="cmp-att"></div>
+      <div class="cmp-file" id="cmp-fi">${fileChip()}</div>
       <div class="cmp-lk" id="cmp-lk" ${draft.link ? "" : "hidden"}><input id="cmp-u" dir="ltr" inputmode="url" placeholder="https:// — ملخص على Drive أو تلگرام" value="${esc(draft.url)}"><button type="button" class="cmp-x" id="cmp-ux" aria-label="شيل الرابط">✕</button></div>
+      <div class="cmp-mf" id="cmp-mf" hidden></div>
       <div class="cmp-pick" id="cmp-pick" hidden></div>
       <div class="cmp-bar">
         <label class="cmp-b" id="cmp-fl">📷<span>صور</span><input type="file" id="cmp-f" accept="image/*" multiple hidden></label>
         <button class="cmp-b" id="cmp-nb" type="button">✍️<span>من دفتري</span></button>
+        ${mfCtl()}
         <button class="cmp-b" id="cmp-l" type="button">🔗<span>رابط</span></button>
         <button class="btn sm primary cmp-go" id="cmp-go" type="button">نشر</button>
       </div>
@@ -183,7 +202,64 @@ export async function openLecturePage(l, ctx = {}) {
   const bindComposer = (el) => {
     const box = $("#cmp", el), ta = $("#cmp-t", box), ti = $("#cmp-ti", box), uin = $("#cmp-u", box), go = $("#cmp-go", box);
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 320) + "px"; };
-    const ready = () => { const ok = !!(ta.value.trim() || att.length || (draft.link && uin.value.trim())); go.disabled = busy || !ok; box.classList.toggle("open", ok || box.contains(document.activeElement) || draft.link || !!ti.value); };
+    const fUp = () => !!(draft.file && draft.file.st === "up"), fOk = () => !!(draft.file && draft.file.st === "ok");
+    const ready = () => {
+      const ok = !!(ta.value.trim() || att.length || (draft.link && uin.value.trim()) || fOk());
+      go.disabled = busy || fUp() || !ok; if (!busy) go.textContent = fUp() ? "يرفع…" : "نشر";
+      box.classList.toggle("open", ok || box.contains(document.activeElement) || draft.link || fileOn() || !!ti.value);
+      $("#cmp-l", box).classList.toggle("off", fileOn());
+    };
+    curBox = box; curReady = ready;
+    /* 📎 الملف: ينرفع أول ما ينختار (حتى النشر يصير فوري)، والرابط ينحط وحده */
+    const drawFile = () => { const F = curBox && $("#cmp-fi", curBox); if (!F) return; F.innerHTML = fileChip(); const x = $("#cmp-fx", F); if (x) x.onclick = dropFile; curReady(); };
+    const dropFile = () => { const f = draft.file; draft.file = null; if (f) { f.job && f.job.cancel(); if (f.st === "ok") MF.remove(f.id); } drawFile(); };
+    const pickFile = (inp) => {
+      const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
+      if (!MF.kindOf(f)) return toast(MF.errText("type"), "err");
+      if (f.size > MF.MAXB) return toast(MF.errText("big"), "err");
+      if (draft.file) dropFile();
+      if (draft.link) { draft.link = false; draft.url = uin.value = ""; $("#cmp-lk", box).hidden = true; } // الملاحظة: رابط واحد — الملف بداله
+      const job = MF.upload(f, (p) => { if (draft.file && draft.file.job === job) { draft.file.p = p; const B = curBox || box, s = $("#cmp-fi s", B), sm = $("#cmp-fi small", B); if (s) s.style.width = Math.round(p * 100) + "%"; if (sm && draft.file.st === "up") sm.innerHTML = `يرفع… <bdi dir="ltr">${Math.round(p * 100)}%</bdi> · <bdi dir="ltr">${MF.sizeTxt(f.size)}</bdi>`; } });
+      draft.file = { name: f.name, kind: MF.kindOf(f), size: f.size, p: 0, st: "up", job };
+      box.classList.add("open"); drawFile();
+      job.done.then((r) => { if (!draft.file || draft.file.job !== job) return MF.remove(r.id); Object.assign(draft.file, { st: "ok", p: 1, id: r.id, url: r.url }); drawFile(); })
+        .catch((e) => {
+          if (!draft.file || draft.file.job !== job) return;
+          draft.file = null; drawFile(); const m = MF.errText(e); if (m) toast(m, "err");
+          if (e && e.message === "auth") showMf();
+        });
+    };
+    // أول مرة: نشرح وين ينحفظ الملف، وبعدها إذن Google (بالتلفون الصفحة تروح وترجع وانت بنفس المكان)
+    const showMf = () => {
+      const B = curBox || box, P = $("#cmp-mf", B); if (!P) return;
+      if (!P.hidden) { P.hidden = true; P.innerHTML = ""; return; }
+      P.hidden = false; B.classList.add("open");
+      P.innerHTML = MF.explained() ? `<div class="mf-note short"><b>📎 اربط Google Drive مالتك</b><p>إذن Google ينتهي بعد ساعة، فنحتاجه مرة ثانية حتى نرفع الملف.</p>
+          <div class="mf-acts"><button type="button" class="btn sm primary" id="mf-go">اربط درايفي</button><button type="button" class="btn sm ghost" id="mf-no">بعدين</button></div></div>`
+        : `<div class="mf-note"><b>📎 ملفك ينرفع على Google Drive مالتك</b>
+          <ul><li>بفولدر «MUCOM 50 — ملفاتي»، وينشارك بالرابط حتى الدفعة تفتحه. PDF أو PowerPoint أو Word، لحد 50MB.</li>
+            <li>Google يطلب إذن مرة وحدة، والمنصة تشوف بس الملفات اللي ترفعها هي.</li>
+            <li>اللي يفتح الملف بدرايف ممكن يشوف اسم حسابك، وإذا مسحته من درايفك يختفي من الملاحظة.</li></ul>
+          <div class="mf-acts"><button type="button" class="btn sm primary" id="mf-go">متابعة مع Google</button><button type="button" class="btn sm ghost" id="mf-no">لا</button></div></div>`;
+      $("#mf-no", P).onclick = () => { P.hidden = true; P.innerHTML = ""; };
+      $("#mf-go", P).onclick = async (e) => {
+        if (needMember()) return;
+        const btn = e.currentTarget; btn.disabled = true; btn.textContent = "لحظة…";
+        try {
+          const ok = await MF.connect({ lec: l.id, d: { body: draft.body, title: draft.title, att: att.slice(0, MAXI) } });
+          if (!ok) return; // الصفحة رايحة لـ Google وراجعة لنفس المحاضرة
+          P.hidden = true; P.innerHTML = ""; draw(); toast("انربط درايفك ✓ هسة دوس «📎 ملف» واختار الملف");
+          setTimeout(() => { const c = $("#cmp-pl", b); if (c) c.classList.add("pulse"); }, 120);
+        } catch (err) {
+          const c = (err && err.code) || "";
+          btn.disabled = false; btn.textContent = MF.explained() ? "اربط درايفي" : "متابعة مع Google";
+          toast(/user-mismatch/.test(c) ? "اختار نفس حساب Google اللي داخل بيه للمنصة" : /popup-closed|cancelled|popup-blocked/.test(c) ? "ما كمل إذن Google — جرّب مرة ثانية" : "تعذر الربط — جرّب مرة ثانية", "err");
+        }
+      };
+    };
+    const pf = $("#cmp-pf", box); if (pf) pf.onchange = (e) => (needMember() ? (e.target.value = "") : pickFile(e.target));
+    const pb = $("#cmp-pb", box); if (pb) pb.onclick = () => { if (!needMember()) showMf(); };
+    { const x = $("#cmp-fx", box); if (x) x.onclick = dropFile; }
     const drawAtt = () => {
       const A = $("#cmp-att", box);
       A.innerHTML = att.map((x, i) => `<span class="cmp-th"><img src="${x.d}" alt=""><button type="button" data-rm="${i}" aria-label="شيل الصورة">✕</button>${x.from ? `<small>${esc(x.from)}</small>` : ""}</span>`).join("")
@@ -205,7 +281,7 @@ export async function openLecturePage(l, ctx = {}) {
     ta.onfocus = () => box.classList.add("open");
     ta.onblur = () => setTimeout(ready, 150);
     $("#cmp-f", box).onchange = (e) => addFiles(e.target);
-    $("#cmp-l", box).onclick = () => { draft.link = true; $("#cmp-lk", box).hidden = false; box.classList.add("open"); uin.focus(); ready(); };
+    $("#cmp-l", box).onclick = () => { if (fileOn()) return toast("الملاحظة بيها ملف — شيله أول إذا تريد رابط"); draft.link = true; $("#cmp-lk", box).hidden = false; box.classList.add("open"); uin.focus(); ready(); };
     $("#cmp-ux", box).onclick = () => { draft.link = false; draft.url = uin.value = ""; $("#cmp-lk", box).hidden = true; ready(); };
     $("#cmp-nb", box).onclick = () => (att.length >= MAXI ? toast(`لحد ${MAXI} صور بالملاحظة`, "err") : picker(box, (d, from) => { att.push({ d, from }); drawAtt(); ready(); }));
     go.onclick = () => post(box);
@@ -249,7 +325,11 @@ export async function openLecturePage(l, ctx = {}) {
   const DBkind = (key) => (key.startsWith("nb:") ? "notebook" : key.startsWith("d:") ? "handout" : "file");
   const post = async (box) => {
     if (busy || needMember()) return;
-    const body = (draft.body || "").trim(), title = (draft.title || "").trim(), url = draft.link ? (draft.url || "").trim() : "";
+    if (draft.file && draft.file.st !== "ok") return toast("لحظة — الملف بعده يرفع", "err");
+    const fl = draft.file, body = (draft.body || "").trim();
+    // 📎 بدون عنوان: اسم الملف يصير العنوان
+    const title = ((draft.title || "").trim() || (fl ? fl.name.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+/g, " ").trim() : "")).slice(0, 120);
+    const url = fl ? fl.url : draft.link ? (draft.url || "").trim() : "";
     if (url && !safeUrl(url)) return toast("الرابط لازم يبدأ بـ https://", "err");
     if (!body && !url && !att.length) return toast("اكتب الملاحظة أو حط صورة أو رابط", "err");
     busy = true; const go = $("#cmp-go", box); go.disabled = true; go.textContent = att.length ? `يرفع ${att.length === 1 ? "الصورة" : att.length + " صور"}…` : "ينشر…";
@@ -259,7 +339,7 @@ export async function openLecturePage(l, ctx = {}) {
       const { setNoteImg } = await import("./annimg.js"); ids.forEach((id, i) => setNoteImg(id, att[i].d));
       vcDrop("ct." + l.id);
       await S.api.add(`lectures/${l.id}/contribs`, { type: "note", title, body, url, uid: S.user.uid, authorName: myName, subgroup: me.subgroup || "", likes: [], createdAt: NOW, ...(ids.length === 1 ? { img: ids[0] } : ids.length > 1 ? { imgs: ids } : {}) });
-      att = []; Object.assign(draft, { body: "", title: "", url: "", link: false }); busy = false;
+      att = []; Object.assign(draft, { body: "", title: "", url: "", link: false, file: null }); busy = false;
       sort = "new"; LSs("mucom50.lp.sort", "new"); await load(); draw(); toast("انتشرت — شكراً 🙏");
     } catch (err) {
       console.error(err); busy = false; wrote.forEach((id) => S.api.del(`nimg/${id}`).catch(() => {}));
@@ -300,7 +380,7 @@ export async function openLecturePage(l, ctx = {}) {
     ${x.body ? `<div class="cbody clamp" dir="auto">${linkify(x.body)}</div>` : ""}
     ${x.media === "img" && safeUrl(x.url) && dId(x.url) ? `<a class="c-img" href="${esc(x.url)}" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${esc(dId(x.url))}&sz=w1000" alt="" loading="lazy"></a>` : ""}
     ${ims.length ? `<div class="c-gal n${ims.length}">${ims.map((id, i) => `<button class="c-gi" data-gi="${i}" data-nimg="${esc(id)}" aria-label="صورة ${i + 1}"><span class="skel"></span></button>`).join("")}</div>` : ""}
-    ${x.url && x.media !== "img" ? `<div class="fbtns">${fileBtn({ url: x.url, label: x.title ? "افتح المرفق" : "" })}</div>` : ""}
+    ${x.url && x.media !== "img" ? `<div class="fbtns">${fileBtn({ url: x.url, label: noteLabel(x) })}</div>` : ""}
     ${foot(x)}</article>`;
   };
   const vidCard = (x) => {
@@ -410,4 +490,5 @@ export async function openLecturePage(l, ctx = {}) {
 
   await load(); draw();
   if (ctx.focus === "notes") setTimeout(() => { const t = $(".lp-comm", b); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+  if (ctx.fileHint) setTimeout(() => { const c = $("#cmp-pl", b); if (c) c.classList.add("pulse"); }, 400); // رجعنا من إذن Google: الزر ينبض
 }

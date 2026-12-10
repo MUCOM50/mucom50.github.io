@@ -241,9 +241,10 @@ export function render() {
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
   try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role), name: S.user.displayName || "" })); } catch {}
-  if (/^#(lec|lecture|ann|hub|duel)\/|^#sem|^#grimport/.test(location.hash)) setTimeout(routeHash, 50);
+  if (/^#(lec|lecture|ann|hub|duel)\/|^#sem|^#grimport|^#fihris/.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
+  resumeMyFile();
 }
 
 /* ---------- الدخول ---------- */
@@ -574,6 +575,16 @@ export function enter(el) {
   clearTimeout(el._enterT); el._enterT = setTimeout(() => el.classList.remove("enter"), 1600);
 }
 // الروابط الداخلية: #lec/مادة/نظري/قسم  أو  #lecture/رقم-المحاضرة
+// 📎 رجعنا من إذن Google (رفع ملف بملاحظات الدفعة): نرجّع الطالب لنفس المحاضرة ويا اللي كتبه
+async function resumeMyFile() {
+  if (S.guest || !sessionStorage.getItem("mucom50.mfresume")) return;
+  const r = await (await import("./myfiles.js")).takeResume().catch(() => null); if (!r) return;
+  const why = /user-mismatch/.test(r.err) ? "اختار نفس حساب Google اللي داخل بيه للمنصة" : "ما كمل إذن Google — جرّب مرة ثانية";
+  setTimeout(async () => {
+    await (await import("./lectures.js")).openLectureById(r.lec, { focus: "notes", draft: r.d, fileHint: r.ok });
+    toast(r.ok ? "انربط درايفك ✓ هسة دوس «📎 ملف» واختار الملف" : why, r.ok ? "" : "err");
+  }, 500);
+}
 async function resumeUpload() {
   let r; try { r = JSON.parse(sessionStorage.getItem("mucom50.upresume") || "null"); sessionStorage.removeItem("mucom50.upresume"); } catch {}
   if (!r || !isStaff()) return;

@@ -94,7 +94,14 @@ async function firebaseApi(firebaseConfig, opts = {}) {
   const provider = new A.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   // إذا الدخول بنفس الصفحة رجع بخطأ: نبيّنه للطالب بدل ما يرجع للصفحة الأولى بصمت
-  A.getRedirectResult(auth).catch((e) => {
+  // 📎 رجعنا من Google بعد إذن إضافي (مثل Drive للملفات): نحفظ التوكن بالجلسة (ساعة) — بدون ما نلمس الدخول نفسه
+  const gWant = () => { try { const w = JSON.parse(sessionStorage.getItem("mucom50.gwant") || "null"); sessionStorage.removeItem("mucom50.gwant"); return w; } catch { return null; } };
+  A.getRedirectResult(auth).then((r) => {
+    const w = gWant(); if (!w || !r || r.operationType !== "reauthenticate" || Date.now() - (w.at || 0) > 10 * 6e4) return; // بس رجعة إذن Drive (مو دخول عادي)
+    const c = A.GoogleAuthProvider.credentialFromResult(r);
+    if (c && c.accessToken) try { sessionStorage.setItem("mucom50.gtok.me", JSON.stringify({ t: c.accessToken, exp: Date.now() + 55 * 6e4, uid: r.user.uid, scope: w.scope })); } catch {}
+  }).catch((e) => {
+    if (gWant()) { try { sessionStorage.setItem("mucom50.gerr", String((e && e.code) || "x")); } catch {} return; } // إذن Drive ما كمل: صفحة المحاضرة تبيّنه
     const c = (e && e.code) || ""; console.warn("redirect", e);
     if (!c || /no-auth-event|redirect-cancelled|popup-closed/.test(c)) return;
     const msg = /network/.test(c) ? "النت ضعيف وما كمل الدخول — جرّب مرة ثانية" : /unauthorized-domain/.test(c) ? "الدخول من هذا الرابط مو مفعّل — افتح mucom50.github.io" : "ما كمل تسجيل الدخول — جرّب مرة ثانية";
@@ -147,10 +154,16 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     },
     signOut() { sessMark(false); return A.signOut(auth); },
     idToken() { return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("auth")); },
-    // صلاحية إضافية (مثل رفع الملفات على Drive) — نافذة Google صغيرة، وترجّع access token لساعة
+    // صلاحية إضافية (مثل رفع الملفات على Drive) بنفس حساب الدخول — ترجّع access token لساعة.
+    // بالتلفون والتطبيق المثبّت: نفس الصفحة تروح لـ Google وترجع (نفس سبب الدخول)، فترجع null والتوكن يوصل بـ getRedirectResult فوك
     async googleToken(scope) {
       const p = new A.GoogleAuthProvider(); p.addScope(scope);
       p.setCustomParameters({ login_hint: auth.currentUser && auth.currentUser.email || "" });
+      if (redirectFirst(firebaseConfig)) {
+        try { sessionStorage.setItem("mucom50.gwant", JSON.stringify({ scope, at: Date.now() })); } catch {}
+        await A.reauthenticateWithRedirect(auth.currentUser, p);
+        return null;
+      }
       const r = await A.reauthenticateWithPopup(auth.currentUser, p);
       const c = A.GoogleAuthProvider.credentialFromResult(r); return c && c.accessToken;
     },

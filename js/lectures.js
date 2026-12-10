@@ -150,7 +150,7 @@ function openPdf(l) {
   if (!rdOk(l)) { window.open(f.url, "_blank", "noopener"); return; }
   import("./reader.js").then((m) => m.openHandout(l, f.url, f.label || "", { subjName: subjName(l.subject), staff: isStaff() })).catch(() => window.open(f.url, "_blank", "noopener"));
 }
-export async function openLectureById(id) {
+export async function openLectureById(id, extra = {}) { // extra: { focus, draft, fileHint } — مثلاً لما نرجع من إذن Google
   const all0 = await getSubjects().catch(() => []);
   let l = null;
   for (const s0 of all0) { const c = cachedLectures(s0.id); if (c) { l = c.find((x) => x.id === id); if (l) break; } }
@@ -160,7 +160,7 @@ export async function openLectureById(id) {
   const sn = (all.find((x) => x.id === l.subject) || {}).name || "";
   const d = await doneSet();
   pushRecent(l);
-  openLecturePage(l, { subjName: sn, done: d, onDone: async () => { const was = d.has(id); was ? d.delete(id) : d.add(id); try { await setDone(id, !was); done[was ? "delete" : "add"](id); } catch { was ? d.add(id) : d.delete(id); toast("تعذر الحفظ", "err"); } } });
+  openLecturePage(l, { subjName: sn, done: d, onDone: async () => { const was = d.has(id); was ? d.delete(id) : d.add(id); try { await setDone(id, !was); done[was ? "delete" : "add"](id); } catch { was ? d.add(id) : d.delete(id); toast("تعذر الحفظ", "err"); } }, ...extra });
 }
 
 export async function renderLectures(v) {
