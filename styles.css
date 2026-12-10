@@ -4004,6 +4004,9 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
   #sheet-root .sheet{transform:translateY(-45%)}
   #sheet-root.open .sheet{transform:translateY(-50%)}
 
+  /* الرئيسية (التبليغات): عمود أضيق بالنص حتى السطر ما يطول (طلب حسن) */
+  body.tab-feed #view{max-width:46rem;margin-inline:auto}
+
   /* الصفحات اللي عرضها بالبكسل: تكبر ويا الخط */
   .lk{max-width:none}
   .lk-subj,.lk-fx{max-width:48rem}
