@@ -595,6 +595,10 @@ async function resumeUpload() {
     setTimeout(async () => { (await import("./compose.js")).openCompose({ draft: { ...(d || {}), isTemplate: true } }); if (!r.err) toast("انربط حساب الرفع ✓ هسة دوس «📎 إرفاق ملف»"); }, 500);
     return;
   }
+  if (r.apr && r.apr.l) { // ✓ اعتماد ملزمة طالب: رجعنا من ربط حساب الرفع ← نفس المحاضرة ويكمل الاعتماد
+    setTimeout(async () => { await (await import("./lectures.js")).openLectureById(r.apr.l, { focus: "notes", approve: r.err ? "" : r.apr.n }); if (!r.err) toast("انربط حساب الرفع ✓ يكمل الاعتماد…"); }, 600);
+    return;
+  }
   S.tab = "lectures"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "lectures"));
   if (r.s) openPath(r.s, r.k || "theory", ""); renderTab();
   if (!r.err) setTimeout(async () => { (await import("./lectures.js")).openUploadAt(r.s, r.k, r.c); toast("انربط حساب الرفع ✓ هسه اختار الملفات"); }, 600);

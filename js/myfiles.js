@@ -3,6 +3,7 @@
 //   صلاحية drive.file بس: المنصة تشوف الملفات اللي هي رفعتها بس. الملفات مو على Firebase، والملاحظة نفسها مثل قبل (نفس القواعد).
 //   الإذن بنفس حساب الدخول (Firebase): بالتلفون الصفحة تروح لـ Google وترجع، وبالحاسبة نافذة صغيرة.
 import { S } from "./state.js";
+import { firebaseConfig } from "./config.js";
 
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const API = "https://www.googleapis.com/drive/v3", UP = "https://www.googleapis.com/upload/drive/v3";
@@ -25,10 +26,18 @@ const demo = () => !!(S.api && S.api.demo);
 const uid = () => (S.user && S.user.uid) || "";
 
 /* ---------- الرابط: نوع الملف وحجمه يمشون ويا الرابط (#f=pdf&s=كيلوبايت) — Drive يتجاهلهم، فما يحتاج حقل جديد بالقواعد ---------- */
-export const fileUrl = (id, kind, size) => `https://drive.google.com/file/d/${id}/view#f=${kind}&s=${Math.round(size / 1024)}`;
+//   &h=1 = «هذا ملف المحاضرة نفسها» (ملزمة ما نزلت بعد): تبين فوك بصفحة المحاضرة، والكادر يعتمدها
+export const fileUrl = (id, kind, size, h = false) => `https://drive.google.com/file/d/${id}/view#f=${kind}&s=${Math.round(size / 1024)}${h ? "&h=1" : ""}`;
 export function fileInfo(url) {
-  const m = String(url || "").match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{20,})\/view#f=(pdf|ppt|doc)(?:&s=(\d{1,9}))?$/);
-  return m ? { id: m[1], kind: m[2], n: KINDS[m[2]].n, size: m[3] ? +m[3] * 1024 : 0 } : null;
+  const m = String(url || "").match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{20,})\/view#f=(pdf|ppt|doc)(?:&s=(\d{1,9}))?(&h=1)?$/);
+  return m ? { id: m[1], kind: m[2], n: KINDS[m[2]].n, size: m[3] ? +m[3] * 1024 : 0, h: !!m[4] } : null;
+}
+// 📥 نسخة من ملف عام بدرايف (الملزمة اللي رفعها طالب، حتى الكادر يعتمدها) — نفس طريقة «دفتري» (مفتاح Firebase العام)
+export async function fetchPublic(id) {
+  if (demo()) { await new Promise((r) => setTimeout(r, 200)); return new Blob([new Uint8Array(4096)], { type: "application/pdf" }); }
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&key=${encodeURIComponent(firebaseConfig.apiKey)}`);
+  if (!r.ok) throw new Error(r.status === 404 ? "gone" : "download");
+  return r.blob();
 }
 
 /* ---------- الإذن (ساعة) ---------- */
@@ -119,5 +128,6 @@ export async function remove(id) { if (demo() || !id || !tok()) return; try { aw
 export const errText = (e) => {
   const m = String((e && e.message) || e || "");
   return m === "type" ? "بس PDF أو PowerPoint أو Word — والصور من «📷 صور»" : m === "big" ? "الملف أكبر من 50MB" : m === "auth" ? "انتهى إذن Google — اربط درايفك مرة ثانية"
+    : m === "gone" ? "صاحب الملف مسحه من درايفه" : m === "download" ? "تعذر تنزيل الملف — جرّب مرة ثانية"
     : m === "full" ? "درايفك مليان — فضّي مكان وجرّب" : m === "share" ? "حساب Google مالتك ما يسمح بمشاركة الملفات بالرابط" : m === "network" ? "النت ضعيف — جرّب مرة ثانية" : m === "cancel" ? "" : "تعذر الرفع — جرّب مرة ثانية";
 };

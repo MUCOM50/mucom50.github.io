@@ -77,10 +77,10 @@ export async function openLecturePage(l, ctx = {}) {
     ${main ? `<button class="lp-hero" id="lp-hero" data-href="${esc(main.url)}" data-lb="${esc(main.label || "")}">
         <span class="lph-cov" id="lph-cov"><i>📖</i></span>
         <span class="lph-t"><small>الملزمة</small><strong dir="auto">${esc(main.label && !/^pdf$/i.test(main.label.trim()) ? main.label : "ملزمة المحاضرة")}</strong>
-          <em id="lph-st">تنفتح هنا وتكتب عليها بالقلم · تنزل مرة وحدة وتبقى بتلفونك</em></span>
+          <em id="lph-st">تنفتح هنا وتكتب عليها بالقلم · تنزل مرة وحدة وتبقى بتلفونك</em>${l.fileBy ? `<u class="lph-by">📤 من <bdi>${esc(l.fileBy)}</bdi> — شكراً</u>` : ""}</span>
         <span class="lph-go">افتح</span></button>` : ""}
-    ${rest.length ? `<section class="lp-sec"><h3>${main ? "ملفات ثانية" : "ملف المحاضرة"}</h3><div class="fbtns">${rest.map(fileBtn).join("")}</div></section>` : ""}
-    ${!files.length ? `<p class="lp-nofile">⏳ الكادر بعدهم ما ضافوا ملف لهالمحاضرة.</p>` : ""}
+    ${rest.length ? `<section class="lp-sec"><h3>${main ? "ملفات ثانية" : "ملف المحاضرة"}</h3>${!main && l.fileBy ? `<p class="lph-by2">📤 من <bdi>${esc(l.fileBy)}</bdi> — شكراً</p>` : ""}<div class="fbtns">${rest.map(fileBtn).join("")}</div></section>` : ""}
+    ${!files.length ? `<div class="lp-sf" id="lp-sf"><p class="lp-nofile">⏳ الكادر بعدهم ما ضافوا ملف لهالمحاضرة.</p></div>` : ""}
     <div class="lp-tools">
       <button class="lpt" id="lp-nb"><i class="nb">${NBIC}</i><b>دفتري</b><small id="lp-nbs">دفتر للمحاضرة بالقلم</small></button>
       <button class="lpt" id="lp-q"><i>📝</i><b>أسئلة الموضوع</b><small id="lp-qn">MCQs من بنك الدفعة</small></button>
@@ -167,8 +167,9 @@ export async function openLecturePage(l, ctx = {}) {
 
   /* ---------- الكتابة: ملاحظة بنص، لحد 4 صور (كاميرا/استوديو أو صفحة من «دفتري»)، ورابط أو 📎 ملف من التلفون ---------- */
   let att = [], busy = false; // [{ d, from }]
-  let curBox = null, curReady = () => {}; // الكتابة الحالية (القائمة ممكن تنرسم من جديد والملف بعده يرفع)
-  const draft = { body: "", title: "", url: "", link: false, file: null }; // file: { name, kind, size, p, st: up|ok, job, id, url }
+  let curBox = null, curReady = () => {}, curShowMf = () => {}, curPick = () => false; // الكتابة الحالية (القائمة ممكن تنرسم من جديد والملف بعده يرفع)
+  const noOff = !files.length; // المحاضرة بعدها بلا ملزمة رسمية: الطالب يكدر يرفعها (📄 ملزمة من طالب)
+  const draft = { body: "", title: "", url: "", link: false, file: null, hand: false }; // file: { name, kind, size, p, st: up|ok, job, id, url } · hand: هذا ملف المحاضرة نفسها
   if (ctx.draft) { draft.body = String(ctx.draft.body || ""); draft.title = String(ctx.draft.title || ""); att = (ctx.draft.att || []).filter((x) => x && typeof x.d === "string").slice(0, MAXI); } // رجعنا من إذن Google
   const fileOn = () => !!draft.file;
   const mfCtl = () => MF.ready()
@@ -179,7 +180,8 @@ export async function openLecturePage(l, ctx = {}) {
     const pc = Math.round((f.p || 0) * 100);
     return `<div class="cmp-fc k-${f.kind} ${f.st}"><i>${f.kind === "pdf" ? "PDF" : f.kind === "ppt" ? "PPT" : "DOC"}</i>
       <span><b dir="auto">${esc(f.name)}</b><small>${f.st === "ok" ? `✓ انرفع على درايفك · <bdi dir="ltr">${MF.sizeTxt(f.size)}</bdi>` : `يرفع… <bdi dir="ltr">${pc}%</bdi> · <bdi dir="ltr">${MF.sizeTxt(f.size)}</bdi>`}</small>${f.st === "up" ? `<em><s style="width:${pc}%"></s></em>` : ""}</span>
-      <button type="button" class="cmp-x" id="cmp-fx" aria-label="شيل الملف">✕</button></div>`;
+      <button type="button" class="cmp-x" id="cmp-fx" aria-label="شيل الملف">✕</button></div>
+      ${noOff ? `<label class="cmp-hand"><input type="checkbox" id="cmp-h" ${draft.hand ? "checked" : ""}><span>📄 هذا ملف المحاضرة نفسها — الملزمة اللي بعدها ما نزلت</span></label>` : ""}`;
   };
   const composer = () => `<div class="cmp ${draft.body || draft.title || att.length || draft.link || fileOn() ? "open" : ""}" id="cmp">
       <div class="cmp-top"><span class="avatar xs">${esc((myName || "?").trim()[0] || "?")}</span>
@@ -211,7 +213,8 @@ export async function openLecturePage(l, ctx = {}) {
     };
     curBox = box; curReady = ready;
     /* 📎 الملف: ينرفع أول ما ينختار (حتى النشر يصير فوري)، والرابط ينحط وحده */
-    const drawFile = () => { const F = curBox && $("#cmp-fi", curBox); if (!F) return; F.innerHTML = fileChip(); const x = $("#cmp-fx", F); if (x) x.onclick = dropFile; curReady(); };
+    const bindHand = (F) => { const h = F && $("#cmp-h", F); if (h) h.onchange = () => { draft.hand = h.checked; }; };
+    const drawFile = () => { const F = curBox && $("#cmp-fi", curBox); if (!F) return; F.innerHTML = fileChip(); const x = $("#cmp-fx", F); if (x) x.onclick = dropFile; bindHand(F); curReady(); };
     const dropFile = () => { const f = draft.file; draft.file = null; if (f) { f.job && f.job.cancel(); if (f.st === "ok") MF.remove(f.id); } drawFile(); };
     const pickFile = (inp) => {
       const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
@@ -259,7 +262,8 @@ export async function openLecturePage(l, ctx = {}) {
     };
     const pf = $("#cmp-pf", box); if (pf) pf.onchange = (e) => (needMember() ? (e.target.value = "") : pickFile(e.target));
     const pb = $("#cmp-pb", box); if (pb) pb.onclick = () => { if (!needMember()) showMf(); };
-    { const x = $("#cmp-fx", box); if (x) x.onclick = dropFile; }
+    { const x = $("#cmp-fx", box); if (x) x.onclick = dropFile; bindHand($("#cmp-fi", box)); }
+    curShowMf = showMf; curPick = () => { const i = $("#cmp-pf", box); if (i) i.click(); return !!i; };
     const drawAtt = () => {
       const A = $("#cmp-att", box);
       A.innerHTML = att.map((x, i) => `<span class="cmp-th"><img src="${x.d}" alt=""><button type="button" data-rm="${i}" aria-label="شيل الصورة">✕</button>${x.from ? `<small>${esc(x.from)}</small>` : ""}</span>`).join("")
@@ -329,7 +333,8 @@ export async function openLecturePage(l, ctx = {}) {
     const fl = draft.file, body = (draft.body || "").trim();
     // 📎 بدون عنوان: اسم الملف يصير العنوان
     const title = ((draft.title || "").trim() || (fl ? fl.name.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+/g, " ").trim() : "")).slice(0, 120);
-    const url = fl ? fl.url : draft.link ? (draft.url || "").trim() : "";
+    const hand = !!(fl && noOff && draft.hand);
+    const url = fl ? MF.fileUrl(fl.id, fl.kind, fl.size, hand) : draft.link ? (draft.url || "").trim() : "";
     if (url && !safeUrl(url)) return toast("الرابط لازم يبدأ بـ https://", "err");
     if (!body && !url && !att.length) return toast("اكتب الملاحظة أو حط صورة أو رابط", "err");
     busy = true; const go = $("#cmp-go", box); go.disabled = true; go.textContent = att.length ? `يرفع ${att.length === 1 ? "الصورة" : att.length + " صور"}…` : "ينشر…";
@@ -340,10 +345,91 @@ export async function openLecturePage(l, ctx = {}) {
       vcDrop("ct." + l.id);
       await S.api.add(`lectures/${l.id}/contribs`, { type: "note", title, body, url, uid: S.user.uid, authorName: myName, subgroup: me.subgroup || "", likes: [], createdAt: NOW, ...(ids.length === 1 ? { img: ids[0] } : ids.length > 1 ? { imgs: ids } : {}) });
       att = []; Object.assign(draft, { body: "", title: "", url: "", link: false, file: null }); busy = false;
-      sort = "new"; LSs("mucom50.lp.sort", "new"); await load(); draw(); toast("انتشرت — شكراً 🙏");
+      sort = "new"; LSs("mucom50.lp.sort", "new"); await load(); draw();
+      toast(hand ? "انتشرت ✓ والكادر وصله إشعار حتى يعتمدها — شكراً 🙏" : "انتشرت — شكراً 🙏");
+      if (hand) askStaff(url, title);
     } catch (err) {
       console.error(err); busy = false; wrote.forEach((id) => S.api.del(`nimg/${id}`).catch(() => {}));
       toast("تعذر النشر — جرّب مرة ثانية", "err"); go.textContent = "نشر"; go.disabled = false;
+    }
+  };
+
+  /* ---------- 📄 ملزمة ما نزلت: الطالب يرفعها، تبين للكل فوراً «مو رسمية»، والكادر يعتمدها فتصير الرسمية ---------- */
+  // إشعار للكادر: طلب بـ«الطلبات» (نفس إشعار الطلبات على تلفون الممثل) — مرة وحدة لكل محاضرة من نفس الطالب
+  const SFK = "mucom50.sfasked";
+  const askStaff = async (url, title) => {
+    let asked = []; try { asked = JSON.parse(localStorage.getItem(SFK) || "[]"); } catch {}
+    if (asked.includes(l.id)) return;
+    const p = S.profile || {};
+    try {
+      await S.api.add("tickets", { uid: S.user.uid, name: p.officialName || p.name || "", code: p.code || "", subgroup: p.subgroup || "", type: "other",
+        subject: `📤 ملزمة من طالب: ${l.title}`.slice(0, 120),
+        body: `${ctx.subjName || ""} · ${KINDS[l.kind] || ""} · ${l.title}\nرفعت ملزمة هالمحاضرة (${title || "ملف"}) — بعدها ما نزلت بالمنصة.\n\nالملف: ${url.split("#")[0]}\nاعتمدها من صفحة المحاضرة: ${location.origin}/#lecture/${l.id}`.slice(0, 2000),
+        anonymous: false, status: "open", reply: "", createdAt: NOW });
+      vcDrop("tk." + S.user.uid);
+      asked.push(l.id); localStorage.setItem(SFK, JSON.stringify(asked.slice(-200)));
+    } catch (e) { console.warn("sf ticket", e); }
+  };
+  const canApprove = () => isStaff() || (canLectures() && !!(S.pub && S.pub.upRelay)); // نفس اللي يرفعون الملازم
+  const shortN = (n) => String(n || "").trim().split(/\s+/).slice(0, 2).join(" ");
+  const sfCands = () => list.filter((x) => x.type === "note" && (MF.fileInfo(x.url) || {}).h)
+    .sort((a, c) => (c.likes || []).length - (a.likes || []).length || (a.createdAt || 0) - (c.createdAt || 0));
+  const drawSF = () => {
+    const el = $("#lp-sf", b); if (!el) return;
+    const C = sfCands().slice(0, 3);
+    if (C.length) {
+      el.innerHTML = C.map((x) => { const f = MF.fileInfo(x.url), clean = x.url.split("#")[0];
+        return `<div class="sf-card">
+          <div class="sf-row"><i class="sf-ic k-${f.kind}">${f.kind === "pdf" ? "PDF" : f.kind === "ppt" ? "PPT" : "DOC"}</i>
+            <span class="sf-t"><small>📄 ملزمة من طالب · مو رسمية بعد</small><b dir="auto">${esc(x.title || l.title)}</b><em>📤 <bdi>${esc(shortN(x.authorName))}</bdi>${x.createdAt ? " · " + ago(x.createdAt) : ""}${f.size ? ` · <bdi dir="ltr">${MF.sizeTxt(f.size)}</bdi>` : ""}</em></span>
+            ${f.kind === "pdf" ? `<button class="sf-go" data-sfo="${esc(clean)}">افتح</button>` : `<a class="sf-go" href="${esc(clean)}" target="_blank" rel="noopener">افتح</a>`}</div>
+          ${canApprove() ? `<button class="btn sm primary block sf-ok" data-apr="${esc(x.id)}">✓ اعتمدها كملزمة رسمية</button>` : `<p class="sf-hint">الكادر يراجعها وتصير هي الملزمة الرسمية</p>`}</div>`; }).join("")
+        + (sfCands().length > 3 ? `<p class="sf-hint">وأكو ${sfCands().length - 3} ثانية بملاحظات الدفعة</p>` : "");
+    } else {
+      el.innerHTML = canApprove() ? `<p class="lp-nofile">⏳ ما بيها ملزمة بعد — ارفعها من «📤 رفع ملازم» بصفحة المادة، أو اعتمد ملف يرفعه طالب.</p>`
+        : `<div class="sf-ask"><b>⏳ ملزمة هالمحاضرة بعدها ما نزلت</b><p>عندك ملفها؟ ارفعه وكل الدفعة تستفاد بنفس اللحظة، والكادر يعتمده فيصير هو الرسمي باسمك.</p>
+          <button class="btn sm primary" id="sf-up">📤 ارفع الملزمة</button></div>`;
+    }
+    $$("[data-sfo]", el).forEach((x) => (x.onclick = () => openRd(x.dataset.sfo, "PDF")));
+    $$("[data-apr]", el).forEach((x) => (x.onclick = () => approve(x.dataset.apr, x)));
+    const up = $("#sf-up", el);
+    if (up) up.onclick = () => {
+      if (needMember()) return;
+      draft.hand = true;
+      if (tab !== "notes") { tab = "notes"; $$("[data-t]", b).forEach((y) => y.classList.toggle("on", y.dataset.t === "notes")); draw(); }
+      const c = $("#cmp", b); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (MF.ready()) curPick(); else curShowMf(); // نفس الضغطة تفتح اختيار الملف (أو إذن Google أول مرة)
+    };
+  };
+  // ✓ الاعتماد: ننسخ الملف لدرايف الدفعة (مو رابط الطالب) ← يصير ملف المحاضرة ويا اسمه ← نسد طلبه ونرد عليه
+  const approve = async (cid, btn) => {
+    const x = list.find((y) => y.id === cid), f = x && MF.fileInfo(x.url); if (!f || !canApprove()) return;
+    const was = btn.textContent; btn.disabled = true; btn.textContent = "ينسخ الملف…";
+    try {
+      const UP = await import("./upload.js");
+      if (!UP.canUploadAny()) { toast("أول شي نربط حساب رفع الملازم — وبعدها يكمل الاعتماد وحده"); return UP.connectDrive({ s: l.subject, k: l.kind, c: (l.section || "").trim(), apr: { l: l.id, n: cid } }); }
+      const blob = await MF.fetchPublic(f.id);
+      const ext = f.kind === "pdf" ? "pdf" : f.kind === "ppt" ? (/openxml/.test(blob.type) ? "pptx" : "ppt") : /openxml/.test(blob.type) ? "docx" : "doc";
+      const name = `${String(l.title || x.title || "ملزمة").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 100)}.${ext}`;
+      const url = await UP.uploadAny(new File([blob], name, { type: blob.type || "application/octet-stream" }), [ctx.subjName || "مواد", (l.section || "").trim() || "عام"],
+        (p) => { btn.textContent = `ينسخ… ${Math.round(p * 100)}%`; });
+      const by = shortN(x.authorName);
+      const links = [{ label: f.n, url }, ...(l.links || []).filter((y) => y && y.url && y.url !== url)].slice(0, 8);
+      await S.api.update(`lectures/${l.id}`, { links, fileAt: NOW, fileBy: by });
+      audit("lecture_file_approve", l.id, `${by}: ${l.title}`.slice(0, 200));
+      // طلب الطالب: ينسد ويوصله رد (الكادر بس يقرا الطلبات)
+      if (isStaff()) try {
+        const T = await S.api.query("tickets", { where: [["uid", "==", x.uid]] });
+        for (const t of T.filter((t) => t.status !== "closed" && String(t.body || "").includes(`#lecture/${l.id}`)))
+          await S.api.update(`tickets/${t.id}`, { status: "closed", reply: "✓ انعتمدت الملزمة اللي رفعتها وصارت هي الرسمية بالمنصة، وعليها اسمك — شكراً إلك 🙏", updatedAt: NOW, repliedAt: NOW, repliedBy: S.user.uid });
+      } catch (e) { console.warn("sf close", e); }
+      Object.assign(l, { links, fileBy: by, fileAt: Date.now() });
+      toast("انعتمدت ✓ صارت الملزمة الرسمية"); ctx.onChange && ctx.onChange();
+      openLecturePage(l, ctx); // الصفحة من جديد ويا الملزمة الرسمية
+    } catch (e) {
+      console.error(e); btn.disabled = false; btn.textContent = was;
+      const m = String((e && e.message) || "");
+      toast(m === "nodrive" ? "اربط حساب رفع الملازم أول" : /[\u0600-\u06FF]/.test(m) ? m : MF.errText(e) || "تعذر الاعتماد", "err"); // رسالة الوسيط (مثلاً أكبر من 24MB) تبين مثل ما هي
     }
   };
 
@@ -358,7 +444,7 @@ export async function openLecturePage(l, ctx = {}) {
       ${items.length ? `<div class="feed-h"><b>${items.length} ${items.length === 1 ? "ملاحظة" : "ملاحظات"}</b><div class="seg small feed-s"><button class="seg-b ${sort === "top" ? "on" : ""}" data-s="top">الأفضل</button><button class="seg-b ${sort === "new" ? "on" : ""}" data-s="new">الأحدث</button></div></div>` : ""}
       <div class="clist feed">${items.map(noteCard).join("")}</div>
       ${!items.length ? `<div class="empty lp-empty"><p>ماكو ملاحظات بعد — كون أول واحد يشارك 🙌</p><small>صورة سلايد مهم، صفحة من دفترك، أو أسئلة متوقعة</small></div>` : ""}`;
-    bindComposer(el);
+    bindComposer(el); drawSF();
     $$("[data-s]", el).forEach((x) => (x.onclick = () => { sort = x.dataset.s; LSs("mucom50.lp.sort", sort); draw(); }));
     const ti = $("#tgimp", el); if (ti) ti.onclick = () => import("./tgimport.js").then((m) => m.openTgImport(l, ctx, () => openLecturePage(l, { ...ctx, focus: "notes" })));
     bindCards(el);
@@ -376,6 +462,7 @@ export async function openLecturePage(l, ctx = {}) {
     const ims = imgsOf(x);
     return `<article class="contrib" data-c="${esc(x.id)}">
     <header><span class="avatar xs">${esc((x.authorName || "?").trim()[0] || "?")}</span><div><strong dir="auto">${esc(x.authorName || "")}</strong><small>${x.src === "telegram" ? "✈️ من التلگرام" : esc(x.subgroup || "")}${x.createdAt ? " · " + ago(x.createdAt) : ""}</small></div></header>
+    ${(MF.fileInfo(x.url) || {}).h ? `<span class="c-hand">📄 ملزمة المحاضرة${files.length ? "" : " · مو رسمية بعد"}</span>` : ""}
     ${x.title ? `<h4 dir="auto">${esc(x.title)}</h4>` : ""}
     ${x.body ? `<div class="cbody clamp" dir="auto">${linkify(x.body)}</div>` : ""}
     ${x.media === "img" && safeUrl(x.url) && dId(x.url) ? `<a class="c-img" href="${esc(x.url)}" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=${esc(dId(x.url))}&sz=w1000" alt="" loading="lazy"></a>` : ""}
@@ -491,4 +578,5 @@ export async function openLecturePage(l, ctx = {}) {
   await load(); draw();
   if (ctx.focus === "notes") setTimeout(() => { const t = $(".lp-comm", b); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
   if (ctx.fileHint) setTimeout(() => { const c = $("#cmp-pl", b); if (c) c.classList.add("pulse"); }, 400); // رجعنا من إذن Google: الزر ينبض
+  if (ctx.approve) setTimeout(() => { const x = $(`[data-apr="${ctx.approve}"]`, b); if (x) approve(ctx.approve, x); }, 300); // رجعنا من ربط حساب الرفع: يكمل الاعتماد
 }

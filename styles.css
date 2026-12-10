@@ -3052,6 +3052,27 @@ body.xmas .home-o::after{content:"";position:absolute;top:-7px;left:50%;width:52
 .mf-note li,.mf-note p{font-size:.8rem;line-height:1.6;color:var(--ink-2)}
 .mf-acts{display:flex;gap:8px;flex-wrap:wrap}
 .cmp-b.pulse{background:color-mix(in srgb,var(--gold,#A8803A) 22%,var(--paper));color:var(--ink);animation:mfPulse 1.4s ease-in-out 4}
+.cmp-hand{display:flex;align-items:flex-start;gap:8px;margin-top:8px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,var(--gold,#A8803A) 8%,var(--paper));font-size:.8rem;line-height:1.5;color:var(--ink-2);cursor:pointer}
+.cmp-hand input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--gold,#A8803A)}
+/* 📄 ملزمة من طالب (المحاضرة بعدها بلا ملزمة رسمية) + الاعتماد */
+.lp-sf{display:flex;flex-direction:column;gap:10px}
+.lp-sf .lp-nofile{margin:0}
+.sf-ask{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:14px;border-radius:18px;border:1.5px dashed color-mix(in srgb,var(--gold,#A8803A) 45%,var(--line));background:color-mix(in srgb,var(--gold,#A8803A) 6%,var(--card))}
+.sf-ask b{font-size:.95rem}.sf-ask p{font-size:.82rem;line-height:1.6;color:var(--ink-2);margin:0 0 4px}
+.sf-card{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:18px;background:var(--card);border:1px solid color-mix(in srgb,var(--gold,#A8803A) 35%,var(--line))}
+.sf-row{display:flex;align-items:center;gap:12px}
+.sf-ic{flex:none;width:46px;height:56px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:.72rem;font-weight:800;color:#fff;background:#B03A2E}
+.sf-ic.k-ppt{background:#C4572A}.sf-ic.k-doc{background:#2B5797}
+.sf-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sf-t small{font-size:.72rem;font-weight:700;color:#B7791F}
+.sf-t b{font-size:.95rem;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-align:right;unicode-bidi:plaintext}
+.sf-t em{font-style:normal;font-size:.74rem;color:var(--muted)}
+.sf-go{flex:none;display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--paper);font-weight:700;font-size:.86rem;text-decoration:none}
+.sf-ok{min-height:40px}
+.sf-hint{font-size:.76rem;color:var(--muted);margin:0;text-align:center}
+.lph-by{display:block;margin-top:4px;font-size:.74rem;font-weight:700;color:#D9B36E;text-decoration:none}
+.lph-by2{font-size:.78rem;font-weight:700;color:#B7791F;margin:-4px 0 6px}
+.c-hand{display:inline-block;margin:2px 0 4px;padding:2px 9px;border-radius:99px;font-size:.7rem;font-weight:800;color:#8A5A12;background:color-mix(in srgb,#D9B36E 30%,var(--paper))}
 @keyframes mfPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--gold,#A8803A) 25%,transparent)}}
 .cmp-pick .skel{height:110px}
 .cmp-docs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.cmp-docs::-webkit-scrollbar{display:none}
