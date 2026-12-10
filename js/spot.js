@@ -88,7 +88,7 @@ function hintsBox(open) {
   if (!L.length) return D.hint ? `<p class="stn-hint" dir="rtl">${esc(D.hint)}</p>` : "";
   return `<details class="stn-hint stn-hints" dir="rtl"${open ? " open" : ""}><summary>💡 طبيعة الأسئلة من المحاضرات <small><bdi dir="ltr">(${L.map((l) => `Lab ${+l}`).join(" · ")})</bdi></small></summary>${L.map((l) => `<div class="stn-hl" dir="ltr"><b>Lab ${+l}</b>${D.hints && D.hints[l] ? hq(D.hints[l]) : ""}${hf(l)}</div>`).join("")}</details>`;
 }
-const labHint = (lab) => { const t = lab && D.hints && D.hints[lab], f = lab && D.focus && D.focus[lab]; return t || f ? `<div class="stn-hint stn-hints" dir="rtl"><b>💡 طبيعة أسئلة <bdi dir="ltr">Lab ${+lab}</bdi> بالمحاضرة:</b>${t ? `<div class="stn-hl" dir="ltr">${hq(t)}</div>` : ""}${hf(lab)}</div>` : ""; };
+const labHint = (lab) => { const t = lab && D.hints && D.hints[lab], f = lab && D.focus && D.focus[lab]; return t || f ? `<div class="stn-hint stn-hints" dir="rtl"><b>💡 ${t ? "طبيعة أسئلة " : ""}<bdi dir="ltr">Lab ${+lab}</bdi>${t ? " بالمحاضرة" : ""}:</b>${t ? `<div class="stn-hl" dir="ltr">${hq(t)}</div>` : ""}${hf(lab)}</div>` : ""; };
 const labRange = () => { const k = Object.keys(D.labs || {}).map(Number).filter(Boolean); return k.length ? `Lab ${Math.min(...k)}–${Math.max(...k)}` : ""; };
 function home() {
   const x = st(), sp = D.spot, ok = sp.filter((i) => x.s[i.k] === 1).length, wrong = sp.filter((i) => x.s[i.k] === 0).length + D.oral.filter((i) => x.o[i.k] === 0).length;
@@ -107,7 +107,7 @@ function home() {
     </div>
     ${wrong ? `<button class="btn ghost block" data-m="wrong">🔁 أعد اللي ما عرفتها (${wrong})</button>` : ""}
     ${(D.vids || []).length ? `<button class="btn ghost block" data-m="vids">🎬 فيديوهات من المختبر (${D.vids.length})</button>` : ""}
-    <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة · 📌 = الدكتورة قالت مهم</p>`);
+    <p class="stn-note">ℹ️ = معلومة مو مكتوبة بالملزمة · ⚠️ = الملزمة نفسها مختلفة بهالنقطة · 📌 = مأشّر مهم (الدكتورة، أو صور تجي بالامتحان)</p>`);
   $$("[data-m]", R).forEach((b) => (b.onclick = () => ({ mock: mockSetup, spot: spotMenu, oral: oralMenu, steps: stepsMenu, wrong: redo, vids: vidsMenu })[b.dataset.m]()));
 }
 
@@ -121,7 +121,7 @@ function spotMenu(lab = "") {
     ${labHint(lab)}
     <button class="btn primary block" id="stn-go">ابدأ (${L.length})</button>
     ${L.some((i) => x.s[i.k] !== 1) && done ? `<button class="btn ghost block" id="stn-left">بس اللي ما عرفتها بعد (${L.length - done})</button>` : ""}
-    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس اللي قالت عليه الدكتورة مهم (${IM.length})</button>` : ""}
+    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس المأشّر مهم (${IM.length})</button>` : ""}
     ${vlist((D.vids || []).map((v, i) => [v, i]).filter(([v]) => !lab || v.lab === +lab))}
     ${P.length ? `<div class="stn-real"><div><b>📸 صور من مختبرنا</b><small class="muted">${pl(P.length, "صورة")} حقيقية من مختبرنا (أجهزة وأدوات وصور مجهر)، مو من الملزمة</small></div>
       <div class="stn-row"><button class="btn" id="stn-gal">شوفها بأسمائها</button><button class="btn" id="stn-real">تدرّب عليها</button></div></div>` : ""}`);
@@ -210,7 +210,7 @@ function oralMenu(br = "") {
     <div class="chips stn-labs"><button class="chip ${br ? "" : "on"}" data-b="">الكل</button>${Object.entries(BR).map(([k, n]) => `<button class="chip ${br === k ? "on" : ""}" data-b="${k}">${n}</button>`).join("")}</div>
     <div class="stn-sum"><b>${pl(L.length, "سؤال")}</b><small class="muted">عرفت ${L.filter((i) => x.o[i.k] === 1).length}</small></div>
     <button class="btn primary block" id="stn-go">ابدأ</button>
-    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس اللي قالت عليه الدكتورة مهم (${IM.length})</button>` : ""}`);
+    ${IM.length ? `<button class="btn ghost block" id="stn-imp">📌 بس المأشّر مهم (${IM.length})</button>` : ""}`);
   $$("[data-b]", R).forEach((b) => (b.onclick = () => oralMenu(b.dataset.b)));
   $("#stn-go", R).onclick = () => practice(shuffle(L), "oral", () => oralMenu(br));
   const im = $("#stn-imp", R); if (im) im.onclick = () => practice(shuffle(IM), "oral", () => oralMenu(br));
