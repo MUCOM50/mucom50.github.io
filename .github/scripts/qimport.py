@@ -151,6 +151,20 @@ if SP:
     FO = {str(k): str(t)[:300] for k, t in FO.items() if re.match(r"^\d{1,2}$", str(k)) and isinstance(t, str) and t.strip()}
     if FO: doc["focus"] = dict(sorted(FO.items(), key=lambda kv: int(kv[0]))[:12])
     if L4: doc["vids"] = L4
+    # 🧫 المحطة العملية (2026-12-10، js/bench.js): نصوص محاكي البنچ بس {acts, msg, chk, out, photo?, tasks[{id,lab,t,q,src,dst,sn,dn,pur,mixed?,ask[{q,a}]}]}
+    BN = SP.get("bench")
+    if BN is not None:
+        sd = lambda d, n, m: isinstance(d, dict) and len(d) <= n and all(re.match(r"^[A-Za-z0-9_.]{1,24}$", str(k)) and oks(t, 1, m) for k, t in d.items())
+        okt = lambda t: isinstance(t, dict) and bool(re.match(r"^[a-z0-9]{1,12}$", str(t.get("id") or ""))) and oks(t.get("t"), 3, 80) and oks(t.get("q"), 10, 400) \
+            and t.get("src") in ("broth", "slant", "plate") and t.get("dst") in ("plate", "slant", "semi", "broth") and all(oks(t.get(k, ""), 0, 40) for k in ("sn", "dn")) \
+            and oks(t.get("pur", ""), 0, 300) and isinstance(t.get("lab", 4), int) and isinstance(t.get("ask", []), list) and len(t.get("ask", [])) <= 4 \
+            and all(isinstance(q, dict) and oks(q.get("q"), 3, 300) and oks(q.get("a"), 1, 700) for q in t.get("ask", []))
+        TK, PH = (BN.get("tasks") if isinstance(BN, dict) else None), (BN.get("photo") if isinstance(BN, dict) else None)
+        okb = isinstance(BN, dict) and sd(BN.get("acts"), 80, 160) and sd(BN.get("msg"), 60, 400) and sd(BN.get("chk"), 60, 200) and sd(BN.get("out", {}), 40, 300) \
+            and isinstance(TK, list) and 1 <= len(TK) <= 12 and all(okt(t) for t in TK) and len({t["id"] for t in TK}) == len(TK) \
+            and (PH is None or (isinstance(PH, dict) and bool(re.match(r"^data/[a-z0-9]{2,12}/s\d{2,3}\.webp$", str(PH.get("src") or ""))) and oks(PH.get("pos", ""), 0, 20) and oks(PH.get("t", ""), 0, 200)))
+        if okb: doc["bench"] = BN
+        else: bad += 1; print("🧫 نصوص المحطة العملية (bench) مو سليمة")
     size = len(json.dumps(doc, ensure_ascii=False).encode())
     dup = len({x.get("k") for x in L1}) != len(L1) or len({x.get("k") for x in L2}) != len(L2) or len({x.get("k") for x in L3}) != len(L3)
     if not re.match(r"^[a-z0-9]{2,12}$", sid_) or not L1 or bad or dup or size > 900000:
@@ -160,7 +174,7 @@ if SP:
         db.document("config/public").set({"spv": v}, merge=True)
         db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "spot_set", "target": sid_,
                                     "detail": f"محاكي المحطات: {len(L1)} Spot · {len(L2)} Oral · {len(L3)} Handling", "at": firestore.SERVER_TIMESTAMP})
-        print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling ·", len(L4), "فيديو ·", len(HN), "مختبر بيه طبيعة أسئلة ·", len(FO), "بيه «أهم شي» · الحجم", size // 1024, "KB")
+        print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling ·", len(L4), "فيديو ·", len(HN), "مختبر بيه طبيعة أسئلة ·", len(FO), "بيه «أهم شي» ·", (f"🧫 بنچ {len(doc['bench']['tasks'])} مهام ·" if doc.get("bench") else ""), "الحجم", size // 1024, "KB")
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
 #   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)
