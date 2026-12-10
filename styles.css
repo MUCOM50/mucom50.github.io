@@ -3849,3 +3849,8 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .bn-pb{display:flex;gap:8px;width:100%}.bn-pb .btn{flex:1}
 .bn-pmsg{margin:0;color:var(--urgent);font-weight:700;font-size:.85rem;text-align:center}
 .bn-acts[hidden]{display:none}
+/* ⏩ تسريع الوقت */
+.os-tmr{display:flex;align-items:center;gap:8px}.os-tmr .stn-tm{flex:1}
+.os-ff{flex:none;min-height:34px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
+.os-ff:disabled{opacity:.5}
+.bn-ff{margin-inline-start:6px;padding:4px 10px;border-radius:999px;border:1px solid currentColor;background:var(--card);color:inherit;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}

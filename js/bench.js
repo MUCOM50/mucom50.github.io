@@ -338,7 +338,7 @@ export function runBench(el, B, task, opt = {}) {
   const snd = (k) => { if (SON && SND[k]) SND[k](); };
   const ORD = new Map(shuffle([...new Set([...Object.values(ACTS).flatMap((v) => (Array.isArray(v) ? v : Object.values(v).flat())), "draw"])]).map((a, i) => [a, i]));
   const nm = { src: task.sn || task.src, dst: task.dn || task.dst, loop: "Loop", fire: "Bunsen", alc: "70% alcohol", ppe: "PPE", mk: "Marker", inc: "الحاضنة" };
-  let sel = "", fb = "", hint = null, TM = null, HT = null, left = opt.sec || 0, busy = 0, alt = 0, padOn = 0;
+  let sel = "", fb = "", hint = null, TM = null, HT = null, left = opt.sec || 0, busy = 0, alt = 0, padOn = 0, ffs = 0;   // ffs: ثواني ⏩ (تنحسب من وقت المحطة)
   const lbl = (a, o) => { const k = o === "src" ? task.src : o === "dst" || o === "mk" ? task.dst : ""; return A[`${a}.${k}`] || A[a] || a; };
   // الأفعال اللي ممكن تصير بحالة الأداة هسه (الصح والغلط سوا، بترتيب عشوائي ثابت بالمحاولة). بالرسم: «✍️» بدل أزرار التخطيط
   const list = (o) => {
@@ -417,7 +417,9 @@ export function runBench(el, B, task, opt = {}) {
   // ⏳ «انتظر يبرد»: وقت حقيقي (الملزمة 10–15 s) — البنچ يوكف لحد ما يبرد
   const coolWait = () => {
     if (hotOf(s.L) <= 0) { fb = { c: "bl", h: "↯ الـ loop بارد" }; return paint(); }
-    busy = 1; fb = { c: "wa", h: `⏳ يبرد… <b class="bn-cd"></b>` }; paint();
+    busy = 1; fb = { c: "wa", h: `⏳ يبرد… <b class="bn-cd"></b> <button class="bn-ff" id="bn-ff">⏩ سرّع الوقت</button>` }; paint();
+    // ⏩ تسريع الوقت: يبرد هسه — وبوضع الامتحان الثواني اللي سرّعتها تنقص من وقت المحطة (مثل ما مشى الوقت فعلاً)
+    const ffb = $("#bn-ff", el); if (ffb) ffb.onclick = () => { const ms = s.L.hotUntil - Date.now(); if (ms <= 0) return; ffb.disabled = true; s.L.hotUntil = Date.now(); const k = Math.ceil(ms / 1000); ffs += k; if (opt.sec) { left = Math.max(0, left - k); const t = $(".bn-tm bdi", el); if (t) t.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; if (!left) { busy = 0; return finish(true); } } };
     const tick = () => { if (!el.isConnected) return; const ms = s.L.hotUntil - Date.now(), c = $(".bn-cd", el); if (c) c.textContent = `${Math.max(0, Math.ceil(ms / 1000))}s`; if (ms > 0) return setTimeout(tick, 200); busy = 0; act(s, "loop", "lCool"); s.L.hotUntil = 0; s.n++; s.log.push({ t: lbl("lCool", "loop"), c: "y" }); fb = train ? { c: "ok", h: "✓ برد — هسه تكدر تلمس البكتريا" } : { c: "ex", h: `↳ سوّيت: ${fmt(lbl("lCool", "loop"))}` }; paint(); };
     tick();
   };
@@ -502,7 +504,7 @@ export function runBench(el, B, task, opt = {}) {
   };
   const stop = () => { if (TM) clearInterval(TM); if (HT) clearInterval(HT); TM = HT = null; };
   let ended = false;
-  const finish = (timeout) => { if (ended) return; ended = true; stop(); const res = evaluate(s, timeout); res.mode = train ? "train" : "exam"; if (opt.onDone) opt.onDone(res); };
+  const finish = (timeout) => { if (ended) return; ended = true; stop(); const res = evaluate(s, timeout); res.mode = train ? "train" : "exam"; res.ff = ffs; if (opt.onDone) opt.onDone(res); };
   if (opt.sec) TM = setInterval(() => { if (!el.isConnected) return stop(); left = Math.max(0, left - 1); const t = $(".bn-tm", el); if (t) { t.querySelector("bdi").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; t.classList.toggle("low", left <= 20); } if (!left) finish(true); }, 1000);
   paint();
   return { stop, state: s };

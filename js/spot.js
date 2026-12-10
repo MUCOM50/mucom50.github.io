@@ -874,11 +874,16 @@ function ospe(c, back = home) {
   let p = -1, armed = 0;
   const secOf = (s) => (s.t === "bench" ? Math.max(c.sec, bsec()) : c.sec);
   const dots = (cur) => `<div class="stn-rot" dir="ltr">${Array.from({ length: 10 }, (_, n) => n + 1).map((n) => `<i class="${n === cur ? "cur" : M.path.slice(0, p).some((q) => q.no === n) ? "dn" : ""}">${n}</i>`).join("")}</div>`;
-  const QN = `<p class="os-quit" hidden>اضغط ‹ مرة ثانية حتى تطلع — الامتحان ينلغي</p>`, TMH = `<div class="stn-tm"><i></i><span></span></div>`;
+  const QN = `<p class="os-quit" hidden>اضغط ‹ مرة ثانية حتى تطلع — الامتحان ينلغي</p>`;
+  // ⏩ تسريع الوقت (طلب حسن 13:59): يخلّص وقت المحطة هسه ويرن الجرس — للاستراحة، لانتظار الجرس، أو إذا خلصت قبل الوقت
+  let FF = null;
+  const TMH = (t) => `<div class="os-tmr"><div class="stn-tm"><i></i><span></span></div><button class="os-ff" id="os-ff">${t}</button></div>`;
   // الرجوع بنص الامتحان: ضغطتين (مثل ما تطلع من القاعة)
   const quit = () => { if (Date.now() - armed < 3000) { stopT(); hush(); return back(); } armed = Date.now(); const n = $(".os-quit", R); if (n) { n.hidden = false; setTimeout(() => { if (n.isConnected) n.hidden = true; }, 3000); } };
   const clock = (secs, onEnd) => {
     const t0 = Date.now(); let last = -1;
+    FF = () => { FF = null; stopT(); onEnd(); };
+    const fb = $("#os-ff", R); if (fb) fb.onclick = () => { fb.disabled = true; if (FF) FF(); };
     const run = () => {
       if (!R.isConnected) return stopT();
       const left = Math.max(0, secs - (Date.now() - t0) / 1000), L = Math.ceil(left), b = $(".stn-tm i", R), sp = $(".stn-tm span", R), box = $(".stn-tm", R);
@@ -894,7 +899,7 @@ function ospe(c, back = home) {
   const keep = () => $$(".os-in", R).forEach((t) => (t.oninput = () => { (M.ans[t.dataset.no] || (M.ans[t.dataset.no] = []))[+t.dataset.i] = t.value; }));
   const station = () => {
     const s = M.path[p], secs = secOf(s), t0 = Date.now(), nth = M.path.slice(0, p + 1).filter((q) => !q.rest).length;
-    if (s.rest) { view(`${bar("🎯 OSPE")}${QN}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس — الجرس ينقلك.</p>${TMH}</div>`, quit); return clock(secs, ring); }
+    if (s.rest) { view(`${bar("🎯 OSPE")}${QN}${dots(0)}<div class="stn-rest"><p class="stn-big">☕</p><h3>محطة استراحة</h3><p class="muted">خذ نفس — الجرس ينقلك.</p>${TMH("⏩ سرّع الاستراحة")}</div>`, quit); return clock(secs, ring); }
     const head = `<div class="stn-sthead"><div class="stn-num"><small>محطة</small><b>${s.no}</b></div>${dots(s.no)}</div>`, ttl = bar("🎯 OSPE", `${nth}/10`);
     if (s.t === "bench") {
       view(`${ttl}${QN}${head}<p class="stn-kind" dir="ltr">🧫 Practical skills · Handling of bacterial cultures</p><div id="bn-host"></div>`, quit);
@@ -904,22 +909,22 @@ function ospe(c, back = home) {
         BN.runBench($("#bn-host", R), D.bench, s.it, { mode: "exam", sec: secs, snd: c.snd, onDone: (res) => {
           if (vn !== VN) return;
           M.br[s.no] = res; saveBench(res);
-          const left = secs - (Date.now() - t0) / 1000;
+          const left = secs - (Date.now() - t0) / 1000 - (res.ff || 0);   // ⏩ التبريد المسرَّع انحسب من وقت المحطة
           if (left < 1) return ring();
-          $("#bn-host", R).innerHTML = `<div class="stn-rest"><p class="stn-big">✋</p><h3>سلّمت للممتحن</h3><p class="muted">انتظر الجرس — ما تتحرك قبله.</p>${TMH}</div>`;
+          $("#bn-host", R).innerHTML = `<div class="stn-rest"><p class="stn-big">✋</p><h3>سلّمت للممتحن</h3><p class="muted">انتظر الجرس — ما تتحرك قبله.</p>${TMH("⏩ سرّع للجرس")}</div>`;
           clock(left, ring);
         } });
       }).catch(() => ring());
       return;
     }
     if (s.t === "oral") {
-      view(`${ttl}${QN}${head}${TMH}<div class="stn-card os-oral"><p class="stn-kind">🗣️ Oral — الممتحن يسألك</p><p class="stn-q" dir="ltr">${esc(s.it.q)}</p>
+      view(`${ttl}${QN}${head}${TMH("⏩ خلصت — سرّع للجرس")}<div class="stn-card os-oral"><p class="stn-kind">🗣️ Oral — الممتحن يسألك</p><p class="stn-q" dir="ltr">${esc(s.it.q)}</p>
         ${canSay() ? `<button class="btn ghost" id="os-say">🔊 اسمع السؤال مرة ثانية</button>` : ""}<p class="muted small">جاوب بصوتك مثل قدّام الممتحن${c.write ? "، وإذا تحب اكتب رؤوس أقلام:" : "."}</p>
         ${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="0" rows="3" dir="ltr" placeholder="Key points…"></textarea>` : ""}</div>`, quit);
       if (c.snd && canSay()) setTimeout(() => { if (R.isConnected) say(s.it.q); }, 450);
       const sy = $("#os-say", R); if (sy) sy.onclick = () => say(s.it.q);
     } else {
-      view(`${ttl}${QN}${head}${TMH}<div class="stn-card">${fig(s.it)}<p class="stn-kind" dir="ltr">Station ${s.no}</p>
+      view(`${ttl}${QN}${head}${TMH("⏩ خلصت — سرّع للجرس")}<div class="stn-card">${fig(s.it)}<p class="stn-kind" dir="ltr">Station ${s.no}</p>
         <ol class="stn-qs os-qs" dir="ltr">${s.it.q.map((q, i) => `<li><span>${esc(q)}</span>${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="${i}" rows="2" dir="ltr" placeholder="${s.no}${s.it.q.length > 1 ? "abc"[i] : ""} — your answer"></textarea>` : ""}</li>`).join("")}</ol></div>`, quit);
       bindFig(R);
       const nx = M.path.slice(p + 1).find((q) => q.t === "spot"); if (nx) { const im = new Image(); im.src = imgOf(nx.it); }
