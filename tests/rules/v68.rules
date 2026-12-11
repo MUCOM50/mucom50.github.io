@@ -300,7 +300,7 @@ service cloud.firestore {
         allow update: if notRejected() && sOn() && role() != ''
           && nd().keys().hasOnly(['m', 'la']) && nd().la == request.time && request.time > resource.data.la + duration.value(2, 's')
           && resource.data.m.size() < 120 && nd().m.size() == resource.data.m.size() + 1
-          && nd().m[0:resource.data.m.size()] == resource.data.m && okMsg(nd().m[resource.data.m.size()], role());
+          && (resource.data.m.size() == 0 || nd().m[0:resource.data.m.size()] == resource.data.m) && okMsg(nd().m[resource.data.m.size()], role());
         allow list, create, delete: if false;
       }
       // جدار الذكريات: بعد الكشف، بوست واحد لكل مشارك (كلمة شكر + صورة اختيارية من nimg)
