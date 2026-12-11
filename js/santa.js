@@ -149,7 +149,7 @@ async function openView(ev, p) {
   return top + `<div class="sn-card sn-how"><h3>شلون تمشي؟</h3><ol>
       <li><i>📝</i><span><b>سجّل</b> واكتب قائمة أمنياتك</span></li>
       <li><i>🎲</i><span><b>السحب</b> ${esc(dayLbl(ev.drawAt))} — يطلعلك شخص من مجموعتك</span></li>
-      <li><i>🤫</i><span><b>اشتري هدية</b> بحدود ${esc(ev.budget)} دينار، واسأله من أسئلة جاهزة بدون ما يعرف منو انت</span></li>
+      <li><i>🤫</i><span><b>اشتري هدية</b> (💰 ${esc(ev.budget)} دينار)، واسأله من أسئلة جاهزة بدون ما يعرف منو انت</span></li>
       <li><i>🎉</i><span><b>يوم الكشف</b> ${esc(dayLbl(ev.revealAt, false))} — تتبادلون الهدايا وينكشف كل سانتا</span></li></ol></div>
     <form class="sn-card sn-form" id="sn-join"><h3>🎁 قائمة أمنياتك</h3><p class="sn-note">اختيارية — بس تساعد السانتا مالتك يختار صح</p>${wishFields({})}
       <p class="sn-me">اسمك يطلع للي يسحبك: <b>${esc(myName())}</b> · ${esc(g)}</p>
@@ -327,7 +327,7 @@ async function adminBox(ev) {
   return `<section class="sn-card sn-adm" id="sn-adm"><h3>⚙️ إدارة الفعالية <small>للكادر بس</small></h3>
     <form id="sn-cfg" class="sn-form">
       <label><span>العنوان</span><input name="title" maxlength="60" value="${esc((ev && ev.title) || DEF.title)}"></label>
-      <label><span>الميزانية (دينار)</span><input name="budget" maxlength="40" value="${esc((ev && ev.budget) || DEF.budget)}"></label>
+      <label><span>الميزانية (دينار)</span><input name="budget" maxlength="40" placeholder="مثلاً: لحد 20 ألف" value="${esc((ev && ev.budget) || DEF.budget)}"></label>
       <label><span>🎲 السحب (آخر التسجيل)</span><input name="draw" type="datetime-local" value="${ev ? toLocal(ev.drawAt) : DEF.draw}" ${ev && ev.drawn ? "disabled" : ""}></label>
       <label><span>🎉 الكشف وتبادل الهدايا</span><input name="reveal" type="datetime-local" value="${ev ? toLocal(ev.revealAt) : DEF.reveal}"></label>
       <div class="sn-acts"><button class="sn-btn" type="submit">${ev ? "حفظ" : "🚀 شغّل الفعالية"}</button>
