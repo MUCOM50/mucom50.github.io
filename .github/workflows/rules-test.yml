@@ -21,7 +21,7 @@ jobs:
           cd tests/rules
           npm i --no-audit --no-fund --silent @firebase/rules-unit-testing firebase firebase-tools 2>&1 | tail -3
           npx firebase --version | sed 's/^/firebase-tools /' | tee "$RUNNER_TEMP/out/result.txt"
-          npx firebase emulators:exec --only firestore --project demo-league "node league.test.mjs && node league-v3.test.mjs && node isle-v4.test.mjs && node vault-v5.test.mjs && node qbump-v63.test.mjs && node v64.test.mjs && node v65.test.mjs" 2>&1 | grep -vE "^i  |^\+  |Running script|Shutting down|Stopping|@firebase/firestore" | tee -a "$RUNNER_TEMP/out/result.txt"
+          npx firebase emulators:exec --only firestore --project demo-league "node league.test.mjs && node league-v3.test.mjs && node isle-v4.test.mjs && node vault-v5.test.mjs && node qbump-v63.test.mjs && node v64.test.mjs && node v65.test.mjs && node v66.test.mjs" 2>&1 | grep -vE "^i  |^\+  |Running script|Shutting down|Stopping|@firebase/firestore" | tee -a "$RUNNER_TEMP/out/result.txt"
       - name: Seal
         if: always()
         run: bash .github/scripts/seal.sh pack "$RUNNER_TEMP/out" "$RUNNER_TEMP/sealed" rules
