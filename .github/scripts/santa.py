@@ -95,6 +95,16 @@ def main(db, now, fs, log=print):
     if not snap.exists: log("santa: ماكو فعالية"); return {"state": "none"}
     ev = snap.to_dict() or {}
     flags = dict(ev.get("ann") or {}); out = {"state": "open"}
+    if os.environ.get("SANTA_DIAG"):   # تشخيص مؤقت: أوقات وأعداد بس
+        rid = flags.get("regId"); d = db.document(f"announcements/{rid}").get() if rid else None
+        log(f"diag: regId={'yes' if rid else 'no'} exists={bool(d and d.exists)} flags={sorted(flags)}")
+        if d and d.exists:
+            x = d.to_dict() or {}; v = x.get("createdAt"); log(f"diag: createdAt={type(v).__name__} {v.isoformat() if hasattr(v, 'isoformat') else v} createdBy={x.get('createdBy')} target={x.get('target')}")
+        n = 0
+        for a in db.collection("announcements").stream():
+            x = a.to_dict() or {}
+            if x.get("createdBy") == "santa-bot": n += 1; v = x.get("createdAt"); log(f"diag: bot ann {a.id[:4]} createdAt={type(v).__name__} {v}")
+        log(f"diag: bot anns {n}")
     if not ev.get("on"):
         # الكادر وقّفها: نأشّر حتى لما ترجع، تبليغ التسجيل (إذا انحذف وقت التوقيف) يطلع من جديد
         if flags.get("reg") and not flags.get("paused"): ref.set({"ann": {**flags, "paused": True}}, merge=True)
