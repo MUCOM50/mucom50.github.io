@@ -4349,6 +4349,9 @@ html[data-skin=plum] .splash .sp-name b{color:#F3B83B}
 .sn-pick{position:sticky;bottom:0;padding:8px 0 calc(6px + var(--safe-b));background:linear-gradient(transparent,#2A0409 22%)}
 .sn-pick>small{display:block;font-size:.8rem;opacity:.85;margin-bottom:6px}
 .sn-qgrid{flex-wrap:wrap;overflow-x:visible;overflow-y:auto;max-height:34dvh;padding:0}
+.sn-seg{display:flex;gap:6px;margin-bottom:8px}
+.sn-seg button{flex:1;padding:9px 8px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(244,201,93,.32);color:#FBEFE3;font:inherit;font-size:.88rem;font-weight:700}
+.sn-seg button.on{background:#F4C95D;border-color:#F4C95D;color:#3A0A12}
 .sn-qs button:disabled{opacity:.5}
 .sn-acc{font-size:.76rem;opacity:.72;padding:0 0 calc(4px + var(--safe-b))}
 .sn-send input:disabled,.sn-send button:disabled{opacity:.55}

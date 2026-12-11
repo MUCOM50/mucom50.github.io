@@ -12,10 +12,17 @@ const DEF = { title: "Secret Santa 🎅", budget: "5–7 آلاف", draw: "2026-
 //   المستلم ما يشوف أي رسالة من السانتا إلا إذا نصها يطابق سؤال من القائمة حرفياً — حتى لو أحد تلاعب بالتطبيق.
 //   ⚠️ القائمة تنضاف بس: لا تعدّل نص سؤال موجود (الأسئلة المرسلة قبل تختفي).
 //   المستلم يجاوب بجملة قصيرة (هو مو مجهول — السانتا يعرف منو هو).
-const QS = ["شنو لونك المفضل؟ 🎨", "قهوة لو شاي؟ ☕", "حلو لو مالح؟ 🍫", "شنو أكلتك المفضلة؟ 🍕", "شنو مشروبك المفضل؟ 🥤", "العطور: نعم لو لا؟ 🌸",
+const QA = ["شنو لونك المفضل؟ 🎨", "قهوة لو شاي؟ ☕", "حلو لو مالح؟ 🍫", "شنو أكلتك المفضلة؟ 🍕", "شنو مشروبك المفضل؟ 🥤", "العطور: نعم لو لا؟ 🌸",
   "كتاب لو فلم؟ 📚", "شنو هوايتك؟ 🎯", "عندك شي تجمعه؟ 🧸", "شي مفيد للدراسة لو شي للترفيه؟ 📖", "قرطاسية لو إكسسوارات؟ ✏️",
-  "شنو مادتك المفضلة هالسنة؟ 🩺", "شنو الشي اللي يفيدك بالكلية هالفترة؟ 🎒", "شي ما يعجبك أبداً؟ 🚫", "شنو آخر شي فرّحك؟ 😊"];
-const QSET = new Set(QS), RMAX = 100;
+  "شنو مادتك المفضلة هالسنة؟ 🩺", "شنو الشي اللي يفيدك بالكلية هالفترة؟ 🎒", "شي ما يعجبك أبداً؟ 🚫", "شنو آخر شي فرّحك؟ 😊",
+  // أسئلة مفتوحة (حسن 18:04: «لو الهدية غير ذني الشغلات؟») — الجواب حر من المستلم نفسه
+  "إذا الهدية على كيفك، شنو تكون؟ 🎁", "عندك تلميحة للهدية؟ 💡", "شنو الشي اللي ما يفارقك كل يوم؟ 📱", "شي نفسك تجربه؟ ✨", "هدية عملية لو هدية للذكرى؟ 🎀"];
+// 🎁 «شرايك بـ…؟» — السانتا يسأل عن هدية معيّنة بدون كتابة
+const QB = ["شرايك بالكتب؟ 📚", "شرايك بالشوكولاتة؟ 🍫", "شرايك بالحلويات؟ 🍬", "شرايك بالمكسرات؟ 🥜", "شرايك بالأكواب؟ ☕", "شرايك بالشموع المعطرة؟ 🕯️",
+  "شرايك بمنتجات العناية؟ 🧴", "شرايك بالدفاتر؟ 📓", "شرايك بالأقلام الملونة؟ 🖍️", "شرايك بالستيكرات؟ ✨", "شرايك بأدوات طبية صغيرة؟ 🩺", "شرايك بالميداليات؟ 🔑",
+  "شرايك بالإكسسوارات؟ 💍", "شرايك بالساعات؟ ⌚", "شرايك بالسماعات؟ 🎧", "شرايك بباور بانك؟ 🔋", "شرايك بالجواريب الشتوية؟ 🧦", "شرايك بالشالات؟ 🧣",
+  "شرايك بالدمى الصغيرة؟ 🧸", "شرايك بالنباتات الصغيرة؟ 🪴", "شرايك بإطار صورة؟ 🖼️", "شرايك بالبازل؟ 🧩"];
+const QS = [...QA, ...QB], QSET = new Set(QS), RMAX = 100;
 const okM = (m) => !!m && (m.f === "s" ? QSET.has(m.t) : m.f === "r" && typeof m.t === "string" && !!m.t.trim());
 const uid = () => (S.user && S.user.uid) || "";
 const KEY = () => "mucom50.santa." + uid();
@@ -204,10 +211,10 @@ async function openChat(role) {
   const sub = role === "s" ? "اختار سؤال — يوصله بدون اسمك 🤫" : "ما تعرف منو هو لحد يوم الكشف 🤫";
   page.innerHTML = `<div class="sn-chat"><header><button class="sn-back" id="sn-back">› رجوع</button><span><b>${title}</b><small>${sub}</small></span></header>
     <div class="sn-msgs" id="sn-msgs"><div class="sn-load sm">💬</div></div>
-    ${role === "s" ? `<div class="sn-pick"><small>اختار سؤال يوصله 👇</small><div class="sn-qs sn-qgrid" id="sn-qs"></div></div>`
+    ${role === "s" ? `<div class="sn-pick"><div class="sn-seg" role="tablist"><button type="button" data-seg="a" class="on">❓ أسئلة</button><button type="button" data-seg="b">🎁 شرايك بـ…؟</button></div><div class="sn-qs sn-qgrid" id="sn-qs"></div></div>`
       : `<form class="sn-send" id="sn-send"><input name="t" maxlength="${RMAX}" placeholder="جاوب سانتا مالتك…" autocomplete="off" disabled><button type="submit" aria-label="إرسال" disabled>➤</button></form>
          <p class="sn-note c sn-acc">ردّك يوصل لسانتا مالتك — وهو يعرف منو انت 🙂</p>`}</div>`;
-  let RAW = [];   // المصفوفة مثل ما هي بالقاعدة (القواعد تقبل بس إضافة بآخرها)
+  let RAW = [], seg = "a";   // RAW: المصفوفة مثل ما هي بالقاعدة (القواعد تقبل بس إضافة بآخرها)
   const box = $("#sn-msgs", page);
   const show = (doc) => {
     RAW = (doc && Array.isArray(doc.m) && doc.m) || [];
@@ -216,8 +223,8 @@ async function openChat(role) {
       : `<p class="sn-note c">${role === "s" ? "اختار سؤال من تحت — يوصله بدون اسمك 🤫" : "لما سانتا مالتك يسألك، السؤال يطلع هنا وتجاوبه 🎅"}</p>`;
     box.scrollTop = box.scrollHeight;
     if (role === "s") {
-      const used = new Set(asked.map((m) => m.t)), left = QS.filter((q) => !used.has(q)), qs = $("#sn-qs", page);
-      if (qs) qs.innerHTML = left.length ? left.map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("") : `<p class="sn-note c">سألت كل الأسئلة 🙂</p>`;
+      const used = new Set(asked.map((m) => m.t)), left = (seg === "a" ? QA : QB).filter((q) => !used.has(q)), qs = $("#sn-qs", page);
+      if (qs) qs.innerHTML = left.length ? left.map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("") : `<p class="sn-note c">سألت كل هالأسئلة 🙂</p>`;
       $$("[data-q]", page).forEach((b) => (b.onclick = async () => { $$("[data-q]", page).forEach((x) => (x.disabled = true)); await send(b.dataset.q); $$("[data-q]", page).forEach((x) => (x.disabled = false)); }));
     } else {
       const f = $("#sn-send", page); if (f) { const on = asked.length > 0; f.t.disabled = !on; f.querySelector("button").disabled = !on; }
@@ -226,6 +233,7 @@ async function openChat(role) {
   };
   unsub = S.api.watchDoc(`${EV}/c/${pid}`, show, () => toast("ما گدرت أفتح المحادثة", "err"));
   tick = setInterval(() => { if (shut()) stop(); }, 3000);
+  $$("[data-seg]", page).forEach((b) => (b.onclick = () => { seg = b.dataset.seg; $$("[data-seg]", page).forEach((x) => x.classList.toggle("on", x === b)); show({ m: RAW }); }));
   const send = async (t) => {
     t = String(t || "").trim(); if (!t) return;
     if (role === "s" && !QSET.has(t)) return;              // السانتا: أسئلة القائمة بس
