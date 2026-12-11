@@ -78,6 +78,11 @@ def main(fs, rt, now, force=False, log=print, open_pix=False):
         cfg = {"on": bool(old.get("on", True)), "start": ms_of(old.get("start")) or mid - 30 * 60000, "end": ms_of(old.get("end")) or mid + 30 * 60000, "by": "sync", "at": ms}
         rt["patch"](f"fw/{Y}", {"cfg": cfg, "s": {"n": 0, "p": 0}})
         log(f"الألعاب {Y}: الإعدادات انكتبت")
+    # فحص: السيرفر يفهم {".sv": {"increment": n}} بـ REST؟ (اللعبتين تعتمد عليه للمجاميع)
+    try:
+        rt["patch"]("sync", {"incTest": {".sv": {"increment": 2}}}); v = rt["get"]("sync/incTest")
+        log(f"increment بـ REST: {'شغّال ✅' if isinstance(v, (int, float)) and not isinstance(v, bool) else 'ما شغّال ⛔'}")
+    except SystemExit as e: log(f"increment بـ REST: فشل ({e})")
     rt["put"]("sync", st)
     return st
 
