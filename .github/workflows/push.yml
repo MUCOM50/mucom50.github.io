@@ -154,7 +154,13 @@ jobs:
           if not last:
               ref.set({"lastAt": datetime.now(timezone.utc)}, merge=True); print("initialized"); raise SystemExit
           anns = list(db.collection("announcements").where("createdAt", ">", last).order_by("createdAt").limit(20).stream())
-          if not anns: print("nothing new since", last.isoformat() if hasattr(last, "isoformat") else last); raise SystemExit   # الوقت بس (يبين إذا المؤشر علگ بالمستقبل)
+          if not anns:
+              print("nothing new since", last.isoformat() if hasattr(last, "isoformat") else last, type(last).__name__)
+              try:   # تشخيص مؤقت (أوقات وأنواع بس، بدون محتوى): أحدث تبليغ
+                  for x in db.collection("announcements").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(2).stream():
+                      v = (x.to_dict() or {}).get("createdAt"); print("newest:", type(v).__name__, v.isoformat() if hasattr(v, "isoformat") else v)
+              except Exception as e: print("diag failed", type(e).__name__, str(e)[:160])
+              raise SystemExit
           def clean(t):
               t = re.sub(r"[●•▪◾◽■□▶►✅☑️✔️]+", " ", t or "")
               return re.sub(r"\s+", " ", t).strip()
