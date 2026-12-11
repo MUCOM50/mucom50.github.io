@@ -3958,6 +3958,20 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .os-ff:disabled{opacity:.5}
 .bn-ff{margin-inline-start:6px;padding:4px 10px;border-radius:999px;border:1px solid currentColor;background:var(--card);color:inherit;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
 
+/* 🧠 الرئيسية الذكية: التبليغات الحالية + «السابقة» + «كمّل من وين وكفت» */
+.ann-none{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 6px;padding:12px 14px;border-radius:16px;border:1px dashed var(--line);background:color-mix(in srgb,var(--card) 75%,transparent);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.ann-none.quiet{cursor:default}.ann-none>i{font-style:normal;font-size:1.3rem}
+.ann-none>span{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.ann-none b{font-size:.95rem}.ann-none small{color:var(--muted);font-size:.8rem}
+.ann-none em{font-style:normal;font-size:.82rem;font-weight:700;color:var(--accent);white-space:nowrap}
+.ann-prev{display:block;width:100%;margin:4px 0 6px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer}.ann-prev b{color:var(--accent)}
+#annsec [hidden]{display:none!important}
+.fh-back{font:inherit;font-size:.82rem;font-weight:700;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.cont{display:flex;gap:8px;margin:12px 0 4px}
+.cont button{font:inherit;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-align:start}
+.cont i{font-style:normal;font-size:1.25rem}.cont .ct-l{flex:1;min-width:0}.cont .ct-l span{display:flex;flex-direction:column;min-width:0;flex:1}
+.cont .ct-l small{color:var(--muted);font-size:.76rem}.cont .ct-l b{font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}.cont .ct-l em{font-style:normal;color:var(--muted)}
+.cont .ct-z{flex:0 0 auto;font-weight:700}
+.cmp-pol{margin:-4px 0 12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);font-size:.8rem;line-height:1.7;color:var(--ink)}
 /* ===================== 🖥️ نسخة الحاسبة (لابتوب وديسكتوب) =====================
    بس للشاشة العريضة ويا ماوس/تاتش باد — التلفون والآيباد (لمس) ما يتأثرون أبداً.
    1) كل المنصة تكبر (الخط والمسافات بالـ rem) حسب عرض الشاشة

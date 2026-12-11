@@ -14,6 +14,7 @@ export async function openCompose({ ann = null, draft = null } = {}) {
   const title = editing ? "تعديل التبليغ" : fromDraft ? "مسودة" : "تبليغ جديد";
   const body = openSheet(`<form id="cmp" class="form">
     <h2>${title}</h2>
+    ${!editing ? `<p class="cmp-pol">📌 المنصة للتبليغات <b>الرسمية</b>: جداول، امتحانات، تغييرات، وأي شي يحتاج تأكيد — السوالف اليومية مكانها الكروب.<br>التبليغ يبقى بالرئيسية لحد ما الطلاب يشوفونه (و3 أيام بعدها)، وبعدين ينتقل لـ«التبليغات السابقة». تريده يبقى أكثر؟ <b>ثبّته</b> أو حط له <b>تاريخ انتهاء</b>.</p>` : ""}
     ${!editing && isStaff() ? `<button type="button" class="btn sm ghost tpl-btn" id="tpls">من قالب…</button>` : ""}
     <label class="field"><span>العنوان</span><input name="title" required maxlength="120" value="${esc(src.title || "")}"></label>
     <label class="field"><span>النص</span><textarea name="body" required rows="6" maxlength="4000">${esc(src.body || "")}</textarea></label>

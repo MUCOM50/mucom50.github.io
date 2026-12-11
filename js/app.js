@@ -648,7 +648,7 @@ navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (
 });
 function updateBadge() {
   const b = $("#badge"); if (!b) return;
-  const n = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length;
+  const n = S.anns.filter((a) => visibleAnn(a) && isCurrent(a) && !knownAnn(a)).length;
   b.textContent = n > 99 ? "99+" : n || "";
   const hb = $("#hb");
   const fh = $("#fh-n"); if (fh && S.annsLoaded) { fh.textContent = n ? `🔵 ${n > 99 ? "99+" : n} ما قريتها` : "كلشي مقروء ✓"; fh.className = n ? "on" : "ok";
@@ -658,23 +658,28 @@ function updateBadge() {
 
 /* ---------- التبليغات ---------- */
 function renderFeed() {
+  S.arch = false; S.cat = "all"; S.q = ""; // كل مرة ترجع للرئيسية: التبليغات الحالية بس
   $("#view").innerHTML = `<section class="feed">
     ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${greeting()}
     ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
-    <div class="feed-h"><h2>📣 التبليغات</h2><span class="fh-r"><button id="fh-n" type="button"></button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث في التبليغات">${icon.search}</button></span></div>
-    <div class="search" id="fsearch" ${S.q ? "" : "hidden"}>${icon.search}<input id="q" type="search" placeholder="ابحث في التبليغات" value="${esc(S.q)}"></div>
-    <div class="cats" role="tablist">
+    <div id="annsec">
+    <div class="feed-h"><h2 id="fh-t">📣 التبليغات</h2><span class="fh-r"><button class="fh-back" id="fh-back" type="button" hidden>› رجوع</button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث بكل التبليغات">${icon.search}</button></span></div>
+    <div class="search" id="fsearch" hidden>${icon.search}<input id="q" type="search" placeholder="ابحث بكل التبليغات"></div>
+    <div class="cats" id="fcats" role="tablist" hidden>
       ${[["all", "الكل"], ...(S.guest ? [] : [["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"]]), ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
-    <div id="list"></div>
-    ${S.guest ? "" : `<div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
+    <div id="list"></div></div>
+    ${S.guest ? "" : `<div id="cont"></div><div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
   else { bindNotifBanner(); renderFun(); startPresence();
     Promise.allSettled([import("./spot.js").then((m) => m.hubCard($("#prcard"))), import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard")))]).then(nowStrip); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
-  $("#fh-q").onclick = () => { const f = $("#fsearch"); f.hidden = !f.hidden; if (!f.hidden) $("#q").focus(); else if (S.q) { S.q = ""; $("#q").value = ""; renderFeedList(); } };
+  // البحث يدوّر بكل التبليغات (الحالية والسابقة)
+  $("#fh-q").onclick = () => { const f = $("#fsearch"); f.hidden = !f.hidden; if (!f.hidden) { S.arch = true; renderFeedList(); $("#q").focus(); } else if (S.q) { S.q = ""; $("#q").value = ""; renderFeedList(); } };
+  $("#fh-back").onclick = () => { S.arch = false; S.cat = "all"; S.q = ""; $("#q").value = ""; $("#fsearch").hidden = true; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x.dataset.cat === "all")); renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
+  if (!S.guest) contRow();
   renderFeedList();
   import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
 }
@@ -786,29 +791,104 @@ function greeting() {
     <div class="online" id="online" ${S.online ? "" : "hidden"}><i></i><span>${S.online ? onlineText(S.online) : ""}</span></div>`;
 }
 const needsAck = (a) => !S.guest && a.requireAck && !(S.reads.get(a.id) || {}).ack;
+// 🧠 الرئيسية الذكية: التبليغ يبقى بالرئيسية لحد ما يصير «قديم» عليك، وبعدها ينتقل لـ«التبليغات السابقة» — ما ينحذف
+// «شفته» = الكارت بقى قدّامك ثانية وشوية (ينحفظ بالتلفون بس، صفر قراءات). «قريته» = فتحته (وهذا اللي يحسب بإحصائيات الكادر مثل قبل)
+const DAYMS = 864e5;
+let SEEN = null, seenObs = null;
+function seenMap() {
+  const k = "mucom50.seen." + ((S.user && S.user.uid) || "g");
+  if (!SEEN || SEEN.k !== k) { let m = {}; try { m = JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch {} SEEN = { k, m }; }
+  return SEEN.m;
+}
+function markSeen(id) {
+  const m = seenMap(); if (m[id]) return; m[id] = Date.now();
+  const ks = Object.keys(m); if (ks.length > 300) ks.sort((a, b) => m[a] - m[b]).slice(0, ks.length - 300).forEach((x) => delete m[x]);
+  try { localStorage.setItem(SEEN.k, JSON.stringify(m)); } catch {}
+  updateBadge();
+}
+const knownAnn = (a) => S.reads.has(a.id) || !!seenMap()[a.id];
+// «حالي» = مثبّت، أو بيه تاريخ انتهاء بعده ما وصل، أو ينتظر تأكيدك، أو جديد: 3 أيام بعد ما تشوفه، و14 يوم إذا بعدك ما شفته
+function isCurrent(a) {
+  if (isExpired(a)) return false;
+  if (a.pinned || a.expiresAt || needsAck(a)) return true;
+  return Date.now() - (a.createdAt || 0) <= (knownAnn(a) ? 3 : 14) * DAYMS;
+}
+function observeSeen(el) {
+  if (!("IntersectionObserver" in window)) return;
+  const cards = $$(".card[data-ann]", el).filter((c) => !seenMap()[c.dataset.ann]); if (!cards.length) return;
+  const tm = new Map(), obs = new IntersectionObserver((es) => es.forEach((e) => {
+    const id = e.target.dataset.ann, r = e.intersectionRect.height, need = Math.min(e.boundingClientRect.height * 0.55, innerHeight * 0.4);
+    if (e.isIntersecting && r >= need) { if (!tm.has(id)) tm.set(id, setTimeout(() => { markSeen(id); obs.unobserve(e.target); }, 1200)); }
+    else { clearTimeout(tm.get(id)); tm.delete(id); }
+  }), { threshold: [0, 0.25, 0.4, 0.55, 0.8, 1] });
+  cards.forEach((c) => obs.observe(c)); seenObs = { disconnect: () => { obs.disconnect(); tm.forEach(clearTimeout); } };
+}
 function renderFeedList() {
   updateBadge();
   const el = $("#list"); if (!el) return;
+  if (seenObs) { seenObs.disconnect(); seenObs = null; }
   if (!S.annsLoaded) { el.innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`; return; }
-  const q = S.q.trim();
-  let list = S.anns.filter(visibleAnn);
-  if (S.cat === "unread") list = list.filter((a) => !S.reads.has(a.id));
-  else if (S.cat === "ack") list = list.filter(needsAck);
-  else if (S.cat !== "all") list = list.filter((a) => a.category === S.cat);
-  if (q) list = list.filter((a) => (a.title + " " + a.body).includes(q));
-  list.sort((a, b) => isExpired(a) - isExpired(b) || (b.pinned && !isExpired(b)) - (a.pinned && !isExpired(a)) || b.createdAt - a.createdAt);
-  const more = S.moreOlder && !q ? `<button class="btn ghost block" id="older">عرض الأقدم</button>` : "";
-  el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
-  if (!S.guest && S.cat === "all" && !q) {
-    const un = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && !S.reads.has(a.id)).length, na = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && needsAck(a)).length;
-    if (na) el.insertAdjacentHTML("afterbegin", `<div class="unbar">${""}${na ? `<button data-go="ack" class="ak">✋ <b>${na}</b> يحتاج تأكيدك</button>` : ""}</div>`);
-    $$("[data-go]", el).forEach((b) => (b.onclick = () => { S.cat = b.dataset.go; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x.dataset.cat === S.cat)); renderFeedList(); }));
+  const q = S.q.trim(), arch = !!(S.arch || q), sec = $("#annsec"), cont = $("#cont"), fh = sec && $(".feed-h", sec);
+  const vis = S.anns.filter(visibleAnn);
+  let shown = [];
+  if (sec) {
+    sec.classList.toggle("arch", arch);
+    const t = $("#fh-t", sec); if (t) t.textContent = arch ? "📣 كل التبليغات" : "📣 التبليغات";
+    const bk = $("#fh-back", sec); if (bk) bk.hidden = !arch;
+    const cs = $("#fcats", sec); if (cs) cs.hidden = !arch;
   }
+  if (!arch) {
+    const cur = vis.filter(isCurrent).sort((a, b) => !!b.pinned - !!a.pinned || b.createdAt - a.createdAt), old = vis.length - cur.length;
+    if (fh) fh.hidden = !cur.length;
+    // ماكو جديد ← شغل اليوم أول، والتبليغات سطر صغير تحته
+    if (cont && sec) { if (cur.length) sec.after(cont); else sec.before(cont); }
+    shown = cur;
+    if (!cur.length) {
+      const last = vis.reduce((m, a) => (!m || (a.createdAt || 0) > (m.createdAt || 0) ? a : m), null);
+      el.innerHTML = vis.length || S.moreOlder
+        ? `<button class="ann-none" id="to-arch" type="button"><i>📣</i><span><b>ماكو تبليغات جديدة</b><small>${last ? `آخر تبليغ ${esc(ago(last.createdAt))} · ` : ""}القديمة كلها محفوظة</small></span><em>📜 السابقة ‹</em></button>`
+        : `<div class="ann-none quiet"><i>📣</i><span><b>${S.guest ? "ماكو تبليغات عامة هسة" : "ماكو تبليغات بعد"}</b></span></div>`;
+    } else {
+      el.innerHTML = cur.map(cardHtml).join("") + (old > 0 || S.moreOlder ? `<button class="ann-prev" id="to-arch" type="button">📜 التبليغات السابقة${old > 0 ? ` <b>${old}</b>` : ""} ‹</button>` : "");
+      const na = cur.filter(needsAck).length;
+      if (na) el.insertAdjacentHTML("afterbegin", `<div class="unbar"><button data-go="ack" class="ak">✋ <b>${na}</b> يحتاج تأكيدك</button></div>`);
+    }
+    const ta = $("#to-arch", el); if (ta) ta.onclick = () => { S.arch = true; renderFeedList(); const s2 = $("#annsec"); if (s2) s2.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  } else {
+    if (fh) fh.hidden = false;
+    if (cont && sec) sec.after(cont);
+    let list = vis;
+    if (S.cat === "unread") list = list.filter((a) => !S.reads.has(a.id));
+    else if (S.cat === "ack") list = list.filter(needsAck);
+    else if (S.cat !== "all") list = list.filter((a) => a.category === S.cat);
+    if (q) list = list.filter((a) => (a.title + " " + a.body).includes(q));
+    list.sort((a, b) => isExpired(a) - isExpired(b) || (b.pinned && !isExpired(b)) - (a.pinned && !isExpired(a)) || b.createdAt - a.createdAt);
+    const more = S.moreOlder && !q ? `<button class="btn ghost block" id="older">عرض الأقدم</button>` : "";
+    shown = list;
+    el.innerHTML = (list.length ? list.map(cardHtml).join("") : `<div class="empty"><p>${q || S.cat !== "all" ? "ماكو نتائج" : "ماكو تبليغات بعد"}</p></div>`) + more;
+    if (!S.guest && S.cat === "all" && !q) {
+      const na = vis.filter((a) => !isExpired(a) && needsAck(a)).length;
+      if (na) el.insertAdjacentHTML("afterbegin", `<div class="unbar"><button data-go="ack" class="ak">✋ <b>${na}</b> يحتاج تأكيدك</button></div>`);
+    }
+  }
+  $$("[data-go]", el).forEach((b) => (b.onclick = () => { S.arch = true; S.cat = b.dataset.go; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x.dataset.cat === S.cat)); renderFeedList(); }));
   $$("[data-ann]", el).forEach((c) => (c.onclick = () => openAnn(c.dataset.ann)));
   $$(".clinks a", el).forEach((x) => x.addEventListener("click", (e) => e.stopPropagation()));
-  if (list.some((a) => a.img)) import("./annimg.js").then((m) => m.hydrateImgs(el));
-  if (list.length && !S.guest) import("./react.js").then((m) => m.hydrateRx(el));
+  if (shown.some((a) => a.img)) import("./annimg.js").then((m) => m.hydrateImgs(el));
+  if (shown.length && !S.guest) import("./react.js").then((m) => m.hydrateRx(el));
   const ob = $("#older"); if (ob) ob.onclick = () => loadOlder(ob);
+  observeSeen(el);
+}
+// 📖 «كمّل من وين وكفت»: آخر محاضرة فتحتها (من التلفون نفسه، صفر قراءات) + الزون
+function contRow() {
+  const el = $("#cont"); if (!el) return;
+  let r = null; try { const a = JSON.parse(localStorage.getItem("mucom50.lrec") || "[]"); r = Array.isArray(a) ? a.find((x) => x && x.i) : null; } catch {}
+  const fresh = r && Date.now() - (r.t || 0) < 21 * DAYMS, sn = fresh && r.s ? ((S.subjects || []).find((x) => x.id === r.s) || {}).name : "";
+  el.innerHTML = `<div class="cont">${fresh
+    ? `<button class="ct-l" type="button" data-cl="${esc(r.i)}"><i>📖</i><span><small>كمّل من وين وكفت${sn ? ` · ${esc(sn)}` : ""}</small><b dir="auto">${esc(r.n || "آخر محاضرة فتحتها")}</b></span><em>‹</em></button>`
+    : `<button class="ct-l" type="button" data-fx="1"><i>📂</i><span><small>المحاضرات</small><b>الفهرس — كل المواد مرتبة</b></span><em>‹</em></button>`}<button class="ct-z" type="button"><i>🎯</i><span>الزون</span></button></div>`;
+  const l = $(".ct-l", el); l.onclick = () => { if (l.dataset.cl) import("./lectures.js").then((m) => m.openLectureById(l.dataset.cl)); else location.hash = "#fihris"; };
+  $(".ct-z", el).onclick = () => { const t = $('[data-tab="study"]'); if (t) t.click(); };
 }
 // الساعة بالعربي: 2:00 الظهر، 9:30 الصبح، 7:00 المسا
 const hm = (t) => { const d = new Date(t), h = d.getHours(), m = d.getMinutes(); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "الصبح" : h < 17 ? "الظهر" : "المسا"}`; };

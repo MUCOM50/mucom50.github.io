@@ -94,7 +94,7 @@ const RK = "mucom50.lrec";
 const recents = () => { try { const a = JSON.parse(LS(RK) || "[]"); return Array.isArray(a) ? a.filter((x) => x && x.i) : []; } catch { return []; } };
 function pushRecent(l) {
   if (!l || !l.id) return;
-  const a = recents().filter((x) => x.i !== l.id); a.unshift({ i: l.id, s: l.subject || "", t: Date.now() });
+  const a = recents().filter((x) => x.i !== l.id); a.unshift({ i: l.id, s: l.subject || "", n: String(l.title || "").slice(0, 90), t: Date.now() }); // n: للرئيسية («كمّل من وين وكفت»)
   LS(RK, JSON.stringify(a.slice(0, 40))); SEEN.add(l.id);
 }
 let docsP = null, docsAt = 0;
