@@ -1,9 +1,13 @@
-# 🧱🎆 قواعد Realtime Database بأمان (اللعبتين: لوحة الدفعة 3D + ألعاب رأس السنة) — بـ commit على .github/rtdb/request.json بس
+# 🎆 قواعد Realtime Database بأمان (ألعاب رأس السنة + قوائم staff/mem) — بـ commit على .github/rtdb/request.json بس
 #   inspect : يقرا المنشور ويطبع البصمة وأسماء الأقسام بس (ولا سطر من القواعد) — ما يغيّر شي
 #   publish : المنشور لازم = "from" بالضبط → بلوك .github/rtdb/fun.rules.json ينضاف بأول "rules" (نص، والباقي حرفياً مثل ما هو)
 #             المفاتيح الجديدة لازم ما تكون موجودة، والجذر ما يعطي قراءة/كتابة عامة (حتى ما تنكسر الخصوصية والحدود)،
 #             والناتج JSON سليم والأقسام القديمة نفسها بالضبط — وبعد النشر نقرا ونتأكد من البصمة
 #   rollback: نشيل نفس البلوك بالضبط → القواعد ترجع حرفياً مثل قبل (البصمة لازم = "to")
+#   remove  : يشيل أقسام انشالت من المنصة (keys من قائمة مسموحة بس: pix، presence) — حسن وافق 2026-12-11 «نظّفه كله».
+#             المنشور لازم = "from"، ولازم يكون بس: الجذر + البلوك (نفس الملف بالضبط) + الأقسام اللي تنشال (ولا شي غيرها ينفقد).
+#             الناتج = الجذر نفسه + البلوك. النسخة القديمة تنحفظ بالتقرير المشفّر بس. وإذا "data": true نمسح نفس الأقسام من البيانات
+#             (أعداد بس بالسجل) ونتأكد إنها انمسحت.
 import json, os, re, sys, hashlib
 from datetime import datetime, timezone
 from google.oauth2 import service_account
@@ -111,6 +115,50 @@ elif action == "rollback":
     r = ses.put(f"{DB}/.settings/rules.json", data=new.encode("utf-8"), headers={"Content-Type": "application/json; charset=utf-8"}, timeout=60)
     if r.status_code != 200: say(f"⛔ Firebase رفض الرجوع: {r.status_code}", body=r.text[:1500]); done(1, result="put-failed")
     want = h1
+elif action == "remove":
+    ALLOW = {"pix", "presence"}
+    keys = [str(k) for k in (REQ.get("keys") or [])]
+    if not keys or any(k not in ALLOW for k in keys): say(f"⛔ أقسام مو مسموح تنشال ({', '.join(keys) or '—'})"); done(1, result="bad-keys")
+    if not fresh(): say("⛔ الطلب قديم أو بدون وقت (at) — اكتب وقت جديد (UTC) بـ request.json"); done(1, result="stale-request")
+    here = [k for k in keys if k in rules0]
+    want = h0
+    if here:
+        if h0 != REQ.get("from"): say("⛔ المنشور مو الأساس المطلوب (from) — ما لمست شي"); done(1, result="wrong-base")
+        extra = sorted(set(k for k in rules0 if not k.startswith(".")) - set(BLOCK) - set(keys))
+        if extra: say(f"⛔ بالمنشور أقسام ثانية ({', '.join(extra)}) — ما أشيل شي حتى ما تنفقد"); done(1, result="unexpected")
+        if any(rules0.get(k) != v for k, v in BLOCK.items()): say("⛔ بلوك الألعاب المنشور مو نفس الملف — ما لمست شي"); done(1, result="block-changed")
+        if kind(rules0.get(".read")) not in ("none", "false") or kind(rules0.get(".write")) not in ("none", "false"):
+            say("⛔ الجذر يعطي قراءة/كتابة عامة — ما لمست شي"); done(1, result="root-open")
+        base = json.dumps({**{k: v for k, v in R0.items() if k != "rules"}, "rules": {k: rules0[k] for k in (".read", ".write") if k in rules0}}, ensure_ascii=False, indent=2)
+        ms = list(ANCHOR.finditer(base)); e = ms[0].end(); rest = base[e:].lstrip()
+        new = base[:e] + block_text(trailing_comma=not rest.startswith("}")) + base[e:].lstrip("\n")
+        R1 = parse(new); rules1 = R1.get("rules", {})
+        if {k: v for k, v in rules1.items()} != {**{k: rules0[k] for k in (".read", ".write") if k in rules0}, **BLOCK}:
+            say("⛔ الناتج مو «الجذر + البلوك» بالضبط — ما نشرت شي"); done(1, result="mismatch")
+        h1 = sha(new); rep["prev"] = t0                      # النسخة القديمة: بالتقرير المشفّر بس (للرجوع إذا احتجناها)
+        say(f"الناتج = الجذر + بلوك الألعاب ({', '.join(BLOCK)}) — ينشالن: {', '.join(here)} · بصمة الناتج: {h1}")
+        r = ses.put(f"{DB}/.settings/rules.json", data=new.encode("utf-8"), headers={"Content-Type": "application/json; charset=utf-8"}, timeout=60)
+        if r.status_code != 200: say(f"⛔ Firebase رفض القواعد (ما انتشرت): {r.status_code}", body=r.text[:1500]); done(1, result="put-failed")
+        want = h1
+    else:
+        say(f"القواعد ما بيها ({', '.join(keys)}) أصلاً ✅")
+    h2 = sha(get_rules()); ok = h2 == want
+    say(("✅ " if ok else "⛔ ") + f"المنشور هسة: بصمة {h2[:12]}" + ("" if ok else " — مو اللي متوقع!"))
+    print("from:", h0); print("now:", h2)
+    if not ok: done(1, result="verify-failed", after=h2)
+    if REQ.get("data") is True:                              # 🧽 البيانات نفسها (أعداد بس بالسجل)
+        for k in keys:
+            g = ses.get(f"{DB}/{k}.json", params={"shallow": "true"}, timeout=60)
+            n = len(g.json() or {}) if g.status_code == 200 else -1
+            sub = ""
+            if k == "pix" and n > 0:
+                cnt = lambda q: len(ses.get(f"{DB}/pix/main/{q}.json", params={"shallow": "true"}, timeout=60).json() or {})
+                sub = f" (أعمدة {cnt('c')} · سجل {cnt('l')} · طلاب {cnt('u')})"
+            d = ses.delete(f"{DB}/{k}.json", params={"writeSizeLimit": "unlimited"}, timeout=120)
+            left = ses.get(f"{DB}/{k}.json", params={"shallow": "true"}, timeout=60).json()
+            say(("🧽 " if d.status_code == 200 and left is None else "⛔ ") + f"{k}: انمسح {n} عنصر{sub}" + ("" if d.status_code == 200 and left is None else f" — فشل ({d.status_code})"))
+            if not (d.status_code == 200 and left is None): done(1, result="data-failed", after=h2)
+    done(0, result="removed", after=h2)
 else:
     say(f"⛔ أمر غير معروف: {action}"); done(1)
 

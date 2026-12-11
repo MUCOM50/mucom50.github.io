@@ -1,5 +1,5 @@
-# 🧱🎆 قواعد Realtime Database للعبتين (inspect / publish / rollback) — شوف .github/scripts/rtdb_rules.py
-#  بـ commit بس (.github/rtdb/request.json): ما ينشر إلا إذا البصمة تطابقت، والبلوك ينضاف بدون ما يلمس الباقي (presence)،
+# 🎆 قواعد Realtime Database (inspect / publish / rollback / remove) — شوف .github/scripts/rtdb_rules.py
+#  بـ commit بس (.github/rtdb/request.json): ما ينشر إلا إذا البصمة تطابقت، والبلوك ينضاف بدون ما يلمس الباقي،
 #  وما يطبع ولا سطر من القواعد (التقرير يتشفّر). المحاكي (rules-test.yml) يفحص نفس ملف البلوك حرفياً.
 name: rtdb-rules
 on:
