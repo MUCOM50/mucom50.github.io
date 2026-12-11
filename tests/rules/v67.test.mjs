@@ -23,9 +23,9 @@ await admin(async (db) => {
 const db = (u) => env.authenticatedContext(u, { email: `${u}@example.com`, email_verified: true }).firestore();
 const RL = (u) => `users/${u}/rl/img`;
 // صورة + عدّاد بنفس الدفعة (مثل putImg بالتلفون)
-const shot = (u, path, rl, extra = []) => { const b = writeBatch(db(u)); if (rl) rl.reset ? b.set(doc(db(u), RL(u)), { t: serverTimestamp(), n: 1, k: rl.k }) : b.update(doc(db(u), RL(u)), { n: rl.n, k: rl.k });
-  b.set(doc(db(u), path), path.startsWith("nimg/") ? { d: IMG, uid: u, lec: "L1", at: serverTimestamp() } : { d: IMG, uid: u });
-  for (const p of extra) b.set(doc(db(u), p), { d: IMG, uid: u, lec: "L1", at: serverTimestamp() });
+const shot = (u, path, rl, extra = []) => { const f = db(u), b = writeBatch(f); if (rl) rl.reset ? b.set(doc(f, RL(u)), { t: serverTimestamp(), n: 1, k: rl.k }) : b.update(doc(f, RL(u)), { n: rl.n, k: rl.k });
+  b.set(doc(f, path), path.startsWith("nimg/") ? { d: IMG, uid: u, lec: "L1", at: serverTimestamp() } : { d: IMG, uid: u });
+  for (const p of extra) b.set(doc(f, p), { d: IMG, uid: u, lec: "L1", at: serverTimestamp() });
   return b.commit(); };
 const seedRL = (u, n, agoMs) => admin((x) => setDoc(doc(x, RL(u)), { t: Timestamp.fromMillis(Date.now() - agoMs), n, k: "seed" }));
 const emg = (o) => admin((x) => setDoc(doc(x, "config/public"), { requireApproval: true, emg: o }));
