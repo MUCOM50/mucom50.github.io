@@ -250,7 +250,7 @@ async function loadEvents() {
   const el = $("#events");
   try {
     const raw = isStaff() ? await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 })
-      : await vcached("ev", pv("evVer"), 30 * 6e4, () => S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 }));
+      : await vcached("ev", pv("evVer"), 6 * 36e5, () => S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - DAY }]], orderBy: [["date", "asc"]], limit: 30 }));
     const list = raw.filter((e) => e.date && !isGone(e.date)).filter((e) => isStaff() || targetsMe(e.target)); // ⏰ يروح 2 الظهر من يومه
     drawCountdown(list);
     if (!el) return;
@@ -316,12 +316,12 @@ async function loadCards() {
 // البيانات لحالها (حتى نحسب «ينتظرك استبيان» بدون ما نرسم القائمة)
 async function pollsData() {
   const q = () => S.api.query("polls", { orderBy: [["createdAt", "desc"]], limit: 10 });
-  const list = (isStaff() ? await q() : await vcached("polls", pv("pollVer"), 15 * 6e4, q)).filter((p) => isStaff() || targetsMe(p.target));
+  const list = (isStaff() ? await q() : await vcached("polls", pv("pollVer"), 6 * 36e5, q)).filter((p) => isStaff() || targetsMe(p.target));
   // تصويتي: إذا صوّتت ينحفظ للأبد (ما يتغيّر)، وإذا لا نتأكد بس ويا تحديث قائمة الاستبيانات
   const vk = "vote." + S.user.uid, V = vcGet(vk, 0, 365 * 864e5) || {};
   const mine = await Promise.all(list.map(async (p) => {
     const c = V[p.id]; if (c && c.choice != null) return c;
-    if (c === 0 && vcGet("polls", pv("pollVer"), 15 * 6e4) !== undefined) return null;
+    if (c === 0 && vcGet("polls", pv("pollVer"), 15 * 6e4) !== undefined) return null; // نفس قبل: «ما صوّتت» يتأكد كل 15 دقيقة (يمكن صوّت من جهاز ثاني)
     const d = await S.api.get(`polls/${p.id}/votes/${S.user.uid}`).catch(() => undefined);
     if (d !== undefined) V[p.id] = d ? { choice: d.choice } : 0;
     return d || null;

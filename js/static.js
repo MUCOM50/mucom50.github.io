@@ -38,8 +38,9 @@ async function sget(path, retry = false) {
 const pv = () => S.pub || {};
 const fid = (id) => String(id).replace(/[^A-Za-z0-9_-]/g, "_");
 // تبليغات الكروبات: لازم تكون من نفس البناء مال __/anns.json (at) حتى ما يضيع شي بالنص
-export async function staticGroupAnns(targets, at) {
-  const m = await smeta(); if (!m || !m.agAt || m.agAt !== at) return null;
+export async function staticGroupAnns(targets, at, again = false) {
+  const m = await smeta(); if (!m || !m.agAt) return null;
+  if (m.agAt !== at) { if (again) return null; META = null; return staticGroupAnns(targets, at, true); } // ⚡ نسخة meta بالذاكرة أقدم: نجيبها مرة ثانية قبل 80 قراءة
   const out = [];
   for (const t of targets) { if (!(m.ag || []).includes(t)) continue; const L = await sget("ag/" + fid(t)); if (!L) return null; out.push(...L); }
   return out;
@@ -47,5 +48,7 @@ export async function staticGroupAnns(targets, at) {
 export async function staticRx() { const m = await smeta(); return m && m.fv && m.fv.rx ? sget("rx") : null; }
 export async function staticSubjects() { const m = await smeta(); return m && m.cver === (+pv().contentVer || 0) ? sget("subs") : null; }
 export async function staticLectures(subj) { const m = await smeta(); return m && m.lv && m.lv[subj] === (+((pv().lv || {})[subj]) || 0) ? sget("lec/" + fid(subj)) : null; }
+// ⚡ النسخة الثابتة السابقة للمادة (حتى لو رقمها قديم) ووقت البناء — للقراءة الجزئية بـ state.js
+export async function staticLecturesBase(subj) { const m = await smeta(); if (!m || !m.at || !m.lv || !(subj in m.lv)) return null; const list = await sget("lec/" + fid(subj)); return list ? { list, at: m.at } : null; }
 export async function staticQIndex() { const m = await smeta(); return m && m.qVer === (+pv().qVer || 0) ? sget("qidx") : null; }
 export async function staticQDoc(id) { const m = await smeta(); return m && m.qv && id in m.qv && m.qv[id] === (+((pv().qv || {})[id]) || 0) ? sget("qb/" + fid(id)) : null; }

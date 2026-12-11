@@ -46,7 +46,7 @@ export function zoomSlides(L, k = 0, hideAns = false, j = 0) {
   draw(); document.body.appendChild(z);
 }
 export async function delSlide(x) {
-  await S.api.del(`hubpics/${x.id}`);
+  await S.api.del(`hubpics/${x.id}`); dropLecPics();
   for (const p of photosOf(x)) await S.api.del(`hubpicd/${p.key}`).catch(() => {});
 }
 export const nameOf = (x) => { const p = x.para && HUB.P[x.para]; if (!p) return x.nm || x.cap || ""; const sp = p.sp.find((s) => s.n === x.sp); return sp && sp.gen ? `${p.n.split(" ")[0]} spp.` : p.n; };
@@ -67,10 +67,19 @@ export function slideGrid(L, onChange) {
   };
 }
 
+// ⚡ سلايدات المحاضرة: تنحفظ بالتلفون 20 دقيقة (نفس مدة ملاحظات المحاضرة) بدل قراءة كاملة بكل فتحة — اللي ينشر/يمسح يشوف التغيير فوراً
+const HPC = "mucom50-data", hpKey = (id) => `/__cache/hp-${id}`, HPTTL = 20 * 6e4;
+async function lecPics(id) {
+  try { if (self.caches) { const r = await (await caches.open(HPC)).match(hpKey(id)); if (r) { const j = await r.json(); if (Date.now() - j.t < HPTTL) return j.d; } } } catch {}
+  let ok = true; const L = await S.api.query("hubpics", { where: [["lec", "==", id]] }).catch(() => { ok = false; return []; });
+  if (ok) try { self.caches && caches.open(HPC).then((c) => c.put(hpKey(id), new Response(JSON.stringify({ t: Date.now(), d: L }), { headers: { "content-type": "application/json" } }))).catch(() => {}); } catch {}
+  return L;
+}
+export function dropLecPics() { try { self.caches && caches.open(HPC).then(async (c) => { for (const r of await c.keys()) if (r.url.includes("/__cache/hp-")) await c.delete(r); }).catch(() => {}); } catch {} }
 // قسم «سلايدات المختبر» داخل صفحة المحاضرة العملية
 export async function lectureSlides(el, l, ctx = {}) {
   if (!el) return;
-  const L = (await S.api.query("hubpics", { where: [["lec", "==", l.id]] }).catch(() => [])).map((x) => ({ ...x, t: imgSrc(x.t) })).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const L = (await lecPics(l.id)).map((x) => ({ ...x, t: imgSrc(x.t) })).sort((a, b) => (b.at || 0) - (a.at || 0));
   const g = slideGrid(L, () => lectureSlides(el, l, ctx));
   el.innerHTML = `<div class="lp-sl-h"><h3>🔬 سلايدات المختبر ${L.length ? `<b>${L.length}</b>` : ""}</h3><button class="btn sm primary" id="sl-up">🤖 رفع سلايد ذكي</button></div>
     ${L.length ? g.html : `<p class="muted small">ماكو سلايدات لهالمختبر بعد — صوّر السلايد بالمختبر وارفعه، المساعد يتعرّف عليه ويرتّبه.</p>`}`;
@@ -272,7 +281,7 @@ function review(b, items, lecs, isPara, subj, onDone) {
       try {
         const id = S.api.newId("hubpics"), uid = S.user.uid, l = lecs.find((y) => y.id === x.lec);
         for (const [k, p] of x.ph.entries()) { const key = k ? `${id}__${k}` : id; await IM.putImg(`hubpicd/${key}`, { d: p.d, uid }); full.set(key, Promise.resolve(p.d)); }
-        await S.api.set(`hubpics/${id}`, { hub: x.toHub ? HUB.id : "", para: x.para || "", sp: String(x.sp || "").slice(0, 60), nm: String(x.nm || "").slice(0, 80), cap: String(x.desc || x.typed || "").slice(0, 160),
+        dropLecPics(); await S.api.set(`hubpics/${id}`, { hub: x.toHub ? HUB.id : "", para: x.para || "", sp: String(x.sp || "").slice(0, 60), nm: String(x.nm || "").slice(0, 80), cap: String(x.desc || x.typed || "").slice(0, 160),
           lec: x.toLec && l ? l.id : "", subj: String(subj || "").slice(0, 40), uid, by: String((S.profile.officialName || S.profile.name || "").split(" ").slice(0, 2).join(" ")).slice(0, 60), at: NOW, t: x.ph[0].t, n: x.ph.length });
         ok++;
         if (x.toQ && l) {

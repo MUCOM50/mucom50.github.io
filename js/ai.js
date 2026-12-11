@@ -1,6 +1,6 @@
 // البحث الذكي + مساعد «اسأل المنصة» (Gemini) + مساعد صياغة التبليغات للكادر
 import { EVENT_TYPES, CATEGORIES } from "./data.js";
-import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesIn, currentStage } from "./state.js";
+import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesIn, currentStage, vcached } from "./state.js";
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
@@ -18,7 +18,8 @@ async function buildIndex(force = false) {
   const ids = cur.map((x) => x.id), lecs = [];
   lecs.push(...(await getLecturesIn(ids)));
   const sName = (id) => (subs.find((x) => x.id === id) || {}).name || "";
-  const events = (await S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - 864e5 }]], orderBy: [["date", "asc"]], limit: 40 }).catch(() => []))
+  const evq = () => S.api.query("events", { where: [["date", ">=", { __ts: Date.now() - 864e5 }]], orderBy: [["date", "asc"]], limit: 40 });
+  const events = (await (isStaff() ? evq() : vcached("ev40", +((S.pub || {}).evVer) || 0, 6 * 36e5, evq)).catch(() => [])) // ⚡ نفس رقم نسخة المواعيد (evVer)
     .filter((e) => isStaff() || targetsMe(e.target));
   IDX = {
     subs: cur,

@@ -1,6 +1,6 @@
 // الحالة المشتركة والصلاحيات
 import * as VA from "./vault.js";
-import { NOW } from "./data.js";
+import { NOW, ts } from "./data.js";
 
 export const S = {
   api: null, user: null, profile: undefined, pub: {},
@@ -100,8 +100,21 @@ export async function peekLectures(subj) {
 }
 export async function getLecturesOf(subj, force = false) {
   let list = !force && cacheGet("lec." + subj);
-  if (!list) { list = (!force && (await import("./static.js").then((m) => m.staticLectures(subj)).catch(() => null))) || (await S.api.query("lectures", { where: [["subject", "==", subj]] })); cacheSet("lec." + subj, list); }
+  if (!list) { list = (!force && ((await import("./static.js").then((m) => m.staticLectures(subj)).catch(() => null)) || (await lecDelta(subj)))) || (await S.api.query("lectures", { where: [["subject", "==", subj]] })); cacheSet("lec." + subj, list); }
   return list;
+}
+// ⚡ بعد ما الكادر يعدّل محاضرة، النسخة الثابتة تتأخر كم دقيقة: بدل ما كل طالب يقرا كل محاضرات المادة (20-80 قراءة)
+//    ناخذ النسخة الثابتة السابقة ونقرا بس المحاضرات اللي تغيّرت بعدها (mt = وقت آخر تعديل، يحطه التغليف تحت). أي شك = القراءة الكاملة مثل قبل
+let LD = null, LDT = 0;
+async function lecDelta(subj) {
+  try {
+    const b = await import("./static.js").then((m) => m.staticLecturesBase(subj)); if (!b || !b.at || Date.now() - b.at > 6 * 36e5) return null;
+    if (!LD || Date.now() - LDT > 60e3) { LDT = Date.now(); LD = S.api.query("lectures", { where: [["mt", ">", ts(b.at - 15 * 6e4)]], limit: 60 }); }
+    const ch = await LD; if (!ch || ch.length >= 60) return null;
+    const ids = new Set(ch.map((x) => x.id)), mine = ch.filter((x) => x.subject === subj);
+    if (!mine.length && !b.list.some((l) => ids.has(l.id))) return null; // التغيير مو تعديل/إضافة (مثلاً حذف) = نقرا كلشي
+    return [...b.list.filter((l) => !ids.has(l.id)), ...mine].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)); // نفس ترتيب Firestore (بالـ id)
+  } catch { LD = null; return null; }
 }
 export async function getLecturesIn(ids) { return (await Promise.all(ids.map((id) => getLecturesOf(id).catch(() => [])))).flat(); }
 // أي كتابة على المحاضرات أو المواد (من الكادر) تغيّر رقم النسخة، فكل التلفونات تحدّث كاشها
@@ -176,10 +189,11 @@ export function watchContentWrites(api) {
     if (/^(users\/[^/]+|roster(\/[^/]+)?)$/.test(p)) { try { Object.keys(localStorage).filter((k) => k.startsWith("mucom50.uc.") || k.startsWith("mucom50.rc.")).forEach((k) => localStorage.removeItem(k)); } catch {} }
     const m2 = p.match(/^users\/([^/]+)\/(saved|notes)(\/|$)/); if (m2) try { localStorage.removeItem(`mucom50.my.${m2[2]}.${m2[1]}`); } catch {}
   };
-  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { dropLocal(p); if (piHit(p) || evHit(p)) { const r = await f(p, ...a); if (isStaff() || isAcademic()) { if (piHit(p)) piBump(p, m); else evBump(p); } return r; } if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } if (qHit(p)) { const r = await f(p, ...a); qBump(p); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
+  const mtw = (p, d) => (/^lectures(\/[^/]+)?$/.test(p) && d && typeof d === "object" ? { ...d, mt: NOW } : d); // ⚡ وقت آخر تعديل للمحاضرة (للقراءة الجزئية فوك)
+  ["set", "add", "update", "del"].forEach((m) => { const f = api[m].bind(api); api[m] = async (p, ...a) => { if (m !== "del") a[0] = mtw(p, a[0]); dropLocal(p); if (piHit(p) || evHit(p)) { const r = await f(p, ...a); if (isStaff() || isAcademic()) { if (piHit(p)) piBump(p, m); else evBump(p); } return r; } if (annHit(p)) { const r = await f(p, ...a); annBump(); return r; } if (qHit(p)) { const r = await f(p, ...a); qBump(p); return r; } const d = typeof a[0] === "object" ? a[0] : null; const sub = hit(p) && /^lectures\/[^/]+$/.test(p) && m === "del" ? subjOf(p, null) : null; const r = await f(p, ...a); if (hit(p)) bump(p, sub ? { subject: sub } : d); return r; }; });
   const fb0 = api.batch.bind(api);
   const fb = async (ops) => { const r = await fb0(ops); if (isStaff() || isAcademic()) ops.forEach((o) => { if (piHit(o.path)) piBump(o.path, o.op); else if (evHit(o.path)) evBump(o.path); }); return r; };
-  api.batch = async (ops) => { ops.forEach((o) => dropLocal(o.path)); if (ops.some((o) => annHit(o.path))) annBump(); const qo = ops.filter((o) => qHit(o.path)); if (qo.length) { const r = await fb(ops); if (!ops.some((o) => o.path === "config/public")) qo.forEach((o) => qBump(o.path)); return r; } /* رقم النسخة انكتب بنفس الدفعة (qbank.js) — لا نكرره */ const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
+  api.batch = async (ops) => { ops = ops.map((o) => (o.op === "delete" ? o : { ...o, data: mtw(o.path, o.data) })); ops.forEach((o) => dropLocal(o.path)); if (ops.some((o) => annHit(o.path))) annBump(); const qo = ops.filter((o) => qHit(o.path)); if (qo.length) { const r = await fb(ops); if (!ops.some((o) => o.path === "config/public")) qo.forEach((o) => qBump(o.path)); return r; } /* رقم النسخة انكتب بنفس الدفعة (qbank.js) — لا نكرره */ const pre = ops.map((o) => (hit(o.path) && o.op === "delete" ? subjOf(o.path, null) : null)); const r = await fb(ops); ops.forEach((o, i) => hit(o.path) && bump(o.path, pre[i] ? { subject: pre[i] } : o.data)); return r; };
 }
 
 /* ---------- كاش عام بالتلفون (مربوط برقم نسخة + مدة أقصى) ----------
