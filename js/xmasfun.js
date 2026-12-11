@@ -129,6 +129,7 @@ export function hook(card, P) {
   $("#xf-tree", card).onclick = () => openTree();
   $("#xf-door", card).onclick = () => openDoors();
   $("#xf-games", card).onclick = () => import("./xmasgames.js").then((m) => m.openGames());
+  import("./santa.js").then((m) => m.xmTile(card)).catch(() => {}); // 🎅 Secret Santa (وقت الفعالية، والكادر دايماً)
   // عدد الكرات: من نسخة التلفون بس (صفر قراءات عالمنصة) — تتحدّث كلما الطالب يفتح الشجرة
   const show = (t) => { const el = $("#xf-tn", card); if (!el) return; const n = t.o.length, mine = hungMe() || t.o.some((e) => e.u === myUid()), td = t.o.filter((e) => e.at >= today0()).length;
     el.textContent = mine ? `كرتك معلّقة ✨${n ? ` · ${pl(n, "كرة")}` : ""}` : n ? `${pl(n, "كرة")}${td ? ` · +${td} اليوم` : ""} — علّق كرتك` : "علّق كرتك ويا أمنيتك"; };

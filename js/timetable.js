@@ -165,7 +165,10 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
   if (!X) return [];
   return X.exams.map((e) => {
     const st = parse(e.start), en = parse(e.end), x = { ...e, st, en, multi: e.start !== e.end };
-    if (T && sub) {
+    // e.all = كل الدفعة تمتحن بيوم واحد (مو كل كروب بيوم مختبره — حسن 2026-12-11: الأمراض العملي 21/12).
+    //   الساعة اختيارية (e.s/e.e)؛ بدونها يبين اليوم بس، وينتهي 2 الظهر.
+    if (e.all) { if (e.s != null && e.e != null) x.my = { date: st, s: e.s, e: e.e, lab: LAB_NAME[e.lab] || "", all: true }; }
+    else if (T && sub) {
       // امتحان بوقت المختبر: يوم الطالب وساعته من الجدول — بس إذا يطيح ضمن أيام الامتحان.
       //   (امتحان «الاثنين–الأربعاء» ومختبرك الأحد أو الخميس = ما نخمّن؛ يبين المدى لحد ما ينكتب موعد كروبك بـ ovr)
       const sl = e.lab && T.slots.find((s) => s.k !== "lec" && s.subj === e.lab && s.tgt === sub && s.g === sub[0]);
@@ -182,9 +185,9 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
   }).sort((a, b) => a.at - b.at);
 }
 export const fmtExamWhen = (x) => x.my
-  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} ${x.my.moved || x.my.dist ? "موعد كروبك" : `بوقت ${x.my.lab} مالتك`}${x.my.room ? ` · ${x.my.room}` : ""}`
-  : x.multi ? `${DAYS[x.st.getDay()] && DAYS[x.en.getDay()] ? `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} · ` : ""}${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}`;
+  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} ${x.my.all ? "· كل الدفعة" : x.my.moved || x.my.dist ? "موعد كروبك" : `بوقت ${x.my.lab} مالتك`}${x.my.room ? ` · ${x.my.room}` : ""}`
+  : x.multi ? `${DAYS[x.st.getDay()] && DAYS[x.en.getDay()] ? `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} · ` : ""}${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}${x.all ? " · كل الدفعة" : ""}`;
 export async function examsContext() {
   const L = await examsFor().catch(() => []);
-  return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحان المختبر يصير بوقت مختبر الطالب إذا يطيح ضمن أيامه، وإلا حسب توزيع الفرع — إذا ماكو موعد طالب، يومه مو معروف بعد)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : ""}`).join("\n")}` : "";
+  return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحان المختبر يصير بوقت مختبر الطالب إذا يطيح ضمن أيامه، وإلا حسب توزيع الفرع — إذا ماكو موعد طالب، يومه مو معروف بعد)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.all ? " | كل الدفعة بيوم واحد" : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : ""}`).join("\n")}` : "";
 }

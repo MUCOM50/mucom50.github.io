@@ -116,7 +116,7 @@ export function feed(view) {
   const P = phase(), w = words(P), p = pref();
   const wave = $(".hello .wave", view); if (wave) { wave.textContent = P.k === "pre" || P.k === "day" ? "🎄" : "✨"; wave.classList.add("xm-w"); }
   if (p.hide === P.k || $("#xm-card", view) || P.k === "post") return; // بعد 1/1: خلصت الفعاليات — الزينة بس
-  const anchor = $("#online", view) || $(".hello", view) || $(".gh-hero", view); if (!anchor) return;
+  const anchor = $("#sn-card", view) || $("#online", view) || $(".hello", view) || $(".gh-hero", view); if (!anchor) return; // 🎅 بطاقة Secret Santa (المنصة) تبقى فوقها
   anchor.insertAdjacentHTML("afterend", `<section class="xm-card" id="xm-card">
       <canvas class="xm-snow" aria-hidden="true"></canvas>
       <div class="xm-tree">${TREE}</div>

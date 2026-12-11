@@ -202,9 +202,10 @@
   {
    "week": 11,
    "title": "Pathology Practical",
-   "start": "2026-12-20",
-   "end": "2026-12-24",
-   "lab": "امراض"
+   "start": "2026-12-21",
+   "end": "2026-12-21",
+   "lab": "امراض",
+   "all": true
   }
  ]
 }

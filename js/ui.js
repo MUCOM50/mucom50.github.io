@@ -211,17 +211,17 @@ export function parseLink(x) {
   const url = (i >= 0 ? t.slice(i + 1) : t).trim(), label = i >= 0 ? t.slice(0, i).trim() : "";
   return /^https:\/\/\S+$/.test(url) || (url.startsWith(location.origin + "/") && !/\s/.test(url)) ? { label, url } : null;
 }
-export const isInternal = (url) => { try { const u = new URL(url); return u.origin === location.origin && /^#(lec\/|lecture\/|fihris\b)/.test(u.hash); } catch { return false; } };
+export const isInternal = (url) => { try { const u = new URL(url); return u.origin === location.origin && /^#(lec\/|lecture\/|fihris\b|santa\b)/.test(u.hash); } catch { return false; } };
 export function linkButtons(links) {
   const L = (links || []).map(parseLink).filter(Boolean);
   if (!L.length) return "";
   return `<div class="lbtns">${L.map((x) => {
     const inn = isInternal(x.url);
-    return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? "📚" : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
+    return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? (/^#santa/.test(new URL(x.url).hash) ? "🎁" : "📚") : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
   }).join("")}</div>`;
 }
 
 // جمع عربي صحيح للعدد: 1–2 و11+ مفرد، 3–10 جمع (3 محاضرات، 12 محاضرة)
-const PLURALS = { "مادة": "مواد", "محاضرة": "محاضرات", "سؤال": "أسئلة", "امتحان": "امتحانات", "ملزمة": "ملازم", "قسم": "أقسام", "طلب": "طلبات", "يوم": "أيام", "جهاز": "أجهزة", "صورة": "صور", "تبليغ": "تبليغات", "ساعة": "ساعات", "دقيقة": "دقايق", "غلطة": "غلطات", "نقطة": "نقاط", "بطاقة": "بطاقات", "محطة": "محطات", "مختبر": "مختبرات", "تمرين": "تمارين", "فيديو": "فيديوهات" };
+const PLURALS = { "مادة": "مواد", "محاضرة": "محاضرات", "سؤال": "أسئلة", "امتحان": "امتحانات", "ملزمة": "ملازم", "قسم": "أقسام", "طلب": "طلبات", "يوم": "أيام", "جهاز": "أجهزة", "صورة": "صور", "تبليغ": "تبليغات", "ساعة": "ساعات", "دقيقة": "دقايق", "غلطة": "غلطات", "نقطة": "نقاط", "بطاقة": "بطاقات", "محطة": "محطات", "مختبر": "مختبرات", "تمرين": "تمارين", "فيديو": "فيديوهات", "مشارك": "مشاركين", "بوست": "بوستات" };
 export const pl = (n, w) => { const v = Number.isFinite(+n) ? +n : 0, k = Math.abs(v) % 100; return `${v} ${k >= 3 && k <= 10 && PLURALS[w] ? PLURALS[w] : w}`; }; // 🛡️ رقم بس (حتى لو القيمة نص من البيانات)
 window.pl = pl;
