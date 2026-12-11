@@ -138,6 +138,30 @@ try:   # 🔔 كم طالب فعّل الإشعارات (عدّ بدون أسم�
 except Exception as e: print("pushreach", type(e).__name__)
 chk("ops", bool(ops.get("opsAt")), "إشعارات الإدارة: تلفونك يستلم التنبيهات" if ops.get("opsAt") else
     "إشعارات الإدارة: تلفونك بعده ما مشترك — افتح المنصة من تلفونك وخلي الإشعارات مفعّلة", once=True, grace=24)
+# 🟢 عدّاد «المتصلين هسة» (v337+ بـ REST بدون اتصال مباشر): المتصفح يكدر يوصل لـ Realtime Database؟ وكم جهاز متصل هسة؟
+#    قراءة بس، أرقام بس، بدون أسماء.
+try:
+    from google.oauth2 import service_account as _sa2
+    from google.auth.transport.requests import AuthorizedSession as _AS2
+    RT = f"https://{info['project_id']}-default-rtdb.firebaseio.com"
+    pre = urllib.request.urlopen(urllib.request.Request(f"{RT}/presence/x/y.json", method="OPTIONS", headers={
+        "Origin": "https://mucom50.github.io", "Access-Control-Request-Method": "PUT", "User-Agent": "mucom50-health"}), timeout=20)
+    ao, am = pre.headers.get("Access-Control-Allow-Origin") or "", (pre.headers.get("Access-Control-Allow-Methods") or "").upper()
+    cors = ao in ("*", "https://mucom50.github.io") and "PUT" in am and "DELETE" in am
+    print("presence cors:", "ok" if cors else f"no (origin={ao!r} methods={am!r})")
+    rs = _AS2(_sa2.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"]))
+    srv = int(now.timestamp() * 1000)
+    tree = rs.get(f"{RT}/presence.json", timeout=30).json() or {}
+    live = old = 0
+    for u, devs in tree.items():
+        for d, v in (devs or {}).items() if isinstance(devs, dict) else []:
+            ok = isinstance(v, (int, float)) and v > srv - 6 * 60000
+            if not d.startswith("-"): live += ok
+            else: old += 1
+    print(f"presence: {live} live (rest) · {old} old-sdk")
+    chk("presence", cors, f"عدّاد المتصلين: {live} جهاز متصل هسة بالطريقة الجديدة" + (f" + {old} بالنسخة القديمة" if old else "") if cors else
+        "عدّاد المتصلين: المتصفح ما يكدر يوصل لـ Realtime Database (CORS) — العدّاد يطلع 1 بس", grace=2)
+except Exception as e: print("presence check:", type(e).__name__, str(e)[:80])
 # قواعد Firestore: أي نسخة منشورة؟ وإذا تغيّرت نبلغ الممثل مرة وحدة (حماية من نشر قديم بالغلط أو تلاعب)
 notes, rules_sha = [], H.get("rulesSha")
 try:
