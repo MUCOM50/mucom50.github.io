@@ -1,0 +1,27 @@
+{
+ "from": "fde328cafa4bce5a05e45f84606e548f8687e1054875873e0b4071a94465ec84",
+ "to_redacted": "70054a9f8e86817f3a409fdbb3cd8bb914c213edcb2b96847ba4deb4837ab805",
+ "note": "v6.6 = v6.5 + 🔒 الدرجة توصل بس للحساب اللي حاجز الكود بالقائمة (منتحل بنفس الكود ما يشوفها) + الكود المحجوز ما ينربط بحساب ثاني + diag/subq/tokens صارت لأصحاب الحسابات بالمنصة بس (چان أي حساب Google يكدر يملي الكتابات). الباقي حرفياً v6.5",
+ "replace": [
+  {
+   "old": "        allow get: if isStaff() || (canRead() && me().code != '' && me().code == code);",
+   "new": "        // v6.6 🔒 الدرجة توصل بس للحساب اللي حاجز الكود بالقائمة الرسمية — حساب ثاني بنفس الكود (منتحل) ما يشوفها\n        allow get: if isStaff() || (canRead() && me().code != '' && me().code == code\n          && (!exists(rosterPath(code)) || get(rosterPath(code)).data.get('claimedBy', '') in [uid(), '']));"
+  },
+  {
+   "old": "            && d.officialName == get(rosterPath(d.code)).data.name && d.match == 'auto');",
+   "new": "            && d.officialName == get(rosterPath(d.code)).data.name && d.match == 'auto'\n            && freeClaim(get(rosterPath(d.code)).data.get('claimedBy', ''), uid()));   // v6.6: الكود المحجوز لحساب موجود ما ينربط بحساب ثاني"
+  },
+  {
+   "old": "      allow create: if signedIn() && nd().uid == uid() && nd().at == request.time\n        && nd().keys().hasOnly(['at','uid','kind','msg','src','tab','ver','ua'])",
+   "new": "      allow create: if hasProfile() && me().status != 'rejected' && nd().uid == uid() && nd().at == request.time   // v6.6: چان أي حساب Google\n        && nd().keys().hasOnly(['at','uid','kind','msg','src','tab','ver','ua'])"
+  },
+  {
+   "old": "      allow create, update: if signedIn() && nd().uid == uid() && nd().keys().hasOnly(['uid','at','ua'])",
+   "new": "      allow create, update: if canRead() && nd().uid == uid() && nd().keys().hasOnly(['uid','at','ua'])   // v6.6: چان أي حساب Google"
+  },
+  {
+   "old": "        allow create, update: if signedIn() && uid() == userId && nd().keys().hasOnly(['at','ua']) && nd().at == request.time;",
+   "new": "        allow create, update: if hasProfile() && uid() == userId && nd().keys().hasOnly(['at','ua']) && nd().at == request.time;   // v6.6"
+  }
+ ]
+}
