@@ -8,13 +8,17 @@ const base = () => String((S.pub && S.pub.rtdbUrl) || "https://mucom50-default-r
 let tok = "", tokAt = 0;
 async function token(force) { if (force || !tok || Date.now() - tokAt > 40 * 6e4) { tok = await S.api.idToken(); tokAt = Date.now(); } return tok; }
 const err = (status, body) => { const e = new Error(`rtdb ${status}`); e.status = status; e.code = status === 401 || status === 403 ? "permission-denied" : status === 0 ? "network" : "rtdb"; e.body = String(body || "").slice(0, 200); return e; };
+// 🛡️ كل طلب له مهلة (السيرفر إذا انضغط ما يعلّق اللعبة)، و print=silent للكتابات اللي ما نحتاج ردها (أقل نت)
 async function call(method, path, body, q) {
   if (S.api && S.api.demo) return demo(method, path, body, q);
   for (let i = 0; i < 2; i++) {
     const qs = new URLSearchParams({ ...(q || {}), auth: await token(i > 0) });
+    const ac = typeof AbortController === "function" ? new AbortController() : null, to = ac ? setTimeout(() => ac.abort(), method === "GET" ? 12e3 : 15e3) : 0;
     let r;
-    try { r = await fetch(`${base()}/${path}.json?${qs}`, body === undefined ? { method } : { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }); }
+    try { r = await fetch(`${base()}/${path}.json?${qs}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }), ...(ac ? { signal: ac.signal } : {}) }); }
     catch { throw err(0); }
+    finally { clearTimeout(to); }
+    if (r.status === 204) return null;
     if (r.ok) return r.json();
     const t = await r.text().catch(() => "");
     if (r.status === 401 && i === 0 && /expired|invalid auth|could not parse auth/i.test(t)) continue; // التوكن خلص: نجدده مرة
@@ -23,7 +27,7 @@ async function call(method, path, body, q) {
 }
 export const rt = {
   get: (p, q) => call("GET", p, undefined, q),
-  patch: (p, d) => call("PATCH", p, d),
+  patch: (p, d, q) => call("PATCH", p, d, q),
   put: (p, d) => call("PUT", p, d),
   del: (p) => call("DELETE", p),
 };
