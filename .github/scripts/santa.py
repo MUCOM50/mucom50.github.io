@@ -95,24 +95,6 @@ def main(db, now, fs, log=print):
     if not snap.exists: log("santa: ماكو فعالية"); return {"state": "none"}
     ev = snap.to_dict() or {}
     flags = dict(ev.get("ann") or {}); out = {"state": "open"}
-    if os.environ.get("SANTA_DIAG"):   # تشخيص مؤقت: أوقات وأعداد بس
-        rid = flags.get("regId"); d = db.document(f"announcements/{rid}").get() if rid else None
-        log(f"diag: regId={'yes' if rid else 'no'} exists={bool(d and d.exists)} flags={sorted(flags)}")
-        if d and d.exists:
-            x = d.to_dict() or {}; v = x.get("createdAt"); log(f"diag: createdAt={type(v).__name__} {v.isoformat() if hasattr(v, 'isoformat') else v} createdBy={x.get('createdBy')} target={x.get('target')}")
-        n = 0
-        for a in db.collection("announcements").stream():
-            x = a.to_dict() or {}
-            if x.get("createdBy") == "santa-bot": n += 1; v = x.get("createdAt"); log(f"diag: bot ann {a.id[:4]} createdAt={type(v).__name__} {v}")
-        log(f"diag: bot anns {n}")
-        da, ra = ev.get("drawAt"), ev.get("revealAt")
-        log(f"diag: on={ev.get('on')} draw={day_ar(da) if da else '-'} reveal={day_ar(ra) if ra else '-'} drawUTC={da.isoformat() if da else '-'} at={ev.get('at').isoformat() if ev.get('at') else '-'}")
-        try:
-            from datetime import timedelta as _td
-            for a in db.collection("audit").order_by("at", direction="DESCENDING").limit(25).stream():
-                x = a.to_dict() or {}
-                if str(x.get("action", x.get("a", ""))).startswith("ann_"): log(f"diag: audit {x.get('action', x.get('a'))} at={x.get('at')} title={str(x.get('title', x.get('t', '')))[:40]} by={str(x.get('by', x.get('uid', '')))[:4]}")
-        except Exception as e: log(f"diag: audit read failed {type(e).__name__}")
     if not ev.get("on"):
         # الكادر وقّفها: نأشّر حتى لما ترجع، تبليغ التسجيل (إذا انحذف وقت التوقيف) يطلع من جديد
         if flags.get("reg") and not flags.get("paused"): ref.set({"ann": {**flags, "paused": True}}, merge=True)

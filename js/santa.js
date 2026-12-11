@@ -52,8 +52,22 @@ export async function getEv(force = false) {
   const ttl = e && e.on && !e.drawn && now >= e.drawAt ? 60e3 : 15 * 60e3;
   if (!force && c.evAt && now - c.evAt < ttl) return e || null;
   let d; try { d = await S.api.get(EV); } catch { return e || null; }
-  const ev = d && d.on != null ? { on: !!d.on, title: d.title || DEF.title, budget: d.budget || DEF.budget, drawAt: ms(d.drawAt), revealAt: ms(d.revealAt), drawn: !!d.drawn, pc: d.pc || {}, skip: d.skip || {} } : null;
-  put({ ev, evAt: now }); return ev;
+  const ev = mapEv(d); put({ ev, evAt: now }); return ev;
+}
+const mapEv = (d) => (d && d.on != null ? { on: !!d.on, title: d.title || DEF.title, budget: d.budget || DEF.budget, drawAt: ms(d.drawAt), revealAt: ms(d.revealAt), drawn: !!d.drawn, pc: d.pc || {}, skip: d.skip || {} } : null);
+// 🔴 متابعة حيّة لوثيقة الفعالية (قراءة وحدة بفتح التطبيق + وحدة لكل تعديل): الكادر يغيّر الموعد أو الميزانية أو يوقّفها
+//   ← البطاقة بالرئيسية ومربع الأعياد والصفحة المفتوحة يتحدّثون هسة، بدل ما تبقى نسخة قديمة على الشاشة (حسن 18:42: «يطلع يوم الثلاثاء»)
+let LIVE = null;
+function live() {
+  if (LIVE || S.guest || !S.user || !S.api.watchDoc) return;
+  LIVE = S.api.watchDoc(EV, (d) => {
+    const ev = mapEv(d), before = JSON.stringify(C().ev || null);
+    put({ ev, evAt: Date.now() });
+    if (JSON.stringify(ev) === before) return;
+    const view = $("#view"); if (view && view.querySelector(".hello, #online")) homeCard(view);
+    const xm = document.querySelector("#xm-card"); if (xm) { const tl = xm.querySelector("#xf-santa"); if (tl) tl.remove(); xmTile(xm); }
+    if (alive() && !shut() && !unsub) draw(ev);   // صفحة Santa مفتوحة (مو بالمحادثة)
+  }, () => {});
 }
 export function phase(ev, now = Date.now()) {
   if (!ev || !ev.on || !ev.drawAt) return "off";
@@ -370,15 +384,17 @@ function bindAdmin(ev) {
 /* ---------- 🏠 بطاقة الرئيسية + مربع بطاقة الأعياد ---------- */
 export async function homeCard(view) {
   if (!view || S.guest || !S.user) return;
-  const ev = await getEv(), ph = phase(ev); if (ph === "off" || ph === "over") return;
+  live();
+  const gone = () => { const o = $("#sn-card", view); if (o) o.remove(); };
+  const ev = await getEv(), ph = phase(ev); if (ph === "off" || ph === "over") return gone();
   const p = await getMe();
   let ic = "🎅", t = "", s = "", cta = "افتح";
   if (ph === "open") { if (p) { ic = "✓"; t = "أنت مشارك بالـ Secret Santa"; s = `السحب بعد ${left(ev.drawAt)}`; } else { t = "Secret Santa — سجّل هسة!"; s = `التسجيل لحد ${dayLbl(ev.drawAt)} · هدية لشخص من مجموعتك 🤫`; cta = "سجّل"; } }
-  else if (!p) { if (ph !== "reveal" || Date.now() > ev.revealAt + 3 * 864e5) return; t = "💌 جدار ذكريات Secret Santa"; s = "شوف شنو كتبوا الدفعة"; }
+  else if (!p) { if (ph !== "reveal" || Date.now() > ev.revealAt + 3 * 864e5) return gone(); t = "💌 جدار ذكريات Secret Santa"; s = "شوف شنو كتبوا الدفعة"; }
   else if (ph === "drawing") { ic = "🎲"; t = "جاري السحب…"; s = "الظرف مالتك يوصل قريباً"; }
-  else if (ph === "drawn") { const a = await getA(); if (!a) return; if (!C().op) { ic = "🎁"; t = "ظرفك وصل!"; s = "افتحه وشوف منو طلعلك 🤫"; cta = "افتح"; } else { t = "مهمتك السرّية 🤫"; s = `${a.got ? "✓ الهدية جاهزة" : "اشتريت الهدية؟"} · الكشف بعد ${left(ev.revealAt)}`; } }
+  else if (ph === "drawn") { const a = await getA(); if (!a) return gone(); if (!C().op) { ic = "🎁"; t = "ظرفك وصل!"; s = "افتحه وشوف منو طلعلك 🤫"; cta = "افتح"; } else { t = "مهمتك السرّية 🤫"; s = `${a.got ? "✓ الهدية جاهزة" : "اشتريت الهدية؟"} · الكشف بعد ${left(ev.revealAt)}`; } }
   else {
-    if (Date.now() > goneAt(ev.revealAt, ev.revealAt + 3 * 864e5)) return;
+    if (Date.now() > goneAt(ev.revealAt, ev.revealAt + 3 * 864e5)) return gone();
     const today = new Date().toDateString() === new Date(ev.revealAt).toDateString();
     ic = "🎉"; t = C().rv ? "💌 جدار الذكريات" : today ? "اليوم الكشف! شوف سانتا مالتك" : "الكشف صار! شوف سانتا مالتك";
     s = C().rv ? "اكتب كلمة شكر لسانتا مالتك" : "اضغط واكشف منو كان سانتا مالتك 🎅"; cta = C().rv ? "افتح" : "اكشف";
@@ -391,6 +407,7 @@ export async function homeCard(view) {
 }
 export async function xmTile(card) {
   if (!card || S.guest || card.querySelector("#xf-santa")) return;
+  live();
   const ev = await getEv(), ph = phase(ev), staff = isStaff();
   if ((ph === "off" && !staff) || ph === "over") return;
   const row = card.querySelector(".xf-row"); if (!row || card.querySelector("#xf-santa")) return;

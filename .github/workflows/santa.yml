@@ -30,7 +30,7 @@ jobs:
       - if: steps.chk.outputs.ok == '1'
         id: santa
         name: Santa
-        env: { SA: "${{ secrets.FIREBASE_SA }}", SANTA_DIAG: "1" }
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: python3 .github/scripts/santa.py
       - if: steps.santa.outputs.posted == '1'
         name: Send the new announcement's notification now
