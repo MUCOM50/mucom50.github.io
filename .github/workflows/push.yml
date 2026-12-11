@@ -154,7 +154,7 @@ jobs:
           if not last:
               ref.set({"lastAt": datetime.now(timezone.utc)}, merge=True); print("initialized"); raise SystemExit
           anns = list(db.collection("announcements").where("createdAt", ">", last).order_by("createdAt").limit(20).stream())
-          if not anns: print("nothing new"); raise SystemExit
+          if not anns: print("nothing new since", last.isoformat() if hasattr(last, "isoformat") else last); raise SystemExit   # الوقت بس (يبين إذا المؤشر علگ بالمستقبل)
           def clean(t):
               t = re.sub(r"[●•▪◾◽■□▶►✅☑️✔️]+", " ", t or "")
               return re.sub(r"\s+", " ", t).strip()
