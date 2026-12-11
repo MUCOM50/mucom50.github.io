@@ -248,7 +248,7 @@ export function render() {
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
   try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role), name: S.user.displayName || "" })); } catch {}
-  if (/^#(lec|lecture|ann|hub|duel)\/|^#sem|^#grimport|^#fihris|^#santa/.test(location.hash)) setTimeout(routeHash, 50);
+  if (/^#(lec|lecture|ann|hub|duel)\/|^#sem|^#grimport|^#fihris|^#santa|^#pix\b|^#fw\b/.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
   resumeMyFile();
@@ -614,7 +614,7 @@ async function resumeUpload() {
 async function routeHash() {
   const h = decodeURIComponent(location.hash || "");
   if (!S.profile || !$(".tabs")) return;
-  if (S.guest && /^#(lec\/|lecture\/|fihris\b|santa\b)/.test(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return needMember(); }
+  if (S.guest && /^#(lec\/|lecture\/|fihris\b|santa\b|pix\b|fw\b)/.test(location.hash)) { history.replaceState(null, "", location.pathname + location.search); return needMember(); }
   let m;
   if ((m = h.match(/^#ann\/([\w-]+)/))) {
     history.replaceState(null, "", location.pathname + location.search);
@@ -627,6 +627,8 @@ async function routeHash() {
   if ((m = h.match(/^#semimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).importFromLink(m[1]); }
   if (/^#sem\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).openSeminars(); }
   if (/^#santa\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./santa.js")).openSanta(); } // 🎅 Secret Santa (التبليغات والإشعارات)
+  if (/^#pix\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./pixel.js")).openPix(); } // 🎨 لوحة الدفعة
+  if (/^#fw\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./fireworks.js")).openFw(); } // 🎆 ألعاب نارية رأس السنة
   if ((m = (location.hash || "").match(/^#duel\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./zgame.js")).duelOpen(m[1]); } // ⚔️ مبارزة الزون
   if ((m = h.match(/^#hub\/([\w-]+)(?:\/(\w+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./examhub.js")).openHub(m[2] || "info"); }
   // 🧫 خانة الامتحان العملي: #spot/mp1 أو #spot/mp1/<وين> (info · plan · mock · imp · lab:5 …) — للتبليغ والإشعار
@@ -693,6 +695,7 @@ function renderFeed() {
   renderFeedList();
   import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
   if (!S.guest) import("./santa.js").then((m) => m.homeCard($("#view"))).catch(() => {}); // 🎅 Secret Santa (بس وقت الفعالية)
+  { const d = new Date(); if (!S.guest && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1))) import("./fireworks.js").then((m) => m.homeCard($("#view"))).catch(() => {}); } // 🎆 ليلة رأس السنة (31/12 لحد 2 الظهر 1/1)
 }
 // «مهم هسة»: البطاقات المؤقتة (امتحان، سمنار…) بشريط أفقي مدمج حتى التبليغات تطلع بالشاشة الأولى
 function nowStrip() {

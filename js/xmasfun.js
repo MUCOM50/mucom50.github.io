@@ -129,7 +129,11 @@ export function hook(card, P) {
   $("#xf-tree", card).onclick = () => openTree();
   $("#xf-door", card).onclick = () => openDoors();
   $("#xf-games", card).onclick = () => import("./xmasgames.js").then((m) => m.openGames());
-  import("./santa.js").then((m) => m.xmTile(card)).catch(() => {}); // 🎅 Secret Santa (وقت الفعالية، والكادر دايماً)
+  // 🎅 Secret Santa (وقت الفعالية، والكادر دايماً)، وبعده 🎨 لوحة الدفعة + 🎆 ألعاب رأس السنة: جنب بعض، وإذا وحدة بس طلعت تاخذ السطر كله
+  import("./santa.js").then((m) => m.xmTile(card)).catch(() => {}).then(() => Promise.all([import("./pixel.js"), import("./fireworks.js")])).then(async ([px, fw]) => {
+    await px.xmTile(card).catch(() => {}); await fw.xmTile(card).catch(() => {});
+    const t = [...card.querySelectorAll("#xf-pix, #xf-fw")]; if (t.length === 1) t[0].classList.add("wide");
+  }).catch(() => {});
   // عدد الكرات: من نسخة التلفون بس (صفر قراءات عالمنصة) — تتحدّث كلما الطالب يفتح الشجرة
   const show = (t) => { const el = $("#xf-tn", card); if (!el) return; const n = t.o.length, mine = hungMe() || t.o.some((e) => e.u === myUid()), td = t.o.filter((e) => e.at >= today0()).length;
     el.textContent = mine ? `كرتك معلّقة ✨${n ? ` · ${pl(n, "كرة")}` : ""}` : n ? `${pl(n, "كرة")}${td ? ` · +${td} اليوم` : ""} — علّق كرتك` : "علّق كرتك ويا أمنيتك"; };

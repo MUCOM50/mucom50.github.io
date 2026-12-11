@@ -60,6 +60,7 @@ export const INC = (n) => ({ __inc: n });     // زيادة/نقصان ذرّي 
 export const UNION = (...xs) => ({ __union: xs }); // إضافة لقائمة بدون تكرار (arrayUnion) — ذرّية، وما تضيع إضافة أحد
 export const REMOVE = (...xs) => ({ __remove: xs }); // شيل عناصر من قائمة (arrayRemove) — ذرّي
 export const ts = (ms) => (ms == null ? null : { __ts: ms }); // وقت محدد
+export const DEL = Object.freeze({ __del: true }); // مسح حقل (deleteField) — ويا update و«a.b» يمسح حقل جوّا خريطة
 
 // علامة «هالجهاز چان داخل» (cookie ما ينمسح بضيق الذاكرة + localStorage). تنشال بس لما الطالب يطلع بنفسه — session.js
 export function sessMark(on) {
@@ -124,6 +125,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     if (typeof v === "object" && "__union" in v) return F.arrayUnion(...v.__union.map(inn));
     if (typeof v === "object" && "__remove" in v) return F.arrayRemove(...v.__remove.map(inn));
     if (typeof v === "object" && "__ts" in v) return F.Timestamp.fromMillis(v.__ts);
+    if (typeof v === "object" && v.__del) return F.deleteField();
     if (Array.isArray(v)) return v.map(inn);
     if (typeof v === "object") { const o = {}; for (const k in v) o[k] = inn(v[k]); return o; }
     return v;
@@ -188,6 +190,11 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     },
     // عدّ بدون تحميل الوثائق (قراءة وحدة لكل 1000)
     async count(p, spec) { const s = await F.getCountFromServer(buildQ(p, spec)); return s.data().count; },
+    // مجموع حقل + العدد بقراءة وحدة (لكل 1000 وثيقة) — {n, c}. إذا المكتبة ما بيها sum: العدد بس (n = null)
+    async sum(p, f, spec) {
+      if (!F.getAggregateFromServer || !F.sum) return { n: null, c: await this.count(p, spec) };
+      const s = await F.getAggregateFromServer(buildQ(p, spec), { n: F.sum(f), c: F.count() }), d = s.data(); return { n: +d.n || 0, c: +d.c || 0 };
+    },
     watch(p, spec, cb, err) { return F.onSnapshot(buildQ(p, spec), (s) => cb(s.docs.map(snapDoc)), (e) => { pressure(e); err && err(e); }); },
     watchDoc(p, cb, err) { return F.onSnapshot(F.doc(db, p), (d) => cb(d.exists() ? snapDoc(d) : null), (e) => { pressure(e); err ? err(e) : cb(null); }); },
     set(p, data, merge = false) { return F.setDoc(F.doc(db, p), inn(data), { merge }); },
@@ -278,12 +285,25 @@ function demoApi() {
   const runQ = (p, spec = {}) => {
     let r = docsOf(p);
     (spec.where || []).forEach(([f, op, v]) => { const val = conv(v); r = r.filter((d) => cmp[op](f === "__id__" ? d.id : d[f], val)); });
-    (spec.orderBy || []).slice().reverse().forEach(([f, dir]) => r.sort((a, b) => ((a[f] ?? 0) > (b[f] ?? 0) ? 1 : (a[f] ?? 0) < (b[f] ?? 0) ? -1 : 0) * (dir === "desc" ? -1 : 1)));
+    const gv = (d, f) => (f.includes(".") ? f.split(".").reduce((o, k) => (o == null ? undefined : o[k]), d) : d[f]); // «p.5_5» = حقل جوّا خريطة
+    (spec.orderBy || []).forEach(([f]) => { if (f.includes(".")) r = r.filter((d) => gv(d, f) !== undefined); }); // مثل Firestore: الوثيقة اللي ما بيها الحقل ما تطلع
+    (spec.orderBy || []).slice().reverse().forEach(([f, dir]) => r.sort((a, b) => ((gv(a, f) ?? 0) > (gv(b, f) ?? 0) ? 1 : (gv(a, f) ?? 0) < (gv(b, f) ?? 0) ? -1 : 0) * (dir === "desc" ? -1 : 1)));
     if (spec.limit) r = r.slice(0, spec.limit);
     return r;
   };
   let pending = false;
   const notify = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; watchers.forEach((w) => w()); }, 30); };
+  // update بيه «a.b» أو DEL: مثل Firestore — الحقل جوّا الخريطة يتغيّر بس والباقي يبقى
+  const deep = (d) => Object.keys(d).some((k) => k.includes(".") || (d[k] && d[k].__del));
+  const writePaths = (p, data) => {
+    const cur = clone(store.get(p) || {});
+    for (const k in data) {
+      const v = data[k], parts = k.split("."), last = parts.pop(); let o = cur;
+      for (const q of parts) { if (!o[q] || typeof o[q] !== "object" || Array.isArray(o[q])) o[q] = {}; o = o[q]; }
+      if (v && v.__del) delete o[last]; else if (v && typeof v === "object" && "__inc" in v) o[last] = (+o[last] || 0) + v.__inc; else o[last] = conv(v);
+    }
+    store.set(p, cur);
+  };
   const write = (p, data, merge) => {
     const prev = merge ? store.get(p) || {} : {}, nd = conv(data);
     for (const k in data) { const v = data[k]; if (!v || typeof v !== "object" || Array.isArray(v)) continue; // مثل Firestore: INC و UNION على القيمة القديمة
@@ -311,14 +331,17 @@ function demoApi() {
     async get(p) { const v = store.get(p); return v ? { id: p.split("/").pop(), ...clone(v) } : null; },
     async query(p, spec) { return runQ(p, spec); },
     async count(p, spec) { return runQ(p, spec).length; },
+    async sum(p, f, spec) { const r = runQ(p, spec); return { n: r.reduce((a, d) => a + (+d[f] || 0), 0), c: r.length }; },
     watch(p, spec, cb) { const w = () => cb(runQ(p, spec)); watchers.add(w); setTimeout(w, 80); return () => watchers.delete(w); },
     watchDoc(p, cb) { const w = () => { const v = store.get(p); cb(v ? { id: p.split("/").pop(), ...clone(v) } : null); }; watchers.add(w); setTimeout(w, 80); return () => watchers.delete(w); },
     async set(p, d, merge, ownerTry) { if (ownerTry) throw new Error("permission-denied"); write(p, d, merge); notify(); },
     async add(p, d) { const id = "d" + Date.now().toString(36) + (seq++); write(`${p}/${id}`, d); notify(); return id; },
-    async update(p, d) { if (!store.has(p)) throw new Error("not-found"); write(p, d, true); notify(); },
+    async update(p, d) { if (!store.has(p)) throw new Error("not-found"); deep(d) ? writePaths(p, d) : write(p, d, true); notify(); },
     async del(p) { store.delete(p); for (const k of [...store.keys()]) if (k.startsWith(p + "/")) store.delete(k); notify(); },
     newId() { return "d" + Date.now().toString(36) + (seq++); },
-    async batch(ops) { ops.forEach((o) => (o.op === "delete" ? store.delete(o.path) : write(o.path, o.data, o.op === "update" || o.merge))); notify(); },
+    async batch(ops) {
+      ops.forEach((o) => (o.op === "delete" ? store.delete(o.path) : o.op === "update" && deep(o.data) ? writePaths(o.path, o.data) : write(o.path, o.data, o.op === "update" || o.merge))); notify();
+    },
     async enablePush() { throw new Error("demo"); },
     async presence(url, uid, cb) { cb({ users: 37, devices: 44 }); return () => {}; },
     // خاص بالتجربة: تبديل دورك لمعاينة الواجهات
