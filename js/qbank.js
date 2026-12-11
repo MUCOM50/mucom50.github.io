@@ -436,7 +436,16 @@ function aiGenerate(ctx) {
       $("#gres", b).innerHTML = `<h3 class="mt">راجع واختار (${qs.length})</h3><p class="muted small">⚠️ المساعد ممكن يغلط — اقرا كل سؤال وجوابه قبل الاعتماد.</p>
         ${qs.map((q, i) => `<label class="gq"><input type="checkbox" data-g="${i}" checked><div><strong dir="auto">${i + 1}. ${esc(q.q)}</strong>
           <ol type="A">${q.o.map((o, k) => `<li class="${k === q.a ? "ok" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ol>${q.x ? `<small dir="auto">${esc(q.x)}</small>` : ""}</div></label>`).join("")}
+        <p class="muted small" id="gchk">🧑‍⚕️ نموذج ثاني يحل الأسئلة بدون ما يشوف الأجوبة حتى يكشف أي جواب غلط…</p>
         <button class="btn primary block" id="gsave">اعتماد المحدد</button>`;
+      // 🧑‍⚕️ مراجعة عمياء: إذا النموذج الثاني اختار جواب غير المفتاح، السؤال ينعلّم ويتشال تحديده
+      import("./ai.js").then((A) => A.blindCheck(qs)).then((r) => {
+        const el = $("#gchk", b); if (!el) return;
+        if (!r) { el.textContent = "ما صارت مراجعة من نموذج ثاني هالمرة — راجع الأجوبة بنفسك."; return; }
+        const bad = r.d.map((k, i) => [k, i]).filter(([k]) => k >= 0);
+        el.textContent = bad.length ? `⚠️ ${r.by} اختلف وياه بـ ${pl(bad.length, "سؤال")} — شلت تحديدهن، راجعهن قبل الاعتماد.` : `✅ ${r.by} حل الأسئلة بدون ما يشوف الأجوبة واتفق ويا كل المفاتيح.`;
+        bad.forEach(([k, i]) => { const cb = $(`[data-g="${i}"]`, b); if (!cb) return; cb.checked = false; cb.closest(".gq").classList.add("gq-doubt"); cb.parentElement.querySelector("div").insertAdjacentHTML("beforeend", `<p class="gq-warn">⚠️ ${esc(r.by)} يشوف الجواب الصحيح ${"ABCDEFG"[k] || "?"} مو ${"ABCDEFG"[qs[i].a]}</p>`); });
+      }).catch(() => {});
       $("#gsave", b).onclick = async () => {
         const lec = ctx.lecs.find((l) => l.id === $("#gl", b).value);
         const pick = $$("[data-g]:checked", b).map((x) => qs[+x.dataset.g]);

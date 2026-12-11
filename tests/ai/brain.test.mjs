@@ -82,4 +82,28 @@ await t("gemGen: hung request times out and moves on", async () => {
   finally { globalThis.fetch = real; }
   assert.ok(P.tfetch);
 });
+await t("council: parse check / fix / blind", () => {
+  assert.deepEqual(B.parseCheck('```json\n{"ok":true,"issues":[]}\n```'), { ok: true, issues: [] });
+  const c = B.parseCheck('noise {"ok":false,"issues":[{"wrong":"G6PD is AD","right":"X-linked recessive","why":"genetics"}]} tail');
+  assert.equal(c.ok, false); assert.equal(c.issues[0].right, "X-linked recessive");
+  assert.equal(B.parseCheck("not json"), null);
+  const orig = "x".repeat(300);
+  assert.equal(B.parseFix('{"answer":"short"}', orig), null, "fix that drops most of the answer is refused");
+  assert.equal(B.parseFix(JSON.stringify({ answer: "y".repeat(280), fixed: ["a"] }), orig).fixed.length, 1);
+  const qs = [{ q: "1", o: ["a", "b"], a: 0 }, { q: "2", o: ["a", "b"], a: 1 }];
+  assert.deepEqual(B.blindDisagree(qs, '{"answers":[0,0]}'), [-1, 0]);
+  assert.equal(B.blindDisagree(qs, '{"answers":[0]}'), null);
+  assert.ok(B.worthCheck("study", "z".repeat(300)) && !B.worthCheck("plat", "z".repeat(300)) && !B.worthCheck("study", "short"));
+});
+await t("council: checker choice prefers another family, else another Gemini model", () => {
+  const g = { id: "gemini", kind: "gemini", key: "K", model: "gemini-flash-latest", name: "Gemini" }, q = { id: "x0", kind: "openai", key: "Q", model: "llama", name: "Groq" };
+  assert.equal(B.pickChecker([g, q], "gemini-flash-latest").name, "Groq");
+  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", (p) => p.kind === "openai").model, "gemini-2.5-flash");
+  assert.equal(B.pickChecker([g], "gemini-2.5-flash").model, "gemini-flash-lite-latest");
+  assert.equal(B.pickChecker([], "x"), null);
+});
+await t("council: daily budget per device", () => {
+  const b = B.councilBudget(localStorage); const n = b.left;
+  b.use(); assert.equal(B.councilBudget(localStorage).left, n - 1);
+});
 console.log(`\n${pass} فحص نجح`);

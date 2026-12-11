@@ -4,8 +4,8 @@ import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesI
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
-import { providersOf, callProvider } from "./aiproviders.js";
-import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut } from "./aibrain.js";
+import { providersOf, callProvider, cooled } from "./aiproviders.js";
+import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker } from "./aibrain.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -214,7 +214,7 @@ ${rel.map(lecLine).join("\n") || "ماكو محاضرة تطابق كلمات ا
     for (const l of cand) { const d = LA && (await LA.getDigest(l).catch(() => null)); if (d && d.text) src.push({ l, t: excerpt(d.text, q, cand.length > 1 ? 3200 : 5000) }); }
     if (src.length) out += `\n\n=== من ملازم الدفعة (المرجع الأول للجواب) ===\n${src.map(({ l, t }) => `### ${l.subjName} · ${l.title} [[lec:${l.id}]]\n${t}`).join("\n\n")}`;
   }
-  return { text: out, src: src.map((x) => x.l.id) };
+  return { text: out, src: src.map((x) => x.l.id), srcText: src.map(({ l, t }) => `### ${l.title}\n${t}`).join("\n\n") };
 }
 const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة المرحلة الثالثة بكلية الطب — الجامعة المستنصرية (بغداد). خبير بالطب وتدرّس مثل أشطر طالب سابق يشرح لصديقه.
 اللغة: لهجة عراقية طبيعية، وكل المصطلحات الطبية والعلمية بالإنكليزي.
@@ -254,7 +254,45 @@ const CK = () => "mucom50.aichat." + (S.user?.uid || "x");
 // المحادثة تبقى 12 ساعة بتلفون الطالب (لكل حساب لوحده)، وما تنحفظ صور
 let chat = [], chatOf = null;
 const loadChat = () => { if (chatOf === CK()) return; chatOf = CK(); try { const c = JSON.parse(localStorage.getItem(chatOf) || "null"); chat = c && Date.now() - c.t < 12 * 36e5 ? c.m : []; } catch { chat = []; } };
-const saveChat = () => { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), m: chat.slice(-20).map(({ role, text, img, via }) => ({ role, text, img: img ? 1 : 0, via })) })); } catch {} };
+const saveChat = () => { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), m: chat.slice(-20).map(({ role, text, img, via, rev }) => ({ role, text, img: img ? 1 : 0, via, rev: rev && rev.st !== "run" ? rev : undefined })) })); } catch {} };
+/* ---------- 🧑‍⚕️ مجلس النماذج: نموذج ثاني يراجع جواب الأول، والأول يحكم على الملاحظات ويصحّح ---------- */
+// كله من تلفون الطالب للمزوّد مباشرة: صفر قراءات وكتابات على Firebase. حد 30 مراجعة باليوم بكل جهاز.
+// يطفى من «🚨 وضع الطوارئ» (council)، أو يطفى وحده إذا المساعد كله موقوف. أي فشل = الجواب الأصلي يبقى مثل ما هو.
+const emgCouncil = () => !!(S.pub && S.pub.emg && (S.pub.emg.council || (S.pub.emg.ai && !isStaff())));
+const race = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+export async function councilOn() { if (emgCouncil()) return false; const c = await aiCfg(); return c.council !== false && councilBudget(localStorage).left > 0 && !!pickChecker(providersOf(c), c.model); }
+export async function council({ q, ans, src = "", onPhase = null }) {
+  if (!(await councilOn())) return null;
+  const c = await aiCfg(), chk = pickChecker(providersOf(c), LAST.model || c.model, (p) => cooled(p.key, p.model)); if (!chk) return null;
+  const by = chk.diverse ? chk.name : "نموذج Gemini ثاني";
+  councilBudget(localStorage).use(); onPhase && onPhase("check", by);
+  let res;
+  try { res = parseCheck(await race(callProvider(chk, { text: checkMsg(q, ans, src), system: CHECK_SYS, json: true, max: 700, temperature: 0.1, fast: true }), 30000)); }
+  catch (e) { console.warn("المراجعة فشلت:", e.message); return null; }
+  if (!res) return null;
+  if (res.ok) return { ans, by, fixed: [] };
+  onPhase && onPhase("fix", by);
+  try {
+    const f = parseFix(await race(gemini([{ role: "user", parts: [{ text: fixMsg(q, ans, res.issues, src) }] }], FIX_SYS, { json: true, max: 3500, think: 1024 }), 70000), ans);
+    if (f) return f.fixed.length ? { ans: f.answer, by, fixed: f.fixed, rejected: f.rejected } : { ans, by, fixed: [], rejected: f.rejected };
+  } catch (e) { console.warn("التصحيح فشل:", e.message); }
+  return { ans, by, fixed: [], doubt: res.issues };
+}
+// للكادر: النموذج الثاني يحل أسئلة MCQ بدون ما يشوف الجواب — يرجع لكل سؤال: -1 (يتفق) أو رقم الخيار اللي يشوفه صح
+export async function blindCheck(qs) {
+  if (!qs.length || emgCouncil()) return null;
+  const c = await aiCfg(), chk = pickChecker(providersOf(c), c.model, (p) => cooled(p.key, p.model)); if (!chk) return null;
+  try { const d = blindDisagree(qs, await race(callProvider(chk, { text: blindMsg(qs), system: BLIND_SYS, json: true, max: 400, temperature: 0, fast: true }), 45000)); return d ? { by: chk.diverse ? chk.name : "نموذج Gemini ثاني", d } : null; }
+  catch (e) { console.warn("blind", e.message); return null; }
+}
+function revHTML(r) {
+  const li = (a) => a.map((x) => `<li dir="auto">${esc(x)}</li>`).join("");
+  if (r.st === "run") return `<small class="ai-rev run">🧑‍⚕️ ${esc(r.by || "نموذج ثاني")} ${r.ph === "fix" ? "لگى ملاحظات — ديصحّح الجواب…" : "يراجع الجواب…"}</small>`;
+  if (r.st === "ok") return `<small class="ai-rev ok">✅ راجعه ${esc(r.by)} وما لگى أخطاء${(r.rejected || []).length ? ` (ورفضنا ${r.rejected.length} ملاحظة مو صحيحة)` : ""}</small>`;
+  if (r.st === "fix") return `<details class="ai-rev fix"><summary>🧑‍⚕️ راجعه ${esc(r.by)} وتصحّح ${pl(r.fixed.length, "غلط")} ✓</summary><ul>${li(r.fixed)}</ul></details>`;
+  if (r.st === "doubt") return `<details class="ai-rev doubt" open><summary>⚠️ ${esc(r.by)} يشك بهالنقاط — تأكد منها بالملزمة</summary><ul>${li(r.doubt.map((x) => `${x.wrong} ← ${x.right}`))}</ul></details>`;
+  return "";
+}
 // opts: نص السؤال، أو { q, lec (ID محاضرة نخلي ملزمتها مرجع), img }
 export async function openAssistant(prefill = "") {
   const o = typeof prefill === "string" ? { q: prefill } : (prefill || {});
@@ -269,10 +307,12 @@ export async function openAssistant(prefill = "") {
     <form id="ai-f" class="ai-f"><button class="btn ghost ai-cam" type="button" id="ai-cam" aria-label="صوّر سؤال أو سلايد" title="صوّر سؤال أو سلايد">📷</button><textarea name="q" rows="1" maxlength="1500" placeholder="اكتب سؤالك… أو صوّر سؤال/سلايد 📷" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form>
   </div>`, "full");
   const log = $("#ai-log", b), f = $("#ai-f", b), ta = $("textarea", f), qq = $("#aiq", b), pv = $("#ai-pv", b);
-  const bub = (m) => `<div class="msg ${m.role}">${m.role === "user" ? `${m.img ? `<span class="ai-imgtag">📷 صورة</span>` : ""}${esc(m.text)}` : md(m.text)}${m.role === "model" && m.via ? `<small class="ai-via">${esc(m.via)}</small>` : ""}</div>`;
+  const bub = (m, i) => `<div class="msg ${m.role}" data-i="${i}">${m.role === "user" ? `${m.img ? `<span class="ai-imgtag">📷 صورة</span>` : ""}${esc(m.text)}` : md(m.text)}${m.role === "model" && m.via ? `<small class="ai-via">${esc(m.via)}</small>` : ""}${m.rev ? revHTML(m.rev) : ""}</div>`;
+  // يحدّث فقاعة وحدة بس (حتى ما يخرب جواب ثاني ديطلع هسة)
+  const redraw = (m) => { const i = chat.indexOf(m), el = log.querySelector(`.msg[data-i="${i}"]`); if (i < 0 || !el) return; el.outerHTML = bub(m, i); wire(log.querySelector(`.msg[data-i="${i}"]`) || log); };
   const wire = (el) => $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
   const draw = () => {
-    log.innerHTML = chat.length ? chat.map(bub).join("")
+    log.innerHTML = chat.length ? chat.map((m, i) => bub(m, i)).join("")
       : `<div class="msg model">هلا 👋 اسألني عن محاضرة، امتحان، تبليغ… أو خلّيني أشرحلك شي من المنهج. أگدر أقرا ملازمكم، وتگدر تصوّرلي سؤال أو سلايد 📷</div>`;
     wire(log); log.scrollTop = log.scrollHeight; qq.textContent = `باقيلك اليوم ${pl(Math.max(0, quota().left), "سؤال")}`;
   };
@@ -313,7 +353,7 @@ export async function openAssistant(prefill = "") {
       const C = await contextFor(intent === "study" || intent === "mix" ? `${q} ${prevUser}` : q, intent, pin);
       const key = ansKey(q, C.src.join(","));
       const hit = first && intent === "study" ? ansGet(localStorage, key) : null;
-      let ans, via = "";
+      let ans, via = "", rev = null;
       if (hit) { ans = hit; via = "⚡ جواب محفوظ بتلفونك"; }
       else {
         const hist = chat.slice(-9, -1).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
@@ -322,15 +362,26 @@ export async function openAssistant(prefill = "") {
         ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${C.text}`, { onText, max: intent === "plat" ? 900 : 2200, think: intent === "plat" ? 0 : 1024 });
         qt.use();
         if (LAST.cut) ans += "\n\n_(الجواب طويل وانگطع — اكتب «كمّل» حتى أكمّل)_";
-        if (first && intent === "study" && !LAST.cut) ansPut(localStorage, key, ans);
+        const check = !pic && !LAST.cut && worthCheck(intent, ans) && (await councilOn());
+        if (first && intent === "study" && !LAST.cut && !check) ansPut(localStorage, key, ans);
         if (C.src.length) via = `📚 من ملازم الدفعة`;
+        if (check) rev = { st: "run", q, src: C.srcText, key: first && intent === "study" ? key : "" };
       }
-      chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية.", via });
+      chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية.", via, rev });
     } catch (err) {
       console.error(err);
       chat.pop(); ta.value = q; // نرجّع السؤال للخانة حتى يعيده بضغطة
       chat.push({ role: "model", text: /quota|exhaust|429/i.test(err.message) ? "المساعد وصل حده من Google هسة، جرّب بعد دقيقة 🙏 (سؤالك رجع بالخانة)" : /API key|referer|permission|403|nokey/i.test(err.message) ? "اكو مشكلة بإعداد المساعد — بلّغ الممثلية." : /safety/i.test(err.message) ? "ما گدرت أجاوب على هالسؤال بهالصيغة — جرّب تكتبه بشكل ثاني." : "صار خطأ بالاتصال (النت ضعيف أو Google مضغوط). سؤالك رجع بالخانة — دوس إرسال مرة ثانية." });
     } finally { if (raf) cancelAnimationFrame(raf); btn.disabled = false; saveChat(); draw(); }
+    // 🧑‍⚕️ نموذج ثاني يراجع الجواب بالخلفية (الطالب يقرا ويكمل يسأل بنفس الوقت)
+    const m = chat[chat.length - 1];
+    if (m && m.rev && m.rev.st === "run") {
+      const { q: rq, src, key: ck } = m.rev;
+      const r = await council({ q: rq, ans: m.text, src, onPhase: (ph, by) => { m.rev = { st: "run", ph, by }; redraw(m); } }).catch(() => null);
+      if (!r) delete m.rev;
+      else { m.text = r.ans; m.rev = { st: r.fixed.length ? "fix" : r.doubt ? "doubt" : "ok", by: r.by, fixed: r.fixed, rejected: r.rejected || [], doubt: r.doubt || [] }; if (ck && !r.doubt) ansPut(localStorage, ck, r.ans); }
+      saveChat(); redraw(m);
+    }
   };
   if (o.q) { ta.value = o.q; f.requestSubmit(); }
 }

@@ -119,3 +119,45 @@ export async function gemGen(key, model, body, { ms = 45000, onText = null, thin
   }
   throw first || httpErr(0, "no-model");
 }
+
+/* ---------- 🧑‍⚕️ «مجلس النماذج»: نموذج ثاني يراجع الأول ويصحّحه ---------- */
+// كلها اتصالات مباشرة من تلفون الطالب لمزوّد الذكاء الاصطناعي — صفر قراءات وصفر كتابات على Firebase
+export const parseJSON = (t) => { const s = String(t || "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim(); try { return JSON.parse(s); } catch {} const m = s.match(/\{[\s\S]*\}/); if (m) try { return JSON.parse(m[0]); } catch {} return null; };
+// المراجعة تستاهل بس للجواب الدراسي اللي بيه معلومات تنحفظ (مو تحية أو جواب قصير)
+export const worthCheck = (intent, ans) => (intent === "study" || intent === "mix") && String(ans || "").length >= 220;
+export const CHECK_SYS = `You are a strict senior medical examiner reviewing a tutor's answer for 3rd-year medical students. Find ONLY real factual errors: wrong mechanisms, drugs, doses, classifications, numbers, lab values, associations, or a wrong MCQ answer key. Ignore style, language, missing extras and minor simplifications. If HANDOUT text is given, the handout is the reference for this exam. Reply with JSON only: {"ok":true|false,"issues":[{"wrong":"<the exact wrong claim, short>","right":"<the correct fact, short>","why":"<one line>"}]} (max 5 issues; ok=true and empty issues if nothing is factually wrong).`;
+export const checkMsg = (q, ans, src = "") => `${src ? `HANDOUT (reference):\n${String(src).slice(0, 6000)}\n\n` : ""}STUDENT QUESTION:\n${String(q).slice(0, 1500)}\n\nTUTOR ANSWER TO REVIEW:\n${String(ans).slice(0, 7000)}`;
+export function parseCheck(t) {
+  const j = parseJSON(t); if (!j || typeof j !== "object") return null;
+  const issues = (Array.isArray(j.issues) ? j.issues : []).filter((x) => x && x.wrong && x.right).slice(0, 5).map((x) => ({ wrong: String(x.wrong).slice(0, 300), right: String(x.right).slice(0, 300), why: String(x.why || "").slice(0, 300) }));
+  return { ok: !issues.length, issues };
+}
+export const FIX_SYS = `You wrote the ANSWER below for a medical student. A second, independent model flagged possible factual errors. Judge each flag yourself against the HANDOUT (if given) and standard medical textbooks. Fix ONLY the flags that are truly errors; reject flags that are wrong. Keep everything else in the answer exactly as it is (same Iraqi Arabic dialect, same English medical terms, same markdown, same [[lec:ID]] codes). Reply with JSON only: {"answer":"<full corrected answer>","fixed":["<short Arabic note of each real fix>"],"rejected":["<short note of each flag you rejected>"]}`;
+export const fixMsg = (q, ans, issues, src = "") => `${src ? `HANDOUT (reference):\n${String(src).slice(0, 6000)}\n\n` : ""}QUESTION:\n${String(q).slice(0, 1500)}\n\nANSWER:\n${ans}\n\nFLAGS FROM THE SECOND MODEL:\n${issues.map((x, i) => `${i + 1}. "${x.wrong}" → should be "${x.right}" (${x.why})`).join("\n")}`;
+export function parseFix(t, orig) {
+  const j = parseJSON(t); if (!j || typeof j.answer !== "string" || j.answer.trim().length < Math.min(120, String(orig).length * 0.5)) return null;
+  return { answer: j.answer.trim(), fixed: (j.fixed || []).map(String).slice(0, 5), rejected: (j.rejected || []).map(String).slice(0, 5) };
+}
+// MCQ بالعمى: النموذج الثاني يحل الأسئلة بدون ما يشوف مفتاح الأجوبة، والاختلاف = سؤال مشكوك
+export const BLIND_SYS = `You are an expert medical examiner. Solve each single-best-answer MCQ independently. Reply with JSON only: {"answers":[<0-based index of the best option for each question, in order>]}`;
+export const blindMsg = (qs) => qs.map((q, i) => `Q${i + 1}. ${q.q}\n${q.o.map((o, k) => `${k}) ${o}`).join("\n")}`).join("\n\n");
+export function blindDisagree(qs, t) {
+  const j = parseJSON(t), a = j && Array.isArray(j.answers) ? j.answers : null; if (!a || a.length !== qs.length) return null;
+  return qs.map((q, i) => (Number.isInteger(+a[i]) && +a[i] !== +q.a ? +a[i] : -1));
+}
+// حد يومي للمراجعة بكل جهاز (حتى الحصة المجانية مالت المزوّدين ما تخلص بسرعة)
+export const COUNCIL_DAILY = 30;
+export function councilBudget(ls) {
+  const d = new Date().toDateString(); let q = {}; try { q = JSON.parse(ls.getItem("mucom50.aicouncil") || "{}") || {}; } catch {}
+  if (q.d !== d) q = { d, n: 0 };
+  return { left: COUNCIL_DAILY - q.n, use: () => { q.n++; try { ls.setItem("mucom50.aicouncil", JSON.stringify(q)); } catch {} } };
+}
+// منو يراجع: أي مزوّد من غير عائلة (Groq/OpenRouter/…) أول، وإذا ماكو غير Gemini نستعمل نموذج Gemini ثاني (أضعف كمراجعة)
+export function pickChecker(list, primaryModel, isCooled = () => false) {
+  const other = list.filter((p) => p.kind !== "gemini" && !isCooled(p));
+  if (other.length) return { ...other[0], diverse: true };
+  const g = list.find((p) => p.kind === "gemini"); if (!g) return null;
+  const pm = primaryModel || g.model || "gemini-flash-latest";
+  const m = ["gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].find((x) => x !== pm && !isCooled({ ...g, model: x }));
+  return m ? { ...g, model: m, name: "Gemini (" + m + ")", diverse: false } : null;
+}

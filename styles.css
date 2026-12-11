@@ -717,6 +717,10 @@ html, body{overflow-x:hidden;max-width:100%}
 .qr .qr-ask{margin-top:8px}
 .msg li.kv{display:grid;grid-template-columns:minmax(80px,34%) 1fr;gap:8px;padding:3px 0}.msg li.kv .k{font-weight:700;font-size:.82rem;color:var(--notice,#A8803A)}
 .msg .md-co.warn{color:var(--ink)}
+.ai-rev{display:block;margin-top:8px;padding:6px 10px;border-radius:10px;font-size:.76rem;background:var(--card);border:1px solid var(--line);color:var(--muted)}
+.ai-rev.run{animation:pulse 1.4s infinite}.ai-rev.ok{color:var(--ink)}.ai-rev summary{cursor:pointer;font-weight:700;color:var(--ink)}.ai-rev ul{margin:6px 0 0;padding-inline-start:18px}
+.ai-rev.fix{border-color:var(--notice,#A8803A)}.ai-rev.doubt{border-color:#C0563B}
+.gq-doubt{outline:1px solid #C0563B;border-radius:10px}.gq-warn{margin:4px 0 0;font-size:.8rem;color:#C0563B;font-weight:700}
 
 
 /* ===================== الشريط العلوي الجديد: الشعار بالنص + أزرار واضحة ===================== */
