@@ -1,5 +1,6 @@
 {
- "action": "inspect",
- "note": "فحص قواعد Realtime Database قبل إضافة بلوك اللعبتين (قراءة بس)",
- "at": "2026-12-11T18:12:30Z"
+ "action": "publish",
+ "from": "652d7d8d53270f7aed517554d0fa26dc466967800aa62d0d45e6ca4c22f76632",
+ "note": "بلوك اللعبتين (🧱 pix + 🎆 fw + staff/mem) — بموافقة حسن",
+ "at": "2026-12-11T18:35:20Z"
 }
