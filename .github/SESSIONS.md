@@ -9,7 +9,7 @@
   - **`js/studio.js`:** `window.open` بس لروابط `https://`.
   - **`index.html` + `hx/index.html`:** CSP `frame-src` صار `https://mucom50.firebaseapp.com` بس.
   - **قواعد v6.6 (`.github/rules/sec-v6g.json`، انشرت عبر `publish.json`):** الدرجات تنقرا بس لصاحب الكود الحاجز بالقائمة؛ ربط الكود يمر على `freeClaim`؛ `diag` و`subq` و`tokens` ما تنكتب من حساب Google بلا حساب بالمنصة. اختبار `tests/rules/v66.test.mjs` 19/19.
-  - **للرجوع:** `publish.json` ← `rollback` ويا `at` جديد. **للمحادثة الثانية:** أي نسخة قواعد جديدة تنبني على v6.6.
+  - **انشرت 13:56:** المنشور هسة v6.6 (بصمة `7ad0af7dc404`، مسجّلة بـ `rules_publish.py`/`rules_check.py`/`health.py`). **للرجوع:** `publish.json` ← `rollback` ويا `at` جديد. **للمحادثة الثانية:** أي نسخة قواعد جديدة تنبني على v6.6.
 
 - **(المنصة) 💜 «الوضع البنفسجي» — شكل ثاني للمنصة يختاره الطالب (طلب حسن 10:57) — `sw` v334، بدون قراءات ولا قواعد:**
   - **الملفات:** `js/skin.js` (التبديل، الحفظ بـ `localStorage` `mucom50.skin`، خط Cairo للعناوين، لون شريط التلفون)، `js/skinart.js` (رسومات SVG أصلية تنحمل بالبنفسجي بس)، `js/frame.js` يحط `html[data-skin=plum]` قبل أول رسمة.

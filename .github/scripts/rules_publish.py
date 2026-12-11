@@ -23,8 +23,9 @@ V6C = "4f6ff919ea9e43731805f7ecd0a245c0f644243836c01fc6224a73c280b82dd1"   # v6.
 V6D = "ce7f163131095eab22b61a8495314bda524759097f1b01b6331860c2108a10fb"   # v6.3 = v6.2 + sec-v6d.json (رقم نسخة الحزمة بنفس دفعة كتابتها أو مسحها) — انتشرت 2026-12-07
 V6E = "9e2468995e65730b4e023fb20b0ae7b7ad004225610debe59945654ffbb9c5bc"   # v6.4 = v6.3 + sec-v6e.json (ملاحظات الطلبة بيها لحد 4 صور، وملاحظة بصورة بس + 🎄 شجرة الدفعة xmas/tree)
 V6F = "fde328cafa4bce5a05e45f84606e548f8687e1054875873e0b4071a94465ec84"   # v6.5 = v6.4 + sec-v6f.json (🎄 الكرة باسم الطالب الحقيقي بس — «مجهول» انشال)
-NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5", V6: "v6", V6B: "v6.1", V6C: "v6.2", V6D: "v6.3", V6E: "v6.4", V6F: "v6.5"}
-PREV = {V6F: V6E, V6E: V6D, V6D: V6C, V6C: V6B, V6B: V6, V6: V5, V5: V4, V4: V3, V3: V1}   # الرجوع: v6.5 ← v6.4 ← v6.3 ← v6.2 ← v6.1 ← v6 ← v5 ← v4 ← v3 ← v1
+V6G = "7ad0af7dc404d2bc17b5cda841b24e02f07547c3a5a2a73cc29cff5297cf3525"   # v6.6 = v6.5 + sec-v6g.json (🛡️ الدرجات لصاحب الكود الحاجز بس، diag/subq/tokens تحتاج حساب بالمنصة)
+NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5", V6: "v6", V6B: "v6.1", V6C: "v6.2", V6D: "v6.3", V6E: "v6.4", V6F: "v6.5", V6G: "v6.6"}
+PREV = {V6G: V6F, V6F: V6E, V6E: V6D, V6D: V6C, V6C: V6B, V6B: V6, V6: V5, V5: V4, V4: V3, V3: V1}   # الرجوع: v6.6 ← v6.5 ← v6.4 ← v6.3 ← v6.2 ← v6.1 ← v6 ← v5 ← v4 ← v3 ← v1
 API = "https://firebaserules.googleapis.com/v1"
 ROOT = os.environ.get("GITHUB_WORKSPACE", ".")
 OUT = os.environ.get("OUT", "")
