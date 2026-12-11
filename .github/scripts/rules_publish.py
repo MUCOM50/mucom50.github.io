@@ -27,8 +27,9 @@ V6G = "7ad0af7dc404d2bc17b5cda841b24e02f07547c3a5a2a73cc29cff5297cf3525"   # v6.
 V6H = "22cfb9a95e6c5a6d3d1508489e2857b521519dab1bab4a3c364b9f38d951fc91"   # v6.7 = v6.6 + sec-v6h.json (🛡️ 60 صورة باليوم للطالب، زرّين طوارئ up/reg، المرفوض ينقطع كلياً)
 V6I = "f0edb4dc140ada4ed9a50cc03d0de7844b35c6cf3f45b2039a07a63466acb948"   # v6.8 = v6.7 + sec-v6i.json (🎅 Secret Santa: santa/main — تسجيل، سحب بالسيرفر، كشف بوقته، رسائل مجهولة، جدار)
 V6J = "f980607eff3328f485869b56c34a7402bcdb3bbf1f45158373f46cbdd2acaa15"   # v6.9 = v6.8 + sec-v6j.json (🎨 لوحة الدفعة: pix/main — مربع واحد بكل كتابة وعدّاد يومي؛ 🎆 ألعاب نارية رأس السنة: fw/{y})
-NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5", V6: "v6", V6B: "v6.1", V6C: "v6.2", V6D: "v6.3", V6E: "v6.4", V6F: "v6.5", V6G: "v6.6", V6H: "v6.7", V6I: "v6.8", V6J: "v6.9"}
-PREV = {V6J: V6I, V6I: V6H, V6H: V6G, V6G: V6F, V6F: V6E, V6E: V6D, V6D: V6C, V6C: V6B, V6B: V6, V6: V5, V5: V4, V4: V3, V3: V1}   # الرجوع: v6.9 ← v6.8 ← v6.7 ← v6.6 ← v6.5 ← v6.4 ← v6.3 ← v6.2 ← v6.1 ← v6 ← v5 ← v4 ← v3 ← v1
+V6K = "dccb1ee53b5f9c2c5ef1f1608685945dbc58175d24e785af9199d119e9abdd10"   # v6.10 = v6.9 + sec-v6k.json (🧱 لوحة الدفعة pix/main انشالت — مسكّرة؛ حسن 2026-12-11 «نظّفه كله»)
+NAME = {V1: "v1", V3: "v3", V4: "v4", V5: "v5", V6: "v6", V6B: "v6.1", V6C: "v6.2", V6D: "v6.3", V6E: "v6.4", V6F: "v6.5", V6G: "v6.6", V6H: "v6.7", V6I: "v6.8", V6J: "v6.9", V6K: "v6.10"}
+PREV = {V6K: V6J, V6J: V6I, V6I: V6H, V6H: V6G, V6G: V6F, V6F: V6E, V6E: V6D, V6D: V6C, V6C: V6B, V6B: V6, V6: V5, V5: V4, V4: V3, V3: V1}   # الرجوع: v6.10 ← v6.9 ← v6.8 ← v6.7 ← v6.6 ← v6.5 ← v6.4 ← v6.3 ← v6.2 ← v6.1 ← v6 ← v5 ← v4 ← v3 ← v1
 API = "https://firebaserules.googleapis.com/v1"
 ROOT = os.environ.get("GITHUB_WORKSPACE", ".")
 OUT = os.environ.get("OUT", "")

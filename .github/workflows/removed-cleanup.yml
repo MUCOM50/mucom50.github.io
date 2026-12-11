@@ -1,0 +1,24 @@
+# 🧽 تنظيف بيانات الميزات اللي انشالت من المنصة (🧱 لوحة الدفعة بـ Firestore) — شوف .github/scripts/removed_cleanup.py
+#  بـ commit على .github/cleanup/request.json بس (ويا وقت جديد)، بموافقة حسن. السجل أعداد بس.
+name: removed-cleanup
+on:
+  push:
+    branches: [main]
+    paths: [".github/cleanup/request.json"]
+permissions: {}
+concurrency: { group: removed-cleanup, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, sparse-checkout: .github }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - name: Cleanup
+        env:
+          SA: "${{ secrets.FIREBASE_SA }}"
+        run: python3 .github/scripts/removed_cleanup.py
