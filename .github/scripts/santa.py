@@ -92,6 +92,7 @@ def main(db, now, fs, log=print):
     if not draw_at or not reveal_at: log("santa: الأوقات ناقصة"); return {"state": "bad"}
     flags = dict(ev.get("ann") or {}); out = {"state": "open"}
     budget = ev.get("budget") or "5–7 آلاف"
+    log(f"santa: السحب {day_ar(draw_at)} · الكشف {day_ar(reveal_at)} · {budget} · تبليغات: {','.join(k for k in ('reg', 'draw', 'reveal') if flags.get(k)) or '-'}")   # أوقات عامة بس
 
     T_REG, T_DRAW, T_REV = "🎅 Secret Santa — التسجيل مفتوح!", "🎲 السحب صار — شوف منو طلعلك!", "🎉 اليوم يوم Secret Santa!"
     reg_body = (f"كل واحد يشارك يطلعله اسم شخص من مجموعته العملية بالسحب، ويشتريله هدية صغيرة بدون ما يكشف نفسه 🤫\n\n"
