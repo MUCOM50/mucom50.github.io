@@ -40,8 +40,13 @@ function registerSW() {
   const p = new URLSearchParams(h.slice(1)), st = p.get("state") || "";
   if (!st.startsWith("up:")) return;
   try {
+    // 🛡️ لازم الرقم العشوائي اللي حفظه connectDrive بنفس الجهاز — غيره = رابط مزوّر، ينشال وما ينحفظ شي
+    let o = {}; try { o = JSON.parse(st.slice(3) || "{}") || {}; } catch {}
+    const want = sessionStorage.getItem("mucom50.gnonce"); sessionStorage.removeItem("mucom50.gnonce");
+    if (!want || o._n !== want) { history.replaceState(null, "", location.pathname + location.search); return; }
+    delete o._n;
     if (p.get("access_token")) sessionStorage.setItem("mucom50.gtok", JSON.stringify({ t: p.get("access_token"), exp: Date.now() + (+p.get("expires_in") || 3600) * 1000 }));
-    sessionStorage.setItem("mucom50.upresume", JSON.stringify({ ...JSON.parse(st.slice(3) || "{}"), err: p.get("error") || "" }));
+    sessionStorage.setItem("mucom50.upresume", JSON.stringify({ ...o, err: p.get("error") || "" }));
   } catch {}
   history.replaceState(null, "", location.pathname + location.search);
 })();

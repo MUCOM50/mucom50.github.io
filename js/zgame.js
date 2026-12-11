@@ -268,10 +268,21 @@ JSON only: {"q":[{"q":"stem","o":["A","B","C","D"],"a":0}]}` }] }], "Reply with 
     play(b, { t: l.title, q: Q }, null);
   } catch (e) { $("#zd-b", b).innerHTML = `<p class="zc-s">${e.message === "off" ? "المساعد الذكي مو مفعّل هسة" : e.message === "daily" ? "خلصت طاقتك اليوم ⚡" : "ما گدر يجهّز الأسئلة — جرّب مرة ثانية"}</p>`; }
 }
+const dNum = (v, max) => Math.min(max, Math.max(0, Math.floor(+v) || 0));
+const dSide = (x, n) => ({ n: String((x && x.n) || "").slice(0, 40), s: dNum(x && x.s, n), ms: dNum(x && x.ms, 36e5) });
+function duelClean(D) {
+  const q = D.q.filter((x) => x && typeof x.q === "string" && Array.isArray(x.o) && x.o.length >= 2 && x.o.length <= 6)
+    .slice(0, 10).map((x) => ({ q: x.q.slice(0, 220), o: x.o.map((y) => String(y).slice(0, 90)), a: dNum(x.a, x.o.length - 1) }));
+  const out = { v: 1, t: String(D.t || "").slice(0, 140), q, ...dSide(D, q.length) };
+  if (D.r) out.r = dSide(D.r, q.length);
+  return out;
+}
 // يفتح من الرابط #duel/...
 export function duelOpen(code) {
   let D; try { D = b64d(code); } catch { return toast("رابط المبارزة مو صحيح", "err"); }
   if (!D || !Array.isArray(D.q)) return toast("رابط المبارزة مو صحيح", "err");
+  D = duelClean(D); // 🛡️ الرابط يكتبه أي واحد: كل رقم يصير رقم، وكل سؤال لازم شكله صحيح (چانت النتيجة تنحط بالصفحة بدون فحص)
+  if (!D.q.length) return toast("رابط المبارزة مو صحيح", "err");
   const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("arena", 16)} <span>مبارزة</span></p><h2 dir="auto">${esc(D.t || "")}</h2></div><div id="zd-b"></div></div>`, "full");
   if (D.r) return result(b, D); // رابط فيه النتيجتين
   $("#zd-b", b).innerHTML = `<div class="zd-intro"><p class="zc-s"><b>${esc(D.n || "صديقك")}</b> يتحداك: ${D.q.length} أسئلة من نفس المحاضرة. جاوب بأسرع وقت — الأصح يفوز، وإذا تعادلتوا الأسرع.</p><button class="zx-go" id="zd-go">${zi("arena", 18)}<span>اقبل التحدي</span></button></div>`;
