@@ -3,6 +3,7 @@ import { CATEGORIES, NOW, DEMO, MAIN_GROUPS } from "./data.js";
 import { APP } from "./config.js";
 import { S, audit, isExpired } from "./state.js";
 import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons } from "./ui.js";
+import { skinToggle, bindSkinToggle, fillArt } from "./skin.js"; // 💜 شكل المنصة
 const safeHref = (u) => { const s = String(u || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s : "#"; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 export const DEFAULT_SITE = {
@@ -50,11 +51,12 @@ export function landingHtml(site, anns, preview = false) {
   return `<div class="landing lx">
     <header class="lx-top">
       <div class="lx-brand"><img src="icons/logo-160.webp" alt="" width="34" height="34"><span>MUCOM 50</span></div>
-      ${preview ? "" : `<button class="lx-in" id="g-top">دخول</button>`}
+      ${preview ? "" : `${skinToggle("in-lx")}<button class="lx-in" id="g-top">دخول</button>`}
     </header>
     ${site.notice ? `<div class="lx-notice">${esc(site.notice)}</div>` : ""}
     <section class="lx-hero">
       <div class="lx-pat" aria-hidden="true"></div>
+      <div class="lx-pl"><p class="lx-pl-k" dir="ltr">MUCOM 50 · BATCH 50</p><h1 class="lx-pl-h">دفعتك كلها،<br><em>بمكان واحد.</em></h1><div class="lx-pl-art" data-art="landing" aria-hidden="true"></div></div>
       <div class="lx-crest"><span class="lx-ring"></span><img src="icons/logo-320.webp" alt="شعار الدفعة 50 — كلية الطب، الجامعة المستنصرية" width="320" height="320"></div>
       <p class="lx-eyebrow" dir="ltr">AL-MUSTANSIRIYAH UNIVERSITY · COLLEGE OF MEDICINE</p>
       <h1 dir="ltr">MUCOM <em>50</em></h1>
@@ -93,6 +95,7 @@ export async function renderLanding(app, onLogin, guest) {
 }
 function bind(app, onLogin) {
   import("./xmas.js").then((m) => m.landing(app)).catch(() => {}); // 🎄 ثلج الأعياد
+  bindSkinToggle(app); fillArt(app); // 💜 شكل المنصة
   ["#g", "#g-top", "#g-new"].forEach((id) => { const b = $(id, app); if (b) b.onclick = onLogin; });
   const gg = $("#g-guest", app); if (gg) gg.onclick = () => onGuest && onGuest();
   // الأقسام تطلع بهدوء وانت تنزل بالصفحة

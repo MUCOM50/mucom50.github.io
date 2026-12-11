@@ -11,6 +11,7 @@ import { renderTickets, openNew as openTicketForm } from "./tickets.js";
 const renderAdmin = (...a) => import("./admin.js").then((m) => m.renderAdmin(...a));
 import { renderLectures, openPath, openLectureById, lecLevel, lecBack, openIndex } from "./lectures.js";
 import { renderLanding } from "./site.js";
+import { initSkin, skinToggle, bindSkinToggle, fillArt } from "./skin.js"; // 💜 شكل المنصة (ذهبي / بنفسجي)
 import { openSearch, openAssistant } from "./ai.js";
 // 🔷 شعار Gemini الرسمي من سيرفرات Google نفسها (مو مرسوم هنا) — وإذا ما حمّل (بدون نت): يرجع رمز البريق
 const GEMINI_LOGOS = ["https://www.gstatic.com/images/branding/productlogos/gemini_2025/v1/web-24dp/logo_gemini_2025_color_2x_web_24dp.png", "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg"], GEMINI_LOGO = GEMINI_LOGOS[0];
@@ -227,6 +228,7 @@ export function hideSplash() {
   sp.classList.add("out"); setTimeout(() => sp.remove(), 700);
 }
 setTimeout(hideSplash, 15000); // أمان: ما تبقى عالقة إذا صار خطأ
+initSkin(); // 💜 لون شريط التلفون + خط الوضع البنفسجي (إذا مختار)
 export function render() {
   const app = $("#app");
   if (!(S.user && !S.guest && S.profile === undefined)) requestAnimationFrame(hideSplash);
@@ -680,6 +682,7 @@ function renderFeed() {
   $("#fh-back").onclick = () => { S.arch = false; S.cat = "all"; S.q = ""; $("#q").value = ""; $("#fsearch").hidden = true; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x.dataset.cat === "all")); renderFeedList(); };
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   if (!S.guest) contRow();
+  bindSkinToggle($("#view")); fillArt($("#view"));
   renderFeedList();
   import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
 }
@@ -786,8 +789,9 @@ function greeting() {
   const g = h < 5 ? "تصبح على خير" : h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
   const first = esc(String((S.profile && (S.profile.officialName || S.profile.name)) || "").trim().split(/\s+/)[0] || "");
   const day = new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long" });
-  return `<div class="hello"><div><p class="hello-day">${esc(day)}</p><h2>${g}${first ? "، " + first : ""} <span class="wave">👋</span></h2></div>
-    <span class="hello-badge" id="hb" hidden></span><button class="hello-tk" data-gotk aria-label="طلباتي">📨 طلباتي<i class="tk-dot" id="tk-dot" ${(() => { try { return +localStorage.getItem("mucom50.newReplies") > 0 ? "" : "hidden"; } catch { return "hidden"; } })()}></i></button></div>
+  return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}</div>
+    <div class="hello-art" data-art="hero" aria-hidden="true"></div>
+    <div class="hello-act"><span class="hello-badge" id="hb" hidden></span><button class="hello-tk" data-gotk aria-label="طلباتي">📨 طلباتي<i class="tk-dot" id="tk-dot" ${(() => { try { return +localStorage.getItem("mucom50.newReplies") > 0 ? "" : "hidden"; } catch { return "hidden"; } })()}></i></button></div></div>
     <div class="online" id="online" ${S.online ? "" : "hidden"}><i></i><span>${S.online ? onlineText(S.online) : ""}</span></div>`;
 }
 const needsAck = (a) => !S.guest && a.requireAck && !(S.reads.get(a.id) || {}).ack;
@@ -846,7 +850,7 @@ function renderFeedList() {
     if (!cur.length) {
       const last = vis.reduce((m, a) => (!m || (a.createdAt || 0) > (m.createdAt || 0) ? a : m), null);
       el.innerHTML = vis.length || S.moreOlder
-        ? `<button class="ann-none" id="to-arch" type="button"><i>📣</i><span><b>ماكو تبليغات جديدة</b><small>${last ? `آخر تبليغ ${esc(ago(last.createdAt))} · ` : ""}القديمة كلها محفوظة</small></span><em>📜 السابقة ‹</em></button>`
+        ? `<button class="ann-none" id="to-arch" type="button"><i>📣</i><span class="an-art" data-art="spot" aria-hidden="true"></span><span><b>ماكو تبليغات جديدة</b><small>${last ? `آخر تبليغ ${esc(ago(last.createdAt))} · ` : ""}القديمة كلها محفوظة</small></span><em>📜 السابقة ‹</em></button>`
         : `<div class="ann-none quiet"><i>📣</i><span><b>${S.guest ? "ماكو تبليغات عامة هسة" : "ماكو تبليغات بعد"}</b></span></div>`;
     } else {
       el.innerHTML = cur.map(cardHtml).join("") + (old > 0 || S.moreOlder ? `<button class="ann-prev" id="to-arch" type="button">📜 التبليغات السابقة${old > 0 ? ` <b>${old}</b>` : ""} ‹</button>` : "");
@@ -877,7 +881,7 @@ function renderFeedList() {
   if (shown.some((a) => a.img)) import("./annimg.js").then((m) => m.hydrateImgs(el));
   if (shown.length && !S.guest) import("./react.js").then((m) => m.hydrateRx(el));
   const ob = $("#older"); if (ob) ob.onclick = () => loadOlder(ob);
-  observeSeen(el);
+  observeSeen(el); fillArt(el);
 }
 // 📖 «كمّل من وين وكفت»: آخر محاضرة فتحتها (من التلفون نفسه، صفر قراءات) + الزون
 function contRow() {
@@ -1070,6 +1074,7 @@ function renderMe() {
       ${!standalone ? `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="warn">مو مضاف للشاشة الرئيسية</small></span><button class="btn sm primary" id="install">إضافة</button></div>` : `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="ok">مضاف للشاشة الرئيسية ✓</small></span></div>`}
       ${apkRow()}
       <div class="me-row"><i>✏️</i><span><strong>بياناتي</strong><small>${p.status === "pending" ? "تكدر تعدّلها قبل القبول" : "لتعديل الاسم أو الكروب قدّم طلب"}</small></span>${p.status === "pending" ? `<button class="btn sm" id="edit">تعديل</button>` : `<button class="btn sm ghost" id="req">طلب تعديل</button>`}</div>
+      <div class="me-row me-skin"><i>🎨</i><span><strong>شكل المنصة</strong><small>ذهبي (الأصلي) أو بنفسجي — يتغيّر فوراً</small></span>${skinToggle("in-me")}</div>
       <div class="me-row"><i>🔄</i><span><strong>تحديث المنصة</strong><small>إذا شي ما يطلع صح</small></span><button class="btn sm ghost" id="hard">تحديث</button></div>
     </div>
 
@@ -1107,6 +1112,7 @@ function renderMe() {
   const i1 = $("#install"); if (i1) i1.onclick = installHelp;
   const ap = $("#apk"); if (ap) ap.onclick = apkSheet;
   const i2 = $("#install2"); if (i2) i2.onclick = installHelp;
+  bindSkinToggle($("#view"));
   $("#hard").onclick = async () => {
     try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {}
     try { Object.keys(localStorage).filter((k) => /^mucom50\.(c|uc|rc|my|qidx|qb)\b/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch {}
