@@ -28,7 +28,7 @@ const move = (u, k, v, { n = 1, d, pre, first = false, log = true, mine = true, 
   return db(u).ref("pix/main").update({ ...up, ...(extra || {}) });
 };
 const resetMe = (u, o = {}) => admin((x) => x.ref(`pix/main/u/${u}`).update({ t: Date.now() - H, ...o }));
-const val = (p) => admin(async (x) => (await x.ref(p).get()).val());
+const val = async (p) => { let v; await admin(async (x) => { v = (await x.ref(p).get()).val(); }); return v; }; // withSecurityRulesDisabled ما يرجّع قيمة
 const fwPut = (u, t, add, { p = false } = {}) => db(u).ref("fw/2027").update({ [`u/${u}`]: { t, at: TS }, "s/n": INC(add), ...(p ? { "s/p": INC(1) } : {}) });
 let got = null;
 
