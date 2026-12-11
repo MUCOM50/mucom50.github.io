@@ -3,7 +3,7 @@
 الأحدث فوق. التعليمات الثابتة وتوزيع الملفات بـ `CLAUDE.md` بجذر المستودع.
 
 ## 2026-12-11
-- **(المنصة) 🔧 نماذج Groq/Cerebras المسحوبة (طلب حسن 16:12، صورة خطأ «llama-3.3-70b-versatile does not exist») — فرع `groq-model-dec11`، `sw` v341، بدون قواعد:**
+- **(المنصة) 🔧 نماذج Groq/Cerebras المسحوبة (طلب حسن 16:12، صورة خطأ «llama-3.3-70b-versatile does not exist») — **انشر 16:16 بموافقة حسن**، `sw` v341، بدون قواعد:**
   - Groq سحب `llama-3.3-70b-versatile` و`llama-3.1-8b-instant` (16 آب 2026، البديل الرسمي `openai/gpt-oss-120b`). `js/aiproviders.js`: `RETIRED` + `liveModel` يحوّل الأسماء المسحوبة لبديلها تلقائياً (المساعد و **Hx50** والإعدادات المحفوظة القديمة كلها تشتغل بدون تغيير)، و`oaiBody` يعطي gpt-oss على Groq/Cerebras `reasoning_effort:"low"` و+512 توكن فوق الحد (تفكيره ينحسب من الحد). `callProvider` و`fbChat` (`js/ai.js`) يستعملونه. الافتراضي الجديد لـ Groq: `openai/gpt-oss-120b`، ولـ OpenRouter الاحتياطي `openrouter/free`. فحص: `tests/ai/providers.test.mjs`.
 
 - **(المنصة) 🧠 Gemma + تناوب المراجعين (طلب حسن 15:50) — **انشر 16:09 بموافقة حسن ويا «مجلس النماذج»**، `sw` v340، بدون قواعد، صفر قراءات/كتابات زايدة على Firebase:**
