@@ -48,6 +48,8 @@ const CASES = [
   ["صاحب صلاحية المحاضرات يرفع بدون عدّاد", () => setDoc(doc(db("aca"), "nimg/a1"), { d: IMG, uid: "aca", lec: "L1", at: serverTimestamp() }), true],
   ["الكادر يرفع بدون عدّاد", () => setDoc(doc(db("boss"), "hubpicd/b1"), { d: IMG, uid: "boss" }), true],
   ["📝 ملاحظة طالب عادية (كلشي شغّال)", () => contrib("real", "n1"), true],
+  ["📝 ملاحظة طالب بيها 4 صور (مثل قبل)", async () => { await admin(async (x) => { for (const k of ["x1", "x2", "x3", "x4"]) await setDoc(doc(x, `nimg/${k}`), { d: IMG, uid: "real", lec: "L1", at: Timestamp.now() }); });
+    return setDoc(doc(db("real"), "lectures/L1/contribs/n4"), { type: "note", title: "", body: "", url: "", uid: "real", authorName: "زينب علي حسين", subgroup: "A3", likes: [], createdAt: serverTimestamp(), imgs: ["x1", "x2", "x3", "x4"] }); }, true],
   ["🚨 زر «رفع الطلاب» مطفي: الطالب ما يرفع صورة", async () => { await emg({ up: true }); await seedRL("real", 1, H); return shot("real", "nimg/f1", { n: 2, k: "n:f1" }); }, false],
   ["🚨 زر «رفع الطلاب» مطفي: الطالب ما ينشر ملاحظة", () => contrib("real", "n2"), false],
   ["🚨 زر «رفع الطلاب» مطفي: الطالب ما يعدّل ملاحظته", () => updateDoc(doc(db("real"), "lectures/L1/contribs/c1"), { body: "تعديل" }), false],
