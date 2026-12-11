@@ -55,21 +55,28 @@ def ann(db, fs, title, body, expires=None, pinned=False):
     return r.id
 
 
-def sync(db, flags, key, title, body, expires, log):
-    """التبليغ اللي انضاف يتبع الفعالية: إذا الكادر غيّر الوقت أو الميزانية، نصّه وانتهاؤه يتحدّثون (بدون إشعار ثاني)"""
-    aid, d = flags.get(key + "Id"), None
+def find_ann(db, flags, key, title):
+    aid = flags.get(key + "Id")
     if aid:
         d = db.document(f"announcements/{aid}").get()
-        if not d.exists: d = None
-    if d is None:   # تبليغ قديم بدون معرّف محفوظ: ندوّره بين تبليغات البوت
-        try:
-            from google.cloud.firestore_v1.base_query import FieldFilter
-            q = db.collection("announcements").where(filter=FieldFilter("createdBy", "==", "santa-bot"))
-        except ImportError: q = db.collection("announcements").where("createdBy", "==", "santa-bot")   # الفحص المحلي
-        mine = [x for x in q.stream() if (x.to_dict() or {}).get("title") == title]
-        if not mine: return False
-        d = max(mine, key=lambda x: str((x.to_dict() or {}).get("createdAt") or ""))
-        flags[key + "Id"] = d.id
+        return d if d.exists else None
+    try:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+        q = db.collection("announcements").where(filter=FieldFilter("createdBy", "==", "santa-bot"))
+    except ImportError: q = db.collection("announcements").where("createdBy", "==", "santa-bot")   # الفحص المحلي
+    mine = [x for x in q.stream() if (x.to_dict() or {}).get("title") == title]
+    if not mine: return None
+    d = max(mine, key=lambda x: str((x.to_dict() or {}).get("createdAt") or "")); flags[key + "Id"] = d.id
+    return d
+
+
+def exists_ann(db, flags, key, title): return find_ann(db, flags, key, title) is not None
+
+
+def sync(db, flags, key, title, body, expires, log):
+    """التبليغ اللي انضاف يتبع الفعالية: إذا الكادر غيّر الوقت أو الميزانية، نصّه وانتهاؤه يتحدّثون (بدون إشعار ثاني)"""
+    d = find_ann(db, flags, key, title)
+    if d is None: return False   # انحذف (قرار الكادر) — ما نرجّعه
     x = d.to_dict() or {}
     if x.get("body") == body and x.get("expiresAt") == expires: return False
     db.document(f"announcements/{d.id}").update({"body": body, "expiresAt": expires}); bump(db)
@@ -87,10 +94,13 @@ def main(db, now, fs, log=print):
     ref = db.document(EV); snap = ref.get()
     if not snap.exists: log("santa: ماكو فعالية"); return {"state": "none"}
     ev = snap.to_dict() or {}
-    if not ev.get("on"): log("santa: الفعالية طافية"); return {"state": "off"}
+    flags = dict(ev.get("ann") or {}); out = {"state": "open"}
+    if not ev.get("on"):
+        # الكادر وقّفها: نأشّر حتى لما ترجع، تبليغ التسجيل (إذا انحذف وقت التوقيف) يطلع من جديد
+        if flags.get("reg") and not flags.get("paused"): ref.set({"ann": {**flags, "paused": True}}, merge=True)
+        log("santa: الفعالية طافية"); return {"state": "off"}
     draw_at, reveal_at = ev.get("drawAt"), ev.get("revealAt")
     if not draw_at or not reveal_at: log("santa: الأوقات ناقصة"); return {"state": "bad"}
-    flags = dict(ev.get("ann") or {}); out = {"state": "open"}
     budget = ev.get("budget") or "5–7 آلاف"
     log(f"santa: السحب {day_ar(draw_at)} · الكشف {day_ar(reveal_at)} · {budget} · تبليغات: {','.join(k for k in ('reg', 'draw', 'reveal') if flags.get(k)) or '-'}")   # أوقات عامة بس
 
@@ -102,12 +112,16 @@ def main(db, now, fs, log=print):
                  f"💰 الميزانية: {budget} دينار\n🎉 الكشف وتبادل الهدايا: {day_ar(reveal_at)}\n\nلا تكشف نفسك لأحد! 🎅")
     rev_body = f"جيبوا هداياكم وياكم 🎁\nالكشف ينفتح بالمنصة {day_ar(reveal_at)} — «سانتا مالتك كان…» 🎅\nوبعدها اكتب كلمة شكر وحط صورة بجدار الذكريات 💌"
 
+    # رجعت بعد توقيف: إذا تبليغ التسجيل انحذف، ينشر من جديد (بالأوقات الحالية). حذف بدون توقيف = قرار الكادر، نحترمه
+    if flags.pop("paused", None) and flags.get("reg") and now < draw_at and not exists_ann(db, flags, "reg", T_REG):
+        flags["reg"] = False; flags.pop("regId", None); log("santa: رجعت بعد توقيف وتبليغ التسجيل محذوف — ينشر من جديد")
+
     # 1) تبليغ التسجيل (وإذا الكادر غيّر الوقت أو الميزانية قبل السحب: يتحدّث نصّه)
     if not flags.get("reg") and now < draw_at:
         flags["regId"] = ann(db, fs, T_REG, reg_body, expires=draw_at, pinned=True)
-        flags["reg"] = True; ref.set({"ann": flags}, merge=True); log("santa: تبليغ التسجيل ✓")
+        flags["reg"] = True; ref.update({"ann": flags}); log("santa: تبليغ التسجيل ✓")
     elif flags.get("reg") and now < draw_at and sync(db, flags, "reg", T_REG, reg_body, draw_at, log):
-        ref.set({"ann": flags}, merge=True)
+        ref.update({"ann": flags})
 
     # 2) السحب
     if not ev.get("drawn") and now >= draw_at:
@@ -138,9 +152,9 @@ def main(db, now, fs, log=print):
         out.update(state="drawn", drawn=n, circles=len(circles), skipped=sum(skipped.values()))
         if not flags.get("draw"):
             flags["drawId"] = ann(db, fs, T_DRAW, draw_body, expires=reveal_at)
-            flags["draw"] = True; ref.set({"ann": flags}, merge=True); log("santa: تبليغ السحب ✓")
+            flags["draw"] = True; ref.update({"ann": flags}); log("santa: تبليغ السحب ✓")
     elif ev.get("drawn") and flags.get("draw") and now < reveal_at and sync(db, flags, "draw", T_DRAW, draw_body, reveal_at, log):
-        ref.set({"ann": flags}, merge=True)
+        ref.update({"ann": flags})
 
     # 3) يوم الكشف: تبليغ الصبح (من 7 الصبح بغداد بيوم الكشف)
     rd = bag(reveal_at)
@@ -149,10 +163,10 @@ def main(db, now, fs, log=print):
     gone = max(datetime(rd.year, rd.month, rd.day, 14, 0, tzinfo=BAG).astimezone(timezone.utc), reveal_at + timedelta(hours=2))
     if (ev.get("drawn") or out.get("state") == "drawn") and not flags.get("reveal") and min(morning, reveal_at) <= now < gone:
         flags["revealId"] = ann(db, fs, T_REV, rev_body, expires=gone, pinned=True)
-        flags["reveal"] = True; ref.set({"ann": flags}, merge=True); log("santa: تبليغ يوم الكشف ✓")
+        flags["reveal"] = True; ref.update({"ann": flags}); log("santa: تبليغ يوم الكشف ✓")
     elif flags.get("reveal") and now < gone and sync(db, flags, "reveal", T_REV, rev_body, gone, log):
-        ref.set({"ann": flags}, merge=True)
-    if flags != dict(ev.get("ann") or {}): ref.set({"ann": flags}, merge=True)   # مثلاً معرّف تبليغ قديم انلگه (حتى ما ندوّر عليه كل مرة)
+        ref.update({"ann": flags})
+    if flags != dict(ev.get("ann") or {}): ref.update({"ann": flags})   # مثلاً معرّف تبليغ قديم انلگه (حتى ما ندوّر عليه كل مرة)
     return out
 
 

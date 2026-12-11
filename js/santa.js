@@ -109,10 +109,11 @@ async function draw(ev) {
   if (ph === "off") body = `<div class="sn-card sn-c"><b>ماكو Secret Santa هسة</b><p>أول ما تنفتح يوصلك تبليغ 🎅</p></div>`;
   else if (ph === "over") body = `<div class="sn-card sn-c"><b>خلصت الفعالية 🎄</b><p>شكراً لكل اللي شاركوا 🤍</p></div>` + (await wallHtml(null));
   else if (ph === "open") body = await openView(ev, p);
-  else if (ph === "drawing") body = `<div class="sn-card sn-c"><div class="sn-spin">🎲</div><b>${p ? "جاري السحب…" : "التسجيل سكّر"}</b><p>${p ? "الظرف مالتك يوصل خلال دقايق — ارجع بعد شوية 🎁" : "هالمرة فاتتك — تكدر تتابع جدار الذكريات يوم الكشف 💌"}</p></div>`;
+  else if (ph === "drawing") body = `<div class="sn-card sn-c"><div class="sn-spin">🎲</div><b>${p ? "جاري السحب…" : "التسجيل سكّر"}</b><p>${p ? "الظرف مالتك يوصل قريباً — ارجع بعد شوية 🎁" : "هالمرة فاتتك — تكدر تتابع جدار الذكريات يوم الكشف 💌"}</p></div>`;
   else body = await drawnView(ev, p, ph);
   page.innerHTML = head + body + (staff ? await adminBox(ev) : "");
   bind(ev, p, ph);
+  if (staff && ph === "drawing") kick();
   // عدّاد حي (كل 30 ثانية) — ويقلب المرحلة وحده
   tick = setInterval(() => {
     if (shut()) return stop();
@@ -306,7 +307,7 @@ async function adminBox(ev) {
       <div class="sn-acts"><button class="sn-btn" type="submit">${ev ? "حفظ" : "🚀 شغّل الفعالية"}</button>
       ${ev ? `<button class="sn-tog ${ev.on ? "on" : ""}" type="button" id="sn-onoff">${ev.on ? "⏸️ وقّفها" : "▶️ رجّعها"}</button><button class="sn-tog" type="button" id="sn-nums">📊 الأرقام</button>` : ""}</div>
     </form><div id="sn-stats"></div>
-    <p class="sn-note">السحب يصير وحده من السيرفر بوقته (خلال ربع ساعة)، والتبليغات تطلع وحدها: التسجيل، السحب، يوم الكشف. محد — ولا الكادر — يشوف منو طلع لمنو.${ev && ev.drawn ? " ✓ السحب صار." : ""}</p></section>`;
+    <p class="sn-note">السحب يصير وحده من السيرفر بوقته (عادةً خلال ربع ساعة، وأحياناً لحد ساعة)، والتبليغات تطلع وحدها: التسجيل، السحب، يوم الكشف. محد — ولا الكادر — يشوف منو طلع لمنو.${ev && ev.drawn ? " ✓ السحب صار." : ""}</p></section>`;
 }
 async function kick() {
   try {
@@ -331,7 +332,7 @@ function bindAdmin(ev) {
     } catch (err) { console.warn(err); toast("ما انحفظ", "err"); }
   };
   const oo = $("#sn-onoff", page);
-  if (oo) oo.onclick = async () => { try { await S.api.update(EV, { on: !ev.on, by: uid(), at: NOW }); draw(await getEv(true)); } catch { toast("ما انحفظ", "err"); } };
+  if (oo) oo.onclick = async () => { try { await S.api.update(EV, { on: !ev.on, by: uid(), at: NOW }); toast(ev.on ? "⏸️ توقّفت" : "▶️ رجعت — التبليغ يطلع خلال دقايق"); kick(); draw(await getEv(true)); } catch { toast("ما انحفظ", "err"); } };
   const nb = $("#sn-nums", page);
   if (nb) nb.onclick = async () => {
     nb.disabled = true; const ks = await Promise.all(GS.map((g) => cnt(g))), el = $("#sn-stats", page);
@@ -348,7 +349,7 @@ export async function homeCard(view) {
   let ic = "🎅", t = "", s = "", cta = "افتح";
   if (ph === "open") { if (p) { ic = "✓"; t = "أنت مشارك بالـ Secret Santa"; s = `السحب بعد ${left(ev.drawAt)}`; } else { t = "Secret Santa — سجّل هسة!"; s = `التسجيل لحد ${dayLbl(ev.drawAt)} · هدية لشخص من مجموعتك 🤫`; cta = "سجّل"; } }
   else if (!p) { if (ph !== "reveal" || Date.now() > ev.revealAt + 3 * 864e5) return; t = "💌 جدار ذكريات Secret Santa"; s = "شوف شنو كتبوا الدفعة"; }
-  else if (ph === "drawing") { ic = "🎲"; t = "جاري السحب…"; s = "الظرف مالتك يوصل خلال دقايق"; }
+  else if (ph === "drawing") { ic = "🎲"; t = "جاري السحب…"; s = "الظرف مالتك يوصل قريباً"; }
   else if (ph === "drawn") { const a = await getA(); if (!a) return; if (!C().op) { ic = "🎁"; t = "ظرفك وصل!"; s = "افتحه وشوف منو طلعلك 🤫"; cta = "افتح"; } else { t = "مهمتك السرّية 🤫"; s = `${a.got ? "✓ الهدية جاهزة" : "اشتريت الهدية؟"} · الكشف بعد ${left(ev.revealAt)}`; } }
   else {
     if (Date.now() > goneAt(ev.revealAt, ev.revealAt + 3 * 864e5)) return;
