@@ -13,7 +13,7 @@ jobs:
   run:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
-    permissions: { contents: read }
+    permissions: { contents: read, actions: write }   # actions: يشغّل push.yml لما ينضاف تبليغ جديد (الإشعار يوصل هسة مو بموعده)
     steps:
       - name: Check secret
         id: chk
@@ -28,6 +28,11 @@ jobs:
       - if: steps.chk.outputs.ok == '1'
         run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
       - if: steps.chk.outputs.ok == '1'
+        id: santa
         name: Santa
         env: { SA: "${{ secrets.FIREBASE_SA }}" }
         run: python3 .github/scripts/santa.py
+      - if: steps.santa.outputs.posted == '1'
+        name: Send the new announcement's notification now
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh workflow run push.yml --ref main -R "$GITHUB_REPOSITORY"

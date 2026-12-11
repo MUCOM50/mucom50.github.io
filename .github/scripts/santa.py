@@ -41,11 +41,39 @@ def pairs(circle, rng):
     return [(order[i], order[(i + 1) % n]) for i in range(n)]
 
 
+POSTED = []   # تبليغات جديدة بهالتشغيلة ← santa.yml يشغّل push.yml فوراً (بدل ما ينتظر موعده)
+
+
+def bump(db): db.document("config/public").set({"annVer": int(datetime.now(timezone.utc).timestamp() * 1000)}, merge=True)
+
+
 def ann(db, fs, title, body, expires=None, pinned=False):
-    db.collection("announcements").add({
+    _, r = db.collection("announcements").add({
         "title": title, "body": body, "category": "general", "target": "all", "pinned": pinned, "requireAck": False, "public": False,
         "links": LINK, "expiresAt": expires, "createdBy": "santa-bot", "authorName": "الممثلية 🎅", "createdAt": fs.SERVER_TIMESTAMP})
-    db.document("config/public").set({"annVer": int(datetime.now(timezone.utc).timestamp() * 1000)}, merge=True)
+    bump(db); POSTED.append(title)
+    return r.id
+
+
+def sync(db, flags, key, title, body, expires, log):
+    """التبليغ اللي انضاف يتبع الفعالية: إذا الكادر غيّر الوقت أو الميزانية، نصّه وانتهاؤه يتحدّثون (بدون إشعار ثاني)"""
+    aid, d = flags.get(key + "Id"), None
+    if aid:
+        d = db.document(f"announcements/{aid}").get()
+        if not d.exists: d = None
+    if d is None:   # تبليغ قديم بدون معرّف محفوظ: ندوّره بين تبليغات البوت
+        try:
+            from google.cloud.firestore_v1.base_query import FieldFilter
+            q = db.collection("announcements").where(filter=FieldFilter("createdBy", "==", "santa-bot"))
+        except ImportError: q = db.collection("announcements").where("createdBy", "==", "santa-bot")   # الفحص المحلي
+        mine = [x for x in q.stream() if (x.to_dict() or {}).get("title") == title]
+        if not mine: return False
+        d = max(mine, key=lambda x: str((x.to_dict() or {}).get("createdAt") or ""))
+        flags[key + "Id"] = d.id
+    x = d.to_dict() or {}
+    if x.get("body") == body and x.get("expiresAt") == expires: return False
+    db.document(f"announcements/{d.id}").update({"body": body, "expiresAt": expires}); bump(db)
+    log(f"santa: تبليغ «{key}» تحدّث (الأوقات أو الميزانية تغيّرت)"); return True
 
 
 def bag(t): return t.astimezone(BAG)
@@ -65,14 +93,20 @@ def main(db, now, fs, log=print):
     flags = dict(ev.get("ann") or {}); out = {"state": "open"}
     budget = ev.get("budget") or "5–7 آلاف"
 
-    # 1) تبليغ التسجيل
+    T_REG, T_DRAW, T_REV = "🎅 Secret Santa — التسجيل مفتوح!", "🎲 السحب صار — شوف منو طلعلك!", "🎉 اليوم يوم Secret Santa!"
+    reg_body = (f"كل واحد يشارك يطلعله اسم شخص من مجموعته العملية بالسحب، ويشتريله هدية صغيرة بدون ما يكشف نفسه 🤫\n\n"
+                f"💰 الميزانية: {budget} دينار\n📝 سجّل واكتب قائمة أمنياتك من المنصة لحد {day_ar(draw_at)}\n"
+                f"🎲 السحب يصير وحده بنفس الوكت\n🎉 الكشف وتبادل الهدايا: {day_ar(reveal_at)}\n\nالفكرة مو بقيمة الهدية — الفكرة بالمتعة والمفاجآت والذكريات ❤️")
+    draw_body = (f"افتح Secret Santa وشوف الظرف مالتك 🎁\nبيه اسم الشخص اللي طلعلك وقائمة أمنياته. تكدر تسأله أسئلة مجهولة من المنصة 🤫\n\n"
+                 f"💰 الميزانية: {budget} دينار\n🎉 الكشف وتبادل الهدايا: {day_ar(reveal_at)}\n\nلا تكشف نفسك لأحد! 🎅")
+    rev_body = f"جيبوا هداياكم وياكم 🎁\nالكشف ينفتح بالمنصة {day_ar(reveal_at)} — «سانتا مالتك كان…» 🎅\nوبعدها اكتب كلمة شكر وحط صورة بجدار الذكريات 💌"
+
+    # 1) تبليغ التسجيل (وإذا الكادر غيّر الوقت أو الميزانية قبل السحب: يتحدّث نصّه)
     if not flags.get("reg") and now < draw_at:
-        ann(db, fs, "🎅 Secret Santa — التسجيل مفتوح!",
-            f"كل واحد يشارك يطلعله اسم شخص من مجموعته العملية بالسحب، ويشتريله هدية صغيرة بدون ما يكشف نفسه 🤫\n\n"
-            f"💰 الميزانية: {budget} دينار\n📝 سجّل واكتب قائمة أمنياتك من المنصة لحد {day_ar(draw_at)}\n"
-            f"🎲 السحب يصير وحده بنفس الوكت\n🎉 الكشف وتبادل الهدايا: {day_ar(reveal_at)}\n\nالفكرة مو بقيمة الهدية — الفكرة بالمتعة والمفاجآت والذكريات ❤️",
-            expires=draw_at, pinned=True)
+        flags["regId"] = ann(db, fs, T_REG, reg_body, expires=draw_at, pinned=True)
         flags["reg"] = True; ref.set({"ann": flags}, merge=True); log("santa: تبليغ التسجيل ✓")
+    elif flags.get("reg") and now < draw_at and sync(db, flags, "reg", T_REG, reg_body, draw_at, log):
+        ref.set({"ann": flags}, merge=True)
 
     # 2) السحب
     if not ev.get("drawn") and now >= draw_at:
@@ -102,11 +136,10 @@ def main(db, now, fs, log=print):
         log(f"santa: السحب صار ✓ — {n} مشارك بـ {len(circles)} دائرة" + (f"، {sum(skipped.values())} ما انسحبلهم (أقل من 3)" if skipped else ""))
         out.update(state="drawn", drawn=n, circles=len(circles), skipped=sum(skipped.values()))
         if not flags.get("draw"):
-            ann(db, fs, "🎲 السحب صار — شوف منو طلعلك!",
-                f"افتح Secret Santa وشوف الظرف مالتك 🎁\nبيه اسم الشخص اللي طلعلك وقائمة أمنياته. تكدر تسأله أسئلة مجهولة من المنصة 🤫\n\n"
-                f"💰 الميزانية: {budget} دينار\n🎉 الكشف وتبادل الهدايا: {day_ar(reveal_at)}\n\nلا تكشف نفسك لأحد! 🎅",
-                expires=reveal_at)
+            flags["drawId"] = ann(db, fs, T_DRAW, draw_body, expires=reveal_at)
             flags["draw"] = True; ref.set({"ann": flags}, merge=True); log("santa: تبليغ السحب ✓")
+    elif ev.get("drawn") and flags.get("draw") and now < reveal_at and sync(db, flags, "draw", T_DRAW, draw_body, reveal_at, log):
+        ref.set({"ann": flags}, merge=True)
 
     # 3) يوم الكشف: تبليغ الصبح (من 7 الصبح بغداد بيوم الكشف)
     rd = bag(reveal_at)
@@ -114,10 +147,11 @@ def main(db, now, fs, log=print):
     # قاعدة 2 الظهر: التبليغ يختفي 2 الظهر من يوم الكشف، أو بعد ساعتين من الكشف إذا الكشف متأخر
     gone = max(datetime(rd.year, rd.month, rd.day, 14, 0, tzinfo=BAG).astimezone(timezone.utc), reveal_at + timedelta(hours=2))
     if (ev.get("drawn") or out.get("state") == "drawn") and not flags.get("reveal") and min(morning, reveal_at) <= now < gone:
-        ann(db, fs, "🎉 اليوم يوم Secret Santa!",
-            f"جيبوا هداياكم وياكم 🎁\nالكشف ينفتح بالمنصة {day_ar(reveal_at)} — «سانتا مالتك كان…» 🎅\nوبعدها اكتب كلمة شكر وحط صورة بجدار الذكريات 💌",
-            expires=gone, pinned=True)
+        flags["revealId"] = ann(db, fs, T_REV, rev_body, expires=gone, pinned=True)
         flags["reveal"] = True; ref.set({"ann": flags}, merge=True); log("santa: تبليغ يوم الكشف ✓")
+    elif flags.get("reveal") and now < gone and sync(db, flags, "reveal", T_REV, rev_body, gone, log):
+        ref.set({"ann": flags}, merge=True)
+    if flags != dict(ev.get("ann") or {}): ref.set({"ann": flags}, merge=True)   # مثلاً معرّف تبليغ قديم انلگه (حتى ما ندوّر عليه كل مرة)
     return out
 
 
@@ -128,3 +162,5 @@ if __name__ == "__main__":
     class FS: SERVER_TIMESTAMP = firestore.SERVER_TIMESTAMP
     res = main(firestore.client(), datetime.now(timezone.utc), FS)
     print("santa:", json.dumps({k: v for k, v in res.items() if k in ("state", "drawn", "circles", "skipped")}, ensure_ascii=False))
+    if POSTED and os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f: f.write("posted=1\n")
