@@ -211,13 +211,13 @@ export function parseLink(x) {
   const url = (i >= 0 ? t.slice(i + 1) : t).trim(), label = i >= 0 ? t.slice(0, i).trim() : "";
   return /^https:\/\/\S+$/.test(url) || (url.startsWith(location.origin + "/") && !/\s/.test(url)) ? { label, url } : null;
 }
-export const isInternal = (url) => { try { const u = new URL(url); return u.origin === location.origin && /^#(lec\/|lecture\/|fihris\b|santa\b|pix\b|fw\b)/.test(u.hash); } catch { return false; } };
+export const isInternal = (url) => { try { const u = new URL(url); return u.origin === location.origin && /^#(lec\/|lecture\/|fihris\b|santa\b|fw\b)/.test(u.hash); } catch { return false; } };
 export function linkButtons(links) {
   const L = (links || []).map(parseLink).filter(Boolean);
   if (!L.length) return "";
   return `<div class="lbtns">${L.map((x) => {
     const inn = isInternal(x.url);
-    return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? ({ santa: "🎁", pix: "🧱", fw: "🎆" }[(new URL(x.url).hash.match(/^#(santa|pix|fw)\b/) || [])[1]] || "📚") : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
+    return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? ({ santa: "🎁", fw: "🎆" }[(new URL(x.url).hash.match(/^#(santa|fw)\b/) || [])[1]] || "📚") : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
   }).join("")}</div>`;
 }
 

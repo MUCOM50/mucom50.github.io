@@ -627,7 +627,7 @@ async function routeHash() {
   if ((m = h.match(/^#semimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).importFromLink(m[1]); }
   if (/^#sem\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).openSeminars(); }
   if (/^#santa\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./santa.js")).openSanta(); } // 🎅 Secret Santa (التبليغات والإشعارات)
-  if (/^#pix\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./pixel.js")).openPix(); } // 🎨 لوحة الدفعة
+  if (/^#pix\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return toast("🧱 لوحة الدفعة انشالت من المنصة"); } // انشالت بطلب حسن (2026-12-11) — الروابط القديمة بس
   if (/^#fw\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./fireworks.js")).openFw(); } // 🎆 ألعاب نارية رأس السنة
   if ((m = (location.hash || "").match(/^#duel\/([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./zgame.js")).duelOpen(m[1]); } // ⚔️ مبارزة الزون
   if ((m = h.match(/^#hub\/([\w-]+)(?:\/(\w+))?/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./examhub.js")).openHub(m[2] || "info"); }
@@ -683,7 +683,7 @@ function renderFeed() {
     ${S.guest ? "" : `<div id="cont"></div><div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
-  else { bindNotifBanner(); renderFun(); startPresence();
+  else { bindNotifBanner(); renderFun();
     Promise.allSettled([import("./spot.js").then((m) => m.hubCard($("#prcard"))), import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard")))]).then(nowStrip); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   // البحث يدوّر بكل التبليغات (الحالية والسابقة)
@@ -782,19 +782,6 @@ function bindNotifBanner() {
     <li>افتح المنصة من الأيقونة الجديدة، وراح يطلعلك زر <b>«تفعيل الإشعارات»</b>.</li></ol></div>`);
 }
 // ترحيب حسب الوقت — يخلي الصفحة حيّة
-// 🟢 عدد المتصلين هسة (للكل) — يشتغل بس لطلاب الدفعة المقبولين
-const onlineText = (o) => `${o.users} ${o.users === 1 ? "شخص متصل" : "متصل"} هسة${o.devices > o.users ? ` · ${pl(o.devices, "جهاز")}` : ""}`;
-function startPresence() {
-  if (S._pres || S.guest || !S.user || !S.profile) return;
-  if (S.pub && S.pub.emg && S.pub.emg.presence) return; // 🚨 وضع الطوارئ
-  if (S.profile.status !== "approved" && !isStaff()) return;
-  S._pres = true;
-  const url = (S.pub && S.pub.rtdbUrl) || "https://mucom50-default-rtdb.firebaseio.com";
-  S.api.presence(url, S.user.uid, (o) => {
-    S.online = o; const el = $("#online"); if (!el) return;
-    el.hidden = false; $("span", el).textContent = onlineText(o);
-  }).catch((e) => { console.warn("presence", e); S._pres = false; });
-}
 function greeting() {
   const h = new Date().getHours();
   const g = h < 5 ? "تصبح على خير" : h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
@@ -802,8 +789,7 @@ function greeting() {
   const day = new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long" });
   return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}</div>
     <div class="hello-art" data-art="hero" aria-hidden="true"></div>
-    <div class="hello-act"><span class="hello-badge" id="hb" hidden></span><button class="hello-tk" data-gotk aria-label="طلباتي">📨 طلباتي<i class="tk-dot" id="tk-dot" ${(() => { try { return +localStorage.getItem("mucom50.newReplies") > 0 ? "" : "hidden"; } catch { return "hidden"; } })()}></i></button></div></div>
-    <div class="online" id="online" ${S.online ? "" : "hidden"}><i></i><span>${S.online ? onlineText(S.online) : ""}</span></div>`;
+    <div class="hello-act"><span class="hello-badge" id="hb" hidden></span><button class="hello-tk" data-gotk aria-label="طلباتي">📨 طلباتي<i class="tk-dot" id="tk-dot" ${(() => { try { return +localStorage.getItem("mucom50.newReplies") > 0 ? "" : "hidden"; } catch { return "hidden"; } })()}></i></button></div></div>`;
 }
 const needsAck = (a) => !S.guest && a.requireAck && !(S.reads.get(a.id) || {}).ack;
 // 🧠 الرئيسية الذكية: التبليغ يبقى بالرئيسية لحد ما يصير «قديم» عليك، وبعدها ينتقل لـ«التبليغات السابقة» — ما ينحذف

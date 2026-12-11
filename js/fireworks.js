@@ -1,6 +1,7 @@
 // 🎆 ألعاب نارية جماعية — ليلة رأس السنة (طلب حسن 2026-12-11 «1 + 7»):
 //  من 11:30 بالليل لحد 12:30: كل ضغطة = صاروخ، وصواريخ الدفعة كلها تطلع بالسما عند الكل (من زيادة مجموع الدفعة)،
-//  وعدّاد «أطلقنا سوية». الساعة 12:00 بالضبط: انفجار جماعي على كل الشاشات + «لوحة الدفعة» تطلع بالسما.
+//  وعدّاد «أطلقنا سوية». الساعة 12:00 بالضبط: انفجار جماعي على كل الشاشات و«2027» بالشرار.
+//  المكان: كلية الطب بالليل (js/fwscene.js) والألعاب قدام البناية ووراها (🧱 لوحة الدفعة انشالت بطلب حسن 2026-12-11).
 //  قبل الوقت: تجربة (الصواريخ ما تنحسب). كلها بـ Realtime Database (js/rt.js) — ما تصرف ولا قراءة من حصة Firestore:
 //  كل طالب يكتب صواريخه + يزيد مجموع الدفعة بنفس الكتابة (كل 13 ثانية بالكثير)، والمجموع رقم صغير ينقرا كل 6 ثواني.
 //  القواعد (.github/rtdb/fun.rules.json): بوقت الفعالية بس، ≤ 100 صاروخ بالكتابة، والمجموع لازم يطابق زيادة الطالب نفسه.
@@ -74,32 +75,56 @@ function whistle(v = 1) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.018 * v, t + .06); g.gain.exponentialRampToValueAtTime(.0001, t + .85);
   o.connect(g).connect(a.destination); o.start(t); o.stop(t + .9);
 }
-function boom(v = 1, delay = 0) {
+function boom(v = 1, delay = 0, far = false) { // far: البعيدة (ورا الكلية) صوتها مكتوم أكثر
   const a = audio(); if (!a) return; const now = performance.now();
   lastBoom = lastBoom.filter((x) => now - x < 1000); if (lastBoom.length > 7) return; lastBoom.push(now);
   const t = a.currentTime + delay, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-  s.buffer = NOISE; f.type = "lowpass"; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(160, t + .9);
+  s.buffer = NOISE; f.type = "lowpass"; f.frequency.setValueAtTime(far ? 700 : 1500, t); f.frequency.exponentialRampToValueAtTime(far ? 110 : 170, t + .9);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.32 * v, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1);
   s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + 1.15);
 }
 
-/* ---------- ✨ السما (رسم) ---------- */
-const COLS = ["255,214,120", "255,96,120", "90,225,170", "120,190,255", "255,150,215", "185,140,255", "255,250,240", "255,165,80"];
-const TYPES = ["peony", "peony", "ring", "willow", "double", "crackle", "heart", "peony"];
-function Sky(page, scn) {
-  const bg = $(".nf-bg", page), fx = $(".nf-fx", page), gb = bg.getContext("2d"), g = fx.getContext("2d");
-  let W = 1, H = 1, D = 1, U = 1, raf = 0, last = 0, on = true, flashA = 0, q = 1, slow = 0;
-  const P = [], R = [], SPR = new Map(), MAXP = reduce() ? 700 : 2200;
-  const rnd = Math.random;
-  function sprite(c) {
-    let s = SPR.get(c); if (s) return s;
-    s = document.createElement("canvas"); s.width = s.height = 48; const x = s.getContext("2d"), gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
-    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.2, `rgba(${c},1)`); gr.addColorStop(.5, `rgba(${c},.32)`); gr.addColorStop(1, `rgba(${c},0)`);
-    x.fillStyle = gr; x.fillRect(0, 0, 48, 48); SPR.set(c, s); return s;
+// طقطقة (crackle): حبيبات صوت قصيرة عالية
+function crackle(v = 1, delay = 0) {
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + delay, n = 7 + ((Math.random() * 6) | 0);
+  for (let i = 0; i < n; i++) {
+    const t = t0 + Math.random() * .38, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = NOISE; f.type = "highpass"; f.frequency.value = 2200 + Math.random() * 1800;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05 * v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .05);
+    s.connect(f).connect(g).connect(a.destination); s.start(t, Math.random() * .8, .06);
   }
+}
+
+/* ---------- ✨ السما: ألعاب نارية «واقعية» (طلب حسن 22:25: «واقعية اكثر … من الامام والخلف») ----------
+   كل قذيفة = كرة نجوم (توزيع كروي 3D): النجمة تطلع بسرعة وتبطّئ بمقاومة الهوا، الجاذبية تنزّلها، تحترق أبيض
+   وبعدين بلونها وتلمع قبل ما تطفى، وتنرسم خط بطول سرعتها (مثل اللي تصوره الكاميرا). دخان خفيف يبقى ويضوّي ويا الانفجارات.
+   طبقتين: ورا الكلية (أصغر وأبعد، صوتها يتأخر ويطلع مكتوم) وقدامها (أكبر، تضوّي الحيطان أكثر، والشجيرات القريبة تغطي إطلاقها). */
+const COLS = ["255,214,120", "255,96,120", "90,225,170", "120,190,255", "255,150,215", "185,140,255", "255,250,240", "255,165,80", "120,255,150", "255,90,70"];
+const GOLD = "255,196,104", WHITE = "255,246,226";
+const KINDS = [["peony", 24], ["chrys", 18], ["willow", 12], ["ring", 8], ["palm", 8], ["crackle", 10], ["strobe", 6], ["double", 8], ["change", 6], ["heart", 2]];
+const KW = KINDS.reduce((s, k) => s + k[1], 0);
+function pickKind() { let r = Math.random() * KW; for (const [k, w] of KINDS) { if ((r -= w) < 0) return k; } return "peony"; }
+const pickCol = (not) => { let c; do c = COLS[(Math.random() * COLS.length) | 0]; while (c === not && COLS.length > 1); return c; };
+const HOT = new Map();
+const hotOf = (c) => { let h = HOT.get(c); if (!h) { h = c.split(",").map((v) => Math.round((+v + 2 * 255) / 3)).join(","); HOT.set(c, h); } return h; };
+const SMK = new Map();
+function blob(c) { // دخان: بقعة ناعمة (رمادي، أو ملوّن لمن الانفجار يضوّيه)
+  let s = SMK.get(c); if (s) return s;
+  s = document.createElement("canvas"); s.width = s.height = 64; const x = s.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, `rgba(${c},1)`); gr.addColorStop(.45, `rgba(${c},.5)`); gr.addColorStop(1, `rgba(${c},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); SMK.set(c, s); return s;
+}
+function Sky(page, scn) {
+  const bg = $(".nf-bg", page), gb = bg.getContext("2d");
+  const L0 = { cv: $(".nf-fx", page) }; L0.g = L0.cv.getContext("2d");
+  const L1 = scn && scn.front ? { cv: scn.front, g: scn.front.getContext("2d") } : null;
+  const front = () => (L1 && scn.ok ? L1 : L0);           // قبل ما تبين الكلية: كلها بالسما
+  let W = 1, H = 1, D = 1, U = 1, raf = 0, last = 0, on = true, flashA = 0, q = 1, slow = 0, nS = 0, tNow = 0;
+  const R = [], SH = [], SP = [], SM = [], MAXS = reduce() ? 520 : 1450, MAXP = reduce() ? 420 : 1300;
+  const rnd = Math.random;
   function size() {
     const r = page.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); D = Math.min(window.devicePixelRatio || 1, 1.75); U = Math.min(W, H) / 390;
-    for (const c of [bg, fx]) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
+    for (const c of [bg, L0.cv, L1 && L1.cv]) if (c) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
     if (scn) scn.size();
     paintSky();
   }
@@ -107,7 +132,7 @@ function Sky(page, scn) {
     gb.setTransform(D, 0, 0, D, 0, 0);
     if (scn && scn.ok) { // 🏛️ صورة الكلية بالليل قدام السما: هنا السما بس (توهّج المدينة عند خط السطوح + نجوم)
       const rt0 = Math.max(H * .2, Math.min(H * .9, scn.top() || H * .45)), k = rt0 / H;
-      const gr = gb.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#03050F"); gr.addColorStop(k * .55, "#0A1030"); gr.addColorStop(k * .92, "#1F1846"); gr.addColorStop(Math.min(1, k + .06), "#3A2450"); gr.addColorStop(1, "#3A2450");
+      const gr = gb.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#03050F"); gr.addColorStop(k * .55, "#090E2A"); gr.addColorStop(k * .92, "#1B1640"); gr.addColorStop(Math.min(1, k + .06), "#33214A"); gr.addColorStop(1, "#33214A");
       gb.fillStyle = gr; gb.fillRect(0, 0, W, H);
       const r = rng(7); gb.fillStyle = "#fff";
       for (let i = 0; i < 170; i++) { const s = r() * 1.4 + .3, yy = r() * (rt0 + H * .25); gb.globalAlpha = (.18 + r() * .62) * Math.min(1, Math.max(.15, 1 - yy / (rt0 * 1.1))); gb.fillRect(r() * W, yy, s, s); }
@@ -118,7 +143,7 @@ function Sky(page, scn) {
     const r = rng(7); gb.fillStyle = "#fff";
     for (let i = 0; i < 150; i++) { const s = r() * 1.4 + .3; gb.globalAlpha = .2 + r() * .6; gb.fillRect(r() * W, r() * H * .78, s, s); }
     gb.globalAlpha = 1;
-    // بغداد بالليل: بنايات + قبة + منارة (ظل)
+    // بغداد بالليل: بنايات + قبة + منارة (ظل) — إذا صورة الكلية ما نزلت
     const h0 = Math.min(H * .12, 104), r2 = rng(11); gb.fillStyle = "#04050C"; gb.beginPath(); gb.moveTo(0, H);
     let x = 0; const tops = [];
     while (x < W) { const w = 16 + r2() * 44, h = h0 * (.3 + r2() * .62); gb.lineTo(x, H - h); gb.lineTo(x + w, H - h); tops.push([x, w, h]); x += w; }
@@ -131,73 +156,154 @@ function Sky(page, scn) {
     gb.beginPath(); gb.moveTo(mx - mw * .9, H - h0 * 1.5); gb.lineTo(mx, H - h0 * 1.72); gb.lineTo(mx + mw * .9, H - h0 * 1.5); gb.fill();
     for (const [bx, bw, bh] of tops) for (let i = 0; i < bw * bh / 260; i++) { if (r2() > .45) continue; gb.fillStyle = `rgba(255,${190 + (r2() * 40) | 0},120,${.18 + r2() * .35})`; gb.fillRect(bx + 3 + r2() * (bw - 7), H - bh + 4 + r2() * (bh - 10), 1.6, 2.2); }
   }
-  // صاروخ من تحت لنقطة (tx, ty)
-  function rocket(tx, ty, o = {}) {
-    if (R.length > 40) return;
-    const sc = o.sc || 1, rf = scn && scn.ok ? scn.roof(tx) : null;
-    if (rf != null) ty = Math.min(ty, rf - H * .055); // فوق سطوح الكلية (مو بالحيطان)
-    R.push({ x0: tx + (rnd() - .5) * 60 * U, y0: H + 6, tx, ty: Math.max(H * .08, Math.min(ty, H * .72)), t: 0, d: .85 + rnd() * .35, col: o.col || COLS[(rnd() * COLS.length) | 0], type: o.type || TYPES[(rnd() * TYPES.length) | 0], sc, v: o.v == null ? 1 : o.v });
-    if (o.v !== 0) whistle(o.v == null ? 1 : o.v * .6);
+  const off = (L) => (L === L1 && scn ? scn.fOff() : { x: 0, y: 0 });
+  // 🚀 صاروخ لنقطة على الشاشة (x, y). d: 0 = ورا الكلية، 1 = قدامها
+  function rocket(px, py, o = {}) {
+    if (R.length > 36) return;
+    const d = o.d ? 1 : 0, L = d ? front() : L0, f = off(L), sc = o.sc || 1;
+    let ty = py;
+    if (scn && scn.ok) { const rf = scn.roof(px); if (rf != null) ty = d ? Math.min(ty, rf + H * .1) : Math.min(ty, rf - H * .055); } // ورا: فوق السطوح · قدام: يكدر يغطي فوگ البناية
+    ty = Math.max(H * .08, Math.min(ty, H * .74));
+    const tx = px - f.x; ty -= f.y;
+    R.push({ L, d, x0: tx + (rnd() - .5) * 50 * U, y0: H + 10, tx, ty, t: 0, dur: 1.05 + rnd() * .35 + (d ? 0 : .15), wob: (rnd() - .5) * 10 * U, ph: rnd() * 6, kind: o.kind || pickKind(), col: o.col || pickCol(), sc, v: o.v == null ? 1 : o.v });
+    if (o.v !== 0) whistle((o.v == null ? 1 : o.v) * (d ? .9 : .45));
   }
-  function add(p) { if (P.length >= MAXP) P.splice(0, P.length - MAXP + 1); P.push(p); }
-  function burst(x, y, col, type = "peony", sc = 1, v = 1) {
-    const V = 3.1 * U * sc, k = q * (reduce() ? .45 : 1), col2 = COLS[(rnd() * COLS.length) | 0];
-    const spark = (vx, vy, o = {}) => add({ x, y, vx, vy, l: o.l || 1.5 + rnd() * .5, m: o.l || 1.5, c: o.c || col, s: (o.s || 2.6) * sc, dr: o.dr || .975, gr: (o.gr == null ? .032 : o.gr) * U, tw: o.tw || 0, ph: rnd() * 6 });
-    if (type === "ring") { const n = (44 * k) | 0; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; spark(Math.cos(a) * V, Math.sin(a) * V, { s: 2.8 }); } }
-    else if (type === "willow") { const n = (60 * k) | 0; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, sp = V * (.3 + rnd() * .55); spark(Math.cos(a) * sp, Math.sin(a) * sp, { c: "255,200,110", l: 2.6, gr: .045, dr: .982, s: 2.2, tw: 1 }); } }
-    else if (type === "heart") { const n = (56 * k) | 0; for (let i = 0; i < n; i++) { const t = (i / n) * 6.283, hx = 16 * Math.sin(t) ** 3, hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)); spark(hx / 17 * V * 1.1, hy / 17 * V * 1.1, { c: "255,110,150", gr: .012, s: 2.8 }); } }
-    else if (type === "double") { const n = (40 * k) | 0; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, sp = V * (.85 + rnd() * .2); spark(Math.cos(a) * sp, Math.sin(a) * sp); const b = rnd() * 6.283, s2 = V * (.35 + rnd() * .15); spark(Math.cos(b) * s2, Math.sin(b) * s2, { c: col2, s: 2.2 }); } }
-    else { const n = ((type === "crackle" ? 52 : 70) * k) | 0; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, sp = V * Math.sqrt(.15 + rnd() * .85); spark(Math.cos(a) * sp, Math.sin(a) * sp, type === "crackle" ? { tw: 1, c: rnd() < .5 ? col : "255,245,220" } : {}); } }
-    flashA = Math.max(flashA, .05 * sc);
-    if (scn) scn.light(x, y, type === "willow" ? "255,200,110" : type === "heart" ? "255,110,150" : col, Math.min(1, .58 * sc * (v ? 1 : .85) + .14), .9 + .25 * sc);
-    if (v) boom(Math.min(1, v * sc), Math.min(.25, .05 + rnd() * .12));
+  function spark(L, x, y, vx, vy, life, c, s, k = 3.2, g = 22) { if (SP.length >= MAXP) return; SP.push({ L, x, y, vx, vy, life, max: life, c, s, k, g }); }
+  // 💥 الانفجار
+  function burst(x, y, o = {}) {
+    const d = o.d ? 1 : 0, L = o.L || (d ? front() : L0), sc = o.sc || 1, S = U * (d ? 1.25 : .74) * sc, kq = q * (reduce() ? .5 : 1) * (SH.length > 8 ? .62 : 1); // زحمة: نجوم أقل لكل قذيفة
+    const kind = o.kind || pickKind(), col = kind === "willow" || kind === "palm" ? GOLD : kind === "strobe" ? WHITE : o.col || pickCol(), col2 = pickCol(col);
+    const sh = { L, d, x, y, t: 0, kind, col, S, st: [], seg: null };
+    const V = (kind === "willow" ? 150 : kind === "palm" ? 240 : 205) * S * (.9 + rnd() * .2);
+    const star = (vx, vy, z, o2) => { if (nS >= MAXS) return; nS++; sh.st.push({ x, y, vx, vy, z, age: 0, life: 1.5, max: 1.5, c: col, w: 1, k: 2.1, g: 30 * S, ph: rnd() * 6, gl: 0, ga: 0, ...o2 }); };
+    const sphere = (n, sp, o2 = {}) => { for (let i = 0; i < n; i++) { const z = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - z * z), v = sp * (.93 + rnd() * .14); star(Math.cos(a) * r * v, Math.sin(a) * r * v, z, { ...o2, life: (o2.life || 1.5) * (.85 + rnd() * .3), max: 0 }); } };
+    if (kind === "ring") {
+      const t1 = rnd() * 6.283, t2 = (rnd() - .5) * 2.4, u = [Math.cos(t1), Math.sin(t1) * Math.cos(t2), Math.sin(t1) * Math.sin(t2)], w0 = [-Math.sin(t1), Math.cos(t1) * Math.cos(t2), Math.cos(t1) * Math.sin(t2)];
+      const n = (54 * kq) | 0; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, v = V * (.97 + rnd() * .06); star((Math.cos(a) * u[0] + Math.sin(a) * w0[0]) * v, (Math.cos(a) * u[1] + Math.sin(a) * w0[1]) * v, Math.cos(a) * u[2] + Math.sin(a) * w0[2], { life: 1.5 + rnd() * .3, max: 0 }); }
+      sphere((12 * kq) | 0, V * .3, { c: WHITE, life: 1.1, w: .8 });
+    } else if (kind === "willow") sphere((68 * kq) | 0, V * .82, { life: 3.1, k: 1.25, g: 36 * S, w: .85, gl: .03, gc: GOLD });
+    else if (kind === "palm") { const n = 10 + ((rnd() * 3) | 0); for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (rnd() - .5) * 3.2, v = V * (.85 + rnd() * .25); star(Math.cos(a) * v, Math.sin(a) * v * .8, rnd() * 2 - 1, { life: 1.9 + rnd() * .3, max: 0, k: 1.6, g: 34 * S, w: 2, gl: .016, gc: GOLD }); } }
+    else if (kind === "crackle") sphere((60 * kq) | 0, V * .92, { life: .95, c: rnd() < .5 ? GOLD : WHITE, pop: 1, w: .9 });
+    else if (kind === "strobe") sphere((56 * kq) | 0, V * .9, { life: 2, tw: 1, k: 2.3, w: .9 });
+    else if (kind === "double") { sphere((60 * kq) | 0, V); sphere((30 * kq) | 0, V * .48, { c: col2, life: 1.3 }); }
+    else if (kind === "change") sphere((80 * kq) | 0, V, { c2: col2, cf: .45, life: 1.75 });
+    else if (kind === "heart") { const n = (56 * kq) | 0; for (let i = 0; i < n; i++) { const t = (i / n) * 6.283, hx = 16 * Math.sin(t) ** 3, hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)); star(hx / 17 * V, hy / 17 * V, 0, { c: "255,110,150", life: 1.6, max: 0, k: 2.2, g: 16 * S }); } }
+    else sphere(((kind === "chrys" ? 84 : 92) * kq) | 0, V, kind === "chrys" ? { life: 1.6, gl: .05, gc: null } : { life: 1.55 });
+    for (const s of sh.st) if (!s.max) s.max = s.life;
+    SH.push(sh);
+    // دخان يبقى بعد الانفجار، والقريب يضوّي بلونه
+    for (let i = 0; i < (reduce() ? 1 : 3) && SM.length < 36; i++) SM.push({ L, x: x + (rnd() - .5) * 60 * S, y: y + (rnd() - .5) * 50 * S, r: (55 + rnd() * 45) * S, a: .055 + rnd() * .045, t: 0, life: 7 + rnd() * 5, vx: (3 + rnd() * 5) * U, vy: (-1.5 + rnd() * 2.5) * U, lit: 1, lc: col });
+    for (const m of SM) if (m.L === L) { const dd = Math.hypot(m.x - x, m.y - y), R0 = 230 * S; if (dd < R0) { const v = 1 - dd / R0; if (v > m.lit) { m.lit = v; m.lc = col; } } }
+    // 💡 ضوء الانفجار على الكلية: القدامية أقوى (بيننا وبين الحيطان)
+    if (scn) { const f = off(L); scn.light(x + f.x, y + f.y, kind === "crackle" || kind === "strobe" ? WHITE : col, d ? Math.min(.85, .62 * sc + .08) : Math.min(.55, .32 * sc + .08), d ? 1.15 : .9); }
+    if (o.v == null || o.v) boom(Math.min(1, (o.v == null ? 1 : o.v) * sc * (d ? 1 : .55)), d ? .04 + rnd() * .06 : .3 + rnd() * .25, !d);
+    if (kind === "crackle" && (o.v == null || o.v)) crackle(d ? .9 : .45, (d ? .85 : 1.1) + rnd() * .1);
   }
   // كتابة بالشرار (مثل «2027»): الشرار يطير من النص للحروف، يوقف شوية، وبعدين ينزل
   function word(txt, cy) {
     const c = document.createElement("canvas"), w = Math.round(W), h = Math.round(Math.min(H * .3, W * .42)); c.width = w; c.height = h;
     const x = c.getContext("2d"); x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle";
     x.font = `800 ${Math.round(Math.min(w * .3, h * .85))}px "IBM Plex Sans Arabic", system-ui, sans-serif`; x.fillText(txt, w / 2, h / 2);
-    const d = x.getImageData(0, 0, w, h).data, step = Math.max(3, Math.round(w / 78)), pts = [];
-    for (let yy = 0; yy < h; yy += step) for (let xx = 0; xx < w; xx += step) if (d[(yy * w + xx) * 4 + 3] > 140) pts.push([xx, yy]);
-    const keep = Math.min(pts.length, reduce() ? 180 : 620), ox = W / 2, oy = cy + h * .1;
-    for (let i = 0; i < keep; i++) {
-      const [px, py] = pts[(i * pts.length / keep) | 0];
-      add({ x: ox, y: oy, fx: ox, fy: oy, tx: px, ty: cy - h / 2 + py, k: 1, t: 0, l: 5.6, m: 5.6, c: i % 4 === 0 ? COLS[6] : COLS[0], s: 2.3, dr: .98, gr: .03 * U, tw: 1, ph: rnd() * 6, vx: 0, vy: 0 });
-    }
-    boom(1); boom(.8, .15);
+    const dd = x.getImageData(0, 0, w, h).data, step = Math.max(3, Math.round(w / 82)), pts = [];
+    for (let yy = 0; yy < h; yy += step) for (let xx = 0; xx < w; xx += step) if (dd[(yy * w + xx) * 4 + 3] > 140) pts.push([xx, yy]);
+    const keep = Math.min(pts.length, reduce() ? 200 : 700), ox = W / 2, oy = cy + h * .1;
+    for (let i = 0; i < keep; i++) { const [px0, py0] = pts[(i * pts.length / keep) | 0], px = px0 + (rnd() - .5) * step * .7, py = py0 + (rnd() - .5) * step * .7; if (SP.length >= MAXP + 400) break; SP.push({ L: L0, x: ox, y: oy, fx: ox, fy: oy, tx: px, ty: cy - h / 2 + py, wd: 1, t: 0, vx: 0, vy: 0, life: 6, max: 6, c: i % 4 === 0 ? WHITE : GOLD, s: 2.1 * U, k: 1, g: 26 * U, ph: rnd() * 6 }); }
+    boom(1, 0); boom(.8, .15);
   }
   function step(dt) {
-    const f = dt * 60;
+    tNow += dt;
     for (let i = R.length - 1; i >= 0; i--) {
-      const r = R[i]; r.t += dt; const e = Math.min(1, r.t / r.d), ee = 1 - (1 - e) * (1 - e);
-      const x = r.x0 + (r.tx - r.x0) * ee, y = r.y0 + (r.ty - r.y0) * ee, px = r.x == null ? x : r.x, py = r.y == null ? y : r.y; r.x = x; r.y = y;
-      const nT = Math.min(4, Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / (2.2 * U)))); // ذيل متصل (مو خرز): شرارات بين المكانين
-      for (let j = 0; j < nT; j++) { const q = (j + rnd()) / nT; add({ x: px + (x - px) * q + (rnd() - .5) * 1.8 * U, y: py + (y - py) * q, vx: (rnd() - .5) * .4, vy: .4 + rnd() * .7, l: .16 + rnd() * .16, m: .3, c: rnd() < .3 ? "255,240,210" : "255,190,130", s: (.75 + rnd() * .5) * r.sc, dr: .9, gr: .02 * U }); }
-      if (e >= 1) { R.splice(i, 1); burst(r.tx, r.ty, r.col, r.type, r.sc, r.v); }
+      const r = R[i]; r.t += dt; const e = Math.min(1, r.t / r.dur), ee = 1 - (1 - e) * (1 - e);
+      const x = r.x0 + (r.tx - r.x0) * ee + Math.sin(r.ph + r.t * 9) * r.wob * (1 - e) * .15, y = r.y0 + (r.ty - r.y0) * ee;
+      const px = r.x == null ? x : r.x, py = r.y == null ? y : r.y; r.x = x; r.y = y; r.vx = (x - px) / Math.max(dt, .001); r.vy = (y - py) / Math.max(dt, .001);
+      const S = U * (r.d ? 1.2 : .75), nT = Math.min(5, Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / (2 * U))));
+      for (let j = 0; j < nT; j++) { const qq = (j + rnd()) / nT; spark(r.L, px + (x - px) * qq + (rnd() - .5) * 1.4 * U, py + (y - py) * qq, (rnd() - .5) * 14 * U, (10 + rnd() * 26) * U, .22 + rnd() * .3, rnd() < .3 ? WHITE : GOLD, (.9 + rnd() * .6) * S, 2.6, 30 * U); }
+      if (e >= 1) { R.splice(i, 1); burst(r.x, r.y, { L: r.L, d: r.d, kind: r.kind, col: r.col, sc: r.sc, v: r.v }); }
     }
-    for (let i = P.length - 1; i >= 0; i--) {
-      const p = P[i]; p.l -= dt; if (p.l <= 0) { P.splice(i, 1); continue; }
-      if (p.k === 1) { // شرار الكتابة
+    for (let i = SH.length - 1; i >= 0; i--) {
+      const sh = SH[i]; sh.t += dt; let alive = 0;
+      for (let j = sh.st.length - 1; j >= 0; j--) {
+        const s = sh.st[j]; s.life -= dt; s.age += dt;
+        if (s.life <= 0) {
+          if (s.pop) for (let k = 0; k < 4; k++) { const a = rnd() * 6.283, v = (40 + rnd() * 50) * sh.S; spark(sh.L, s.x, s.y, Math.cos(a) * v, Math.sin(a) * v, .08 + rnd() * .1, WHITE, 1.6 * sh.S, 6, 0); }
+          sh.st.splice(j, 1); nS--; continue;
+        }
+        const dr = Math.exp(-s.k * dt); s.vx *= dr; s.vy = s.vy * dr + s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; alive++;
+        if (s.gl && (s.ga += dt) >= s.gl) { s.ga = 0; spark(sh.L, s.x, s.y, s.vx * .1 + (rnd() - .5) * 8 * U, s.vy * .1 + rnd() * 6 * U, (s.gc === GOLD ? .55 : .3) + rnd() * .35, s.gc || hotOf(s.c), (.9 + rnd() * .6) * sh.S, 2.4, 18 * U); }
+      }
+      if (!alive && sh.t > .6) SH.splice(i, 1);
+    }
+    for (let i = SP.length - 1; i >= 0; i--) {
+      const p = SP[i]; p.life -= dt; if (p.life <= 0) { SP.splice(i, 1); continue; }
+      if (p.wd) { // شرار الكتابة
         p.t += dt;
         if (p.t < 1) { const e = 1 - Math.pow(1 - p.t, 3); p.x = p.fx + (p.tx - p.fx) * e; p.y = p.fy + (p.ty - p.fy) * e; continue; }
         if (p.t < 4.2) { p.x = p.tx + Math.sin(p.t * 9 + p.ph) * .3; p.y = p.ty; continue; }
-        p.k = 0; p.vx = (rnd() - .5) * .6 * U; p.vy = rnd() * .3;
+        p.wd = 0; p.vx = (rnd() - .5) * 30 * U; p.vy = rnd() * 12 * U;
       }
-      const dr = Math.pow(p.dr, f); p.vx *= dr; p.vy = p.vy * dr + p.gr * f; p.x += p.vx * f; p.y += p.vy * f;
+      const dr = Math.exp(-p.k * dt); p.vx *= dr; p.vy = p.vy * dr + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
     }
+    for (let i = SM.length - 1; i >= 0; i--) { const m = SM[i]; m.t += dt; if (m.t >= m.life) { SM.splice(i, 1); continue; } m.x += m.vx * dt; m.y += m.vy * dt; m.lit *= Math.exp(-dt * 2.4); }
   }
-  function render() {
-    g.setTransform(D, 0, 0, D, 0, 0);
-    g.globalCompositeOperation = "destination-out"; g.globalAlpha = 1; g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = "lighter";
-    const t = performance.now() / 1000;
-    for (const p of P) {
-      let a = Math.min(1, p.l / (p.m * .55)); if (p.tw) a *= p.k === 1 ? .8 + .2 * Math.sin(t * 20 + p.ph) : .55 + .45 * Math.sin(t * 28 + p.ph);
-      if (a <= .02) continue;
-      const s = p.s * U * (.65 + .35 * a) * 2.2; g.globalAlpha = a; g.drawImage(sprite(p.c), p.x - s, p.y - s, s * 2, s * 2);
+  const AB = [.22, .45, .7, .95], segs = Array.from({ length: 12 }, () => []), tails = Array.from({ length: 12 }, () => []);
+  function drawLayer(L) {
+    const g = L.g; g.setTransform(D, 0, 0, D, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+    // دخان
+    for (const m of SM) if (m.L === L) {
+      const f = m.t / m.life, a = m.a * Math.min(1, m.t / .7) * (1 - f) * (1 - f * .3), r = m.r * (1 + m.t * .07);
+      if (a > .004) { g.globalAlpha = a; g.drawImage(blob("120,128,150"), m.x - r, m.y - r, r * 2, r * 2); }
+      if (m.lit > .03) { g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(1, m.lit * .32 * (1 - f)); g.drawImage(blob(m.lc), m.x - r, m.y - r, r * 2, r * 2); g.globalCompositeOperation = "source-over"; }
     }
-    for (const r of R) if (r.x != null) { const s = 3.4 * U * r.sc; g.globalAlpha = 1; g.drawImage(sprite("255,236,200"), r.x - s, r.y - s, s * 2, s * 2); }
-    if (flashA > .005) { g.globalAlpha = flashA; g.fillStyle = "#FFE9C4"; g.fillRect(0, 0, W, H); flashA *= .86; }
+    g.globalCompositeOperation = "lighter";
+    // وميض الانفجار + توهّج لونه بالهوا
+    for (const sh of SH) if (sh.L === L) {
+      const fa = Math.exp(-sh.t / .075), ca = .2 * Math.exp(-sh.t / .55);
+      if (fa > .02) { const r = 34 * sh.S, gr = g.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, r); gr.addColorStop(0, `rgba(255,252,240,${fa})`); gr.addColorStop(.35, `rgba(${hotOf(sh.col)},${fa * .45})`); gr.addColorStop(1, `rgba(${sh.col},0)`); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(sh.x - r, sh.y - r, r * 2, r * 2); }
+      if (ca > .01) { const r = 190 * sh.S, gr = g.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, r); gr.addColorStop(0, `rgba(${sh.col},${ca})`); gr.addColorStop(1, `rgba(${sh.col},0)`); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(sh.x - r, sh.y - r, r * 2, r * 2); }
+    }
+    // النجوم: خط بطول سرعتها (يطول بالبداية ويقصر وهي تبطّئ)، مجمّعة حسب اللون والإضاءة — مرتين: هالة عريضة + قلب
+    g.lineCap = "round"; g.globalAlpha = 1;
+    for (const sh of SH) if (sh.L === L) {
+      const cs = [hotOf(sh.col), sh.col, null]; for (const a of segs) a.length = 0; for (const a of tails) a.length = 0;
+      for (const s of sh.st) {
+        const f = 1 - s.life / s.max; let a = f < .7 ? 1 : (1 - f) / .3;
+        if (s.tw) a *= f > .25 && Math.sin(tNow * 34 + s.ph) < .15 ? .1 : 1;
+        else if (f > .5) a *= .72 + .28 * rnd();
+        a *= .68 + .32 * (s.z + 1) / 2;
+        if (a < .05) continue;
+        let ci = s.age < .09 ? 0 : 1; if (s.c !== sh.col) { cs[2] = s.age < .09 ? hotOf(s.c) : s.c; ci = 2; } if (s.c2 && f > s.cf) { cs[2] = s.c2; ci = 2; }
+        const b = a > .8 ? 3 : a > .55 ? 2 : a > .3 ? 1 : 0, tau = .03, hx = s.x - s.vx * tau, hy = s.y - s.vy * tau;
+        segs[ci * 4 + b].push(hx, hy, s.x, s.y, s.w);
+        tails[ci * 4 + b].push(s.x - s.vx * tau * 3.2, s.y - s.vy * tau * 3.2, hx, hy, s.w); // ذيل يخفت ورا الراس (مثل الكاميرا)
+      }
+      const lw = 1.3 * sh.S, line = (A) => { g.beginPath(); for (let k = 0; k < A.length; k += 5) { g.moveTo(A[k], A[k + 1]); g.lineTo(A[k + 2] + .01, A[k + 3]); } g.stroke(); };
+      for (let pass = 0; pass < 4; pass++) for (let i = 0; i < 12; i++) {
+        const A = pass === 0 ? tails[i] : segs[i]; if (!A.length || !cs[i >> 2]) continue;
+        const b = i & 3;
+        if (pass === 0) { g.strokeStyle = `rgba(${cs[i >> 2]},${AB[b] * .3})`; g.lineWidth = lw * .7 * A[4]; }
+        else if (pass === 1) { if (b < 2 || q < .9 || SH.length > 10) continue; g.strokeStyle = `rgba(${cs[i >> 2]},${AB[b] * .13})`; g.lineWidth = lw * 2.5 * A[4]; } // هالة
+        else if (pass === 2) { g.strokeStyle = `rgba(${cs[i >> 2]},${AB[b]})`; g.lineWidth = lw * A[4]; }
+        else { if (b < 3 || q < .9 || SH.length > 10) continue; g.strokeStyle = "rgba(255,252,238,.75)"; g.lineWidth = lw * .42 * A[4]; } // قلب أبيض للنجمة الحارة
+        line(A);
+      }
+    }
+    // الشرار الصغير (ذيول، طقطقة، الكتابة)
+    const pb = new Map();
+    for (const p of SP) if (p.L === L) {
+      let a = p.wd ? .85 + .15 * Math.sin(tNow * 20 + p.ph) : Math.min(1, p.life / (p.max * .6)); if (!p.wd && rnd() < .12) a *= .4;
+      if (a < .04) continue; let e = pb.get(p.c); if (!e) pb.set(p.c, (e = [[], [], []])); e[a > .66 ? 2 : a > .33 ? 1 : 0].push(p);
+    }
+    for (const [c, e] of pb) for (let b = 0; b < 3; b++) { // نقاط مدوّرة (مو مربعات)، والأقوى بهالة خفيفة
+      const arr = e[b]; if (!arr.length) continue;
+      for (let pass = b === 2 && q >= .9 ? 0 : 1; pass < 2; pass++) {
+        g.fillStyle = `rgba(${c},${pass ? [.3, .6, .95][b] : .13})`; g.beginPath();
+        for (const p of arr) { const z = p.s * (pass ? .55 : 1.5); g.moveTo(p.x + z, p.y); g.arc(p.x, p.y, z, 0, 6.283); }
+        g.fill();
+      }
+    }
+    // رؤوس الصواريخ
+    for (const r of R) if (r.L === L && r.x != null) { const s = (r.d ? 4.2 : 2.8) * U, gr = g.createRadialGradient(r.x, r.y, 0, r.x, r.y, s * 2.2); gr.addColorStop(0, "rgba(255,248,230,1)"); gr.addColorStop(.4, "rgba(255,200,130,.55)"); gr.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = gr; g.fillRect(r.x - s * 2.2, r.y - s * 2.2, s * 4.4, s * 4.4); }
+    if (L === L0 && flashA > .005) { g.globalAlpha = flashA; g.fillStyle = "#FFE9C4"; g.fillRect(0, 0, W, H); flashA *= .86; }
     g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
   }
   function frame(now) {
@@ -205,30 +311,13 @@ function Sky(page, scn) {
     if (!page.isConnected) { on = false; return; }
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     if (dt > .034) { if (++slow > 40 && q > .5) { q = .55; slow = 0; if (scn) scn.lite = true; } } else slow = Math.max(0, slow - 1); // تلفون بطيء: شرار أقل وضوء أخف
-    step(dt); render(); if (scn) scn.frame(dt, now); raf = requestAnimationFrame(frame);
+    step(dt); drawLayer(L0); if (L1) drawLayer(L1); if (scn) scn.frame(dt, now); raf = requestAnimationFrame(frame);
   }
   size(); raf = requestAnimationFrame(frame);
   return {
-    size, rocket, burst, word, get W() { return W; }, get H() { return H; }, busy: () => R.length + (P.length > 400 ? 1 : 0),
-    flash(a = .55) { flashA = reduce() ? .15 : a; if (scn) scn.light(W / 2, H * .12, "255,228,190", Math.min(1, a * 1.25), 1.7); }, stop() { on = false; cancelAnimationFrame(raf); }, paint: () => paintSky(),
+    size, rocket, burst, word, get W() { return W; }, get H() { return H; }, busy: () => R.length + (nS > 600 ? 1 : 0),
+    flash(a = .55) { flashA = reduce() ? .12 : a * .6; if (scn) scn.light(W / 2, H * .12, "255,228,190", Math.min(1, a * 1.3), 1.8); }, stop() { on = false; cancelAnimationFrame(raf); }, paint: () => paintSky(),
   };
-}
-// لوحة الدفعة بالسما: كل مربع ملوّن = نقطة ضوء بلونه (الأبيض = سما)
-function drawArt(cv, c, PAL) {
-  const A = cv.clientWidth || 300, D = Math.min(window.devicePixelRatio || 1, 2); cv.width = cv.height = Math.round(A * D);
-  const g = cv.getContext("2d"); g.setTransform(D, 0, 0, D, 0, 0); g.globalCompositeOperation = "lighter";
-  const s = A / 40, cache = new Map();
-  const glow = (rgb) => { let x = cache.get(rgb); if (x) return x; x = document.createElement("canvas"); x.width = x.height = 32; const q = x.getContext("2d"), gr = q.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,.95)"); gr.addColorStop(.28, `rgba(${rgb},.95)`); gr.addColorStop(.6, `rgba(${rgb},.3)`); gr.addColorStop(1, `rgba(${rgb},0)`); q.fillStyle = gr; q.fillRect(0, 0, 32, 32); cache.set(rgb, x); return x; };
-  let n = 0;
-  for (const k in c) {
-    const v = c[k] | 0; if (!v) continue;
-    const [y, x] = k.split("_").map(Number); if (!(x >= 0 && x < 40 && y >= 0 && y < 40)) continue;
-    const h = PAL[v] || "#FFFFFF", r = parseInt(h.slice(1, 3), 16), gg = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
-    const lum = (.2126 * r + .7152 * gg + .0722 * b) / 255, mix = (u) => Math.round(u + (255 - u) * .28);
-    const rgb = lum < .16 ? "200,210,230" : `${mix(r)},${mix(gg)},${mix(b)}`;
-    g.drawImage(glow(rgb), (x + .5) * s - s * .95, (y + .5) * s - s * .95, s * 1.9, s * 1.9); n++;
-  }
-  return n;
 }
 
 /* ---------- الصفحة ---------- */
@@ -239,7 +328,6 @@ function cleanup() {
   clearInterval(iv); iv = 0;
   if (SKY) { SKY.stop(); SKY = null; }
   if (SCN) { try { SCN.destroy(); } catch {} SCN = null; }
-  if (AV) { try { AV.destroy(); } catch {} AV = null; }
   if (ST) { (ST.tm || []).forEach(clearTimeout); flush(true); }
   try { if (WL) WL.release(); } catch {} WL = null;
 }
@@ -247,7 +335,7 @@ export async function openFw() {
   if (S.guest || !S.user) return toast("سجّل دخول بحسابك حتى تشارك 🎆");
   cleanup();
   const y = YR();
-  B = openSheet(`<div class="nf-page" id="nf-page"><canvas class="nf-bg"></canvas><canvas class="nf-art" aria-hidden="true"></canvas><canvas class="nf-fx"></canvas>
+  B = openSheet(`<div class="nf-page" id="nf-page"><canvas class="nf-bg"></canvas><canvas class="nf-fx"></canvas>
     <div class="nf-hud"><button class="nf-tag" id="nf-tag" type="button">🎆 ليلة رأس السنة · MUCOM 50</button>
       <div class="nf-clock" id="nf-clock"><small id="nf-cl-l"></small><b id="nf-cl"></b></div>
       <div class="nf-ten" id="nf-ten" aria-live="assertive"></div>
@@ -260,12 +348,12 @@ export async function openFw() {
   try { const { Scene } = await import("./fwscene.js"); if (alive()) SCN = Scene(page); } catch { SCN = null; } // 🏛️ الكلية بالليل (3D)
   if (!alive()) return;
   SKY = Sky(page, SCN);
-  if (SCN) SCN.ready.then((ok) => { if (!ok || !SKY || !alive()) return; if (ST && Date.now() >= MIDN(ST.y) && Date.now() < MIDN(ST.y) + 864e5) SCN.look(1, 1); if (ST && ST.art) showArt(true); setTimeout(() => SKY && SKY.paint(), 700); }); // السما القديمة تنشال بعد ما الكلية تبين
+  if (SCN) SCN.ready.then((ok) => { if (ok && SKY && alive()) setTimeout(() => SKY && SKY.paint(), 700); }); // السما القديمة تنشال بعد ما الكلية تبين
   let ev = await getEv(y, true);
   if (!ev && isStaff()) ev = await ensureEv(y);
   if (!alive()) return;
   const c = C(), mine = await getMine(y);
-  ST = { y, ev, ph: "", fin: false, tm: [], wErr: 0, pErr: 0, jw: Math.random(), artAt: 5e4 + Math.random() * 19e4, pend: c.py === y ? +c.pend || 0 : 0, sent: mine ? mine.t : 0, lastW: mine ? mine.at : 0, since: 0, q: 0, lastN: null, cnt: null, pollAt: 0, writing: false, polling: false, taps: [], mineN: mine ? mine.t : 0, intro: true, art: false, tenAt: 0, lastLaunch: 0, rush: 0 };
+  ST = { y, ev, ph: "", fin: false, tm: [], wErr: 0, pErr: 0, jw: Math.random(), pend: c.py === y ? +c.pend || 0 : 0, sent: mine ? mine.t : 0, lastW: mine ? mine.at : 0, since: 0, q: 0, lastN: null, cnt: null, pollAt: 0, writing: false, polling: false, taps: [], mineN: mine ? mine.t : 0, intro: true, tenAt: 0, lastLaunch: 0, rush: 0 };
   ST.mineN += ST.pend;
   bind(page);
   hud(); tick();
@@ -284,12 +372,13 @@ function bind(page) {
   $("#nf-tag", page).onclick = () => { const b = $("#nf-intro", B); if (b && ST && ST.ph !== "live" && b.innerHTML) b.hidden = false; };
 }
 let rzF = 0;
-addEventListener("resize", () => { if (!alive() || !SKY) return; cancelAnimationFrame(rzF); rzF = requestAnimationFrame(() => { if (SKY) SKY.size(); if (ST && ST.art) showArt(true); }); });
+addEventListener("resize", () => { if (!alive() || !SKY) return; cancelAnimationFrame(rzF); rzF = requestAnimationFrame(() => { if (SKY) SKY.size(); }); });
 document.addEventListener("visibilitychange", () => { if (!alive() || !ST) return; if (document.hidden) flush(true); else wake(ST.ph === "live"); });
 function launch(x, y) {
   if (!SKY || !ST) return;
   const now = Date.now();
-  SKY.rocket(x, y, { v: 1 }); ST.lastLaunch = now;
+  const rf = SCN && SCN.ok ? SCN.roof(x) : null; // ضغطة على البناية = صاروخ قدامها، وبالسما = قدام أو ورا
+  SKY.rocket(x, y, { v: 1, d: rf != null && y > rf - SKY.H * .02 ? 1 : Math.random() < .5 ? 1 : 0, sc: .95 + Math.random() * .2 }); ST.lastLaunch = now;
   try { navigator.vibrate && navigator.vibrate(10); } catch {}
   ST.taps = ST.taps.filter((t) => now - t < 1000);
   if (ST.ph === "live" && ST.taps.length < 6) { ST.taps.push(now); ST.pend++; ST.mineN++; put({ pend: ST.pend, py: ST.y }); cnt(); }
@@ -354,8 +443,7 @@ function tick() {
   if (ten && ph === "live" && left > 0 && left <= 10500) { const k = Math.ceil(left / 1000); if (ten.textContent !== String(k)) { ten.textContent = String(k); ten.classList.remove("go"); void ten.offsetWidth; ten.classList.add("go"); boom(.35); } }
   else if (ten && ten.textContent) ten.textContent = "";
   if (!ST.fin && now >= mid && now - mid < 9e4 && (ph === "live" || ph === "done")) finale();
-  else if (!ST.fin && now - mid >= 9e4 && now < mid + 864e5 && ph !== "pre") { ST.fin = true; showArt(); }
-  if (!ART && ph === "live" && left > 0 && left < ST.artAt) artPrefetch(); // كل تلفون بوقت عشوائي بآخر 4 دقايق (مو كلهم سوية)
+  else if (!ST.fin && now - mid >= 9e4 && now < mid + 864e5 && ph !== "pre") ST.fin = true;
   // صواريخ الدفعة (من زيادة المجموع)، والسما ما تبقى فاضية
   if (!document.hidden) {
     if (ST.q > 0) { const n = Math.min(6, Math.max(1, Math.ceil(ST.q / 45)), ST.q); ST.q -= n; for (let i = 0; i < n; i++) ST.tm.push(setTimeout(() => other(.85), Math.random() * 950)); }
@@ -368,48 +456,27 @@ function tick() {
     if (!document.hidden && now - ST.pollAt > (ST.pNext || 6e3)) poll();
   } else if (ph === "done" && !ST.pollAt) { ST.pollAt = 1; total(ST.y, 6 * 36e5, ST.ev.end + 5e3).then((t) => { if (!ST) return; ST.lastN = t.n; ST.cnt = t.c; cnt(); hud(); }).catch(() => {}); }
 }
-function other(sc = .85) { if (!SKY) return; const W = SKY.W, H = SKY.H; SKY.rocket(W * (.08 + Math.random() * .84), H * (.12 + Math.random() * .36), { sc: sc * (.8 + Math.random() * .25), v: .35 }); ST && (ST.lastLaunch = Date.now() - 1200); }
+function other(sc = .85) {
+  if (!SKY) return; const W = SKY.W, H = SKY.H, d = Math.random() < .38 ? 1 : 0, x = W * (.08 + Math.random() * .84);
+  SKY.rocket(x, H * (d ? .14 + Math.random() * .42 : .1 + Math.random() * .34), { d, sc: sc * (.8 + Math.random() * .3), v: .35 }); ST && (ST.lastLaunch = Date.now() - 1200);
+}
 function finale() {
   ST.fin = true; if (!SKY) return;
-  const W = SKY.W, H = SKY.H, r = rng(ST.y);
-  if (SCN) SCN.look(1); // 🎥 الكاميرا تطلع للسما: الكلية تنزل شوية حتى «2027» واللوحة يبينن
-  const roof = (x) => (SCN && SCN.ok ? SCN.roof(x) : H * .72), low = (x) => Math.min(H * .66, (SCN && SCN.ok ? SCN.top(x - 30, x + 30, true) : H * .7) - H * (.05 + r() * .05));
+  const W = SKY.W, H = SKY.H, r = rng(ST.y), K = ["peony", "chrys", "willow", "ring", "palm", "crackle", "strobe", "double", "change", "peony"];
+  if (SCN) { SCN.look(1); ST.tm.push(setTimeout(() => SCN && SCN.look(0, 3800), 15e3)); } // 🎥 الكاميرا تطلع للسما وترجع بعد الاستعراض
+  const roof = (x) => (SCN && SCN.ok ? SCN.top(x - 30, x + 30, true) : H * .72);
   SKY.flash(.6); boom(1); boom(1, .12);
-  for (let i = 0; i < 16; i++) ST.tm.push(setTimeout(() => { if (!SKY) return; const x = W * (.12 + r() * .76); SKY.burst(x, Math.min(H * (.14 + r() * .36), roof(x) - H * .06), COLS[i % COLS.length], TYPES[(r() * TYPES.length) | 0], 1.15 + r() * .35, .8); }, i * 170 + r() * 100));
+  // موجة أولى: ورا الكلية وقدامها سوية
+  for (let i = 0; i < 18; i++) ST.tm.push(setTimeout(() => { if (!SKY) return; const d = i % 3 === 0 ? 1 : 0, x = W * (.1 + r() * .8), y = d ? H * (.16 + r() * .3) : Math.min(H * (.12 + r() * .3), roof(x) - H * .07); SKY.burst(x, y, { d, kind: K[(r() * K.length) | 0], sc: 1.05 + r() * .35, v: .8 }); }, i * 160 + r() * 90));
   ST.tm.push(setTimeout(() => SKY && SKY.word(String(ST.y), skyMid()), 3000));
-  for (let i = 0; i < 6; i++) ST.tm.push(setTimeout(() => { if (!SKY) return; const x = W * (i % 2 ? .82 + r() * .1 : .08 + r() * .1); SKY.burst(x, low(x), COLS[(i * 3) % COLS.length], "peony", .8, .5); }, 3400 + i * 520));
-  ST.tm.push(setTimeout(() => showArt(), 8200));
-  ST.rushFrom = Date.now() + 7600; ST.rush = Date.now() + 34e3;
+  // نخلات ذهبية واطية على الجنبين (ورا)، وبعدها الختام الكبير قدام البناية
+  for (let i = 0; i < 6; i++) ST.tm.push(setTimeout(() => { if (!SKY) return; const x = W * (i % 2 ? .84 + r() * .08 : .08 + r() * .08); SKY.burst(x, roof(x) - H * (.05 + r() * .05), { kind: i % 3 ? "palm" : "willow", sc: .95, v: .5 }); }, 3400 + i * 500));
+  for (let i = 0; i < 12; i++) ST.tm.push(setTimeout(() => { if (!SKY) return; const d = i % 2, x = W * (.15 + r() * .7); SKY.burst(x, d ? H * (.2 + r() * .28) : Math.min(H * (.15 + r() * .25), roof(x) - H * .07), { d, kind: i > 8 ? "willow" : K[(r() * K.length) | 0], sc: 1.1 + r() * .3, v: .7 }); }, 8400 + i * 210 + r() * 120));
+  ST.rushFrom = Date.now() + 11e3; ST.rush = Date.now() + 36e3;
   wake(true);
 }
-// نص السما بين الساعة وخط السطوح (بعد ما الكاميرا تطلع) — للكتابة واللوحة
+// نص السما بين الساعة وخط السطوح (بعد ما الكاميرا تطلع) — للكتابة
 function skyMid() { const H = SKY ? SKY.H : innerHeight, t = SCN && SCN.ok ? SCN.top(0, SKY.W, true) : H * .72; return Math.max(H * .26, Math.min(H * .4, (H * .19 + t) / 2)); }
-let ART = null, AV = null;
-let ARTP = null;
-function artPrefetch() {
-  if (ART) return Promise.resolve(ART);
-  if (!ARTP) ARTP = (async () => { try { const px = await import("./pixel.js"); const b = await px.getBoard(10 * 6e4); ART = { c: (b && b.c) || {}, PAL: px.PAL }; } catch { ART = { c: {}, PAL: [] }; } ARTP = null; return ART; })();
-  return ARTP;
-}
-function artBox(cv) {
-  if (!cv || !SCN || !SCN.ok || !SKY) { if (cv) cv.style.cssText = ""; return; }
-  const W = SKY.W, H = SKY.H, t = SCN.top(W * .12, W * .88, true), y0 = H * .17, sz = Math.max(140, Math.min(W * .88, (t - y0) * 1.04));
-  cv.style.cssText = `top:${Math.round(y0 + Math.max(0, (t - y0 - sz) / 2))}px;width:${Math.round(sz)}px;height:${Math.round(sz)}px`;
-}
-async function showArt(redraw = false) {
-  const a = await artPrefetch(), cv = B && $(".nf-art", B); if (!cv || !a || !Object.keys(a.c).length) return;
-  if (SCN) SCN.look(1, redraw ? 1 : 2600);
-  artBox(cv);
-  if (AV) { if (redraw) AV.size(); return; }
-  try { const { Vox } = await import("./vox.js"); AV = Vox(cv, { N: 40, H: 16, pal: a.PAL, night: true, still: true, dpr: 1.5 }); } catch { AV = null; }
-  if (AV) { AV.setAll(a.c); AV.setCam({ pitch: 0.5 }); AV.view("all"); AV.jump(); AV.spin(reduce() ? 0 : 0.22); }
-  else {
-    const top = {}; for (const k in a.c) { const v = String(a.c[k]); top[k] = "0123456789abcdef".indexOf(v[v.length - 1]); }
-    if (!drawArt(cv, top, a.PAL)) return;
-  }
-  if (ST) ST.art = true;
-  if (!redraw) requestAnimationFrame(() => cv.classList.add("on"));
-}
 async function wake(on) {
   try {
     if (on && !WL && "wakeLock" in navigator && !document.hidden) { WL = await navigator.wakeLock.request("screen"); WL.addEventListener("release", () => { WL = null; }); }
@@ -435,14 +502,22 @@ function hud() {
     body = `<div class="nf-i-ic">🎆</div><h2>${ph === "off" ? "الألعاب النارية موقّفة هسة ⏸️" : "ألعاب نارية جماعية"}</h2>
       <p class="nf-when">${esc(when)}</p>
       ${ev && ph === "pre" ? `<div class="nf-cdw"><b id="nf-cd">${esc(leftTxt(ev.start))}</b><small>باقي على البداية</small></div>` : ""}
-      <ul class="nf-ul"><li>🚀 كل ضغطة = صاروخ، وصواريخ الدفعة كلها تطلع بالسما عند الكل</li><li>🎉 الساعة 12:00 بالضبط: انفجار جماعي على كل الشاشات</li><li>🎨 وبعدها تطلع «لوحة الدفعة» بالسما</li></ul>
+      <ul class="nf-ul"><li>🏛️ فوق كلية الطب بالليل — ميّل تلفونك تشوفها 3D</li><li>🚀 كل ضغطة = صاروخ (قدام البناية أو وراها)، وصواريخ الدفعة كلها تطلع عند الكل</li><li>🎉 الساعة 12:00 بالضبط: انفجار جماعي على كل الشاشات</li></ul>
       <button class="nf-btn" id="nf-try" type="button">جرّب هسة 🚀</button><small class="nf-note">${MEM ? "التجربة ما تنحسب — العدّاد يشتغل بوقت الفعالية بس" : "حسابك ينضاف للعبة خلال ساعات ⏳ — التجربة تشتغل هسة"}</small>`;
   }
   box.innerHTML = body + (staff ? `<details class="nf-adm"><summary>⚙️ للكادر</summary><div id="nf-adm"></div></details>` : "");
   box.hidden = false;
   $("#nf-try", box).onclick = () => { box.hidden = true; audio(); const s = SKY; if (s) for (let i = 0; i < 3; i++) ST.tm.push(setTimeout(() => other(1), i * 260)); };
   if (staff) admForm($("#nf-adm", box), ev);
-  if (ph === "done" || ph === "over") showArt();
+}
+// 🔄 قائمة اللاعبين (fun-sync) تتحدّث هسة بدل ما تنتظر 3 ساعات — بس الكادر، وبرمز GitHub المحفوظ بالإعدادات الخاصة
+async function kickSync() {
+  try {
+    if (S.api.demo) return true;
+    const cfg = (await S.api.get("config/private")) || {}, t = (cfg.ghDispatch || "").trim(); if (!t) return false;
+    const r = await fetch("https://api.github.com/repos/MUCOM50/mucom50.github.io/actions/workflows/fun-sync.yml/dispatches", { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/vnd.github+json" }, body: JSON.stringify({ ref: "main", inputs: { force: true } }) });
+    return r.ok;
+  } catch { return false; }
 }
 const toLocal = (t) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
 function admForm(el, ev, after) {
@@ -451,12 +526,14 @@ function admForm(el, ev, after) {
   el.innerHTML = `<form class="nf-set"><label class="nf-on"><input type="checkbox" name="on" ${d.on ? "checked" : ""}> <span>الفعالية شغّالة</span></label>
     <label><span>🎆 تبدي</span><input name="start" type="datetime-local" value="${toLocal(d.start)}"></label>
     <label><span>🌙 تخلص</span><input name="end" type="datetime-local" value="${toLocal(d.end)}"></label>
-    <button class="btn primary" type="submit">💾 احفظ</button><small>الانفجار الجماعي دايماً الساعة 12:00 بالضبط.</small></form>`;
+    <button class="btn primary" type="submit">💾 احفظ</button><small>الانفجار الجماعي دايماً الساعة 12:00 بالضبط.</small>
+    <button class="btn" type="button" data-sync>🔄 حدّث قائمة اللاعبين</button><small>اللي انقبلوا هسة ينضافون للعبة خلال دقيقتين (وإلا وحدها كل 3 ساعات).</small></form>`;
+  el.querySelector("[data-sync]").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; const ok = await kickSync(); toast(ok ? "انطلب التحديث ✓ — خلال دقيقتين" : "ما گدرت أطلبه — رمز GitHub مو مضبوط بالإعدادات", ok ? "" : "err"); b.disabled = false; };
   el.querySelector("form").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, s = new Date(f.start.value).getTime(), en = new Date(f.end.value).getTime();
     if (!(s > 0 && en > s)) return toast("وقت النهاية لازم يكون بعد البداية", "err");
     try { await rt.patch(EVP(y), { cfg: { on: f.on.checked, start: s, end: en, by: uid(), at: SV.ts } }); toast("انحفظ ✓"); const ev2 = await getEv(y, true); if (ST && ST.y === y) { ST.ev = ev2; ST.ph = ""; tick(); } if (after) after(); }
-    catch (er) { toast(denied(er) ? "ما انحفظ — حسابك بعده ما بقائمة الكادر باللعبة (من «لوحة الدفعة» ← 🔄)" : "ما انحفظ — تأكد من النت", "err"); }
+    catch (er) { toast(denied(er) ? "ما انحفظ — حسابك بعده ما بقائمة الكادر باللعبة (اضغط «🔄 حدّث قائمة اللاعبين» وانتظر دقيقتين)" : "ما انحفظ — تأكد من النت", "err"); }
   };
 }
 

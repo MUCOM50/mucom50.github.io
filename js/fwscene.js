@@ -1,9 +1,10 @@
 // 🏛️ كلية الطب بالليل — خلفية الألعاب النارية (طلب حسن 2026-12-11: «اريد هاي الصورة تصير خلفية … واقعية و 3D»):
-//  صورة الكلية الحقيقية (القبة والأروقة والحديقة) محوّلة لليل بإضاءة معمارية، ومقسومة لثلاث طبقات عمق:
-//  السما والألعاب (بعيدة) ← البناية والحديقة ← الشجيرات القريبة. تميّل التلفون = كل طبقة تتحرك بمقدار يختلف،
-//  فتحس الكلية واقفة قدامك. كل انفجار يضوّي الحيطان والقبة بلونه. الصور ثابتة وتتخزن بالتلفون (ولا طلب لـ Firebase).
+//  صورة الكلية الحقيقية (القبة والأروقة والحديقة) محوّلة لليل — v2 (حسن 22:25: «الاضواء هواي»): ليل حقيقي بكم ضوه بس
+//  (فوانيس الرواق، ضوّين على الحايط، والطابق الأرضي)، والانفجارات هي اللي تضوّي الحيطان بلونها.
+//  الطبقات: السما والألعاب البعيدة ← البناية ← الألعاب القدامية (.nf-fx2) ← الشجيرات القريبة. تميّل التلفون = كل طبقة
+//  تتحرك بمقدار يختلف (3D). الصور ثابتة وتتخزن بالتلفون (ولا طلب لـ Firebase).
 //  الصور تنبني من صورة حسن بسكربت (خارج المستودع)؛ أي تغيير بيها = اسم جديد (-v2) حتى الكاش ما يعطي القديمة.
-const SRC = { bld: "img/fw/college-night-v1.webp", near: "img/fw/college-near-v1.webp", lit: "img/fw/college-lit-v1.webp" };
+const SRC = { bld: "img/fw/college-night-v2.webp", near: "img/fw/college-near-v2.webp", lit: "img/fw/college-lit-v2.webp" };
 // حجم الصورة، أول صف للشجيرات القريبة، وخط السطوح (أول صف بناية لكل 12 بكسل — بالألف من الطول)، ورأس القبة
 const META = {
   w: 1080, h: 1440, nearTop: 0.609, dome: [0.5304, 0.2021],
@@ -18,13 +19,13 @@ export function prefetchScene() { try { for (const k in SRC) { const i = new Ima
 export function Scene(page) {
   const fx = page.querySelector(".nf-fx");
   const wrap = document.createElement("div"); wrap.className = "nf-scene"; wrap.setAttribute("aria-hidden", "true");
-  wrap.innerHTML = `<div class="nf-side"></div><div class="nf-l1"><img class="nf-bld" alt="" draggable="false"><canvas class="nf-lit"></canvas></div><div class="nf-l2"><img class="nf-near" alt="" draggable="false"></div>`;
+  wrap.innerHTML = `<div class="nf-side"></div><div class="nf-l1"><img class="nf-bld" alt="" draggable="false"><canvas class="nf-lit"></canvas></div><canvas class="nf-fx2"></canvas><div class="nf-l2"><img class="nf-near" alt="" draggable="false"></div>`;
   (fx || page.firstChild).after(wrap);
-  const l1 = wrap.querySelector(".nf-l1"), l2 = wrap.querySelector(".nf-l2"), side = wrap.querySelector(".nf-side");
+  const l1 = wrap.querySelector(".nf-l1"), l2 = wrap.querySelector(".nf-l2"), side = wrap.querySelector(".nf-side"), fx2 = wrap.querySelector(".nf-fx2");
   const lc = wrap.querySelector(".nf-lit"), g = lc.getContext("2d");
   let ok = false, dead = false, IMG = null, lite = false, litOn = false;
   let Lx = { s: 1, pw: 1, ph: 1, tx: 0, ty: 0, W: 1, H: 1, A1: 8, A2: 18 };
-  const cur = { px: 0, py: 0, look: 0, x1: 0, y1: 0, x2: 0, y2: 0 };
+  const cur = { px: 0, py: 0, look: 0, x1: 0, y1: 0, x2: 0, y2: 0, fx: 0, fy: 0 };
   let lookT = 0, lookFrom = 0, lookAt = 0, lookDur = 1;
   const tilt = { ok: false, x: 0, y: 0, at: 0, bg: null, bb: null, last: 0 }, nudge = { x: 0, y: 0 };
   const LT = [];
@@ -54,6 +55,7 @@ export function Scene(page) {
   function apply() {
     l1.style.transform = `translate3d(${cur.x1.toFixed(2)}px,${cur.y1.toFixed(2)}px,0)`;
     l2.style.transform = `translate3d(${cur.x2.toFixed(2)}px,${cur.y2.toFixed(2)}px,0)`;
+    fx2.style.transform = `translate3d(${cur.fx.toFixed(2)}px,${cur.fy.toFixed(2)}px,0)`; // الألعاب القدامية: بين البناية والشجيرات
   }
 
   // 📱 الميلان: أي زاوية تمسك بيها التلفون تصير «الوسط» بعد ثواني، والحركة الصغيرة هي اللي تحرّك الطبقات
@@ -83,6 +85,7 @@ export function Scene(page) {
     if (reduce()) a = Math.min(a, 0.5);
     if (LT.length >= (lite ? 4 : 10)) LT.shift();
     LT.push({ x, y, c: c || "255,220,170", a: Math.min(1, a), r });
+    const tot = LT.reduce((t, l) => t + l.a, 0); if (tot > 1.25) for (const l of LT) l.a *= 1.25 / tot; // كذا انفجار سوية: ما تصير البناية بيضة
   }
   function paintLit() {
     const cw = lc.width, ch = lc.height, k = cw / Lx.pw, ox = Lx.tx + cur.x1, oy = Lx.ty + cur.y1;
@@ -113,9 +116,10 @@ export function Scene(page) {
     const A1 = Lx.A1, A2 = Lx.A2;
     cur.x1 = -cur.px * A1; cur.y1 = -cur.py * A1 * 0.55 + cur.look * Lx.LU1;
     cur.x2 = -cur.px * A2; cur.y2 = -cur.py * A2 * 0.55 + cur.look * Lx.LU2;
+    cur.fx = -cur.px * (A1 + A2) / 2; cur.fy = -cur.py * (A1 + A2) / 2 * 0.55; // بس الميلان (مو حركة الكاميرا للسما)
     apply();
     if (LT.length) {
-      const d = Math.exp(-dt * 1.75);
+      const d = Math.exp(-dt * 1.35);
       for (let i = LT.length - 1; i >= 0; i--) { LT[i].a *= d; if (LT[i].a < 0.012) LT.splice(i, 1); }
       paintLit();
     } else if (litOn) { g.clearRect(0, 0, lc.width, lc.height); litOn = false; }
@@ -135,7 +139,8 @@ export function Scene(page) {
     return after ? m + (1 - cur.look) * Lx.LU1 : m;
   }
   return {
-    ready, size, frame, light, roof, top, askTilt,
+    ready, size, frame, light, roof, top, askTilt, front: fx2,
+    fOff: () => ({ x: cur.fx, y: cur.fy }),
     get ok() { return ok; },
     set lite(v) { if (v !== lite) { lite = v; if (ok) size(); } },
     nudge(x, y) { if (!ok || reduce()) return; nudge.x = clamp(nudge.x + (x / Lx.W - 0.5) * 0.7, -1, 1); nudge.y = clamp(nudge.y + (y / Lx.H - 0.45) * 0.35, -1, 1); },

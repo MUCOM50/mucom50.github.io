@@ -36,7 +36,6 @@ async function snapshot(force = false) {
     now: new Date().toLocaleString("en-GB", { timeZone: "Asia/Baghdad" }), stage,
     accounts: { approved: users.filter((u) => u.status === "approved").length, pending: pend.length, pendingByMatch: kinds, rejected: users.filter((u) => u.status === "rejected").length, newLast24h: users.filter((u) => u.createdAt > day).length, approvedByGroup: groups },
     roster: { total: (S.roster || []).length, notRegistered: (S.roster || []).filter((r) => !r.claimedBy).length },
-    online: S.online || null,
     tickets: { open: open.length, list: open.slice(0, 25).map((t) => ({ id: t.id, type: TICKET_TYPES[t.type], status: TICKET_STATUS[t.status], group: t.subgroup, subject: t.subject, body: String(t.body || "").slice(0, 500), hasReply: !!t.reply, at: new Date(t.createdAt).toISOString().slice(0, 10) })) },
     recentAnnouncements: anns, content, questionBank: qb, staffActionsLast24h: actsToday
   };

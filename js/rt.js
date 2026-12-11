@@ -1,5 +1,5 @@
-// 🔌 Realtime Database بـ REST (بدون اتصال مباشر — الخطة المجانية تتحمل 100 اتصال بس، واحنا أكثر):
-//  اللعبتين (🧱 لوحة الدفعة 3D + 🎆 ألعاب رأس السنة) تشتغل هنا بالكامل، فما تصرف ولا قراءة من حصة Firestore.
+// 🔌 Realtime Database بـ REST (بدون اتصال مباشر — طلبات REST ما تنحسب من الـ 100 اتصال مال الخطة المجانية):
+//  🎆 ألعاب رأس السنة تشتغل هنا بالكامل، فما تصرف ولا قراءة من حصة Firestore.
 //  القراءة والكتابة طلبات صغيرة بالـ fetch، والصلاحيات بقواعد RTDB (.github/rtdb/fun.rules.json).
 import { S } from "./state.js";
 
@@ -38,15 +38,8 @@ const DT = (globalThis.__rtDemo = globalThis.__rtDemo || { root: null });
 function demoRoot() {
   if (DT.root) return DT.root;
   const now = Date.now(), d = new Date(), y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(), Y = y + 1;
-  const mid = Date.UTC(Y, 0, 1) - 108e5, c = {};
-  // نموذج صغير حتى اللوحة ما تبين فارغة بالتجربة: شجرة + «50» + قلب
-  for (let z = 6; z < 15; z++) for (let x = 5; x < 14; x++) { const r = Math.max(Math.abs(x - 9), Math.abs(z - 10)); if (r <= 4) c[`${z}_${x}`] = "b".repeat(Math.max(1, 7 - r * 2)); }
-  c["10_9"] = "6bbbbbbb9";
-  const F = ["11111 01110", "10000 10001", "11110 10001", "00001 10001", "11110 01110"];
-  F.forEach((r, i) => [...r.replace(" ", "0")].forEach((v, j) => { if (v === "1") c[`${24 + i}_${21 + j}`] = "555"; }));
-  [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [2, 3], [3, 3], [4, 3], [3, 4]].forEach(([x, z]) => { c[`${8 + z}_${25 + x}`] = "4"; });
+  const mid = Date.UTC(Y, 0, 1) - 108e5;
   DT.root = {
-    pix: { main: { cfg: { on: true, lim: 20, cd: 30, until: Date.UTC(y, 11, 31, 20, 59), H: 10, by: "demo", at: now }, c, pub: { ch: "ابنوا شجرة كريسماس سوية 🎄", chAt: now, m: 64, p: 9 }, l: {}, u: {}, w: {} } },
     fw: { [Y]: { cfg: { on: true, start: mid - 30 * 6e4, end: mid + 30 * 6e4, by: "demo", at: now }, s: { n: 0, p: 0 }, u: {} } },
   };
   return DT.root;

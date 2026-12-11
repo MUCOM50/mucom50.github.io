@@ -216,40 +216,6 @@ async function firebaseApi(firebaseConfig, opts = {}) {
       }
     },
     // الإشعارات الحقيقية (تحتاج vapidKey + Cloud Functions)
-    // 🟢 المتصلين هسة: Realtime Database (مصمم للحضور، ما يصرف من حصة Firestore)
-    // كل جهاز يكتب نفسه بـ presence/{uid}/{جهاز} وينمسح وحده أول ما يطلع أو ينقطع
-    // ⚡ v336+: بدون اتصال مباشر (الخطة المجانية لـ Realtime Database تتحمل 100 اتصال بنفس الوقت بس، ونريد 500+):
-    //   كل جهاز يكتب وقته presence/{uid}/{جهاز} كل 4 دقايق والصفحة ظاهرة (REST)، وينمسح أول ما تختفي الصفحة.
-    //   العدّاد يحسب الأجهزة اللي كتبت آخر 6 دقايق، وينقرا أول ما تنفتح الصفحة وكل 10 دقايق والصفحة ظاهرة.
-    async presence(url, uid, cb) {
-      const B = String(url).replace(/\/+$/, "");
-      let dev = "d"; try { dev = localStorage.getItem("mucom50.dev") || ""; if (!/^[a-z0-9]{6,16}$/.test(dev)) { dev = Math.random().toString(36).slice(2, 12) || "d"; localStorage.setItem("mucom50.dev", dev); } } catch {}
-      let tok = "", tokAt = 0, skew = 0, beatT = null, readT = null, last = null, stop = false;
-      const tk = async () => { if (!tok || Date.now() - tokAt > 40 * 6e4) { tok = await auth.currentUser.getIdToken(); tokAt = Date.now(); } return tok; };
-      const me = async () => `${B}/presence/${encodeURIComponent(uid)}/${dev}.json?auth=${encodeURIComponent(await tk())}`;
-      const beat = async () => {
-        try { const t0 = Date.now(), r = await fetch(await me(), { method: "PUT", body: '{".sv":"timestamp"}' }); if (r.ok) { const v = +(await r.json()); if (v) skew = v - (t0 + Date.now()) / 2; } } catch {}
-      };
-      const read = async () => {
-        try {
-          const r = await fetch(`${B}/presence.json?auth=${encodeURIComponent(await tk())}`); if (!r.ok) return;
-          const all = (await r.json()) || {}, lim = Date.now() + skew - 6 * 6e4; let u = 0, d = 0;
-          for (const k in all) { const v = all[k]; const n = v && typeof v === "object" ? Object.values(v).filter((x) => +x > lim).length : 0; if (n) { u++; d += n; } }
-          last = { users: Math.max(u, 1), devices: Math.max(d, 1) }; if (!stop) cb(last);
-        } catch {}
-      };
-      const bye = () => { if (!tok) return; try { fetch(`${B}/presence/${encodeURIComponent(uid)}/${dev}.json?auth=${encodeURIComponent(tok)}`, { method: "DELETE", keepalive: true }).catch(() => {}); } catch {} };
-      const run = () => {
-        clearInterval(beatT); clearInterval(readT);
-        if (document.hidden || stop) return bye();
-        beat().then(read);
-        beatT = setInterval(beat, 4 * 6e4); readT = setInterval(read, 10 * 6e4);
-      };
-      document.addEventListener("visibilitychange", run);
-      addEventListener("pagehide", bye);
-      run();
-      return () => { stop = true; clearInterval(beatT); clearInterval(readT); document.removeEventListener("visibilitychange", run); bye(); };
-    },
     async enablePush(vapidKey, swReg) {
       const M = await import(`${base}/firebase-messaging.js`);
       if (!(await M.isSupported())) throw new Error("unsupported");
@@ -343,7 +309,6 @@ function demoApi() {
       ops.forEach((o) => (o.op === "delete" ? store.delete(o.path) : o.op === "update" && deep(o.data) ? writePaths(o.path, o.data) : write(o.path, o.data, o.op === "update" || o.merge))); notify();
     },
     async enablePush() { throw new Error("demo"); },
-    async presence(url, uid, cb) { cb({ users: 37, devices: 44 }); return () => {}; },
     // خاص بالتجربة: تبديل دورك لمعاينة الواجهات
     // خاص بالتجربة: محاكاة قبول الممثل (مطابقة بالاسم والكروب)
     async demoApproveMe() {

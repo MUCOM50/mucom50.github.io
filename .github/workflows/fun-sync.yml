@@ -1,5 +1,5 @@
-# 🔄 لاعبين اللعبتين بـ Realtime Database (الكادر + طلاب الدفعة المقبولين) — شوف .github/scripts/fun_sync.py
-#  كل 3 ساعات: 3 عدّات بس من Firestore، والقائمة كلها إذا تغيّرت. الكادر يكدر يشغّله فوراً من صفحة اللوحة.
+# 🔄 لاعبين ألعاب رأس السنة بـ Realtime Database (الكادر + طلاب الدفعة المقبولين) — شوف .github/scripts/fun_sync.py
+#  كل 3 ساعات: 3 عدّات بس من Firestore، والقائمة كلها إذا تغيّرت. الكادر يكدر يشغّله فوراً من الإدارة ← 🎆 ألعاب رأس السنة.
 #  السجل العام أرقام بس.
 name: fun-sync
 on:
@@ -8,7 +8,6 @@ on:
   workflow_dispatch:
     inputs:
       force: { description: "اقرا القائمة كلها", type: boolean, default: false }
-      pix_on: { description: "افتح لوحة الدفعة للبناء", type: boolean, default: false }
   push:
     branches: [main]
     paths: [".github/scripts/fun_sync.py", ".github/workflows/fun-sync.yml"]
@@ -37,5 +36,4 @@ jobs:
         env:
           SA: "${{ secrets.FIREBASE_SA }}"
           FORCE: "${{ github.event_name == 'workflow_dispatch' && inputs.force && '1' || '0' }}"
-          PIX_ON: "${{ github.event_name == 'workflow_dispatch' && inputs.pix_on && '1' || '0' }}"
         run: python3 .github/scripts/fun_sync.py
