@@ -95,12 +95,39 @@ await t("council: parse check / fix / blind", () => {
   assert.equal(B.blindDisagree(qs, '{"answers":[0]}'), null);
   assert.ok(B.worthCheck("study", "z".repeat(300)) && !B.worthCheck("plat", "z".repeat(300)) && !B.worthCheck("study", "short"));
 });
-await t("council: checker choice prefers another family, else another Gemini model", () => {
+await t("council: checker rotates between other families (Groq, Gemma), else another Gemini model", () => {
   const g = { id: "gemini", kind: "gemini", key: "K", model: "gemini-flash-latest", name: "Gemini" }, q = { id: "x0", kind: "openai", key: "Q", model: "llama", name: "Groq" };
   assert.equal(B.pickChecker([g, q], "gemini-flash-latest").name, "Groq");
-  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", (p) => p.kind === "openai").model, "gemini-2.5-flash");
-  assert.equal(B.pickChecker([g], "gemini-2.5-flash").model, "gemini-flash-lite-latest");
+  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", () => false, { n: 1 }).name, "Gemma", "rotation spreads checks over providers");
+  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", () => false, { n: 1 }).model, "gemma-4-31b-it");
+  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", (p) => p.kind === "openai").name, "Gemma");
+  assert.equal(B.pickChecker([g], "gemini-flash-latest", (p) => p.model === "gemma-4-31b-it").model, "gemma-4-26b-a4b-it", "cooled Gemma skipped");
+  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", (p) => p.kind === "openai", { gemma: false }).model, "gemini-2.5-flash", "Gemma switched off");
+  assert.equal(B.pickChecker([g], "gemma-4-31b-it").model, "gemini-2.5-flash", "Gemma never checks its own answer");
+  assert.equal(B.pickChecker([g, q], "llama").name, "Gemma", "Groq never checks its own answer");
+  assert.equal(B.pickChecker([g], "gemini-2.5-flash", (p) => /gemma/.test(p.model)).model, "gemini-flash-lite-latest");
   assert.equal(B.pickChecker([], "x"), null);
+});
+await t("Gemma: body conversion (no system field, no JSON mode, no thinking, size cap)", () => {
+  const b = B.gemmaBody({ contents: [{ role: "user", parts: [{ text: "Q" }] }], systemInstruction: { parts: [{ text: "SYS" }] }, generationConfig: { temperature: 0.1, maxOutputTokens: 5000, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 9 } } });
+  assert.ok(!b.systemInstruction && !b.generationConfig.responseMimeType && !b.generationConfig.thinkingConfig);
+  assert.match(b.contents[0].parts[0].text, /^\[INSTRUCTIONS\]\nSYS[\s\S]*JSON only[\s\S]*Q$/);
+  assert.equal(b.generationConfig.maxOutputTokens, B.GEMMA_MAX_OUT);
+  assert.equal(B.gemmaBody({ contents: [{ role: "user", parts: [{ text: "x" }] }], tools: [{ google_search: {} }] }), null, "search stays on Gemini");
+  const big = "z".repeat(B.GEMMA_MAX_IN);
+  const h = B.gemmaBody({ contents: [{ role: "user", parts: [{ text: big }] }, { role: "model", parts: [{ text: "old answer" }] }, { role: "user", parts: [{ text: "new Q" }] }] });
+  assert.equal(h.contents.length, 1, "old history dropped to fit Gemma's per-minute cap"); assert.equal(h.contents[0].parts[0].text, "new Q");
+  assert.equal(B.gemmaBody({ contents: [{ role: "user", parts: [{ text: big + "z" }] }] }), null, "too big for Gemma: skip, don't waste its quota");
+});
+await t("Gemma: gemGen walks Gemma ids, skips a missing one and one that refuses (400)", async () => {
+  const urls = []; const f = async (url, opt) => { urls.push(url); const b = JSON.parse(opt.body);
+    assert.ok(!b.systemInstruction && !b.generationConfig.thinkingConfig);
+    if (url.includes("gemma-4-31b")) return { ok: false, status: 404, json: async () => ({ error: { message: "not found" } }) };
+    if (url.includes("gemma-4-26b")) return { ok: false, status: 400, json: async () => ({ error: { message: "bad" } }) };
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "مرحبا" }] }, finishReason: "STOP" }] }) }; };
+  const r = await B.gemGen("GEMMAKEY0000", B.GEMMA[0], { contents: [{ role: "user", parts: [{ text: "hi" }] }], systemInstruction: { parts: [{ text: "S" }] }, generationConfig: {} }, { models: B.GEMMA, think: 1024, fetchImpl: f });
+  assert.equal(r.model, "gemma-3-27b-it"); assert.equal(r.text, "مرحبا"); assert.equal(urls.length, 3);
+  assert.ok(urls.every((u) => /gemma/.test(u)), "Gemma path never spends Gemini quota");
 });
 await t("council: daily budget per device", () => {
   const b = B.councilBudget(localStorage); const n = b.left;

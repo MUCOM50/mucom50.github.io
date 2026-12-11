@@ -71,19 +71,22 @@ export function ansPut(ls, key, a) {
 // - كل محاولة إلها وقت (ما يعلگ الطالب)، والنموذج المضغوط (429) يتأجل ونجرب اللي بعده
 // - «التفكير» محدود ومضاف فوق حد الجواب، حتى الجواب ما ينقص بالنص
 // - إذا النموذج ما يقبل إعداد التفكير (400) نعيد بدونه
-export async function gemGen(key, model, body, { ms = 45000, onText = null, think = null, fetchImpl = null } = {}) {
+// models: قائمة النماذج بالترتيب (الافتراضي: النموذج + بدائل Gemini). نماذج Gemma تتحوّل تلقائياً لصيغتها (gemmaBody)
+export async function gemGen(key, model, body, { ms = 45000, onText = null, think = null, fetchImpl = null, models = null } = {}) {
   const F = fetchImpl || tfetch;
-  const gc = body.generationConfig || {};
-  const withThink = think == null ? body : { ...body, generationConfig: { ...gc, maxOutputTokens: (gc.maxOutputTokens || 1400) + think, thinkingConfig: { thinkingBudget: think } } };
   let first;
-  for (const m of byCool([model, ...GEM_FALLBACK.filter((x) => x !== model)], (x) => cooled(key, x))) {
+  for (const m of byCool(models || [model, ...GEM_FALLBACK.filter((x) => x !== model)], (x) => cooled(key, x))) {
+    const gem = isGemma(m), base = gem ? gemmaBody(body) : body;
+    if (!base) { if (!first) first = httpErr(0, "too-big"); continue; }   // السياق أكبر من حد Gemma بالدقيقة: ما نضيّع حصته
+    const gc = base.generationConfig || {};
+    const withThink = think == null || gem ? base : { ...base, generationConfig: { ...gc, maxOutputTokens: (gc.maxOutputTokens || 1400) + think, thinkingConfig: { thinkingBudget: think } } };
     const st = !!onText;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${st ? "streamGenerateContent?alt=sse&" : "generateContent?"}key=${encodeURIComponent(key)}`;
     const post = (b) => F(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }, ms);
     let r, j = {};
     try {
       r = await post(withThink);
-      if (!r.ok && withThink !== body && r.status === 400) r = await post(body);
+      if (!r.ok && withThink !== base && r.status === 400) r = await post(base);
       if (r.ok && st && r.body) {
         const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", out = "", why = "";
         for (;;) {
@@ -106,7 +109,7 @@ export async function gemGen(key, model, body, { ms = 45000, onText = null, thin
         throw httpErr(0, why === "SAFETY" ? "safety" : "empty stream");
       }
       j = await r.json().catch(() => ({}));
-    } catch (e) { if (!first) first = e; if (!retryable(e)) throw e; if (e.status === 429) cool(key, m, e); continue; }
+    } catch (e) { if (!first) first = e; if (!retryable(e) && !(gem && e.status === 400)) throw e; if (e.status === 429) cool(key, m, e); continue; }
     if (r.ok) {
       const c = (j.candidates || [])[0] || {};
       const text = (c.content?.parts || []).filter((x) => !x.thought).map((x) => x.text || "").join("").trim();
@@ -115,9 +118,30 @@ export async function gemGen(key, model, body, { ms = 45000, onText = null, thin
     }
     const e = httpErr(r.status, String((j.error && j.error.message) || r.status)); if (!first || (first.status === 404 && r.status !== 404)) first = e;
     if (r.status === 429) cool(key, m, e);
-    if (!retryable(e)) throw e;
+    if (!retryable(e) && !(gem && r.status === 400)) throw e;   // Gemma قديم ما يقبل شي (صورة مثلاً): نجرب اللي بعده
   }
   throw first || httpErr(0, "no-model");
+}
+
+/* ---------- 🧠 Gemma: نموذج Google الثاني على نفس مفتاح Gemini (بدون حساب جديد) ---------- */
+// حصة يومية مستقلة وأكبر من Gemini، بس حد التوكنز بالدقيقة صغير (~16 ألف لكل المفتاح)، فنرسله سياق مختصر بس
+export const GEMMA = ["gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemma-3-27b-it"];
+export const isGemma = (m) => /^gemma/i.test(String(m || ""));
+export const GEMMA_MAX_IN = 30000;   // حروف ≈ 10 آلاف توكن كحد أعلى للطلب الواحد
+export const GEMMA_MAX_OUT = 2048;
+const plen = (c) => (c.parts || []).reduce((n, p) => n + (p.text || "").length + (p.inlineData ? 1200 : 0), 0);
+// يحوّل جسم Gemini لجسم يقبله Gemma: التعليمات تنضم لأول رسالة، بدون JSON mode وبدون «تفكير» وبدون أدوات؛ يقص التاريخ القديم إذا كبير
+export function gemmaBody(body) {
+  const sys = ((body.systemInstruction && body.systemInstruction.parts) || []).map((p) => p.text || "").join("\n");
+  const gc = body.generationConfig || {}, json = gc.responseMimeType === "application/json";
+  if (body.tools) return null;
+  let contents = (body.contents || []).map((c) => ({ role: c.role === "model" ? "model" : "user", parts: [...(c.parts || [])] }));
+  const size = () => sys.length + contents.reduce((n, c) => n + plen(c), 0);
+  while (contents.length > 1 && size() > GEMMA_MAX_IN) { contents.shift(); while (contents.length > 1 && contents[0].role === "model") contents.shift(); }
+  if (!contents.length || size() > GEMMA_MAX_IN) return null;
+  const pre = (sys ? `[INSTRUCTIONS]\n${sys}\n[/INSTRUCTIONS]\n\n` : "") + (json ? "Reply with valid JSON only (no markdown, no code fences).\n\n" : "");
+  if (pre) { const c0 = contents[0], t = c0.parts.findIndex((p) => "text" in p); if (t >= 0) c0.parts[t] = { text: pre + c0.parts[t].text }; else c0.parts.unshift({ text: pre }); }
+  return { contents, generationConfig: { temperature: gc.temperature != null ? gc.temperature : 0.4, maxOutputTokens: Math.min(gc.maxOutputTokens || 1400, GEMMA_MAX_OUT) } };
 }
 
 /* ---------- 🧑‍⚕️ «مجلس النماذج»: نموذج ثاني يراجع الأول ويصحّحه ---------- */
@@ -153,11 +177,16 @@ export function councilBudget(ls) {
   return { left: COUNCIL_DAILY - q.n, use: () => { q.n++; try { ls.setItem("mucom50.aicouncil", JSON.stringify(q)); } catch {} } };
 }
 // منو يراجع: أي مزوّد من غير عائلة (Groq/OpenRouter/…) أول، وإذا ماكو غير Gemini نستعمل نموذج Gemini ثاني (أضعف كمراجعة)
-export function pickChecker(list, primaryModel, isCooled = () => false) {
-  const other = list.filter((p) => p.kind !== "gemini" && !isCooled(p));
-  if (other.length) return { ...other[0], diverse: true };
-  const g = list.find((p) => p.kind === "gemini"); if (!g) return null;
-  const pm = primaryModel || g.model || "gemini-flash-latest";
+// Gemma (نفس مفتاح Gemini) يدخل ويا المراجعين المختلفين. n: عدّاد حتى نتناوب بيناتهم ونوزّع الحصص (ما نخلّص حصة مزوّد واحد)
+// المراجع ما يكون نفس النموذج اللي كتب الجواب
+export function pickChecker(list, primaryModel, isCooled = () => false, { n = 0, gemma = true } = {}) {
+  const pm0 = String(primaryModel || "");
+  const other = list.filter((p) => p.kind !== "gemini" && p.model !== pm0 && !isCooled(p));
+  const g = list.find((p) => p.kind === "gemini");
+  if (g && gemma && !isGemma(pm0)) { const gm = GEMMA.find((m) => !isCooled({ ...g, model: m })); if (gm) other.push({ ...g, id: "gemma", kind: "gemma", name: "Gemma", model: gm, vision: false }); }
+  if (other.length) return { ...other[Math.abs(n | 0) % other.length], diverse: true };
+  if (!g) return null;
+  const pm = isGemma(pm0) ? "" : pm0 || g.model || "gemini-flash-latest";
   const m = ["gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].find((x) => x !== pm && !isCooled({ ...g, model: x }));
   return m ? { ...g, model: m, name: "Gemini (" + m + ")", diverse: false } : null;
 }

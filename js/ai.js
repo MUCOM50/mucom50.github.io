@@ -4,8 +4,8 @@ import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesI
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
-import { providersOf, callProvider, cooled } from "./aiproviders.js";
-import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker } from "./aibrain.js";
+import { providersOf, callProvider, cooled, retryable, GEM_FALLBACK } from "./aiproviders.js";
+import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker, COUNCIL_DAILY, GEMMA, isGemma } from "./aibrain.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -131,7 +131,7 @@ async function extraChat(c, contents, system, opts, first) {
   const last = flat.pop() || { text: "" };
   let err = first;
   for (const p of xs) {
-    try { const t = await callProvider(p, { text: last.text, history: flat, system, json: !!opts.json, max: opts.max || 1400 }); S.aiVia = p.name; return t; }
+    try { const t = await callProvider(p, { text: last.text, history: flat, system, json: !!opts.json, max: opts.max || 1400 }); S.aiVia = p.name; LAST = { model: p.model }; return t; }
     catch (e) { err = err || e; console.warn(p.name + " فشل:", e.message); }
   }
   throw err || new Error("nokey");
@@ -144,8 +144,15 @@ async function gemini(contents, system, opts = {}) {
     if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e) { if (!hasX) throw e; return extraChat(c, contents, system, opts, e); } }
     return extraChat(c, contents, system, opts);
   }
+  // 🧠 Gemma أول إذا الطلب طلبه (أسئلة المنصة الخفيفة) — يوفّر حصة Gemini لأسئلة الدراسة
+  // وإذا كل نماذج Gemini خالصة حدها (مؤجّلة) نروح لـ Gemma مباشرة بدل ما الطالب ينتظر 3 محاولات فاشلة
+  const gemOut = c.key && [c.model || "gemini-flash-latest", ...GEM_FALLBACK].every((m) => cooled(c.key, m));
+  const gemmaFirst = (opts.prefer === "gemma" || gemOut) && c.key && !opts.search && !emgGemma();
+  if (gemmaFirst) { try { return await gemmaOnly(contents, system, opts); } catch (e) { console.warn("Gemma:", e.message); } }
   try { const t = await geminiOnly(contents, system, opts); S.aiVia = "Gemini"; return t; }
   catch (e) {
+    // Gemini خلص حده أو مضغوط ← Gemma على نفس المفتاح (حصة مستقلة، بدون حساب جديد)
+    if (c.key && !opts.search && !gemmaFirst && !emgGemma() && retryable(e)) { try { return await gemmaOnly(contents, system, opts); } catch (e2) { console.warn("Gemma:", e2.message); } }
     if ((!fb && !hasX) || !textOnly || opts.search) throw e;   // البحث بالإنترنت (يوتيوب) خاص بـ Gemini
     console.warn("Gemini فشل، نجرب الاحتياطي:", e.message);
     if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e2) { if (!hasX) throw e2; return extraChat(c, contents, system, opts, e2); } }
@@ -166,6 +173,23 @@ async function geminiOnly(contents, system, { json = false, max = 1400, search =
   return out.text;
 }
 let LAST = {};
+// 🧠 Gemma: نموذج Google ثاني على نفس المفتاح — يجاوب لمن Gemini يخلص حده، ويراجع أجوبة غيره. صفر قراءات على Firebase
+const emgGemma = () => !!(S.pub && S.pub.emg && S.pub.emg.gemma);
+async function gemmaOnly(contents, system, { json = false, max = 1400, onText = null, ms = 0 } = {}) {
+  const c = await aiCfg();
+  if (!c.key) throw new Error("nokey");
+  const out = await gemGen(c.key, GEMMA[0], {
+    contents, ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    generationConfig: { temperature: 0.4, maxOutputTokens: max, ...(json ? { responseMimeType: "application/json" } : {}) }
+  }, { models: GEMMA, ms: ms || (json ? 90000 : 60000), onText: json ? null : onText });
+  LAST = { cut: out.cut, model: out.model }; S.aiVia = "Gemma";
+  return json ? out.text.replace(/^```(?:json)?\s*|\s*```$/g, "") : out.text;
+}
+// نفس callProvider، بس المراجع Gemma يمشي من طريق gemGen (ما ينزل على حصة Gemini إذا فشل)
+const askP = async (p, req) => p.kind !== "gemma" ? callProvider(p, req) : (await gemGen(p.key, p.model, {
+  contents: [{ role: "user", parts: [{ text: req.text }] }], ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
+  generationConfig: { temperature: req.temperature != null ? req.temperature : 0.2, maxOutputTokens: req.max || 800, ...(req.json ? { responseMimeType: "application/json" } : {}) }
+}, { models: [p.model, ...GEMMA.filter((m) => m !== p.model)], ms: 40000 })).text;
 
 // عرض الجواب: نفس عارض المساعد الدراسي (عناوين، جداول، قوائم) + روابط المحاضرات [[lec:ID]] تصير أزرار
 let MDX = null;
@@ -254,20 +278,21 @@ const CK = () => "mucom50.aichat." + (S.user?.uid || "x");
 // المحادثة تبقى 12 ساعة بتلفون الطالب (لكل حساب لوحده)، وما تنحفظ صور
 let chat = [], chatOf = null;
 const loadChat = () => { if (chatOf === CK()) return; chatOf = CK(); try { const c = JSON.parse(localStorage.getItem(chatOf) || "null"); chat = c && Date.now() - c.t < 12 * 36e5 ? c.m : []; } catch { chat = []; } };
-const saveChat = () => { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), m: chat.slice(-20).map(({ role, text, img, via, rev }) => ({ role, text, img: img ? 1 : 0, via, rev: rev && rev.st !== "run" ? rev : undefined })) })); } catch {} };
+const saveChat = () => { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), m: chat.slice(-20).map(({ role, text, img, via, rev, local }) => ({ role, text, img: img ? 1 : 0, via, rev: rev && rev.st !== "run" ? rev : undefined, local: local ? 1 : undefined })) })); } catch {} };
 /* ---------- 🧑‍⚕️ مجلس النماذج: نموذج ثاني يراجع جواب الأول، والأول يحكم على الملاحظات ويصحّح ---------- */
 // كله من تلفون الطالب للمزوّد مباشرة: صفر قراءات وكتابات على Firebase. حد 30 مراجعة باليوم بكل جهاز.
 // يطفى من «🚨 وضع الطوارئ» (council)، أو يطفى وحده إذا المساعد كله موقوف. أي فشل = الجواب الأصلي يبقى مثل ما هو.
 const emgCouncil = () => !!(S.pub && S.pub.emg && (S.pub.emg.council || (S.pub.emg.ai && !isStaff())));
 const race = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
-export async function councilOn() { if (emgCouncil()) return false; const c = await aiCfg(); return c.council !== false && councilBudget(localStorage).left > 0 && !!pickChecker(providersOf(c), c.model); }
-export async function council({ q, ans, src = "", onPhase = null }) {
+export async function councilOn() { if (emgCouncil()) return false; const c = await aiCfg(); return c.council !== false && councilBudget(localStorage).left > 0 && !!pickChecker(providersOf(c), c.model, () => false, { gemma: !emgGemma() }); }
+export async function council({ q, ans, src = "", model = "", onPhase = null }) {
   if (!(await councilOn())) return null;
-  const c = await aiCfg(), chk = pickChecker(providersOf(c), LAST.model || c.model, (p) => cooled(p.key, p.model)); if (!chk) return null;
+  const c = await aiCfg(), B = councilBudget(localStorage);
+  const chk = pickChecker(providersOf(c), model || LAST.model || c.model, (p) => cooled(p.key, p.model), { n: COUNCIL_DAILY - B.left, gemma: !emgGemma() }); if (!chk) return null;
   const by = chk.diverse ? chk.name : "نموذج Gemini ثاني";
-  councilBudget(localStorage).use(); onPhase && onPhase("check", by);
+  B.use(); onPhase && onPhase("check", by);
   let res;
-  try { res = parseCheck(await race(callProvider(chk, { text: checkMsg(q, ans, src), system: CHECK_SYS, json: true, max: 700, temperature: 0.1, fast: true }), 30000)); }
+  try { res = parseCheck(await race(askP(chk, { text: checkMsg(q, ans, src), system: CHECK_SYS, json: true, max: 700, temperature: 0.1, fast: true }), 30000)); }
   catch (e) { console.warn("المراجعة فشلت:", e.message); return null; }
   if (!res) return null;
   if (res.ok) return { ans, by, fixed: [] };
@@ -281,8 +306,8 @@ export async function council({ q, ans, src = "", onPhase = null }) {
 // للكادر: النموذج الثاني يحل أسئلة MCQ بدون ما يشوف الجواب — يرجع لكل سؤال: -1 (يتفق) أو رقم الخيار اللي يشوفه صح
 export async function blindCheck(qs) {
   if (!qs.length || emgCouncil()) return null;
-  const c = await aiCfg(), chk = pickChecker(providersOf(c), c.model, (p) => cooled(p.key, p.model)); if (!chk) return null;
-  try { const d = blindDisagree(qs, await race(callProvider(chk, { text: blindMsg(qs), system: BLIND_SYS, json: true, max: 400, temperature: 0, fast: true }), 45000)); return d ? { by: chk.diverse ? chk.name : "نموذج Gemini ثاني", d } : null; }
+  const c = await aiCfg(), chk = pickChecker(providersOf(c), LAST.model || c.model, (p) => cooled(p.key, p.model), { n: COUNCIL_DAILY - councilBudget(localStorage).left, gemma: !emgGemma() }); if (!chk) return null;
+  try { const d = blindDisagree(qs, await race(askP(chk, { text: blindMsg(qs), system: BLIND_SYS, json: true, max: 400, temperature: 0, fast: true }), 45000)); return d ? { by: chk.diverse ? chk.name : "نموذج Gemini ثاني", d } : null; }
   catch (e) { console.warn("blind", e.message); return null; }
 }
 function revHTML(r) {
@@ -338,9 +363,10 @@ export async function openAssistant(prefill = "") {
     if (emgAI()) return toast("المساعد موقوف مؤقتاً بسبب ضغط على المنصة — جرّب بعد شوية 🙏", "err");
     const intent = pic ? "study" : intentOf(q);
     $("#ai-sug", b)?.remove();
-    const prevUser = chat.filter((m) => m.role === "user").slice(-1).map((m) => m.text).join(" ");
+    const prevUser = chat.filter((m) => m.role === "user" && !m.local).slice(-1).map((m) => m.text).join(" ");
     chat.push({ role: "user", text: q, img: !!pic }); ta.value = ""; ta.style.height = "auto"; img = null; pv.hidden = true; pv.innerHTML = "";
-    if (intent === "grades") { chat.push({ role: "model", text: await gradesAnswer() }); saveChat(); draw(); return; }
+    // الدرجات تنجاوب بالتلفون، وسؤالها وجوابها ما يطلعون أبداً بتاريخ المحادثة لأي نموذج (local)
+    if (intent === "grades") { chat[chat.length - 1].local = true; chat.push({ role: "model", text: await gradesAnswer(), local: true }); saveChat(); draw(); return; }
     const qt = quota(); if (qt.left <= 0) { chat.pop(); draw(); ta.value = q; return toast("خلصت أسئلة اليوم — ارجع باجر 🌙", "err"); }
     draw();
     log.insertAdjacentHTML("beforeend", `<div class="msg model typing"><i></i><i></i><i></i></div>`); log.scrollTop = log.scrollHeight;
@@ -356,16 +382,16 @@ export async function openAssistant(prefill = "") {
       let ans, via = "", rev = null;
       if (hit) { ans = hit; via = "⚡ جواب محفوظ بتلفونك"; }
       else {
-        const hist = chat.slice(-9, -1).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
+        const hist = chat.slice(0, -1).filter((m) => !m.local).slice(-8).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
         hist.push({ role: "user", parts: [{ text: q }, ...(pic ? [{ inlineData: { mimeType: pic.mime, data: pic.data } }] : [])] });
         LAST = {};
-        ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${C.text}`, { onText, max: intent === "plat" ? 900 : 2200, think: intent === "plat" ? 0 : 1024 });
+        ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${C.text}`, { onText, max: intent === "plat" ? 900 : 2200, think: intent === "plat" ? 0 : 1024, prefer: intent === "plat" && !pic ? "gemma" : "" });
         qt.use();
         if (LAST.cut) ans += "\n\n_(الجواب طويل وانگطع — اكتب «كمّل» حتى أكمّل)_";
         const check = !pic && !LAST.cut && worthCheck(intent, ans) && (await councilOn());
         if (first && intent === "study" && !LAST.cut && !check) ansPut(localStorage, key, ans);
         if (C.src.length) via = `📚 من ملازم الدفعة`;
-        if (check) rev = { st: "run", q, src: C.srcText, key: first && intent === "study" ? key : "" };
+        if (check) rev = { st: "run", q, src: C.srcText, key: first && intent === "study" ? key : "", model: LAST.model || "" };
       }
       chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية.", via, rev });
     } catch (err) {
@@ -376,8 +402,8 @@ export async function openAssistant(prefill = "") {
     // 🧑‍⚕️ نموذج ثاني يراجع الجواب بالخلفية (الطالب يقرا ويكمل يسأل بنفس الوقت)
     const m = chat[chat.length - 1];
     if (m && m.rev && m.rev.st === "run") {
-      const { q: rq, src, key: ck } = m.rev;
-      const r = await council({ q: rq, ans: m.text, src, onPhase: (ph, by) => { m.rev = { st: "run", ph, by }; redraw(m); } }).catch(() => null);
+      const { q: rq, src, key: ck, model: am } = m.rev;
+      const r = await council({ q: rq, ans: m.text, src, model: am, onPhase: (ph, by) => { m.rev = { st: "run", ph, by }; redraw(m); } }).catch(() => null);
       if (!r) delete m.rev;
       else { m.text = r.ans; m.rev = { st: r.fixed.length ? "fix" : r.doubt ? "doubt" : "ok", by: r.by, fixed: r.fixed, rejected: r.rejected || [], doubt: r.doubt || [] }; if (ck && !r.doubt) ansPut(localStorage, ck, r.ans); }
       saveChat(); redraw(m);
