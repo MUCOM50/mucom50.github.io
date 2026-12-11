@@ -345,6 +345,7 @@ function renderWizard(root, inSheet = false) {
       try {
         if (inSheet) { await S.api.update(`users/${S.user.uid}`, { ...data, code: "", officialName: "", match: "", updatedAt: NOW }); closeSheet(); toast("تم الحفظ"); autoCode(); }
         else {
+          if (S.pub && S.pub.emg && S.pub.emg.reg && !/^(admin|assistant)$/.test((S.profile && S.profile.role) || "")) { btn.disabled = false; return toast("التسجيل الجديد موقوف مؤقتاً — جرّب بعد شوية أو راجع ممثل المرحلة 🙏", "err"); } // 🚨 زر الطوارئ
           const base = { ...data, email: S.user.email || "", leaderOf: "", officialName: "", match: "", createdAt: NOW };
           // بريد الممثل (المكتوب بقواعد الأمان) ينشئ حساب ممثل مباشرة؛ غيره يرفضه السيرفر فيصير طالب
           try { await S.api.set(`users/${S.user.uid}`, { ...base, role: "admin", status: "approved", code: "V1", officialName: data.name }, false, true); }

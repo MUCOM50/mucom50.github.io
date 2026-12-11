@@ -1,5 +1,6 @@
 // 🖼️ صور التبليغات: نضغط الصورة بالتلفون (أقل من ~700KB) وتنحفظ بـ annimg/{id} — بدون Drive وبدون ربط حساب
-import { S } from "./state.js";
+import { S, canLectures } from "./state.js";
+import { NOW } from "./data.js";
 import { $$, esc } from "./ui.js";
 const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
@@ -43,6 +44,28 @@ export function getNoteImg(id) {
 }
 export const setNoteImg = (id, d) => { const v = imgSrc(d); nmem.set(id, Promise.resolve(v)); if (v) ncPut(id, v); };
 export const dropNoteImg = (id) => { nmem.delete(id); caches.open(NC).then((c) => c.delete(nkey(id))).catch(() => {}); };
+
+// 📸 رفع صورة طالب (nimg / hubpicd): من قواعد v6.7 كل صورة لازم وياها عدّاد users/{uid}/rl/img بنفس الدفعة — 60 صورة باليوم
+// (يحمي المساحة المجانية 1GB من حساب يرفع بلا حدود). الكادر وأصحاب صلاحية المحاضرات بدون عدّاد.
+export const RLMAX = 60;
+export const upFrozen = () => !!(S.pub && S.pub.emg && S.pub.emg.up) && !canLectures(); // 🚨 زر الطوارئ «رفع الطلاب»
+const rlErr = (code) => Object.assign(new Error(code === "rl" ? `وصلت حد الصور اليوم (${RLMAX}) — كمّل باچر 🙏` : "رفع الطلاب موقوف مؤقتاً بسبب ضغط على المنصة 🙏"), { code });
+export async function putImg(path, data) {
+  if (canLectures()) return S.api.set(path, data);
+  if (upFrozen()) throw rlErr("up");
+  const [col, id] = path.split("/"), k = (col === "nimg" ? "n:" : "h:") + id, rp = `users/${S.user.uid}/rl/img`;
+  const r = await S.api.get(rp).catch(() => null), t = r && +r.t, n = (r && r.n) || 0;
+  const fresh = !r || !t || Date.now() - t > 864e5 + 12e4; // بعد 24 ساعة (ودقيقتين احتياط لفرق الساعة) يرجع من 1
+  if (!fresh && n >= RLMAX) throw rlErr("rl");
+  const go = (reset) => S.api.batch([reset ? { op: "set", path: rp, data: { t: NOW, n: 1, k } } : { op: "update", path: rp, data: { n: n + 1, k } }, { op: "set", path, data }]);
+  try { await go(fresh); }
+  catch (e) {
+    if (!r || !e || e.code !== "permission-denied") throw e;
+    if (fresh) { if (n >= RLMAX) throw rlErr("rl"); return go(false); } // ساعة التلفون مقدّمة: السيرفر يقول بعد ما مرّت 24 ساعة
+    return go(true).catch(() => { throw e; });
+  }
+}
+export const imgErrMsg = (e) => (e && (e.code === "rl" || e.code === "up") ? e.message : "");
 
 // 🖼 معرض: سحب أو أسهم بين الصور، وزر الرجوع يسده (js/overlay.js) — نفس الشكل بكل المنصة
 export function viewImages(srcs, k = 0) {

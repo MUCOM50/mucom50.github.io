@@ -340,8 +340,9 @@ export async function openLecturePage(l, ctx = {}) {
     busy = true; const go = $("#cmp-go", box); go.disabled = true; go.textContent = att.length ? `يرفع ${att.length === 1 ? "الصورة" : att.length + " صور"}…` : "ينشر…";
     const ids = att.map(nid), wrote = [];
     try {
-      await Promise.all(att.map((x, i) => S.api.set(`nimg/${ids[i]}`, { d: x.d, uid: S.user.uid, lec: l.id, at: NOW }).then(() => wrote.push(ids[i]))));
-      const { setNoteImg } = await import("./annimg.js"); ids.forEach((id, i) => setNoteImg(id, att[i].d));
+      const { setNoteImg, putImg } = await import("./annimg.js");
+      for (const [i, x] of att.entries()) { await putImg(`nimg/${ids[i]}`, { d: x.d, uid: S.user.uid, lec: l.id, at: NOW }); wrote.push(ids[i]); } // v6.7: وحدة وحدة (كل صورة وياها عدّاد)
+      ids.forEach((id, i) => setNoteImg(id, att[i].d));
       vcDrop("ct." + l.id);
       await S.api.add(`lectures/${l.id}/contribs`, { type: "note", title, body, url, uid: S.user.uid, authorName: myName, subgroup: me.subgroup || "", likes: [], createdAt: NOW, ...(ids.length === 1 ? { img: ids[0] } : ids.length > 1 ? { imgs: ids } : {}) });
       att = []; Object.assign(draft, { body: "", title: "", url: "", link: false, file: null }); busy = false;
@@ -350,7 +351,8 @@ export async function openLecturePage(l, ctx = {}) {
       if (hand) askStaff(url, title);
     } catch (err) {
       console.error(err); busy = false; wrote.forEach((id) => S.api.del(`nimg/${id}`).catch(() => {}));
-      toast("تعذر النشر — جرّب مرة ثانية", "err"); go.textContent = "نشر"; go.disabled = false;
+      const { imgErrMsg, upFrozen } = await import("./annimg.js");
+      toast(imgErrMsg(err) || (upFrozen() ? "النشر موقوف مؤقتاً بسبب ضغط على المنصة 🙏" : "تعذر النشر — جرّب مرة ثانية"), "err"); go.textContent = "نشر"; go.disabled = false;
     }
   };
 

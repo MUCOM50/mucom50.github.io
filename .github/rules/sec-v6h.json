@@ -1,0 +1,59 @@
+{
+ "from": "7ad0af7dc404d2bc17b5cda841b24e02f07547c3a5a2a73cc29cff5297cf3525",
+ "to_redacted": "6cb67c9e09d03a8b987fa8e02d7a618a1a7714e2c072331c5f8b6fb49639619c",
+ "note": "v6.7 = v6.6 + 🛡️ حماية من التخريب الداخلي: حد 60 صورة باليوم للطالب (عدّاد users/{uid}/rl/img بنفس الدفعة)، زرّين طوارئ جديدة (up = يوقف رفع الطلاب، reg = يوقف التسجيل الجديد)، الحساب المرفوض ينقطع عن tokens/reads/تعديل مساهماته وما يكدر يمسح نفسه ويرجع طلب جديد. الباقي حرفياً v6.6",
+ "replace": [
+  {
+   "old": "    function targetsMe(t) {",
+   "new": "    // v6.7 🛡️ حماية من التخريب الداخلي: الحساب المرفوض ينقطع عن كل الكتابات، وأزرار طوارئ جديدة (config/public.emg: up = رفع الطلاب، reg = التسجيل الجديد)\n    function notRejected() { return hasProfile() && me().status != 'rejected'; }\n    function emgOn(k) { return exists(pubPath()) && get(pubPath()).data.get('emg', {}).get(k, false) == true; }\n    function stuFrozen() { return !canLec() && emgOn('up'); }\n    // v6.7 📸 حد الصور: كل صورة طالب (nimg/hubpicd) لازم وياها عدّاد users/{uid}/rl/img بنفس الدفعة — 60 صورة باليوم كحد أعلى\n    function rlPath() { return /databases/$(database)/documents/users/$(request.auth.uid)/rl/img; }\n    function imgOk(key) {\n      return canLec() || (existsAfter(rlPath()) && getAfter(rlPath()).data.k == key\n        && (!exists(rlPath()) || getAfter(rlPath()).data.n != get(rlPath()).data.n || getAfter(rlPath()).data.t != get(rlPath()).data.t));\n    }\n    function targetsMe(t) {"
+  },
+  {
+   "old": "|| (signedIn() && uid() == userId && !isAdmin());\n      match /tokens/{token} {",
+   "new": "|| (signedIn() && uid() == userId && !isAdmin() && resource.data.status != 'rejected');   // v6.7: المرفوض ما يمسح نفسه ويرجع طلب جديد\n      match /tokens/{token} {"
+  },
+  {
+   "old": "allow create, update: if hasProfile() && uid() == userId && nd().keys().hasOnly(['at','ua']) && nd().at == request.time;   // v6.6",
+   "new": "allow create, update: if notRejected() && uid() == userId && nd().keys().hasOnly(['at','ua']) && nd().at == request.time;   // v6.7 (v6.6 + المرفوض لا)"
+  },
+  {
+   "old": "      match /reads/{annId} {\n        allow read: if signedIn() && uid() == userId;\n        allow create, update: if signedIn() && uid() == userId\n          && nd().keys().hasOnly(['at','ack']) && nd().at == request.time && (!('ack' in nd()) || nd().ack is bool);\n      }\n    }",
+   "new": "      match /reads/{annId} {\n        allow read: if signedIn() && uid() == userId;\n        allow create, update: if notRejected() && uid() == userId   // v6.7: المرفوض لا\n          && nd().keys().hasOnly(['at','ack']) && nd().at == request.time && (!('ack' in nd()) || nd().ack is bool);\n      }\n      // v6.7 📸 عدّاد صور الطالب: n يزيد 1 بكل صورة (لحد 60)، ويرجع 1 بس بعد 24 ساعة من t\n      match /rl/{k} {\n        allow read: if signedIn() && uid() == userId;\n        allow create, update: if canRead() && uid() == userId && k == 'img'\n          && nd().keys().hasOnly(['t','n','k']) && nd().t is timestamp && nd().n is int && nd().k is string && nd().k.size() <= 80\n          && (resource == null\n              ? (nd().t == request.time && nd().n == 1)\n              : ((nd().t == resource.data.t && nd().n == resource.data.n + 1 && nd().n <= 60)\n                 || (nd().t == request.time && request.time > resource.data.t + duration.value(24, 'h') && nd().n == 1)));\n      }\n    }"
+  },
+  {
+   "old": "        && okImg(nd().d, 310000)\n        && okStr(nd().lec, 0, 60) && nd().at == request.time;",
+   "new": "        && okImg(nd().d, 310000)\n        && okStr(nd().lec, 0, 60) && nd().at == request.time\n        && !stuFrozen() && imgOk('n:' + id);   // v6.7"
+  },
+  {
+   "old": "allow create: if canRead() && nd().keys().hasOnly(['d','uid']) && nd().uid == uid() && okImg(nd().d, 310000);",
+   "new": "allow create: if canRead() && nd().keys().hasOnly(['d','uid']) && nd().uid == uid() && okImg(nd().d, 310000)\n        && !stuFrozen() && imgOk('h:' + id);   // v6.7"
+  },
+  {
+   "old": "        && exists(/databases/$(database)/documents/hubpicd/$(id));",
+   "new": "        && exists(/databases/$(database)/documents/hubpicd/$(id)) && !stuFrozen();   // v6.7"
+  },
+  {
+   "old": "          && nd().subgroup == me().subgroup && nd().likes == [] && nd().createdAt == request.time;\n        allow create: if canLec() && nd().uid == uid()",
+   "new": "          && nd().subgroup == me().subgroup && nd().likes == [] && nd().createdAt == request.time && !stuFrozen();   // v6.7\n        allow create: if canLec() && nd().uid == uid()"
+  },
+  {
+   "old": "allow update: if (signedIn() && resource.data.uid == uid() && onlyKeys(['title','body','url','updatedAt']) && okContrib(nd()))",
+   "new": "allow update: if (notRejected() && !stuFrozen() && resource.data.uid == uid() && onlyKeys(['title','body','url','updatedAt']) && okContrib(nd()))   // v6.7"
+  },
+  {
+   "old": "      allow create: if canRead() && !id.matches('(pp__|lx__|_).*')\n        && nd().keys().hasOnly(['subject','kind','section','qs','updatedAt'])",
+   "new": "      allow create: if canRead() && !stuFrozen() && !id.matches('(pp__|lx__|_).*')   // v6.7\n        && nd().keys().hasOnly(['subject','kind','section','qs','updatedAt'])"
+  },
+  {
+   "old": "allow update: if canRead() && !id.matches('(pp__|lx__|_).*') && onlyKeys(['qs','updatedAt'])",
+   "new": "allow update: if canRead() && !stuFrozen() && !id.matches('(pp__|lx__|_).*') && onlyKeys(['qs','updatedAt'])"
+  },
+  {
+   "old": "allow create: if canRead() && nd().uid == uid() && nd().status == 'pending' && nd().createdAt == request.time",
+   "new": "allow create: if canRead() && !stuFrozen() && nd().uid == uid() && nd().status == 'pending' && nd().createdAt == request.time   // v6.7"
+  },
+  {
+   "old": "(nd().role == 'student' && nd().status == 'pending' && nd().code == '' && nd().officialName == '')\n          || (request.auth.token.email == ownerEmail()",
+   "new": "(nd().role == 'student' && nd().status == 'pending' && nd().code == '' && nd().officialName == '' && !emgOn('reg'))   // v6.7: زر طوارئ يوقف التسجيل الجديد\n          || (request.auth.token.email == ownerEmail()"
+  }
+ ]
+}

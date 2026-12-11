@@ -265,13 +265,13 @@ function review(b, items, lecs, isPara, subj, onDone) {
   };
   const publish = async () => {
     const btn = $("#ss-pub", box); btn.disabled = true;
-    const qb = await import("./qbank.js"); let ok = 0, qn = 0;
+    const qb = await import("./qbank.js"), IM = await import("./annimg.js"); let ok = 0, qn = 0;
     for (const [n, x] of items.entries()) {
       if (!x.toLec && !x.toHub && !x.toQ) continue;
       btn.textContent = `جاري النشر ${n + 1}/${items.length}…`;
       try {
         const id = S.api.newId("hubpics"), uid = S.user.uid, l = lecs.find((y) => y.id === x.lec);
-        for (const [k, p] of x.ph.entries()) { const key = k ? `${id}__${k}` : id; await S.api.set(`hubpicd/${key}`, { d: p.d, uid }); full.set(key, Promise.resolve(p.d)); }
+        for (const [k, p] of x.ph.entries()) { const key = k ? `${id}__${k}` : id; await IM.putImg(`hubpicd/${key}`, { d: p.d, uid }); full.set(key, Promise.resolve(p.d)); }
         await S.api.set(`hubpics/${id}`, { hub: x.toHub ? HUB.id : "", para: x.para || "", sp: String(x.sp || "").slice(0, 60), nm: String(x.nm || "").slice(0, 80), cap: String(x.desc || x.typed || "").slice(0, 160),
           lec: x.toLec && l ? l.id : "", subj: String(subj || "").slice(0, 40), uid, by: String((S.profile.officialName || S.profile.name || "").split(" ").slice(0, 2).join(" ")).slice(0, 60), at: NOW, t: x.ph[0].t, n: x.ph.length });
         ok++;
@@ -279,7 +279,7 @@ function review(b, items, lecs, isPara, subj, onDone) {
           const q = makeQ(x);
           if (q) { await qb.studentAppend({ subj: subj || l.subject, kind: "practical", sec: (l.section || "").trim() || "عام" }, { ...q, src: "student", lecId: l.id, lecTitle: l.title, img: id }); qn++; }
         }
-      } catch (e) { console.error(e); toast("تعذر نشر سلايد " + (n + 1), "err"); }
+      } catch (e) { console.error(e); toast(IM.imgErrMsg(e) || "تعذر نشر سلايد " + (n + 1), "err"); if (IM.imgErrMsg(e)) break; }
     }
     if (ok) { toast(`انشر ${pl(ok, "سلايد")}${qn ? ` + ${pl(qn, "سؤال")} بالبنك` : ""} ✓ شكراً 🤍`); }
     else toast("ما اخترت مكان لأي سلايد", "err");

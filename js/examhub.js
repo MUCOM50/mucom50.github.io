@@ -306,15 +306,15 @@ async function pics(el) {
   f.onsubmit = async (e) => {
     e.preventDefault(); if (!files.length) return toast("اختار صورة أول", "err");
     const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "جاري الرفع…";
-    const { compressImage } = await import("./annimg.js"); let ok = 0;
+    const { compressImage, putImg, imgErrMsg } = await import("./annimg.js"); let ok = 0;
     for (const file of files) {
       try {
         const [d, t] = await Promise.all([compressImage(file, 300000), thumb(file)]);
         const id = S.api.newId("hubpics"), uid = S.user.uid;
-        await S.api.set(`hubpicd/${id}`, { d, uid });
+        await putImg(`hubpicd/${id}`, { d, uid }); // v6.7: وياها عدّاد الصور
         await S.api.set(`hubpics/${id}`, { hub: HUB.id, para: f.p.value, sp: f.sp.value, cap: f.cap.value.trim().slice(0, 160), uid, by: String((S.profile.officialName || S.profile.name || "").split(" ").slice(0, 2).join(" ")).slice(0, 60), at: NOW, t });
         ok++;
-      } catch (er) { console.error(er); toast(er.message === "الصورة كبيرة كلش" ? er.message : "تعذر رفع صورة", "err"); }
+      } catch (er) { console.error(er); toast(er.message === "الصورة كبيرة كلش" ? er.message : imgErrMsg(er) || "تعذر رفع صورة", "err"); if (imgErrMsg(er)) break; }
     }
     btn.disabled = false; btn.textContent = "نشر";
     if (ok) { toast(`انرفعت ${pl(ok, "صورة")} ✓ شكراً 🤍`); PF = f.p.value; await loadPics(true); pics(el); }
