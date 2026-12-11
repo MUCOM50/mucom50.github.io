@@ -23,7 +23,7 @@ def ms_of(v):
     return 0
 
 
-def main(fs, rt, now, force=False, log=print):
+def main(fs, rt, now, force=False, log=print, open_pix=False):
     """fs: {"count": fn(field, op, val) -> int, "ids": fn(filters) -> set, "doc": fn(path) -> dict|None}
        rt: {"get": fn(path), "patch": fn(path, data), "put": fn(path, data)}"""
     ms = int(now.timestamp() * 1000)
@@ -54,6 +54,9 @@ def main(fs, rt, now, force=False, log=print):
                "until": ms_of(old.get("until")) or int(datetime(y, 12, 31, 20, 59, tzinfo=timezone.utc).timestamp() * 1000), "H": 10, "by": "sync", "at": ms}
         rt["put"]("pix/main/cfg", cfg)
         log(f"اللوحة: الإعدادات انكتبت ({'مفتوحة' if cfg['on'] else 'موقّفة'})")
+    # الكادر طلب يفتحها (زر التشغيل ويا pix_on) — حسن 21:4x: «افتحها للدفعة»
+    if open_pix:
+        rt["patch"]("pix/main/cfg", {"on": True, "by": "sync", "at": ms}); log("اللوحة: انفتحت للدفعة 🧱")
     # نقل لوحة Firestore القديمة (طابق واحد): العمود اللي فارغ بس، وأول 48 ساعة بس (بعدها اللي انشال يبقى منشال)
     first = int(st.get("mig") or 0)
     if not first or ms - first < 48 * 3600e3:
@@ -107,4 +110,4 @@ if __name__ == "__main__":
 
     fs = {"count": lambda f: q(f).count().get()[0][0].value, "ids": lambda f: {d.id for d in q(f).select([]).stream()}, "doc": doc}
     rt = {"get": lambda p: call("GET", p), "patch": lambda p, d: call("PATCH", p, d), "put": lambda p, d: call("PUT", p, d)}
-    main(fs, rt, datetime.now(timezone.utc), force=os.environ.get("FORCE") == "1")
+    main(fs, rt, datetime.now(timezone.utc), force=os.environ.get("FORCE") == "1", open_pix=os.environ.get("PIX_ON") == "1")

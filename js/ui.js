@@ -47,7 +47,7 @@ export function confirmClick(btn, fn, label = "متأكد؟ اضغط مرة ثا
 export function touchScroll(el) {
   if (!el || el.__ts) return; el.__ts = 1;
   let on = false, man = false, x0 = 0, y0 = 0, s0 = 0, ly = 0, lt = 0, v = 0, raf = 0;
-  const inner = (t) => { for (let x = t; x && x !== el; x = x.parentElement) { if (x.matches("textarea,input,select,[contenteditable]")) return true; const o = getComputedStyle(x).overflowY; if ((o === "auto" || o === "scroll") && x.scrollHeight > x.clientHeight + 1) return true; } return false; };
+  const inner = (t) => { for (let x = t; x && x !== el; x = x.parentElement) { if (x.matches("textarea,input,select,[contenteditable],[data-touch]")) return true; const o = getComputedStyle(x).overflowY; if ((o === "auto" || o === "scroll") && x.scrollHeight > x.clientHeight + 1) return true; } return false; };
   el.addEventListener("touchstart", (e) => {
     cancelAnimationFrame(raf); on = man = false;
     if (e.touches.length !== 1 || el.scrollHeight <= el.clientHeight + 1 || inner(e.target)) return;
@@ -217,7 +217,7 @@ export function linkButtons(links) {
   if (!L.length) return "";
   return `<div class="lbtns">${L.map((x) => {
     const inn = isInternal(x.url);
-    return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? ({ santa: "🎁", pix: "🎨", fw: "🎆" }[(new URL(x.url).hash.match(/^#(santa|pix|fw)\b/) || [])[1]] || "📚") : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
+    return `<a class="lbtn ${inn ? "inner" : ""}" href="${esc(inn ? new URL(x.url).hash : x.url)}" ${inn ? "" : `target="_blank" rel="noopener"`}>${inn ? ({ santa: "🎁", pix: "🧱", fw: "🎆" }[(new URL(x.url).hash.match(/^#(santa|pix|fw)\b/) || [])[1]] || "📚") : icon.link}<span>${esc(x.label || x.url.replace(/^https:\/\//, "").slice(0, 48))}</span></a>`;
   }).join("")}</div>`;
 }
 

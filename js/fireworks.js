@@ -1,11 +1,12 @@
 // 🎆 ألعاب نارية جماعية — ليلة رأس السنة (طلب حسن 2026-12-11 «1 + 7»):
 //  من 11:30 بالليل لحد 12:30: كل ضغطة = صاروخ، وصواريخ الدفعة كلها تطلع بالسما عند الكل (من زيادة مجموع الدفعة)،
 //  وعدّاد «أطلقنا سوية». الساعة 12:00 بالضبط: انفجار جماعي على كل الشاشات + «لوحة الدفعة» تطلع بالسما.
-//  قبل الوقت: تجربة (الصواريخ ما تنحسب). القواعد v6.9 (fw/{y}): الكتابة بوقت الفعالية بس — كل طالب مجموع صواريخه
-//  بوثيقته (مرة بالدقيقة بالكثير)، ومجموع الدفعة sum(t) بقراءة وحدة كل دقيقة: حتى لو الدفعة كلها دخلت ما تخلص الحصة.
+//  قبل الوقت: تجربة (الصواريخ ما تنحسب). كلها بـ Realtime Database (js/rt.js) — ما تصرف ولا قراءة من حصة Firestore:
+//  كل طالب يكتب صواريخه + يزيد مجموع الدفعة بنفس الكتابة (كل 13 ثانية بالكثير)، والمجموع رقم صغير ينقرا كل 6 ثواني.
+//  القواعد (.github/rtdb/fun.rules.json): بوقت الفعالية بس، ≤ 100 صاروخ بالكتابة، والمجموع لازم يطابق زيادة الطالب نفسه.
 import { S, isStaff, goneAt } from "./state.js";
-import { NOW, ts } from "./data.js";
 import { $, esc, toast, openSheet, pl } from "./ui.js";
+import { rt, SV, denied } from "./rt.js";
 
 const uid = () => (S.user && S.user.uid) || "";
 export const YR = (now = new Date()) => (now.getMonth() === 0 ? now.getFullYear() : now.getFullYear() + 1); // السنة الجاية
@@ -27,16 +28,18 @@ const rng = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>
 
 /* ---------- البيانات ---------- */
 const mapEv = (d) => (d && d.on != null ? { on: !!d.on, start: ms(d.start), end: ms(d.end) } : null);
+let MEM = true; // بقائمة اللاعبين؟ (طلاب الدفعة المقبولين — تتحدّث كل 3 ساعات)
 export async function getEv(y = YR(), force = false) {
   const c = C(), now = Date.now();
-  if (!force && c.y === y && c.evAt && now - c.evAt < 10 * 6e4) return c.ev || null;
-  let d; try { d = await S.api.get(EVP(y)); } catch { return c.y === y ? c.ev || null : null; }
-  const ev = mapEv(d); put({ y, ev, evAt: now }); return ev;
+  if (!force && c.y === y && c.evAt && now - c.evAt < 10 * 6e4) { MEM = c.mem !== false; return c.ev || null; }
+  let d; try { d = await rt.get(`${EVP(y)}/cfg`); MEM = true; }
+  catch (e) { if (denied(e)) { MEM = false; put({ mem: false, evAt: now - 8 * 6e4 }); } return c.y === y ? c.ev || null : null; }
+  const ev = mapEv(d); put({ y, ev, evAt: now, mem: true }); return ev;
 }
 // الكادر يفتح الصفحة أو المربع والفعالية بعدها ما انجهزت: تنجهز وحدها بالوقت الافتراضي (11:30 بالليل ← 12:30)
 async function ensureEv(y) {
   const d = DEF(y);
-  try { await S.api.set(EVP(y), { on: true, start: ts(d.start), end: ts(d.end), by: uid(), at: NOW }); return getEv(y, true); } catch { return null; }
+  try { await rt.patch(EVP(y), { cfg: { on: true, start: d.start, end: d.end, by: uid(), at: SV.ts } }); return getEv(y, true); } catch { return null; }
 }
 // none = ما انجهزت، off = موقّفة، pre = قبل الوقت (تجربة)، live = هسة، done = خلصت (النتيجة لحد 2 الظهر)، over = انتهت
 export function phase(ev, now = Date.now()) {
@@ -45,12 +48,13 @@ export function phase(ev, now = Date.now()) {
   if (!ev.on) return "off";
   return now < ev.start ? "pre" : "live";
 }
-async function getMine(y) { try { const d = await S.api.get(`fw/${y}/u/${uid()}`); return d ? { t: +d.t || 0, at: ms(d.at) } : null; } catch { return null; } }
+async function getMine(y) { try { const d = await rt.get(`fw/${y}/u/${uid()}`); return d ? { t: +d.t || 0, at: ms(d.at) } : null; } catch { return null; } }
+// مجموع الدفعة: {n صواريخ، c مشاركين} — رقمين صغار بـ Realtime Database
 // after: النسخة المحفوظة تنقبل بس إذا انجابت بعد هالوقت (بعد ما تخلص الليلة = المجموع النهائي)
 export async function total(y = YR(), maxAge = 0, after = 0) {
   const c = C().tot;
   if (maxAge && c && c.y === y && c.got > after && Date.now() - c.got < maxAge) return c;
-  const r = await S.api.sum(`fw/${y}/u`, "t"); const t = { y, n: r.n, c: r.c, got: Date.now() }; put({ tot: t }); return t;
+  const r = (await rt.get(`fw/${y}/s`)) || {}; const t = { y, n: +r.n || 0, c: +r.p || 0, got: Date.now() }; put({ tot: t }); return t;
 }
 
 /* ---------- 🔊 الصوت (يتولّد بالمتصفح — ماكو ملفات) ---------- */
@@ -155,8 +159,9 @@ function Sky(page) {
     const f = dt * 60;
     for (let i = R.length - 1; i >= 0; i--) {
       const r = R[i]; r.t += dt; const e = Math.min(1, r.t / r.d), ee = 1 - (1 - e) * (1 - e);
-      const x = r.x0 + (r.tx - r.x0) * ee, y = r.y0 + (r.ty - r.y0) * ee; r.x = x; r.y = y;
-      add({ x: x + (rnd() - .5) * 1.6 * U, y, vx: (rnd() - .5) * .35, vy: .5 + rnd() * .6, l: .2 + rnd() * .12, m: .3, c: "255,196,140", s: 1.05 * r.sc, dr: .9, gr: .02 * U });
+      const x = r.x0 + (r.tx - r.x0) * ee, y = r.y0 + (r.ty - r.y0) * ee, px = r.x == null ? x : r.x, py = r.y == null ? y : r.y; r.x = x; r.y = y;
+      const nT = Math.min(4, Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / (2.2 * U)))); // ذيل متصل (مو خرز): شرارات بين المكانين
+      for (let j = 0; j < nT; j++) { const q = (j + rnd()) / nT; add({ x: px + (x - px) * q + (rnd() - .5) * 1.8 * U, y: py + (y - py) * q, vx: (rnd() - .5) * .4, vy: .4 + rnd() * .7, l: .16 + rnd() * .16, m: .3, c: rnd() < .3 ? "255,240,210" : "255,190,130", s: (.75 + rnd() * .5) * r.sc, dr: .9, gr: .02 * U }); }
       if (e >= 1) { R.splice(i, 1); burst(r.tx, r.ty, r.col, r.type, r.sc, r.v); }
     }
     for (let i = P.length - 1; i >= 0; i--) {
@@ -222,6 +227,7 @@ const shut = () => !alive() || !B.closest("#sheet-root.open");
 function cleanup() {
   clearInterval(iv); iv = 0;
   if (SKY) { SKY.stop(); SKY = null; }
+  if (AV) { try { AV.destroy(); } catch {} AV = null; }
   if (ST) { (ST.tm || []).forEach(clearTimeout); flush(true); }
   try { if (WL) WL.release(); } catch {} WL = null;
 }
@@ -273,18 +279,18 @@ function launch(x, y) {
   const h = $("#nf-hint", B); if (h && ++ST.hintN > 2) h.classList.add("off");
 }
 
-/* ---------- العدّاد: كتابة صواريخي (مرة بالدقيقة) + مجموع الدفعة (قراءة وحدة بالدقيقة) ---------- */
+/* ---------- العدّاد: صواريخي + مجموع الدفعة بنفس الكتابة (كل 13 ثانية بالكثير)، والمجموع ينقرا كل 6 ثواني ---------- */
 async function flush(hide = false) {
-  if (!ST || ST.writing || !ST.pend || phase(ST.ev) !== "live") return;
-  if (Date.now() - ST.lastW < 56e3) return;
-  const add = Math.min(ST.pend, 300), t = ST.sent + add, y = ST.y;
+  if (!ST || ST.writing || !ST.pend || phase(ST.ev) !== "live" || !MEM) return;
+  if (Date.now() - ST.lastW < 13500) return;
+  const add = Math.min(ST.pend, 100), t = ST.sent + add, y = ST.y, me = uid(), first = !ST.sent;
   ST.writing = true;
   try {
-    await S.api.set(`fw/${y}/u/${uid()}`, { t, at: NOW });
+    await rt.patch(EVP(y), { [`u/${me}`]: { t, at: SV.ts }, "s/n": SV.inc(add), ...(first ? { "s/p": SV.inc(1) } : {}) });
     ST.sent = t; ST.pend -= add; ST.since += add; ST.lastW = Date.now(); put({ pend: ST.pend, py: y });
   } catch (e) {
     ST.lastW = Date.now();
-    if (!hide && /permission|denied/i.test(String((e && (e.code || e.message)) || ""))) { const m = await getMine(y); if (m && ST) { ST.sent = Math.max(ST.sent, m.t); ST.lastW = m.at || ST.lastW; } }
+    if (!hide && denied(e)) { const m = await getMine(y); if (m && ST) { ST.sent = Math.max(ST.sent, m.t); ST.lastW = Math.max(ST.lastW - 13500, m.at || 0); } }
   }
   if (ST) ST.writing = false;
 }
@@ -335,7 +341,7 @@ function tick() {
   if (ST.tm.length > 200) ST.tm = ST.tm.slice(-80);
   if (ph === "live") {
     flush();
-    if (!document.hidden && now - ST.pollAt > 55e3 + Math.random() * 15e3) poll();
+    if (!document.hidden && now - ST.pollAt > 5500 + Math.random() * 1500) poll();
   } else if (ph === "done" && !ST.pollAt) { ST.pollAt = 1; total(ST.y, 6 * 36e5, ST.ev.end + 5e3).then((t) => { if (!ST) return; ST.lastN = t.n; ST.cnt = t.c; cnt(); hud(); }).catch(() => {}); }
 }
 function other(sc = .85) { if (!SKY) return; const W = SKY.W, H = SKY.H; SKY.rocket(W * (.08 + Math.random() * .84), H * (.12 + Math.random() * .36), { sc: sc * (.8 + Math.random() * .25), v: .35 }); ST && (ST.lastLaunch = Date.now() - 1200); }
@@ -350,15 +356,21 @@ function finale() {
   ST.rushFrom = Date.now() + 7600; ST.rush = Date.now() + 34e3;
   wake(true);
 }
-let ART = null;
+let ART = null, AV = null;
 async function artPrefetch() {
   if (ART) return ART;
   try { const px = await import("./pixel.js"); const b = await px.getBoard(10 * 6e4); ART = { c: (b && b.c) || {}, PAL: px.PAL }; } catch { ART = { c: {}, PAL: [] }; }
   return ART;
 }
 async function showArt(redraw = false) {
-  const a = await artPrefetch(), cv = B && $(".nf-art", B); if (!cv || !a) return;
-  const n = drawArt(cv, a.c, a.PAL); if (!n) return;
+  const a = await artPrefetch(), cv = B && $(".nf-art", B); if (!cv || !a || !Object.keys(a.c).length) return;
+  if (AV) { if (redraw) AV.size(); return; }
+  try { const { Vox } = await import("./vox.js"); AV = Vox(cv, { N: 40, H: 16, pal: a.PAL, night: true, still: true, dpr: 1.5 }); } catch { AV = null; }
+  if (AV) { AV.setAll(a.c); AV.setCam({ pitch: 0.5 }); AV.view("all"); AV.jump(); AV.spin(reduce() ? 0 : 0.22); }
+  else {
+    const top = {}; for (const k in a.c) { const v = String(a.c[k]); top[k] = "0123456789abcdef".indexOf(v[v.length - 1]); }
+    if (!drawArt(cv, top, a.PAL)) return;
+  }
   if (ST) ST.art = true;
   if (!redraw) requestAnimationFrame(() => cv.classList.add("on"));
 }
@@ -375,7 +387,7 @@ function hud() {
   ST.hintN = 0; if (hint) hint.classList.remove("off");
   if (tag) tag.textContent = ph === "live" ? "🎆 ليلة رأس السنة · MUCOM 50" : ph === "done" || ph === "over" ? "🎆 ليلة رأس السنة · خلصت" : "🎆 تجربة — الصواريخ ما تنحسب لهسة";
   cnt();
-  if (ph === "live") { box.hidden = true; wake(true); if (!ST.pollAt) poll(); return; }
+  if (ph === "live") { box.hidden = true; wake(true); if (!ST.pollAt) poll(); if (!MEM && hint) hint.textContent = "حسابك ينضاف للعبة خلال ساعات ⏳ — صواريخك تطلع بس ما تنحسب"; return; }
   const staff = isStaff(), when = ev ? `${dayLbl(ev.start)} · من ${clk(ev.start)} لحد ${clk(ev.end)}` : `ليلة 31/12 · من 11:30 لحد 12:30 بالليل`;
   let body = "";
   if (ph === "done" || ph === "over") {
@@ -388,7 +400,7 @@ function hud() {
       <p class="nf-when">${esc(when)}</p>
       ${ev && ph === "pre" ? `<div class="nf-cdw"><b id="nf-cd">${esc(leftTxt(ev.start))}</b><small>باقي على البداية</small></div>` : ""}
       <ul class="nf-ul"><li>🚀 كل ضغطة = صاروخ، وصواريخ الدفعة كلها تطلع بالسما عند الكل</li><li>🎉 الساعة 12:00 بالضبط: انفجار جماعي على كل الشاشات</li><li>🎨 وبعدها تطلع «لوحة الدفعة» بالسما</li></ul>
-      <button class="nf-btn" id="nf-try" type="button">جرّب هسة 🚀</button><small class="nf-note">التجربة ما تنحسب — العدّاد يشتغل بوقت الفعالية بس</small>`;
+      <button class="nf-btn" id="nf-try" type="button">جرّب هسة 🚀</button><small class="nf-note">${MEM ? "التجربة ما تنحسب — العدّاد يشتغل بوقت الفعالية بس" : "حسابك ينضاف للعبة خلال ساعات ⏳ — التجربة تشتغل هسة"}</small>`;
   }
   box.innerHTML = body + (staff ? `<details class="nf-adm"><summary>⚙️ للكادر</summary><div id="nf-adm"></div></details>` : "");
   box.hidden = false;
@@ -407,8 +419,8 @@ function admForm(el, ev, after) {
   el.querySelector("form").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, s = new Date(f.start.value).getTime(), en = new Date(f.end.value).getTime();
     if (!(s > 0 && en > s)) return toast("وقت النهاية لازم يكون بعد البداية", "err");
-    try { await S.api.set(EVP(y), { on: f.on.checked, start: ts(s), end: ts(en), by: uid(), at: NOW }); toast("انحفظ ✓"); const ev2 = await getEv(y, true); if (ST && ST.y === y) { ST.ev = ev2; ST.ph = ""; tick(); } if (after) after(); }
-    catch (er) { toast(/permission|denied/i.test(String((er && (er.code || er.message)) || "")) ? "ما انحفظ — قواعد المنصة الجديدة (v6.9) بعدها ما انتشرت" : "ما انحفظ — تأكد من النت", "err"); }
+    try { await rt.patch(EVP(y), { cfg: { on: f.on.checked, start: s, end: en, by: uid(), at: SV.ts } }); toast("انحفظ ✓"); const ev2 = await getEv(y, true); if (ST && ST.y === y) { ST.ev = ev2; ST.ph = ""; tick(); } if (after) after(); }
+    catch (er) { toast(denied(er) ? "ما انحفظ — حسابك بعده ما بقائمة الكادر باللعبة (من «لوحة الدفعة» ← 🔄)" : "ما انحفظ — تأكد من النت", "err"); }
   };
 }
 
