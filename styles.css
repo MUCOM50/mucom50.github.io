@@ -4346,6 +4346,12 @@ html[data-skin=plum] .splash .sp-name b{color:#F3B83B}
 .sn-qs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
 .sn-qs::-webkit-scrollbar{display:none}
 .sn-qs button{flex:none;padding:8px 13px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(244,201,93,.38);font-size:.84rem;color:#FBEFE3;font-family:inherit}
+.sn-pick{position:sticky;bottom:0;padding:8px 0 calc(6px + var(--safe-b));background:linear-gradient(transparent,#2A0409 22%)}
+.sn-pick>small{display:block;font-size:.8rem;opacity:.85;margin-bottom:6px}
+.sn-qgrid{flex-wrap:wrap;overflow-x:visible;overflow-y:auto;max-height:34dvh;padding:0}
+.sn-qs button:disabled{opacity:.5}
+.sn-acc{font-size:.76rem;opacity:.72;padding:0 0 calc(4px + var(--safe-b))}
+.sn-send input:disabled,.sn-send button:disabled{opacity:.55}
 .sn-send{position:sticky;bottom:0;display:flex;gap:8px;padding:8px 0 calc(4px + var(--safe-b));background:linear-gradient(transparent,#2A0409 35%)}
 .sn-send input{flex:1;min-width:0;border:0;border-radius:99px;padding:12px 16px;background:#FFF8EE;color:#2A0409;font-size:16px}
 .sn-send button{flex:none;width:48px;height:48px;border-radius:50%;background:linear-gradient(180deg,#FFDB7E,#E8AE38);color:#3A0A12;font-size:1.15rem}
@@ -4390,4 +4396,5 @@ html[data-skin=plum] .sn-home{background:linear-gradient(135deg,#C2185B,#6A0F49)
 html[data-skin=plum] .sn-home em{background:#F3B83B;color:#2B0B30}
 html[data-skin=plum] #sheet-root .sheet.sn-sheet{background:radial-gradient(110% 45% at 50% 0,rgba(243,184,59,.22),transparent 62%),radial-gradient(circle,rgba(255,255,255,.07) 0 1.5px,transparent 2.5px) 0 0/30px 30px,linear-gradient(180deg,#8C1547,#520B36 55%,#21061A)}
 html[data-skin=plum] .sn-send{background:linear-gradient(transparent,#21061A 35%)}
+html[data-skin=plum] .sn-pick{background:linear-gradient(transparent,#21061A 22%)}
 html[data-skin=plum] .sn-btn,html[data-skin=plum] .sn-send button{background:linear-gradient(180deg,#FFD36B,#F3B83B)}

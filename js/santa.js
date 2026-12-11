@@ -1,5 +1,5 @@
 // 🎅 Secret Santa — فعالية الأعياد (طلب حسن 2026-12-11):
-//  التسجيل + قائمة أمنيات ← السحب بالسيرفر وحده (santa.yml، دائرة بكل مجموعة عملية) ← ظرف «منو طلعلك» + رسائل مجهولة + «اشتريت الهدية»
+//  التسجيل + قائمة أمنيات ← السحب بالسيرفر وحده (santa.yml، دائرة بكل مجموعة عملية) ← ظرف «منو طلعلك» + أسئلة جاهزة بدون اسم (بدون كتابة حرة) + «اشتريت الهدية»
 //  ← يوم الكشف: «سانتا مالتك كان…» + جدار الذكريات (كلمة شكر + صورة)
 //  القواعد v6.8: كل واحد يقرا سحبته بس، والكشف ينفتح وحده بوقته. القراءات قليلة: وثيقة الفعالية بكاش، والباقي بالمعرّف (ماكو قوائم).
 import { S, isStaff, goneAt } from "./state.js";
@@ -8,7 +8,15 @@ import { $, $$, esc, toast, openSheet, pl, confirmClick } from "./ui.js";
 
 const EV = "santa/main", GS = ["A1", "A2", "A3", "A4", "A5", "A6", "B1", "B2", "B3", "B4", "B5", "B6"];
 const DEF = { title: "Secret Santa 🎅", budget: "5–7 آلاف", draw: "2026-12-15T14:00", reveal: "2026-12-21T12:00" };
-const QS = ["شنو لونك المفضل؟", "قهوة لو شاي؟ ☕", "تحب العطور؟", "شنو هوايتك؟", "شنو آخر شي فرّحك؟", "حلو لو مالح؟ 🍫", "عندك شي تجمعه؟", "كتاب لو فلم؟"];
+// 🤫 السانتا (المجهول) يسأل من هالقائمة بس — بدون كتابة حرة (حسن 17:57: الكتابة الحرة من شخص مجهول ممكن تنستغل).
+//   المستلم ما يشوف أي رسالة من السانتا إلا إذا نصها يطابق سؤال من القائمة حرفياً — حتى لو أحد تلاعب بالتطبيق.
+//   ⚠️ القائمة تنضاف بس: لا تعدّل نص سؤال موجود (الأسئلة المرسلة قبل تختفي).
+//   المستلم يجاوب بجملة قصيرة (هو مو مجهول — السانتا يعرف منو هو).
+const QS = ["شنو لونك المفضل؟ 🎨", "قهوة لو شاي؟ ☕", "حلو لو مالح؟ 🍫", "شنو أكلتك المفضلة؟ 🍕", "شنو مشروبك المفضل؟ 🥤", "العطور: نعم لو لا؟ 🌸",
+  "كتاب لو فلم؟ 📚", "شنو هوايتك؟ 🎯", "عندك شي تجمعه؟ 🧸", "شي مفيد للدراسة لو شي للترفيه؟ 📖", "قرطاسية لو إكسسوارات؟ ✏️",
+  "شنو مادتك المفضلة هالسنة؟ 🩺", "شنو الشي اللي يفيدك بالكلية هالفترة؟ 🎒", "شي ما يعجبك أبداً؟ 🚫", "شنو آخر شي فرّحك؟ 😊"];
+const QSET = new Set(QS), RMAX = 100;
+const okM = (m) => !!m && (m.f === "s" ? QSET.has(m.t) : m.f === "r" && typeof m.t === "string" && !!m.t.trim());
 const uid = () => (S.user && S.user.uid) || "";
 const KEY = () => "mucom50.santa." + uid();
 const C = () => { try { return JSON.parse(localStorage.getItem(KEY()) || "{}") || {}; } catch { return {}; } };
@@ -134,7 +142,7 @@ async function openView(ev, p) {
   return top + `<div class="sn-card sn-how"><h3>شلون تمشي؟</h3><ol>
       <li><i>📝</i><span><b>سجّل</b> واكتب قائمة أمنياتك</span></li>
       <li><i>🎲</i><span><b>السحب</b> ${esc(dayLbl(ev.drawAt))} — يطلعلك شخص من مجموعتك</span></li>
-      <li><i>🤫</i><span><b>اشتري هدية</b> بحدود ${esc(ev.budget)} دينار، واسأله أسئلة مجهولة من المنصة</span></li>
+      <li><i>🤫</i><span><b>اشتري هدية</b> بحدود ${esc(ev.budget)} دينار، واسأله من أسئلة جاهزة بدون ما يعرف منو انت</span></li>
       <li><i>🎉</i><span><b>يوم الكشف</b> ${esc(dayLbl(ev.revealAt, false))} — تتبادلون الهدايا وينكشف كل سانتا</span></li></ol></div>
     <form class="sn-card sn-form" id="sn-join"><h3>🎁 قائمة أمنياتك</h3><p class="sn-note">اختيارية — بس تساعد السانتا مالتك يختار صح</p>${wishFields({})}
       <p class="sn-me">اسمك يطلع للي يسحبك: <b>${esc(myName())}</b> · ${esc(g)}</p>
@@ -154,7 +162,7 @@ async function drawnView(ev, p, ph) {
       <b>ظرفك وصل! 🎁</b><p>اضغط وشوف منو طلعلك</p></div>`;
   else h += await giftHtml(a, ev, ph);
   const r = await getR();
-  if (r && r.pair) h += `<button class="sn-card sn-thread" data-chat="r"><i>💌</i><span><b>سانتا مالتك</b><small>يكدر يسألك أسئلة مجهولة — جاوبه من هنا</small></span><em class="sn-dot" id="sn-dot-r" hidden></em></button>`;
+  if (r && r.pair) h += `<button class="sn-card sn-thread" data-chat="r"><i>💌</i><span><b>سانتا مالتك</b><small>يسألك أسئلة جاهزة بدون اسمه — جاوبه من هنا</small></span><em class="sn-dot" id="sn-dot-r" hidden></em></button>`;
   if (ph !== "reveal") h += `<div class="sn-card sn-cd sm"><small>🎉 الكشف بعد</small><b data-left="${ev.revealAt}">${left(ev.revealAt)}</b><span>${esc(dayLbl(ev.revealAt))}</span></div>`;
   if (ph === "reveal") h += await wallHtml(p);
   return h;
@@ -163,8 +171,8 @@ async function giftHtml(a, ev, ph) {
   const w = await S.api.get(`${EV}/p/${a.to}`).catch(() => null), k = await cnt(a.mg), n = (ev.pc && ev.pc[a.mg]) || (k && k.n) || 0, got = (k && k.got) || 0;
   const li = (i, t, v) => (v ? `<li><i>${i}</i><span><small>${t}</small>${esc(v)}</span></li>` : "");
   return `<div class="sn-card sn-gift"><small>🎁 طلعلك</small><h3>${esc(a.n)}</h3><span class="sn-g">${esc(a.g)}</span>
-      ${w && (w.like || w.dislike || w.hint) ? `<ul class="sn-wl">${li("💚", "يحب", w.like)}${li("🚫", "ما يحب", w.dislike)}${li("💡", "تلميحة", w.hint)}</ul>` : `<p class="sn-note">ما كتب قائمة أمنيات — اسأله سؤال مجهول 👇</p>`}
-      <div class="sn-acts"><button class="sn-btn" data-chat="s">🤫 اسأله سؤال مجهول<em class="sn-dot" id="sn-dot-s" hidden></em></button>
+      ${w && (w.like || w.dislike || w.hint) ? `<ul class="sn-wl">${li("💚", "يحب", w.like)}${li("🚫", "ما يحب", w.dislike)}${li("💡", "تلميحة", w.hint)}</ul>` : `<p class="sn-note">ما كتب قائمة أمنيات — اسأله سؤال من الأسئلة الجاهزة 👇</p>`}
+      <div class="sn-acts"><button class="sn-btn" data-chat="s">🤫 اسأله سؤال (بدون اسمك)<em class="sn-dot" id="sn-dot-s" hidden></em></button>
       ${ph !== "reveal" ? `<button class="sn-tog ${a.got ? "on" : ""}" id="sn-got" aria-pressed="${!!a.got}">${a.got ? "✓ اشتريت الهدية" : "🎁 اشتريت الهدية؟"}</button>` : ""}</div>
       ${n ? `<div class="sn-prog"><span style="width:${Math.min(100, Math.round((got / n) * 100))}%"></span></div><small class="sn-pt">🎁 ${got}/${n} سانتا بمجموعتك جاهزين</small>` : ""}</div>`;
 }
@@ -193,32 +201,42 @@ async function openChat(role) {
   const a = role === "s" ? await getA() : null, r = role === "r" ? await getR() : null, pid = (a && a.pair) || (r && r.pair);
   if (!pid) return toast("المحادثة بعدها ما جاهزة", "err");
   const page = $("#sn-page", B), title = role === "s" ? `🎁 ${esc(f2(a.n))}` : "🎅 سانتا مالتك";
-  const sub = role === "s" ? "ما يعرف منو انت — لا تكشف نفسك 🤫" : "ما تعرف منو هو لحد يوم الكشف 🤫";
+  const sub = role === "s" ? "اختار سؤال — يوصله بدون اسمك 🤫" : "ما تعرف منو هو لحد يوم الكشف 🤫";
   page.innerHTML = `<div class="sn-chat"><header><button class="sn-back" id="sn-back">› رجوع</button><span><b>${title}</b><small>${sub}</small></span></header>
     <div class="sn-msgs" id="sn-msgs"><div class="sn-load sm">💬</div></div>
-    ${role === "s" ? `<div class="sn-qs">${QS.map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : ""}
-    <form class="sn-send" id="sn-send"><input name="t" maxlength="300" placeholder="${role === "s" ? "اكتب سؤال مجهول…" : "جاوب سانتا مالتك…"}" autocomplete="off"><button type="submit" aria-label="إرسال">➤</button></form></div>`;
-  let M = [];
+    ${role === "s" ? `<div class="sn-pick"><small>اختار سؤال يوصله 👇</small><div class="sn-qs sn-qgrid" id="sn-qs"></div></div>`
+      : `<form class="sn-send" id="sn-send"><input name="t" maxlength="${RMAX}" placeholder="جاوب سانتا مالتك…" autocomplete="off" disabled><button type="submit" aria-label="إرسال" disabled>➤</button></form>
+         <p class="sn-note c sn-acc">ردّك يوصل لسانتا مالتك — وهو يعرف منو انت 🙂</p>`}</div>`;
+  let RAW = [];   // المصفوفة مثل ما هي بالقاعدة (القواعد تقبل بس إضافة بآخرها)
   const box = $("#sn-msgs", page);
   const show = (doc) => {
-    M = (doc && doc.m) || [];
-    box.innerHTML = M.length ? M.map((m) => `<div class="sn-m ${m.f === role ? "me" : ""}"><span>${esc(m.t)}</span><small>${m.f === role ? "أنت" : role === "s" ? "هو/هي" : "🎅 سانتا"}</small></div>`).join("")
-      : `<p class="sn-note c">${role === "s" ? "ابدأ بسؤال — يوصله بدون اسمك 🤫" : "بعد ما وصلتك رسائل من سانتا مالتك 🎅"}</p>`;
+    RAW = (doc && Array.isArray(doc.m) && doc.m) || [];
+    const V = RAW.filter(okM), asked = V.filter((m) => m.f === "s");
+    box.innerHTML = V.length ? V.map((m) => `<div class="sn-m ${m.f === role ? "me" : ""}"><span>${esc(String(m.t).slice(0, 300))}</span><small>${m.f === role ? "أنت" : role === "s" ? "الرد" : "🎅 سانتا"}</small></div>`).join("")
+      : `<p class="sn-note c">${role === "s" ? "اختار سؤال من تحت — يوصله بدون اسمك 🤫" : "لما سانتا مالتك يسألك، السؤال يطلع هنا وتجاوبه 🎅"}</p>`;
     box.scrollTop = box.scrollHeight;
-    const s = C().seen || {}; put({ seen: { ...s, [role]: M.length } });
+    if (role === "s") {
+      const used = new Set(asked.map((m) => m.t)), left = QS.filter((q) => !used.has(q)), qs = $("#sn-qs", page);
+      if (qs) qs.innerHTML = left.length ? left.map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("") : `<p class="sn-note c">سألت كل الأسئلة 🙂</p>`;
+      $$("[data-q]", page).forEach((b) => (b.onclick = async () => { $$("[data-q]", page).forEach((x) => (x.disabled = true)); await send(b.dataset.q); $$("[data-q]", page).forEach((x) => (x.disabled = false)); }));
+    } else {
+      const f = $("#sn-send", page); if (f) { const on = asked.length > 0; f.t.disabled = !on; f.querySelector("button").disabled = !on; }
+    }
+    const st = C().seen || {}; put({ seen: { ...st, [role]: V.filter((m) => m.f !== role).length } });
   };
   unsub = S.api.watchDoc(`${EV}/c/${pid}`, show, () => toast("ما گدرت أفتح المحادثة", "err"));
   tick = setInterval(() => { if (shut()) stop(); }, 3000);
   const send = async (t) => {
-    t = String(t || "").trim().slice(0, 300); if (!t) return;
+    t = String(t || "").trim(); if (!t) return;
+    if (role === "s" && !QSET.has(t)) return;              // السانتا: أسئلة القائمة بس
+    if (role === "r") t = t.slice(0, RMAX);
     const msg = { f: role, t, at: Date.now() };
-    const go = () => S.api.update(`${EV}/c/${pid}`, { m: [...M, msg], la: NOW });
+    const go = () => S.api.update(`${EV}/c/${pid}`, { m: [...RAW, msg], la: NOW });
     try { await go(); }
     catch { await new Promise((res) => setTimeout(res, 2300)); try { await go(); } catch { return toast("ما انرسلت — جرّب بعد ثواني", "err"); } }
   };
   const f = $("#sn-send", page);
-  f.onsubmit = async (e) => { e.preventDefault(); const i = f.t, v = i.value; i.value = ""; i.disabled = true; await send(v); i.disabled = false; i.focus(); };
-  $$("[data-q]", page).forEach((q) => (q.onclick = () => send(q.dataset.q)));
+  if (f) f.onsubmit = async (e) => { e.preventDefault(); const i = f.t, v = i.value; if (!v.trim()) return; i.value = ""; i.disabled = true; await send(v); i.disabled = false; i.focus(); };
   $("#sn-back", page).onclick = () => getEv().then(draw);
 }
 
@@ -266,8 +284,8 @@ function bind(ev, p, ph) {
   if (ph === "drawn" || ph === "reveal") (async () => {
     const seen = C().seen || {}, a = C().a, r = C().r;
     for (const [role, pid] of [["s", a && a.pair], ["r", r && r.pair]]) {
-      if (!pid) continue; const d = await S.api.get(`${EV}/c/${pid}`).catch(() => null), n = (d && d.m && d.m.length) || 0, theirs = (d && d.m || []).filter((m) => m.f !== role).length;
-      const dot = $(`#sn-dot-${role}`, page); if (dot && n > (seen[role] || 0) && theirs) { dot.hidden = false; dot.textContent = String(n - (seen[role] || 0)); }
+      if (!pid) continue; const d = await S.api.get(`${EV}/c/${pid}`).catch(() => null), theirs = ((d && Array.isArray(d.m) && d.m) || []).filter((m) => okM(m) && m.f !== role).length;
+      const dot = $(`#sn-dot-${role}`, page); if (dot && theirs > (seen[role] || 0)) { dot.hidden = false; dot.textContent = String(theirs - (seen[role] || 0)); }
     }
   })();
   // الجدار
@@ -371,7 +389,7 @@ export async function xmTile(card) {
   const p = C().p;
   const sub = ph === "off" ? (ev ? "⏸️ موقّفة · للكادر" : "⚙️ شغّل الفعالية (للكادر)")
     : ph === "open" ? (p ? "✓ مشارك · السحب " + dayLbl(ev.drawAt, false) : `سجّل لحد ${dayLbl(ev.drawAt, false)}`)
-    : ph === "reveal" ? "🎉 الكشف + جدار الذكريات" : p ? "ظرفك + رسائل مجهولة 🤫" : "التسجيل سكّر";
+    : ph === "reveal" ? "🎉 الكشف + جدار الذكريات" : p ? "ظرفك + أسئلة بدون اسمك 🤫" : "التسجيل سكّر";
   row.insertAdjacentHTML("beforeend", `<button class="xf-b wide xf-ss" id="xf-santa"><i>🎅</i><span><b>Secret Santa</b><small>${esc(sub)}</small></span>${ph === "open" && !p ? `<em class="xf-new">سجّل</em>` : ""}</button>`);
   card.querySelector("#xf-santa").onclick = () => openSanta();
 }
