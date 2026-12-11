@@ -1,0 +1,370 @@
+rules_version = '2';
+// 🧪 مقتطف من قواعد v6.7 (نفس النص حرفياً للدوال والمسارات المذكورة، والإيميل متبدّل). ينبني من .github/rules/sec-v6h.json على v6.6 المنشورة.
+//    الباقي من القواعد مو هنا (المحاكي يمنع أي مسار ثاني).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownerEmail() { return 'owner@test.local'; }
+    function allowedEmail(email) { return true; }
+    function signedIn() { return request.auth != null && allowedEmail(request.auth.token.email); }
+    function uid() { return request.auth.uid; }
+    function myPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(myPath()); }
+    function me() { return get(myPath()).data; }
+    function isStaff() { return hasProfile() && me().role in ['admin', 'assistant']; }
+    function isAdmin() { return isStaff(); }
+    // v6.2: الممثل نفسه (role == 'admin') — هو بس يغيّر الصلاحيات (الدور، ليدر أي كروب، الأذونات)
+    function isOwnerAdmin() { return hasProfile() && me().role == 'admin' && me().status == 'approved'; }
+    function samePowers() {
+      return nd().role == resource.data.role && nd().get('leaderOf', '') == resource.data.get('leaderOf', '')
+        && nd().get('perms', []) == resource.data.get('perms', []);
+    }
+    function isLeader() { return hasProfile() && me().role == 'leader' && me().status == 'approved' && me().leaderOf != ''; }
+    function myGroup(d) { return isLeader() && d.subgroup == me().leaderOf; }
+    function canLec() { return isStaff() || (hasProfile() && me().status == 'approved' && me().get('perms', []).hasAny(['academic', 'lectures'])); }
+    function ownerDoc(d) { return d.email == ownerEmail() || (d.role == 'admin' && d.code == 'V1'); }
+    function rosterPath(c) { return /databases/$(database)/documents/roster/$(c); }
+    function codeOk(d) {
+      return (d.code == '' && d.officialName == '' && d.match == '')
+        || (d.code is string && d.code.size() > 0 && d.code.size() <= 8 && exists(rosterPath(d.code))
+            && get(rosterPath(d.code)).data.get('k3', '') == d.k3
+            && get(rosterPath(d.code)).data.subgroup == d.subgroup
+            && get(rosterPath(d.code)).data.get('role', 'student') != 'admin'
+            && d.officialName == get(rosterPath(d.code)).data.name && d.match == 'auto'
+            && freeClaim(get(rosterPath(d.code)).data.get('claimedBy', ''), uid()));   // v6.6: الكود المحجوز لحساب موجود ما ينربط بحساب ثاني
+    }
+    function freeClaim(c, u) { return c == '' || c == u || !exists(/databases/$(database)/documents/users/$(c)); }
+    function leaderCodeOk(d, u) {
+      return d.code == '' || (exists(rosterPath(d.code))
+        && get(rosterPath(d.code)).data.subgroup == me().leaderOf
+        && get(rosterPath(d.code)).data.get('role', 'student') == 'student'
+        && d.officialName == get(rosterPath(d.code)).data.name
+        && freeClaim(get(rosterPath(d.code)).data.get('claimedBy', ''), u));
+    }
+    function pubPath() { return /databases/$(database)/documents/config/public; }
+    function approvalOn() { return !exists(pubPath()) || get(pubPath()).data.get('requireApproval', true) != false; }
+    function canRead() {
+      return hasProfile() && me().status != 'rejected'
+        && (isStaff() || me().status == 'approved' || !approvalOn());
+    }
+    // v6.7 🛡️ حماية من التخريب الداخلي: الحساب المرفوض ينقطع عن كل الكتابات، وأزرار طوارئ جديدة (config/public.emg: up = رفع الطلاب، reg = التسجيل الجديد)
+    function notRejected() { return hasProfile() && me().status != 'rejected'; }
+    function emgOn(k) { return exists(pubPath()) && get(pubPath()).data.get('emg', {}).get(k, false) == true; }
+    function stuFrozen() { return !canLec() && emgOn('up'); }
+    // v6.7 📸 حد الصور: كل صورة طالب (nimg/hubpicd) لازم وياها عدّاد users/{uid}/rl/img بنفس الدفعة — 60 صورة باليوم كحد أعلى
+    function rlPath() { return /databases/$(database)/documents/users/$(request.auth.uid)/rl/img; }
+    function imgOk(key) {
+      return canLec() || (existsAfter(rlPath()) && getAfter(rlPath()).data.k == key
+        && (!exists(rlPath()) || getAfter(rlPath()).data.n != get(rlPath()).data.n || getAfter(rlPath()).data.t != get(rlPath()).data.t));
+    }
+    function targetsMe(t) { return t == 'all' || t == me().mainGroup || t == me().subgroup; }
+    function validGroup(d) { return d.mainGroup in ['A', 'B', 'C', 'D'] && d.subgroup is string && d.subgroup.matches(d.mainGroup + '[1-9]'); }
+    function validStage(d) { return d.stage is int && d.stage >= 1 && d.stage <= 6; }
+    function okStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function okUni(v) { return v is string && (v.size() == 0 || (v.size() >= 4 && v.size() <= 20)); }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function nd() { return request.resource.data; }
+    function validTarget(t) { return t is string && (t == 'all' || t.matches('[A-D]') || t.matches('[A-D][1-9]')); }
+    function rxStats() { return /databases/$(database)/documents/stats/rx; }
+    function rxMine(id) { return /databases/$(database)/documents/announcements/$(id)/reacts/$(request.auth.uid); }
+    function rxPaired(annId) {
+      return getAfter(rxStats()).data.get('last', '') != get(rxStats()).data.get('last', '')
+        && getAfter(rxStats()).data.last.matches(annId + '_' + uid() + '_[0-9a-z]+');
+    }
+    function rxOk() {
+      let id = nd().last.split('_')[0];
+      let bE = exists(rxMine(id)) ? get(rxMine(id)).data.e : '';
+      let aE = existsAfter(rxMine(id)) ? getAfter(rxMine(id)).data.e : '';
+      let o = resource.data.a.get(id, {});
+      let n = nd().a.get(id, {});
+      return nd().last.matches(id + '_' + uid() + '_[0-9a-z]+') && nd().last != resource.data.get('last', '')
+        && nd().diff(resource.data).affectedKeys().hasOnly(['a', 'last'])
+        && nd().a.diff(resource.data.a).affectedKeys().hasOnly([id])
+        && bE != aE
+        && n.diff(o).affectedKeys().hasOnly([bE, aE])
+        && (aE == '' || n.get(aE, 0) == o.get(aE, 0) + 1)
+        && (bE == '' || n.get(bE, 0) == o.get(bE, 0) - 1);
+    }
+    function statuses() { return ['pending', 'approved', 'rejected']; }
+    // v6 🛡️ صور الطلبة: لازم تكون صورة data: حقيقية (أي نص ثاني داخل src ممكن يكسر صفحة غيره)
+    function okImg(v, max) { return v is string && v.size() < max && v.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*'); }
+    function okOpt(m, k, max) { return !(k in m) || okStr(m[k], 0, max); }
+    function okOpts(o) {
+      return o is list && o.size() >= 2 && o.size() <= 6 && okStr(o[0], 0, 500) && okStr(o[1], 0, 500)
+        && (o.size() < 3 || okStr(o[2], 0, 500)) && (o.size() < 4 || okStr(o[3], 0, 500))
+        && (o.size() < 5 || okStr(o[4], 0, 500)) && (o.size() < 6 || okStr(o[5], 0, 500));
+    }
+    function msNear(v) { return v is int && v > 1600000000000 && v < request.time.toMillis() + 86400000; }
+    // v6.3: الطالب (والليدر) يرفع رقم نسخة حزمة وحدة بس (qb)، وبنفس الدفعة اللي كتب بيها الحزمة نفسها (getAfter ← updatedAt == request.time)،
+    //       أو الدفعة اللي مسحتها (الليدر يمسح ورقة امتحان). ما يكدر يرفع الرقم لوحده، فما يكسر كاش الفهرس الثابت ويحوّل قراءات الكل لـ Firestore.
+    //       الكادر وأصحاب perms.lectures مثل ما چانوا.
+    function okQBump() {
+      return onlyKeys(['qv', 'qVer', 'qb']) && msNear(nd().qVer)
+        && nd().qb is string && nd().qb.size() > 0 && nd().qb.size() <= 200
+        && nd().qv is map && nd().qv.diff(resource.data.get('qv', {})).affectedKeys().hasOnly([nd().qb])
+        && msNear(nd().qv[nd().qb])
+        && (existsAfter(/databases/$(database)/documents/qbank/$(nd().qb))
+          ? getAfter(/databases/$(database)/documents/qbank/$(nd().qb)).data.get('updatedAt', null) == request.time
+          : exists(/databases/$(database)/documents/qbank/$(nd().qb)));
+    }
+    match /config/public  {
+      allow read: if true;
+      allow write: if isAdmin();
+      allow update: if canLec() && onlyKeys(['lv', 'contentVer', 'qv', 'qVer', 'qb']);
+      allow update: if canRead() && okQBump();
+    }
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isStaff() || myGroup(resource.data));
+      allow create: if signedIn() && uid() == userId
+        && nd().keys().hasOnly(['name','stage','mainGroup','subgroup','uniId','k3','email','role','status','code','leaderOf','officialName','match','createdAt'])
+        && okStr(nd().name, 6, 80) && validStage(nd()) && validGroup(nd()) && okUni(nd().uniId) && okStr(nd().get('k3', ''), 0, 80)
+        && nd().email == request.auth.token.email
+        && nd().leaderOf == '' && nd().match == '' && nd().createdAt == request.time
+        && (
+          (nd().role == 'student' && nd().status == 'pending' && nd().code == '' && nd().officialName == '' && !emgOn('reg'))   // v6.7: زر طوارئ يوقف التسجيل الجديد
+          || (request.auth.token.email == ownerEmail() && request.auth.token.email_verified == true
+              && nd().role == 'admin' && nd().status == 'approved' && nd().code == 'V1')
+        );
+      allow update: if (
+          signedIn() && uid() == userId && resource.data.status == 'pending'
+          && onlyKeys(['name','stage','mainGroup','subgroup','uniId','k3','code','officialName','match','updatedAt'])
+          && okStr(nd().name, 6, 80) && validStage(nd()) && validGroup(nd()) && okUni(nd().uniId) && okStr(nd().get('k3', ''), 0, 80)
+          && codeOk(nd())
+        ) || (
+          isLeader() && userId != uid() && myGroup(resource.data) && myGroup(nd())
+          && resource.data.role == 'student'
+          && onlyKeys(['status','code','name','officialName','match','k3','uniId','mainGroup','subgroup','updatedAt'])
+          && nd().status in statuses() && validGroup(nd()) && nd().code != 'V1'
+          && (nd().status != 'approved' || leaderCodeOk(nd(), userId))
+        ) || (
+          isAdmin() && nd().email == resource.data.email
+          && nd().role in ['admin','assistant','leader','student'] && nd().status in statuses() && validGroup(nd())
+          && (userId == uid()
+              ? (nd().role in ['admin','assistant'] && nd().status == 'approved')
+              : (!ownerDoc(resource.data) && nd().code != 'V1'))
+          && (isOwnerAdmin() || samePowers())
+        );
+      allow delete: if (isAdmin() && userId != uid() && !ownerDoc(resource.data)) || (signedIn() && uid() == userId && !isAdmin() && resource.data.status != 'rejected');   // v6.7: المرفوض ما يمسح نفسه ويرجع طلب جديد
+      match /tokens/{token} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if notRejected() && uid() == userId && nd().keys().hasOnly(['at','ua']) && nd().at == request.time;   // v6.7 (v6.6 + المرفوض لا)
+      }
+      match /done/{lecId} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if false;   // v5: «خلصتها» صارت بالتلفون (js/vault.js) — القديم ينقرا بس حتى ينتقل مرة وحدة
+      }
+      match /notes/{noteId} {
+        allow read, delete: if signedIn() && uid() == userId;
+        // v5: الملاحظات صارت بالتلفون (js/vault.js). السيرفر يقبل بس قطع النسخة الاحتياطية _vault0.._vault39 (خاصة بالطالب)
+        allow create, update: if canRead() && uid() == userId && noteId.matches('_vault([0-9]|[1-3][0-9])')
+          && nd().keys().hasOnly(['text','lecId','lecTitle','subject','updatedAt'])
+          && okStr(nd().text, 1, 5000) && nd().lecId == '' && okStr(nd().lecTitle, 0, 140) && nd().subject == '__vault'
+          && nd().updatedAt == request.time
+          && (resource == null || request.time > resource.data.updatedAt + duration.value(1, 'm'));
+      }
+      match /saved/{lecId} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if false;   // v5: المحفوظات صارت بالتلفون (js/vault.js)
+      }
+      match /meta/{doc} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if false;   // v5: الغيابات صارت بالتلفون (js/vault.js)
+      }
+      match /reads/{annId} {
+        allow read: if signedIn() && uid() == userId;
+        allow create, update: if notRejected() && uid() == userId   // v6.7: المرفوض لا
+          && nd().keys().hasOnly(['at','ack']) && nd().at == request.time && (!('ack' in nd()) || nd().ack is bool);
+      }
+      // v6.7 📸 عدّاد صور الطالب: n يزيد 1 بكل صورة (لحد 60)، ويرجع 1 بس بعد 24 ساعة من t
+      match /rl/{k} {
+        allow read: if signedIn() && uid() == userId;
+        allow create, update: if canRead() && uid() == userId && k == 'img'
+          && nd().keys().hasOnly(['t','n','k']) && nd().t is timestamp && nd().n is int && nd().k is string && nd().k.size() <= 80
+          && (resource == null
+              ? (nd().t == request.time && nd().n == 1)
+              : ((nd().t == resource.data.t && nd().n == resource.data.n + 1 && nd().n <= 60)
+                 || (nd().t == request.time && request.time > resource.data.t + duration.value(24, 'h') && nd().n == 1)));
+      }
+    }
+    match /lectures/{id} {
+      allow read: if canRead();
+      allow create, update: if canLec() && okStr(nd().title, 1, 140) && nd().kind in ['theory','practical'] && nd().subject is string
+        && validTarget(nd().target) && nd().links is list && nd().links.size() <= 8;
+      allow delete: if canLec();
+      function okContrib(d) {
+        return d.type in ['note','video'] && okStr(d.title, 0, 120) && okStr(d.body, 0, 3000)
+          && d.url is string && d.url.size() <= 500 && (d.url == '' || d.url.matches('https://[^ ]+'))
+          && (d.type == 'video' ? (d.url != '' && d.title.size() > 0) : (d.body.size() > 0 || d.url != '' || 'img' in d || 'imgs' in d));
+      }
+      // v6.4: ملاحظة الطالب بيها لحد 4 صور (imgs) — كل وحدة وثيقة nimg موجودة. وملاحظة بصورة بس (بدون نص) صارت مقبولة
+      function imgAt(L, i) { return L.size() <= i || (L[i] is string && L[i].size() <= 30 && exists(/databases/$(database)/documents/nimg/$(L[i]))); }
+      function okImgs(d) {
+        return !('imgs' in d) || (d.imgs is list && d.imgs.size() >= 1 && d.imgs.size() <= 4 && !('img' in d)
+          && imgAt(d.imgs, 0) && imgAt(d.imgs, 1) && imgAt(d.imgs, 2) && imgAt(d.imgs, 3));
+      }
+      match /contribs/{cid} {
+        allow read: if canRead();
+        allow create: if canRead() && nd().uid == uid()
+          && nd().keys().hasOnly(['type','title','body','url','uid','authorName','subgroup','likes','createdAt','img','imgs'])
+          && okContrib(nd()) && (nd().authorName == me().name || nd().authorName == me().officialName)
+          && (!('img' in nd()) || (nd().img is string && nd().img.size() <= 30 && exists(/databases/$(database)/documents/nimg/$(nd().img))))
+          && okImgs(nd())
+          && nd().subgroup == me().subgroup && nd().likes == [] && nd().createdAt == request.time && !stuFrozen();   // v6.7
+        allow create: if canLec() && nd().uid == uid()
+          && nd().keys().hasOnly(['type','title','body','url','uid','authorName','subgroup','likes','createdAt','src','media'])
+          && okContrib(nd()) && okStr(nd().authorName, 1, 80) && nd().src == 'telegram'
+          && nd().media in ['', 'img', 'video', 'file'] && nd().subgroup == '' && nd().likes == [] && nd().createdAt == request.time;
+        allow update: if (notRejected() && !stuFrozen() && resource.data.uid == uid() && onlyKeys(['title','body','url','updatedAt']) && okContrib(nd()))   // v6.7
+          || (canRead() && onlyKeys(['likes']) && nd().likes is list && nd().likes.size() <= 1000
+              && nd().likes.toSet().difference(resource.data.likes.toSet()).hasOnly([uid()])
+              && resource.data.likes.toSet().difference(nd().likes.toSet()).hasOnly([uid()]));
+        allow delete: if canLec() || (signedIn() && resource.data.uid == uid());
+      }
+    }
+    // v6.8 🎅 Secret Santa (santa/main): التسجيل قبل السحب، السحب بالسيرفر بس (santa.yml)، كل واحد يشوف الشخص اللي طلعله بس،
+    //   والكشف («سانتا مالتك كان…») ينفتح وحده بوقت revealAt. القوائم مقفولة (القراءة بالمعرّف بس)، والعدّادات تتحرك بنفس الدفعة.
+    match /santa/{ev} {
+      function sDoc() { return /databases/$(database)/documents/santa/$(ev); }
+      function sv() { return get(sDoc()).data; }
+      function sOn() { return exists(sDoc()) && sv().on == true; }
+      function sOpen() { return sOn() && request.time < sv().drawAt; }
+      function sShown() { return sOn() && request.time >= sv().revealAt; }
+      function sP(u) { return /databases/$(database)/documents/santa/$(ev)/p/$(u); }
+      function sA(u) { return /databases/$(database)/documents/santa/$(ev)/a/$(u); }
+      function sR(u) { return /databases/$(database)/documents/santa/$(ev)/r/$(u); }
+      function sK(g) { return /databases/$(database)/documents/santa/$(ev)/k/$(g); }
+      function sWish(d) { return okStr(d.get('like', ''), 0, 200) && okStr(d.get('dislike', ''), 0, 200) && okStr(d.get('hint', ''), 0, 200); }
+      allow read: if canRead();
+      allow create, update: if isStaff() && ev == 'main'
+        && nd().keys().hasOnly(['on', 'title', 'budget', 'drawAt', 'revealAt', 'by', 'at', 'drawn', 'drawnAt', 'pc', 'skip', 'ann'])
+        && (request.method == 'create' ? !('drawn' in nd()) : nd().diff(resource.data).affectedKeys().hasOnly(['on', 'title', 'budget', 'drawAt', 'revealAt', 'by', 'at'])
+            && (resource.data.get('drawn', false) != true || nd().drawAt == resource.data.drawAt))
+        && nd().on is bool && okStr(nd().title, 1, 60) && okStr(nd().budget, 1, 40)
+        && nd().drawAt is timestamp && nd().revealAt is timestamp && nd().drawAt < nd().revealAt
+        && nd().by == uid() && nd().at == request.time;
+      allow delete: if false;
+      // العدّاد مال كل مجموعة عملية: n = المشاركين، got = اللي اشتروا الهدية
+      match /k/{g} {
+        allow read: if canRead();
+        allow create: if isStaff() && g.matches('[A-D][1-9]') && nd().keys().hasOnly(['n', 'got']) && nd().n == 0 && nd().got == 0;
+        allow update: if notRejected() && canRead() && sOn() && (
+            (nd().diff(resource.data).affectedKeys().hasOnly(['n']) && sOpen() && (
+                (nd().n == resource.data.n + 1 && !exists(sP(uid())) && existsAfter(sP(uid())) && getAfter(sP(uid())).data.g == g)
+             || (nd().n == resource.data.n - 1 && exists(sP(uid())) && !existsAfter(sP(uid())) && get(sP(uid())).data.g == g)))
+         || (nd().diff(resource.data).affectedKeys().hasOnly(['got']) && exists(sA(uid())) && get(sA(uid())).data.mg == g && (
+                (nd().got == resource.data.got + 1 && get(sA(uid())).data.got == false && getAfter(sA(uid())).data.got == true)
+             || (nd().got == resource.data.got - 1 && get(sA(uid())).data.got == true && getAfter(sA(uid())).data.got == false))));
+        allow delete: if false;
+      }
+      // المشارك: اسمه الحقيقي ومجموعته من حسابه، وقائمة أمنياته
+      match /p/{u} {
+        allow get: if canRead();
+        allow list: if false;
+        allow create: if notRejected() && canRead() && uid() == u && sOpen()
+          && nd().keys().hasOnly(['n', 'g', 'like', 'dislike', 'hint', 'at']) && nd().g == me().subgroup
+          && okStr(nd().n, 2, 80) && (nd().n == me().name.trim() || nd().n == me().get('officialName', '').trim())
+          && sWish(nd()) && nd().at == request.time
+          && exists(sK(nd().g)) && getAfter(sK(nd().g)).data.n == get(sK(nd().g)).data.n + 1;
+        allow update: if notRejected() && uid() == u && sOn() && request.time < sv().revealAt
+          && nd().diff(resource.data).affectedKeys().hasOnly(['like', 'dislike', 'hint', 'at']) && sWish(nd()) && nd().at == request.time;
+        allow delete: if notRejected() && uid() == u && sOpen()
+          && getAfter(sK(resource.data.g)).data.n == get(sK(resource.data.g)).data.n - 1;
+      }
+      // السانتا يشوف الشخص اللي طلعله بس (يكتبه السيرفر)، ويكدر يأشّر «اشتريت الهدية»
+      match /a/{u} {
+        allow get: if signedIn() && uid() == u;
+        allow update: if notRejected() && uid() == u && sOn() && nd().diff(resource.data).affectedKeys().hasOnly(['got'])
+          && nd().got is bool && nd().got != resource.data.got
+          && getAfter(sK(resource.data.mg)).data.got == get(sK(resource.data.mg)).data.got + (nd().got ? 1 : -1);
+        allow list, create, delete: if false;
+      }
+      match /r/{u} {
+        allow get: if signedIn() && uid() == u;
+        allow list, write: if false;
+      }
+      // «سانتا مالتك كان…» — ينفتح وحده بوقت الكشف
+      match /x/{u} {
+        allow get: if signedIn() && uid() == u && sShown();
+        allow list, write: if false;
+      }
+      // رسائل مجهولة بين السانتا والشخص (الطرفين بس، وكل رسالة تنضاف بآخر القائمة)
+      match /c/{pid} {
+        function role() {
+          return exists(sA(uid())) && get(sA(uid())).data.pair == pid ? 's'
+            : (exists(sR(uid())) && get(sR(uid())).data.pair == pid ? 'r' : '');
+        }
+        function okMsg(e, r) {
+          return e is map && e.keys().hasOnly(['f', 't', 'at']) && e.keys().hasAll(['f', 't', 'at']) && e.f == r && okStr(e.t, 1, 300)
+            && e.at is int && e.at > request.time.toMillis() - 900000 && e.at < request.time.toMillis() + 900000;
+        }
+        allow get: if signedIn() && role() != '';
+        allow update: if notRejected() && sOn() && role() != ''
+          && nd().keys().hasOnly(['m', 'la']) && nd().la == request.time && request.time > resource.data.la + duration.value(2, 's')
+          && resource.data.m.size() < 120 && nd().m.size() == resource.data.m.size() + 1
+          && nd().m[0:resource.data.m.size()] == resource.data.m && okMsg(nd().m[resource.data.m.size()], role());
+        allow list, create, delete: if false;
+      }
+      // جدار الذكريات: بعد الكشف، بوست واحد لكل مشارك (كلمة شكر + صورة اختيارية من nimg)
+      match /w/{u} {
+        allow get: if canRead();
+        allow list: if canRead() && request.query.limit <= 40;
+        allow create, update: if notRejected() && canRead() && uid() == u && sShown() && exists(sP(uid()))
+          && nd().keys().hasOnly(['n', 'g', 't', 'img', 'at']) && nd().n == get(sP(uid())).data.n && nd().g == get(sP(uid())).data.g
+          && okStr(nd().t, 1, 280) && okStr(nd().get('img', ''), 0, 40) && nd().at == request.time;
+        allow delete: if (signedIn() && uid() == u) || isStaff();
+      }
+    }
+    match /nimg/{id} {
+      allow read: if canRead();
+      allow create: if canRead() && nd().keys().hasOnly(['d','uid','lec','at']) && nd().uid == uid()
+        && okImg(nd().d, 310000)
+        && okStr(nd().lec, 0, 60) && nd().at == request.time
+        && !stuFrozen() && imgOk('n:' + id);   // v6.7
+      allow delete: if canLec() || (signedIn() && resource.data.uid == uid());
+    }
+    match /hubpics/{id} {
+      allow read: if canRead();
+      allow create: if canRead() && nd().keys().hasOnly(['hub','para','sp','cap','uid','by','at','t','nm','lec','subj','n'])
+        && (!('n' in nd()) || (nd().n is int && nd().n >= 1 && nd().n <= 5)) && nd().uid == uid()
+        && okStr(nd().hub, 0, 30) && okStr(nd().para, 0, 30) && okStr(nd().get('nm', ''), 0, 80) && okStr(nd().get('lec', ''), 0, 40) && okStr(nd().get('subj', ''), 0, 40) && okStr(nd().sp, 0, 60) && okStr(nd().cap, 0, 200) && okStr(nd().by, 0, 80)
+        && okImg(nd().t, 60000) && nd().at == request.time
+        && exists(/databases/$(database)/documents/hubpicd/$(id)) && !stuFrozen();   // v6.7
+      allow delete: if canLec() || (signedIn() && resource.data.uid == uid());
+    }
+    match /hubpicd/{id} {
+      allow read: if canRead();
+      allow create: if canRead() && nd().keys().hasOnly(['d','uid']) && nd().uid == uid() && okImg(nd().d, 310000)
+        && !stuFrozen() && imgOk('h:' + id);   // v6.7
+      allow delete: if canLec() || (signedIn() && resource.data.uid == uid());
+    }
+    match /qbank/{id} {
+      allow read: if canRead();
+      allow write: if isStaff() || isLeader() || canLec();
+      function okStuQ(q) {
+        return q.keys().hasOnly(['id','q','o','a','x','src','lecId','lecTitle','by','uid','img']) && q.uid == uid() && okStr(q.get('img', ''), 0, 40)
+          && (q.by == me().name || q.by == me().officialName) && q.src in ['past','handout','student','ai']
+          && q.id is string && q.id.size() <= 30 && okStr(q.q, 5, 1500) && okOpts(q.o)
+          && q.a is int && q.a >= 0 && q.a < q.o.size() && okStr(q.x, 0, 1500) && okStr(q.lecId, 0, 40) && okStr(q.lecTitle, 0, 140);
+      }
+      allow create: if canRead() && !stuFrozen() && !id.matches('(pp__|lx__|_).*')   // v6.7
+        && nd().keys().hasOnly(['subject','kind','section','qs','updatedAt']) && nd().kind in ['theory','practical']
+        && okStr(nd().subject, 1, 60) && okStr(nd().section, 1, 80) && nd().qs is list && nd().qs.size() == 1 && nd().updatedAt == request.time && okStuQ(nd().qs[0]);
+      allow update: if canRead() && !stuFrozen() && !id.matches('(pp__|lx__|_).*') && onlyKeys(['qs','updatedAt']) && nd().updatedAt == request.time
+        && nd().qs.size() == resource.data.qs.size() + 1 && (resource.data.qs.size() == 0 || nd().qs[0:resource.data.qs.size()] == resource.data.qs)
+        && okStuQ(nd().qs[resource.data.qs.size()]);
+    }
+    match /questions/{id} {
+      allow read: if isStaff() || isLeader() || canLec() || (signedIn() && resource.data.uid == uid());
+      allow create: if canRead() && !stuFrozen() && nd().uid == uid() && nd().status == 'pending' && nd().createdAt == request.time   // v6.7
+        && nd().keys().hasOnly(['q','o','a','x','src','lecId','lecTitle','subject','kind','section','uid','authorName','status','createdAt','report','qid','bid'])
+        && okStr(nd().q, 1, 1000)
+        && (!('o' in nd()) || (nd().o is list && nd().o.size() >= 3 && nd().o.size() <= 6 && nd().a is int && nd().a >= 0 && nd().a < nd().o.size()))
+        && (!('report' in nd()) || okStr(nd().report, 1, 500))
+        && okOpt(nd(), 'x', 1500) && okOpt(nd(), 'src', 20) && okOpt(nd(), 'lecId', 40) && okOpt(nd(), 'lecTitle', 140)
+        && okOpt(nd(), 'subject', 60) && okOpt(nd(), 'kind', 20) && okOpt(nd(), 'section', 80) && okOpt(nd(), 'qid', 40) && okOpt(nd(), 'bid', 200)
+        && (!('o' in nd()) || okOpts(nd().o))
+        && (nd().authorName == me().name || nd().authorName == me().officialName);
+      allow update: if isStaff() || isLeader() || canLec();
+      allow delete: if isStaff() || isLeader() || canLec() || (signedIn() && resource.data.uid == uid() && resource.data.status == 'pending');
+    }
+  }
+}
