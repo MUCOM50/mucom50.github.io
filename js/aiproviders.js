@@ -1,7 +1,7 @@
 // مزوّدين الذكاء الاصطناعي: Gemini + أي عدد من المزوّدين الإضافيين (config/ai → extra)
 // كل مزوّد: { id, name, kind: "gemini" | "openai" | "anthropic", url, key, model, vision }
 export const PRESETS = {
-  groq: { name: "Groq", kind: "openai", url: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile", site: "https://console.groq.com/keys", free: true },
+  groq: { name: "Groq", kind: "openai", url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b", site: "https://console.groq.com/keys", free: true },
   openrouter: { name: "OpenRouter", kind: "openai", url: "https://openrouter.ai/api/v1/chat/completions", model: "openrouter/free", site: "https://openrouter.ai/keys", free: true },
   cerebras: { name: "Cerebras", kind: "openai", url: "https://api.cerebras.ai/v1/chat/completions", model: "gpt-oss-120b", site: "https://cloud.cerebras.ai", free: true },
   mistral: { name: "Mistral", kind: "openai", url: "https://api.mistral.ai/v1/chat/completions", model: "mistral-small-latest", site: "https://console.mistral.ai/api-keys", free: true },
@@ -10,6 +10,15 @@ export const PRESETS = {
   claude: { name: "Claude (Anthropic)", kind: "anthropic", url: "https://api.anthropic.com/v1/messages", model: "claude-haiku-5-5", site: "https://console.anthropic.com/settings/keys", free: false },
   custom: { name: "مخصص (OpenAI-compatible)", kind: "openai", url: "", model: "", site: "", free: false }
 };
+
+// نماذج سحبها المزوّد ← بديلها الرسمي: الإعدادات القديمة (المساعد و Hx50) تبقى تشتغل بدون ما أحد يغيّرها
+// Groq سحب llama-3.3-70b-versatile و llama-3.1-8b-instant (16 آب 2026)، و Cerebras سحب llama-3.3-70b (شباط 2026)
+export const RETIRED = { "llama-3.3-70b-versatile": "openai/gpt-oss-120b", "llama-3.1-8b-instant": "openai/gpt-oss-20b", "qwen/qwen3-32b": "openai/gpt-oss-120b",
+  "meta-llama/llama-4-scout-17b-16e-instruct": "openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct-0905": "openai/gpt-oss-120b", "llama-3.3-70b": "gpt-oss-120b", "llama3.3-70b": "gpt-oss-120b",
+  "meta-llama/llama-3.3-70b-instruct:free": "openrouter/free" };
+export const liveModel = (m) => RETIRED[m] || m;
+// gpt-oss «يفكر» قبل الجواب وتفكيره ينحسب من max_tokens: نخلّيه تفكير قليل ونضيف مجال فوق حد الجواب (حتى الجواب ما يطلع فارغ)
+export const oaiBody = (url, model, max) => { const m = liveModel(model), oss = /gpt-oss/.test(m) && /groq\.com|cerebras\.ai/.test(String(url)); return { model: m, max_tokens: max + (oss ? 512 : 0), ...(oss ? { reasoning_effort: "low" } : {}) }; };
 
 export const GEM_FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
 
@@ -103,7 +112,7 @@ export async function callProvider(p, req) {
   const messages = [...(system ? [{ role: "system", content: system }] : []), ...history.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.text })), { role: "user", content: user }];
   const call = async (rf) => {
     const r = await tfetch(p.url, { method: "POST", headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: p.model, messages, temperature, max_tokens: max, ...(rf ? { response_format: { type: "json_object" } } : {}) })  }, MS);
+      body: JSON.stringify({ ...oaiBody(p.url, p.model, max), messages, temperature, ...(rf ? { response_format: { type: "json_object" } } : {}) })  }, MS);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw err(r.status, String((j.error && (j.error.message || j.error)) || r.status));
     return ((j.choices || [])[0]?.message?.content || "").trim();

@@ -4,7 +4,7 @@ import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesI
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
-import { providersOf, callProvider, cooled, retryable, GEM_FALLBACK } from "./aiproviders.js";
+import { providersOf, callProvider, cooled, retryable, GEM_FALLBACK, oaiBody } from "./aiproviders.js";
 import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker, COUNCIL_DAILY, GEMMA, isGemma } from "./aibrain.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
@@ -107,15 +107,15 @@ export async function tryModels(key, model, contents, extra = {}) {
 export async function geminiRaw(contents, system, opts = {}) { return gemini(contents, system, opts); }
 // نموذج احتياطي (OpenAI-compatible: Groq / OpenRouter) — يشتغل تلقائياً إذا Gemini خلص حده أو مضغوط
 export const FB_PRESETS = {
-  groq: { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile", site: "https://console.groq.com/keys" },
-  openrouter: { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", model: "meta-llama/llama-3.3-70b-instruct:free", site: "https://openrouter.ai/keys" }
+  groq: { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b", site: "https://console.groq.com/keys" },
+  openrouter: { name: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", model: "openrouter/free", site: "https://openrouter.ai/keys" }
 };
 export async function fbChat({ url, key, model }, contents, system, { json = false, max = 1400 } = {}) {
   const messages = [...(system ? [{ role: "system", content: system }] : []),
     ...contents.map((x) => ({ role: x.role === "model" ? "assistant" : "user", content: (x.parts || []).map((p) => p.text || "").join("\n") }))];
   const call = async (rf) => {
     const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: max, ...(rf ? { response_format: { type: "json_object" } } : {}) }) });
+      body: JSON.stringify({ ...oaiBody(url, model, max), messages, temperature: 0.4, ...(rf ? { response_format: { type: "json_object" } } : {}) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(String((j.error && (j.error.message || j.error)) || r.status)); e.status = r.status; throw e; }
     return ((j.choices || [])[0]?.message?.content || "").trim();
