@@ -370,7 +370,7 @@ async function read(d, P, id) {
   { const x = $("#st-duel", R); if (x) x.onclick = () => import("./zgame.js").then((m) => m.duelNew(l, dg)); }
   [["#st-lnk", "linker"], ["#st-case", "clinicalCase"]].forEach(([s, f]) => { const x = $(s, R); if (x) x.onclick = () => import("./zlab.js").then((m) => m[f](l, dg)); });
   const qb = $("#st-qb", R); if (qb) qb.onclick = async () => (await import("./qbank.js")).openTopic((l.section || "").trim() || "عام", [l], l.subject, l.kind, l.id);
-  const f = $("#st-f", R); if (f) f.onclick = () => window.open(l.links[0].url, "_blank", "noopener");
+  const f = $("#st-f", R); if (f) f.onclick = () => { const u = String(l.links[0].url || ""); if (/^https:\/\/[^\s"'<>]+$/i.test(u)) window.open(u, "_blank", "noopener"); };
   const of = $("#st-of", R); if (of) of.onclick = () => M.openOriginal(l.id);
   $("#st-pv", R).onclick = () => read(d, P, ord[k - 1]);
   $("#st-nx", R).onclick = () => read(d, P, ord[k + 1]);

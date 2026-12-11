@@ -19,7 +19,10 @@ const valid = () => !!stored();
 async function token() { const o = stored(); if (o) return o.t; throw new Error("auth"); }
 export async function connectDrive(state) {
   const c = await cfg(); if (!c.driveClientId) throw new Error("noclient");
-  const q = new URLSearchParams({ client_id: c.driveClientId, redirect_uri: location.origin + "/", response_type: "token", scope: SCOPE, include_granted_scopes: "true", state: "up:" + JSON.stringify(state) });
+  // 🛡️ رقم عشوائي يرجع ويا الإذن: الرجوع يتقبل بس إذا هذا الجهاز هو اللي طلب (رابط مزوّر بيه access_token وstate ما يسوي شي)
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try { sessionStorage.setItem("mucom50.gnonce", nonce); } catch {}
+  const q = new URLSearchParams({ client_id: c.driveClientId, redirect_uri: location.origin + "/", response_type: "token", scope: SCOPE, include_granted_scopes: "true", state: "up:" + JSON.stringify({ ...state, _n: nonce }) });
   if (c.driveEmail) q.set("login_hint", c.driveEmail);
   location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + q.toString();
 }
