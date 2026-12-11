@@ -11,7 +11,7 @@ export const PRESETS = {
   custom: { name: "مخصص (OpenAI-compatible)", kind: "openai", url: "", model: "", site: "", free: false }
 };
 
-const GEM_FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
+export const GEM_FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
 
 // قائمة المزوّدين حسب الترتيب: Gemini، الاحتياطي القديم، بعدين الإضافيين
 export function providersOf(c) {
@@ -26,25 +26,26 @@ export function providersOf(c) {
   return out;
 }
 
+export const httpErr = (status, message) => err(status, message);
 const err = (status, message) => { const e = new Error(message); e.status = status; e.code = status === 429 ? "rate_limited" : "error"; return e; };
-const retryable = (e) => !e.status || /timeout/.test(e.message) || e.status === 429 || e.status >= 500 || e.status === 404 || /demand|overload|unavailable|not found|quota|rate|Failed to fetch|NetworkError/i.test(e.message);
+export const retryable = (e) => !e.status || /timeout/.test(e.message) || e.status === 429 || e.status >= 500 || e.status === 404 || /demand|overload|unavailable|not found|quota|rate|Failed to fetch|NetworkError/i.test(e.message);
 
 // ذاكرة «الضغط»: إذا نموذج رجّع 429 نأجّله (دقيقة، أو لحد تصفير الحد اليومي) ونجرب غيره أول، حتى ما نضيع وقت الطالب على نموذج خلصان
 const CK = "mucom50.aicool"; let COOL = {};
 try { COOL = JSON.parse(localStorage.getItem(CK) || "{}") || {}; } catch {}
 const ckey = (key, model) => String(key || "").slice(-8) + "|" + model;
-const cooled = (key, model) => (COOL[ckey(key, model)] || 0) > Date.now();
+export const cooled = (key, model) => (COOL[ckey(key, model)] || 0) > Date.now();
 const nextPT = () => { const d = new Date(); const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8, 5); return t > Date.now() ? t : t + 864e5; };  // منتصف ليل كاليفورنيا تقريباً
-function cool(key, model, e) {
+export function cool(key, model, e) {
   const day = /per ?day|perday|daily|RPD/i.test(String(e && e.message || ""));
   COOL[ckey(key, model)] = day ? nextPT() : Date.now() + 65e3;
   for (const k in COOL) if (COOL[k] < Date.now()) delete COOL[k];
   try { localStorage.setItem(CK, JSON.stringify(COOL)); } catch {}
 }
-const byCool = (arr, isC) => [...arr.filter((x) => !isC(x)), ...arr.filter((x) => isC(x))];   // المؤجّل يروح للآخر، ما ينحذف
+export const byCool = (arr, isC) => [...arr.filter((x) => !isC(x)), ...arr.filter((x) => isC(x))];   // المؤجّل يروح للآخر، ما ينحذف
 
 // كل محاولة إلها وقت: إذا الموديل علگ، ننتقل للي بعده بدل ما الطالب يبقى ينتظر
-const tfetch = (url, opt, ms) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(url, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)).catch((e) => { throw err(0, e.name === "AbortError" ? "timeout" : (e.message || "Failed to fetch")); }); };
+export const tfetch = (url, opt, ms) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(url, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)).catch((e) => { throw err(0, e.name === "AbortError" ? "timeout" : (e.message || "Failed to fetch")); }); };
 
 // req: { text, system, images: [{mime, data(base64)}], json, max, temperature, history: [{role:"user"|"assistant", text}] }
 export async function callProvider(p, req) {

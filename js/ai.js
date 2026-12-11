@@ -1,10 +1,11 @@
 // البحث الذكي + مساعد «اسأل المنصة» (Gemini) + مساعد صياغة التبليغات للكادر
 import { EVENT_TYPES, CATEGORIES } from "./data.js";
 import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesIn, currentStage, vcached } from "./state.js";
-import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon } from "./ui.js";
+import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
 import { providersOf, callProvider } from "./aiproviders.js";
+import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut } from "./aibrain.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -151,96 +152,187 @@ async function gemini(contents, system, opts = {}) {
     return extraChat(c, contents, system, opts, e);
   }
 }
-async function geminiOnly(contents, system, { json = false, max = 1400, search = false } = {}) {
+async function geminiOnly(contents, system, { json = false, max = 1400, search = false, onText = null, think = null, ms = 0 } = {}) {
   const c = await aiCfg();
   if (!c.key) throw new Error("nokey");
-  const out = await tryModels(c.key, c.model || "gemini-flash-latest", contents, {
-    systemInstruction: { parts: [{ text: system }] },
+  // ⚡ كل طلب إله وقت، والنموذج المضغوط يتأجل، و«التفكير» محدود ومضاف فوق حد الجواب (ما ينقص الجواب بالنص)
+  const out = await gemGen(c.key, c.model || "gemini-flash-latest", {
+    contents,
+    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     generationConfig: { temperature: 0.4, maxOutputTokens: max, ...(json && !search ? { responseMimeType: "application/json" } : {}) },
     ...(search ? { tools: [{ google_search: {} }] } : {})
-  });
+  }, { ms: ms || (json ? 150000 : 60000), onText: json ? null : onText, think: think != null ? think : json ? 0 : 768 });
+  LAST = { cut: out.cut, model: out.model };
   return out.text;
 }
+let LAST = {};
 
-// شوية Markdown آمن: **غامق**، قوائم، أسطر، وروابط المحاضرات [[lec:ID]]
+// عرض الجواب: نفس عارض المساعد الدراسي (عناوين، جداول، قوائم) + روابط المحاضرات [[lec:ID]] تصير أزرار
+let MDX = null;
 function md(t) {
-  let h = esc(t);
-  h = h.replace(/\[\[\s*(?:lec\s*:\s*)?([\w-]{2,60})\s*\]\]/gi, (_, id) => { const l = (IDX?.lecs || []).find((x) => x.id === id); return l ? `<button class="ai-lec" data-lec="${id}">📄 ${esc(l.subjName)} · ${esc(l.section ? l.section + " · " : "")}${esc(l.title)}</button>` : ""; });
-  h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m.replace(/\n/g, "")}</ul>`);
-  return h.replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
+  let h;
+  if (MDX) h = MDX(t);
+  else { h = esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m.replace(/\n/g, "")}</ul>`).replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>"); }
+  return h.replace(/\[\[\s*(?:lec\s*:\s*)?([\w-]{2,60})\s*\]\]/gi, (_, id) => { const l = (IDX?.lecs || []).find((x) => x.id === id); return l ? `<button class="ai-lec" data-lec="${esc(id)}">📄 ${esc(l.subjName)} · ${esc(l.section ? l.section + " · " : "")}${esc(l.title)}</button>` : ""; });
 }
 
-function contextText() {
-  const p = S.profile || {};
-  const lec = IDX.lecs.slice().sort((a, b) => (a.subjName + a.kind + (a.section || "")).localeCompare(b.subjName + b.kind + (b.section || "")) || (a.number || 0) - (b.number || 0))
-    .map((l) => `${l.id} | ${l.subjName} | ${KN[l.kind]} | ${l.section || "-"} | ${l.title}${(l.links || []).length ? " | فيه ملف" : ""}`).join("\n");
-  const ev = IDX.events.map((e) => `${fmtDay(e.date)} | ${EVENT_TYPES[e.type] || ""} | ${e.title}${e.note ? " | " + e.note : ""}`).join("\n");
-  const an = IDX.anns.slice(0, 25).map((a) => `${fmtDate(a.createdAt)} | ${a.title} | ${String(a.body).replace(/\s+/g, " ").slice(0, 280)}`).join("\n");
-  return `اليوم: ${new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-الطالب: ${p.officialName || p.name} · الكروب ${p.subgroup} · المرحلة ${currentStage()}
+const tms = (x) => (x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : +new Date(x))) || 0;
+const lecLine = (l) => `${l.id} | ${l.subjName} | ${KN[l.kind]} | ${l.section || "-"} | ${l.number ? "Lec " + l.number + " | " : ""}${l.title}${(l.topics || []).length ? " | مواضيعها: " + l.topics.slice(0, 5).join("، ") : ""}`;
+// 🧠 السياق على قد السؤال: المحاضرات المتعلقة بس (مو كل محاضرات المرحلة)، ومعلومات المنصة بس إذا السؤال عنها.
+// ⚠️ لا اسم الطالب ولا درجاته تروح لـ Gemini (قاعدة حسن)
+async function contextFor(q, intent, pin) {
+  const p = S.profile || {}, plat = intent !== "study";
+  const rel = pickLecs(IDX.lecs, q, plat ? 15 : 10);
+  if (pin) { const l = IDX.lecs.find((x) => x.id === pin); if (l && !rel.includes(l)) rel.unshift(l); }
+  const secIdx = IDX.subs.map((s) => { const m = new Map(); IDX.lecs.filter((l) => l.subject === s.id).forEach((l) => { const k = `${KN[l.kind]}: ${l.section || "-"}`; m.set(k, (m.get(k) || 0) + 1); }); return m.size ? `${s.name} → ${[...m].map(([k, n]) => `${k} (${n})`).join("، ")}` : ""; }).filter(Boolean).join("\n");
+  const newest = plat ? IDX.lecs.slice().sort((a, b) => tms(b.fileAt || b.createdAt) - tms(a.fileAt || a.createdAt)).slice(0, 8) : [];
+  let out = `اليوم: ${new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+الطالب: الكروب ${p.subgroup || "-"} · المرحلة ${currentStage()}
 المواد: ${IDX.subs.map((s) => s.name).join("، ")}
 
-[المحاضرات: id | المادة | النوع | القسم | العنوان]
-${lec || "ماكو"}
+[أقسام المحاضرات بالمنصة (عدد المحاضرات)]
+${secIdx || "ماكو"}
 
-[المواعيد القادمة]
-${ev || "ماكو"}
-
-[آخر التبليغات]
-${an || "ماكو"}`;
+[محاضرات تخص السؤال: id | المادة | النوع | القسم | الرقم | العنوان]
+${rel.map(lecLine).join("\n") || "ماكو محاضرة تطابق كلمات السؤال"}`;
+  if (newest.length) out += `\n\n[آخر المحاضرات اللي انضافت]\n${newest.map(lecLine).join("\n")}`;
+  if (plat) {
+    const ev = IDX.events.map((e) => `${fmtDay(e.date)} | ${EVENT_TYPES[e.type] || ""} | ${e.title}${e.note ? " | " + e.note : ""}`).join("\n");
+    const ws = words(q);
+    const an = IDX.anns.map((a, i) => ({ a, s: ws.reduce((n, w) => n + (norm(a.title + " " + a.body).includes(w) ? 1 : 0), 0) - i / 100 })).sort((x, y) => y.s - x.s).slice(0, 15)
+      .map(({ a }) => `${fmtDate(a.createdAt)} | ${a.title} | ${String(a.body).replace(/\s+/g, " ").slice(0, 260)}`).join("\n");
+    const ctx = await Promise.all([ttContext(), examsContext(), import("./absence.js").then((m) => m.absenceContext()), import("./study.js").then((m) => m.studyContext())].map((x) => x.catch(() => "")));
+    out += `\n\n[المواعيد القادمة]\n${ev || "ماكو"}\n\n[التبليغات]\n${an || "ماكو"}\n\n${ctx.filter(Boolean).join("\n\n")}`;
+  }
+  // 📚 من ملازم الدفعة نفسها: خلاصة أقرب محاضرتين للسؤال (المحفوظة بالتلفون أول؛ قراءتين بالكثير وتنحفظ)
+  const src = [];
+  if (intent !== "plat") {
+    const LA = await import("./lecai.js").catch(() => null);
+    // سؤال دراسي: نجيب الخلاصة حتى لو تحتاج قراءة؛ سؤال مخلوط: بس المحفوظة بالتلفون (صفر قراءات)
+    const local = (l) => { if (LS("mucom50.mdg." + l.id)) return true; try { const c = JSON.parse(LS("mucom50.dg." + l.id) || "null"); return !!(c && c.t > (l.ai || 0)); } catch { return false; } };
+    const cand = rel.filter((l) => intent === "study" ? (l.ai || local(l)) : local(l)).slice(0, 2);
+    for (const l of cand) { const d = LA && (await LA.getDigest(l).catch(() => null)); if (d && d.text) src.push({ l, t: excerpt(d.text, q, cand.length > 1 ? 3200 : 5000) }); }
+    if (src.length) out += `\n\n=== من ملازم الدفعة (المرجع الأول للجواب) ===\n${src.map(({ l, t }) => `### ${l.subjName} · ${l.title} [[lec:${l.id}]]\n${t}`).join("\n\n")}`;
+  }
+  return { text: out, src: src.map((x) => x.l.id) };
 }
-const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة المرحلة الثالثة بكلية الطب — الجامعة المستنصرية.
-- احچي باللهجة العراقية بشكل طبيعي ومختصر، والمصطلحات الطبية خليها بالإنكليزي.
-- أي سؤال عن مواعيد أو امتحانات أو تبليغات أو محاضرات: جاوب بس من «معلومات المنصة» اللي تحت. إذا المعلومة مو موجودة قول بصراحة إنها مو موجودة بالمنصة وانصحه يسأل الممثلية من تبويب «الطلبات». لا تألّف تواريخ أو أرقام أبداً.
-- لما تذكر محاضرة موجودة بالمنصة، اكتب اسمها وبعدها رمزها بالشكل [[lec:ID]] بالضبط (ID من القائمة) — الرمز يتحول لزر يفتح المحاضرة.
-  مثال صحيح: «Hematology · Lec 3 [[lec:AbC123xyz]]». لا تكتب الـ ID بدون [[lec: ]]، ولا تكتب الرمز لوحده بدون اسم.
-- بأسئلة الدراسة (شرح مفهوم، mechanism، مقارنة، أسئلة MCQ): ساعده بشرح واضح ومنظم، وبالآخر نبّه بسطر قصير إن المرجع هو محاضرة الأستاذ.
-- لا تعطي نصائح علاجية لحالات شخصية حقيقية.`;
+const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة المرحلة الثالثة بكلية الطب — الجامعة المستنصرية (بغداد). خبير بالطب وتدرّس مثل أشطر طالب سابق يشرح لصديقه.
+اللغة: لهجة عراقية طبيعية، وكل المصطلحات الطبية والعلمية بالإنكليزي.
 
-let chat = [];
+الدقة (أهم شي):
+- أسئلة المنصة (مواعيد، امتحانات، جدول، تبليغات، غيابات، وين محاضرة): جاوب بس من «معلومات المنصة». إذا المعلومة مو موجودة گول بصراحة إنها مو موجودة بالمنصة وانصحه يسأل الممثلية من «الطلبات». لا تألّف تاريخ أو رقم أو اسم أبداً.
+- الأسئلة الدراسية: إذا اكو قسم «من ملازم الدفعة»، ابني جوابك عليه أول (هذا اللي يجي بامتحانهم) واذكر المحاضرة. أي معلومة تضيفها من معرفتك وهي مو بالملزمة حطها بعد «(من برّا الملزمة)».
+- لا تألّف جرعات أو نسب أو قيم مختبرية. إذا مو متأكد گول «مو متأكد» بدل ما تخمّن. فرّق بين الحقيقة والاستنتاج.
+- قبل ما ترسل، راجع بسرّك: هل كل mechanism ودواء وتصنيف صحيح ومطابق للملزمة؟
+
+الشرح:
+- على قد السؤال: سؤال قصير = جواب قصير ومباشر. بدون مقدمات ولا مجاملات.
+- للمفاهيم: الفكرة بسطر ← الـ mechanism خطوة بخطوة بالأسهم (→) ← الربط السريري ← سطر «🪤 فخ الامتحان:».
+- للمقارنات: جدول markdown بـ |.
+- MCQ: الأسئلة أول (A–E)، وبالآخر عنوان «# الأجوبة» وكل جواب ويا سبب قصير.
+- لما تذكر محاضرة موجودة بالمنصة، اكتب اسمها وبعدها رمزها [[lec:ID]] بالضبط (ID من القوائم) — الرمز يصير زر يفتح المحاضرة. لا تكتب ID بدون [[lec: ]].
+- إذا الطالب دز صورة (سؤال، سلايد، جدول): اقرا اللي بيها وجاوب عليه.
+- التنسيق: # للعناوين، - للنقاط، **غامق** للمصطلحات المهمة.
+- لا تعطي نصائح علاجية لحالة شخصية حقيقية — وجّهه لطبيب.`;
+
+// 📷 صورة من الكاميرا/المعرض: نصغّرها بالتلفون (≤1280px) قبل الإرسال
+const shrink = (file) => new Promise((res, rej) => {
+  const u = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res({ mime: "image/jpeg", data: c.toDataURL("image/jpeg", 0.82).split(",")[1] }); };
+  im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("img")); }; im.src = u;
+});
+// 📊 الدرجات تنجاوب داخل التلفون (ما تروح لأي AI)
+async function gradesAnswer() {
+  const t = await (await import("./grades.js")).gradesContext().catch(() => "");
+  const L = t.split("\n").slice(1).filter(Boolean);
+  if (!L.length) return "ماكو درجات منشورة الك بالمنصة لحد هسة. أول ما تنزل تلگاها بقسم الدرجات 📊";
+  return `# درجاتك بالمنصة\n${L.map((x) => { const [s, ti, m, av] = x.split(" | "); return `- **${s} · ${ti}**: ${m}${av ? ` (${av})` : ""}`; }).join("\n")}\n\n🔒 هاي جاوبتك من تلفونك مباشرة — درجاتك ما تروح لأي ذكاء اصطناعي.`;
+}
+
+const CK = () => "mucom50.aichat." + (S.user?.uid || "x");
+// المحادثة تبقى 12 ساعة بتلفون الطالب (لكل حساب لوحده)، وما تنحفظ صور
+let chat = [], chatOf = null;
+const loadChat = () => { if (chatOf === CK()) return; chatOf = CK(); try { const c = JSON.parse(localStorage.getItem(chatOf) || "null"); chat = c && Date.now() - c.t < 12 * 36e5 ? c.m : []; } catch { chat = []; } };
+const saveChat = () => { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), m: chat.slice(-20).map(({ role, text, img, via }) => ({ role, text, img: img ? 1 : 0, via })) })); } catch {} };
+// opts: نص السؤال، أو { q, lec (ID محاضرة نخلي ملزمتها مرجع), img }
 export async function openAssistant(prefill = "") {
+  const o = typeof prefill === "string" ? { q: prefill } : (prefill || {});
+  let pin = o.lec || "", img = null;
+  loadChat();
+  MDX = MDX || (await import("./lecai.js").then((m) => m.mdx).catch(() => null));
   const b = openSheet(`<div class="ai-chat">
-    <header class="ai-h"><span class="ai-ic">${icon.spark}</span><div><strong>المساعد الذكي</strong><small id="aiq"></small></div></header>
+    <header class="ai-h"><span class="ai-ic">${icon.spark}</span><div><strong>المساعد الذكي</strong><small id="aiq"></small></div><button class="btn sm ghost ai-new" id="ai-new" type="button">＋ محادثة جديدة</button></header>
     <div id="ai-log" class="ai-log"></div>
-    <div class="ai-sug" id="ai-sug">${["شوكت امتحاني الجاي؟", "وين محاضرات Hematology؟", "اشرحلي mechanism of inflammation ببساطة", "سويلي 5 أسئلة MCQ عن hemolytic anemia"].map((x) => `<button class="chip">${esc(x)}</button>`).join("")}</div>
-    <form id="ai-f" class="ai-f"><textarea name="q" rows="1" maxlength="1500" placeholder="اكتب سؤالك…" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form>
+    <div class="ai-sug" id="ai-sug">${["شوكت امتحاني الجاي؟", "اشرحلي mechanism of inflammation ببساطة", "قارنلي بين hemolytic anemias بجدول", "سويلي 5 أسئلة MCQ عن hemolytic anemia", "شنو نزل محاضرات هالأسبوع؟"].map((x) => `<button class="chip" type="button">${esc(x)}</button>`).join("")}</div>
+    <div class="ai-pv" id="ai-pv" hidden></div>
+    <form id="ai-f" class="ai-f"><button class="btn ghost ai-cam" type="button" id="ai-cam" aria-label="صوّر سؤال أو سلايد" title="صوّر سؤال أو سلايد">📷</button><textarea name="q" rows="1" maxlength="1500" placeholder="اكتب سؤالك… أو صوّر سؤال/سلايد 📷" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form>
   </div>`, "full");
-  const log = $("#ai-log", b), f = $("#ai-f", b), qq = $("#aiq", b);
+  const log = $("#ai-log", b), f = $("#ai-f", b), ta = $("textarea", f), qq = $("#aiq", b), pv = $("#ai-pv", b);
+  const bub = (m) => `<div class="msg ${m.role}">${m.role === "user" ? `${m.img ? `<span class="ai-imgtag">📷 صورة</span>` : ""}${esc(m.text)}` : md(m.text)}${m.role === "model" && m.via ? `<small class="ai-via">${esc(m.via)}</small>` : ""}</div>`;
+  const wire = (el) => $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
   const draw = () => {
-    log.innerHTML = chat.length ? chat.map((m) => `<div class="msg ${m.role}">${m.role === "user" ? esc(m.text) : md(m.text)}</div>`).join("")
-      : `<div class="msg model">هلا 👋 اسألني عن محاضرة، امتحان، تبليغ… أو خلّيني أشرحلك شي من المنهج.</div>`;
-    $$("[data-lec]", log).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
-    log.scrollTop = log.scrollHeight; qq.textContent = `باقيلك اليوم ${pl(Math.max(0, quota().left), "سؤال")}`;
+    log.innerHTML = chat.length ? chat.map(bub).join("")
+      : `<div class="msg model">هلا 👋 اسألني عن محاضرة، امتحان، تبليغ… أو خلّيني أشرحلك شي من المنهج. أگدر أقرا ملازمكم، وتگدر تصوّرلي سؤال أو سلايد 📷</div>`;
+    wire(log); log.scrollTop = log.scrollHeight; qq.textContent = `باقيلك اليوم ${pl(Math.max(0, quota().left), "سؤال")}`;
   };
   if (!(await aiReady())) {
     log.innerHTML = `<div class="msg model">المساعد بعده ما مفعّل. ${isStaff() ? "فعّله من الإدارة ← الإعدادات ← المساعد الذكي." : "الكادر راح يفعّله قريباً 🤍"}</div>`;
-    f.querySelector("button").disabled = true; return;
+    f.querySelector("[type=submit]").disabled = true; return;
   }
   draw();
-  $$(".ai-sug .chip", b).forEach((x) => (x.onclick = () => { f.q.value = x.textContent; f.requestSubmit(); }));
-  f.q.oninput = () => { f.q.style.height = "auto"; f.q.style.height = Math.min(140, f.q.scrollHeight) + "px"; };
-  f.q.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(hover:hover)").matches) { e.preventDefault(); f.requestSubmit(); } };
+  if (chat.length) $("#ai-sug", b)?.remove();
+  $("#ai-new", b).onclick = () => { chat = []; pin = ""; saveChat(); draw(); };
+  $$(".ai-sug .chip", b).forEach((x) => (x.onclick = () => { ta.value = x.textContent; f.requestSubmit(); }));
+  $("#ai-cam", b).onclick = () => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+    i.onchange = async () => { const fl = i.files[0]; if (!fl) return; try { img = await shrink(fl); pv.hidden = false; pv.innerHTML = `<img src="data:image/jpeg;base64,${img.data}" alt=""><span>الصورة جاهزة — اكتب سؤالك عنها (أو دز بدون كتابة)</span><button type="button" class="x" aria-label="شيل الصورة">✕</button>`; $(".x", pv).onclick = () => { img = null; pv.hidden = true; pv.innerHTML = ""; }; } catch { toast("ما گدرت أفتح الصورة", "err"); } };
+    i.click();
+  };
+  ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
+  ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(hover:hover)").matches) { e.preventDefault(); f.requestSubmit(); } };
   f.onsubmit = async (e) => {
     e.preventDefault();
-    const q = f.q.value.trim(); if (!q) return;
+    let q = ta.value.trim(); const pic = img; if (!q && !pic) return;
+    if (!q) q = "جاوب على السؤال اللي بالصورة واشرحلي ليش.";
     if (emgAI()) return toast("المساعد موقوف مؤقتاً بسبب ضغط على المنصة — جرّب بعد شوية 🙏", "err");
-    const qt = quota(); if (qt.left <= 0) return toast("خلصت أسئلة اليوم — ارجع باجر 🌙", "err");
-    $("#ai-sug", b)?.remove(); // بعد أول سؤال ما يبقى شريط الاقتراحات (كان يسبب خطأ ويوكف الإرسال)
-    chat.push({ role: "user", text: q }); f.q.value = ""; draw();
+    const intent = pic ? "study" : intentOf(q);
+    $("#ai-sug", b)?.remove();
+    const prevUser = chat.filter((m) => m.role === "user").slice(-1).map((m) => m.text).join(" ");
+    chat.push({ role: "user", text: q, img: !!pic }); ta.value = ""; ta.style.height = "auto"; img = null; pv.hidden = true; pv.innerHTML = "";
+    if (intent === "grades") { chat.push({ role: "model", text: await gradesAnswer() }); saveChat(); draw(); return; }
+    const qt = quota(); if (qt.left <= 0) { chat.pop(); draw(); ta.value = q; return toast("خلصت أسئلة اليوم — ارجع باجر 🌙", "err"); }
+    draw();
     log.insertAdjacentHTML("beforeend", `<div class="msg model typing"><i></i><i></i><i></i></div>`); log.scrollTop = log.scrollHeight;
-    const btn = f.querySelector("button"); btn.disabled = true;
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+    let live = null, raf = 0;
+    const onText = (t) => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (!live) { log.querySelector(".typing")?.remove(); log.insertAdjacentHTML("beforeend", `<div class="msg model live"></div>`); live = log.lastElementChild; } const nearEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80; live.innerHTML = md(t); if (nearEnd) log.scrollTop = log.scrollHeight; }); };
     try {
       await buildIndex();
-      const hist = chat.slice(-8).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
-      const tt = (await ttContext().catch(() => "")) + "\n\n" + (await examsContext().catch(() => "")) + "\n\n" + (await (await import("./absence.js")).absenceContext().catch(() => "")) + "\n\n" + (await (await import("./grades.js")).gradesContext().catch(() => "")) + "\n\n" + (await (await import("./study.js")).studyContext().catch(() => ""));
-      const ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${contextText()}\n\n${tt}`);
-      qt.use(); chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية." });
+      const first = chat.length === 1 && !pic;
+      const C = await contextFor(intent === "study" || intent === "mix" ? `${q} ${prevUser}` : q, intent, pin);
+      const key = ansKey(q, C.src.join(","));
+      const hit = first && intent === "study" ? ansGet(localStorage, key) : null;
+      let ans, via = "";
+      if (hit) { ans = hit; via = "⚡ جواب محفوظ بتلفونك"; }
+      else {
+        const hist = chat.slice(-9, -1).map((m) => ({ role: m.role, parts: [{ text: m.text }] }));
+        hist.push({ role: "user", parts: [{ text: q }, ...(pic ? [{ inlineData: { mimeType: pic.mime, data: pic.data } }] : [])] });
+        LAST = {};
+        ans = await gemini(hist, `${SYSTEM}\n\n=== معلومات المنصة ===\n${C.text}`, { onText, max: intent === "plat" ? 900 : 2200, think: intent === "plat" ? 0 : 1024 });
+        qt.use();
+        if (LAST.cut) ans += "\n\n_(الجواب طويل وانگطع — اكتب «كمّل» حتى أكمّل)_";
+        if (first && intent === "study" && !LAST.cut) ansPut(localStorage, key, ans);
+        if (C.src.length) via = `📚 من ملازم الدفعة`;
+      }
+      chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية.", via });
     } catch (err) {
       console.error(err);
-      chat.push({ role: "model", text: /quota|exhaust|429/i.test(err.message) ? "المساعد وصل حده اليومي من Google، جرّب بعد شوية 🙏" : /API key|referer|permission|403|nokey/i.test(err.message) ? "اكو مشكلة بإعداد المساعد — بلّغ الممثلية." : "صار خطأ بالاتصال، جرّب مرة ثانية." });
-    } finally { btn.disabled = false; draw(); }
+      chat.pop(); ta.value = q; // نرجّع السؤال للخانة حتى يعيده بضغطة
+      chat.push({ role: "model", text: /quota|exhaust|429/i.test(err.message) ? "المساعد وصل حده من Google هسة، جرّب بعد دقيقة 🙏 (سؤالك رجع بالخانة)" : /API key|referer|permission|403|nokey/i.test(err.message) ? "اكو مشكلة بإعداد المساعد — بلّغ الممثلية." : /safety/i.test(err.message) ? "ما گدرت أجاوب على هالسؤال بهالصيغة — جرّب تكتبه بشكل ثاني." : "صار خطأ بالاتصال (النت ضعيف أو Google مضغوط). سؤالك رجع بالخانة — دوس إرسال مرة ثانية." });
+    } finally { if (raf) cancelAnimationFrame(raf); btn.disabled = false; saveChat(); draw(); }
   };
-  if (prefill) { f.q.value = prefill; f.requestSubmit(); }
+  if (o.q) { ta.value = o.q; f.requestSubmit(); }
 }
 
 /* ---------- مساعد الكادر: يرتّب نص التبليغ ---------- */
@@ -262,7 +354,7 @@ export async function explainNews(it) {
 - إذا المقتطف ناقص، گول إن التفاصيل بالخبر الأصلي. أقل من 130 كلمة.`, { max: 600 });
   qt.use(); return md(txt);
 }
-export function resetAI() { CFG = null; IDX = null; }
+export function resetAI() { CFG = null; IDX = null; chatOf = null; }
 // حصة الطالب اليومية من المساعد (نفس العداد)
 export function quotaLeft() { return Math.max(0, quota().left); } // طاقة الطالب اليوم (للزون)
 export const DAILY_AI = () => DAILY;

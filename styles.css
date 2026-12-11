@@ -706,6 +706,18 @@ html, body{overflow-x:hidden;max-width:100%}
 .ai-f{display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--line)}
 .ai-f textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;background:var(--paper);color:var(--ink);max-height:140px}
 #polish{margin-top:-4px;align-self:flex-start}
+/* 🧠 المساعد الذكي (Dec 11): زر محادثة جديدة، الكاميرا، معاينة الصورة، مصدر الجواب، وعرض العناوين والجداول */
+.ai-h .ai-new{margin-inline-start:auto;font-size:.78rem;padding:6px 10px}
+.ai-f .ai-cam{flex:none;padding:8px 10px;font-size:1.15rem;line-height:1}
+.ai-pv{display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:6px;border:1px dashed var(--line);border-radius:12px;font-size:.8rem;color:var(--muted)}
+.ai-pv img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:none}.ai-pv span{flex:1}.ai-pv .x{border:0;background:none;color:var(--ink);font-size:1rem;padding:6px}
+.ai-imgtag{display:inline-block;font-size:.72rem;opacity:.8;margin-inline-end:6px}
+.ai-via{display:block;margin-top:6px;font-size:.7rem;color:var(--muted)}
+.msg.model h4{margin:10px 0 4px;font-size:.95rem}.msg.model p{margin:4px 0}.msg.model ol{margin:6px 0;padding-inline-start:20px}.msg.model .mdt{max-width:100%}
+.qr .qr-ask{margin-top:8px}
+.msg li.kv{display:grid;grid-template-columns:minmax(80px,34%) 1fr;gap:8px;padding:3px 0}.msg li.kv .k{font-weight:700;font-size:.82rem;color:var(--notice,#A8803A)}
+.msg .md-co.warn{color:var(--ink)}
+
 
 /* ===================== الشريط العلوي الجديد: الشعار بالنص + أزرار واضحة ===================== */
 .top.top2{display:grid;grid-template-columns:1fr;justify-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 14px 10px;position:sticky}

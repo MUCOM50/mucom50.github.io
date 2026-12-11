@@ -224,8 +224,13 @@ function review(items, title) {
   const b = openSheet(`<div class="qz-revw"><h2>مراجعة: <span dir="auto">${esc(title)}</span></h2>${items.map((x, n) => `<article class="qr ${x.pick === x.q.a ? "ok" : "bad"}">
     <p class="muted small">${n + 1}. ${x.pick === x.q.a ? "✓ صح" : x.pick === null ? "بدون جواب" : "✗ غلط"}</p>${x.q.img ? `<div class="qz-img sm" data-qimg="${esc(x.q.img)}"></div>` : ""}<h4 dir="auto">${esc(x.q.q)}</h4>
     <ul>${x.q.o.map((o, i) => `<li class="${i === x.q.a ? "ok" : i === x.pick ? "bad" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ul>
-    ${x.q.x ? `<p class="qz-x" dir="auto">${esc(x.q.x)}</p>` : ""}</article>`).join("")}</div>`, "full");
+    ${x.q.x ? `<p class="qz-x" dir="auto">${esc(x.q.x)}</p>` : ""}${x.pick !== x.q.a ? `<button class="btn sm ghost qr-ask" data-n="${n}">🤖 ليش؟ اسأل المساعد</button>` : ""}</article>`).join("")}</div>`, "full");
   if (items.some((x) => x.q.img)) import("./slides.js").then((m) => m.hydrateQImgs(b));
+  // 🤖 الغلطة تنشرح: المساعد ياخذ السؤال وجوابه ويرجع لملزمة المحاضرة نفسها (إذا السؤال مربوط بمحاضرة)
+  $$(".qr-ask", b).forEach((bt) => (bt.onclick = async () => {
+    const x = items[+bt.dataset.n], L = "ABCDEFG";
+    (await import("./ai.js")).openAssistant({ lec: x.q.lecId || "", q: `هذا سؤال من بنك أسئلة الدفعة:\n${x.q.q}\n${x.q.o.map((o, i) => `${L[i]}) ${o}`).join("\n")}\n${x.pick == null ? "ما جاوبت عليه." : `جوابي: ${L[x.pick]}.`} الصحيح: ${L[x.q.a]}.\nاشرحلي ليش الصحيح صح${x.pick == null ? "" : " وليش جوابي غلط"}، وشنو الفخ بالسؤال.` });
+  }));
 }
 
 /* ---------- تحدي اليوم + أخطائي + امتحان تجريبي ---------- */
