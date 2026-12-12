@@ -1812,9 +1812,9 @@ details.ds>summary h2{font-size:1rem}
 .dtabs button{position:relative;font:inherit;font-weight:700;font-size:.92rem;padding:10px 6px;border:0;border-radius:12px;background:none;color:var(--ink-2,var(--ink));cursor:pointer;transition:background .2s,color .2s}
 .dtabs button.on{background:var(--ink);color:var(--bg,#fff)}
 .dt-b:empty{display:none}.dt-b{position:absolute;top:4px;inset-inline-end:8px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#c0392b;color:#fff;font-style:normal;font-size:.66rem;line-height:17px;font-weight:700}
-.ms-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-@media(min-width:620px){.ms-grid{grid-template-columns:repeat(3,1fr)}}
-.ms{--a:hsl(var(--h,30) 55% 45%);position:relative;display:flex;flex-direction:column;gap:10px;text-align:start;font:inherit;color:inherit;padding:14px 13px 12px;border-radius:20px;border:1px solid var(--line);
+.ms-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}   /* minmax(0): الكارت ما يكبر بالعرض إذا الخط الاحتياطي أعرض (🧪 م21) */
+@media(min-width:620px){.ms-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ms{--a:hsl(var(--h,30) 55% 45%);position:relative;min-width:0;display:flex;flex-direction:column;gap:10px;text-align:start;font:inherit;color:inherit;padding:14px 13px 12px;border-radius:20px;border:1px solid var(--line);
   background:linear-gradient(160deg,color-mix(in srgb,var(--a) 12%,var(--card)) 0%,var(--card) 55%);cursor:pointer;transition:transform .15s,box-shadow .2s;box-shadow:0 1px 0 rgba(0,0,0,.02)}
 .ms:active{transform:scale(.98)}
 .ms.warn{border-color:#d9822b;box-shadow:inset 0 0 0 1px #d9822b33}
@@ -1827,7 +1827,7 @@ details.ds>summary h2{font-size:1rem}
 .ms-ring b{font-size:.92rem;color:var(--ink)}
 .ms-n{display:flex;flex-direction:column;gap:1px;min-width:0}.ms-n b{font-size:.98rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}.ms-n small{font-size:.74rem;color:var(--ink-3,#888)}
 .ms-ic{position:relative}.ms-dot{position:absolute;top:-6px;inset-inline-start:-6px;background:#c0392b;color:#fff;font-style:normal;font-size:.66rem;font-weight:700;border-radius:99px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px;box-shadow:0 0 0 3px var(--card)}
-.ms-f{display:flex;flex-wrap:wrap;gap:4px}.ms-f span{font-size:.7rem;padding:3px 8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent)}.ms-f .bad{background:#fbe3d0;color:#8a3c00}
+.ms-f{display:flex;flex-wrap:wrap;gap:4px;min-width:0}.ms-f span{font-size:.7rem;padding:3px 8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ms-f .bad{background:#fbe3d0;color:#8a3c00}
 .ms-sep{display:flex;align-items:center;gap:10px;margin:18px 2px 6px;font-size:.78rem;color:var(--ink-3,#888)}.ms-sep::before,.ms-sep::after{content:"";flex:1;height:1px;background:var(--line)}
 /* صفحة المادة */
 .ms-d{--a:hsl(var(--h,30) 55% 45%)}
