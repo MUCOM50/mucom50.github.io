@@ -161,7 +161,7 @@ def m15():
 
 # م18 المحذوف ما يرجع
 def m18():
-    out = [(f, "Telegram رجع (api.telegram.org)") for f in TEXT if f not in ("CONSTITUTION.md",) and re.match(r"(js|hx|write|\.github/scripts|\.github/workflows)/", f) and "api.telegram.org" in read(f)]
+    out = [(f, "Telegram رجع (api.telegram.org)") for f in TEXT if f not in ("CONSTITUTION.md", ".github/scripts/constitution.py") and re.match(r"(js|hx|write|\.github/scripts|\.github/workflows)/", f) and "api.telegram.org" in read(f)]
     if "js/pixel.js" in FILES: out.append(("js/pixel.js", "لوحة الدفعة (pix) رجعت"))
     for f in [x for x in FILES if re.match(r"\.github/rtdb/.+\.rules\.json$", x)]:
         if re.search(r'"(pix|presence)"\s*:', read(f)): out.append((f, "قواعد pix/presence رجعت"))
