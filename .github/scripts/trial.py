@@ -165,7 +165,7 @@ class Browser:
             self.cdp.send("Fetch.fulfillRequest", {"requestId": p["requestId"], "responseCode": 204, "responseHeaders": [
                 {"name": "access-control-allow-origin", "value": "*"}, {"name": "access-control-allow-methods", "value": "GET, POST, OPTIONS"},
                 {"name": "access-control-allow-headers", "value": "*"}, {"name": "access-control-max-age", "value": "600"}]}, sid)
-        elif pg is not None and re.match(r"https://fonts\.(googleapis|gstatic)\.com/", rq.get("url", "")):   # خط المنصة الحقيقي يعبر
+        elif pg is not None and pg.fonts and re.match(r"https://fonts\.(googleapis|gstatic)\.com/", rq.get("url", "")):   # خط المنصة الحقيقي يعبر
             self.cdp.send("Fetch.continueRequest", {"requestId": p["requestId"]}, sid)
         elif pg is not None and "generativelanguage.googleapis.com" in rq.get("url", ""):
             st, ctype, body = pg.ai(rq)
@@ -196,8 +196,8 @@ def fake_ai(rq):
     return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
 
 class Page:
-    def __init__(self, B, ctx, dark=False):
-        self.B, self.errs, self.ai_calls = B, [], []
+    def __init__(self, B, ctx, dark=False, fonts=True):
+        self.B, self.errs, self.ai_calls, self.fonts = B, [], [], fonts
         self.tid = B.cdp.call("Target.createTarget", {"url": "about:blank", "browserContextId": ctx})["targetId"]
         self.sid = B.cdp.call("Target.attachToTarget", {"targetId": self.tid, "flatten": True})["sessionId"]
         B.pages[self.sid] = self
@@ -312,13 +312,12 @@ def tabs_round(p, tag, admin=False):
 @journey("tabs", "الدخول وكل الخانات (طالب وممثل، فاتح وليلي)")
 def j_tabs(B, ctx):
     p = Page(B, ctx); login(p, "student"); tabs_round(p, ""); p.errors("خانات الطالب")
-    # تنبيه (ما يوكّف النشر): إذا خط المنصة ما تحمّل (أول فتحة بدون نت، نت ضعيف) — الخانات بالخط الاحتياطي بدون تمرير عرضي؟
-    p.js("(() => { document.documentElement.style.setProperty('--font', '\"NoFontTrial\", sans-serif'); return 1; })()")
+    # تنبيه (ما يوكّف النشر): إذا خطوط Google ما تحمّلت (أول فتحة بدون نت، نت ضعيف) — الخانات بالخط الاحتياطي بدون تمرير عرضي؟
+    p3 = Page(B, B.new_ctx(), fonts=False); login(p3, "student")
     for t in TABS:
-        p.click(f'[data-tab="{t}"]'); view_ready(p, f"خانة {t}"); p.pump(0.3)
-        o = p.overflow()
-        if o and o > 1: B.warns.append(f"بالخط الاحتياطي: تمرير عرضي {o}px بخانة {t}: " + " | ".join(p.culprits() or [])[:300])
-    p.js("(() => { document.documentElement.style.removeProperty('--font'); return 1; })()")
+        p3.click(f'[data-tab="{t}"]'); view_ready(p3, f"خانة {t}"); p3.pump(0.3)
+        o = p3.overflow()
+        if o and o > 1: B.warns.append(f"بدون خطوط Google: تمرير عرضي {o}px بخانة {t}: " + " | ".join(p3.culprits() or [])[:300])
     p2 = Page(B, B.new_ctx(), dark=True); login(p2, "rep"); tabs_round(p2, " ليلي", admin=True); p2.errors("خانات الممثل بالليلي")
     # «؟» التعليمات تنفتح بكل خانة
     p2.click('[data-tab="qbank"]'); view_ready(p2, "البنك")
