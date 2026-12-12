@@ -4556,3 +4556,22 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .ai-all-l>div code{font-size:.72rem;color:var(--muted);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-all-l>div span{grid-column:1/-1;font-size:.78rem}
 .ai-all-l>div.ok{background:color-mix(in srgb,#22c55e 12%,transparent)}.ai-all-l>div.lim{background:color-mix(in srgb,#f59e0b 14%,transparent)}.ai-all-l>div.bad{background:color-mix(in srgb,#ef4444 12%,transparent)}
+/* 📜 الدستور بالإدارة (admin.js → secLaw) */
+.law{display:flex;flex-direction:column;gap:10px}
+.law-top{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,#22c55e 10%,var(--card));border:1px solid color-mix(in srgb,#22c55e 28%,var(--line))}
+.law-top.no{background:color-mix(in srgb,#ef4444 10%,var(--card));border-color:color-mix(in srgb,#ef4444 30%,var(--line))}
+.law-top b{font-size:1.05rem}.law-top span{font-size:.84rem}.law-top small{font-size:.76rem;color:var(--muted)}
+.law-pre{padding:10px 14px;border-inline-start:3px solid var(--gold,#c9a764);background:color-mix(in srgb,var(--line) 30%,transparent);border-radius:0 12px 12px 0;font-size:.86rem;line-height:1.75}.law-pre p{margin:0 0 6px}.law-pre p:last-child{margin:0}
+.law-h{margin:14px 0 2px;font-size:.98rem}
+.law-a{padding:11px 13px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.law-a.no{border-color:#ef4444}
+.law-a h4{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.9rem;line-height:1.5}
+.law-a h4 i{font-style:normal;font-weight:800;color:var(--muted);font-size:.78rem}
+.law-s{margin-inline-start:auto;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700;background:color-mix(in srgb,var(--line) 60%,transparent);color:var(--ink-2)}
+.law-s.ok{background:color-mix(in srgb,#22c55e 16%,transparent);color:#15803d}.law-s.no{background:color-mix(in srgb,#ef4444 16%,transparent);color:#b91c1c}.law-s.rv{background:color-mix(in srgb,#8b5cf6 14%,transparent);color:#6d28d9}
+.law-b p{margin:6px 0 0;font-size:.85rem;line-height:1.75;color:var(--ink-2)}
+.law-b .law-li{margin-top:3px}
+.law-n{margin:8px 0 0;padding-top:7px;border-top:1px dashed var(--line);font-size:.74rem;color:var(--muted);line-height:1.6}
+.law code{font-size:.78em;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--line) 55%,transparent)}
+.law-x{margin:0;font-size:.82rem}
+.law>p{margin:0;font-size:.86rem;line-height:1.7}

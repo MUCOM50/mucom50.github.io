@@ -8,7 +8,7 @@ export const HUB = {
   deferredAnnId: "XNxVfmUCxXvOqmtdeCl5",
   deferredList: "https://drive.google.com/file/d/1kPnjiF9nB3LNWX8b3hOiF2OKoo7j3m4J/view",
   starts: "2026-12-06",
-  ends: "2026-12-09T23:59:59",      // الخانة تختفي بعد هذا الوقت
+  ends: "2026-12-09T14:00:00",      // الخانة تختفي بعد هذا الوقت — 2 الظهر من آخر يوم امتحان (م11 بالدستور)
   lab: "طفيليات",                    // لحساب موعد كل كروب من الجدول الأسبوعي
   grade: 4,
   stations: 10,

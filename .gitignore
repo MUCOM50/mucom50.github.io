@@ -11,3 +11,4 @@ __pycache__/
 tools/snd/out/
 # يتولّد وقت النشر (pages.yml)
 __/offline.json
+__/constitution.json

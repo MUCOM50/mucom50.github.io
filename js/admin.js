@@ -7,9 +7,9 @@ import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, fmtDat
 import { openCompose, publish } from "./compose.js";
 import { secSite } from "./site.js";
 
-const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["ops", "🤖 مساعد الإدارة"], ["health", "🩺 صحة المنصة"], ["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ["santa", "🎅 Secret Santa"], ["fw", "🎆 ألعاب رأس السنة"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
+const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["ops", "🤖 مساعد الإدارة"], ["health", "🩺 صحة المنصة"], ["law", "📜 الدستور"], ["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ["santa", "🎅 Secret Santa"], ["fw", "🎆 ألعاب رأس السنة"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
 // سطر يشرح كل قسم بكلام واضح
-const HINT = { fw: "ليلة رأس السنة فوق كلية الطب: وقت البداية والنهاية (الانفجار الجماعي دايماً 12:00)، كم صاروخ أطلقت الدفعة ومن كم طالب، وتحديث قائمة اللاعبين. كلها بـ Realtime Database.", santa: "تشغيل الفعالية، تواريخ السحب والكشف، والميزانية، وأعداد المشاركين بكل مجموعة. محد — ولا الكادر — يشوف منو طلع لمنو.", health: "هل المنصة شغالة زين؟ شكد استهلكنا من الخطة المجانية اليوم؟ وشنو الأخطاء اللي صارت بتلفونات الطلبة (تنكشف وحدها، ويوصلك إشعار على تلفونك).", yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
+const HINT = { law: "القواعد اللي أي إضافة لازم تعبرها قبل ما تنضاف. 🤖 تنفحص وحدها بكل نشر (إذا انكسرت مادة، التحديث ما ينتشر)، و👀 تراجعها الجلسة. يعدّله حسن بس.", fw: "ليلة رأس السنة فوق كلية الطب: وقت البداية والنهاية (الانفجار الجماعي دايماً 12:00)، كم صاروخ أطلقت الدفعة ومن كم طالب، وتحديث قائمة اللاعبين. كلها بـ Realtime Database.", santa: "تشغيل الفعالية، تواريخ السحب والكشف، والميزانية، وأعداد المشاركين بكل مجموعة. محد — ولا الكادر — يشوف منو طلع لمنو.", health: "هل المنصة شغالة زين؟ شكد استهلكنا من الخطة المجانية اليوم؟ وشنو الأخطاء اللي صارت بتلفونات الطلبة (تنكشف وحدها، ويوصلك إشعار على تلفونك).", yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
 let V;
 export async function renderAdmin(v) {
   V = v;
@@ -25,7 +25,7 @@ const sec = () => $("#sec", V);
 function renderSec() {
   const el = sec(); el.innerHTML = `<div class="skel"></div>`;
   el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("enter"), 1600);
-  ({ ops: async () => (await import("./opsai.js")).secOps(sec()), health: async () => (await import("./health.js")).secHealth(sec()), users: secUsers, match: secMatch, roster: secRoster, cards: secCards, grades: async () => (await import("./grades.js")).secGrades(sec(), ensure), drafts: secDrafts, santa: async () => (await import("./santa.js")).secSanta(sec()), fw: async () => (await import("./fireworks.js")).secFw(sec()), subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
+  ({ ops: async () => (await import("./opsai.js")).secOps(sec()), health: async () => (await import("./health.js")).secHealth(sec()), law: secLaw, users: secUsers, match: secMatch, roster: secRoster, cards: secCards, grades: async () => (await import("./grades.js")).secGrades(sec(), ensure), drafts: secDrafts, santa: async () => (await import("./santa.js")).secSanta(sec()), fw: async () => (await import("./fireworks.js")).secFw(sec()), subjects: secSubjects, site: () => secSite(sec()), audit: secAudit, settings: secSettings })[S.adminSec]();
 }
 export async function ensure(force = false) {
   if (force) { S.users = null; S.roster = null; }
@@ -482,6 +482,47 @@ async function secAudit() {
   sec().innerHTML = `<p class="muted small">آخر ${list.length} عملية للكادر.</p><ol class="audit">${list.map((a) => `<li><div><strong>${esc(ACT[a.action] || a.action)}</strong> · ${esc(a.actorName || "")}<small>${esc(a.detail || "")}</small></div><time>${fmtDateTime(a.at)}</time></li>`).join("") || `<div class="empty"><p>فارغ</p></div>`}</ol>
     ${list.length ? `<button class="btn mt" id="acsv">تصدير CSV</button>` : ""}`;
   const c = $("#acsv"); if (c) c.onclick = () => downloadCSV(`audit-${today()}.csv`, [["الوقت", "المنفّذ", "العملية", "التفاصيل"], ...list.map((a) => [new Date(a.at).toLocaleString("en-GB"), a.actorName, ACT[a.action] || a.action, a.detail])]);
+}
+
+/* =================== 📜 الدستور =================== */
+// CONSTITUTION.md (ينشر ويا الموقع) + نتيجة فحصه بهالنسخة (__/constitution.json من pages.yml) + آخر محاولة نشر (GitHub — عام، بدون توكن)
+async function secLaw() {
+  const el = sec(), nc = { cache: "no-cache" };
+  const [md, rep, run] = await Promise.all([
+    fetch("CONSTITUTION.md", nc).then((r) => (r.ok ? r.text() : "")).catch(() => ""),
+    fetch("__/constitution.json", nc).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch("https://api.github.com/repos/MUCOM50/mucom50.github.io/actions/workflows/pages.yml/runs?per_page=1&exclude_pull_requests=true").then((r) => (r.ok ? r.json() : null)).then((j) => j && (j.workflow_runs || [])[0]).catch(() => null)]);
+  if (!md) { el.innerHTML = `<p class="muted pad">ما كدرت أفتح الدستور — يحتاج نت.</p>`; return; }
+  const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const A = new Map(((rep && rep.arts) || []).map((a) => [a.n, a]));
+  const parts = []; let art = null, pre = [];
+  const close = () => { if (pre.length) { parts.push(`<div class="law-pre">${pre.join("")}</div>`); pre = []; } if (art) { parts.push(art.html + `${art.body.length ? `<div class="law-b">${art.body.join("")}</div>` : ""}${art.note}</article>`); art = null; } };
+  for (const raw of md.split("\n")) {
+    const L = raw.trim();
+    const m = L.match(/^\*\*م(\d+)\s*(🤖|👀)\s*(.+?)\*\*$/);
+    if (m) {
+      close(); const n = +m[1], r = A.get(n), auto = m[2] === "🤖";
+      const st = !auto ? `<span class="law-s rv">👀 مراجعة</span>` : !r ? `<span class="law-s">🤖</span>` : r.skip ? `<span class="law-s">⏭️ ${esc(r.msg[0] || "")}</span>` : r.ok ? `<span class="law-s ok">✅ عبرت</span>` : `<span class="law-s no">❌ انكسرت</span>`;
+      art = { html: `<article class="law-a ${auto ? "auto" : "rev"}${r && r.ok === false ? " no" : ""}"><h4><i>م${n}</i>${inl(m[3])}${st}</h4>`, body: [],
+        note: auto && r && !r.skip && r.msg && r.msg.length ? `<p class="law-n">${r.msg.slice(0, 3).map(esc).join("<br>")}</p>` : "" };
+      continue;
+    }
+    if (/^#\s/.test(L) || L === "---") { close(); continue; }
+    if (/^##\s/.test(L)) { close(); parts.push(`<h3 class="law-h">${inl(L.replace(/^##\s*/, ""))}</h3>`); continue; }
+    if (/^>/.test(L)) { const t = L.replace(/^>\s?/, ""); if (art) close(); if (t) pre.push(`<p>${inl(t.replace(/^-\s+/, "• "))}</p>`); continue; }
+    if (/^\|/.test(L)) { if (/^\|\s*-/.test(L) || /المادة\s*\|/.test(L)) continue; const c = L.split("|").slice(1, -1).map((x) => x.trim()); if (c.length >= 4) parts.push(`<p class="law-x">⚠️ ${inl(c[0])} · ${inl(c[1])} — ${inl(c[2])} (لحد ${inl(c[3])})</p>`); continue; }
+    if (!L) continue;
+    const h = /^-\s+/.test(L) ? `<p class="law-li">• ${inl(L.replace(/^-\s+/, ""))}</p>` : `<p>${inl(L)}</p>`;
+    if (art) art.body.push(h); else parts.push(h);
+  }
+  close();
+  const nA = [...A.values()].filter((a) => a.k === "auto").length, nR = [...A.values()].filter((a) => a.k === "review").length;
+  const runLine = run ? (run.status !== "completed" ? `⏳ نشر جديد يدا ينفحص هسة` : run.conclusion === "success" ? `✅ آخر محاولة نشر عبرت ${ago(new Date(run.updated_at).getTime())}` : `❌ آخر محاولة نشر انرفضت ${ago(new Date(run.updated_at).getTime())} — التحديث ما انتشر لحد ما تتعالج`) : "";
+  el.innerHTML = `<div class="law">
+    <div class="law-top ${rep && rep.pass === false ? "no" : ""}"><b>📜 دستور منصة MUCOM 50</b>
+      <span>${rep ? `${rep.pass ? "✅ هالنسخة عبرت كل المواد" : "❌ بيها مادة مكسورة"} · 🤖 ${nA} تنفحص وحدها · 👀 ${nR} مراجعة${rep.exc ? ` · ⚠️ ${rep.exc} استثناء مؤقت` : ""}` : "نتيجة الفحص تطلع بعد أول نشر"}</span>
+      ${runLine ? `<small>${runLine}${run && run.html_url ? ` · <a href="${esc(run.html_url)}" target="_blank" rel="noopener">التفاصيل</a>` : ""}</small>` : ""}</div>
+    ${parts.join("")}</div>`;
 }
 
 /* =================== الإعدادات =================== */

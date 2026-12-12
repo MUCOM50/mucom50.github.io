@@ -3,6 +3,7 @@
 #  2) كل import يأشّر على ملف موجود، وكل اسم مستورد موجود فعلاً بالملف (هذا نوع العطل اللي يوكّف التطبيق كله)
 #  3) كل ملف تطلبه الصفحات (index.html و hx/index.html) موجود، وماكو كلاسين بنفس الاسم بـ styles.css واحد منهم يغطي الشاشة
 #  4) تشغيل حقيقي بمتصفح Chrome بدون شاشة: الصفحة لازم توصل لواجهة الدخول (تنرسم بالـ JS، فإذا التطبيق ما اشتغل ما تطلع)
+#  5) 📜 فحص الدستور (.github/scripts/constitution.py) — كل مادة 🤖 بـ CONSTITUTION.md
 #  الاستعمال: python3 sitecheck.py <جذر الموقع> [--no-browser]
 import os, re, sys, subprocess, glob, threading, http.server, functools, socket
 
@@ -145,6 +146,11 @@ if "--no-browser" not in sys.argv and not errs:
             print(("✅" if ok else "❌"), f"التشغيل بالمتصفح ({path}): {what} {'طلعت' if ok else 'ما طلعت'}")
             if not ok: bad(f"التطبيق ما اشتغل بالمتصفح ({path}) — {what} ما طلعت")
     srv.shutdown()
+
+# 5) 📜 الدستور (CONSTITUTION.md): كل مادة 🤖 تنفحص — إذا وحدة انكسرت، التحديث ما ينشر (BASE_SHA = النسخة اللي قبل، لرقم الكاش والصور)
+cr = subprocess.run([sys.executable, os.path.join(ROOT, ".github", "scripts", "constitution.py"), ROOT], capture_output=True, text=True)
+print(cr.stdout.rstrip())
+if cr.returncode != 0: bad("الدستور: مادة انكسرت (شوف فوك) — الإضافة ما تنضاف لحد ما تتعالج")
 
 print(f"\n{len(MODULES)} module · {len(CLASSIC)} سكربت عادي · الأخطاء: {len(errs)}")
 sys.exit(1 if errs else 0)
