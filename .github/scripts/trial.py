@@ -288,6 +288,11 @@ ELIQ = {
     "tq2": {"t": ELI_TXT, "o": ["Trial A2.", "Trial B2.", "Trial C2.", "Trial D2."], "a": 1, "bad": 1, "fix": "Trial: الأرجح الصح Trial option C2.", "h": "x", "m": "trial", "r": 1},
     "tq3": {"t": "💡 الفكرة: شرح قديم ما لازم يطلع (الجواب تغيّر).\n🍎 تخيّل: قديم.\n🧠 حتى تنطبع: قديم.", "o": ["x", "y", "z", "w"], "a": 0, "h": "x", "m": "trial", "r": 1},
 }
+ALTQ = {   # 🔁 «جرّبها بسؤال ثاني» (aiprep.py ← qbank/_eli_alt.<حزمة>)؛ tq3 قديم (الجواب تغيّر بعده) ← ما يطلع
+    "tq1": {"t": "Trial alternative stem 1: which trial choice fits?", "o": ["Trial alt W", "Trial alt R", "Trial alt X", "Trial alt Y"], "a": 1,
+            "x": "Trial: هذا الصح لأن الفكرة نفسها.", "a0": 1, "h": "x", "m": "trial", "r": 1},
+    "tq3": {"t": "Old trial alternative.", "o": ["a1", "b1", "c1", "d1"], "a": 0, "x": "قديم", "a0": 0, "h": "x", "m": "trial", "r": 1},
+}
 HUB = {"id": "tr1", "title": "Trial practical", "labs": {"1": "Trial lab"},
        "spot": [{"k": "t1", "lab": 1, "q": ["Name trial item T1.", "Trial use of T1?"], "a": ["Trial answer T1", "Trial use T1: the full use"], "imp": "1"},
                 {"k": "t2", "lab": 1, "q": ["Name trial item T2."], "a": ["Trial answer T2"]},
@@ -333,11 +338,11 @@ def j_load(B, ctx):
     if bad: raise TrialError("ملفات ما انفتحت: " + " | ".join(bad)[:500])
     p.pump(1.0); p.errors("فتح الملفات")
 
-@journey("bank", "بنك الأسئلة: «🔎 ليش؟» و🧒 الجاهز ودفتر أغلاطي و🤔 للكادر")
+@journey("bank", "بنك الأسئلة: «🔎 ليش؟» و«🔁 سؤال ثاني» و🧒 الجاهز وأخطائي ودفتر أغلاطي و🤔 للكادر")
 def j_bank(B, ctx):
     p = Page(B, ctx); login(p, "student")
     seed(p, "qbank/" + BID, {"subject": "trial", "kind": "theory", "section": "Trial", "qs": QS})
-    seed(p, "qbank/_eli_qb." + BID, {"v": 7, "items": ELIQ}); pub(p, {"eliv": 7})
+    seed(p, "qbank/_eli_qb." + BID, {"v": 7, "items": ELIQ}); seed(p, "qbank/_eli_alt." + BID, {"v": 7, "items": ALTQ}); pub(p, {"eliv": 7})
     p.js(f"(async () => {{ (await import('/js/qbank.js')).quiz({json.dumps(QS)}, {{ title: 'Trial', bid: '{BID}', practice: true }}); return 1; }})()")
     p.wait("document.querySelector('#sheet-root .qz [data-o]')", 15, "التمرين ما انفتح")
     p.click('#sheet-root .qz [data-o="0"]', "خيار")
@@ -345,11 +350,19 @@ def j_bank(B, ctx):
     t = p.text("#sheet-root .qz-ox")
     if "Trial option A1" not in t or "Trial option B1" not in t or "فخ" not in t: raise TrialError("«ليش؟» ناقص: " + t[:160])
     p.no_scroll("ليش؟"); p.shot("bank_why")
+    # 🔁 نفس الفكرة بسؤال ثاني
+    p.wait("document.querySelector('#sheet-root .qz-ox .qz-altb')", 8, "زر «🔁 جرّبها بسؤال ثاني» ما طلع")
+    p.click("#sheet-root .qz-ox .qz-altb"); p.wait("document.querySelectorAll('#sheet-root .qz-alto [data-i]').length === 4", 8, "السؤال الثاني ما انفتح")
+    p.click('#sheet-root .qz-alto [data-i="1"]', "جواب السؤال الثاني")
+    p.wait("document.querySelector('#sheet-root .qz-altv.ok')", 8, "السؤال الثاني ما صحّح الجواب الصح")
+    p.no_scroll("السؤال الثاني"); p.shot("bank_alt")
     p.click("#sheet-root .qz .eli-go", "زر 🧒"); p.wait("document.querySelector('#sheet-root .qz .eli-card .eli-i')", 10, "🧒 الجاهز ما طلع")
     p.click("#sheet-root #qz-next", "التالي"); p.click('#sheet-root .qz [data-o="1"]')
     p.wait("document.querySelector('#sheet-root .qz-ox .qz-obad')", 10, "تنبيه «يشك بالجواب المأشّر» ما طلع")
     p.click("#sheet-root #qz-next", "التالي"); p.click('#sheet-root .qz [data-o="2"]'); p.pump(0.8)
     if p.js("(() => { const d = document.querySelector('#sheet-root .qz-ox'); return d && d.innerHTML.length > 0; })()"): raise TrialError("شرح قديم (الجواب تغيّر بعده) طلع")
+    p.pump(0.4)
+    if p.count("#sheet-root .qz-altb"): raise TrialError("سؤال ثاني قديم (الجواب تغيّر بعده) طلع")
     p.click("#sheet-root #qz-fin", "إنهاء"); p.click("#sheet-root #qz-rev", "المراجعة")
     p.wait("document.querySelectorAll('#sheet-root .qr .qz-ox .qz-ol').length >= 2", 10, "«ليش؟» ما طلع بالمراجعة")
     close_sheet(p)
@@ -359,6 +372,12 @@ def j_bank(B, ctx):
     p.click("#sheet-root #mbk-go"); p.click('#sheet-root .mbk-o [data-o="0"]')
     p.wait("document.querySelector('#sheet-root .qz-ox .qz-ol.ok')", 10, "«ليش؟» ما طلع بدفتر أغلاطي")
     close_sheet(p)
+    # 🎯 أخطائي ← «🔁 نفس الأفكار بأسئلة جديدة»
+    p.js("(async () => { (await import('/js/qbank.js')).reviewWrong(); return 1; })()")
+    p.wait("document.querySelector('#sheet-root #wm-alt')", 10, "«أخطائي» ما عرض «نفس الأفكار بأسئلة جديدة»"); p.click("#sheet-root #wm-alt")
+    p.wait("document.querySelector('#sheet-root .qz .lv-tag.alt') && !document.querySelector('#sheet-root #qz-rep')", 10, "أخطائي بالصياغة الثانية ما انفتح صح")
+    p.click('#sheet-root .qz [data-o="1"]'); p.wait("document.querySelector('#sheet-root .qz-x')", 8, "جواب أخطائي بالصياغة الثانية ما انكشف")
+    p.no_scroll("أخطائي بصياغة ثانية"); close_sheet(p)
     if p.ai_calls: raise TrialError(f"البنك صرف طلبات ذكاء اصطناعي ({len(p.ai_calls)}) — لازم كله من الجاهز")
     p.errors("البنك")
     # 🤔 للكادر

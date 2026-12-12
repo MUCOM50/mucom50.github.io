@@ -226,7 +226,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
     $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
       <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
-      ${q.lecTitle || q.paper || q.rep || q.lv || (q.src === "student" && q.by) ? `<p class="muted small qz-src" dir="auto">${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${+q.rep > 0 ? ` <span class="rep-tag">🔁 تكرر ×${(+q.rep | 0) + 1}</span>` : ""}${q.src === "student" && q.by ? ` <span class="by-tag">✍️ ${esc(String(q.by).trim().split(/\s+/).slice(0, 2).join(" "))}</span>` : ""}</p>` : ""}
+      ${q.lecTitle || q.paper || q.rep || q.lv || q.alt || (q.src === "student" && q.by) ? `<p class="muted small qz-src" dir="auto">${q.alt ? `<span class="lv-tag alt">🔁 صياغة ثانية · ذكاء اصطناعي</span> ` : ""}${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${+q.rep > 0 ? ` <span class="rep-tag">🔁 تكرر ×${(+q.rep | 0) + 1}</span>` : ""}${q.src === "student" && q.by ? ` <span class="by-tag">✍️ ${esc(String(q.by).trim().split(/\s+/).slice(0, 2).join(" "))}</span>` : ""}</p>` : ""}
       ${q.img ? `<div class="qz-img" data-qimg="${esc(q.img)}"><div class="skel"></div></div>` : ""}
       <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
       <div class="qz-opts">${it.order.map((oi, k) => {
@@ -236,7 +236,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
       ${show && q.x ? `<div class="qz-x" dir="auto"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
       ${show ? `<div class="qz-ox" data-ox="${esc((q.b || bid) + "|" + q.id)}" data-pick="${it.pick == null ? -1 : it.pick}" data-a="${q.a}" data-opts="${esc(JSON.stringify(q.o || []))}"></div>` : ""}
       <div class="qz-nav"><button class="btn" id="qz-prev" ${i ? "" : "disabled"}>→ السابق</button>
-        <button class="lnk" id="qz-rep">بلّغ عن خطأ بالسؤال</button>
+        ${q.alt ? `<span></span>` : `<button class="lnk" id="qz-rep">بلّغ عن خطأ بالسؤال</button>`}
         ${i < items.length - 1 ? `<button class="btn primary" id="qz-next" ${practice && !answered ? "disabled" : ""}>التالي ←</button>` : `<button class="btn primary" id="qz-fin">إنهاء</button>`}</div>`;
     if (q.img) import("./slides.js").then((m) => m.hydrateQImgs(b));
     if (show) import("./eli.js").then((m) => m.fillOx(b)).catch(() => {});   // 🔎 «ليش؟» من الجاهز للدفعة
@@ -244,7 +244,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     $("#qz-prev", b).onclick = () => { i--; draw(); };
     const n = $("#qz-next", b); if (n) n.onclick = () => { i++; draw(); };
     const f = $("#qz-fin", b); if (f) f.onclick = () => { if (!practice && items.some((x) => x.pick === null) && f.dataset.c !== "1") { f.dataset.c = "1"; f.textContent = "بعدك ما جاوبت على كلشي — اضغط للتأكيد"; return; } finish(); };
-    $("#qz-rep", b).onclick = () => reportQ(q, bid);
+    const rq = $("#qz-rep", b); if (rq) rq.onclick = () => reportQ(q, bid);
   };
   if (end) timer = setInterval(() => { const el = $("#qz-t", b); const ms = end - Date.now(); if (ms <= 0) { toast("خلص الوقت ⏱️"); return finish(); } if (el) el.textContent = `${Math.floor(ms / 6e4)}:${String(Math.floor((ms % 6e4) / 1000)).padStart(2, "0")}`; }, 1000);
   draw();
@@ -284,7 +284,19 @@ export async function reviewWrong() {
   const list = [];
   for (const [bid, qids] of Object.entries(byB)) { const bd = await getBundle(bid); bd.qs.filter((q) => qids.includes(q.id)).forEach((q) => list.push({ ...q, b: bid })); }
   if (!list.length) return toast("ماكو أخطاء محفوظة");
-  quiz(shuffle(list).slice(0, 20), { title: "أخطائي 🎯", practice: true });
+  const same = () => quiz(shuffle(list).slice(0, 20), { title: "أخطائي 🎯", practice: true });
+  // 🔁 نفس الأفكار بأسئلة جديدة (aiprep.py يجهّزها بالليل) — قراءة وحدة لكل حزمة وتبقى بالتلفون
+  const E = await import("./eli.js").catch(() => null), alts = [];
+  if (E && E.preGet) for (const q of list) {
+    const al = await E.preGet(`alt.${q.b}:${q.id}`).catch(() => null);
+    if (al && al.a0 === q.a && Array.isArray(al.o) && al.o[al.a] != null) alts.push({ id: "alt_" + q.id, q: al.t, o: al.o, a: al.a, x: al.x || "", lecTitle: q.lecTitle || "", b: q.b, alt: 1 });
+  }
+  if (!alts.length) return same();
+  const sh = openSheet(`<div class="qb-wm"><h2>🎯 أخطائي</h2><p class="muted small">${pl(list.length, "سؤال")} غلطت بيه — شلون تعيدها؟</p>
+    <button class="qb-ai" id="wm-same"><i>🎯</i><span><strong>نفس الأسئلة</strong><small>تعيدها مثل ما هي</small></span><b>←</b></button>
+    <button class="qb-ai" id="wm-alt"><i>🔁</i><span><strong>نفس الأفكار بأسئلة جديدة</strong><small>${pl(alts.length, "سؤال")} بصياغة ثانية — تتأكد إنك فهمت مو حافظ مكان الجواب</small></span><b>←</b></button></div>`);
+  $("#wm-same", sh).onclick = () => { closeSheet(); same(); };
+  $("#wm-alt", sh).onclick = () => { closeSheet(); quiz(shuffle(alts).slice(0, 20), { title: "🔁 أخطائي بصياغة ثانية", practice: true, track: false }); };
 }
 async function mockSetup(cur, idx) {
   const b = openSheet(`<form id="mk" class="form"><h2>امتحان تجريبي ⏱️</h2>

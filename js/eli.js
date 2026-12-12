@@ -209,7 +209,32 @@ export async function fillOx(root) {
       ${x.k ? `<p class="qz-otrap">🪤 <b>فخ الامتحان:</b> ${bidi(String(x.k))}</p>` : ""}
       ${rest.length ? `<details class="qz-oall"><summary>باقي الخيارات (${rest.length})</summary>${rest.map((i) => line(i, false)).join("")}</details>` : ""}
       <small class="qz-oft">⚡ جاهز للدفعة (ذكاء اصطناعي${x.r ? "، تراجع" : ""}) — إذا يختلف ويا الملزمة، الملزمة أصح</small>` + (fold ? "</details>" : "");
+    // 🔁 «جرّبها بسؤال ثاني»: سؤال جديد يفحص نفس الفكرة (aiprep.py يجهّزه بالليل بعد «ليش؟») — تتأكد إنك فهمت، مو حافظ مكان الجواب
+    const al = await pre(`alt.${b}:${id}`).catch(() => null);
+    if (al && al.a0 === a && Array.isArray(al.o) && al.o.length >= 2 && al.o[al.a] != null && el.isConnected) {
+      const box = document.createElement("div"); box.className = "qz-alt";
+      box.innerHTML = `<button type="button" class="qz-altb">🔁 جرّبها بسؤال ثاني<small>نفس الفكرة بصياغة ثانية — تتأكد إنك فهمتها مو حافظها</small></button>`;
+      (el.querySelector(".qz-ofd") || el).append(box);
+      box.querySelector(".qz-altb").onclick = () => altQ(box, al);
+    }
   }
+}
+// السؤال البديل داخل «ليش؟»: تجاوب، يبين الصح والليش، و🧒 بعد الجواب
+function altQ(box, al) {
+  const L = "ABCDE", ord = al.o.map((_, i) => i).sort(() => Math.random() - 0.5);
+  const txt = `Q: ${al.t}\n${al.o.map((o, i) => `${L[i]}) ${o}`).join("\n")}\nCorrect answer: ${al.o[al.a]}`;
+  box.innerHTML = `<div class="qz-altq" data-eli data-eli-wait data-eli-kind="q" data-eli-text="${esc(txt)}">
+    <p class="qz-alth">🔁 نفس الفكرة بسؤال ثاني</p><p class="qz-altt" dir="ltr">${esc(al.t)}</p>
+    <div class="qz-alto">${ord.map((i, n) => `<button type="button" data-i="${i}" dir="ltr"><i>${L[n]}</i><span>${esc(al.o[i])}</span></button>`).join("")}</div>
+    <div class="qz-altr" hidden></div></div>`;
+  box.querySelectorAll("[data-i]").forEach((bt) => (bt.onclick = () => {
+    const ok = +bt.dataset.i === al.a;
+    box.querySelectorAll("[data-i]").forEach((y) => { y.disabled = true; if (+y.dataset.i === al.a) y.classList.add("ok"); else if (y === bt) y.classList.add("no"); });
+    const r = box.querySelector(".qz-altr"); r.hidden = false;
+    r.innerHTML = `<p class="qz-altv ${ok ? "ok" : "no"}">${ok ? "✓ صح — الفكرة ثبتت 👏" : "✗ مو هذا — ارجع اقرا «ليش؟» فوك وجرّب مرة ثانية بعدين"}</p>${al.x ? `<p class="qz-altx">${bidi(String(al.x))}</p>` : ""}
+      <small class="qz-oft">✨ سؤال من الذكاء الاصطناعي${al.r ? " (وتراجع)" : ""} — إذا يختلف ويا الملزمة، الملزمة أصح</small>`;
+    const q = box.querySelector(".qz-altq"); if (q) q.removeAttribute("data-eli-wait");
+  }));
 }
 // 🤔 الأسئلة اللي الذكاء الاصطناعي يشك بجوابها المأشّر (للكادر — aiprep.py يكتبها كل ليلة)
 export async function doubts() { const d = await preDoc("doubt").catch(() => null); return (d && Array.isArray(d.items) && d.items) || []; }

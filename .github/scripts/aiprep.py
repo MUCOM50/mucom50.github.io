@@ -178,7 +178,8 @@ def bank_items(doc):
         if not q.get("id") or not isinstance(q.get("o"), list) or len(q["o"]) < 2 or not isinstance(q.get("a"), int): continue
         t = bank_text(q)
         out.append({"id": str(q["id"]), "kind": "q", "n": min(8, len(q["o"])), "ctx": str(q.get("lecTitle") or doc.get("section") or "")[:120], "text": t, "img": None,
-                    "q": str(q.get("q", ""))[:140], "o": [str(x)[:120] for x in q["o"][:8]], "a": q["a"], "h": hashlib.sha1(t.encode("utf-8")).hexdigest()[:16]})
+                    "q": str(q.get("q", ""))[:140], "qf": str(q.get("q", "")), "pic": bool(q.get("img")), "o": [str(x)[:120] for x in q["o"][:8]], "a": q["a"],
+                    "h": hashlib.sha1(t.encode("utf-8")).hexdigest()[:16]})
     return out
 def bank_parts(batch, review=None):
     P = []
@@ -199,6 +200,41 @@ def bank_norm(d):
     if not isinstance(d, dict): return {}
     return {re.sub(r"^(?:#+\s*)?ITEM\s+", "", str(k).strip(), flags=re.I).strip(): x for k, x in d.items() if isinstance(x, dict)}
 
+# ---------- 🔁 «جرّبها بسؤال ثاني»: سؤال جديد يفحص نفس الفكرة (حتى الطالب ما يحفظ مكان الجواب) ----------
+#   بعد ما «ليش؟» مال السؤال يتجهّز (والجواب المأشّر مو مشكوك بيه)، ولأسئلة بدون صورة بس. «skip» = ما يصير إله بديل (ما ينعاد كل ليلة).
+ALT_SYS = """You write practice MCQs for 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
+You will receive multiple-choice questions from the batch question bank. Each item starts with «### ITEM <id>», then the question, its options and the MARKED correct option.
+For EACH item write ONE NEW question that tests exactly the same fact or concept, so a student who only memorized the original answer's wording or position cannot answer it by recall:
+- a different stem: rephrase it, ask it from the other direction (e.g. drug → mechanism instead of mechanism → drug), or put it in a short clinical or lab scenario;
+- 4 options (5 if the original had 5), exactly ONE correct, plausible distractors from the same family, short options; never "all/none of the above"; put the correct option at a random position;
+- English exam style, standard textbook knowledge only — never invent, never rely on a picture;
+- "x": why the correct option is right, one or two short lines in natural Iraqi Arabic (medical terms stay in English).
+If the original is ambiguous, depends on a picture, or its marked answer looks wrong, return {"skip": true} for that item.
+Reply with JSON only: {"<id>": {"q": "...", "o": ["...", "..."], "a": <index of the correct option>, "x": "..."}, ...} — include every id."""
+ALT_REV = """You are a strict medical exam reviewer. Each item has the ORIGINAL bank MCQ and a NEW practice MCQ (q, o, a, x) meant to test the same concept.
+Check the NEW question: exactly one option is correct and "a" is its index; it is unambiguous and medically accurate (standard textbook knowledge); it tests the same concept as the original without copying it; no "all/none of the above"; "x" is correct, short, natural Iraqi Arabic with English medical terms.
+Fix small problems yourself. If you cannot make it correct with confidence, return {"skip": true} for that item.
+Reply with JSON only, same shape: {"<id>": {"q": "...", "o": [...], "a": <index>, "x": "..."} or {"skip": true}, ...} — include every id."""
+def alt_parts(batch, review=None):
+    P = []
+    for it in batch:
+        head = f"### ITEM {it['id']}\nContext: {it['ctx']}\nORIGINAL:\n{it['text']}"
+        if review is not None: head += "\nNEW:\n" + json.dumps(review.get(it["id"], {}), ensure_ascii=False)
+        P.append({"text": head})
+    return P
+NT = lambda t: re.sub(r"[^a-z0-9]+", " ", str(t or "").lower()).strip()
+def ok_alt(v, it):
+    if not isinstance(v, dict) or v.get("skip"): return False
+    q, o, a, x = v.get("q"), v.get("o"), v.get("a"), v.get("x")
+    if not (isinstance(q, str) and 15 <= len(q.strip()) <= 500 and isinstance(o, list) and 4 <= len(o) <= 5): return False
+    if not all(isinstance(z, str) and 1 <= len(z.strip()) <= 220 for z in o) or len({NT(z) for z in o}) != len(o): return False
+    if not (isinstance(a, int) and not isinstance(a, bool) and 0 <= a < len(o)): return False
+    if not (isinstance(x, str) and 8 <= len(x.strip()) <= 400 and re.search(r"[\u0600-\u06FF]{3}", x)): return False
+    if NT(q) == NT(it.get("qf")) or re.search(r"\b(all|none) of the (above|following)\b", " ".join(o), re.I): return False   # نسخة من الأصل / «كلها»
+    return True
+def alt_store(v, it, m, reviewed):
+    return {"t": clean(v["q"]), "o": [clean(z) for z in v["o"]], "a": v["a"], "x": clean(v["x"])[:400], "a0": it["a"], "h": it["h"], "m": m, **({"r": 1} if reviewed else {})}
+
 # ---------- مجموعة وحدة (محاكي أو حزمة): الناقص أول، وأول بأول، والأضعف يترقّى بالأقوى بس ----------
 def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, vers=None, phase="all"):
     ref = db.document(f"qbank/_eli_{gid}")
@@ -206,8 +242,9 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
     cur = cdoc.get("items") or {}
     if vers is not None and cdoc.get("v") is not None: vers[gid] = cdoc["v"]
     live = {it["id"] for it in items}
-    need = [it for it in items if force or not (cur.get(it["id"]) or {}).get("t") or cur[it["id"]].get("h") != it["h"]
-            or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r")]
+    skipped = lambda it: (cur.get(it["id"]) or {}).get("skip") and cur[it["id"]].get("h") == it["h"]   # «ما يصير إله بديل» لنفس النص
+    need = [it for it in items if not (not force and skipped(it)) and (force or not (cur.get(it["id"]) or {}).get("t") or cur[it["id"]].get("h") != it["h"]
+            or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r"))]
     need.sort(key=lambda it: (bool((cur.get(it["id"]) or {}).get("t")), it["kind"] != "station"))   # الناقص أول، والمحطات أول
     n_all = len(need)
     isup = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"]   # عنده شرح لنفس النص = ترقية بس
@@ -235,6 +272,15 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
             good = [it for it in b if ok_out(draft.get(it["id"]))]
             fin, m2 = (G.call(parts_for(good, review=draft), REV_SYS, think=1024, models=ML) if good else (None, None))
             fin = norm_map(fin) if fin else None
+        elif mode == "alt":
+            draft, m1 = G.call(alt_parts(b), ALT_SYS, think=1024, models=ML)
+            if not draft: total["fail"] += len(b); log(f"  batch {i // BATCH + 1}: no answer"); continue
+            draft = bank_norm(draft)
+            for it in b:   # المولّد گال ما يصير إله بديل
+                if isinstance(draft.get(it["id"]), dict) and draft[it["id"]].get("skip"): out[it["id"]] = {"skip": 1, "h": it["h"], "m": m1}; total["skip"] = total.get("skip", 0) + 1
+            good = [it for it in b if ok_alt(draft.get(it["id"]), it)]
+            fin, m2 = (G.call(alt_parts(good, review=draft), ALT_REV, think=1024, models=ML) if good else (None, None))
+            fin = bank_norm(fin) if fin else None
         else:
             draft, m1 = G.call(bank_parts(b), BANK_SYS, think=1024, models=ML)
             if not draft: total["fail"] += len(b); log(f"  batch {i // BATCH + 1}: no answer"); continue
@@ -242,7 +288,7 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
             good = [it for it in b if ok_bank(draft.get(it["id"]), it["n"])]
             fin, m2 = (G.call(bank_parts(good, review=draft), BANK_REV, think=1024, models=ML) if good else (None, None))
             fin = bank_norm(fin) if fin else None
-        fixed, prev = 0, dict(out)
+        fixed, prev, rskip = 0, dict(out), 0
         for it in good:
             if mode == "spot":
                 r = clean((fin or {}).get(it["id"], "")) if fin else ""
@@ -250,6 +296,13 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
                 if okr and r != draft[it["id"]]: fixed += 1
                 m = m2 if okr else m1
                 out[it["id"]] = {"t": t, "h": it["h"], "m": m, **({"r": 1} if okr else {})}
+            elif mode == "alt":
+                r = (fin or {}).get(it["id"])
+                if fin and isinstance(r, dict) and r.get("skip"): out[it["id"]] = {"skip": 1, "h": it["h"], "m": m2}; total["skip"] = total.get("skip", 0) + 1; rskip += 1; continue
+                okr = ok_alt(r, it)
+                if okr and json.dumps(r, sort_keys=True, ensure_ascii=False) != json.dumps(draft[it["id"]], sort_keys=True, ensure_ascii=False): fixed += 1
+                m = m2 if okr else m1
+                out[it["id"]] = alt_store(r if okr else draft[it["id"]], it, m, okr)
             else:
                 r = (fin or {}).get(it["id"]); okr = ok_bank(r, it["n"])
                 if okr and json.dumps(r, sort_keys=True, ensure_ascii=False) != json.dumps(draft[it["id"]], sort_keys=True, ensure_ascii=False): fixed += 1
@@ -258,14 +311,26 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
             if LITE.search(m or ""): total["lite"] += 1
         if len(json.dumps({"items": out}, ensure_ascii=False).encode("utf-8")) > 950_000:   # 📦 وثيقة Firestore حدها 1 MiB: الحزمة الكبيرة جداً تنقسم بعدين، ما يوكع التشغيل
             out = prev; log(f"  [{gid}] too big for one document — the rest of this bundle waits (split needed)"); break
-        total["new"] += len(good); total["fail"] += len(b) - len(good); total["rev_fix"] += fixed
+        total["new"] += len(good) - rskip; total["fail"] += len(b) - len(good) - sum(1 for it in b if (out.get(it["id"]) or {}).get("skip") and it not in good); total["rev_fix"] += fixed
         log(f"  batch {i // BATCH + 1}: ok={len(good)}/{len(b)} reviewed={'yes' if fin else 'no'} fixed={fixed}")
         ref.set({"v": v, "at": v, "items": out}); changed = True                # أول بأول (إذا وقف بالنص ما يضيع شي)
+        if vers is not None: vers[gid] = v
     if not changed and len(out) != len(cur): ref.set({"v": v, "at": v, "items": out}); changed = True
     if changed and vers is not None: vers[gid] = v
     return out, changed, stop
 
-def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, bank=True):
+# النسخ: eliv العام (للتلفونات القديمة) + eliq لكل مجموعة — المفتاح بدون نقطة (qb.x ← qb~x)
+def _finish(db, vers, v, changed, log):
+    try:
+        pub = db.document("config/public").get().to_dict() or {}
+        q0 = dict(pub.get("eliq") or {}); q1 = dict(q0); q1.update({k.replace(".", "~"): x for k, x in vers.items() if x is not None})
+        if changed or q1 != q0:
+            data = {"eliv": v if changed else pub.get("eliv", v), "eliq": q1}
+            try: db.document("config/public").update(data)          # الحقل كله ينكتب (مفاتيحه حرفية)
+            except Exception: db.document("config/public").set(data, merge=True)
+    except Exception as e: log(f"versions: {type(e).__name__}")
+
+def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, bank=True, alt=True):
     t0, total = now(), {"items": 0, "new": 0, "kept": 0, "fail": 0, "rev_fix": 0, "lite": 0, "doubt": 0}
     v = int(now() * 1000); changed = False
     vers = {}   # رقم نسخة كل مجموعة ← config/public.eliq: التلفون يعيد قراءة بس المجموعة اللي تغيّرت (مو كلشي كل ليلة)
@@ -281,37 +346,45 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
     if bank:
         idx = db.document("qbank/_index").get().to_dict() or {}
         bids = [b for sx in (idx.get("subjects") or {}).values() for b, meta in ((sx or {}).get("b") or {}).items() if (meta or {}).get("n", 0)] + list((idx.get("papers") or {}).keys())
-        if only: bids = [b for b in bids if "qb." + b in only]
+        if only: bids = [b for b in bids if "qb." + b in only or "alt." + b in only]
+        alts = []
         for bid in bids:
             if not re.fullmatch(r"[\w؀-ۿ-]{1,200}", bid): continue
             its = bank_items(db.document(f"qbank/{bid}").get().to_dict() or {})
-            if its: groups.append(("qb." + bid, its, "bank"))
+            if its and (not only or "qb." + bid in only): groups.append(("qb." + bid, its, "bank"))
+            if its and alt and (not only or "alt." + bid in only):   # 🔁 بس للأسئلة اللي «ليش؟» مالها جاهز وجوابها مو مشكوك بيه، وبدون صورة
+                alts.append(("alt." + bid, (lambda b=bid, its=its: (lambda ex: [it for it in its if not it["pic"] and (ex.get(it["id"]) or {}).get("t")
+                             and not ex[it["id"]].get("bad") and ex[it["id"]].get("h") == it["h"]])((db.document(f"qbank/_eli_qb.{b}").get().to_dict() or {}).get("items") or {})), "alt"))
+        groups += alts
     # الجديد أول بكل المجموعات (البنك ما ينتظر ترقية شرح المحاكي)، وبعدين ترقية الأضعف بالأقوى
     outs, stop, new_done = {}, False, False
-    for phase in ("new", "up"):
-        for gid, its, mode in groups:
-            out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force, budget, now, log, vers, phase); changed |= ch; outs[gid] = out
+    try:
+        for phase in ("new", "up"):
+            for gid, its, mode in groups:
+                try:
+                    if callable(its): its = its()
+                    if not its: continue
+                    out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force, budget, now, log, vers, phase)
+                except Exception as e:   # مجموعة وحدة تعطّلت: تنكتب بالسجل (بدون تفاصيل) والباقي يكمل — تنعاد الليلة الجاية
+                    log(f"[{gid}] error: {type(e).__name__} — skipped (next run retries)"); total["err"] = total.get("err", 0) + 1; continue
+                changed |= ch; outs[gid] = out
+                if stop: break
             if stop: break
-        if stop: break
-        if phase == "new": new_done = True
+            if phase == "new": new_done = True
+    finally:
+        _finish(db, vers, v, changed or any(x == v for x in vers.values()), log)
     if bank and new_done:   # 🤔 قائمة الأسئلة اللي الذكاء الاصطناعي يشك بجوابها المأشّر ← الكادر يراجعها (البنك + صحة المنصة) — تنكتب بس إذا تغيّرت
         doubts = []
         for gid, its, mode in groups:
             if mode != "bank": continue
             qmap = {it["id"]: it for it in its}
-            doubts += [{"b": gid[3:], "id": k, "q": qmap[k]["q"], "o": qmap[k]["o"], "a": qmap[k]["a"], "fix": x.get("fix", "")} for k, x in outs.get(gid, {}).items() if x.get("bad") and k in qmap]
+            doubts += [{"b": gid[3:], "id": k, "q": qmap[k]["q"], "o": qmap[k]["o"], "a": qmap[k]["a"], "fix": x.get("fix", "")} for k, x in (outs.get(gid) or (db.document(f"qbank/_eli_{gid}").get().to_dict() or {}).get("items") or {}).items() if x.get("bad") and k in qmap]
         od = db.document("qbank/_eli_doubt").get().to_dict() or {}; old = od.get("items") or []
         if od.get("v") is not None: vers["doubt"] = od["v"]
         if json.dumps(old, sort_keys=True, ensure_ascii=False) != json.dumps(doubts[:300], sort_keys=True, ensure_ascii=False):
             db.document("qbank/_eli_doubt").set({"v": v, "items": doubts[:300]}); changed = True; vers["doubt"] = v
         total["doubt"] = len(doubts)
-    # النسخ: eliv العام (للتلفونات القديمة) + eliq لكل مجموعة — المفتاح بدون نقطة (qb.x ← qb~x)
-    pub = db.document("config/public").get().to_dict() or {}
-    q0 = dict(pub.get("eliq") or {}); q1 = dict(q0); q1.update({k.replace(".", "~"): x for k, x in vers.items() if x is not None})
-    if changed or q1 != q0:
-        data = {"eliv": v if changed else pub.get("eliv", v), "eliq": q1}
-        try: db.document("config/public").update(data)          # الحقل كله ينكتب (مفاتيحه حرفية)
-        except Exception: db.document("config/public").set(data, merge=True)
+    if vers.get("doubt") == v: _finish(db, vers, v, True, log)   # قائمة 🤔 تغيّرت بعد النسخ
     log(f"done: {json.dumps(total)} | gemini: {json.dumps(G.stats)} | {int(now() - t0)}s")
     return total
 
