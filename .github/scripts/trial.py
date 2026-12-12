@@ -34,7 +34,7 @@ COVER = {
     "js/studio.js": "tabs", "js/study.js": "load", "js/studylab.js": "load", "js/studymode.js": "load", "js/zgame.js": "load", "js/zonecore.js": "load",
     "js/zcoach.js": "load", "js/zeve.js": "load", "js/zicons.js": "load", "js/zisland.js": "load", "js/zlab.js": "load", "js/focus.js": "load",
     "js/scope3d.js": "load", "js/scopeui.js": "load", "js/slides.js": "load", "js/youtube.js": "load", "js/mine.js": "load", "js/myfiles.js": "load",
-    "js/reader.js": "write", "js/write.js": "write", "js/inklib.js": "write", "js/inkdb.js": "write", "js/inkgeo.js": "load", "js/inkpdf.js": "load",
+    "js/reader.js": "reader", "js/write.js": "write", "js/inklib.js": "write", "js/inkdb.js": "write", "js/inkgeo.js": "load", "js/inkpdf.js": "reader",
     "js/soundhq.js": "load", "js/soundscape.js": "load", "js/ambient.js": "load", "js/games.js": "load", "js/fun.js": "load", "js/react.js": "load",
     "js/rt.js": "load", "js/diag.js": "load", "js/overlay.js": "load", "js/annimg.js": "load", "js/santa.js": "load", "js/xmas.js": "load",
     "js/xmas3d.js": "load", "js/xmasfun.js": "load", "js/xmasgames.js": "load", "js/fireworks.js": "load", "js/fwscene.js": "load",
@@ -187,6 +187,9 @@ def fake_ai(rq):
     if rq.get("method") == "GET": return 200, "application/json", json.dumps({"models": [{"name": "models/gemini-flash-latest"}]})
     try: txt = "".join(p.get("text", "") for c in json.loads(body).get("contents", []) for p in c.get("parts", []))
     except Exception: txt = body
+    if "flashcards" in body and "Extracted text" in txt:   # 🃏 بطاقات من الملزمة
+        t = json.dumps([{"q": f"Trial card question {i}?", "a": f"Trial card answer {i}."} for i in (1, 2, 3)])
+        return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
     if "grade these items" in txt:   # 🤖 صحّحلي: كل جواب ← درجة وسطر
         out = {}
         for i in re.findall(r'"id":\s*"(\d+:\d+)"', txt):
@@ -363,7 +366,10 @@ def j_bank(B, ctx):
     if p.js("(() => { const d = document.querySelector('#sheet-root .qz-ox'); return d && d.innerHTML.length > 0; })()"): raise TrialError("شرح قديم (الجواب تغيّر بعده) طلع")
     p.pump(0.4)
     if p.count("#sheet-root .qz-altb"): raise TrialError("سؤال ثاني قديم (الجواب تغيّر بعده) طلع")
-    p.click("#sheet-root #qz-fin", "إنهاء"); p.click("#sheet-root #qz-rev", "المراجعة")
+    p.click("#sheet-root #qz-fin", "إنهاء")
+    first = p.js(f"(async () => (await import('/js/qbank.js')).weakFirst({json.dumps(QS)}.concat([{{ id: 'tqN', q: 'n', o: ['a', 'b'], a: 0 }}])).map((q) => q.id).slice(0, 2).join(','))()")
+    if not first.startswith("tq1,tqN"): raise TrialError(f"«الأضعف أول» ما رتّب صح: {first} (المفروض اللي غلطت بيه، وبعدين اللي ما حليته)")
+    p.click("#sheet-root #qz-rev", "المراجعة")
     p.wait("document.querySelectorAll('#sheet-root .qr .qz-ox .qz-ol').length >= 2", 10, "«ليش؟» ما طلع بالمراجعة")
     close_sheet(p)
     bid = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); const x = m && m.items['qb:tq1']; return x ? x.bid : null; })()")
@@ -447,6 +453,33 @@ def j_offline(B, ctx):
         p.shot("offline_study")
     finally: p.offline(False); B.server(True)
     p.errors("بدون نت")
+
+def trial_pdf():   # ملزمة تجربة صغيرة (صفحة وحدة، كلام مخترع) — PDF مكتوب باليد
+    lines = ["Trial handout - Lab 1", "Trial fact one: item T1 grows on the trial agar.", "Trial fact two: item T2 is the trial answer.", "Trial fact three: the trial stain is purple."]
+    txt = "BT /F1 18 Tf 60 770 Td (" + lines[0] + ") Tj /F1 13 Tf" + "".join(f" 0 -34 Td ({l}) Tj" for l in lines[1:]) + " ET"
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            f"<< /Length {len(txt)} >>\nstream\n{txt}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offs = "%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1): offs.append(len(out)); out += f"{i} 0 obj\n{o}\nendobj\n"
+    x = len(out); out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offs)
+    return (out + f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n").encode("latin-1")
+
+@journey("reader", "«دفتري» داخل المنصة: ملزمة، 🧒 الصفحة كلها، و«🃏 سوّيها بطاقات» لدفتر أغلاطي")
+def j_reader(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    b64 = base64.b64encode(trial_pdf()).decode()
+    p.js(f"(async () => {{ const b = Uint8Array.from(atob('{b64}'), (c) => c.charCodeAt(0)); (await import('/js/reader.js')).openFile(new File([b], 'Trial handout.pdf', {{ type: 'application/pdf' }})); return 1; }})()")
+    p.wait("document.querySelector('.rdr .rd-t[data-t=\"eli\"]') && document.querySelector('.rdr canvas')", 20, "الملزمة ما انفتحت بدفتري")
+    p.click('.rdr .rd-t[data-t="eli"]', "أداة 🧒"); p.wait("document.querySelector('.rdr [data-a=\"eliPg\"]')", 8, "«📄 الصفحة كلها» ما طلع")
+    p.click('.rdr [data-a="eliPg"]', "«📄 الصفحة كلها»")
+    p.wait("document.querySelector('.rd-eli .eli-card .eli-i') && !document.querySelector('.rd-eli .eli-ft').hidden", 20, "🧒 ما شرح الصفحة")
+    p.click(".rd-eli .eli-cards", "«🃏 سوّيها بطاقات»"); p.wait("document.querySelectorAll('.rd-eli .rd-card').length === 3", 15, "البطاقات ما طلعت")
+    p.no_scroll("بطاقات الملزمة"); p.shot("reader_cards")
+    p.click(".rd-eli [data-add]", "«➕ ضيفها»"); p.wait("document.querySelector('.rd-eli .rd-cmsg.ok')", 8, "البطاقات ما انضافت")
+    n = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); return m ? Object.values(m.items).filter((x) => x.src === 'card' && x.id.startsWith('card:rd:')).length : 0; })()")
+    if n != 3: raise TrialError(f"دفتر أغلاطي بيه {n} بطاقة من الملزمة (المفروض 3)")
+    p.errors("دفتري داخل المنصة")
 
 @journey("write", "«دفتري»: المكتبة، دفتر جديد، وأدوات الكتابة")
 def j_write(B, ctx):

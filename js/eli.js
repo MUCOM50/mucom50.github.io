@@ -153,10 +153,10 @@ export function bodyHTML(t) {
     return `<p class="eli-p${K ? " eli-" + K[1] : ""}">${m ? `<b>${esc(m[1])}</b> ${bidi(m[2])}` : bidi(ln)}</p>`;
   }).join("");
 }
-export const shell = ({ own = false, pin = false } = {}) => `<div class="eli-card"${own ? " data-own" : ""} role="region" aria-label="الشرح المبسّط">
+export const shell = ({ own = false, pin = false, cards = false } = {}) => `<div class="eli-card"${own ? " data-own" : ""} role="region" aria-label="الشرح المبسّط">
   <div class="eli-hd"><b>🧒 بالعراقي ببساطة</b><button type="button" class="eli-x" aria-label="سد الشرح">✕</button></div>
   <div class="eli-b" aria-live="polite"></div>
-  <div class="eli-ft" hidden><small>✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح</small><span>${pin ? `<button type="button" class="eli-pin">📌 حطها بالملزمة</button>` : ""}<button type="button" class="eli-re">🔄 شرح ثاني</button></span></div></div>`;
+  <div class="eli-ft" hidden><small>✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح</small><span>${cards ? `<button type="button" class="eli-cards">🃏 سوّيها بطاقات</button>` : ""}${pin ? `<button type="button" class="eli-pin">📌 حطها بالملزمة</button>` : ""}<button type="button" class="eli-re">🔄 شرح ثاني</button></span></div></div>`;
 const WAIT = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أبسّطها…</span></p>`;
 const MSG = {
   off: "📶 الشرح يحتاج نت أول مرة بس — بعدها يبقى بتلفونك ويفتح بدون نت.",
@@ -188,6 +188,30 @@ export async function fill(card, req, { force = false } = {}) {
     return null;
   }
 }
+
+/* ---------- 🃏 بطاقات من الملزمة (دفتري: الجزء المحدد ← 3–5 بطاقات سؤال/جواب ← «📕 دفتر أغلاطي») ---------- */
+const CARD_SYS = `You turn one selected part of a medical student's handout into active-recall flashcards for 3rd-year medical students (Mustansiriyah College of Medicine, Baghdad).
+You get a picture of the selected part and its extracted text (which may be partial or out of order — trust the picture).
+Write 3 to 5 flashcards about the most exam-relevant facts in THIS part only: "q" = a short exam-style question in English; "a" = the short answer in English (max 25 words), faithful to the handout.
+Never add facts that are not in the part. Skip trivia and headings. If the part has no study content, return [].
+Reply with JSON only: [{"q": "...", "a": "..."}, ...]`;
+export async function cards(req) {
+  if (isOff()) { needNet("البطاقات من الملزمة"); throw err("off"); }
+  if (needMember()) throw err("guest");
+  const q = quota(); if (q.left <= 0) throw err("quota");
+  const ai = await import("./ai.js");
+  if (ai.aiOff && ai.aiOff()) throw err("emg");
+  if (!(await ai.aiReady().catch(() => false))) throw err("nokey");
+  const parts = [];
+  if (req.img && req.img.data) parts.push({ inlineData: { mimeType: req.img.mime || "image/jpeg", data: req.img.data } });
+  parts.push({ text: `Handout: ${clip(req.ctx || "(student's own file)", 200)}\nExtracted text:\n"""\n${clip(req.text || "", 2600)}\n"""` });
+  const raw = String(await ai.geminiRaw([{ role: "user", parts }], CARD_SYS, { json: true, max: 1400, think: 512 }));
+  let j = null; try { j = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { const m = raw.match(/\[[\s\S]*\]/); try { j = m ? JSON.parse(m[0]) : null; } catch {} }
+  const L = (Array.isArray(j) ? j : j && Array.isArray(j.cards) ? j.cards : []).filter((c) => c && typeof c.q === "string" && typeof c.a === "string" && c.q.trim().length > 5 && c.a.trim())
+    .slice(0, 6).map((c) => ({ q: c.q.trim().slice(0, 300), a: c.a.trim().slice(0, 400) }));
+  q.use(); return L;
+}
+export const errText = (e) => MSG[e && e.code] || (e && e.offline ? MSG.off : "ما كدرت هسة (ضغط على الذكاء الاصطناعي) — جرّب بعد شوية");
 
 /* ---------- 🔎 «ليش؟» تحت سؤال البنك (qbank.js + mistakes.js) ---------- */
 // <div class="qz-ox" data-ox="<حزمة>|<id السؤال>" data-pick="<اختيار الطالب أو -1>" data-a="<الصح>" data-opts="<JSON الخيارات>"></div> — يتعبّى من الجاهز للدفعة (aiprep.py)، وإذا بعده ما تجهّز يبقى فارغ

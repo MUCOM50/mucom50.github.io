@@ -548,12 +548,17 @@ export async function countFor(groups) {
   const idx = await getIndex().catch(() => null); if (!idx) return 0;
   return [...new Set(groups.map((g) => bundleId(g.s, g.k, g.c)))].reduce((a, id) => { const sj = id.split("__")[0], b = ((idx.subjects[sj] || {}).b || {})[id]; return a + (b ? +b.n || 0 : 0); }, 0);
 }
+// 🎯 الأضعف أول (من تقدّمك بالتلفون): اللي غلطت بيه ← اللي ما حليته ← الصح بنسبة واطية ← الصح الأقدم
+export function weakFirst(pool) {
+  const p = prog().q, rank = (q) => { const x = p[q.id]; return !x ? 1 : x.wrong ? 0 : x.ok / Math.max(1, x.n) < 0.7 ? 2 : 3; };
+  return shuffle(pool).map((q) => [rank(q), (p[q.id] || {}).t || 0, q]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+}
 // ⚡ أسئلة سريعة (تدريب: يبين الجواب بعد كل سؤال) على مواضيع امتحان — لوضع ليلة الامتحان
 export async function quickFor(groups, title, n = 10, onDone = null) {
   const pool = [], seen = new Set();
   for (const g of groups) { const id = bundleId(g.s, g.k, g.c); if (seen.has(id)) continue; seen.add(id); (await getBundle(id)).qs.forEach((q) => pool.push({ ...q, b: id })); }
   if (!pool.length) { toast("ماكو أسئلة لهالمواضيع بالبنك بعد"); return false; }
-  quiz(shuffle(pool).slice(0, Math.min(n, pool.length)), { title, practice: true, onDone });
+  quiz(shuffle(weakFirst(pool).slice(0, Math.min(n, pool.length))), { title, practice: true, onDone });
   return true;
 }
 // امتحان تجريبي على «مادة الامتحان» كلها (من صفحة الامتحان)

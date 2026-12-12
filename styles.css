@@ -4521,7 +4521,8 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .eli-ft[hidden]{display:none}
 .eli-ft small{color:#8A7FA6;font-size:.68rem;line-height:1.45}
 .eli-ft span{display:flex;gap:6px;flex:none}
-.eli-re,.eli-pin{border:0;border-radius:999px;padding:6px 11px;background:#EDE5FF;color:#5B21B6;font:inherit;font-size:.74rem;font-weight:800;white-space:nowrap;cursor:pointer}
+.eli-re,.eli-pin,.eli-cards{border:0;border-radius:999px;padding:6px 11px;background:#EDE5FF;color:#5B21B6;font:inherit;font-size:.74rem;font-weight:800;white-space:nowrap;cursor:pointer}
+.eli-ft{flex-wrap:wrap}.eli-ft span{flex-wrap:wrap;justify-content:flex-end}   /* 🃏 + 📌 + 🔄 بالتلفون: تنزل سطر إذا ما تساع */
 .eli-pin{background:#5B21B6;color:#fff}
 .eli-wait{display:flex;align-items:center;gap:5px;margin:4px 0;color:#7C6BA8;font-size:.84rem}
 .eli-wait i{width:6px;height:6px;border-radius:50%;background:#8B5CF6;animation:eliDot 1s infinite}

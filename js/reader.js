@@ -813,18 +813,39 @@ async function eliRun(p, r, whole = false) {
   const E_ = (me.eli = { p, r, box, pan, text: "" });
   let E; try { E = await import("./eli.js"); } catch { eliClose(); return toast("ما كدرت أفتح الشرح — تأكد من النت", "err"); }
   if (R !== me || me.eli !== E_) return;
-  pan.innerHTML = E.shell({ own: true, pin: !whole });
+  pan.innerHTML = E.shell({ own: true, pin: !whole, cards: true });
   requestAnimationFrame(() => { pan.classList.add("open"); eliKeep(me); });
   const card = $(".eli-card", pan), got = (t) => { if (t && me.eli === E_) E_.text = t; };
   $(".eli-x", card).onclick = () => eliClose();
   $(".eli-re", card).onclick = () => E.fill(card, card._req, { force: true }).then(got);
   const pin = $(".eli-pin", card); if (pin) pin.onclick = () => eliPin(me);
+  const cb = $(".eli-cards", card); if (cb) cb.onclick = () => eliCards(me);
   $(".eli-b", card).innerHTML = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أقرا الجزء…</span></p>`;
   const [text, img] = await Promise.all([eliText(me, p, r), eliCrop(me, p, r)]);
   if (R !== me || me.eli !== E_) return;
   // السياق: عنوان الملزمة الرسمية بس (اسم دفتر أو ملف الطالب ممكن بيه اسمه — ما ينرسل)
   const ctx = me.src.kind === "handout" ? [me.src.title, me.src.sub].filter(Boolean).join(" · ") : "";
   got(await E.fill(card, { kind: "handout", text, ctx, img: img ? { mime: "image/jpeg", data: img, k: `${me.src.key}|${p.id}|${[r.x, r.y, r.w, r.h].map(Math.round).join(",")}` } : null }));
+}
+// 🃏 الجزء نفسه ← 3–5 بطاقات (سؤال/جواب) ← تختار وتضيفها لـ«📕 دفتر أغلاطي» (مراجعة متباعدة، بالتلفون بس)
+async function eliCards(me) {
+  const E_ = me.eli, card = E_ && $(".eli-card", E_.pan), req = card && card._req; if (!req) return;
+  let box = $(".rd-cards", E_.pan); if (!box) { box = document.createElement("div"); box.className = "rd-cards"; E_.pan.appendChild(box); }
+  box.innerHTML = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أسوّي البطاقات…</span></p>`; box.scrollIntoView({ block: "nearest" });
+  const E = await import("./eli.js");
+  let L; try { L = await E.cards(req); } catch (e) { if (me.eli === E_) box.innerHTML = `<p class="rd-cmsg">${esc(E.errText(e))}</p>`; return; }
+  if (R !== me || me.eli !== E_) return;
+  if (!L.length) { box.innerHTML = `<p class="rd-cmsg">ما لگيت معلومات تصير بطاقات بهالجزء — جرّب جزء ثاني</p>`; return; }
+  box.innerHTML = `<b class="rd-ch">🃏 ${L.length} بطاقات من هالجزء</b>${L.map((c, i) => `<label class="rd-card"><input type="checkbox" checked data-i="${i}"><span><b dir="auto">${esc(c.q)}</b><small dir="auto">${esc(c.a)}</small></span></label>`).join("")}
+    <button class="btn primary block" type="button" data-add>➕ ضيفها لـ«📕 دفتر أغلاطي»</button><small class="rd-cft">ترجعلك بالمراجعة المتباعدة · ✨ ذكاء اصطناعي من الملزمة — إذا يختلف وياها، الملزمة أصح</small>`;
+  $("[data-add]", box).onclick = async () => {
+    const pick = $$("input[data-i]", box).filter((x) => x.checked).map((x) => L[+x.dataset.i]);
+    if (!pick.length) return toast("اختار بطاقة وحدة على الأقل");
+    const MB = await import("./mistakes.js"), sj = String(me.src.subj || "").toLowerCase().trim();
+    const sk = ["pharmacology", "pathology", "microbiology", "parasitology", "community medicine", "internal medicine", "surgery"].includes(sj) ? sj : "";
+    pick.forEach((c) => MB.add({ id: "card:rd:" + MB.hid(c.q), src: "card", sk, tag: me.src.kind === "handout" ? me.src.title || "" : "🃏 من ملفي", q: c.q, a: c.a }));
+    box.innerHTML = `<p class="rd-cmsg ok">✓ انضافت ${pick.length} بطاقة لـ«📕 دفتر أغلاطي» — تطلعلك بالمراجعة</p>`;
+  };
 }
 // الجزء المحدد يبقى ظاهر فوق اللوحة
 function eliKeep(me) {

@@ -186,3 +186,13 @@ body:has(.rdr) .hlp-pop,body:has(.rdl) .hlp-pop{display:none!important}
 .rd-eli .eli-card{margin:0}
 @media (min-width:760px){.rd-eli{inset-inline:auto 16px;width:440px;bottom:16px;border-radius:18px;max-height:60%}}
 .rd-tb.bg{background:var(--bg);box-shadow:0 0 0 calc(2.5px * var(--k)) var(--bg);border-radius:1px}
+/* 🃏 بطاقات من الملزمة (reader.js → eliCards) */
+.rd-cards{margin-top:10px;display:grid;gap:6px;direction:rtl}
+.rd-ch{font-size:.86rem}
+.rd-card{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:12px;border:1px solid var(--line,#e5e0d8);background:color-mix(in srgb,var(--ink,#222) 3%,var(--card,#fff));cursor:pointer}
+.rd-card input{margin-top:4px;flex:none;width:18px;height:18px;accent-color:#7c3aed}
+.rd-card span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rd-card b{font-size:.86rem;line-height:1.5;overflow-wrap:anywhere}.rd-card small{font-size:.8rem;color:var(--ink-2,#555);line-height:1.5;overflow-wrap:anywhere}
+.rd-cft{font-size:.7rem;color:var(--muted,#888)}
+.rd-cmsg{margin:6px 0;font-size:.84rem}.rd-cmsg.ok{color:#15803d;font-weight:700}
+.eli-ft .eli-cards{white-space:nowrap}
