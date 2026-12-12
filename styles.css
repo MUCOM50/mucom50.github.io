@@ -4575,3 +4575,29 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .law code{font-size:.78em;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--line) 55%,transparent)}
 .law-x{margin:0;font-size:.82rem}
 .law>p{margin:0;font-size:.86rem;line-height:1.7}
+/* 🤖 «صحّحلي» بورقة الـ OSPE (spot.js → marking) */
+.os-ai{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:12px;border-radius:16px;background:color-mix(in srgb,#8b5cf6 8%,var(--card));border:1px solid color-mix(in srgb,#8b5cf6 24%,var(--line))}
+.os-ai small{font-size:.76rem;line-height:1.6}
+.os-ai.done b{font-size:.9rem}.os-ai.done span{font-size:.8rem;color:var(--ink-2);line-height:1.6}
+.os-aiw{margin:0;font-size:.8rem;color:#6d28d9}
+.os-ain{margin:0;padding:7px 10px;border-radius:10px;font-size:.8rem;line-height:1.65;background:color-mix(in srgb,#8b5cf6 9%,var(--card));border-inline-start:3px solid #8b5cf6}
+.os-ain b{margin-inline-end:4px}
+.os-ain.ok{border-inline-start-color:#22c55e}.os-ain.half{border-inline-start-color:#f59e0b}.os-ain.no{border-inline-start-color:#ef4444}
+/* 🔎 «ليش؟» تحت سؤال البنك (eli.js → fillOx) + 🤔 أجوبة تحتاج مراجعة (للكادر) */
+.qz-ox:empty{display:none}
+.qz-ox{margin:10px 0 0;padding:11px 13px;border-radius:14px;background:var(--card);border:1px solid var(--line);direction:rtl;text-align:right}
+.qz-oh{margin:0 0 6px;font-size:.82rem;font-weight:800;color:var(--ink-2)}
+.qz-ol{margin:6px 0 0;padding:6px 10px;border-radius:10px;font-size:.86rem;line-height:1.7;border-inline-start:3px solid}
+.qz-ol.ok{border-color:#22c55e;background:color-mix(in srgb,#22c55e 9%,transparent)}.qz-ol.no{border-color:#ef4444;background:color-mix(in srgb,#ef4444 7%,transparent)}
+.qz-ol b{margin-inline-end:4px;white-space:nowrap}
+.qz-otrap{margin:8px 0 0;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,#f59e0b 13%,transparent);font-size:.84rem;line-height:1.7}
+.qz-obad{margin:0 0 6px;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,#ef4444 12%,transparent);font-size:.82rem;line-height:1.7}
+.qz-oall{margin-top:8px}.qz-oall summary{cursor:pointer;font-size:.8rem;color:var(--muted)}
+.qz-oft{display:block;margin-top:8px;font-size:.68rem;color:var(--muted)}
+.qb-doubt{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:12px 14px;border-radius:16px;border:1px solid color-mix(in srgb,#f59e0b 40%,var(--line));background:color-mix(in srgb,#f59e0b 10%,var(--card));font:inherit;text-align:right;cursor:pointer;color:var(--ink)}
+.qb-doubt i{font-style:normal;font-size:1.4rem}.qb-doubt span{display:flex;flex-direction:column;gap:2px;flex:1}.qb-doubt b{font-size:.9rem}.qb-doubt small{font-size:.76rem;color:var(--muted)}
+.qb-dl article{padding:10px 0;border-bottom:1px solid var(--line)}.qb-dl article small{color:var(--muted);font-size:.74rem}.qb-dl article p{margin:4px 0}
+.qb-dl ul{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.qb-dl li{padding:6px 10px;border-radius:10px;border:1px solid var(--line);font-size:.84rem}
+.qb-dl li.mk{font-weight:800;border-color:color-mix(in srgb,#f59e0b 55%,var(--line));background:color-mix(in srgb,#f59e0b 10%,transparent)}
+.qz-ofd summary{cursor:pointer;font-size:.82rem;font-weight:800;color:var(--ink-2)}.qz-ofd[open] summary{margin-bottom:4px}

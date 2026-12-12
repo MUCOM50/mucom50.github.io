@@ -81,12 +81,16 @@ const err = (code, msg) => Object.assign(new Error(msg || code), { code });
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
 
 // ⚡ الشرح الجاهز للدفعة (يتولّد بالليل — aiprep.py): قراءة وحدة لكل مجموعة، وتبقى بالتلفون لحد ما config/public.eliv يتغيّر
-const preDoc = (g) => vcached("eli." + g, pv("eliv"), 7 * 864e5, async () => (await S.api.get("qbank/_eli_" + g).catch(() => null)) || { items: {} });
+// 📴 بدون نت أو خطأ شبكة: يرمي (ما ينحفظ «فارغ» 7 أيام فوق الشرح اللي ممكن يجي) — «ماكو بعد» بس ينحفظ (يتجدد ويا eliv)
+// رقم نسخة كل مجموعة (aiprep.py ← config/public.eliq، المفتاح qb~حزمة): التلفون يعيد قراءة بس اللي تغيّر — وإذا ماكو رقم، الرقم العام eliv
+const gv = (g) => +(((S.pub && S.pub.eliq) || {})[String(g).replace(/\./g, "~")]) || pv("eliv");
+const preDoc = (g) => vcached("eli." + g, gv(g), 7 * 864e5, async () => { if (isOff()) throw err("off"); return (await S.api.get("qbank/_eli_" + g)) || { items: {} }; });
 async function pre(id) {
   const i = String(id || "").indexOf(":"); if (i < 1 || !S.api) return null;
   const d = await preDoc(id.slice(0, i)).catch(() => null), x = d && d.items && d.items[id.slice(i + 1)];
   return x && x.t ? x : null;
 }
+export const preGet = pre;   // عنصر جاهز كامل (للبنك: { t: 🧒, o: [سطر لكل خيار], k: فخ, bad, fix })
 // «📥 جهّز الدراسة بدون نت» يجيب الشرح الجاهز وياه
 export async function prefetch(groups) { let n = 0; for (const g of groups || []) { const d = await preDoc(g).catch(() => null); n += Object.keys((d && d.items) || {}).length; } return n; }
 const okOut = (t) => /^🤔/.test(t) || (/💡/.test(t) && /[\u0600-\u06FF]{3}/.test(t) && t.length >= 50);
@@ -97,7 +101,7 @@ export async function explain(req, { onText = null, onWait = null, force = false
   const r = { ...req, text: clip(req.text), ctx: clip(req.ctx || "", 200) };
   const k = keyOf(r), old = store()[k];
   if (!force) {
-    if (r.id) { const p = await pre(r.id); if (p) { if (onText) onText(p.t); return { text: p.t, k, pre: true, rev: !!p.r }; } }
+    if (r.id) { const p = await pre(r.id); if (p && (p.a == null || r.a == null || p.a === r.a)) { if (onText) onText(p.t); return { text: p.t, k, pre: true, rev: !!p.r }; } }   // سؤال تعدّل جوابه = شرح جديد
     const stale = old && old.lo && Date.now() - old.t > 12 * 36e5 && !isOff(); // من احتياطي وعتيق: نجرب الأقوى
     if (old && !stale) { if (onText) onText(old.v); return { text: old.v, k, hit: true }; }
   }
@@ -115,6 +119,7 @@ async function gen(r, k, { onText, onWait }) {
   const q = quota(); if (q.left <= 0) throw err("quota");
   if (!r.text && !(r.img && (r.img.data || r.img.url))) throw err("empty");
   const ai = await import("./ai.js");
+  if (ai.aiOff && ai.aiOff()) throw err("emg");
   if (!(await ai.aiReady().catch(() => false))) throw err("nokey");
   const parts = [];
   if (r.img && !r.img.data && r.img.url) { // صورة المحطة: تنرسل ويا النص (إذا تحمّلت)
@@ -135,7 +140,12 @@ async function gen(r, k, { onText, onWait }) {
 /* ---------- الشكل ---------- */
 // المصطلحات الإنگليزية جوّه الكلام العربي: كل وحدة معزولة (bdi) حتى الترتيب ما يتلخبط
 const LAT = /[A-Za-z0-9µμα-ωΑ-Ω][A-Za-z0-9µμα-ωΑ-Ω .,'’\-\/()%°+=:×→–]*[A-Za-z0-9µμα-ωΑ-Ω)%°]|[A-Za-z0-9µμα-ωΑ-Ω]/g;
-function bidi(s) { let out = "", last = 0; for (const m of s.matchAll(LAT)) { out += esc(s.slice(last, m.index)) + `<bdi dir="ltr">${esc(m[0])}</bdi>`; last = m.index + m[0].length; } return out + esc(s.slice(last)); }
+export const bidiHTML = (s) => bidi(String(s || ""));
+const LAT2 = /[A-Za-z0-9µμα-ωΑ-Ω][A-Za-z0-9µμα-ωΑ-Ω .,'’\-\/%°+=:×→–]*[A-Za-z0-9µμα-ωΑ-Ω%°]|[A-Za-z0-9µμα-ωΑ-Ω]/g;
+const iso = (t) => `<bdi dir="ltr">${esc(t)}</bdi>`;
+const isoRun = (t) => { if ((t.match(/\(/g) || []).length === (t.match(/\)/g) || []).length) return iso(t);   // «(aureus ضد…» ← القوس برّا
+  let out = "", last = 0; for (const m of t.matchAll(LAT2)) { out += esc(t.slice(last, m.index)) + iso(m[0]); last = m.index + m[0].length; } return out + esc(t.slice(last)); };
+function bidi(s) { let out = "", last = 0; for (const m of s.matchAll(LAT)) { out += esc(s.slice(last, m.index)) + isoRun(m[0]); last = m.index + m[0].length; } return out + esc(s.slice(last)); }
 const KIND = [["💡", "i"], ["🍎", "l"], ["🧠", "m"], ["⚠️", "w"], ["⚠", "w"], ["🤔", "u"]];
 export function bodyHTML(t) {
   return String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean).map((ln) => {
@@ -153,6 +163,7 @@ const MSG = {
   guest: "🔒 الشرح المبسّط لطلاب الدفعة — سجّل دخول بحسابك.",
   quota: `⏳ خلص حد اليوم (${DAILY} شرح جديد بالتلفون) — يرجع باچر. اللي انشرح قبل يبقى ينفتح.`,
   nokey: "الشرح المبسّط مو مفعّل بعد — بلّغ الممثلية.",
+  emg: "⏸️ الذكاء الاصطناعي موقوف مؤقتاً بسبب ضغط على المنصة — الشرح الجاهز للدفعة يبقى يفتح، والجديد جرّبه بعد شوية.",
   empty: "ماكو كلام هنا أشرحه."
 };
 // يعبّي البطاقة: يتدفّق أول بأول، وبالنهاية «🔄 شرح ثاني». يرجع النص (أو null إذا فشل)
@@ -178,6 +189,31 @@ export async function fill(card, req, { force = false } = {}) {
   }
 }
 
+/* ---------- 🔎 «ليش؟» تحت سؤال البنك (qbank.js + mistakes.js) ---------- */
+// <div class="qz-ox" data-ox="<حزمة>|<id السؤال>" data-pick="<اختيار الطالب أو -1>" data-a="<الصح>" data-opts="<JSON الخيارات>"></div> — يتعبّى من الجاهز للدفعة (aiprep.py)، وإذا بعده ما تجهّز يبقى فارغ
+export async function fillOx(root) {
+  for (const el of $$(".qz-ox[data-ox]:not([data-done])", root)) {
+    el.dataset.done = "1";
+    const [b, id] = el.dataset.ox.split("|"), pick = +el.dataset.pick, a = +el.dataset.a;
+    const x = b && id ? await pre(`qb.${b}:${id}`).catch(() => null) : null;
+    if (!x || !Array.isArray(x.o) || !x.o[a]) continue;
+    let O = []; try { O = JSON.parse(el.dataset.opts || "[]"); } catch {}
+    if ((x.a != null && x.a !== a) || (O.length && O.length !== x.o.length)) continue;   // السؤال تعدّل بعد الشرح ← ينتظر شرح الليلة الجاية
+    const nm = (i) => { const t = String(O[i] || "ABCDEFGH"[i] || "").replace(/\s+/g, " ").trim(); return t.length > 44 ? t.slice(0, 42) + "…" : t; };
+    const line = (i, ok) => `<p class="qz-ol ${ok ? "ok" : "no"}"><b>${ok ? "✓" : "✗"} <bdi dir="auto">${esc(nm(i))}</bdi></b> ${bidi(String(x.o[i] || ""))}</p>`;
+    const rest = x.o.map((_, i) => i).filter((i) => i !== a && i !== pick);
+    const fold = "fold" in el.dataset;   // تصفّح الورقة كلها: مطوية حتى القائمة تبقى خفيفة
+    const warn = x.bad ? `<p class="qz-obad">⚠️ الذكاء الاصطناعي يشك إن الجواب المأشّر صح: ${bidi(String(x.fix || ""))} — تأكد من الملزمة، وإذا غلط بلّغ.</p>` : "";
+    el.innerHTML = (fold ? `${warn}<details class="qz-ofd"><summary>🔎 ليش؟ — شرح كل خيار</summary>` : `<p class="qz-oh">🔎 ليش؟</p>${warn}`) + `
+      ${pick >= 0 && pick !== a && x.o[pick] ? line(pick, false) : ""}${line(a, true)}
+      ${x.k ? `<p class="qz-otrap">🪤 <b>فخ الامتحان:</b> ${bidi(String(x.k))}</p>` : ""}
+      ${rest.length ? `<details class="qz-oall"><summary>باقي الخيارات (${rest.length})</summary>${rest.map((i) => line(i, false)).join("")}</details>` : ""}
+      <small class="qz-oft">⚡ جاهز للدفعة (ذكاء اصطناعي${x.r ? "، تراجع" : ""}) — إذا يختلف ويا الملزمة، الملزمة أصح</small>` + (fold ? "</details>" : "");
+  }
+}
+// 🤔 الأسئلة اللي الذكاء الاصطناعي يشك بجوابها المأشّر (للكادر — aiprep.py يكتبها كل ليلة)
+export async function doubts() { const d = await preDoc("doubt").catch(() => null); return (d && Array.isArray(d.items) && d.items) || []; }
+
 /* ---------- الكلام اللي ينشرح من العنصر ---------- */
 const BLOCK = /^(P|LI|DIV|H[1-6]|OL|UL|ARTICLE|SECTION|DETAILS|SUMMARY|TR|BLOCKQUOTE|FIGCAPTION|DD|DT)$/;
 function textOf(el) {
@@ -196,7 +232,7 @@ function headCtx(el) { // أقرب عنوان قبله (بنفس الخانة) �
 function reqOf(el) {
   const cx = el.closest("[data-eli-ctx]");
   const img = el.hasAttribute("data-eli-img") ? (el.dataset.eliImg || (el.querySelector("img") || {}).src || "") : "";
-  return { id: el.dataset.eliId || "", text: el.dataset.eliText || textOf(el), ctx: (cx && cx.dataset.eliCtx) || headCtx(el), img: img ? { url: img } : null, kind: el.dataset.eliKind || "" };
+  return { id: el.dataset.eliId || "", a: el.dataset.eliA != null && el.dataset.eliA !== "" ? +el.dataset.eliA : null, text: el.dataset.eliText || textOf(el), ctx: (cx && cx.dataset.eliCtx) || headCtx(el), img: img ? { url: img } : null, kind: el.dataset.eliKind || "" };
 }
 
 /* ---------- الزر تحت كل كلام إنگليزي ---------- */

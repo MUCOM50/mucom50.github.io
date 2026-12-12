@@ -467,5 +467,6 @@ export function resetAI() { CFG = null; IDX = null; chatOf = null; }
 export function quotaLeft() { return Math.max(0, quota().left); } // طاقة الطالب اليوم (للزون)
 export const DAILY_AI = () => DAILY;
 const emgAI = () => !!(S.pub && S.pub.emg && S.pub.emg.ai && !isStaff()); // 🚨 وضع الطوارئ: المساعد موقوف للطلاب
+export const aiOff = () => emgAI();   // 🚨 الممثلية وكّفت الذكاء الاصطناعي للطلاب (وضع الطوارئ) — الشرح الجاهز للدفعة يبقى يشتغل
 export function useQuota() { if (emgAI()) throw new Error("off"); const q = quota(); if (q.left <= 0) throw new Error("daily"); q.use(); }
 export async function ytKey() { return (await aiCfg()).ytKey || ""; }

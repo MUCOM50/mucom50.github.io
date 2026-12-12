@@ -3,7 +3,7 @@
 import { NOW } from "./data.js";
 import { S, isStaff, isLeader, canLectures, audit, getLecturesOf, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick } from "./ui.js";
-import { quiz, parseQs, shuffle, getIndex, dropCache, qvOp, markQv } from "./qbank.js";
+import { quiz, parseQs, shuffle, getIndex, dropCache, qvOp, markQv, QE } from "./qbank.js";
 // الليدر: رقم نسخة الورقة بنفس دفعة كتابتها أو مسحها (قواعد v6.3). الكادر: state.js يرفعه
 const withQv = async (ops, id) => { if (isStaff()) return S.api.batch(ops); const v = Date.now(); try { await S.api.batch([...ops, qvOp(id, v)]); markQv(id, v); } catch { await S.api.batch(ops); } };
 
@@ -154,7 +154,7 @@ export async function openPaper(pid, subjName = "", onChange = () => {}) {
     const pr = $("#pp-prac", b); if (pr) pr.onclick = () => run(qs, { practice: true });
     const rp = $("#pp-rep", b); if (rp) rp.onclick = () => run(rep, { practice: true });
     const wr = $("#pp-wrong", b); if (wr) wr.onclick = () => run(wrong, { practice: true });
-    const vw = $("#pp-view", b); if (vw) vw.onclick = () => viewAll(qs, name);
+    const vw = $("#pp-view", b); if (vw) vw.onclick = () => viewAll(qs, name, pid);
     $$("[data-sec]", b).forEach((x) => (x.onclick = () => run(qs.filter((q) => (q.sec || "بدون موضوع") === x.dataset.sec), { practice: true })));
     const again = () => { openPaper(pid, subjName, onChange); onChange(); };
     const aq = $("#pp-addq", b); if (aq) aq.onclick = () => addQuestions(pid, d, again);
@@ -164,11 +164,12 @@ export async function openPaper(pid, subjName = "", onChange = () => {}) {
   };
   draw();
 }
-function viewAll(qs, name) {
+function viewAll(qs, name, pid = "") {
   if (needMember()) return;
-  openSheet(`<div class="qz-revw"><h2 dir="auto">${esc(name)}</h2><p class="muted small">الجواب الصح مظلل${qs.some((q) => q.guess) ? " · ⚠️ = الجواب مو من مفتاح رسمي (حله المساعد/الكادر)" : ""}</p>${qs.map((q, n) => `<article class="qr">
+  const sh = openSheet(`<div class="qz-revw"><h2 dir="auto">${esc(name)}</h2><p class="muted small">الجواب الصح مظلل${qs.some((q) => q.guess) ? " · ⚠️ = الجواب مو من مفتاح رسمي (حله المساعد/الكادر)" : ""}</p>${qs.map((q, n) => `<article class="qr"${QE(q, pid)}>
     <p class="muted small">${n + 1}.${q.sec ? ` <span dir="auto">${esc(q.sec)}</span>` : ""}${q.rep ? ` <span class="rep-tag">🔁 تكرر ×${q.rep + 1}</span>` : ""}${q.guess ? ` <span class="warn-tag">⚠️</span>` : ""}</p><h4 dir="auto">${esc(q.q)}</h4>
-    <ul>${q.o.map((o, i) => `<li class="${i === q.a ? "ok" : ""}" dir="auto">${L[i]}. ${esc(o)}</li>`).join("")}</ul>${q.x ? `<p class="qz-x" dir="auto">${esc(q.x)}</p>` : ""}</article>`).join("")}</div>`, "full");
+    <ul>${q.o.map((o, i) => `<li class="${i === q.a ? "ok" : ""}" dir="auto">${L[i]}. ${esc(o)}</li>`).join("")}</ul>${q.x ? `<p class="qz-x" dir="auto">${esc(q.x)}</p>` : ""}${pid && q.id ? `<div class="qz-ox" data-fold data-ox="${esc(pid + "|" + q.id)}" data-pick="-1" data-a="${q.a}" data-opts="${esc(JSON.stringify(q.o || []))}"></div>` : ""}</article>`).join("")}</div>`, "full");
+  import("./eli.js").then((m) => m.fillOx(sh)).catch(() => {});   // 🔎 «ليش؟» مطوية تحت كل سؤال (من الجاهز للدفعة)
 }
 
 /* ---------- الأسئلة المكررة بالمادة كلها ---------- */

@@ -41,7 +41,7 @@ export async function prefetchAll(subjIds, onP = () => {}) {
     if (b && b.qs && b.qs.length) qs += b.qs.length; else fail++;
     onP(i + 1, ids.length);
   }
-  return { banks: ids.length - fail, qs, fail };
+  return { banks: ids.length - fail, qs, fail, ids };
 }
 export const cachedBanks = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith("mucom50.qb.")).length; } catch { return 0; } };
 export const dropCache = (id) => { try { localStorage.removeItem("mucom50.qb." + id); localStorage.removeItem("mucom50.qidx"); } catch {} };
@@ -57,7 +57,7 @@ function record(qid, bid, ok) {
   LS("mucom50.qprog", p);
 }
 // 📕 دفتر أغلاطي: السؤال كامل (بخياراته وشرحه) ينحفظ وقت الغلط، فالمراجعة ما تحتاج تقرا الحزمة مرة ثانية
-const mQ = (q, b) => ({ id: "qb:" + q.id, src: "qb", sid: String(b || "").split("__")[0], tag: q.lecTitle || q.sec || "", q: q.q, o: q.o, ai: q.a, x: [q.x || "", q.img ? "📷 السؤال بيه صورة — تشوفها ببنك الأسئلة" : ""].filter(Boolean).join("\n") });
+const mQ = (q, b) => ({ id: "qb:" + q.id, src: "qb", bid: String(b || ""), sid: String(b || "").split("__")[0], tag: q.lecTitle || q.sec || "", q: q.q, o: q.o, ai: q.a, x: [q.x || "", q.img ? "📷 السؤال بيه صورة — تشوفها ببنك الأسئلة" : ""].filter(Boolean).join("\n") });
 // النقل مرة وحدة: الأسئلة الغلط اللي حزمتها بعدها محفوظة بالتلفون (صفر قراءات)
 export function mistakesOf() {
   const p = prog(), out = [];
@@ -99,6 +99,7 @@ function drawHome(v, cur, idx) {
   v.innerHTML = `<section class="qb">
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${pl(all, "سؤال")} MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
       <div class="lv-acts"><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button>` : ""}</div></header>
+    ${canReview() ? `<div id="q-doubt"></div>` : ""}
     ${canReview() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
     <button class="qb-ai" id="q-ai"><i>🤖</i><span><strong>أسئلة بالذكاء الاصطناعي</strong><small>اختار المادة والملزمة، والمساعد يولّدلك MCQs منها هسة</small></span><b>←</b></button>
     <div class="qb-cards">
@@ -112,6 +113,15 @@ function drawHome(v, cur, idx) {
   </section>`;
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
   const imp = $("#q-imp", v); if (imp) imp.onclick = () => import("./papers.js").then((m) => m.openSmartImport(cur, () => { if (S.tab === "qbank") renderBank($("#view")); }));
+  // 🤔 للكادر: aiprep.py كل ليلة يفحص الجواب المأشّر لكل سؤال — اللي يشك بيه يطلع هنا حتى يتراجع ويا الملزمة
+  const qd = $("#q-doubt", v); if (qd) import("./eli.js").then((m) => m.doubts()).then((L) => {
+    if (!L.length || !qd.isConnected) return;
+    const sec = (b) => { for (const sx of Object.values(idx.subjects || {})) { const x = ((sx || {}).b || {})[b]; if (x) return x.section || b; } return (idx.papers || {})[b] ? "📜 امتحان سابق" : String(b).split("__").pop().replace(/_/g, " "); };
+    qd.innerHTML = `<button class="qb-doubt" id="q-dbt"><i>🤔</i><span><b>${pl(L.length, "سؤال")} الذكاء الاصطناعي يشك بجوابه المأشّر</b><small>راجعها ويا الملزمة — إذا الجواب غلط صلّحه من «المراجعة»</small></span><em>←</em></button>`;
+    $("#q-dbt", qd).onclick = () => openSheet(`<div class="qb-dl"><h2>🤔 أجوبة تحتاج مراجعة</h2><p class="muted small">الذكاء الاصطناعي (وراه مراجعة ثانية) يشوف إن الجواب المأشّر بهالأسئلة ممكن غلط. هذا رأي مو حكم — الملزمة هي المرجع.</p>
+      ${L.map((x) => `<article><small dir="auto">${esc(sec(x.b))}</small><p dir="auto">${esc(x.q)}</p>${Array.isArray(x.o) ? `<ul>${x.o.map((o, i) => `<li class="${i === x.a ? "mk" : ""}" dir="auto">${i === x.a ? "📌 " : ""}${esc(o)}</li>`).join("")}</ul>` : ""}<p class="qz-obad" dir="auto">🤖 ${esc(x.fix)}</p></article>`).join("")}
+      <p class="muted small">📌 = الجواب المأشّر هسة بالبنك.</p></div>`);
+  }).catch(() => {});
   $("#q-ai", v).onclick = () => needMember() || import("./aiq.js").then((m) => m.openAIQ(cur));
   $("#q-daily", v).onclick = () => needMember() || daily(cur, idx);
   $("#q-mock", v).onclick = () => needMember() || mockSetup(cur, idx);
@@ -209,7 +219,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
       <h2>${pct >= 85 ? "ممتاز! 🔥" : pct >= 60 ? "زين 👏 كمّل" : "راجع الموضوع وعيد 💪"}</h2>
       <p class="muted">${ok} صح من ${items.length}${items.some((x) => x.pick === null) ? ` · ${items.filter((x) => x.pick === null).length} بدون جواب` : ""} · ${Math.round((Date.now() - t0) / 60000)} دقيقة</p>
       <div class="row-actions"><button class="btn primary" id="qz-rev">مراجعة الأجوبة</button>${items.some((x) => x.pick !== x.q.a) ? `<button class="btn" id="qz-again">عيد الغلط بس</button>` : ""}</div></div>`;
-    $("#qz-rev", b).onclick = () => review(items, title);
+    $("#qz-rev", b).onclick = () => review(items, title, bid);
     const ag = $("#qz-again", b); if (ag) ag.onclick = () => quiz(items.filter((x) => x.pick !== x.q.a).map((x) => x.q), { title, bid, practice: true, track });
   };
   const draw = () => {
@@ -223,11 +233,13 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
         const cls = show ? (oi === q.a ? "ok" : oi === it.pick ? "bad" : "") : oi === it.pick ? "sel" : "";
         return `<button class="qz-o ${cls}" data-o="${oi}" ${show ? "disabled" : ""}><i>${L[k]}</i><span dir="auto">${esc(q.o[oi])}</span></button>`;
       }).join("")}</div>
-      ${show && q.x ? `<div class="qz-x" dir="auto"${QE(q)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"${QE(q)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
+      ${show && q.x ? `<div class="qz-x" dir="auto"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
+      ${show ? `<div class="qz-ox" data-ox="${esc((q.b || bid) + "|" + q.id)}" data-pick="${it.pick == null ? -1 : it.pick}" data-a="${q.a}" data-opts="${esc(JSON.stringify(q.o || []))}"></div>` : ""}
       <div class="qz-nav"><button class="btn" id="qz-prev" ${i ? "" : "disabled"}>→ السابق</button>
         <button class="lnk" id="qz-rep">بلّغ عن خطأ بالسؤال</button>
         ${i < items.length - 1 ? `<button class="btn primary" id="qz-next" ${practice && !answered ? "disabled" : ""}>التالي ←</button>` : `<button class="btn primary" id="qz-fin">إنهاء</button>`}</div>`;
     if (q.img) import("./slides.js").then((m) => m.hydrateQImgs(b));
+    if (show) import("./eli.js").then((m) => m.fillOx(b)).catch(() => {});   // 🔎 «ليش؟» من الجاهز للدفعة
     $$("[data-o]", b).forEach((x) => (x.onclick = () => { it.pick = +x.dataset.o; draw(); }));
     $("#qz-prev", b).onclick = () => { i--; draw(); };
     const n = $("#qz-next", b); if (n) n.onclick = () => { i++; draw(); };
@@ -238,13 +250,14 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
   draw();
 }
 // 🧒 «اشرحلي ببساطة» (js/eli.js): السؤال وخياراته والجواب الصح والشرح — الزر يطلع بعد ما يبين الجواب
-const QE = (q) => ` data-eli data-eli-kind="q" data-eli-text="${esc(`Q: ${q.q}\n${q.o.map((o, i) => `${"ABCDEF"[i]}) ${o}`).join("\n")}\nCorrect answer: ${q.o[q.a]}${q.x ? `\nExplanation: ${q.x}` : ""}`)}"${q.lecTitle || q.sec ? ` data-eli-ctx="${esc(q.lecTitle || q.sec)}"` : ""}`;
-function review(items, title) {
-  const b = openSheet(`<div class="qz-revw"><h2>مراجعة: <span dir="auto">${esc(title)}</span></h2>${items.map((x, n) => `<article class="qr ${x.pick === x.q.a ? "ok" : "bad"}"${QE(x.q)}>
+export const QE = (q, b = "") => ` data-eli data-eli-kind="q"${b && q.id ? ` data-eli-id="${esc(`qb.${b}:${q.id}`)}" data-eli-a="${+q.a || 0}"` : ""} data-eli-text="${esc(`Q: ${q.q}\n${q.o.map((o, i) => `${"ABCDEF"[i]}) ${o}`).join("\n")}\nCorrect answer: ${q.o[q.a]}${q.x ? `\nExplanation: ${q.x}` : ""}`)}"${q.lecTitle || q.sec ? ` data-eli-ctx="${esc(q.lecTitle || q.sec)}"` : ""}`;
+function review(items, title, bid = "") {
+  const b = openSheet(`<div class="qz-revw"><h2>مراجعة: <span dir="auto">${esc(title)}</span></h2>${items.map((x, n) => `<article class="qr ${x.pick === x.q.a ? "ok" : "bad"}"${QE(x.q, x.q.b || bid)}>
     <p class="muted small">${n + 1}. ${x.pick === x.q.a ? "✓ صح" : x.pick === null ? "بدون جواب" : "✗ غلط"}</p>${x.q.img ? `<div class="qz-img sm" data-qimg="${esc(x.q.img)}"></div>` : ""}<h4 dir="auto">${esc(x.q.q)}</h4>
     <ul>${x.q.o.map((o, i) => `<li class="${i === x.q.a ? "ok" : i === x.pick ? "bad" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ul>
-    ${x.q.x ? `<p class="qz-x" dir="auto">${esc(x.q.x)}</p>` : ""}${x.pick !== x.q.a ? `<button class="btn sm ghost qr-ask" data-n="${n}">🤖 ليش؟ اسأل المساعد</button>` : ""}</article>`).join("")}</div>`, "full");
+    ${x.q.x ? `<p class="qz-x" dir="auto">${esc(x.q.x)}</p>` : ""}<div class="qz-ox" data-ox="${esc((x.q.b || bid) + "|" + x.q.id)}" data-pick="${x.pick == null ? -1 : x.pick}" data-a="${x.q.a}" data-opts="${esc(JSON.stringify(x.q.o || []))}"></div>${x.pick !== x.q.a ? `<button class="btn sm ghost qr-ask" data-n="${n}">🤖 بعدك محتار؟ اسأل المساعد</button>` : ""}</article>`).join("")}</div>`, "full");
   if (items.some((x) => x.q.img)) import("./slides.js").then((m) => m.hydrateQImgs(b));
+  import("./eli.js").then((m) => m.fillOx(b)).catch(() => {});
   // 🤖 الغلطة تنشرح: المساعد ياخذ السؤال وجوابه ويرجع لملزمة المحاضرة نفسها (إذا السؤال مربوط بمحاضرة)
   $$(".qr-ask", b).forEach((bt) => (bt.onclick = async () => {
     const x = items[+bt.dataset.n], L = "ABCDEFG";

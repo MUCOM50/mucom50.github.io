@@ -21,8 +21,10 @@
 // 📜 أسئلة السنوات السابقة (طلب حسن 2026-12-10، ملف دفعة 49): pq=1 إجا بامتحانات سابقة · y49=1 صورة/سؤال من الملف نفسه (الجواب مدقق على الملازم)
 //    · fix = وين ملف الدفعة 49 غلط (يطلع ويا الجواب). خانة «📜 أسئلة السنوات السابقة»، علامة على المحطات، ووزن أكبر بالتجريبي.
 import { S, vcached, vcGet, vcDrop, pv, isGone, needMember, isStaff, doneSet } from "./state.js";
-import { $, $$, esc, openSheet } from "./ui.js";
+import { $, $$, esc, openSheet, toast } from "./ui.js";
+import { needNet } from "./net.js";
 import * as MB from "./mistakes.js";
+import { bidiHTML } from "./eli.js";
 
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 const BR = { bac: "Bacteriology", vir: "Virology", imm: "Immunology" };
@@ -846,7 +848,7 @@ function mockSetup(back = home) {
 function resumeRun(back = home) {
   const r = runOf(ID, "run"), path = r && D && pIn(r.M && r.M.path);
   if (!r || !path) { runDrop("run"); return home(); }
-  const M = { start: r.M.start, end: r.M.end, path, res: r.M.res || {}, ans: r.M.ans || {}, br: r.M.br || {}, mk: r.M.mk || null, t0: r.M.t0 || Date.now() };
+  const M = { start: r.M.start, end: r.M.end, path, res: r.M.res || {}, ans: r.M.ans || {}, br: r.M.br || {}, mk: r.M.mk || null, ai: r.M.ai && r.M.ai.g ? r.M.ai : null, t0: r.M.t0 || Date.now() };
   if (r.kind !== "ospe") return mock(+r.sec || 0, back, { M, p: +r.p || 0 });
   const c = { ...ocfg(), ...(r.c || {}) };
   if (c.snd) { const a = actx(); if (a && a.resume) a.resume().catch(() => {}); }
@@ -970,7 +972,7 @@ function ospe(c, back = home, R0 = null) {
   let FF = null;
   const TMH = (t) => `<div class="os-tmr"><div class="stn-tm"><i></i><span></span></div><button class="os-ff" id="os-ff">${t}</button></div>`;
   // 💾 كل شي ينحفظ بالتلفون أول بأول: المحطة، الوقت الباقي، اللي كتبته، ورقة البنچ، وتصحيحك
-  const snap = (ph, left = 0) => runPut("run", { kind: "ospe", c, p, ph, left: Math.max(0, Math.round(left * 10) / 10), M: { start: M.start, end: M.end, path: pOut(M.path), ans: M.ans, br: M.br, mk: M.mk || null, t0: M.t0 } });
+  const snap = (ph, left = 0) => runPut("run", { kind: "ospe", c, p, ph, left: Math.max(0, Math.round(left * 10) / 10), M: { start: M.start, end: M.end, path: pOut(M.path), ans: M.ans, br: M.br, mk: M.mk || null, ai: M.ai || null, t0: M.t0 } });
   M.sv = () => snap("mark");
   const soon = () => { clearTimeout(KT); KT = setTimeout(() => { if (cur) snap(cur.ph, cur.left()); }, 350); };
   // الرجوع بنص الامتحان: ضغطتين (مثل ما تطلع من القاعة) — وهالطلعة تلغيه (ينمسح من التلفون)
@@ -1055,6 +1057,39 @@ function ospe(c, back = home, R0 = null) {
 }
 // ✍️ التصحيح: كل فرع Spot درجة (✓ 1 · ½ · ✗ 0)، الـ Oral درجتين، والمحطة العملية من ورقة الممتحن (درجتين بأنصاف — الغلطة الأساسية = نص درجة بالأكثر)
 const benchMk = (r) => (!r ? 0 : Math.min(r.crit.length ? 0.5 : 2, Math.round(r.sc * 4) / 2));
+// 🤖 «صحّحلي» (طلب حسن 2026-12-12): الذكاء الاصطناعي يصحّح كل فرع كتبه الطالب مقابل الجواب النموذجي مثل الممتحن —
+//    طلب واحد للورقة كلها (ai.js: الطابور)، الدرجة اقتراح والطالب يغيّرها، وسطر يگول شنو الصح وشنو الناقص. محتوى بس (ولا اسم).
+const GRADE_SYS = `You are a strict but fair examiner for the practical exam (OSPE / spot stations and orals) of 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
+Each item has: the station question, the MODEL ANSWER (from the department handout — the reference) and the STUDENT ANSWER.
+Grade each item exactly like the real examiner:
+- Spot items (max 1): 1 = correct and complete (the key name/concept is right; a small spelling slip in a common word is fine, but a wrong organism, medium, stain, test, instrument or genus/species = wrong); 0.5 = partly correct or incomplete (right idea but a required part missing, or right genus with wrong species); 0 = wrong, irrelevant or empty.
+- Oral items (max 2): 2 = all main points of the model answer; 1 = about half the points or the main idea without the needed details; 0 = wrong or almost nothing.
+Judge meaning, not wording. Never credit anything the student did not write. Correct extra facts are not penalized but earn no extra marks. If the student contradicts the model answer, that part is wrong.
+For each item write "why" in Iraqi Arabic (medical terms in English, max 25 words): what was right and exactly what is missing or wrong.
+Reply with JSON only: {"<id>": {"m": <mark>, "why": "<reason>"}, ...} — include every id.`;
+const GRADE_DAY = 15;
+function gradeQuota() { const d = new Date().toDateString(); let q = {}; try { q = JSON.parse(localStorage.getItem("mucom50.spot.aiq") || "{}"); } catch {} if (q.d !== d) q = { d, n: 0 };
+  return { left: GRADE_DAY - q.n, use: () => { q.n++; try { localStorage.setItem("mucom50.spot.aiq", JSON.stringify(q)); } catch {} } }; }
+// items: [{id, kind: "spot"|"oral", max, q, key, ans, ctx}] ← { [id]: { m, why } }
+async function aiGrade(items, onWait) {
+  const ai = await import("./ai.js");
+  if (ai.aiOff && ai.aiOff()) throw Object.assign(new Error("emg"), { code: "emg" });
+  if (!(await ai.aiReady().catch(() => false))) throw Object.assign(new Error("nokey"), { code: "nokey" });
+  const text = `${D.title || "Practical exam"} — grade these items:\n` + JSON.stringify(items.map((x) => ({ id: x.id, type: x.kind, max: x.max, context: x.ctx || "", question: x.q, model_answer: x.key, student_answer: x.ans })), null, 1);
+  const raw = await ai.geminiRaw([{ role: "user", parts: [{ text }] }], GRADE_SYS, { json: true, max: 3500, think: 512, onWait });
+  let j = null; const t = String(raw).replace(/^```(?:json)?\s*|\s*```$/g, "");
+  try { j = JSON.parse(t); } catch { const mm = t.match(/\{[\s\S]*\}/); try { j = mm ? JSON.parse(mm[0]) : null; } catch {} }   // كلام زايد حوالين الـ JSON
+  if (!j || typeof j !== "object") throw new Error("bad-json");
+  const out = {};
+  for (const x of items) {
+    const r = j[x.id] || j[String(x.id)]; if (!r || r.m == null) continue;
+    const mv = parseFloat(String(r.m).replace("½", "0.5")); if (!Number.isFinite(mv)) continue;   // «½» أو "0.5" نص — يتقبل؛ غيره ما ينحط
+    const allowed = x.max === 2 ? [0, 1, 2] : [0, 0.5, 1], m = allowed.reduce((a, b) => (Math.abs(b - mv) < Math.abs(a - mv) ? b : a), 0);
+    out[x.id] = { m, why: String(r.why || "").slice(0, 220) };
+  }
+  return out;
+}
+
 function marking(M, c, back) {
   const byNo = {}; M.path.forEach((q) => { if (!q.rest) byNo[q.no] = q; });
   const nos = Object.keys(byNo).map(Number).sort((a, b) => a - b), mxOf = (q) => (q.t === "spot" ? q.it.q.length : 2);
@@ -1062,7 +1097,13 @@ function marking(M, c, back) {
   if (M.sv) M.sv();   // 💾 التصحيح ينحفظ بالتلفون — إذا طلعت ترجع لنفس الورقة
   const sum = () => nos.reduce((a, n) => a + M.mk[n].reduce((b, v) => b + (v || 0), 0), 0), mx = nos.reduce((a, n) => a + mxOf(byNo[n]), 0), left = () => nos.reduce((a, n) => a + M.mk[n].filter((v) => v == null).length, 0);
   const btns = (n, i, vals) => `<div class="os-btns" role="group">${vals.map(([v, t]) => `<button class="${M.mk[n][i] === v ? "on" : ""} ${v === 0 ? "z" : ""}" data-n="${n}" data-i="${i}" data-v="${v}">${t}</button>`).join("")}</div>`;
-  const yours = (n, i) => { const a = String((M.ans[n] || [])[i] || "").trim(); return c.write ? `<p class="os-your" dir="ltr">${a ? esc(a) : "<span class='muted'>— ما كتبت شي</span>"}</p>` : ""; };
+  const yours = (n, i) => { const a = String((M.ans[n] || [])[i] || "").trim(), g = M.ai && M.ai.g && M.ai.g[`${n}:${i}`];
+    return c.write ? `<p class="os-your" dir="ltr">${a ? esc(a) : "<span class='muted'>— ما كتبت شي</span>"}</p>${g ? `<p class="os-ain ${g.m === 0 ? "no" : g.m >= (g.max || 1) ? "ok" : "half"}" dir="rtl">🤖 <b>${g.m === 0 ? "✗" : g.m >= (g.max || 1) ? "✓" : "½"} <bdi dir="ltr">${g.m}/${g.max || 1}</bdi></b> ${bidiHTML(g.why)}</p>` : ""}` : ""; };
+  // 🤖 الفروع اللي كتبها الطالب (الفارغ صفر أصلاً)
+  const toGrade = () => { const L = []; nos.forEach((n) => { const q = byNo[n], A = M.ans[n] || []; if (q.t === "spot") q.it.q.forEach((qq, i) => { const a = String(A[i] || "").trim(); if (a) L.push({ id: `${n}:${i}`, kind: "spot", max: 1, q: qq, key: q.it.a[i] || "", ans: a, ctx: `Lab ${q.it.lab}${D.labs && D.labs[q.it.lab] ? ": " + D.labs[q.it.lab] : ""}` }); });
+    else if (q.t === "oral") { const a = String(A[0] || "").trim(); if (a) L.push({ id: `${n}:0`, kind: "oral", max: 2, q: q.it.q, key: q.it.a, ans: a }); } }); return L; };
+  const aiBox = () => !c.write ? "" : M.ai && M.ai.g ? `<div class="os-ai done"><b>🤖 صحّحها الذكاء الاصطناعي</b><span>حط درجة لـ ${pl(Object.keys(M.ai.g).length, "جواب")} مثل الممتحن — راجعها وغيّر اللي تشوفه. التصحيح الحقيقي يقرره الفرع.</span></div>`
+    : `<div class="os-ai"><button class="btn primary block" id="os-ai">🤖 صحّحلي بالذكاء الاصطناعي</button><small class="muted">يقارن كل جواب كتبته بالجواب النموذجي مثل الممتحن، ويحط الدرجة ويگلك شنو الناقص — وانت تكدر تغيّرها.</small><p class="os-aiw" id="os-aiw" hidden></p></div>`;
   const row = (n) => {
     const q = byNo[n], m = M.mk[n].reduce((b, v) => b + (v || 0), 0), mxx = mxOf(q);
     if (q.t === "bench") { const r = M.br[n]; return `<article class="os-mk"><div class="os-mh"><b>محطة ${n}</b><span>🧫 Handling</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div><p dir="auto" class="muted small">${r ? `ورقة الممتحن: <bdi dir="ltr">${Math.round(r.sc * 100)}%</bdi> · ${r.pass ? "✓ عبرت" : "✗ ما عبرت"}${r.crit.length ? " · غلطة أساسية" : ""} — الدرجة من الورقة نفسها.` : "ما سلّمت — صفر."}</p>${r ? `<button class="btn ghost" data-sheet="${n}">📋 شوف ورقة الممتحن</button>` : ""}</article>`; }
@@ -1074,13 +1115,30 @@ function marking(M, c, back) {
   const paint = (keepY) => {
     const y = keepY ? R.scrollTop : 0, sh = R.closest(".sheet"), sy = sh ? sh.scrollTop : 0, L = left();
     view(`${bar("✍️ صحّح ورقتك")}<div class="os-tot"><b><bdi dir="ltr">${sum()} / ${mx}</bdi></b><span>${L ? `باقي ${L} ما صححته` : "✓ كلشي مصحح"}</span></div>
-      <p class="muted small">قارن جوابك بالجواب النموذجي وكون عادل مثل الممتحن: ✓ كامل · ½ ناقص · ✗ غلط.${c.write ? " الفارغ ينحسب صفر." : ""}</p>
-      ${nos.map(row).join("")}<button class="btn primary block" id="os-done" ${L ? "disabled" : ""}>${L ? `صحّح الباقي (${L})` : "✓ خلصت التصحيح — طلّع النتيجة"}</button>`, back);
+      <p class="muted small">قارن جوابك بالجواب النموذجي وكون عادل مثل الممتحن: ✓ كامل · ½ ناقص · ✗ غلط.${c.write ? " الفارغ ينحسب صفر." : " (المرة الجاية فعّل «✍️ أكتب أجوبتي» حتى الذكاء الاصطناعي يصحّحلك.)"}</p>
+      ${aiBox()}${nos.map(row).join("")}<button class="btn primary block" id="os-done" ${L ? "disabled" : ""}>${L ? `صحّح الباقي (${L})` : "✓ خلصت التصحيح — طلّع النتيجة"}</button>`, back);
     if (keepY) { R.scrollTop = y; if (sh) sh.scrollTop = sy; }
     bindFig(R);
     $$("[data-v]", R).forEach((b) => (b.onclick = () => { M.mk[b.dataset.n][+b.dataset.i] = +b.dataset.v; if (M.sv) M.sv(); paint(true); }));
     $$("[data-sheet]", R).forEach((b) => (b.onclick = () => import("./bench.js").then((BN) => { view(`${bar("📋 ورقة الممتحن")}${BN.resultHTML(D.bench, M.br[b.dataset.sheet])}<button class="btn block" id="os-bk">رجوع للتصحيح</button>`, () => paint()); BN.bindResult(R); $("#os-bk", R).onclick = () => paint(); })));
     const d = $("#os-done", R); if (d) d.onclick = () => { if (!left()) osResult(M, c, back); };
+    const ab = $("#os-ai", R); if (ab) ab.onclick = async () => {
+      if (needNet("التصحيح بالذكاء الاصطناعي") || needMember()) return;
+      const L = toGrade(); if (!L.length) return toast("ما كتبت أي جواب — الفارغ ينحسب صفر");
+      const Q = gradeQuota(); if (Q.left <= 0) return toast(`خلص حد اليوم (${GRADE_DAY} تصحيح) — يرجع باچر`, "err");
+      const w = $("#os-aiw", R); ab.disabled = true; ab.textContent = "⏳ دا يصحّح ورقتك…";
+      try {
+        const g = await aiGrade(L, ({ ms }) => { if (w) { w.hidden = false; w.textContent = `⏳ ضغط على الذكاء الاصطناعي — دورك بعد ~${Math.max(1, Math.round(ms / 1000))} ثانية…`; } });
+        if (!Object.keys(g).length) throw new Error("empty");
+        L.forEach((x) => { if (g[x.id]) g[x.id].max = x.max; });
+        M.ai = { at: Date.now(), g }; Q.use();
+        for (const [id, r] of Object.entries(g)) { const [n, i] = id.split(":").map(Number); if (M.mk[n] && M.mk[n][i] == null) M.mk[n][i] = r.m; } // اللي صحّحه الطالب بنفسه يبقى
+        if (M.sv) M.sv(); paint(true); toast("🤖 خلص التصحيح — راجع الدرجات");
+      } catch (e) {
+        console.warn("aiGrade", e); ab.disabled = false; ab.textContent = "🤖 صحّحلي بالذكاء الاصطناعي";
+        toast(e.code === "nokey" ? "الذكاء الاصطناعي مو مفعّل بعد" : e.code === "emg" ? "⏸️ الذكاء الاصطناعي موقوف مؤقتاً بسبب ضغط — صحّح بنفسك هسة" : e.offline ? "📶 يحتاج نت" : "ما كدرت أصحّح هسة — جرّب بعد شوية", "err");
+      }
+    };
   };
   paint();
 }

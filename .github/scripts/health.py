@@ -208,6 +208,10 @@ try:
     chk("ai:spread", True, f"الذكاء الاصطناعي: {1 + len(_xs) + (1 if AI.get('fbKey') else 0) if AI.get('key') else len(_xs)} مزوّد يتوزع عليهم الضغط"
         + ("" if _xs or AI.get("fbKey") else " — 💡 ضيف مفتاح Groq أو Cerebras مجاني حتى الضغط يتوزع"))
 except Exception as e: print("ai check:", type(e).__name__)
+try:   # 🤔 أسئلة البنك اللي الذكاء الاصطناعي يشك بجوابها المأشّر (aiprep.py) — معلومة للكادر، بدون إشعار
+    _dq = (db.document("qbank/_eli_doubt").get().to_dict() or {}).get("items") or []
+    if _dq: chk("ai:doubt", True, f"🤔 {len(_dq)} سؤال بالبنك الذكاء الاصطناعي يشك بجوابه المأشّر — تنراجع من بنك الأسئلة (يطلع للكادر)")
+except Exception as e: print("doubt check:", type(e).__name__)
 alerts = dict(H.get("alerts") or {}); bad = {c["k"]: c for c in checks if not c["ok"]}
 alert_lines, ts = [], now.isoformat()
 for k, c in bad.items():

@@ -40,7 +40,7 @@ export function add(it, { quiet = false, keep = false } = {}) {
   if (keep && cur) return; // النقل من التقدّم القديم: ما يرجّع غلطة موجودة للصفر
   m.items[it.id] = {
     id: it.id, src: it.src || "qb", sk: it.sk || (cur && cur.sk) || "", sid: it.sid || (cur && cur.sid) || "", tag: clip(it.tag, 120),
-    q: clip(it.q, 1200), a: clip(it.a || (it.o ? it.o[+it.ai || 0] : ""), 1600), x: clip(it.x, 800), ...(it.o ? { o: it.o.map((s) => clip(s, 300)).slice(0, 6), ai: +it.ai || 0 } : {}), ...(it.img ? { img: clip(it.img, 200) } : {}),
+    q: clip(it.q, 1200), a: clip(it.a || (it.o ? it.o[+it.ai || 0] : ""), 1600), x: clip(it.x, 800), ...(it.o ? { o: it.o.map((s) => clip(s, 300)).slice(0, 6), ai: +it.ai || 0 } : {}), ...(it.img ? { img: clip(it.img, 200) } : {}), ...(it.bid || (cur && cur.bid) ? { bid: clip(it.bid || cur.bid, 200) } : {}),   // 🔎 حزمة البنك: «ليش؟» و🧒 الجاهز
     at: cur ? cur.at : now, last: now, box: 0, due: now, w: ((cur && cur.w) || 0) + 1, n: (cur && cur.n) || 0
   };
   if (!it.sk && it.sid) subjKeyOf(it.sid).then((k) => { const y = db().items[it.id]; if (k && y && !y.sk) { y.sk = k; save(); } });
@@ -144,13 +144,17 @@ function review(el, Q, back) {
       <div id="mbk-ans"></div></div>`;
     const im = $("#mbk-im", el); if (im) im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${esc(x.img)}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); };
     const ans = $("#mbk-ans", el);
-    const eli = () => ` data-eli data-eli-kind="${mcq ? "q" : "station"}" data-eli-text="${esc(mcq ? `Q: ${x.q}\nCorrect answer: ${x.o[x.ai]}${x.x ? `\nExplanation: ${x.x}` : ""}` : `${x.q}\nA: ${x.a}${x.x ? `\nNote: ${x.x}` : ""}`)}"${x.img ? ` data-eli-img="${esc(x.img)}"` : ""}${x.tag ? ` data-eli-ctx="${esc(x.tag)}"` : ""}`;
+    const qid = String(x.id || "").startsWith("qb:") ? x.id.slice(3) : "";
+    // 🔎 «ليش؟» (شرح كل خيار) + 🧒 الجاهز للدفعة — للأسئلة اللي انحفظت ويا حزمتها (bid)
+    const ox = (pick) => (x.bid && qid ? `<div class="qz-ox" data-ox="${esc(x.bid + "|" + qid)}" data-pick="${pick}" data-a="${x.ai}" data-opts="${esc(JSON.stringify(x.o || []))}"></div>` : "");
+    const eli = () => ` data-eli${x.bid && qid ? ` data-eli-id="${esc(`qb.${x.bid}:${qid}`)}" data-eli-a="${+x.ai || 0}"` : ""} data-eli-kind="${mcq ? "q" : "station"}" data-eli-text="${esc(mcq ? `Q: ${x.q}\nCorrect answer: ${x.o[x.ai]}${x.x ? `\nExplanation: ${x.x}` : ""}` : `${x.q}\nA: ${x.a}${x.x ? `\nNote: ${x.x}` : ""}`)}"${x.img ? ` data-eli-img="${esc(x.img)}"` : ""}${x.tag ? ` data-eli-ctx="${esc(x.tag)}"` : ""}`;
     const next = (good) => { if (!rep) { grade(x.id, good); if (good) ok++; } if (!good && !again.has(x.id)) { again.add(x.id); Q.push(x); } k++; draw(); };
     if (mcq) $$("[data-o]", el).forEach((b) => (b.onclick = () => {
       const good = +b.dataset.o === x.ai;
       $$("[data-o]", el).forEach((y) => { y.disabled = true; if (+y.dataset.o === x.ai) y.classList.add("ok"); else if (y === b) y.classList.add("no"); });
-      ans.innerHTML = `<div class="mbk-a ${good ? "ok" : "no"}"${eli()}><b>${good ? "✓ صح" : "✗ غلط"}</b>${x.x ? `<p dir="auto">${nl(x.x)}</p>` : ""}</div><button class="zx-go" id="mbk-nx">${k + 1 < Q.length ? "التالي ←" : "النتيجة"}</button>`;
+      ans.innerHTML = `<div class="mbk-a ${good ? "ok" : "no"}"${eli()}><b>${good ? "✓ صح" : "✗ غلط"}</b>${x.x ? `<p dir="auto">${nl(x.x)}</p>` : ""}</div>${ox(+b.dataset.o)}<button class="zx-go" id="mbk-nx">${k + 1 < Q.length ? "التالي ←" : "النتيجة"}</button>`;
       $("#mbk-nx", el).onclick = () => next(good);
+      import("./eli.js").then((m) => m.fillOx(el)).catch(() => {});
     }));
     else $("#mbk-show", el).onclick = () => {
       $("#mbk-show", el).remove();
