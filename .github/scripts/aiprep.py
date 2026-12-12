@@ -62,6 +62,17 @@ def items_of(doc, sid):
                         "h": hashlib.sha1((ctx + "␞" + text).encode("utf-8")).hexdigest()[:16]})
     return out
 
+# الجواب لازم {id: نص}؛ نتسامح ويا الأشكال القريبة (قائمة، «ITEM s:x»، نص بقائمة أسطر)
+def norm_map(d):
+    if isinstance(d, list): d = {str(x.get("id") or x.get("key") or ""): x.get("text") or x.get("explanation") or "" for x in d if isinstance(x, dict)}
+    if not isinstance(d, dict): return {}
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, dict): v = v.get("text") or v.get("explanation") or ""
+        if isinstance(v, list): v = "\n".join(map(str, v))
+        if isinstance(v, str): out[re.sub(r"^(?:#+\s*)?ITEM\s+", "", str(k).strip(), flags=re.I).strip()] = v
+    return out
+
 def ok_out(t):
     return isinstance(t, str) and (t.startswith("🤔") or ("💡" in t and re.search(r"[؀-ۿ]{3}", t) and 50 <= len(t) <= 1600))
 def clean(t): return re.sub(r"\n{2,}", "\n", re.sub(r"\*\*|__|^#+\s*", "", str(t or ""), flags=re.M)).strip()
@@ -161,9 +172,10 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print):
             b = need[i:i + BATCH]
             draft, m1 = G.call(parts_for(b), GEN_SYS, think=1024)
             if not draft: total["fail"] += len(b); log(f"  batch {i // BATCH + 1}: no answer"); continue
-            draft = {k: clean(x) for k, x in draft.items() if isinstance(x, str)}
+            draft = {k: clean(x) for k, x in norm_map(draft).items()}
             good = [it for it in b if ok_out(draft.get(it["id"]))]
             fin, m2 = (G.call(parts_for(good, review=draft), REV_SYS, think=1024) if good else (None, None))
+            fin = norm_map(fin) if fin else None
             fixed = 0
             for it in good:
                 r = clean((fin or {}).get(it["id"], "")) if fin else ""
