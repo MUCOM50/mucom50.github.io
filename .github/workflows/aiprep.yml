@@ -1,0 +1,39 @@
+# 🧒 «جاهز مسبقاً»: كل ليلة يولّد شرح «اشرحلي ببساطة» لكل محتوى خانات الامتحان العملي بأقوى نموذج، ويراجعه، ويحفظه للدفعة كلها
+#   (qbank/_eli_<id>) — الطالب يفتحه فوراً وبدون نت وبدون ما يضغط على الذكاء الاصطناعي وقت الامتحان. شوف .github/scripts/aiprep.py
+#   السجل العام أرقام بس (ولا نص ولا جواب ولا مفتاح). تشغيل يدوي = عدّل .github/ai/prep.json بـ commit.
+name: aiprep
+on:
+  schedule:
+    - cron: "17 23 * * *"     # 2:17 بالليل ببغداد (أقل ضغط)
+  push:
+    branches: [main]
+    paths: [".github/ai/prep.json"]
+  workflow_run:
+    workflows: [qimport]      # محتوى المحاكي تغيّر ← نولّد الجديد بس (العنصر اللي ما تغيّر ما ينعاد)
+    types: [completed]
+permissions: {}
+concurrency: { group: aiprep, cancel-in-progress: false }
+jobs:
+  prep:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions: { contents: read }
+    steps:
+      - name: Check secret
+        id: chk
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, sparse-checkout: "/.github/\n/js/eli.js\n/data/", sparse-checkout-cone-mode: false }
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - if: steps.chk.outputs.ok == '1'
+        name: Install locked deps (hash-verified)
+        run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - if: steps.chk.outputs.ok == '1'
+        name: Prepare explanations
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: python3 .github/scripts/aiprep.py

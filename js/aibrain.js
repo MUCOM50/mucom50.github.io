@@ -1,6 +1,6 @@
 // 🧠 «دماغ» المساعد الذكي — دوال بدون واجهة (تنفحص بـ node):
 // نوع السؤال، اختيار المحاضرات المتعلقة بالسؤال، ذاكرة الأجوبة بالتلفون، واتصال Gemini (وقت محدد + بث + تفكير محدود + تبديل النموذج)
-import { GEM_FALLBACK, cooled, cool, byCool, tfetch, retryable, httpErr } from "./aiproviders.js";
+import { GEM_FALLBACK, cooled, cool, byCool, tfetch, retryable, httpErr, q429, busyErr } from "./aiproviders.js";
 
 /* ---------- تطبيع النص (عربي/إنكليزي) ---------- */
 export const norm = (s) => String(s || "").toLowerCase()
@@ -109,15 +109,15 @@ export async function gemGen(key, model, body, { ms = 45000, onText = null, thin
         throw httpErr(0, why === "SAFETY" ? "safety" : "empty stream");
       }
       j = await r.json().catch(() => ({}));
-    } catch (e) { if (!first) first = e; if (!retryable(e) && !(gem && e.status === 400)) throw e; if (e.status === 429) cool(key, m, e); continue; }
+    } catch (e) { if (!first || (!busyErr(first) && busyErr(e))) first = e; if (!retryable(e) && !(gem && e.status === 400)) throw e; if (e.status === 429) cool(key, m, e); continue; }
     if (r.ok) {
       const c = (j.candidates || [])[0] || {};
       const text = (c.content?.parts || []).filter((x) => !x.thought).map((x) => x.text || "").join("").trim();
       if (text) return { text, model: m, cut: c.finishReason === "MAX_TOKENS" };
       const e = httpErr(0, c.finishReason === "SAFETY" ? "safety" : "empty"); if (!first) first = e; continue;
     }
-    const e = httpErr(r.status, String((j.error && j.error.message) || r.status)); if (!first || (first.status === 404 && r.status !== 404)) first = e;
-    if (r.status === 429) cool(key, m, e);
+    const e = httpErr(r.status, String((j.error && j.error.message) || r.status)); if (!first || (first.status === 404 && r.status !== 404) || (!busyErr(first) && busyErr(e))) first = e;
+    if (r.status === 429) { e.q = q429(j); cool(key, m, e); }   // بالضبط شكد Google تريد ننتظر (حد الدقيقة / اليوم)
     if (!retryable(e) && !(gem && r.status === 400)) throw e;   // Gemma قديم ما يقبل شي (صورة مثلاً): نجرب اللي بعده
   }
   throw first || httpErr(0, "no-model");

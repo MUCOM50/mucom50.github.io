@@ -3,7 +3,7 @@
 #  2) الأخطاء اللي صارت بتلفونات الطلبة (diag) → إشعار للممثل إذا اكو شي جديد
 #  3) تنبيه إذا الاستهلاك قرّب من حد الخطة المجانية
 #  النتيجة تنكتب بـ config/health ويشوفها الكادر بلوحة «🩺 صحة المنصة»
-import os, json, urllib.request, urllib.parse
+import os, json, urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 import firebase_admin
@@ -104,11 +104,13 @@ def gh(path):
 WATCH = [("push.yml", "الإشعارات", 150), ("anns.yml", "النسخة الثابتة للتبليغات والمحتوى", 150),
          ("backup.yml", "النسخ الاحتياطي اليومي", 27 * 60), ("news.yml", "الأخبار الطبية", 27 * 60),
          ("isle.yml", "جزيرة الكنز (تحدي اليوم والتصحيح)", 150),
-         ("pages.yml", "فحص الموقع قبل النشر", 30 * 24 * 60, 1)]   # 4) أول فشل ينبّه (تحديث فيه خطأ ما ينشر)
+         ("pages.yml", "فحص الموقع قبل النشر", 30 * 24 * 60, 1),   # 4) أول فشل ينبّه (تحديث فيه خطأ ما ينشر)
+         ("aiprep.yml", "شرح «🧒» الجاهز للدفعة (يتولّد كل ليلة)", 27 * 60)]
 for wf, label, maxmin, *mf in WATCH:
     try:
         runs = gh(f"actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true").get("workflow_runs", [])
         done = [r for r in runs if r.get("status") == "completed"]
+        if not done: continue   # workflow جديد ما خلص ولا تشغيل بعد: لا تنبيه كاذب
         okr = [r for r in done if r.get("conclusion") == "success"]
         last_ok = datetime.fromisoformat(okr[0]["updated_at"].replace("Z", "+00:00")) if okr else None
         fails = 0
@@ -178,6 +180,34 @@ try:
         notes.append(f"📝 قواعد Firestore تغيّرت: صارت {lab} (نُشرت {upd} UTC). إذا مو انت أو الفريق نشرها، افتح Firebase ← Firestore ← Rules وراجع فوراً.")
     rules_sha = rh
 except Exception as e: print("rules check:", type(e).__name__)
+# 🧠 الذكاء الاصطناعي (2026-12-12، «يتحمل الضغط»): كل مفتاح يشتغل؟ — فحص بدون ما نصرف من حصة التوليد
+#    (معلومات النموذج / قائمة النماذج بس). المفتاح يروح بالـ header وما ينطبع. مفتاح وقف = إشعار لتلفونك (بعد ساعة، حتى ما ينبّه على عطل لحظي)
+try:
+    AI = db.document("config/ai").get().to_dict() or {}
+    def _probe(url, hd):
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "mucom50-health", **hd}), timeout=20); return r.status
+        except urllib.error.HTTPError as e: return e.code
+        except Exception: return 0
+    WHY = {400: "المفتاح غلط", 401: "المفتاح غلط", 403: "المفتاح موقوف أو الخدمة مو مفعّلة", 404: "اسم النموذج غلط", 429: "خالص حده هسة (يرجع وحده)"}
+    if AI.get("key") and AI.get("enabled") is not False:
+        _m = str(AI.get("model") or "gemini-flash-latest")[:60]
+        _c = _probe(f"https://generativelanguage.googleapis.com/v1beta/models/{_m}", {"x-goog-api-key": AI["key"]})
+        chk("ai:gemini", _c in (200, 429), f"الذكاء الاصطناعي (Gemini · {_m}): " + ("يشتغل ✓" if _c == 200 else WHY.get(_c, f"ما يرد ({_c})"))
+            + ("" if _c in (200, 429) else " — بدّله من الإدارة ← الإعدادات ← المساعد الذكي"), grace=1)
+    elif AI.get("enabled") is False: chk("ai:gemini", True, "الذكاء الاصطناعي: موقّف من الإعدادات")
+    else: chk("ai:gemini", False, "الذكاء الاصطناعي: ماكو مفتاح Gemini بالإعدادات", once=True)
+    _xs = [x for x in (AI.get("extra") or []) if isinstance(x, dict) and x.get("key") and not x.get("off")]
+    for _i, x in enumerate(_xs):
+        _n = str(x.get("name") or x.get("preset") or f"مزوّد {_i + 1}")[:30]
+        if x.get("kind") == "anthropic": _u, _h = "https://api.anthropic.com/v1/models", {"x-api-key": x["key"], "anthropic-version": "2023-06-01"}
+        else: _u, _h = re.sub(r"/chat/completions/?$", "", str(x.get("url") or "")) + "/models", {"Authorization": f"Bearer {x['key']}"}
+        if not _u.startswith("https://"): continue
+        _c = _probe(_u, _h)
+        chk(f"ai:x{_i}", _c in (200, 429), f"مزوّد ذكاء إضافي ({_n}): " + ("يشتغل ✓" if _c == 200 else WHY.get(_c, f"ما يرد ({_c})")), grace=2)
+    chk("ai:spread", True, f"الذكاء الاصطناعي: {1 + len(_xs) + (1 if AI.get('fbKey') else 0) if AI.get('key') else len(_xs)} مزوّد يتوزع عليهم الضغط"
+        + ("" if _xs or AI.get("fbKey") else " — 💡 ضيف مفتاح Groq أو Cerebras مجاني حتى الضغط يتوزع"))
+except Exception as e: print("ai check:", type(e).__name__)
 alerts = dict(H.get("alerts") or {}); bad = {c["k"]: c for c in checks if not c["ok"]}
 alert_lines, ts = [], now.isoformat()
 for k, c in bad.items():

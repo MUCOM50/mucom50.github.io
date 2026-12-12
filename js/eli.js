@@ -7,9 +7,12 @@
 //  • خانات المحادثة الثانية (examhub / studylab) بدون تعديل عليها: نفس الشي بالـ class (REG تحت).
 //  • تحديد أي كلام إنگليزي بالمنصة (ضغطة طويلة) ← زر «🧒 اشرحلي» ← الشرح بلوحة تحت.
 //  • «دفتري»: أداة 🧒 بشريط الأدوات — تسحب على جزء من الملزمة (reader.js يستعمل explain/fill من هنا).
-//  • كل الطلبات تمر من ai.js (Gemini ← Gemma ← الاحتياطي). الشرح ينحفظ بالتلفون (يرجع فوراً وبدون نت)، وحد يومي للتلفون.
+//  • «جاهز مسبقاً» (data-eli-id = "<مجموعة>:<عنصر>"): شرح تولّد بالليل بأقوى نموذج للدفعة كلها (qbank/_eli_<مجموعة> — .github/scripts/aiprep.py)
+//    يطلع فوراً وبدون أي طلب للذكاء الاصطناعي. اللي ما بيه شرح جاهز يتولّد وقته.
+//  • كل الطلبات تمر من ai.js (الطابور: ينتظر الضغط بدل ما يفشل؛ Gemini ← Gemma ← الاحتياطي). الشرح ينحفظ بالتلفون (يرجع فوراً وبدون نت)،
+//    واللي إجا من نموذج احتياطي يتجدد بعد 12 ساعة بالأقوى. وحد يومي للتلفون.
 //  • الخصوصية: ما ينرسل غير الكلام الدراسي — ولا اسم ولا درجة (Gemini: قاعدة المستودع).
-import { S, needMember } from "./state.js";
+import { S, needMember, vcached, pv } from "./state.js";
 import { esc, toast } from "./ui.js";
 import { needNet, isOff } from "./net.js";
 
@@ -57,8 +60,8 @@ const CK = "mucom50.eli", QK = "mucom50.eliq", CMAX = 300, DAILY = 60;
 function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + "." + s.length.toString(36); }
 const store = () => { try { return JSON.parse(localStorage.getItem(CK) || "{}") || {}; } catch { return {}; } };
 export const cached = (k) => { const x = store()[k]; return x ? x.v : null; };
-function keep(k, v) {
-  const s = store(); s[k] = { v, t: Date.now() };
+function keep(k, v, lo = false) {
+  const s = store(); s[k] = { v, t: Date.now(), ...(lo ? { lo: 1 } : {}) };
   let ks = Object.keys(s).sort((a, b) => s[b].t - s[a].t).slice(0, CMAX);
   for (let n = 0; n < 3; n++) { // المخزن مليان: نشيل الأقدم
     const o = {}; ks.forEach((x) => (o[x] = s[x]));
@@ -77,11 +80,36 @@ const clean = (t) => String(t || "").replace(/```[a-z]*|```/gi, "").replace(/\*\
 const err = (code, msg) => Object.assign(new Error(msg || code), { code });
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
 
-// الطلب نفسه: من التلفون إذا انشرح قبل، وإلا من الذكاء الاصطناعي (يتدفّق أول بأول بـ onText)
-export async function explain(req, { onText = null, force = false } = {}) {
+// ⚡ الشرح الجاهز للدفعة (يتولّد بالليل — aiprep.py): قراءة وحدة لكل مجموعة، وتبقى بالتلفون لحد ما config/public.eliv يتغيّر
+const preDoc = (g) => vcached("eli." + g, pv("eliv"), 7 * 864e5, async () => (await S.api.get("qbank/_eli_" + g).catch(() => null)) || { items: {} });
+async function pre(id) {
+  const i = String(id || "").indexOf(":"); if (i < 1 || !S.api) return null;
+  const d = await preDoc(id.slice(0, i)).catch(() => null), x = d && d.items && d.items[id.slice(i + 1)];
+  return x && x.t ? x : null;
+}
+// «📥 جهّز الدراسة بدون نت» يجيب الشرح الجاهز وياه
+export async function prefetch(groups) { let n = 0; for (const g of groups || []) { const d = await preDoc(g).catch(() => null); n += Object.keys((d && d.items) || {}).length; } return n; }
+const okOut = (t) => /^🤔/.test(t) || (/💡/.test(t) && /[\u0600-\u06FF]{3}/.test(t) && t.length >= 50);
+const INF = new Map();   // نفس الطلب شغّال (ضغطتين ورا بعض) = نفس الجواب
+
+// الطلب نفسه: جاهز للدفعة ← من التلفون إذا انشرح قبل ← الذكاء الاصطناعي (يتدفّق أول بأول بـ onText، وينتظر الضغط ويبلّغ بـ onWait)
+export async function explain(req, { onText = null, onWait = null, force = false } = {}) {
   const r = { ...req, text: clip(req.text), ctx: clip(req.ctx || "", 200) };
-  const k = keyOf(r);
-  if (!force) { const c = cached(k); if (c) { if (onText) onText(c); return { text: c, k, hit: true }; } }
+  const k = keyOf(r), old = store()[k];
+  if (!force) {
+    if (r.id) { const p = await pre(r.id); if (p) { if (onText) onText(p.t); return { text: p.t, k, pre: true, rev: !!p.r }; } }
+    const stale = old && old.lo && Date.now() - old.t > 12 * 36e5 && !isOff(); // من احتياطي وعتيق: نجرب الأقوى
+    if (old && !stale) { if (onText) onText(old.v); return { text: old.v, k, hit: true }; }
+  }
+  if (!force && INF.has(k)) return INF.get(k);
+  const run = (async () => {
+    try { return await gen(r, k, { onText, onWait }); }
+    catch (e) { if (old && !force) { if (onText) onText(old.v); return { text: old.v, k, hit: true }; } throw e; } // الأقوى ما رد؟ القديم يكفي
+  })();
+  INF.set(k, run);
+  try { return await run; } finally { INF.delete(k); }
+}
+async function gen(r, k, { onText, onWait }) {
   if (isOff()) { needNet("الشرح المبسّط أول مرة"); throw err("off"); }
   if (needMember()) throw err("guest");
   const q = quota(); if (q.left <= 0) throw err("quota");
@@ -93,11 +121,15 @@ export async function explain(req, { onText = null, force = false } = {}) {
     try { const b = await (await fetch(r.img.url)).blob(); if (b.size && b.size < 1.6e6) r.img = { ...r.img, data: await b64(b), mime: b.type || "image/webp" }; } catch {}
   }
   if (r.img && r.img.data) parts.push({ inlineData: { mimeType: r.img.mime || "image/jpeg", data: r.img.data } });
-  parts.push({ text: userMsg(r) });
-  const out = clean(await ai.geminiRaw([{ role: "user", parts }], SYS, { max: 900, think: 0, ms: 50000, onText: onText ? (t) => onText(clean(t)) : null }));
+  const ask = (extra = "") => ai.geminiRaw([{ role: "user", parts: [...parts, { text: userMsg(r) + extra }] }], SYS,
+    { max: 900, think: 256, ms: 50000, onWait, onText: onText ? (t) => onText(clean(t)) : null });
+  let out = clean(await ask());
+  // 🧪 الجودة: إذا الجواب طلع ناقص أو مو بالشكل (بدون 💡، مو عربي، قصير) نعيده مرة ويا تذكير
+  if (!okOut(out)) { const o2 = clean(await ask("\nIMPORTANT: reply ONLY with the emoji lines (💡 🍎 🧠 and ⚠️ if needed) in Iraqi Arabic, exactly like the example.").catch(() => "")); if (okOut(o2) || !out) out = o2 || out; }
   if (!out) throw err("empty-out");
-  keep(k, out); q.use();
-  return { text: out, k };
+  const v = ai.lastVia ? ai.lastVia() : { via: "Gemini" };
+  keep(k, out, v.via !== "Gemini"); q.use();   // من نموذج احتياطي = يتجدد بالأقوى بعدين
+  return { text: out, k, via: v.via };
 }
 
 /* ---------- الشكل ---------- */
@@ -128,9 +160,13 @@ export async function fill(card, req, { force = false } = {}) {
   const b = card.querySelector(".eli-b"), ft = card.querySelector(".eli-ft"), tok = (card._tok = {});
   card._req = req; ft.hidden = true; b.innerHTML = WAIT; card.classList.remove("err");
   try {
-    const r = await explain(req, { force, onText: (t) => { if (card._tok === tok && t) b.innerHTML = bodyHTML(t); } });
+    const r = await explain(req, { force,
+      onText: (t) => { if (card._tok === tok && t) b.innerHTML = bodyHTML(t); },
+      onWait: ({ ms }) => { if (card._tok === tok) b.innerHTML = `<p class="eli-wait"><i></i><i></i><i></i><span>⏳ ضغط على الذكاء الاصطناعي — دورك بعد ~${Math.max(1, Math.round(ms / 1000))} ثانية…</span></p>`; } });
     if (card._tok !== tok) return null;
     b.innerHTML = bodyHTML(r.text); ft.hidden = false; card._text = r.text;
+    card.classList.toggle("pre", !!r.pre); const sm = ft.querySelector("small");
+    if (sm) sm.textContent = r.pre ? `⚡ شرح جاهز للدفعة${r.rev ? " وتراجع" : ""} (ذكاء اصطناعي) — إذا يختلف ويا الملزمة، الملزمة أصح` : "✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح";
     return r.text;
   } catch (e) {
     if (card._tok !== tok) return null;
@@ -160,7 +196,7 @@ function headCtx(el) { // أقرب عنوان قبله (بنفس الخانة) �
 function reqOf(el) {
   const cx = el.closest("[data-eli-ctx]");
   const img = el.hasAttribute("data-eli-img") ? (el.dataset.eliImg || (el.querySelector("img") || {}).src || "") : "";
-  return { text: el.dataset.eliText || textOf(el), ctx: (cx && cx.dataset.eliCtx) || headCtx(el), img: img ? { url: img } : null, kind: el.dataset.eliKind || "" };
+  return { id: el.dataset.eliId || "", text: el.dataset.eliText || textOf(el), ctx: (cx && cx.dataset.eliCtx) || headCtx(el), img: img ? { url: img } : null, kind: el.dataset.eliKind || "" };
 }
 
 /* ---------- الزر تحت كل كلام إنگليزي ---------- */

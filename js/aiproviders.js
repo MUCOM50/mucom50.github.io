@@ -36,6 +36,16 @@ export function providersOf(c) {
 }
 
 export const httpErr = (status, message) => err(status, message);
+// 🔎 تفاصيل الـ 429 من Google (QuotaFailure + RetryInfo): خلص حد الدقيقة لو حد اليوم، وبعد كم ثانية يرجع — حتى ننتظر بالضبط، لا أكثر ولا أقل
+export function q429(j, hdr) {
+  const E = (j && j.error) || {}, D = Array.isArray(E.details) ? E.details : [], msg = String(E.message || (typeof j?.error === "string" ? j.error : "") || "");
+  const ids = D.flatMap((d) => (d.violations || []).map((v) => `${v.quotaId || ""} ${v.quotaMetric || ""}`)).join(" ");
+  const ri = D.find((d) => /RetryInfo/.test(d["@type"] || "") && d.retryDelay);
+  let sec = ri ? parseFloat(ri.retryDelay) : NaN;
+  if (!(sec >= 0)) { const m = msg.match(/retry (?:in|after) ([\d.]+)\s*s/i); if (m) sec = +m[1]; }
+  if (!(sec >= 0) && hdr) { const h = parseFloat(hdr); if (h >= 0) sec = h; }   // retry-after (Groq/OpenRouter…)
+  return { day: /PerDay/i.test(ids) || /per ?day|perday|daily|RPD/i.test(msg), sec: sec >= 0 ? sec : null };
+}
 const err = (status, message) => { const e = new Error(message); e.status = status; e.code = status === 429 ? "rate_limited" : "error"; return e; };
 export const retryable = (e) => !e.status || /timeout/.test(e.message) || e.status === 429 || e.status >= 500 || e.status === 404 || /demand|overload|unavailable|not found|quota|rate|Failed to fetch|NetworkError/i.test(e.message);
 
@@ -46,11 +56,13 @@ const ckey = (key, model) => String(key || "").slice(-8) + "|" + model;
 export const cooled = (key, model) => (COOL[ckey(key, model)] || 0) > Date.now();
 const nextPT = () => { const d = new Date(); const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8, 5); return t > Date.now() ? t : t + 864e5; };  // منتصف ليل كاليفورنيا تقريباً
 export function cool(key, model, e) {
-  const day = /per ?day|perday|daily|RPD/i.test(String(e && e.message || ""));
-  COOL[ckey(key, model)] = day ? nextPT() : Date.now() + 65e3;
+  const q = (e && e.q) || {}, day = q.day || /per ?day|perday|daily|RPD/i.test(String(e && e.message || ""));
+  COOL[ckey(key, model)] = day ? nextPT() : Date.now() + Math.round(Math.min(90, Math.max(5, (q.sec != null ? q.sec : 60) + 1.5)) * 1000);
   for (const k in COOL) if (COOL[k] < Date.now()) delete COOL[k];
   try { localStorage.setItem(CK, JSON.stringify(COOL)); } catch {}
 }
+// كم باقي (ms) لحد ما النموذج يرجع (0 = جاهز)
+export const coolLeft = (key, model) => Math.max(0, (COOL[ckey(key, model)] || 0) - Date.now());
 export const byCool = (arr, isC) => [...arr.filter((x) => !isC(x)), ...arr.filter((x) => isC(x))];   // المؤجّل يروح للآخر، ما ينحذف
 
 // كل محاولة إلها وقت: إذا الموديل علگ، ننتقل للي بعده بدل ما الطالب يبقى ينتظر
@@ -93,7 +105,7 @@ export async function callProvider(p, req) {
       } catch (e) { if (!first) first = e; if (!retryable(e)) throw e; if (e.status === 429) cool(p.key, m, e); continue; }
       if (r.ok) return ((j.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join("").trim();
       const e = err(r.status, String((j.error && j.error.message) || r.status)); if (!first) first = e;
-      if (r.status === 429) cool(p.key, m, e);
+      if (r.status === 429) { e.q = q429(j); cool(p.key, m, e); }
       if (!retryable(e)) throw e;
     }
     throw first;
@@ -103,7 +115,7 @@ export async function callProvider(p, req) {
     const r = await tfetch(p.url || PRESETS.claude.url, { method: "POST", headers: { "content-type": "application/json", "x-api-key": p.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
       body: JSON.stringify({ model: p.model, max_tokens: max, temperature, ...(system ? { system } : {}), messages: [...history.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.text })), { role: "user", content }] })  }, MS);
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw err(r.status, String((j.error && (j.error.message || j.error.type)) || r.status));
+    if (!r.ok) { const e = err(r.status, String((j.error && (j.error.message || j.error.type)) || r.status)); if (r.status === 429) e.q = q429(j, r.headers.get("retry-after")); throw e; }
     const t = (j.content || []).map((x) => x.text || "").join("").trim();
     return json ? t.replace(/^```(?:json)?\s*|\s*```$/g, "") : t;
   }
@@ -114,22 +126,45 @@ export async function callProvider(p, req) {
     const r = await tfetch(p.url, { method: "POST", headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ...oaiBody(p.url, p.model, max), messages, temperature, ...(rf ? { response_format: { type: "json_object" } } : {}) })  }, MS);
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw err(r.status, String((j.error && (j.error.message || j.error)) || r.status));
+    if (!r.ok) { const e = err(r.status, String((j.error && (j.error.message || j.error)) || r.status)); if (r.status === 429) e.q = q429(j, r.headers.get("retry-after")); throw e; }
     return ((j.choices || [])[0]?.message?.content || "").trim();
   };
   let t; try { t = await call(json); } catch (e) { if (json && e.status === 400) t = await call(false); else throw e; }
   return json ? t.replace(/^```(?:json)?\s*|\s*```$/g, "") : t;
 }
 
+// 🚦 ضغط؟ (حد، مشغول، مهلة، شبكة متقطعة) — هذا ينتظر ويعيد؛ غيره (مفتاح غلط، طلب مرفوض) يفشل فوراً
+export const busyErr = (e) => !!e && !e.offline && (e.status === 429 || e.status === 503 || e.status === 500 || e.status === 529 || (!e.status && /timeout|Failed to fetch|NetworkError|empty/i.test(String(e.message || ""))) || /overload|unavailable|demand|exhausted|rate.?limit|quota|high load|busy/i.test(String(e.message || "")));
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// fn تنعاد لحد ما تنجح أو يخلص الوقت: الانتظار = أقرب نموذج يرجع (soon) لو تضاعف (3، 6، 12…) + شوية عشوائي حتى الطلبة ما يرجعون كلهم بنفس اللحظة
+export async function withWait(fn, { maxWait = 60000, onWait = null, soon = null, offline = () => false } = {}) {
+  const t0 = Date.now();
+  for (let n = 1; ; n++) {
+    try { return await fn(n); }
+    catch (e) {
+      if (!busyErr(e) || offline()) throw e;
+      const left = maxWait - (Date.now() - t0); if (left < 2500) throw e;
+      const s = soon ? await Promise.resolve(soon()).catch(() => null) : null;
+      const ms = Math.min(left - 800, Math.max(2000, s ? s + 300 : Math.min(30000, 3000 * 2 ** (n - 1))) + Math.random() * 1600);
+      try { onWait && onWait({ n, ms: Math.round(ms) }); } catch {}
+      await sleep(ms);
+    }
+  }
+}
+
 // يجرب المزوّدين بالترتيب؛ إذا واحد مضغوط أو خلص حده ينتقل للي بعده
 export async function callChain(list, req, onUsed) {
+  return withWait(() => callChain0(list, req, onUsed), { maxWait: req.maxWait ?? (req.json ? 45000 : 40000), onWait: req.onWait,
+    soon: () => { const L = list.filter((p) => !(req.images || []).length || p.vision); const v = L.map((p) => (p.kind === "gemini" ? Math.min(...[p.model, ...GEM_FALLBACK].map((m) => coolLeft(p.key, m))) : coolLeft(p.key, p.model))); return v.length && v.every((x) => x > 0) ? Math.min(...v) : null; } });
+}
+async function callChain0(list, req, onUsed) {
   const need = (req.images || []).length > 0;
   const L = list.filter((p) => !need || p.vision);
   if (!L.length) throw err(0, need ? "no-vision" : "no-provider");
   let first;
   for (const p of byCool(L, (p) => p.kind === "gemini" ? [p.model, ...GEM_FALLBACK].every((m) => cooled(p.key, m)) : cooled(p.key, p.model))) {
     try { const t = await callProvider(p, req); if (onUsed) onUsed(p); return t; }
-    catch (e) { if (!first) first = e; if (e.status === 429 && p.kind !== "gemini") cool(p.key, p.model, e); if (!retryable(e) && L.length === 1) throw e; console.warn(`${p.name} فشل:`, e.message); }
+    catch (e) { if (!first || (!busyErr(first) && busyErr(e))) first = e; if (e.status === 429 && p.kind !== "gemini") cool(p.key, p.model, e); if (!retryable(e) && L.length === 1) throw e; console.warn(`${p.name} فشل:`, e.message); }
   }
   throw first;
 }

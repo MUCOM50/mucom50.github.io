@@ -5,7 +5,7 @@ import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesI
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
-import { providersOf, callProvider, cooled, retryable, GEM_FALLBACK, oaiBody } from "./aiproviders.js";
+import { providersOf, callProvider, cooled, coolLeft, retryable, busyErr, withWait, GEM_FALLBACK, oaiBody } from "./aiproviders.js";
 import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker, COUNCIL_DAILY, GEMMA, isGemma } from "./aibrain.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
@@ -126,39 +126,67 @@ export async function fbChat({ url, key, model }, contents, system, { json = fal
 }
 const fbOf = (c) => c.fbKey ? { url: c.fbUrl || FB_PRESETS.groq.url, key: c.fbKey, model: c.fbModel || FB_PRESETS.groq.model } : null;
 // المزوّدين الإضافيين (config/ai → extra): يشتغلون بالترتيب بعد Gemini والاحتياطي
-async function extraChat(c, contents, system, opts, first) {
+async function extraChat(c, contents, system, opts, first, seen = []) {
   const xs = providersOf(c).filter((p) => p.id !== "gemini" && p.id !== "fb");
   const flat = contents.map((x) => ({ role: x.role === "model" ? "assistant" : "user", text: (x.parts || []).map((p) => p.text || "").join("\n") }));
   const last = flat.pop() || { text: "" };
   let err = first;
   for (const p of xs) {
     try { const t = await callProvider(p, { text: last.text, history: flat, system, json: !!opts.json, max: opts.max || 1400 }); S.aiVia = p.name; LAST = { model: p.model }; return t; }
-    catch (e) { err = err || e; console.warn(p.name + " فشل:", e.message); }
+    catch (e) { seen.push(e); err = !err || (!busyErr(err) && busyErr(e)) ? e : err; console.warn(p.name + " فشل:", e.message); }
   }
   throw err || new Error("nokey");
 }
+// 🚦 الطابور (طلب حسن 12/12: «يتحمل الضغط وبأفضل النتائج دائماً»): كل الطلبات تمر من هنا —
+//  • طلبين بالكثير بنفس الوقت من كل تلفون (الباقي ينتظر دوره بالترتيب)
+//  • إذا كل النماذج مضغوطة (429 / مشغول / مهلة) ما يصير خطأ: ننتظر بالضبط الوقت اللي Google تحدده (أو 3، 6، 12 ثانية…) + شوية عشوائي، ونعيد — لحد دقيقة وربع
+//  • الخطأ الحقيقي (مفتاح غلط، طلب مرفوض) يطلع فوراً بدون انتظار
+const SLOTS = 2; let slotsUsed = 0; const LINE = [];
+const takeSlot = () => (slotsUsed < SLOTS ? (slotsUsed++, Promise.resolve()) : new Promise((r) => LINE.push(r)));
+const giveSlot = () => { const n = LINE.shift(); if (n) n(); else slotsUsed = Math.max(0, slotsUsed - 1); };
+// أقرب وقت يرجع بيه نموذج (إذا كلها مؤجّلة)
+async function soonGem() {
+  const c = await aiCfg(); if (!c.key) return null;
+  const v = [c.model || "gemini-flash-latest", ...GEM_FALLBACK, ...(emgGemma() ? [] : GEMMA)].map((m) => coolLeft(c.key, m));
+  return v.every((x) => x > 0) ? Math.min(...v) : null;
+}
+const waitToast = ({ n }) => { if (n === 1) toast("⏳ الذكاء الاصطناعي عليه ضغط هسة — دا أنتظر دوري وأعيد وحدي…"); };
 async function gemini(contents, system, opts = {}) {
   if (isOff()) throw Object.assign(new Error("📶 المساعد الذكي يحتاج نت"), { offline: true }); // 📴 كل طلبات الذكاء الاصطناعي تمر من هنا
+  await takeSlot();
+  try {
+    return await withWait(async () => {
+      const seen = [];
+      try { return await gemini1(contents, system, opts, seen); }
+      catch (e) { if (!busyErr(e) && seen.some(busyErr)) throw seen.find(busyErr); throw e; } // واحد بس مضغوط؟ = ضغط (ننتظر)
+    }, { maxWait: opts.maxWait != null ? opts.maxWait : opts.json ? 60000 : 75000, offline: isOff, soon: soonGem, onWait: opts.onWait || (opts.onText ? waitToast : null) });
+  } finally { giveSlot(); }
+}
+// النموذج اللي جاوب آخر مرة (حتى الشرح يعرف إذا إجا من الأقوى لو من احتياطي)
+export const lastVia = () => ({ via: S.aiVia || "", model: LAST.model || "" });
+async function gemini1(contents, system, opts, seen) {
   const c = await aiCfg(), fb = fbOf(c);
   const textOnly = contents.every((x) => (x.parts || []).every((p) => "text" in p));
   const hasX = providersOf(c).some((p) => p.id !== "gemini" && p.id !== "fb");
+  const pick = (a, b) => (!a || (!busyErr(a) && busyErr(b)) ? b : a);
   if (!c.key && (fb || hasX) && textOnly && !opts.search) {
-    if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e) { if (!hasX) throw e; return extraChat(c, contents, system, opts, e); } }
-    return extraChat(c, contents, system, opts);
+    if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e) { seen.push(e); if (!hasX) throw e; return extraChat(c, contents, system, opts, e, seen); } }
+    return extraChat(c, contents, system, opts, null, seen);
   }
   // 🧠 Gemma أول إذا الطلب طلبه (أسئلة المنصة الخفيفة) — يوفّر حصة Gemini لأسئلة الدراسة
   // وإذا كل نماذج Gemini خالصة حدها (مؤجّلة) نروح لـ Gemma مباشرة بدل ما الطالب ينتظر 3 محاولات فاشلة
   const gemOut = c.key && [c.model || "gemini-flash-latest", ...GEM_FALLBACK].every((m) => cooled(c.key, m));
   const gemmaFirst = (opts.prefer === "gemma" || gemOut) && c.key && !opts.search && !emgGemma();
-  if (gemmaFirst) { try { return await gemmaOnly(contents, system, opts); } catch (e) { console.warn("Gemma:", e.message); } }
+  let gerr = null;
+  if (gemmaFirst) { try { return await gemmaOnly(contents, system, opts); } catch (e) { seen.push(e); gerr = e; console.warn("Gemma:", e.message); } }
   try { const t = await geminiOnly(contents, system, opts); S.aiVia = "Gemini"; return t; }
-  catch (e) {
-    // Gemini خلص حده أو مضغوط ← Gemma على نفس المفتاح (حصة مستقلة، بدون حساب جديد)
-    if (c.key && !opts.search && !gemmaFirst && !emgGemma() && retryable(e)) { try { return await gemmaOnly(contents, system, opts); } catch (e2) { console.warn("Gemma:", e2.message); } }
-    if ((!fb && !hasX) || !textOnly || opts.search) throw e;   // البحث بالإنترنت (يوتيوب) خاص بـ Gemini
-    console.warn("Gemini فشل، نجرب الاحتياطي:", e.message);
-    if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e2) { if (!hasX) throw e2; return extraChat(c, contents, system, opts, e2); } }
-    return extraChat(c, contents, system, opts, e);
+  catch (e0) {
+    seen.push(e0); let e = pick(e0, gerr);
+    if (c.key && !opts.search && !gemmaFirst && !emgGemma() && retryable(e0)) { try { return await gemmaOnly(contents, system, opts); } catch (e2) { seen.push(e2); e = pick(e, e2); console.warn("Gemma:", e2.message); } }
+    if ((!fb && !hasX) || !textOnly || opts.search) throw e;
+    console.warn("Gemini فشل، نجرب الاحتياطي:", e0.message);
+    if (fb) { try { const t = await fbChat(fb, contents, system, opts); S.aiVia = "احتياطي"; return t; } catch (e2) { seen.push(e2); e = pick(e, e2); if (!hasX) throw e; return extraChat(c, contents, system, opts, e, seen); } }
+    return extraChat(c, contents, system, opts, e, seen);
   }
 }
 async function geminiOnly(contents, system, { json = false, max = 1400, search = false, onText = null, think = null, ms = 0 } = {}) {

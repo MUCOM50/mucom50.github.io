@@ -1,0 +1,198 @@
+# 🧒 «جاهز مسبقاً» — شرح «اشرحلي ببساطة» لمحتوى خانات الامتحان: يتولّد بالليل بأقوى نموذج، ويتراجع، ويتحفظ للدفعة كلها
+#   (طلب حسن 2026-12-12: «تطوّر الذكاء الاصطناعي بحيث يتحمل الضغط وبأفضل النتائج دائماً وبكل وقت»)
+#  • المصدر: كل qbank/_spot_<id> (محطات + Oral + خطوات) — نفس نص js/spot.js (ELT) ونفس التعليمات (SYS من js/eli.js، مكان واحد)
+#  • الناتج: qbank/_eli_<id> = { v, at, items: { "<s|o|h>:<k>": { t: الشرح, h: بصمة النص, m: النموذج, r: 1 = انراجع } } }
+#            وبالنهاية config/public.eliv = v ← التلفونات تجيب النسخة الجديدة (قراءة وحدة لكل طالب)
+#  • الجودة: كل طلب 8 عناصر (المحطة ويا صورتها) بأقوى نموذج ويا «تفكير»، وبعدها طلب مراجعة: نفس النموذج يقارن كل شرح
+#    بمصدره (حقائق، لهجة، شكل، تشبيه صحيح) ويصحّح. اللي ما يمر من الفحص ما ينحفظ (يتولّد وقته بالتلفون).
+#  • الضغط: طلب كل 12 ثانية بالكثير (يبقى مجال للطلاب)؛ 429 = ننتظر بالضبط اللي Google تقوله؛ خلص حد اليوم = النموذج اللي بعده،
+#    واللي إجا من نموذج أضعف ينعاد بالأقوى بالليالي الجاية. اللي ما تغيّر نصه وانراجع ما ينعاد.
+#  • السجل عام: أرقام بس — ولا نص ولا جواب ولا مفتاح ينطبع. Gemini ياخذ محتوى الدراسة بس (ولا اسم ولا درجة).
+import os, re, sys, json, time, base64, hashlib, urllib.request, urllib.error
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BATCH, PACE, BUDGET = 8, 12.0, 46 * 60          # عناصر بالطلب · ثواني بين الطلبات · وقت التشغيل الأقصى
+FALLBACK = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]
+LITE = re.compile(r"lite", re.I)                 # نموذج أضعف: ينحفظ، بس ينعاد بالأقوى بعدين
+
+def sys_prompt():
+    src = open(os.path.join(ROOT, "js/eli.js"), encoding="utf-8").read()
+    m = re.search(r"export const SYS = `(.*?)`;", src, re.S)
+    if not m: raise SystemExit("SYS not found in js/eli.js")
+    return m.group(1)
+SYS = sys_prompt()
+GEN_SYS = SYS + """
+
+BATCH MODE: you will receive several items. Each starts with a line «### ITEM <id>», then its context and text (a station may be followed by its picture).
+Write the explanation for EACH item exactly in the OUTPUT format above (same rules, max 90 words each).
+Reply with JSON only: {"<id>": "<the emoji lines joined with \\n>", ...} — include every id, nothing else."""
+REV_SYS = SYS + """
+
+REVIEW MODE: you will receive items, each with its source text and a DRAFT explanation. For each item check strictly:
+(1) every fact matches the source (or is certain basic background) — no invented facts, numbers, exceptions or names;
+(2) natural Baghdadi Iraqi dialect, medical terms in English exactly as in the source;
+(3) the exact emoji-line format, max 90 words; (4) the analogy is scientifically faithful and not misleading.
+If the draft is fully correct, return it unchanged. Otherwise return a corrected version that follows all rules.
+Reply with JSON only: {"<id>": "<final explanation>", ...} — include every id, nothing else."""
+
+# ---------- نص العنصر: نفس js/spot.js (ELT / ELI) بالضبط ----------
+def elt(it):
+    if isinstance(it.get("s"), list):
+        return f"{it.get('t', '')}\n" + "\n".join(f"{n + 1}. {t}" for n, t in enumerate(it["s"]))
+    if isinstance(it.get("q"), list):
+        a = it.get("a") or []
+        out = "\n".join(f"Q{j + 1}: {q}\nA: {a[j] if j < len(a) else ''}" for j, q in enumerate(it["q"]))
+        return out + (f"\nNote: {it['t']}" if it.get("t") else "")
+    return f"Q: {it.get('q', '')}\nA: {it.get('a', '')}"
+def kind(it): return "steps" if isinstance(it.get("s"), list) else "station" if isinstance(it.get("q"), list) else "oral"
+WHAT = {"station": "Exam station — questions with their model answers", "oral": "Oral exam question with its model answer", "steps": "Lab procedure steps (in the correct order)"}
+def items_of(doc, sid):
+    title, labs, out = doc.get("title") or "Practical", doc.get("labs") or {}, []
+    for pre, key in (("s", "spot"), ("o", "oral"), ("h", "steps")):
+        for it in doc.get(key) or []:
+            if not it.get("k"): continue
+            lab = it.get("lab"); ln = labs.get(str(lab)) if lab is not None else None
+            ctx = f"{title}" + (f" · Lab {lab}" + (f": {ln}" if ln else "") if lab not in (None, "") else "")
+            img = None
+            if pre == "s" and it.get("img"):
+                p = os.path.join(ROOT, "data", sid, f"{it['img']}.webp")
+                if os.path.exists(p) and os.path.getsize(p) < 1_600_000: img = p
+            text = elt(it)
+            out.append({"id": f"{pre}:{it['k']}", "kind": kind(it), "ctx": ctx, "text": text, "img": img,
+                        "h": hashlib.sha1((ctx + "␞" + text).encode("utf-8")).hexdigest()[:16]})
+    return out
+
+def ok_out(t):
+    return isinstance(t, str) and (t.startswith("🤔") or ("💡" in t and re.search(r"[؀-ۿ]{3}", t) and 50 <= len(t) <= 1600))
+def clean(t): return re.sub(r"\n{2,}", "\n", re.sub(r"\*\*|__|^#+\s*", "", str(t or ""), flags=re.M)).strip()
+
+# ---------- Gemini (المفتاح بالـ header، ما ينطبع أبداً) ----------
+def q429(j):
+    E = (j or {}).get("error") or {}; D = E.get("details") or []
+    ids = " ".join(f"{v.get('quotaId', '')} {v.get('quotaMetric', '')}" for d in D for v in (d.get("violations") or []))
+    sec = None
+    for d in D:
+        if "RetryInfo" in str(d.get("@type", "")) and d.get("retryDelay"):
+            try: sec = float(str(d["retryDelay"]).rstrip("s"))
+            except ValueError: pass
+    if sec is None:
+        m = re.search(r"retry (?:in|after) ([\d.]+)\s*s", str(E.get("message", "")), re.I)
+        if m: sec = float(m.group(1))
+    return {"day": "PerDay" in ids or bool(re.search(r"per ?day|daily", str(E.get("message", "")), re.I)), "sec": sec}
+
+def http_gem(key, model, parts, system, think, max_out=8192, timeout=150):
+    body = {"contents": [{"role": "user", "parts": parts}], "systemInstruction": {"parts": [{"text": system}]},
+            "generationConfig": {"temperature": 0.3, "maxOutputTokens": max_out + (think or 0), "responseMimeType": "application/json",
+                                 **({"thinkingConfig": {"thinkingBudget": think}} if think is not None else {})}}
+    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                                 data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r: j = json.load(r)
+    except urllib.error.HTTPError as e:
+        try: j = json.loads(e.read().decode("utf-8", "replace"))
+        except Exception: j = {}
+        return None, e.code, j
+    except Exception as e:
+        return None, 0, {"error": {"message": type(e).__name__}}
+    c = (j.get("candidates") or [{}])[0]
+    t = "".join(p.get("text", "") for p in ((c.get("content") or {}).get("parts") or []) if not p.get("thought"))
+    return (t if t.strip() else None), (200 if t.strip() else 0), j
+
+class Gem:
+    def __init__(s, key, models, gem=http_gem, sleep=time.sleep, now=time.time):
+        s.key, s.models, s.gem, s.sleep, s.now = key, models, gem, sleep, now
+        s.out, s.last, s.stats = set(), 0.0, {"calls": 0, "r429": 0, "day": [], "err": 0}
+    def call(s, parts, system, think=1024):
+        for m in [x for x in s.models if x not in s.out]:
+            th = think
+            for attempt in range(4):
+                wait = PACE - (s.now() - s.last)
+                if wait > 0: s.sleep(wait)
+                s.last = s.now(); s.stats["calls"] += 1
+                t, code, j = s.gem(s.key, m, parts, system, th)
+                if t is not None:
+                    try: return json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", t.strip())), m
+                    except ValueError: s.stats["err"] += 1; continue          # JSON مكسور: نعيد
+                if code == 429:
+                    s.stats["r429"] += 1; q = q429(j)
+                    if q["day"]: s.out.add(m); s.stats["day"].append(m); break  # حد اليوم: النموذج اللي بعده
+                    s.sleep(min(90, (q["sec"] or 30) + 2)); continue
+                if code == 400 and th: th = None; continue                      # نموذج ما يقبل «التفكير»
+                if code in (0, 500, 502, 503, 504): s.sleep(8 * (attempt + 1)); continue
+                s.stats["err"] += 1
+                E = (j or {}).get("error") or {}
+                if code in (401, 403) or E.get("status") in ("PERMISSION_DENIED", "UNAUTHENTICATED") or "API_KEY" in json.dumps(E.get("details") or []):
+                    raise SystemExit(f"gemini refused the key ({code}) — check it in admin settings")   # مفتاح غلط/موقوف: لا نضيّع وقت
+                break
+        return None, None
+
+def parts_for(batch, review=None):
+    P = []
+    for it in batch:
+        head = f"### ITEM {it['id']}\nContext: {it['ctx']}\n{WHAT[it['kind']]}{' (the picture follows)' if it['img'] and review is None else ''}:\n\"\"\"\n{it['text']}\n\"\"\""
+        if review is not None: head += f"\nDRAFT:\n\"\"\"\n{review.get(it['id'], '')}\n\"\"\""
+        P.append({"text": head})
+        if it["img"] and review is None:
+            P.append({"inlineData": {"mimeType": "image/webp", "data": base64.b64encode(open(it["img"], "rb").read()).decode()}})
+    return P
+
+def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print):
+    t0, total = now(), {"items": 0, "new": 0, "kept": 0, "fail": 0, "rev_fix": 0, "lite": 0}
+    v = int(now() * 1000)
+    # المحاكيات الفعّالة: من «مادة الامتحان» (site/examScope.scopes[*].spot) — قراءة وحدة بدل ما نعد كل البنك
+    scopes = (db.document("site/examScope").get().to_dict() or {}).get("scopes") or {}
+    sids = sorted({str(x.get("spot")) for x in scopes.values() if isinstance(x, dict) and x.get("spot")} | set(only or []))
+    if only: sids = [x for x in sids if x in only]
+    changed = False
+    for sid in sids:
+        doc = db.document(f"qbank/_spot_{sid}").get().to_dict() or {}
+        if not re.fullmatch(r"[\w-]{1,40}", sid) or not doc: log(f"[{sid}] no simulator data — skipped"); continue
+        items = items_of(doc, sid); total["items"] += len(items)
+        cur = (db.document(f"qbank/_eli_{sid}").get().to_dict() or {}).get("items") or {}
+        live = {it["id"] for it in items}
+        need = [it for it in items if force or not (cur.get(it["id"]) or {}).get("t") or cur[it["id"]].get("h") != it["h"]
+                or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r")]
+        need.sort(key=lambda it: (bool((cur.get(it["id"]) or {}).get("t")), it["kind"] != "station"))  # الناقص أول، والمحطات أول
+        total["kept"] += len(items) - len(need)
+        log(f"[{sid}] items={len(items)} need={len(need)}")
+        out = {k: x for k, x in cur.items() if k in live}               # اللي انشال من المحاكي ينشال من الشرح
+        for i in range(0, len(need), BATCH):
+            if now() - t0 > budget: log("time budget reached — the rest continues next run"); break
+            b = need[i:i + BATCH]
+            draft, m1 = G.call(parts_for(b), GEN_SYS, think=1024)
+            if not draft: total["fail"] += len(b); log(f"  batch {i // BATCH + 1}: no answer"); continue
+            draft = {k: clean(x) for k, x in draft.items() if isinstance(x, str)}
+            good = [it for it in b if ok_out(draft.get(it["id"]))]
+            fin, m2 = (G.call(parts_for(good, review=draft), REV_SYS, think=1024) if good else (None, None))
+            fixed = 0
+            for it in good:
+                r = clean((fin or {}).get(it["id"], "")) if fin else ""
+                t = r if ok_out(r) else draft[it["id"]]
+                if r and r != draft[it["id"]] and ok_out(r): fixed += 1
+                m = m2 if fin and ok_out(r) else m1
+                out[it["id"]] = {"t": t, "h": it["h"], "m": m, **({"r": 1} if fin and ok_out(r) else {})}
+                if LITE.search(m or ""): total["lite"] += 1
+            total["new"] += len(good); total["fail"] += len(b) - len(good); total["rev_fix"] += fixed
+            log(f"  batch {i // BATCH + 1}: ok={len(good)}/{len(b)} reviewed={'yes' if fin else 'no'} fixed={fixed}")
+            db.document(f"qbank/_eli_{sid}").set({"v": v, "at": v, "items": out})   # أول بأول (إذا وقف بالنص ما يضيع شي)
+            changed = True
+        if len(out) != len(cur) and not changed:
+            db.document(f"qbank/_eli_{sid}").set({"v": v, "at": v, "items": out}); changed = True
+    if changed: db.document("config/public").set({"eliv": v}, merge=True)
+    log(f"done: {json.dumps(total)} | gemini: {json.dumps(G.stats)} | {int(now() - t0)}s")
+    return total
+
+if __name__ == "__main__":
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["SA"])))
+    db = firestore.client()
+    req = {}
+    try: req = json.load(open(os.path.join(ROOT, ".github/ai/prep.json"), encoding="utf-8"))
+    except Exception: pass
+    ai = db.document("config/ai").get().to_dict() or {}
+    if not ai.get("key"): print("no Gemini key in config/ai — nothing to do"); sys.exit(0)
+    if ai.get("enabled") is False: print("AI disabled in settings — skipped"); sys.exit(0)
+    primary = ai.get("model") or "gemini-flash-latest"
+    G = Gem(ai["key"], [primary] + [m for m in FALLBACK if m != primary])
+    run(db, G, only=req.get("only") or None, force=bool(req.get("force")))

@@ -89,6 +89,12 @@ export async function panel() {
       const qb = await import("./qbank.js");
       const q = await qb.prefetchAll(subs.map((x) => x.id), (k, n) => step(`📝 بنك الأسئلة: ${k} من ${n}`, .2 + .2 * (k / Math.max(1, n))));
       res.banks = q.banks; res.qs = q.qs; res.fail += q.fail;
+      // 2أ) خانات الامتحان العملي + شرح «🧒» الجاهز للدفعة (يفتح بدون نت)
+      try {
+        step("🧒 الشرح الجاهز لخانات الامتحان", .4);
+        const SP = await import("./spot.js"), A = await SP.activeSpots().catch(() => []);
+        if (A.length) res.eli = await (await import("./eli.js")).prefetch(A.map((x) => x.id));
+      } catch {}
       // 3) صور العملي + 4) الأصوات (اختياري)
       const files = [], m = await manifest();
       ((m && m.groups && m.groups.labs && m.groups.labs.files) || []).forEach((u) => files.push([u, OFF, "labs"]));

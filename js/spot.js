@@ -63,8 +63,9 @@ const st = () => stOf(ID);
 const put = (f) => putOf(ID, f);
 const imgOf = (it) => `data/${ID}/${it.img}.webp`;
 // 🧒 «اشرحلي ببساطة» (js/eli.js): نص المحطة/السؤال/الخطوات اللي ينرسل، وسياق المختبر، وصورة المحطة — ويا wait الزر يبين بس بعد الجواب
+//    data-eli-id = <المحاكي>:<s محطة | o Oral | h خطوات>:<k> — نفس رقم الشرح الجاهز بـ qbank/_eli_<المحاكي> (aiprep.py يولّده بالليل)
 const ELT = (it) => (it.s ? `${it.t}\n${it.s.map((t, n) => `${n + 1}. ${t}`).join("\n")}` : Array.isArray(it.q) ? it.q.map((q, j) => `Q${j + 1}: ${q}\nA: ${it.a[j] || ""}`).join("\n") + (it.t ? `\nNote: ${it.t}` : "") : `Q: ${it.q}\nA: ${it.a}`);
-const ELI = (it, wait = false) => ` data-eli data-eli-kind="${it.s ? "steps" : Array.isArray(it.q) ? "station" : "oral"}" data-eli-text="${esc(ELT(it))}" data-eli-ctx="${esc(`${(D && D.title) || "Practical"}${it.lab ? ` · Lab ${it.lab}${D && D.labs && D.labs[it.lab] ? ": " + D.labs[it.lab] : ""}` : ""}`)}"${Array.isArray(it.q) && it.img ? ` data-eli-img="${esc(imgOf(it))}"` : ""}${wait ? " data-eli-wait" : ""}`;
+const ELI = (it, wait = false) => ` data-eli data-eli-id="${esc(`${ID}:${it.s ? "h" : Array.isArray(it.q) ? "s" : "o"}:${it.k}`)}" data-eli-kind="${it.s ? "steps" : Array.isArray(it.q) ? "station" : "oral"}" data-eli-text="${esc(ELT(it))}" data-eli-ctx="${esc(`${(D && D.title) || "Practical"}${it.lab ? ` · Lab ${it.lab}${D && D.labs && D.labs[it.lab] ? ": " + D.labs[it.lab] : ""}` : ""}`)}"${Array.isArray(it.q) && it.img ? ` data-eli-img="${esc(imgOf(it))}"` : ""}${wait ? " data-eli-wait" : ""}`;
 const mid = (k) => `spot:${ID}:${k}`;
 // 💾 الحفظ التلقائي — بالتلفون بس (طلب حسن 15:36: «اريد حفظ تلقائي لجهاز الطالب مو عالمنصة»)، صفر كتابات عالمنصة:
 //    الامتحان التجريبي (OSPE والسريع) والتمرين (Spot/Oral) اللي بنصّهم ينحفظون أول بأول بـ localStorage.

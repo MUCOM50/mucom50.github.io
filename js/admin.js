@@ -499,7 +499,8 @@ async function secSettings() {
     <div class="two"><label class="field"><span>النموذج</span><input name="aim" dir="ltr" value="${esc(ai?.model || "gemini-flash-latest")}"></label>
     <label class="switch"><input type="checkbox" name="aie" ${ai?.enabled !== false ? "checked" : ""}><i></i><span>مفعّل للطلاب</span></label></div>
     <label class="field"><span>مفتاح YouTube Data API <em>(اختياري — لبحث فيديوات الشرح بدقة؛ مفعّل بمشروع Google Cloud ومقيّد على موقع المنصة)</em></span><input name="ytk" dir="ltr" autocomplete="off" value="${esc(ai?.ytKey || "")}" placeholder="AIza..."></label>
-    <div class="row-actions"><button class="btn" type="button" id="tai">تجربة المفتاح</button></div>
+    <div class="row-actions"><button class="btn" type="button" id="tai">تجربة المفتاح</button><button class="btn" type="button" id="taiall">🧠 افحص الكل</button></div>
+    <div id="aiall" class="ai-all" hidden></div>
     <h3 class="mt">🛟 نموذج ذكاء احتياطي</h3>
     <p class="muted small">يشتغل تلقائياً لما Gemini يخلص حده اليومي أو يكون مضغوط، حتى المساعد ما يوكف. مجاني: سوّي حساب بـ Groq (أسهل وأسرع) أو OpenRouter وانسخ المفتاح والصقه هنا. ما يقرا ملفات PDF أو يبحث بالإنترنت — هذني تبقى على Gemini.</p>
     <div class="two"><label class="field"><span>المزوّد</span><select name="fbp">${Object.entries(FBP).map(([k, v]) => `<option value="${k}" ${(ai?.fbUrl || FBP.groq.url) === v.url ? "selected" : ""}>${v.name}</option>`).join("")}<option value="custom" ${ai?.fbUrl && !Object.values(FBP).some((v) => v.url === ai.fbUrl) ? "selected" : ""}>مخصص</option></select></label>
@@ -641,6 +642,31 @@ async function secSettings() {
       if (used.model !== model) f.aim.value = used.model;
       toast(`المفتاح يشتغل ✓ (${used.model}) — اضغط حفظ`);
     } catch (e) { toast("ما اشتغل: " + String(e.message).slice(0, 90), "err"); }
+  };
+  // 🧠 «افحص الكل» (2026-12-12): كل نموذج ومزوّد بطلب صغير من تلفونك — يشتغل؟ خالص حده (دقيقة/يوم)؟ مفتاح غلط؟ كم ياخذ؟ — ونصيحة للضغط
+  $("#taiall").onclick = async () => {
+    const b = $("#taiall"), box = $("#aiall"); b.disabled = true; box.hidden = false; box.innerHTML = `<p class="muted small">⏳ دا أفحص كل النماذج والمزوّدين…</p>`;
+    try {
+      const AP = await import("./aiproviders.js"), AB = await import("./aibrain.js");
+      const key = f.aik.value.trim(), model = f.aim.value.trim() || "gemini-flash-latest", J = [];
+      if (key) for (const m of [...new Set([model, ...AP.GEM_FALLBACK, ...AB.GEMMA])]) J.push({ n: AB.isGemma(m) ? "Gemma" : "Gemini", m, run: () => AB.gemGen(key, m, { contents: [{ role: "user", parts: [{ text: "Reply with one word: OK" }] }], generationConfig: { maxOutputTokens: 16 } }, { models: [m], ms: 25000, think: AB.isGemma(m) ? null : 0 }) });
+      const fbk = f.fbk.value.trim(); if (fbk) J.push({ n: "الاحتياطي", m: f.fbm.value.trim(), run: () => AP.callProvider({ kind: "openai", url: f.fbu.value.trim(), key: fbk, model: f.fbm.value.trim() }, { text: "Reply with one word: OK", max: 16, fast: true }) });
+      for (const x of XE.out()) if (!x.off) J.push({ n: x.name, m: x.model, run: () => AP.callProvider(x, { text: "Reply with one word: OK", max: 16, fast: true }) });
+      if (!J.length) { box.innerHTML = `<p class="muted small">ماكو ولا مفتاح — الصق مفتاح Gemini أول.</p>`; return; }
+      const R = await Promise.all(J.map(async (j) => { const t0 = performance.now(); try { await j.run(); return { ...j, ok: 1, ms: Math.round(performance.now() - t0) }; } catch (e) { return { ...j, ok: 0, e, ms: Math.round(performance.now() - t0) }; } }));
+      const why = (e) => e.status === 429 ? (e.q && e.q.day ? "⏳ خلص حده اليومي (يتجدد 11 الصبح ببغداد)" : `⏳ مضغوط هسة${e.q && e.q.sec ? ` (يرجع بعد ${Math.ceil(e.q.sec)} ث)` : ""}`)
+        : [400, 401, 403].includes(e.status) ? "❌ المفتاح غلط أو موقوف" : e.status === 404 ? "❌ اسم النموذج غلط" : /timeout/.test(e.message || "") ? "⌛ ما رد بالوقت" : `❌ ${esc(String(e.message || e.status || "").slice(0, 60))}`;
+      const ok = R.filter((r) => r.ok), lim = R.filter((r) => !r.ok && r.e.status === 429), bad = R.filter((r) => !r.ok && r.e.status !== 429);
+      const tips = [];
+      if (!R.some((r) => r.ok && !/^(Gemini|Gemma)$/.test(r.n))) tips.push("💡 كل الحمل على حساب Google واحد. ضيف مفتاح <b>Groq</b> أو <b>Cerebras</b> مجاني (من «🤖 مزوّدين ذكاء إضافيين») — كل مزوّد حصة مستقلة، فالضغط يتوزع وما يوكف المساعد.");
+      if (lim.some((r) => r.e.q && r.e.q.day && r.m === model)) tips.push("⏳ النموذج الأساسي خلص حده اليومي — المنصة هسة تشتغل على البدائل لحد 11 الصبح ببغداد.");
+      if (bad.length) tips.push("❌ اللي مأشّر غلط: بدّل مفتاحه أو شيله، حتى ما يضيّع وقت الطلاب.");
+      tips.push(`⚡ الشرح الجاهز للدفعة (🧒): ${+S.pub.eliv ? "آخر تجهيز " + ago(+S.pub.eliv) : "بعده ما تجهّز (يتولّد كل ليلة 2:17)"}.`);
+      box.innerHTML = `<p class="ai-all-sum"><b>${ok.length}</b> يشتغل · <b>${lim.length}</b> مضغوط · <b>${bad.length}</b> عاطل</p>
+        <div class="ai-all-l">${R.map((r) => `<div class="${r.ok ? "ok" : r.e.status === 429 ? "lim" : "bad"}"><b>${esc(r.n)}</b><code dir="ltr">${esc(r.m || "")}</code><span>${r.ok ? `✅ يشتغل · ${(r.ms / 1000).toFixed(1)} ث` : why(r.e)}</span></div>`).join("")}</div>
+        ${tips.map((t) => `<p class="muted small">${t}</p>`).join("")}`;
+    } catch (e) { box.innerHTML = `<p class="muted small">ما كدرت أفحص: ${esc(String(e.message || e).slice(0, 80))}</p>`; }
+    finally { b.disabled = false; }
   };
   const fbSync = (reset) => {
     const k = f.fbp.value, p = FBP[k]; $("#fbuw").style.display = k === "custom" ? "" : "none";

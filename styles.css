@@ -4548,3 +4548,11 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .px-dark .eli-go{background:rgba(167,139,250,.16);color:#DDD6FE}
 .px-dark .eli-card{background:rgba(139,92,246,.12);border-color:rgba(196,181,253,.22);color:#EDE9FE}
 .px-dark .eli-hd b,.px-dark .eli-p b{color:#C4B5FD}
+/* 🧠 «افحص الكل» بإعدادات الذكاء الاصطناعي (admin.js) */
+.ai-all{margin:10px 0 4px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.ai-all-sum{margin:0 0 8px;font-size:.9rem}
+.ai-all-l{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.ai-all-l>div{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,var(--line) 35%,transparent);font-size:.82rem}
+.ai-all-l>div code{font-size:.72rem;color:var(--muted);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-all-l>div span{grid-column:1/-1;font-size:.78rem}
+.ai-all-l>div.ok{background:color-mix(in srgb,#22c55e 12%,transparent)}.ai-all-l>div.lim{background:color-mix(in srgb,#f59e0b 14%,transparent)}.ai-all-l>div.bad{background:color-mix(in srgb,#ef4444 12%,transparent)}
