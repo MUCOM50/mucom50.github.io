@@ -685,15 +685,42 @@ function practice(list, kind, back, R0 = null) {
     }
     snap();
     const it = list[i], k = it._k || kind;
+    const Q = k === "oral" ? [it.q] : it.q;   // ✍️/🎤 جاوب قبل ما تشوف (اختياري) — و«🤖 صحّحلي» يصحّح مثل الممتحن
     view(`${bar(k === "oral" ? "🗣️ Oral" : "🔬 Spot", `${i + 1}/${list.length}`)}<div class="stn-line"><i style="width:${(i / list.length) * 100}%"></i></div>
       ${card(it, k)}
+      <div class="stn-ans"><p class="muted small">${k === "oral" ? "جاوب بصوتك 🎤 أو اكتب رؤوس أقلام — وصحّحها مثل الممتحن:" : "اكتب جوابك (اختياري) — وصحّحه مثل الممتحن:"}</p>
+        ${Q.map((q, j) => `<div class="stn-ar">${Q.length > 1 ? `<b dir="ltr">${"abc"[j]})</b>` : ""}<textarea class="os-in stn-in" data-i="${j}" rows="${k === "oral" ? 3 : 1}" dir="ltr" placeholder="${k === "oral" ? "Your answer…" : "Your answer"}"></textarea>${MIC(j)}</div>`).join("")}
+        <div class="stn-aib"><button class="btn" id="stn-ai" disabled>🤖 صحّحلي</button><small class="muted os-aiw" id="stn-aiw" hidden></small></div></div>
       <div class="stn-act" id="stn-act"><button class="btn primary block" id="stn-show">👀 شوف الجواب</button><button class="btn ghost block" id="stn-skip">التالي ⏭</button></div>`, back);
-    bindFig(R);
+    bindFig(R); bindMic(R);
+    const ins = $$(".stn-in", R), ab = $("#stn-ai", R);
+    ins.forEach((t) => (t.oninput = () => { ab.disabled = !ins.some((x) => x.value.trim()); }));
     $("#stn-skip", R).onclick = () => { i++; show(); };
-    $("#stn-show", R).onclick = () => {
-      reveal(R);
+    const toGrade = () => { if (REC) { try { REC.stop(); } catch {} }
+      reveal(R); $$(".stn-in", R).forEach((t) => (t.readOnly = true));   // بعد ما يبين الجواب ما يتعدّل (التصحيح يبقى عادل)
       $("#stn-act", R).innerHTML = `<div class="stn-grade"><button class="btn stn-ok" data-g="1">✓ عرفتها</button><button class="btn stn-no" data-g="0">✗ ما عرفتها</button></div>`;
       $$("[data-g]", R).forEach((b) => (b.onclick = () => { const ok = b.dataset.g === "1"; grade(k, it, ok); if (ok) right++; i++; show(); }));
+    };
+    $("#stn-show", R).onclick = toGrade;
+    ab.onclick = async () => {
+      if (needNet("التصحيح بالذكاء الاصطناعي") || needMember()) return;
+      const L = Q.map((q, j) => ({ id: `0:${j}`, kind: k === "oral" ? "oral" : "spot", max: k === "oral" ? 2 : 1, q, key: k === "oral" ? it.a : it.a[j] || "", ans: (ins[j] && ins[j].value.trim()) || "", ctx: `Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` — ${D.labs[it.lab]}` : ""}` })).filter((x) => x.ans);
+      const Qd = oralQuota(); if (Qd.left <= 0) return toast(`خلص حد اليوم (${ORAL_DAY} تصحيح بالتمرين) — يرجع باچر`, "err");
+      const w = $("#stn-aiw", R); ab.disabled = true; ab.textContent = "⏳ دا يصحّح…";
+      try {
+        const g = await aiGrade(L, ({ ms }) => { if (w) { w.hidden = false; w.textContent = `⏳ دورك بعد ~${Math.max(1, Math.round(ms / 1000))} ثانية…`; } });
+        if (!Object.keys(g).length) throw new Error("empty");
+        Qd.use(); if (w) w.hidden = true; ab.remove();
+        let got = 0, mx = 0;
+        Q.forEach((_, j) => { const r = g[`0:${j}`], m = k === "oral" ? 2 : 1; mx += m; if (!r) return; got += r.m;
+          const box = ins[j] && ins[j].closest(".stn-ar"); if (box) box.insertAdjacentHTML("afterend", `<p class="os-ain ${r.m === 0 ? "no" : r.m >= m ? "ok" : "half"}" dir="rtl">🤖 <b>${r.m === 0 ? "✗" : r.m >= m ? "✓" : "½"} <bdi dir="ltr">${r.m}/${m}</bdi></b> ${bidiHTML(r.why)}</p>`); });
+        toGrade();
+        const good = got >= mx * 0.75, sug = $(`[data-g="${good ? 1 : 0}"]`, R); if (sug) sug.classList.add("sug");
+        const h = $("#stn-act", R); if (h) h.insertAdjacentHTML("afterbegin", `<p class="muted small stn-sug">🤖 <bdi dir="ltr">${got}/${mx}</bdi> — ${good ? "يبين عرفتها 👏" : "بعدك تحتاجها"} (انت تقرر)</p>`);
+      } catch (e) {
+        console.warn("aiGrade", e); ab.disabled = false; ab.textContent = "🤖 صحّحلي";
+        toast(e.code === "nokey" ? "الذكاء الاصطناعي مو مفعّل بعد" : e.code === "emg" ? "⏸️ الذكاء الاصطناعي موقوف مؤقتاً بسبب ضغط — صحّح بنفسك هسة" : e.offline ? "📶 يحتاج نت" : "ما كدرت أصحّح هسة — جرّب بعد شوية", "err");
+      }
     };
   };
   show();
@@ -808,6 +835,22 @@ function bell(on) {
 }
 function tick(on) { const a = on && actx(); if (!a) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1500; g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08); o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.1); }
 const canSay = () => typeof window !== "undefined" && "speechSynthesis" in window;
+// 🎤 جاوب بصوتك: الإملاء (Web Speech) يكتب بالخانة — بالإنگليزي مثل الامتحان. إذا المتصفح ما يدعمه، مايك الكيبورد يشتغل بأي خانة
+const SRC_ = () => (typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition)) || null;
+const MIC = (i) => (SRC_() ? `<button type="button" class="stn-mic" data-mic="${i}" aria-label="جاوب بصوتك">🎤</button>` : "");
+let REC = null;
+function bindMic(root) {
+  $$("[data-mic]", root).forEach((b) => (b.onclick = () => {
+    const ta = $(`textarea[data-i="${b.dataset.mic}"]`, b.closest(".stn-ans, li, .os-oral") || root); if (!ta) return;
+    if (REC) { try { REC.stop(); } catch {} return; }
+    const SR = SRC_(); if (!SR) return;
+    const r = new SR(), base = ta.value.trim(); r.lang = "en-US"; r.interimResults = true; r.continuous = false;
+    r.onresult = (e) => { let t = ""; for (const x of e.results) t += x[0].transcript; ta.value = (base ? base + " " : "") + t.trim(); ta.dispatchEvent(new Event("input", { bubbles: true })); };
+    r.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("🎤 الإملاء ما مسموح هنا — استعمل مايك الكيبورد بالخانة"); };
+    r.onend = () => { REC = null; b.classList.remove("on"); };
+    try { r.start(); REC = r; b.classList.add("on"); } catch { toast("🎤 ما كدرت أشغّل الإملاء — استعمل مايك الكيبورد"); }
+  }));
+}
 const say = (t) => { try { const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
 const hush = () => { try { if (canSay()) speechSynthesis.cancel(); } catch {} };
 function mockSetup(back = home) {
@@ -1030,7 +1073,8 @@ function ospe(c, back = home, R0 = null) {
     if (s.t === "oral") {
       view(`${ttl}${QN}${head}${TMH("⏩ خلصت — سرّع للجرس")}<div class="stn-card os-oral"><p class="stn-kind">🗣️ Oral — الممتحن يسألك</p><p class="stn-q" dir="ltr">${esc(s.it.q)}</p>
         ${canSay() ? `<button class="btn ghost" id="os-say">🔊 اسمع السؤال مرة ثانية</button>` : ""}<p class="muted small">جاوب بصوتك مثل قدّام الممتحن${c.write ? "، وإذا تحب اكتب رؤوس أقلام:" : "."}</p>
-        ${c.write ? `<textarea class="os-in" data-no="${s.no}" data-i="0" rows="3" dir="ltr" placeholder="Key points…">${was(s.no, 0)}</textarea>` : ""}</div>`, quit);
+        ${c.write ? `<div class="stn-ar"><textarea class="os-in" data-no="${s.no}" data-i="0" rows="3" dir="ltr" placeholder="Key points…">${was(s.no, 0)}</textarea>${MIC(0)}</div>` : ""}</div>`, quit);
+      bindMic(R);
       if (c.snd && canSay()) setTimeout(() => { if (R.isConnected) say(s.it.q); }, 450);
       const sy = $("#os-say", R); if (sy) sy.onclick = () => say(s.it.q);
     } else {
@@ -1067,7 +1111,9 @@ Grade each item exactly like the real examiner:
 Judge meaning, not wording. Never credit anything the student did not write. Correct extra facts are not penalized but earn no extra marks. If the student contradicts the model answer, that part is wrong.
 For each item write "why" in Iraqi Arabic (medical terms in English, max 25 words): what was right and exactly what is missing or wrong.
 Reply with JSON only: {"<id>": {"m": <mark>, "why": "<reason>"}, ...} — include every id.`;
-const GRADE_DAY = 15;
+const GRADE_DAY = 15, ORAL_DAY = 40;
+function oralQuota() { const d = new Date().toDateString(); let q = {}; try { q = JSON.parse(localStorage.getItem("mucom50.spot.aiq1") || "{}"); } catch {} if (q.d !== d) q = { d, n: 0 };
+  return { left: ORAL_DAY - q.n, use: () => { q.n++; try { localStorage.setItem("mucom50.spot.aiq1", JSON.stringify(q)); } catch {} } }; }
 function gradeQuota() { const d = new Date().toDateString(); let q = {}; try { q = JSON.parse(localStorage.getItem("mucom50.spot.aiq") || "{}"); } catch {} if (q.d !== d) q = { d, n: 0 };
   return { left: GRADE_DAY - q.n, use: () => { q.n++; try { localStorage.setItem("mucom50.spot.aiq", JSON.stringify(q)); } catch {} } }; }
 // items: [{id, kind: "spot"|"oral", max, q, key, ans, ctx}] ← { [id]: { m, why } }

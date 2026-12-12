@@ -416,7 +416,7 @@ def put_run(p, ans):
                ans: {json.dumps(ans)}, br: {{}}, mk: null, ai: null, t0: Date.now() - 6e5 }}, v: 1, at: Date.now() }};
         localStorage.setItem('mucom50.spot.run.tr1.' + uid, JSON.stringify(run)); return 1; }})()""")
 
-@journey("ospe", "خانة العملي: التعلّم و🧒 والامتحان التجريبي و«🤖 صحّحلي»")
+@journey("ospe", "خانة العملي: التعلّم و🧒، تمرين الـ Oral والصور بـ«🤖 صحّحلي»، والامتحان التجريبي")
 def j_ospe(B, ctx):
     p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_spot_tr1", HUB)
     p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1'); return 1; })()")
@@ -429,6 +429,17 @@ def j_ospe(B, ctx):
     p.click("#sheet-root .eli-card .eli-x", "سد الشرح"); p.click("#sheet-root .eli-go"); p.pump(0.8)
     if len(p.ai_calls) != 1: raise TrialError("🧒 نفس الشرح مرة ثانية صرف طلب (المفروض من التلفون)")
     close_sheet(p)
+    # 🗣️ تمرين الـ Oral: جواب ← «🤖 صحّحلي» ← الجواب النموذجي + اقتراح «عرفتها/ما عرفتها»
+    for to, n_in in (("oral:1", 1), ("spot:1", None)):
+        p.js(f"(async () => {{ (await import('/js/spot.js')).openSpot('tr1', {{ to: '{to}' }}); return 1; }})()")
+        p.wait("document.querySelector('#sheet-root .stn-in') && document.querySelector('#sheet-root #stn-ai')", 12, f"خانة الجواب ما طلعت بالتمرين ({to})")
+        k = p.js("(() => { const L = [...document.querySelectorAll('#sheet-root .stn-in')]; L.forEach((t, i) => { t.value = i ? 'trial use' : 'Trial answer'; t.dispatchEvent(new Event('input', { bubbles: true })); }); return L.length; })()")
+        if n_in and k != n_in: raise TrialError(f"التمرين ({to}) بيه {k} خانة (المفروض {n_in})")
+        c0 = len(p.ai_calls); p.click("#sheet-root #stn-ai", "«🤖 صحّحلي» بالتمرين")
+        p.wait(f"document.querySelectorAll('#sheet-root .os-ain').length === {k} && document.querySelector('#sheet-root .stn-grade [data-g]') && document.querySelector('#sheet-root .stn-a:not([hidden])')", 15, f"«صحّحلي» بالتمرين ما صحّح ({to})")
+        if len(p.ai_calls) - c0 != 1: raise TrialError(f"«صحّحلي» بالتمرين صرف {len(p.ai_calls) - c0} طلب (المفروض 1)")
+        p.no_scroll(f"تمرين {to}"); p.shot("drill_" + to.split(":")[0])
+        p.click('#sheet-root .stn-grade [data-g="1"]', "«✓ عرفتها»"); close_sheet(p)
     put_run(p, {"1": ["Trial answer T1", "trial use"], "2": ["Trial answer T2"], "4": ["Trial oral answer"]})
     p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1', { to: 'resume:run' }); return 1; })()")
     p.wait("document.querySelector('#sheet-root #os-mark')", 15, "الامتحان التجريبي ما رجع من الحفظ"); p.click("#sheet-root #os-mark")

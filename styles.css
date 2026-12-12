@@ -4639,3 +4639,15 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .qs-x{margin:8px 0 0;font-size:.86rem;line-height:1.7}
 .qs-err{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#f59e0b 12%,var(--card));font-size:.88rem}
 .qs-act{display:flex;flex-wrap:wrap;gap:8px}
+/* ✍️/🎤 جاوب بالتمرين + «🤖 صحّحلي» (spot.js → practice) */
+.stn-ans{margin:10px 0 4px;display:grid;gap:8px}
+.stn-ans>.muted{margin:0}
+.stn-ar{display:flex;align-items:flex-start;gap:6px}.stn-ar>b{padding-top:9px;font-size:.85rem}.stn-ar textarea{flex:1;min-width:0}
+.stn-mic{flex:none;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:1.1rem;cursor:pointer}
+.stn-mic.on{background:#fee2e2;border-color:#ef4444;animation:micPulse 1.2s infinite}
+@keyframes micPulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,#ef4444 18%,transparent)}}
+.stn-aib{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stn-in[readonly]{opacity:.85}
+.stn-grade .btn.sug{outline:2px solid currentColor;outline-offset:2px}
+.stn-sug{margin:0 0 6px;text-align:center}
+.os-oral .stn-ar{margin-top:6px}
