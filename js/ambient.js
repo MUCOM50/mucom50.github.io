@@ -5,7 +5,7 @@
 import * as SND from "./soundscape.js";
 
 const KEY = "mucom50.amb";
-export const TRACKS = ["piano", "pad", "lofi", "rain", "waves"];
+export const TRACKS = ["hq-piano", "hq-guitar", "hq-strings", "hq-lofi", "piano", "pad", "lofi", "rain", "waves"]; // hq-… = صافية HD (soundhq.js)
 const st = () => { try { return { on: false, k: "piano", vol: 0.35, fx: true, ...(JSON.parse(localStorage.getItem(KEY) || "{}")) }; } catch { return { on: false, k: "piano", vol: 0.35, fx: true }; } };
 const save = (x) => { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch {} };
 export const settings = st;
@@ -38,7 +38,7 @@ export async function panel() {
   const { openSheet, $, $$ } = await import("./ui.js");
   const s = st(), names = Object.fromEntries(SND.SOUNDS.map((x) => [x.k, x]));
   const b = openSheet(`<div class="form amb">
-    <h2>🎶 موسيقى المنصة</h2><p class="muted small">موسيقى هادئة تبقى وياك وانت تتنقل بالمنصة. تتولّد بتلفونك — بدون إنترنت ولا استهلاك.</p>
+    <h2>🎶 موسيقى المنصة</h2><p class="muted small">موسيقى هادئة تبقى وياك وانت تتنقل بالمنصة. ✨ الصافية (HD) تنزل أول مرة بس، والباقي تتولّد بتلفونك بدون إنترنت.</p>
     <label class="amb-row"><span><b>تشغيل الموسيقى</b><small>تسكت وحدها من تطلع من التطبيق</small></span><input type="checkbox" id="amb-on" ${s.on ? "checked" : ""}></label>
     <div class="amb-g">${TRACKS.map((k) => `<button data-k="${k}" class="${s.k === k ? "on" : ""}"><span>${names[k].i}</span><b>${names[k].t}</b></button>`).join("")}</div>
     <label class="snd-v"><span>🔈</span><input type="range" id="amb-v" min="5" max="100" value="${Math.round(s.vol * 100)}"><span>🔊</span></label>

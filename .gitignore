@@ -6,3 +6,6 @@ android/build/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# مخرجات توليد أصوات الدراسة (الملفات النهائية بـ snd/)
+tools/snd/out/

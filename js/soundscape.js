@@ -9,7 +9,16 @@ export const SOUNDS = [
   { k: "fire", i: "🔥", t: "مدفأة" },
   { k: "cafe", i: "☕", t: "كافيه" },
   { k: "alpha", i: "🧠", t: "تركيز Binaural", n: "بالسماعات" },
-  { k: "brown", i: "🤎", t: "Brown noise" }
+  { k: "brown", i: "🤎", t: "Brown noise" },
+  // ✨ صافية HD (ملفات بجودة عالية، بلا ضوضاء) — التحميل والتدوير بـ js/soundhq.js
+  { k: "hq-piano", i: "🎹", t: "بيانو", hq: 1 },
+  { k: "hq-guitar", i: "🎸", t: "گيتار", hq: 1 },
+  { k: "hq-strings", i: "🎻", t: "وتريات", hq: 1 },
+  { k: "hq-lofi", i: "🎧", t: "Lo-fi صافي", hq: 1 },
+  { k: "hq-brook", i: "💧", t: "جدول ماي", hq: 1 },
+  { k: "hq-birds", i: "🐦", t: "عصافير الصبح", hq: 1 },
+  { k: "hq-night", i: "🦗", t: "ليل صيفي", hq: 1 },
+  { k: "hq-bowls", i: "🔔", t: "أوعية تأمل", hq: 1 }
 ];
 let C = null, M = null, CUR = "", VOL = 0.6, live = [], timers = [];
 const ctx = () => { if (!C) { C = new (window.AudioContext || window.webkitAudioContext)(); M = C.createGain(); M.gain.value = VOL; M.connect(C.destination); } if (C.state === "suspended") C.resume(); return C; };
@@ -149,12 +158,20 @@ const GEN = {
   }
 };
 
+// ✨ الأصوات الصافية HD: soundhq.js يحمّل الملف (أول مرة بس) ويدوّره بلا فاصل — العقد والتسجيل هنا حتى stop() يوقفها
+SOUNDS.filter((s) => s.hq).forEach((s) => (GEN[s.k] = (c, out) => {
+  const h = { reg: (n) => live.push(n), timer: (t) => timers.push(t), alive: () => CUR === s.k && live.includes(out) };
+  import("./soundhq.js").then((m) => h.alive() && m.start(c, out, s.k, h)).catch(() => {});
+}));
+
 /* ---------- منتقي الأصوات (لوحة صغيرة داخل شاشة الدراسة) ---------- */
 export function picker(root, { cur, vol = 0.6, onChange }) {
   const old = root.querySelector(".snd-pop"); if (old) { old.remove(); return; }
   const p = document.createElement("div"); p.className = "snd-pop";
-  p.innerHTML = `<div class="snd-h"><b>🎵 صوت الدراسة</b><small>يتولّد بتلفونك — بدون إنترنت</small></div>
-    <div class="snd-g">${SOUNDS.map((s) => `<button data-snd="${s.k}" class="${cur === s.k ? "on" : ""}"><span>${s.i}</span><b>${s.t}</b>${s.n ? `<small>${s.n}</small>` : ""}</button>`).join("")}</div>
+  const bt = (s) => `<button data-snd="${s.k}" class="${cur === s.k ? "on" : ""}"><span>${s.i}</span><b>${s.t}</b>${s.n ? `<small>${s.n}</small>` : ""}</button>`;
+  p.innerHTML = `<div class="snd-h"><b>🎵 صوت الدراسة</b></div>
+    <div class="snd-g"><div class="snd-sec"><b>✨ صافية HD</b><small>واضحة بلا تشويش · تنزل أول مرة بس</small></div>${SOUNDS.filter((s) => s.hq).map(bt).join("")}
+    <div class="snd-sec"><b>🎛️ تتولّد بالتلفون</b><small>بدون إنترنت</small></div>${SOUNDS.filter((s) => !s.hq).map(bt).join("")}</div>
     <label class="snd-v"><span>🔈</span><input type="range" min="0" max="100" value="${Math.round(vol * 100)}"><span>🔊</span></label>
     <button class="snd-off" data-snd="">⏹ إيقاف</button>`;
   root.appendChild(p);

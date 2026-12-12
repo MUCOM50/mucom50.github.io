@@ -4471,3 +4471,12 @@ html[data-skin=plum] .sn-btn,html[data-skin=plum] .sn-send button{background:lin
 .nf-sec .nf-set{margin:0 0 12px}
 .nf-sec .nf-set input:not([type=checkbox]){max-width:62%}
 @media (prefers-reduced-motion:reduce){.nf-ten.go,.nf-home.live,.xf-b.xf-fw.live{animation:none!important}}
+
+/* 🎧 أصوات الدراسة الصافية HD (soundhq.js): أقسام بقائمة الأصوات + تحميل أول مرة + القائمة تنسحب إذا طالت */
+.snd-pop{max-height:calc(100dvh - env(safe-area-inset-top) - 84px);overflow-y:auto;overscroll-behavior:contain}
+.snd-sec{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 2px -2px}
+.snd-sec b{font-size:.74rem}.snd-sec small{font-size:.62rem;color:var(--mut,var(--muted))}
+.snd-sec:not(:first-child){margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.snd-g button.ld span{animation:sndLd .9s ease-in-out infinite}
+@keyframes sndLd{50%{opacity:.3;transform:scale(.88)}}
+.amb-g{grid-template-columns:repeat(3,1fr)}
