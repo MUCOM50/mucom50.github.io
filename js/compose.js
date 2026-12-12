@@ -1,5 +1,6 @@
 // كتابة / تعديل تبليغ، مسودات، قوالب، جدولة
 import { GROUPS, TARGETS, CATEGORIES, NOW, ts } from "./data.js";
+import { needNet, isOff } from "./net.js";
 import { S, isStaff, audit } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, targetLabel, toLocalInput, parseLink, isInternal } from "./ui.js";
 import { getSubjects, getLecturesOf } from "./state.js";
@@ -8,6 +9,7 @@ const expTime = (src) => { const t = src && src.expiresAt; if (!t) return "14:00
 
 // mode: new | edit (ann) | draft (draft doc) | template (template doc → new)
 export async function openCompose({ ann = null, draft = null } = {}) {
+  if (needNet("نشر التبليغ")) return; // 📴
   const src = ann || draft || {};
   const editing = !!ann, fromDraft = draft && !draft.isTemplate;
   const targets = isStaff() ? [...TARGETS, "D"] : [S.profile.leaderOf]; // D = 🧪 تجربة: ما ينتمي إلها أي طالب، وتروح لقناة التجربة

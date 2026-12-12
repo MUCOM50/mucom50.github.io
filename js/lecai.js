@@ -2,6 +2,7 @@
 // المحتوى: «خلاصة الملف» اللي يطلعها المساعد مرة وحدة من PDF المحاضرة (الكادر) وتنحفظ بـ qbank/lx__{id} للكل
 // النتائج شخصية: كل طالب يولّد لنفسه وتنحفظ بتلفونه بس (محد يشوفها غيره)
 import { NOW } from "./data.js";
+import { needNet, isOff } from "./net.js";
 import { S, isStaff, canLectures, audit, needMember, noteGet, noteSet } from "./state.js";
 import { $, $$, esc, toast, openSheet, numLabel } from "./ui.js";
 
@@ -108,6 +109,7 @@ export function mdx(t) {
 
 /* ---------- الشاشة ---------- */
 export async function openLectureAI(l, ctx = {}) {
+  if (needNet("المساعد الذكي للمحاضرة")) return; // 📴
   if (needMember()) return;
   const b = openSheet(`<div class="lai"><div class="skel"></div></div>`, "full");
   let dg = await getDigest(l).catch(() => null);

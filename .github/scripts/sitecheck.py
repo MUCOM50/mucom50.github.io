@@ -78,6 +78,17 @@ for page in ["index.html", "hx/index.html", "write/index.html"]:
         t = os.path.normpath(os.path.join(os.path.dirname(page), spec.split("?")[0]))
         if not os.path.exists(os.path.join(ROOT, t)): bad(f"{page}: يطلب ملف مو موجود «{spec}»")
 
+# 3أ) 📴 المنصة تشتغل بدون نت: كل ملف JS لازم يكون بقائمة SHELL بـ sw.js (وإلا ذاك القسم ما يفتح بدون نت)،
+#     وكل ملف بالقائمة لازم موجود (ملف ناقص = تثبيت الـ service worker يفشل كله)
+if os.path.exists(os.path.join(ROOT, "sw.js")):
+    m = re.search(r"const SHELL = \[(.*?)\];", src("sw.js"), re.S)
+    shell = set(re.findall(r"\"([^\"]+)\"", m.group(1))) if m else set()
+    for f in sorted(rel(p) for p in glob.glob(os.path.join(ROOT, "js", "*.js"))):
+        if f not in shell: bad(f"sw.js: «{f}» مو بقائمة SHELL — ضيفه حتى يشتغل بدون نت")
+    for f in sorted(shell):
+        if f.endswith("/") or "?" in f: continue
+        if not os.path.exists(os.path.join(ROOT, f)): bad(f"sw.js: بقائمة SHELL ملف مو موجود «{f}» — تثبيت الـ service worker يفشل")
+
 # 3ب) تعارض أسماء الكلاسات بـ styles.css (عطل 7/12: جذر القارئ «.rd» چان طبقة بحجم الشاشة، ونفس الاسم لشارة «النص كامل» بالتبليغات ← دائرة رمادية فوق الرئيسية)
 #     إذا كلاس وحده (‎.x‎) يغطي الشاشة (position fixed/absolute + inset/top…:0)، وبنفس الوقت اكو قاعدة ‎.y .x‎ تستهدفه بسياق ثاني ← غالباً شغلتين بنفس الاسم
 CSS_OK = {("lx-top", ".preview-frame .lx-top"), ("zp", ".img-zoom .zp"), ("sl-slide", ".sc-eye .sl-slide")}   # راجعناهن: نفس الشي بمكان ثاني، مو تعارض

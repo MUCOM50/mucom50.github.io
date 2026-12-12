@@ -2,6 +2,7 @@
 //    وتحطه بمادته وموضوعه وملزمته، وتشوف إذا موجود أصلاً. الطالب بس يتأكد من الجواب ويضغط «ضيف».
 //    المساعد يشوف السؤال (نص أو صورة) وأسماء المواد والمواضيع بس — ولا أي معلومة عن الطالب.
 import { S, needMember, isStaff, getSubjects, getLecturesOf, currentStage } from "./state.js";
+import { needNet, isOff } from "./net.js";
 import { $, $$, esc, toast, openSheet, closeSheet, pl } from "./ui.js";
 import { bundleId, getIndex, bundleQs, contribAdd, parseQs, addQuestion } from "./qbank.js";
 
@@ -52,6 +53,7 @@ async function buildMap(subs) {
 }
 
 export async function openContribute(ctx = null) {
+  if (needNet("إرسال سؤال")) return; // 📴
   if (needMember()) return;
   const subs = (await getSubjects().catch(() => [])).filter((x) => x.stage === currentStage());
   if (!subs.length) return toast("ماكو مواد بعد", "err");

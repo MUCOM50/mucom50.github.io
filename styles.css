@@ -4480,3 +4480,21 @@ html[data-skin=plum] .sn-btn,html[data-skin=plum] .sn-send button{background:lin
 .snd-g button.ld span{animation:sndLd .9s ease-in-out infinite}
 @keyframes sndLd{50%{opacity:.3;transform:scale(.88)}}
 .amb-g{grid-template-columns:repeat(3,1fr)}
+
+/* 📴 الدراسة بدون نت (net.js + offline.js) */
+.net-bar{display:none}
+html.is-off .net-bar{display:flex;align-items:center;gap:8px;margin:6px 12px 2px;padding:7px 7px 7px 12px;border-radius:14px;background:#1F2A36;color:#EEF4FA;font-size:.78rem;line-height:1.45;animation:rise .3s ease both}
+.net-bar b{white-space:nowrap}.net-bar span{flex:1;opacity:.85;font-size:.72rem}
+.net-bar button{flex:none;border:0;border-radius:999px;padding:6px 11px;background:#EEF4FA;color:#1F2A36;font:inherit;font-weight:600;font-size:.74rem;cursor:pointer}
+.offp .offp-h{font-size:.92rem;margin:16px 0 8px}
+.offp-chips{display:flex;flex-wrap:wrap;gap:6px}
+.offp-chips span{font-size:.74rem;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.offp-list{display:grid;gap:6px}
+.offp-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.offp-row i{font-style:normal;font-size:1.2rem}.offp-row span{flex:1;display:flex;flex-direction:column;gap:1px}
+.offp-row b{font-size:.86rem}.offp-row small{font-size:.72rem;color:var(--muted)}.offp-row small.ok{color:#2f8f5b}
+.offp-row input{width:20px;height:20px;accent-color:var(--gold,#c9a764)}
+.offp-prog{margin:12px 0 4px}.offp-prog small{display:block;margin-top:6px;font-size:.76rem;color:var(--muted)}
+.offp-bar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
+.offp-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#d6b46c,#f0d79a);transition:width .25s ease}
+.offp #offp-go{margin-top:12px}

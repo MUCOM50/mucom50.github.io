@@ -1,6 +1,7 @@
 // ▶️ شرح يوتيوب لكل محاضرة: المساعد يبحث فعلياً بيوتيوب (Google Search) عن شرح للموضوع، ونتأكد من كل فيديو قبل ما نعرضه
 // الكادر يقدر «يقرا الملف» (المساعد يطلع مواضيع الملزمة) و«يثبّت» أحسن الفيديوات حتى تطلع للكل بدون ما يصرف أحد من حصته
 import { NOW } from "./data.js";
+import { needNet, isOff } from "./net.js";
 import { S, isStaff, audit, needMember } from "./state.js";
 import { $, $$, esc, toast, openSheet, numLabel } from "./ui.js";
 import { ytId } from "./lecture.js";
@@ -88,6 +89,7 @@ Only real URLs you found in search results. No other text.` }] }], "You are a ca
 }
 
 export async function openYouTube(l, ctx = {}) {
+  if (needNet("يوتيوب")) return; // 📴
   const subjName = ctx.subjName || "";
   const official = (l.links || []).filter((x) => ytId(x.url)).map((x) => ({ id: ytId(x.url), t: x.label, ch: "من الكادر" }));
   let pinned = [...official, ...(l.ytv || []).filter((v) => !official.some((o) => o.id === v.id))];
@@ -172,6 +174,7 @@ const pickPdf = () => new Promise((res) => {
 // (ما نبحث عن أغاني 😄) — وبيوتيوب نفسه نقيّد على فئة Education
 const nz = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export async function openYtSearch() {
+  if (needNet("بحث يوتيوب")) return; // 📴
   const { getSubjects, getLecturesIn, currentStage } = await import("./state.js");
   const b = openSheet(`<div class="yss"><h2 class="yts-h"><span class="yt-logo">▶</span> شرح يوتيوب</h2>
     <p class="muted small">ابحث عن أي موضوع من ملازمك — Cell injury، Beta blockers، Malaria…</p>

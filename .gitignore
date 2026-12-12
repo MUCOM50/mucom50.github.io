@@ -9,3 +9,5 @@ __pycache__/
 
 # مخرجات توليد أصوات الدراسة (الملفات النهائية بـ snd/)
 tools/snd/out/
+# يتولّد وقت النشر (pages.yml)
+__/offline.json

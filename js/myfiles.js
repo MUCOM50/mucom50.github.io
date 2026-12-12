@@ -3,6 +3,7 @@
 //   صلاحية drive.file بس: المنصة تشوف الملفات اللي هي رفعتها بس. الملفات مو على Firebase، والملاحظة نفسها مثل قبل (نفس القواعد).
 //   الإذن بنفس حساب الدخول (Firebase): بالتلفون الصفحة تروح لـ Google وترجع، وبالحاسبة نافذة صغيرة.
 import { S } from "./state.js";
+import { needNet, isOff } from "./net.js";
 import { firebaseConfig } from "./config.js";
 
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -50,6 +51,7 @@ export const ready = () => !!tok(); // التجريبي هم يمر بنفس ا�
 export const explained = () => { try { return !!localStorage.getItem(OKK); } catch { return false; } };
 // يرجّع true إذا صار الإذن هنا (الحاسبة / التجريبي)، أو false إذا الصفحة راحت لـ Google (التلفون) — وقبلها نحفظ وين كان الطالب
 export async function connect(resume) {
+  if (needNet("ربط Google Drive")) return; // 📴
   try { localStorage.setItem(OKK, "1"); } catch {}
   if (demo()) { sessionStorage.setItem(TK, JSON.stringify({ t: "demo", exp: Date.now() + 55 * 6e4, uid: uid() })); return true; }
   try { sessionStorage.setItem(RK, JSON.stringify({ ...resume, at: Date.now() })); } catch {}
@@ -88,6 +90,7 @@ async function folder() {
 }
 // يرفع ويشارك بالرابط · onP(0..1) · يرجّع { id, url, kind, size } · cancel() يوكّف الرفع
 export function upload(file, onP = () => {}) {
+  if (isOff()) { needNet("رفع الملف"); const done = Promise.reject(new Error("offline")); done.catch(() => {}); return { done, cancel() {} }; } // 📴 نفس شكل الرد {done, cancel}
   let xhr = null, stop = false;
   const kind = kindOf(file);
   const p = (async () => {

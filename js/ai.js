@@ -1,5 +1,6 @@
 // البحث الذكي + مساعد «اسأل المنصة» (Gemini) + مساعد صياغة التبليغات للكادر
 import { EVENT_TYPES, CATEGORIES } from "./data.js";
+import { needNet, isOff } from "./net.js";
 import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesIn, currentStage, vcached } from "./state.js";
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } from "./ui.js";
 import { openLectureById } from "./lectures.js";
@@ -137,6 +138,7 @@ async function extraChat(c, contents, system, opts, first) {
   throw err || new Error("nokey");
 }
 async function gemini(contents, system, opts = {}) {
+  if (isOff()) throw Object.assign(new Error("📶 المساعد الذكي يحتاج نت"), { offline: true }); // 📴 كل طلبات الذكاء الاصطناعي تمر من هنا
   const c = await aiCfg(), fb = fbOf(c);
   const textOnly = contents.every((x) => (x.parts || []).every((p) => "text" in p));
   const hasX = providersOf(c).some((p) => p.id !== "gemini" && p.id !== "fb");
@@ -320,6 +322,7 @@ function revHTML(r) {
 }
 // opts: نص السؤال، أو { q, lec (ID محاضرة نخلي ملزمتها مرجع), img }
 export async function openAssistant(prefill = "") {
+  if (needNet("المساعد الذكي")) return; // 📴
   const o = typeof prefill === "string" ? { q: prefill } : (prefill || {});
   let pin = o.lec || "", img = null;
   loadChat();

@@ -4,6 +4,7 @@ import { NOW } from "./data.js";
 import { S, needMember, isStaff, isLeader, canLectures, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, icon, ago } from "./ui.js";
 import * as MB from "./mistakes.js";
+import { isOff } from "./net.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const SRC = { past: "من امتحان سابق", handout: "من الملزمة", student: "من طالب", ai: "مولّد بالمساعد الذكي", staff: "من الكادر" };
@@ -15,18 +16,34 @@ const TTL = 3 * 36e5; // الحزم تنحفظ بالتلفون 3 ساعات
 
 /* ---------- مفاتيح وتخزين ---------- */
 export const bundleId = (subj, kind, sec) => `${subj}__${kind}__${String(sec || "عام").replace(/[^\p{L}\p{N}]+/gu, "_").slice(0, 60)}`;
+// 📴 بدون نت: النسخة المحفوظة مهما قدمت؛ وإذا التحميل فشل ما نمسح المحفوظ بنسخة فارغة
 export async function getIndex(force = false) {
   const c = LS("mucom50.qidx");
-  if (!force && c && Date.now() - c.t < TTL / 3) return c.d;
-  const d = (!force && (await import("./static.js").then((m) => m.staticQIndex()).catch(() => null))) || (await S.api.get("qbank/_index").catch(() => null)) || { subjects: {} };
+  if (c && (isOff() || (!force && Date.now() - c.t < TTL / 3))) return c.d;
+  const d = (!force && (await import("./static.js").then((m) => m.staticQIndex()).catch(() => null))) || (await S.api.get("qbank/_index").catch(() => null));
+  if (!d || !d.subjects) return c ? c.d : { subjects: {} };
   LS("mucom50.qidx", { t: Date.now(), d }); return d;
 }
 async function getBundle(id, force = false) {
   const c = LS("mucom50.qb." + id);
-  if (!force && c && Date.now() - c.t < TTL) return c.d;
-  const d = (!force && (await import("./static.js").then((m) => m.staticQDoc(id)).catch(() => null))) || (await S.api.get(`qbank/${id}`).catch(() => null)) || { qs: [] };
+  if (c && (isOff() || (!force && Date.now() - c.t < TTL))) return c.d;
+  const d = (!force && (await import("./static.js").then((m) => m.staticQDoc(id)).catch(() => null))) || (await S.api.get(`qbank/${id}`).catch(() => null));
+  if (!d || !Array.isArray(d.qs)) return c ? c.d : { qs: [] };
   LS("mucom50.qb." + id, { t: Date.now(), d }); return d;
 }
+// 📥 «جهّز الدراسة بدون نت» (offline.js): ينزّل الفهرس وكل حزم المواد المطلوبة بالتلفون. يرجّع {banks, qs, fail}
+export async function prefetchAll(subjIds, onP = () => {}) {
+  const idx = await getIndex(); const ids = [];                      // النسخة الثابتة أول (بلا قراءات Firestore)
+  subjIds.forEach((s) => Object.entries((idx.subjects[s] || {}).b || {}).forEach(([id, x]) => (+x.n || 0) > 0 && ids.push(id)));
+  let qs = 0, fail = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const b = await getBundle(ids[i]).catch(() => null);
+    if (b && b.qs && b.qs.length) qs += b.qs.length; else fail++;
+    onP(i + 1, ids.length);
+  }
+  return { banks: ids.length - fail, qs, fail };
+}
+export const cachedBanks = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith("mucom50.qb.")).length; } catch { return 0; } };
 export const dropCache = (id) => { try { localStorage.removeItem("mucom50.qb." + id); localStorage.removeItem("mucom50.qidx"); } catch {} };
 
 /* ---------- تقدّم الطالب (بالتلفون بس، بدون قراءات) ---------- */

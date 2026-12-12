@@ -1,6 +1,7 @@
 // الحالة المشتركة والصلاحيات
 import * as VA from "./vault.js";
 import { NOW, ts } from "./data.js";
+import { isOff } from "./net.js";
 
 export const S = {
   api: null, user: null, profile: undefined, pub: {},
@@ -82,10 +83,17 @@ const lver = (subj) => +(S.pub && S.pub.lv && S.pub.lv[subj]) || 0;
 const verOf = (k) => (k.startsWith("lec.") ? "L" + lver(k.slice(4)) : cver());
 function cacheGet(k) { try { const x = JSON.parse(localStorage.getItem(CK + k) || "null"); return x && x.v === verOf(k) ? x.d : null; } catch { return null; } }
 function cacheSet(k, d) { try { localStorage.setItem(CK + k, JSON.stringify({ v: verOf(k), d })); } catch {} }
+// 📴 بدون نت (أو السيرفر ما رد): آخر نسخة بالتلفون حتى لو رقم نسختها قديم — أحسن من شاشة فارغة
+const cacheAny = (k) => { try { const x = JSON.parse(localStorage.getItem(CK + k) || "null"); return (x && x.d) || null; } catch { return null; } };
 export async function getSubjects(force = false) {
   if (!S.subjects || force) {
     let list = !force && cacheGet("subs");
-    if (!list) { list = (await import("./static.js").then((m) => m.staticSubjects()).catch(() => null)) || (await S.api.query("subjects")); cacheSet("subs", list); }
+    if (!list && isOff()) list = cacheAny("subs");
+    if (!list) {
+      try { list = (await import("./static.js").then((m) => m.staticSubjects()).catch(() => null)) || (await S.api.query("subjects")); }
+      catch (e) { list = cacheAny("subs"); if (!list) throw e; }
+      if (list.length || !cacheAny("subs")) cacheSet("subs", list); else list = cacheAny("subs");
+    }
     S.subjects = list.sort((a, b) => a.stage - b.stage || (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
   }
   return S.subjects;
@@ -100,7 +108,12 @@ export async function peekLectures(subj) {
 }
 export async function getLecturesOf(subj, force = false) {
   let list = !force && cacheGet("lec." + subj);
-  if (!list) { list = (!force && ((await import("./static.js").then((m) => m.staticLectures(subj)).catch(() => null)) || (await lecDelta(subj)))) || (await S.api.query("lectures", { where: [["subject", "==", subj]] })); cacheSet("lec." + subj, list); }
+  if (!list && isOff()) list = cacheAny("lec." + subj);
+  if (!list) {
+    try { list = (!force && ((await import("./static.js").then((m) => m.staticLectures(subj)).catch(() => null)) || (await lecDelta(subj)))) || (await S.api.query("lectures", { where: [["subject", "==", subj]] })); }
+    catch (e) { list = cacheAny("lec." + subj); if (!list) throw e; return list; }
+    if (!list.length && cacheAny("lec." + subj)) return cacheAny("lec." + subj);   // ماكو نت والمخزن المؤقت فارغ: لا نمسح المحفوظ
+cacheSet("lec." + subj, list); }
   return list;
 }
 // ⚡ بعد ما الكادر يعدّل محاضرة، النسخة الثابتة تتأخر كم دقيقة: بدل ما كل طالب يقرا كل محاضرات المادة (20-80 قراءة)

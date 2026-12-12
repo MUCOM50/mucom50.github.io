@@ -1,4 +1,5 @@
 import { createApi, pressureKind, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES, ROLES, PAGE, NOW, STAGE_NAMES } from "./data.js";
+import { initNet, isOff, needNet, orLocal } from "./net.js";
 import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
 import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, expAt, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
@@ -55,7 +56,7 @@ function registerSW() {
 function pressBar() {
   let el = document.getElementById("press");
   const k = pressureKind();
-  if (!k || !S.user || S.guest) { if (el) el.remove(); return; }
+  if (!k || !S.user || S.guest || isOff()) { if (el) el.remove(); return; }   // 📴 بدون نت: شريط net.js بداله
   if (!el) { el = document.createElement("div"); el.id = "press"; el.className = "press"; el.setAttribute("role", "status"); document.body.appendChild(el); el.onclick = () => el.classList.toggle("open"); }
   const staff = isStaff();
   el.innerHTML = k === "quota"
@@ -67,15 +68,16 @@ addEventListener("mucom:pressure", pressBar);
 // حتى الدرجات/المواعيد/الاستبيانات الجديدة تبيّن بدون ما الطالب يسد ويفتح
 let pubAt = Date.now();
 document.addEventListener("visibilitychange", async () => {
-  if (document.hidden || !S.user || S.guest || !S.api || Date.now() - pubAt < 15 * 6e4) return;
+  if (document.hidden || !S.user || S.guest || !S.api || isOff() || Date.now() - pubAt < 15 * 6e4) return;
   pubAt = Date.now();
   try { const p = await S.api.get("config/public"); if (p) { S.pub = p; localStorage.setItem("mucom50.pub", JSON.stringify(p)); } } catch {}
 });
 setInterval(pressBar, 30e3);
 (async function boot() {
+  initNet(); // 📴 حالة النت + شريط «بدون نت» (وضع الدراسة)
   import("./diag.js").then((m) => m.initDiag()).catch(() => {});
   try { S.api = await createApi(); }
-  catch (e) { console.error(e); hideSplash(); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>تأكد من الاتصال بالإنترنت ثم أعد المحاولة.</p></div>`; return; }
+  catch (e) { console.error(e); hideSplash(); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>${isOff() ? "📴 ماكو نت، والمنصة ما انحفظت بتلفونك بعد. افتحها مرة وحدة بالنت، وبعدها تشتغل بدون نت." : "تأكد من الاتصال بالإنترنت ثم أعد المحاولة."}</p></div>`; return; }
   registerSW();
   watchContentWrites(S.api);
   let firstAuth = true;
@@ -96,12 +98,13 @@ setInterval(pressBar, 30e3);
     const pk = "mucom50.prof." + u.uid;
     const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
     const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-    let pub = null; try { pub = await S.api.get("config/public"); } catch (e) { console.warn("config/public", e); }
+    let pub = null; try { pub = await orLocal(S.api.get("config/public"), lsGet("mucom50.pub") ? 3500 : 15000, null); } catch (e) { console.warn("config/public", e); } // 📴 ما ننطر السيرفر إذا عدنا نسخة
     if (pub) lsSet("mucom50.pub", pub); else pub = lsGet("mucom50.pub");
     S.pub = pub || {};
     const myUid = u.uid; let tries = 0;
     const listen = () => {
-      const un = S.api.watchDoc(`users/${myUid}`, (p) => {
+      const un = S.api.watchDoc(`users/${myUid}`, (p, meta) => {
+        if (!p && (isOff() || (meta && meta.fromCache))) { const c = lsGet(pk); if (c) p = c; } // 📴 النسخة المحفوظة بدل ما يطلعله التسجيل
         tries = 0; S.bootErr = false;
         const prev = S.profile;
         S.profile = p; lsSet(pk, p);
@@ -287,6 +290,7 @@ function relogin() {
   setTimeout(() => S.api.signIn().catch((err) => { console.error(err); toast("فشل تسجيل الدخول، حاول مرة ثانية", "err"); }), 700);
 }
 async function doLogin(e) {
+  if (!(S.api && S.api.demo) && needNet("تسجيل الدخول أول مرة")) return; // 📴 بعد الدخول المنصة تشتغل بدون نت (التجريبي ما يحتاج نت)
   const b = e.currentTarget; b.disabled = true;
   try { await S.api.signIn(b.dataset.mode); } catch (err) { toast("فشل تسجيل الدخول، حاول مرة ثانية", "err"); console.error(err); }
   finally { b.disabled = false; }
@@ -439,6 +443,7 @@ function viewShell() {
         <button class="tool top-ref" id="t-ref" aria-label="تحديث"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
       </div>
     </header>
+    <div class="net-bar" role="status"><b>📴 بدون نت</b><span>وضع الدراسة شغّال — اللي تسويه يتزامن من يرجع النت</span><button type="button" data-off-what>شنو المتاح؟</button></div>
     ${DEMO && !S.guest ? `<div class="demo-bar">وضع تجريبي · <button id="demo-role">الدور: ${ROLES[p.role]} (اضغط للتبديل)</button></div>` : ""}
     ${!isStaff() && p.status === "pending" ? `<div class="notice">حسابك بانتظار موافقة الكادر — بعدها يتفعّل كودك وتطلعلك المعلومات الخاصة بيك.</div>` : ""}
     <main id="view"></main>
@@ -449,6 +454,7 @@ function viewShell() {
 function bindShell() {
   import("./xmas.js").then((m) => m.shell()).catch(() => {}); // 🎄 زينة الأعياد (1/12 → 6/1)
   $$("[data-tab]").forEach((b) => (b.onclick = () => {
+    if (b.dataset.tab === "admin" && needNet("الإدارة")) return; // 📴
     if (S.tab === b.dataset.tab && b.dataset.tab === "qbank") bankHome(); // ضغطة ثانية على التبويب ترجع لأوله
     if (b.dataset.tab === "study" && S.tab !== "study") zonePortal(b); // ⚡ الزون: دخول عالم ثاني
     if (S.tab !== b.dataset.tab) { NAV.push(S.tab); if (NAV.length > 20) NAV.shift(); try { history.pushState({ tab: b.dataset.tab }, ""); } catch {} }
@@ -1072,6 +1078,7 @@ function renderMe() {
       ${apkRow()}
       <div class="me-row"><i>✏️</i><span><strong>بياناتي</strong><small>${p.status === "pending" ? "تكدر تعدّلها قبل القبول" : "لتعديل الاسم أو الكروب قدّم طلب"}</small></span>${p.status === "pending" ? `<button class="btn sm" id="edit">تعديل</button>` : `<button class="btn sm ghost" id="req">طلب تعديل</button>`}</div>
       <div class="me-row me-skin"><i>🎨</i><span><strong>شكل المنصة</strong><small>ذهبي (الأصلي) أو بنفسجي — يتغيّر فوراً</small></span>${skinToggle("in-me")}</div>
+      <div class="me-row"><i>📴</i><span><strong>الدراسة بدون نت</strong><small id="off-st">جهّز بنك الأسئلة والمحاضرات وصور العملي مرة وحدة</small></span><button class="btn sm primary" id="off-go">📥 جهّز</button></div>
       <div class="me-row"><i>🔄</i><span><strong>تحديث المنصة</strong><small>إذا شي ما يطلع صح</small></span><button class="btn sm ghost" id="hard">تحديث</button></div>
     </div>
 
@@ -1095,9 +1102,10 @@ function renderMe() {
     if (k === "share") { const d = { title: "MUCOM 50", text: "المنصة الرسمية لدفعة MUCOM 50 — التبليغات، الملازم، بنك الأسئلة والمساعد الذكي", url: "https://mucom50.github.io/" };
       try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.url); toast("انتسخ رابط المنصة ✓"); } } catch {} return; }
     if (k === "help") return (await import("./help.js")).openHelp("feed");
-    if (k === "hx") { location.href = "hx/"; return; }
+    if (k === "hx") { if (needNet("Hx50 (المريض الذكي)")) return; location.href = "hx/"; return; }
   }));
   const cc = $("#me-code"); if (cc) cc.onclick = async () => { try { await navigator.clipboard.writeText(p.code); toast("انتسخ الكود ✓"); } catch {} };
+  { const og = $("#off-go"); if (og) { og.onclick = () => import("./offline.js").then((m) => m.panel()); import("./offline.js").then((m) => m.summary()).then((t) => { const x = $("#off-st"); if (x && t) x.textContent = t; }).catch(() => {}); } }
   const ed = $("#edit"); if (ed) ed.onclick = openEditProfile;
   const rq = $("#req"); if (rq) rq.onclick = () => { go("tickets"); setTimeout(() => { try { openTicketForm(); } catch {} }, 300); };
   const n = $("#notif"); if (n) n.onclick = enableNotifications;

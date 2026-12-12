@@ -105,6 +105,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     if (gWant()) { try { sessionStorage.setItem("mucom50.gerr", String((e && e.code) || "x")); } catch {} return; } // إذن Drive ما كمل: صفحة المحاضرة تبيّنه
     const c = (e && e.code) || ""; console.warn("redirect", e);
     if (!c || /no-auth-event|redirect-cancelled|popup-closed/.test(c)) return;
+    if (/network/.test(c) && typeof navigator !== "undefined" && navigator.onLine === false) return; // 📴 بدون نت: مو خطأ دخول (الجلسة محفوظة)
     const msg = /network/.test(c) ? "النت ضعيف وما كمل الدخول — جرّب مرة ثانية" : /unauthorized-domain/.test(c) ? "الدخول من هذا الرابط مو مفعّل — افتح mucom50.github.io" : "ما كمل تسجيل الدخول — جرّب مرة ثانية";
     setTimeout(() => import("./ui.js").then((m) => m.toast(msg, "err")).catch(() => {}), 1200);
   });
@@ -196,7 +197,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
       const s = await F.getAggregateFromServer(buildQ(p, spec), { n: F.sum(f), c: F.count() }), d = s.data(); return { n: +d.n || 0, c: +d.c || 0 };
     },
     watch(p, spec, cb, err) { return F.onSnapshot(buildQ(p, spec), (s) => cb(s.docs.map(snapDoc)), (e) => { pressure(e); err && err(e); }); },
-    watchDoc(p, cb, err) { return F.onSnapshot(F.doc(db, p), (d) => cb(d.exists() ? snapDoc(d) : null), (e) => { pressure(e); err ? err(e) : cb(null); }); },
+    watchDoc(p, cb, err) { return F.onSnapshot(F.doc(db, p), (d) => cb(d.exists() ? snapDoc(d) : null, d.metadata), (e) => { pressure(e); err ? err(e) : cb(null); }); }, // metadata.fromCache: بدون نت
     set(p, data, merge = false) { return F.setDoc(F.doc(db, p), inn(data), { merge }); },
     async add(p, data) { const r = await F.addDoc(F.collection(db, p), inn(data)); return r.id; },
     update(p, data) { return F.updateDoc(F.doc(db, p), inn(data)); },

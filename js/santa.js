@@ -3,6 +3,7 @@
 //  ← يوم الكشف: «سانتا مالتك كان…» + جدار الذكريات (كلمة شكر + صورة)
 //  القواعد v6.8: كل واحد يقرا سحبته بس، والكشف ينفتح وحده بوقته. القراءات قليلة: وثيقة الفعالية بكاش، والباقي بالمعرّف (ماكو قوائم).
 import { S, isStaff, goneAt } from "./state.js";
+import { needNet, isOff } from "./net.js";
 import { NOW, INC, ts } from "./data.js";
 import { $, $$, esc, toast, openSheet, pl, confirmClick } from "./ui.js";
 
@@ -117,6 +118,7 @@ function burst(host) {
 /* ---------- الصفحة ---------- */
 let B = null, tick = 0, unsub = null, fresh = false;
 export async function openSanta() {
+  if (needNet("Secret Santa")) return; // 📴
   if (S.guest || !S.user) return toast("سجّل دخول بحسابك حتى تشارك 🎅");
   fresh = true;
   B = openSheet(`<div class="sn-page" id="sn-page"><div class="sn-load">🎅</div></div>`, "full sn-sheet");

@@ -1,6 +1,7 @@
 // ✈️ استيراد ملاحظات الطلبة من التلگرام لمحاضرة: لصق رسائل، صور/فيديوات/ملفات، أو ملف تصدير التلگرام (result.json)
 // المساعد يرتّبها لملاحظات مرتبة (بدون ما يخترع شي)، الكادر يراجع، وبعدها الملفات تنرفع على Drive الدفعة وتنشر بالمحاضرة
 import { NOW } from "./data.js";
+import { needNet, isOff } from "./net.js";
 import { S, audit } from "./state.js";
 import { $, $$, esc, toast, openSheet } from "./ui.js";
 
@@ -20,6 +21,7 @@ function fromExport(j, files) {
 }
 
 export function openTgImport(l, ctx = {}, onDone = () => {}) {
+  if (needNet("الاستيراد من تيليگرام")) return; // 📴
   let files = [], exp = null;
   const b = openSheet(`<div class="form tgi"><h2>✈️ استيراد من التلگرام</h2><p class="muted small" dir="auto">${esc(l.title)}${l.section ? " · " + esc(l.section) : ""}</p>
     <p class="muted small">انسخ رسائل الطلبة من التلگرام والصقها، وضيف الصور والفيديوات والملفات اللي بيها. المساعد يرتّبها لملاحظات مرتبة لهالمحاضرة — يحافظ على كلام الطلبة كما هو، وإنت تراجع قبل النشر.</p>

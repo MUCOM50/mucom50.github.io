@@ -1,6 +1,7 @@
 // رفع الملازم مباشرة من الموقع: تختار الملفات من التلفون ← تنرفع على Google Drive مالتك ← تنضاف كمحاضرات بروابطها
 // يحتاج: Google Drive API مفعّل بمشروع Firebase + Client ID وإيميل حساب الرفع بالإعدادات. صلاحية drive.file (المنصة تشوف بس الملفات اللي هي رفعتها)
 import { S, audit, getLecturesOf } from "./state.js";
+import { needNet, isOff } from "./net.js";
 import { NOW } from "./data.js";
 import { $, $$, esc, toast, openSheet, closeSheet, parseNum, numLabel } from "./ui.js";
 
@@ -18,6 +19,7 @@ function stored() { try { const o = JSON.parse(sessionStorage.getItem(GK) || "nu
 const valid = () => !!stored();
 async function token() { const o = stored(); if (o) return o.t; throw new Error("auth"); }
 export async function connectDrive(state) {
+  if (needNet("ربط Google Drive")) throw new Error("offline"); // 📴
   const c = await cfg(); if (!c.driveClientId) throw new Error("noclient");
   // 🛡️ رقم عشوائي يرجع ويا الإذن: الرجوع يتقبل بس إذا هذا الجهاز هو اللي طلب (رابط مزوّر بيه access_token وstate ما يسوي شي)
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -117,6 +119,7 @@ Rules:
 
 /* opts: {SUBJ, subj, kind, section, sections, KINDS, existing(subj,kind,section)->lectures, all(subj)->lectures|null, done()} */
 export async function openUpload(o) {
+  if (needNet("رفع الملازم")) return; // 📴
   if (!demo()) await cfg().catch(() => {});
   let files = [];
   const LEC = {}, ANN = "mucom50.upann";
@@ -306,6 +309,7 @@ export const driveReady = () => demo() || valid() || useRelay();
 // أي رفع من المنصة: الوسيط إذا موجود (يشتغل للكل اللي عنده صلاحية)، وإلا ربط Drive المباشر للكادر
 export const canUploadAny = () => demo() || !!(S.pub && S.pub.upRelay) || valid();
 export async function uploadAny(file, path, onP = () => {}) {
+  if (!demo() && isOff()) throw new Error("📶 الرفع يحتاج نت"); // 📴
   if (demo()) { onP(1); return `https://drive.google.com/file/d/demo${Date.now()}${Math.random().toString(36).slice(2, 6)}/view`; }
   if (S.pub && S.pub.upRelay) return `https://drive.google.com/file/d/${await relayUpload(file, path, onP)}/view`;
   if (!valid()) throw new Error("nodrive");
