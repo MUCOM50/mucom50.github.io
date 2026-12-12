@@ -165,6 +165,8 @@ class Browser:
             self.cdp.send("Fetch.fulfillRequest", {"requestId": p["requestId"], "responseCode": 204, "responseHeaders": [
                 {"name": "access-control-allow-origin", "value": "*"}, {"name": "access-control-allow-methods", "value": "GET, POST, OPTIONS"},
                 {"name": "access-control-allow-headers", "value": "*"}, {"name": "access-control-max-age", "value": "600"}]}, sid)
+        elif pg is not None and re.match(r"https://fonts\.(googleapis|gstatic)\.com/", rq.get("url", "")):   # خط المنصة الحقيقي يعبر
+            self.cdp.send("Fetch.continueRequest", {"requestId": p["requestId"]}, sid)
         elif pg is not None and "generativelanguage.googleapis.com" in rq.get("url", ""):
             st, ctype, body = pg.ai(rq)
             self.cdp.send("Fetch.fulfillRequest", {"requestId": p["requestId"], "responseCode": st,
@@ -242,9 +244,18 @@ class Page:
         self.B.cdp.call("Network.emulateNetworkConditions", {"offline": on, "latency": 0, "downloadThroughput": -1, "uploadThroughput": -1}, self.sid)
     def errors(self, where):
         if self.errs: raise TrialError(f"خطأ JS ({where}): " + " | ".join(dict.fromkeys(self.errs))[:400])
+    def culprits(self):   # العناصر اللي طالعة برّا عرض الشاشة (مو جوّه شريط يتمرر)، الأعلى بس
+        return self.js("""(() => { const W = innerWidth, out = [];
+          const clip = (e) => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o !== 'visible') return true; } return false; };
+          const bad = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > W + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed' && !clip(e); };
+          for (const e of document.querySelectorAll('body *')) { if (!bad(e) || (e.parentElement && e.parentElement !== document.body && bad(e.parentElement))) continue;
+            const r = e.getBoundingClientRect(); out.push(e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).slice(0, 3).join('.') : '') + ` [${Math.round(r.left)}→${Math.round(r.right)}] «${(e.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 40)}»`);
+            if (out.length >= 5) break; }
+          return out; })()""")
     def no_scroll(self, where):
+        self.js("document.fonts ? document.fonts.ready.then(() => 1) : 1", 20)   # الخط الحقيقي يتحمّل أول (مثل تلفون الطالب)
         o = self.overflow()
-        if o is not None and o > 1: raise TrialError(f"تمرير عرضي {o}px بحجم التلفون ({where})")
+        if o is not None and o > 1: raise TrialError(f"تمرير عرضي {o}px بحجم التلفون ({where}): " + " | ".join(self.culprits() or [])[:400])
 
 # ---------------- مساعدات الرحلات ----------------
 def login(p, role="student"):
