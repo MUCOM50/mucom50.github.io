@@ -75,6 +75,7 @@ document.addEventListener("visibilitychange", async () => {
 setInterval(pressBar, 30e3);
 (async function boot() {
   initNet(); // 📴 حالة النت + شريط «بدون نت» (وضع الدراسة)
+  import("./eli.js").then((m) => m.init()).catch(() => {}); // 🧒 «اشرحلي ببساطة» تحت الكلام الإنگليزي + تحديد أي كلام
   import("./diag.js").then((m) => m.initDiag()).catch(() => {});
   try { S.api = await createApi(); }
   catch (e) { console.error(e); hideSplash(); $("#app").innerHTML = `<div class="center-msg"><h2>تعذر تحميل التطبيق</h2><p>${isOff() ? "📴 ماكو نت، والمنصة ما انحفظت بتلفونك بعد. افتحها مرة وحدة بالنت، وبعدها تشتغل بدون نت." : "تأكد من الاتصال بالإنترنت ثم أعد المحاولة."}</p></div>`; return; }

@@ -4498,3 +4498,53 @@ html.is-off .net-bar{display:flex;align-items:center;gap:8px;margin:6px 12px 2px
 .offp-bar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
 .offp-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#d6b46c,#f0d79a);transition:width .25s ease}
 .offp #offp-go{margin-top:12px}
+
+/* 🧒 «اشرحلي ببساطة» — شرح بالعراقي تحت الكلام الإنگليزي (js/eli.js) */
+.eli-go{display:inline-flex;width:auto;max-width:max-content;justify-self:start;align-self:flex-start;align-items:center;gap:6px;margin:10px 0 2px;padding:6px 13px 6px 12px;border:0;border-radius:999px;background:#F1ECFF;color:#5B21B6;font:inherit;font-size:.8rem;font-weight:800;line-height:1.2;cursor:pointer;direction:rtl;position:relative;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
+.eli-go>span{font-size:1.02rem;line-height:1}
+.eli-go:active{transform:scale(.96)}
+.eli-go.on{background:#5B21B6;color:#fff}
+html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7px;inset-inline-start:-6px;padding:1px 6px;border-radius:999px;background:#E11D48;color:#fff;font-size:.58rem;font-weight:800;line-height:1.5}
+[data-eli-wait]>.eli-go,[data-eli-wait]>.eli-card,.px-hide .eli-go,.px-hide .eli-card{display:none!important}
+[dir=ltr]>.eli-go,[dir=ltr]>.eli-card{direction:rtl}
+.eli-only:empty{display:none}
+.eli-card{margin:8px 0 4px;padding:11px 14px 10px;border-radius:14px;background:#F8F5FF;border:1px solid #E3D9FF;direction:rtl;text-align:right;color:#241B3A;font-size:.93rem;line-height:1.8;animation:eliIn .22s ease;white-space:normal}
+.eli-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.eli-hd b{font-size:.8rem;color:#5B21B6;letter-spacing:.1px}
+.eli-x{flex:none;width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:#7C6BA8;font:inherit;font-size:.85rem;cursor:pointer}
+.eli-p{margin:5px 0}
+.eli-p b{color:#4C1D95;font-weight:800}
+.eli-m b{color:#0F766E}
+.eli-w{background:#FFF4DF;border-radius:9px;padding:5px 9px;margin-top:8px}.eli-w b{color:#9A5B00}
+.eli-u{color:#6B5E86}
+.eli-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #E3D9FF}
+.eli-ft[hidden]{display:none}
+.eli-ft small{color:#8A7FA6;font-size:.68rem;line-height:1.45}
+.eli-ft span{display:flex;gap:6px;flex:none}
+.eli-re,.eli-pin{border:0;border-radius:999px;padding:6px 11px;background:#EDE5FF;color:#5B21B6;font:inherit;font-size:.74rem;font-weight:800;white-space:nowrap;cursor:pointer}
+.eli-pin{background:#5B21B6;color:#fff}
+.eli-wait{display:flex;align-items:center;gap:5px;margin:4px 0;color:#7C6BA8;font-size:.84rem}
+.eli-wait i{width:6px;height:6px;border-radius:50%;background:#8B5CF6;animation:eliDot 1s infinite}
+.eli-wait i:nth-child(2){animation-delay:.15s}.eli-wait i:nth-child(3){animation-delay:.3s}.eli-wait span{margin-inline-start:4px}
+@keyframes eliDot{0%,80%,100%{opacity:.25;transform:none}40%{opacity:1;transform:translateY(-3px)}}
+@keyframes eliIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+#eli-chip{position:fixed;z-index:56;display:inline-flex;align-items:center;gap:6px;padding:9px 15px 9px 14px;border:0;border-radius:999px;background:#5B21B6;color:#fff;font:inherit;font-size:.86rem;font-weight:800;box-shadow:0 8px 22px rgba(76,29,149,.35);cursor:pointer;direction:rtl;animation:eliIn .16s ease}
+#eli-chip[hidden]{display:none}
+#eli-chip>span{font-size:1.05rem;line-height:1}
+.eli-pop{position:fixed;inset:0;z-index:55}
+.eli-pop>.eli-scr{position:absolute;inset:0;background:rgba(14,17,22,.38);opacity:0;transition:opacity .2s}
+.eli-pop>.eli-pp{position:absolute;inset-inline:0;bottom:0;max-width:720px;margin:auto;max-height:78dvh;overflow:auto;padding:16px 16px calc(18px + var(--safe-b,0px));border-radius:20px 20px 0 0;background:var(--card);box-shadow:0 -10px 30px rgba(0,0,0,.18);transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain}
+.eli-pop.open>.eli-scr{opacity:1}.eli-pop.open>.eli-pp{transform:none}
+.eli-pp>.eli-card{margin:0}
+.eli-src{margin:0 0 10px;padding:4px 10px;border-inline-start:3px solid #C4B5FD;color:var(--muted);font-size:.8rem;line-height:1.55;max-height:6.3em;overflow:hidden;text-align:start}
+@media (prefers-color-scheme:dark){
+  .eli-go{background:rgba(167,139,250,.16);color:#DDD6FE}.eli-go.on{background:#7C3AED;color:#fff}
+  .eli-card{background:rgba(139,92,246,.1);border-color:rgba(196,181,253,.22);color:#EDE9FE}
+  .eli-hd b,.eli-p b{color:#C4B5FD}.eli-m b{color:#5EEAD4}.eli-u{color:#C9BFE6}
+  .eli-w{background:rgba(245,158,11,.14)}.eli-w b{color:#FCD34D}
+  .eli-ft{border-top-color:rgba(196,181,253,.22)}.eli-ft small{color:#A89FC4}
+  .eli-re{background:rgba(167,139,250,.18);color:#DDD6FE}.eli-x{color:#C4B5FD}
+}
+.px-dark .eli-go{background:rgba(167,139,250,.16);color:#DDD6FE}
+.px-dark .eli-card{background:rgba(139,92,246,.12);border-color:rgba(196,181,253,.22);color:#EDE9FE}
+.px-dark .eli-hd b,.px-dark .eli-p b{color:#C4B5FD}

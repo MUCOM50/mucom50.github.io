@@ -62,6 +62,9 @@ function putOf(id, f) { const x = stOf(id); f(x); try { localStorage.setItem(LKo
 const st = () => stOf(ID);
 const put = (f) => putOf(ID, f);
 const imgOf = (it) => `data/${ID}/${it.img}.webp`;
+// 🧒 «اشرحلي ببساطة» (js/eli.js): نص المحطة/السؤال/الخطوات اللي ينرسل، وسياق المختبر، وصورة المحطة — ويا wait الزر يبين بس بعد الجواب
+const ELT = (it) => (it.s ? `${it.t}\n${it.s.map((t, n) => `${n + 1}. ${t}`).join("\n")}` : Array.isArray(it.q) ? it.q.map((q, j) => `Q${j + 1}: ${q}\nA: ${it.a[j] || ""}`).join("\n") + (it.t ? `\nNote: ${it.t}` : "") : `Q: ${it.q}\nA: ${it.a}`);
+const ELI = (it, wait = false) => ` data-eli data-eli-kind="${it.s ? "steps" : Array.isArray(it.q) ? "station" : "oral"}" data-eli-text="${esc(ELT(it))}" data-eli-ctx="${esc(`${(D && D.title) || "Practical"}${it.lab ? ` · Lab ${it.lab}${D && D.labs && D.labs[it.lab] ? ": " + D.labs[it.lab] : ""}` : ""}`)}"${Array.isArray(it.q) && it.img ? ` data-eli-img="${esc(imgOf(it))}"` : ""}${wait ? " data-eli-wait" : ""}`;
 const mid = (k) => `spot:${ID}:${k}`;
 // 💾 الحفظ التلقائي — بالتلفون بس (طلب حسن 15:36: «اريد حفظ تلقائي لجهاز الطالب مو عالمنصة»)، صفر كتابات عالمنصة:
 //    الامتحان التجريبي (OSPE والسريع) والتمرين (Spot/Oral) اللي بنصّهم ينحفظون أول بأول بـ localStorage.
@@ -439,11 +442,11 @@ function learn(l, back = () => labPage(l)) {
     ${labHint(l)}
     <div class="px-lrn" id="px-lrn">
       <h3 class="px-h">🔬 الصور <small>${s.Sp.length}</small></h3>
-      ${s.Sp.map((it, n) => `<article class="px-li">${fig(it, true)}<p class="stn-kind">${n + 1} · ${it.ph ? "📸 من مختبرنا" : it.y49 ? "📜 امتحان سابق" : "من الملزمة"}${it.imp ? IMPT : ""}${it.pq && !it.y49 ? PQT(it) : ""}</p>
+      ${s.Sp.map((it, n) => `<article class="px-li"${ELI(it)}>${fig(it, true)}<p class="stn-kind">${n + 1} · ${it.ph ? "📸 من مختبرنا" : it.y49 ? "📜 امتحان سابق" : "من الملزمة"}${it.imp ? IMPT : ""}${it.pq && !it.y49 ? PQT(it) : ""}</p>
         <ol class="stn-qs" dir="ltr">${it.q.map((q, j) => `<li><span>${esc(q)}</span><div class="stn-a px-ans">${esc(it.a[j] || "")}</div></li>`).join("")}</ol>
         ${it.t ? `<p class="stn-tip px-ans" dir="auto">💡 ${esc(it.t)}</p>` : ""}${FIXN(it, "px-ans")}</article>`).join("")}
-      ${s.O.length ? `<h3 class="px-h">🗣️ Oral <small>${s.O.length}</small></h3>${s.O.map((o) => `<article class="px-li"><p class="stn-kind">${esc(BR[o.br] || "")}${o.imp ? IMPT : ""}${PQT(o)}</p><p class="stn-q" dir="ltr">${esc(o.q)}</p><div class="stn-a stn-oa px-ans" dir="ltr">${esc(o.a)}</div>${FIXN(o, "px-ans")}</article>`).join("")}` : ""}
-      ${HS.length ? `<h3 class="px-h">🧫 الخطوات <small>${HS.length}</small></h3>${HS.map((h) => `<article class="px-li"><p class="stn-q" dir="ltr">${esc(h.t)}</p><ol class="stn-ord key px-ans" dir="ltr">${h.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol></article>`).join("")}` : ""}
+      ${s.O.length ? `<h3 class="px-h">🗣️ Oral <small>${s.O.length}</small></h3>${s.O.map((o) => `<article class="px-li"${ELI(o)}><p class="stn-kind">${esc(BR[o.br] || "")}${o.imp ? IMPT : ""}${PQT(o)}</p><p class="stn-q" dir="ltr">${esc(o.q)}</p><div class="stn-a stn-oa px-ans" dir="ltr">${esc(o.a)}</div>${FIXN(o, "px-ans")}</article>`).join("")}` : ""}
+      ${HS.length ? `<h3 class="px-h">🧫 الخطوات <small>${HS.length}</small></h3>${HS.map((h) => `<article class="px-li"${ELI(h)}><p class="stn-q" dir="ltr">${esc(h.t)}</p><ol class="stn-ord key px-ans" dir="ltr">${h.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol></article>`).join("")}` : ""}
       ${s.H.some((i) => i.bench) ? `<button class="btn block bn-cta" data-go="bench">🧫 جرّبها بإيدك على البنچ — مثل محطة الامتحان</button>` : ""}
       ${vlist(V)}
     </div>
@@ -618,7 +621,7 @@ function spotMenu(lab = "", back = home) {
 // 📸 معرض صور مختبرنا: الصورة واسمها — تضغط الصورة تتكبّر، وتضغط الاسم يطلع شنو هي وشنو تستعمل
 function gallery(list, back, title = "📸 صور مختبرنا") {
   view(`${bar(title, list.length)}<p class="muted small">اضغط الصورة تتكبّر، واضغط الاسم يطلع الجواب الكامل.</p>
-    <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it, true)}<details><summary dir="ltr">${it.imp ? "📌 " : ""}${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
+    <div class="stn-gal">${list.map((it) => `<div class="stn-gi">${fig(it, true)}<details${ELI(it)}><summary dir="ltr">${it.imp ? "📌 " : ""}${esc(it.n || it.a[0])}</summary><div dir="ltr">${it.a.map((a) => `<p>${esc(a)}</p>`).join("")}</div>${it.t ? `<p class="stn-gt" dir="auto">💡 ${esc(it.t)}</p>` : ""}</details></div>`).join("")}</div>
     <button class="btn primary block" id="stn-real">تدرّب عليها (${list.length})</button>`, back);
   bindFig(R);
   $("#stn-real", R).onclick = () => practice(shuffle(list), "spot", back);
@@ -631,16 +634,16 @@ function redo(back = home) {
 
 // بطاقة وحدة: Spot (صورة + أسئلة) أو Oral (سؤال) — تجاوب بذهنك، «شوف الجواب»، وتقيّم نفسك
 function card(it, kind) {
-  if (kind === "oral") return `<div class="stn-card"><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}${it.imp ? IMPT : ""}${PQT(it)}</p>
+  if (kind === "oral") return `<div class="stn-card"${ELI(it, true)}><p class="stn-kind">🗣️ Oral · ${esc(BR[it.br] || "")}${it.lab ? ` · Lab ${it.lab}` : ""}${it.imp ? IMPT : ""}${PQT(it)}</p>
       <p class="stn-q" dir="ltr">${esc(it.q)}</p><div class="stn-a stn-oa" dir="ltr" hidden>${esc(it.a)}</div>${FIXN(it)}${vbtns(it.k)}</div>`;
-  return `<div class="stn-card">${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}${it.imp ? IMPT : ""}${PQT(it)}</p>
+  return `<div class="stn-card"${ELI(it, true)}>${fig(it)}<p class="stn-kind">🔬 Spot · Lab ${it.lab}${D.labs && D.labs[it.lab] ? ` · <span dir="ltr">${esc(D.labs[it.lab])}</span>` : ""}${it.ph ? `<span class="stn-tag">📸 من مختبرنا</span>` : ""}${it.imp ? IMPT : ""}${PQT(it)}</p>
     <ol class="stn-qs" dir="ltr">${it.q.map((q, i) => `<li><span>${esc(q)}</span><div class="stn-a" hidden>${esc(it.a[i] || "")}</div></li>`).join("")}</ol>
     ${it.t ? `<p class="stn-tip" dir="auto" hidden>💡 ${esc(it.t)}</p>` : ""}${FIXN(it)}${vbtns(it.k)}</div>`;
 }
 const IMPT = `<span class="stn-tag imp">📌 مهم</span>`;
 const PQT = (it) => (it.pq ? `<span class="stn-tag pq">${it.y49 ? "📜 من امتحان سابق" : "🔁 إجا بالسنين السابقة"}</span>` : "");
 const FIXN = (it, cls = "") => (it.fix ? `<p class="stn-fix ${cls}" dir="rtl" ${cls ? "" : "hidden"}>⚠️ ${esc(it.fix)}</p>` : "");
-const reveal = (el) => $$(".stn-a, .stn-tip, .stn-vbtn, .stn-fix", el).forEach((a) => (a.hidden = false));
+const reveal = (el) => { $$(".stn-a, .stn-tip, .stn-vbtn, .stn-fix", el).forEach((a) => (a.hidden = false)); $$("[data-eli-wait]", el).forEach((a) => a.removeAttribute("data-eli-wait")); };
 
 /* ---------- 🎬 فيديو من المختبر ---------- */
 const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
@@ -727,7 +730,7 @@ function orderUI(el, s, onDone) {
   const check = () => {
     const ok = got.map((g, n) => g.i === n), sc = ok.filter(Boolean).length / s.s.length;
     el.innerHTML = `<ol class="stn-ord done" dir="ltr">${got.map((g, n) => `<li class="${ok[n] ? "y" : "n"}"><b>${n + 1}</b><span>${esc(g.t)}</span><em>${ok[n] ? "✓" : "✗"}</em></li>`).join("")}</ol>
-      ${sc < 1 ? `<p class="stn-kind">الترتيب الصحيح</p><ol class="stn-ord key" dir="ltr">${s.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol>` : `<p class="stn-big">👏 ترتيب كامل</p>`}`;
+      ${sc < 1 ? `<p class="stn-kind">الترتيب الصحيح</p><ol class="stn-ord key" dir="ltr">${s.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol>` : `<p class="stn-big">👏 ترتيب كامل</p>`}<div class="eli-only"${ELI(s)}></div>`;
     onDone(sc);
   };
   paint();
@@ -947,7 +950,7 @@ function mock(sec, back = home, R0 = null) {
         view(`${bar(`محطة ${q.no} · 🧫`)}<div class="stn-card"><p class="stn-kind">المطلوب</p><p dir="auto">${esc(q.it.q)}</p></div>${res ? BN.resultHTML(D.bench, res) : `<p class="muted">ما سلّمت هالمحطة.</p>`}<button class="btn block" id="stn-bk">رجوع لورقة الإجابة</button>`, sheet);
         BN.bindResult(R); $("#stn-bk", R).onclick = sheet;
       });
-      const body = q.t === "steps" ? `<div class="stn-card"><h3 class="stn-q" dir="ltr">${esc(q.it.t)}</h3><ol class="stn-ord key" dir="ltr">${q.it.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol></div>` : card(q.it, q.t);
+      const body = q.t === "steps" ? `<div class="stn-card"${ELI(q.it)}><h3 class="stn-q" dir="ltr">${esc(q.it.t)}</h3><ol class="stn-ord key" dir="ltr">${q.it.s.map((t, n) => `<li><b>${n + 1}</b><span>${esc(t)}</span></li>`).join("")}</ol></div>` : card(q.it, q.t);
       view(`${bar(`محطة ${q.no}`)}${body}<button class="btn block" id="stn-bk">رجوع لورقة الإجابة</button>`, sheet);
       reveal(R); bindFig(R); $("#stn-bk", R).onclick = sheet;
     }));
@@ -1062,8 +1065,8 @@ function marking(M, c, back) {
   const row = (n) => {
     const q = byNo[n], m = M.mk[n].reduce((b, v) => b + (v || 0), 0), mxx = mxOf(q);
     if (q.t === "bench") { const r = M.br[n]; return `<article class="os-mk"><div class="os-mh"><b>محطة ${n}</b><span>🧫 Handling</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div><p dir="auto" class="muted small">${r ? `ورقة الممتحن: <bdi dir="ltr">${Math.round(r.sc * 100)}%</bdi> · ${r.pass ? "✓ عبرت" : "✗ ما عبرت"}${r.crit.length ? " · غلطة أساسية" : ""} — الدرجة من الورقة نفسها.` : "ما سلّمت — صفر."}</p>${r ? `<button class="btn ghost" data-sheet="${n}">📋 شوف ورقة الممتحن</button>` : ""}</article>`; }
-    if (q.t === "oral") return `<article class="os-mk"><div class="os-mh"><b>محطة ${n}</b><span>🗣️ Oral</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div><p class="os-q" dir="ltr">${esc(q.it.q)}</p>${yours(n, 0)}<p class="os-key" dir="ltr">${esc(q.it.a)}</p>${btns(n, 0, [[2, "✓ كامل"], [1, "½ نص"], [0, "✗"]])}</article>`;
-    return `<article class="os-mk"><div class="os-mh"><b>محطة ${n}</b><span>🔬 Spot · Lab ${q.it.lab}</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div>${fig(q.it, true)}
+    if (q.t === "oral") return `<article class="os-mk"${ELI(q.it)}><div class="os-mh"><b>محطة ${n}</b><span>🗣️ Oral</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div><p class="os-q" dir="ltr">${esc(q.it.q)}</p>${yours(n, 0)}<p class="os-key" dir="ltr">${esc(q.it.a)}</p>${btns(n, 0, [[2, "✓ كامل"], [1, "½ نص"], [0, "✗"]])}</article>`;
+    return `<article class="os-mk"${ELI(q.it)}><div class="os-mh"><b>محطة ${n}</b><span>🔬 Spot · Lab ${q.it.lab}</span><em><bdi dir="ltr">${m}/${mxx}</bdi></em></div>${fig(q.it, true)}
       ${q.it.q.map((qq, i) => `<p class="os-q" dir="ltr">${q.it.q.length > 1 ? `(${"abc"[i]}) ` : ""}${esc(qq)}</p>${yours(n, i)}<p class="os-key" dir="ltr">${esc(q.it.a[i] || "")}</p>${btns(n, i, [[1, "✓"], [0.5, "½"], [0, "✗"]])}`).join("")}
       ${q.it.t ? `<p class="stn-tip" dir="auto">💡 ${esc(q.it.t)}</p>` : ""}</article>`;
   };

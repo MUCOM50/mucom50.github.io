@@ -42,8 +42,10 @@ const ST = (() => {
   return { ...DEF, ...o, col: { ...DEF.col, ...(o.col || {}) }, w: { ...DEF.w, ...(o.w || {}) }, fav, tool: "hand", pen: !!o.pen || LSg("mucom50.rd.pen") === "1" };
 })();
 const saveST = () => { const { tool, ...keep } = ST; LSs("mucom50.ink.st", JSON.stringify(keep)); };
-const TOOLS = ["hand", "fp", "pen", "hl", "er", "tp", "lasso", "text", "img"];
-const NAMES = { hand: "قراءة وتمرير", fp: "قلم حبر (يحس بالضغط)", pen: "قلم جاف", hl: "هايلايتر", er: "ممحاة", tp: "شريط إخفاء — للمراجعة", lasso: "لاسو — حدد وحرّك", text: "نص", img: "صورة" };
+const SOLO = document.documentElement.classList.contains("ink-app"); // «دفتري» المستقل (/write/): بدون حساب المنصة
+const TOOLS = ["hand", ...(SOLO ? [] : ["eli"]), "fp", "pen", "hl", "er", "tp", "lasso", "text", "img"];
+const KEYT = ["hand", "fp", "pen", "hl", "er", "tp", "lasso", "text"]; // اختصارات الكيبورد 1–8
+const NAMES = { hand: "قراءة وتمرير", eli: "🧒 اشرحلي ببساطة — اسحب على جزء من الملزمة", fp: "قلم حبر (يحس بالضغط)", pen: "قلم جاف", hl: "هايلايتر", er: "ممحاة", tp: "شريط إخفاء — للمراجعة", lasso: "لاسو — حدد وحرّك", text: "نص", img: "صورة" };
 const I = {
   hand: '<path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
   fp: '<path d="M15.7 21.3a1 1 0 0 1-1.4 0l-1.6-1.6a1 1 0 0 1 0-1.4l5.6-5.6a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4z"/><path d="m18 13-1.4-6.9a1 1 0 0 0-.7-.8L3.2 2a1 1 0 0 0-1.2 1.2l3.3 12.7a1 1 0 0 0 .8.7L13 18"/><path d="m2.3 2.3 7.3 7.3"/><circle cx="11" cy="11" r="2"/>',
@@ -218,7 +220,7 @@ async function open(src) {
       <button class="rd-i" data-a="pages" aria-label="الصفحات">${svg("pages")}</button>
       <button class="rd-i" data-a="undo" aria-label="تراجع" disabled>${svg("undo")}</button><button class="rd-i" data-a="redo" aria-label="إعادة" disabled>${svg("redo")}</button>
       <button class="rd-i" data-a="more" aria-label="المزيد">${svg("more")}</button></header>
-    <div class="rd-tw"><div class="rd-tools">${TOOLS.map((t) => `<button class="rd-t" data-t="${t}" aria-label="${NAMES[t]}" title="${NAMES[t]}">${svg(t)}</button>`).join("")}
+    <div class="rd-tw"><div class="rd-tools">${TOOLS.map((t) => `<button class="rd-t" data-t="${t}" aria-label="${NAMES[t]}" title="${NAMES[t]}">${t === "eli" ? `<span class="rd-eic" aria-hidden="true">🧒</span>` : svg(t)}</button>`).join("")}
       <button class="rd-i rd-paste" data-a="paste" aria-label="لصق" hidden>${svg("paste")}</button></div><div class="rd-opts"></div></div>
     <input type="file" class="rd-imgf" accept="image/*" hidden>
     <div class="rd-sc"><div class="rd-pp"></div></div>
@@ -395,7 +397,7 @@ function layers(p, force = true, L = list(p)) {
   }
 }
 function texts(p, L = list(p), editing = null) {
-  p.tl.innerHTML = L.filter((it) => it.t === "x" && it.id !== editing).map((it) => `<div class="rd-tb" dir="auto" style="left:${(it.x / p.w) * 100}%;top:${(it.y / p.h) * 100}%;width:${(it.w / p.w) * 100}%;--s:${it.s};color:${esc(it.c)}">${esc(it.v)}</div>`).join("");
+  p.tl.innerHTML = L.filter((it) => it.t === "x" && it.id !== editing).map((it) => `<div class="rd-tb${it.bg ? " bg" : ""}" dir="auto" style="left:${(it.x / p.w) * 100}%;top:${(it.y / p.h) * 100}%;width:${(it.w / p.w) * 100}%;--s:${it.s};color:${esc(it.c)}${it.bg ? `;--bg:${esc(it.bg)}` : ""}">${esc(it.v)}</div>`).join("");
 }
 function onScroll() {
   if (!R || !R.pages.length) return;
@@ -502,6 +504,7 @@ function begin(e, touch) {
   const t = ST.tool, [x, y] = unit(p, e.clientX, e.clientY);
   if (t === "text") { if (tapeAt(p, x, y)) return; return textAt(p, x, y); }
   if (t === "lasso") return lassoDown(e, p, x, y, touch);
+  if (t === "eli") { act = { eli: true, id: e.pointerId, p, x0: x, y0: y, x1: x, y1: y, touch, map: ovMap(p), t0: performance.now() }; return; }
   if (R.sel) clearSel();
   if (t === "er") { act = { er: true, id: e.pointerId, p, before: list(p).slice(), touch, map: ovMap(p) }; erase(e); return; }
   if (t === "tp") { act = { tape: true, id: e.pointerId, p, x0: x, y0: y, x1: x, y1: y, touch, map: ovMap(p), t0: performance.now() }; return; }
@@ -560,6 +563,7 @@ function finish() {
   if (a.raf) cancelAnimationFrame(a.raf); clearTimeout(a.hold);
   if (a.er) { ovClear(); if (a.hit) { const after = list(a.p).slice(); R.rec.p[a.p.id] = a.before; commit(a.p, after, a.before); } if (R.erOnce) { setTool(R.erOnce); R.erOnce = null; } return; }
   if (a.lasso || a.move || a.scale) return lassoUp(a);
+  if (a.eli) { ovClear(); return eliUp(a); }
   if (a.tape) {
     ovClear(); const r = tapeRect(a);
     if (r.w < 6 && performance.now() - a.t0 < 300) { if (!tapeAt(a.p, a.x0, a.y0)) toast("اسحب على الكلام حتى تغطيه بشريط"); return; }
@@ -576,7 +580,7 @@ function liveFinal(a) { if (!R || !a.s || !a.s.d.length) return; const g = R.ov.
 function dropTouch() { // إصبع ثاني نزل: الخط القصير چان بداية تكبير، مو كتابة
   const a = act; if (!a) return;
   if (a.s && (performance.now() - a.t0 < 260 || a.s.d.length < 30)) { act = null; if (a.raf) cancelAnimationFrame(a.raf); clearTimeout(a.hold); ovClear(); }
-  else if ((a.er && !a.hit) || a.tape || a.lasso) { act = null; ovClear(); } else finish();
+  else if ((a.er && !a.hit) || a.tape || a.lasso || a.eli) { act = null; ovClear(); } else finish();
 }
 function move(e) {
   if (!R) return;
@@ -589,6 +593,7 @@ function move(e) {
   e.preventDefault();
   if (act.er) erase(e);
   else if (act.tape) { const [x, y] = unit(act.p, e.clientX, e.clientY); act.x1 = x; act.y1 = y; tapePreview(act); }
+  else if (act.eli) { const [x, y] = unit(act.p, e.clientX, e.clientY); act.x1 = x; act.y1 = y; eliPreview(act); }
   else if (act.lasso || act.move || act.scale) lassoMove(e); else add(e);
 }
 function tapePreview(a) {
@@ -786,6 +791,118 @@ function editText(p, it, isNew = false, focusNow = false) {
   };
 }
 
+/* ---------- 🧒 اشرحلي ببساطة: اسحب على جزء من الصفحة ← شرح بالعراقي كأنك بالخامس (js/eli.js — طلب حسن 2026-12-12) ---------- */
+// الجزء ينقص صورة (الـ PDF بدقة عالية + الكتابة فوقه) ويا نصه من الـ PDF، ويروح للذكاء الاصطناعي. «📌» يحط الشرح ملاحظة تحت الجزء بالملزمة.
+const eliRect = (a) => ({ x: Math.min(a.x0, a.x1), y: Math.min(a.y0, a.y1), w: Math.abs(a.x1 - a.x0), h: Math.abs(a.y1 - a.y0) });
+function eliPreview(a) {
+  ovClear(); const r = eliRect(a), { ox, oy, ks } = a.map, g = R.ov.getContext("2d"), d = DPR();
+  const X0 = r.x * ks + ox, Y0 = r.y * ks + oy, W = r.w * ks, H = r.h * ks;
+  g.save(); g.fillStyle = "rgba(124,58,237,.10)"; g.strokeStyle = "#7c3aed"; g.lineWidth = 2 * d; g.setLineDash([7 * d, 5 * d]);
+  g.fillRect(X0, Y0, W, H); g.strokeRect(X0, Y0, W, H); g.restore(); ovGrow(X0, Y0, 6); ovGrow(X0 + W, Y0 + H, 6);
+}
+function eliUp(a) {
+  const r = eliRect(a), k = perPx(a.p);
+  if (r.w < 16 * k || r.h < 10 * k) return toast("🧒 اسحب إصبعك على الجزء اللي تريد شرحه — أو «📄 الصفحة كلها»");
+  eliRun(a.p, r);
+}
+async function eliRun(p, r, whole = false) {
+  const me = R; eliClose(true);
+  const box = whole ? null : document.createElement("div");
+  if (box) { box.className = "rd-elibox"; box.style.cssText = `left:${(r.x / p.w) * 100}%;top:${(r.y / p.h) * 100}%;width:${(r.w / p.w) * 100}%;height:${(r.h / p.h) * 100}%`; p.el.appendChild(box); }
+  const pan = document.createElement("div"); pan.className = "rd-eli"; me.el.appendChild(pan);
+  const E_ = (me.eli = { p, r, box, pan, text: "" });
+  let E; try { E = await import("./eli.js"); } catch { eliClose(); return toast("ما كدرت أفتح الشرح — تأكد من النت", "err"); }
+  if (R !== me || me.eli !== E_) return;
+  pan.innerHTML = E.shell({ own: true, pin: !whole });
+  requestAnimationFrame(() => { pan.classList.add("open"); eliKeep(me); });
+  const card = $(".eli-card", pan), got = (t) => { if (t && me.eli === E_) E_.text = t; };
+  $(".eli-x", card).onclick = () => eliClose();
+  $(".eli-re", card).onclick = () => E.fill(card, card._req, { force: true }).then(got);
+  const pin = $(".eli-pin", card); if (pin) pin.onclick = () => eliPin(me);
+  $(".eli-b", card).innerHTML = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أقرا الجزء…</span></p>`;
+  const [text, img] = await Promise.all([eliText(me, p, r), eliCrop(me, p, r)]);
+  if (R !== me || me.eli !== E_) return;
+  // السياق: عنوان الملزمة الرسمية بس (اسم دفتر أو ملف الطالب ممكن بيه اسمه — ما ينرسل)
+  const ctx = me.src.kind === "handout" ? [me.src.title, me.src.sub].filter(Boolean).join(" · ") : "";
+  got(await E.fill(card, { kind: "handout", text, ctx, img: img ? { mime: "image/jpeg", data: img, k: `${me.src.key}|${p.id}|${[r.x, r.y, r.w, r.h].map(Math.round).join(",")}` } : null }));
+}
+// الجزء المحدد يبقى ظاهر فوق اللوحة
+function eliKeep(me) {
+  const E_ = me.eli; if (!E_ || !E_.box) return;
+  const b = E_.box.getBoundingClientRect(), top = me.sc.getBoundingClientRect().top, pt = me.el.getBoundingClientRect().top + E_.pan.offsetTop;
+  let dy = 0; if (b.bottom > pt - 10) dy = Math.min(b.bottom - (pt - 10), b.top - top - 10); else if (b.top < top + 4) dy = b.top - top - 10;
+  if (Math.abs(dy) > 2) me.sc.scrollBy({ top: dy, behavior: "smooth" });
+}
+function eliClose(now = false) {
+  const me = R, E_ = me && me.eli; if (!E_) return; me.eli = null;
+  if (E_.box) E_.box.remove();
+  if (now) return E_.pan.remove();
+  E_.pan.classList.remove("open"); setTimeout(() => E_.pan.remove(), 230);
+}
+async function eliCrop(me, p, r) {
+  try {
+    const s = clamp(1400 / Math.max(r.w, r.h), 1, 4), W = Math.max(8, Math.round(r.w * s)), H = Math.max(8, Math.round(r.h * s));
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    if (p.id[0] === "x") { g.save(); g.translate(-r.x * s, -r.y * s); X.paper(g, (me.rec.xp[p.id] || {}).t, p.w, p.h, s); g.restore(); }
+    else if (me.pdf) { const page = await me.pdf.getPage(+p.id.slice(1) + 1); await page.render({ canvasContext: g, viewport: page.getViewport({ scale: s }), transform: [1, 0, 0, 1, -r.x * s, -r.y * s] }).promise; }
+    if (p.rs) for (const n of ["m", "k"]) { const L = p[n]; if (L && !L.hidden && L.width) { g.globalCompositeOperation = n === "k" ? "multiply" : "source-over"; g.drawImage(L, r.x * p.rs, r.y * p.rs, r.w * p.rs, r.h * p.rs, 0, 0, W, H); } }
+    g.globalCompositeOperation = "source-over";
+    const u = c.toDataURL("image/jpeg", 0.85); c.width = c.height = 0; return u.split(",")[1] || null;
+  } catch (e) { console.warn("eli crop", e); return null; }
+}
+// مربعات الكلام بالصفحة (من الـ PDF، مرة وحدة لكل صفحة): نطلع منها نص الجزء، ومكان فاضي للملاحظة
+async function pageBoxes(me, p) {
+  me.tb = me.tb || {}; if (me.tb[p.id]) return me.tb[p.id];
+  const out = [];
+  if (p.id[0] === "p" && me.pdf) try {
+    const page = await me.pdf.getPage(+p.id.slice(1) + 1), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), m = await X.lib();
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const t = m.Util.transform(vp.transform, it.transform), h = Math.hypot(t[2], t[3]) || 10;
+      out.push({ x: t[4], y: t[5] - h, w: Math.max(1, it.width * vp.scale), h, s: it.str });
+    }
+  } catch (e) { console.warn("eli boxes", e); }
+  return (me.tb[p.id] = out);
+}
+async function eliText(me, p, r) {
+  const L = (await pageBoxes(me, p)).filter((b) => { // أغلب الكلمة جوّه التحديد
+    const ox = Math.min(b.x + b.w, r.x + r.w) - Math.max(b.x, r.x), oy = Math.min(b.y + b.h, r.y + r.h) - Math.max(b.y, r.y);
+    return ox > 0 && oy > 0 && (ox * oy) / (b.w * b.h) >= 0.35;
+  }).sort((a, b) => (Math.abs(a.y - b.y) < Math.min(a.h, b.h) * 0.6 ? a.x - b.x : a.y - b.y));
+  let out = "", py = null, ph = 0;
+  for (const t of L) { out += py == null ? t.s : Math.abs(t.y - py) < Math.min(t.h, ph) * 0.6 ? (/\s$/.test(out) || /^\s/.test(t.s) ? "" : " ") + t.s : "\n" + t.s; py = t.y; ph = t.h; }
+  return out.replace(/[ \t]+/g, " ").trim().slice(0, 3000);
+}
+// أقرب مكان فاضي (بالطول) يساع الملاحظة: تحت الجزء أول، وإلا فوگه — حتى ما تغطي كلام الملزمة
+function freeY(p, boxes, r, h) {
+  const occ = [...boxes, ...list(p).filter((it) => it.t === "x" || it.t === "im").map((it) => ({ y: it.y, h: it.h || 0 }))].map((b) => [b.y - 2, b.y + b.h + 2]).sort((a, b) => a[0] - b[0]);
+  const M = []; for (const iv of occ) { const L = M[M.length - 1]; if (L && iv[0] <= L[1]) L[1] = Math.max(L[1], iv[1]); else M.push(iv.slice()); }
+  const gaps = []; let prev = 10; for (const [a, b] of M) { if (a > prev) gaps.push([prev, a]); prev = Math.max(prev, b); } if (p.h - 10 > prev) gaps.push([prev, p.h - 10]);
+  const fit = gaps.filter(([a, b]) => b - a >= h + 6);
+  const below = fit.find(([a]) => a >= r.y + r.h - 2); if (below) return below[0] + 3;
+  const above = fit.filter(([, b]) => b <= r.y + 2).pop(); return above ? above[1] - h - 3 : null;
+}
+// 📌 الشرح يصير ملاحظة (نص بخلفية بنفسجية فاتحة) تحت الجزء نفسه — تتحرك وتنمسح باللاسو، وتطلع بالتصدير
+function eliPin(me) {
+  const E_ = me.eli; if (!E_ || !E_.text || R !== me) return;
+  const { p, r } = E_, v = E_.text.replace(/\n{2,}/g, "\n").trim(), s = 9.5, B = (me.tb && me.tb[p.id]) || [];
+  // العرض: عرض كلام الصفحة (أقل أسطر = أسهل تلگالها مكان)، وإلا أعرض من الجزء
+  const cl = B.length ? Math.min(...B.map((b) => b.x)) : r.x, cr = B.length ? Math.max(...B.map((b) => b.x + b.w)) : r.x + r.w;
+  const w = clamp(Math.max(cr - cl, r.w, p.w * 0.55), 60, p.w - 16), x = clamp(B.length ? cl : r.x, 8, p.w - w - 8);
+  const te = document.createElement("textarea"); te.className = "rd-te"; te.dir = "auto"; te.rows = 1; te.value = v; te.tabIndex = -1;
+  te.style.cssText = `left:0;top:0;--w:${(w / p.w) * 100}%;--s:${s};visibility:hidden`; p.el.appendChild(te); te.style.height = "auto";
+  const h = Math.round(((te.scrollHeight * s) / 16) * 100) / 100; te.remove();
+  const fy = freeY(p, B, r, h), y = fy != null ? fy : clamp(r.y + r.h + 3, 4, Math.max(4, p.h - h - 4));
+  const r2 = (n) => Math.round(n * 100) / 100, it = { id: DB.newId(), t: "x", x: r2(x), y: r2(y), w: r2(w), s, c: "#4c1d95", bg: "#f3eeff", v, h };
+  const L = list(p); commit(p, [...L, it], L.slice());
+  eliClose(); setTool("lasso"); select(p, new Set([it.id]));
+  // نوصل للملاحظة إذا انحطت بعيد عن الشاشة
+  const pr = p.el.getBoundingClientRect(), o = me.sc.getBoundingClientRect(), ny = pr.top + (y / p.h) * pr.height;
+  if (ny < o.top + 40 || ny > o.bottom - 120) me.sc.scrollBy({ top: ny - (o.top + 140), behavior: "smooth" });
+  toast(fy != null && y > r.y + r.h + 20 ? "📌 انحطت بأقرب مكان فاضي تحت الجزء — اسحبها وين ما تريد" : "📌 انحطت يم الجزء — اسحبها وين ما تريد، أو امسحها من اللاسو");
+}
+
 /* ---------- الصور ---------- */
 async function insertImage(file) {
   const me = R, p = R.pages[R.cur]; if (!file || !p) return;
@@ -897,6 +1014,7 @@ function opts() {
   const box = $(".rd-opts", R.el), t = ST.tool, F = ST.fav[t];
   if (t === "hand" || t === "img") { box.innerHTML = `<small class="rd-hint">${ST.pen ? "✏️ القلم يكتب مباشرة · إصبعين: تكبير · ضغطتين: تكبير سريع" : "اختار قلم واكتب · إصبعين: تمرير وتكبير · ضغطة بإصبعين: تراجع"}</small>`; return; }
   if (t === "lasso") { box.innerHTML = `<small class="rd-hint">دوّر على الكتابة أو الصورة حتى تحددها — بعدها اسحب، كبّر من الزاوية، أو لوّن</small>`; return; }
+  if (t === "eli") { box.innerHTML = `<small class="rd-hint">🧒 اسحب على الجزء اللي ما فهمته — ينشرح بالعراقي ببساطة</small><button class="rd-chip" data-a="eliPg">📄 الصفحة كلها</button>`; $("[data-a=eliPg]", box).onclick = () => { const p = R.pages[R.cur]; if (p && p.rs) eliRun(p, { x: 0, y: 0, w: p.w, h: p.h }, true); }; return; }
   const cols = F && F.c.length ? F.c.map((c, i) => `<button class="rd-fc ${ST.col[t] === c ? "on" : ""}" data-fc="${i}" style="--c:${c}" aria-label="لون مفضّل ${i + 1}"></button>`).join("") + `<button class="rd-fm" data-a="col" aria-label="ألوان ثانية">🎨</button>` : "";
   const [a, b] = RANGE[t];
   const ws = F.w.map((w, i) => `<button class="rd-fw ${Math.abs(ST.w[t] - w) < 0.01 ? "on" : ""}" data-fw="${i}" aria-label="حجم ${i + 1}"><i style="--d:${Math.round(4 + ((w - a) / (b - a)) * 16)}px"></i></button>`).join("");
@@ -1198,7 +1316,7 @@ function bindUI() {
     else if (mod && k === "v" && CLIP) { e.preventDefault(); paste(); }
     else if (mod && k === "f" && f) { e.preventDefault(); searchMode(true); }
     else if ((e.key === "Delete" || e.key === "Backspace") && me.sel) { e.preventDefault(); selAct("del"); }
-    else if (!mod && /^[1-8]$/.test(e.key)) setTool(TOOLS[+e.key - 1]);
+    else if (!mod && /^[1-8]$/.test(e.key)) setTool(KEYT[+e.key - 1]);
   };
   addEventListener("keydown", me.key);
   me.vis2 = () => { if (document.visibilityState === "hidden") { if (me.au && me.au.mr) recStop(me); save(me); if (me.cur >= 0) DB.setMeta(me.src.key, { pg: me.cur + 1, pages: me.pages.length }); } }; // pg: «كمّل من وين وقفت» بالمحاضرات حتى لو التطبيق انسد

@@ -144,16 +144,17 @@ function review(el, Q, back) {
       <div id="mbk-ans"></div></div>`;
     const im = $("#mbk-im", el); if (im) im.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${esc(x.img)}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); };
     const ans = $("#mbk-ans", el);
+    const eli = () => ` data-eli data-eli-kind="${mcq ? "q" : "station"}" data-eli-text="${esc(mcq ? `Q: ${x.q}\nCorrect answer: ${x.o[x.ai]}${x.x ? `\nExplanation: ${x.x}` : ""}` : `${x.q}\nA: ${x.a}${x.x ? `\nNote: ${x.x}` : ""}`)}"${x.img ? ` data-eli-img="${esc(x.img)}"` : ""}${x.tag ? ` data-eli-ctx="${esc(x.tag)}"` : ""}`;
     const next = (good) => { if (!rep) { grade(x.id, good); if (good) ok++; } if (!good && !again.has(x.id)) { again.add(x.id); Q.push(x); } k++; draw(); };
     if (mcq) $$("[data-o]", el).forEach((b) => (b.onclick = () => {
       const good = +b.dataset.o === x.ai;
       $$("[data-o]", el).forEach((y) => { y.disabled = true; if (+y.dataset.o === x.ai) y.classList.add("ok"); else if (y === b) y.classList.add("no"); });
-      ans.innerHTML = `<div class="mbk-a ${good ? "ok" : "no"}"><b>${good ? "✓ صح" : "✗ غلط"}</b>${x.x ? `<p dir="auto">${nl(x.x)}</p>` : ""}</div><button class="zx-go" id="mbk-nx">${k + 1 < Q.length ? "التالي ←" : "النتيجة"}</button>`;
+      ans.innerHTML = `<div class="mbk-a ${good ? "ok" : "no"}"${eli()}><b>${good ? "✓ صح" : "✗ غلط"}</b>${x.x ? `<p dir="auto">${nl(x.x)}</p>` : ""}</div><button class="zx-go" id="mbk-nx">${k + 1 < Q.length ? "التالي ←" : "النتيجة"}</button>`;
       $("#mbk-nx", el).onclick = () => next(good);
     }));
     else $("#mbk-show", el).onclick = () => {
       $("#mbk-show", el).remove();
-      ans.innerHTML = `<div class="mbk-a"><p dir="auto">${nl(x.a)}</p>${x.x ? `<p class="mbk-x" dir="auto">${nl(x.x)}</p>` : ""}</div>
+      ans.innerHTML = `<div class="mbk-a"${eli()}><p dir="auto">${nl(x.a)}</p>${x.x ? `<p class="mbk-x" dir="auto">${nl(x.x)}</p>` : ""}</div>
         <div class="mbk-g"><button class="no" id="mbk-no">✗ بعدني</button><button class="ok" id="mbk-ok">✓ عرفتها</button></div>`;
       $("#mbk-ok", el).onclick = () => next(true); $("#mbk-no", el).onclick = () => next(false);
     };

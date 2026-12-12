@@ -223,7 +223,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
         const cls = show ? (oi === q.a ? "ok" : oi === it.pick ? "bad" : "") : oi === it.pick ? "sel" : "";
         return `<button class="qz-o ${cls}" data-o="${oi}" ${show ? "disabled" : ""}><i>${L[k]}</i><span dir="auto">${esc(q.o[oi])}</span></button>`;
       }).join("")}</div>
-      ${show && q.x ? `<div class="qz-x" dir="auto"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
+      ${show && q.x ? `<div class="qz-x" dir="auto"${QE(q)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"${QE(q)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
       <div class="qz-nav"><button class="btn" id="qz-prev" ${i ? "" : "disabled"}>→ السابق</button>
         <button class="lnk" id="qz-rep">بلّغ عن خطأ بالسؤال</button>
         ${i < items.length - 1 ? `<button class="btn primary" id="qz-next" ${practice && !answered ? "disabled" : ""}>التالي ←</button>` : `<button class="btn primary" id="qz-fin">إنهاء</button>`}</div>`;
@@ -237,8 +237,10 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
   if (end) timer = setInterval(() => { const el = $("#qz-t", b); const ms = end - Date.now(); if (ms <= 0) { toast("خلص الوقت ⏱️"); return finish(); } if (el) el.textContent = `${Math.floor(ms / 6e4)}:${String(Math.floor((ms % 6e4) / 1000)).padStart(2, "0")}`; }, 1000);
   draw();
 }
+// 🧒 «اشرحلي ببساطة» (js/eli.js): السؤال وخياراته والجواب الصح والشرح — الزر يطلع بعد ما يبين الجواب
+const QE = (q) => ` data-eli data-eli-kind="q" data-eli-text="${esc(`Q: ${q.q}\n${q.o.map((o, i) => `${"ABCDEF"[i]}) ${o}`).join("\n")}\nCorrect answer: ${q.o[q.a]}${q.x ? `\nExplanation: ${q.x}` : ""}`)}"${q.lecTitle || q.sec ? ` data-eli-ctx="${esc(q.lecTitle || q.sec)}"` : ""}`;
 function review(items, title) {
-  const b = openSheet(`<div class="qz-revw"><h2>مراجعة: <span dir="auto">${esc(title)}</span></h2>${items.map((x, n) => `<article class="qr ${x.pick === x.q.a ? "ok" : "bad"}">
+  const b = openSheet(`<div class="qz-revw"><h2>مراجعة: <span dir="auto">${esc(title)}</span></h2>${items.map((x, n) => `<article class="qr ${x.pick === x.q.a ? "ok" : "bad"}"${QE(x.q)}>
     <p class="muted small">${n + 1}. ${x.pick === x.q.a ? "✓ صح" : x.pick === null ? "بدون جواب" : "✗ غلط"}</p>${x.q.img ? `<div class="qz-img sm" data-qimg="${esc(x.q.img)}"></div>` : ""}<h4 dir="auto">${esc(x.q.q)}</h4>
     <ul>${x.q.o.map((o, i) => `<li class="${i === x.q.a ? "ok" : i === x.pick ? "bad" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ul>
     ${x.q.x ? `<p class="qz-x" dir="auto">${esc(x.q.x)}</p>` : ""}${x.pick !== x.q.a ? `<button class="btn sm ghost qr-ask" data-n="${n}">🤖 ليش؟ اسأل المساعد</button>` : ""}</article>`).join("")}</div>`, "full");

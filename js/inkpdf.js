@@ -109,6 +109,7 @@ export function textCanvas(it, k = 3) {
   g.font = font; const lines = wrap(g, it.v, it.w * k);
   const h = Math.max(it.h || 0, lh * lines.length);
   c.width = Math.max(1, Math.ceil(it.w * k)); c.height = Math.max(1, Math.ceil(h * k)); c.h = h;
+  if (it.bg) { g.fillStyle = it.bg; g.fillRect(0, 0, c.width, c.height); } // 📌 ملاحظة «🧒 الشرح المبسّط» بخلفيتها
   g.font = font; g.fillStyle = it.c; g.textBaseline = "middle"; // الحجم انمسح لما تغيّر المقاس
   lines.forEach((ln, i) => { const r = RTL.test(ln); g.direction = r ? "rtl" : "ltr"; g.textAlign = r ? "right" : "left"; g.fillText(ln, r ? c.width - 1 : 1, (i + 0.5) * lh * k); });
   return c;

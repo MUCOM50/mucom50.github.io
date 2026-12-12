@@ -1,0 +1,252 @@
+// 🧒 «اشرحلي ببساطة» — تحت أي كلام إنگليزي بالمنصة: شرح بالعراقي كأنك بالصف الخامس، حتى توصل الفكرة وتنطبع بالذاكرة
+//    (طلب حسن 2026-12-12: «اسفل الكلام بالانكليزي شرح مبسط like I'm in fifth grade عراقي» ← «خلي زر ذكاء اصطناعي بكل مكان، حتى داخل الملازم»)
+//  • أي عنصر بيه data-eli ينضافله زر «🧒 اشرحلي ببساطة» بآخره وحده (MutationObserver — مكان الرسم يحط الخاصية بس)، والشرح يطلع تحته.
+//      data-eli-text = النص اللي ينشرح بالضبط (إذا ماكو: كلام العنصر نفسه بدون الأزرار) · data-eli-ctx (عليه أو على أبوه) = المادة/المختبر
+//      data-eli-img = صورة تنرسل ويا النص (فارغة = أول صورة بالعنصر) · data-eli-kind = station/oral/q · data-eli-skip = جزء ما ينرسل
+//      data-eli-wait = الزر مخفي لحد ما تنشال (مثلاً لحد ما الجواب يبين) · data-noeli = منطقة ما يشتغل بيها (الإدارة، الدرجات، الأسماء)
+//  • خانات المحادثة الثانية (examhub / studylab) بدون تعديل عليها: نفس الشي بالـ class (REG تحت).
+//  • تحديد أي كلام إنگليزي بالمنصة (ضغطة طويلة) ← زر «🧒 اشرحلي» ← الشرح بلوحة تحت.
+//  • «دفتري»: أداة 🧒 بشريط الأدوات — تسحب على جزء من الملزمة (reader.js يستعمل explain/fill من هنا).
+//  • كل الطلبات تمر من ai.js (Gemini ← Gemma ← الاحتياطي). الشرح ينحفظ بالتلفون (يرجع فوراً وبدون نت)، وحد يومي للتلفون.
+//  • الخصوصية: ما ينرسل غير الكلام الدراسي — ولا اسم ولا درجة (Gemini: قاعدة المستودع).
+import { S, needMember } from "./state.js";
+import { esc, toast } from "./ui.js";
+import { needNet, isOff } from "./net.js";
+
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- التعليمات ---------- */
+export const SYS = `You are «🧒 بالعراقي ببساطة» inside MUCOM 50 — a study platform for 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
+The student shows you English study text (a handout paragraph, an exam station question with its model answer, an oral question, lab steps, or a photo/crop of a handout page). Explain it as if the student were in 5th grade, in Iraqi Arabic, so the idea clicks and sticks in memory for the exam.
+
+RULES
+1. Language: natural Baghdadi Iraqi dialect only (words like: هسة، شلون، شنو، ليش، هواية، شوية، كلش، يعني، اكو، ماكو، چا، گاع، دا، راح، خوش، هيچ). No Modern Standard Arabic, no other dialects, no English sentences.
+2. Medical/scientific terms stay in English exactly as in the text (e.g., Staphylococcus, catalase, agar, MIC, spores). Add a tiny Arabic hint only when it helps (e.g., «الـ spores — يعني أبواغ»).
+3. 5th-grade level: very short sentences, everyday words, one idea at a time. No lecture tone.
+4. Accuracy is sacred: explain what the text says plus only basic, certain background needed to get it. Never invent facts, numbers, doses, names or exceptions. If the text looks wrong or contradicts itself, say so in the ⚠️ line. If the image/text is unreadable or not study material, reply with one line only: «🤔 الكلام مو واضح — كبّر الصفحة وحدد الجزء مرة ثانية».
+5. The analogy comes from everyday Iraqi life (البيت، المطبخ، المدرسة، الشارع، السوق، الكهرباء والمولدة، الشاي، التنور، الكيا، الموبايل…) and must be scientifically faithful — never a misleading comparison.
+6. Question + model answer → explain WHY that answer is right (what to notice). Steps/procedure → the purpose behind the key steps. A picture of a slide, plate or tube → what you see and what it means.
+
+OUTPUT — exactly these lines, each starting with its emoji, nothing before or after, max 90 words in total:
+💡 الفكرة: …
+🍎 تخيّل: …
+🧠 حتى تنطبع: … (a catchy Iraqi one-liner, rhyme or keyword link that makes it unforgettable)
+⚠️ انتبه: … (ONLY when there is a real, directly related exam trap/confusion or an error in the text — otherwise leave this line out)
+
+EXAMPLE
+Input: "Catalase test: add a drop of H2O2 to the colony; bubbles = positive. Staphylococcus is catalase positive; Streptococcus is catalase negative."
+Output:
+💡 الفكرة: بعض البكتريا عدها إنزيم اسمه catalase يكسّر الـ H2O2 لماي وأوكسجين، فتطلع فقاعات. الـ Staphylococcus عدها هالإنزيم، والـ Streptococcus ما عدها.
+🍎 تخيّل: مثل لمن تكب ماي أوكسجين على جرح ويفور — الفوران معناه الإنزيم موجود.
+🧠 حتى تنطبع: «Staph يفور، Strep ساكت».
+⚠️ انتبه: لا تاخذ الـ colony من blood agar، لأن كريات الدم الحمر بيها catalase وتطلع نتيجة positive كاذبة.`;
+
+function userMsg({ text, ctx, img, kind }) {
+  const head = ctx ? `Context: ${ctx}\n` : "";
+  if (kind === "handout") return `${head}${text
+    ? `The image is the part of the student's handout page that they selected. Text extracted from that part (may be partial or out of order — trust the image):\n"""\n${text}\n"""`
+    : "The image is the part of the student's handout page that they selected (no extractable text — read it from the image)."}\nExplain it as instructed.`;
+  const what = kind === "station" ? "Exam station — questions with their model answers" : kind === "oral" ? "Oral exam question with its model answer"
+    : kind === "q" ? "MCQ with its correct answer" : kind === "steps" ? "Lab procedure steps (in the correct order)" : "Study text";
+  return `${head}${what}${img ? " (the image is the station/item picture)" : ""}:\n"""\n${text}\n"""\nExplain it as instructed.`;
+}
+
+/* ---------- الحفظ بالتلفون + الحد اليومي ---------- */
+const CK = "mucom50.eli", QK = "mucom50.eliq", CMAX = 300, DAILY = 60;
+function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + "." + s.length.toString(36); }
+const store = () => { try { return JSON.parse(localStorage.getItem(CK) || "{}") || {}; } catch { return {}; } };
+export const cached = (k) => { const x = store()[k]; return x ? x.v : null; };
+function keep(k, v) {
+  const s = store(); s[k] = { v, t: Date.now() };
+  let ks = Object.keys(s).sort((a, b) => s[b].t - s[a].t).slice(0, CMAX);
+  for (let n = 0; n < 3; n++) { // المخزن مليان: نشيل الأقدم
+    const o = {}; ks.forEach((x) => (o[x] = s[x]));
+    try { localStorage.setItem(CK, JSON.stringify(o)); return; } catch { ks = ks.slice(0, Math.floor(ks.length / 2)); }
+  }
+}
+function quota() {
+  const d = new Date().toDateString(); let q = {}; try { q = JSON.parse(localStorage.getItem(QK) || "{}"); } catch {}
+  if (q.d !== d) q = { d, n: 0 };
+  return { left: DAILY - q.n, use: () => { q.n++; try { localStorage.setItem(QK, JSON.stringify(q)); } catch {} } };
+}
+export const keyOf = ({ text = "", ctx = "", img = null, kind = "" }) => hash([kind, ctx, text, text.length >= 40 ? "" : (img && (img.k || img.url)) || ""].join("␞"));
+
+const clip = (s, n = 2600) => { s = String(s || "").replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
+const clean = (t) => String(t || "").replace(/```[a-z]*|```/gi, "").replace(/\*\*|__|^#+\s*/gm, "").replace(/\n{2,}/g, "\n").trim();
+const err = (code, msg) => Object.assign(new Error(msg || code), { code });
+const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+
+// الطلب نفسه: من التلفون إذا انشرح قبل، وإلا من الذكاء الاصطناعي (يتدفّق أول بأول بـ onText)
+export async function explain(req, { onText = null, force = false } = {}) {
+  const r = { ...req, text: clip(req.text), ctx: clip(req.ctx || "", 200) };
+  const k = keyOf(r);
+  if (!force) { const c = cached(k); if (c) { if (onText) onText(c); return { text: c, k, hit: true }; } }
+  if (isOff()) { needNet("الشرح المبسّط أول مرة"); throw err("off"); }
+  if (needMember()) throw err("guest");
+  const q = quota(); if (q.left <= 0) throw err("quota");
+  if (!r.text && !(r.img && (r.img.data || r.img.url))) throw err("empty");
+  const ai = await import("./ai.js");
+  if (!(await ai.aiReady().catch(() => false))) throw err("nokey");
+  const parts = [];
+  if (r.img && !r.img.data && r.img.url) { // صورة المحطة: تنرسل ويا النص (إذا تحمّلت)
+    try { const b = await (await fetch(r.img.url)).blob(); if (b.size && b.size < 1.6e6) r.img = { ...r.img, data: await b64(b), mime: b.type || "image/webp" }; } catch {}
+  }
+  if (r.img && r.img.data) parts.push({ inlineData: { mimeType: r.img.mime || "image/jpeg", data: r.img.data } });
+  parts.push({ text: userMsg(r) });
+  const out = clean(await ai.geminiRaw([{ role: "user", parts }], SYS, { max: 900, think: 0, ms: 50000, onText: onText ? (t) => onText(clean(t)) : null }));
+  if (!out) throw err("empty-out");
+  keep(k, out); q.use();
+  return { text: out, k };
+}
+
+/* ---------- الشكل ---------- */
+// المصطلحات الإنگليزية جوّه الكلام العربي: كل وحدة معزولة (bdi) حتى الترتيب ما يتلخبط
+const LAT = /[A-Za-z0-9µμα-ωΑ-Ω][A-Za-z0-9µμα-ωΑ-Ω .,'’\-\/()%°+=:×→–]*[A-Za-z0-9µμα-ωΑ-Ω)%°]|[A-Za-z0-9µμα-ωΑ-Ω]/g;
+function bidi(s) { let out = "", last = 0; for (const m of s.matchAll(LAT)) { out += esc(s.slice(last, m.index)) + `<bdi dir="ltr">${esc(m[0])}</bdi>`; last = m.index + m[0].length; } return out + esc(s.slice(last)); }
+const KIND = [["💡", "i"], ["🍎", "l"], ["🧠", "m"], ["⚠️", "w"], ["⚠", "w"], ["🤔", "u"]];
+export function bodyHTML(t) {
+  return String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean).map((ln) => {
+    const K = KIND.find(([e]) => ln.startsWith(e)), m = K && ln.match(/^(\S+\s*[^:：\n]{0,18}[:：])\s*([\s\S]*)$/);
+    return `<p class="eli-p${K ? " eli-" + K[1] : ""}">${m ? `<b>${esc(m[1])}</b> ${bidi(m[2])}` : bidi(ln)}</p>`;
+  }).join("");
+}
+export const shell = ({ own = false, pin = false } = {}) => `<div class="eli-card"${own ? " data-own" : ""} role="region" aria-label="الشرح المبسّط">
+  <div class="eli-hd"><b>🧒 بالعراقي ببساطة</b><button type="button" class="eli-x" aria-label="سد الشرح">✕</button></div>
+  <div class="eli-b" aria-live="polite"></div>
+  <div class="eli-ft" hidden><small>✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح</small><span>${pin ? `<button type="button" class="eli-pin">📌 حطها بالملزمة</button>` : ""}<button type="button" class="eli-re">🔄 شرح ثاني</button></span></div></div>`;
+const WAIT = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أبسّطها…</span></p>`;
+const MSG = {
+  off: "📶 الشرح يحتاج نت أول مرة بس — بعدها يبقى بتلفونك ويفتح بدون نت.",
+  guest: "🔒 الشرح المبسّط لطلاب الدفعة — سجّل دخول بحسابك.",
+  quota: `⏳ خلص حد اليوم (${DAILY} شرح جديد بالتلفون) — يرجع باچر. اللي انشرح قبل يبقى ينفتح.`,
+  nokey: "الشرح المبسّط مو مفعّل بعد — بلّغ الممثلية.",
+  empty: "ماكو كلام هنا أشرحه."
+};
+// يعبّي البطاقة: يتدفّق أول بأول، وبالنهاية «🔄 شرح ثاني». يرجع النص (أو null إذا فشل)
+export async function fill(card, req, { force = false } = {}) {
+  const b = card.querySelector(".eli-b"), ft = card.querySelector(".eli-ft"), tok = (card._tok = {});
+  card._req = req; ft.hidden = true; b.innerHTML = WAIT; card.classList.remove("err");
+  try {
+    const r = await explain(req, { force, onText: (t) => { if (card._tok === tok && t) b.innerHTML = bodyHTML(t); } });
+    if (card._tok !== tok) return null;
+    b.innerHTML = bodyHTML(r.text); ft.hidden = false; card._text = r.text;
+    return r.text;
+  } catch (e) {
+    if (card._tok !== tok) return null;
+    console.warn("eli", e);
+    card.classList.add("err");
+    b.innerHTML = `<p class="eli-p eli-u">${esc(MSG[e.code] || (e.offline ? MSG.off : "ما كدرت أشرحها هسة (ضغط على الذكاء الاصطناعي) — جرّب بعد شوية."))}</p>`;
+    ft.hidden = !!MSG[e.code]; // خطأ معروف (بدون نت، زائر، الحد…) بلا «🔄»؛ غيره (ضغط) نخلي «🔄 شرح ثاني» يعيد
+    return null;
+  }
+}
+
+/* ---------- الكلام اللي ينشرح من العنصر ---------- */
+const BLOCK = /^(P|LI|DIV|H[1-6]|OL|UL|ARTICLE|SECTION|DETAILS|SUMMARY|TR|BLOCKQUOTE|FIGCAPTION|DD|DT)$/;
+function textOf(el) {
+  const c = el.cloneNode(true);
+  c.querySelectorAll(".eli-go, .eli-card, [data-eli-skip], button, svg, script, style, figure, img, input, textarea, select, audio, video").forEach((x) => x.remove());
+  c.querySelectorAll("*").forEach((x) => { if (BLOCK.test(x.tagName)) x.append("\n"); else if (x.tagName === "BR") x.replaceWith("\n"); });
+  return clip(c.textContent);
+}
+function headCtx(el) { // أقرب عنوان قبله (بنفس الخانة) — سياق للشرح
+  for (let a = el.parentElement, n = 0; a && n < 5 && !a.matches(".sheet-body, #view, body"); a = a.parentElement, n++) {
+    const h = $$(":scope > h2, :scope > h3, :scope > h4", a).filter((x) => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    if (h) return h.textContent.trim().slice(0, 120);
+  }
+  return "";
+}
+function reqOf(el) {
+  const cx = el.closest("[data-eli-ctx]");
+  const img = el.hasAttribute("data-eli-img") ? (el.dataset.eliImg || (el.querySelector("img") || {}).src || "") : "";
+  return { text: el.dataset.eliText || textOf(el), ctx: (cx && cx.dataset.eliCtx) || headCtx(el), img: img ? { url: img } : null, kind: el.dataset.eliKind || "" };
+}
+
+/* ---------- الزر تحت كل كلام إنگليزي ---------- */
+// خانات المحادثة الثانية (بدون تعديل عليها): فروع الطفيلي بخانة الامتحان، شرح السؤال، الأخطاء، الجواب النموذجي (التجريبي والمختبر)
+const REG = ".hb-f, .hb-exp, .hb-wr > div, .hb-rb, .sl-qbm, .sc-paper details.qb";
+const SEL = `[data-eli], ${REG}`;
+function decorate(el) {
+  if (el.closest("[data-noeli]") || el.querySelector(":scope > .eli-go")) return;
+  if (el.parentElement && el.parentElement.closest(SEL)) return; // جوّه عنصر ثاني عنده زر
+  const b = document.createElement("button"); b.type = "button"; b.className = "eli-go";
+  b.innerHTML = `<span aria-hidden="true">🧒</span>اشرحلي ببساطة`; el.appendChild(b);
+}
+function scan(n) { if (n.nodeType !== 1) return; if (n.matches(SEL)) decorate(n); n.querySelectorAll(SEL).forEach(decorate); }
+function toggle(go) {
+  const el = go.parentElement, ex = el.querySelector(":scope > .eli-card");
+  try { localStorage.setItem("mucom50.eli.seen", "1"); } catch {} document.documentElement.classList.remove("eli-new");
+  if (ex) { ex.remove(); go.classList.remove("on"); return; }
+  const req = reqOf(el); if (!req.text && !req.img) return toast(MSG.empty);
+  go.insertAdjacentHTML("afterend", shell()); go.classList.add("on");
+  fill(go.nextElementSibling, req);
+}
+
+/* ---------- تحديد أي كلام إنگليزي ← «🧒 اشرحلي» ---------- */
+let chip = null, selT = 0, selReq = null, rafS = 0;
+const NO_SEL = "input, textarea, select, [contenteditable=''], [contenteditable='true'], [data-noeli], .eli-card, .eli-pop, #eli-chip, .rdr, .gr-d";
+function selNow() {
+  const s = getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
+  const t = s.toString().replace(/\s+/g, " ").trim();
+  if (t.length < 4 || t.length > 1800 || !/[A-Za-z]{3,}/.test(t)) return null;
+  const a = s.anchorNode, n = a && (a.nodeType === 1 ? a : a.parentElement);
+  if (!n || n.closest(NO_SEL)) return null;
+  if (S.tab === "admin" || S.tab === "me") return null; // الإدارة وحسابي (وأوراقهم): بيها أسماء — ما ينرسل منها شي
+  const r = s.getRangeAt(0).getBoundingClientRect(); if (!r.width && !r.height) return null;
+  const cx = n.closest("[data-eli-ctx]");
+  return { req: { text: t, ctx: cx ? cx.dataset.eliCtx : "", kind: "sel" }, r };
+}
+function chipAt(r) {
+  if (!chip) {
+    chip = document.createElement("button"); chip.id = "eli-chip"; chip.type = "button"; chip.hidden = true;
+    chip.innerHTML = `<span aria-hidden="true">🧒</span>اشرحلي`;
+    chip.addEventListener("pointerdown", (e) => e.preventDefault()); // ما يضيّع التحديد بالحاسبة
+    chip.onclick = () => { const q = selReq; chipOff(); if (q) pop(q); };
+    document.body.appendChild(chip);
+  }
+  chip.hidden = false;
+  const W = chip.offsetWidth || 110, H = chip.offsetHeight || 40, vw = innerWidth, vh = innerHeight;
+  let y = r.bottom + 14; if (y + H > vh - 10) y = r.top - H - 60; // تحت التحديد (فوكه قائمة النظام)
+  chip.style.left = clamp(r.left + r.width / 2 - W / 2, 8, vw - W - 8) + "px"; chip.style.top = clamp(y, 8, vh - H - 8) + "px";
+}
+const chipOff = () => { if (chip) chip.hidden = true; selReq = null; };
+function onSel() { clearTimeout(selT); selT = setTimeout(() => { const x = selNow(); if (!x) return chipOff(); selReq = x.req; chipAt(x.r); }, 380); }
+function onScroll() { if (!chip || chip.hidden || rafS) return; rafS = requestAnimationFrame(() => { rafS = 0; const x = selNow(); if (x) chipAt(x.r); else chipOff(); }); }
+
+// لوحة تحت (فوق أي ورقة مفتوحة، بدون ما تسدها)
+export function pop(req) {
+  closePop(true);
+  const p = document.createElement("div"); p.id = "eli-pop"; p.className = "eli-pop";
+  p.innerHTML = `<div class="eli-scr"></div><div class="eli-pp" role="dialog" aria-modal="true" aria-label="الشرح المبسّط"><p class="eli-src" dir="auto">${esc(req.text.length > 260 ? req.text.slice(0, 260) + "…" : req.text)}</p>${shell({ own: true })}</div>`;
+  document.body.appendChild(p);
+  requestAnimationFrame(() => p.classList.add("open"));
+  const card = p.querySelector(".eli-card");
+  p.querySelector(".eli-scr").onclick = () => closePop();
+  card.querySelector(".eli-x").onclick = () => closePop();
+  card.querySelector(".eli-re").onclick = () => fill(card, req, { force: true });
+  fill(card, req);
+}
+export function closePop(now = false) { const p = document.getElementById("eli-pop"); if (!p) return; if (now) return p.remove(); p.classList.remove("open"); setTimeout(() => p.remove(), 220); }
+
+/* ---------- البداية (من app.js) ---------- */
+let MO = null;
+export function init() {
+  if (MO || !document.body) return;
+  try { if (!localStorage.getItem("mucom50.eli.seen")) document.documentElement.classList.add("eli-new"); } catch {}
+  scan(document.body);
+  MO = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !(n.classList && (n.classList.contains("eli-go") || n.classList.contains("eli-card")))) scan(n); });
+  MO.observe(document.body, { childList: true, subtree: true });
+  // أزرار الشرح (قبل أي ضغطة ثانية على نفس المكان — مثلاً «اضغط الجواب حتى يبين»)
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest(".eli-go, .eli-card:not([data-own]) .eli-x, .eli-card:not([data-own]) .eli-re"); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (t.classList.contains("eli-go")) return toggle(t);
+    const card = t.closest(".eli-card");
+    if (t.classList.contains("eli-x")) { const go = card.previousElementSibling; if (go && go.classList.contains("eli-go")) go.classList.remove("on"); card.remove(); return; }
+    fill(card, card._req, { force: true });
+  }, true);
+  document.addEventListener("selectionchange", onSel);
+  addEventListener("scroll", onScroll, true);
+  addEventListener("popstate", () => { chipOff(); closePop(true); });
+}

@@ -148,7 +148,7 @@ export async function renderGrades(el) {
 }
 
 function openSaay(c, R) {
-  openSheet(`<div class="detail"><p class="muted small" dir="ltr" style="text-align:right">${esc(c.name)}</p><h2>السعي الفصلي</h2>
+  openSheet(`<div class="detail" data-noeli><p class="muted small" dir="ltr" style="text-align:right">${esc(c.name)}</p><h2>السعي الفصلي</h2>
     <div class="gr-ring" style="--p:${(R.got / R.total) * 100}"><div><b>${fmt(R.got)}</b><small>من ${fmt(R.total)}</small></div></div>
     <p class="muted small" style="text-align:center">محسوب من الامتحانات اللي نزلت نتيجتها (${fmt(R.decided)} من ${fmt(R.total)}). الباقي لسه ما نزل.</p>
     <div class="sy-parts">${R.parts.map(({ p, its, chosen, score, slots }) => `<div class="sy-p"><div class="sy-ph"><strong>${esc(p.label)}</strong><b>${its.length ? fmt(score) : "—"} <small>/ ${fmt(p.w)}</small></b></div>
@@ -163,7 +163,7 @@ function openGrade(s, r) {
   const bin = p == null ? -1 : Math.min(9, Math.floor(p / 10));
   const hmax = st && st.hist ? Math.max(1, ...st.hist) : 1;
   const extra = Object.entries(r.values || {}).filter(([, v]) => String(v).trim());
-  const b = openSheet(`<div class="detail gr-d">
+  const b = openSheet(`<div class="detail gr-d" data-noeli>
     <p class="muted small" dir="ltr" style="text-align:right">${esc(s.subject || "")}</p><h2>${esc(s.title)}</h2>
     <div class="gr-ring ${fail ? "fail" : bc}" style="--p:${p == null ? 0 : Math.min(100, p)}">
       <div><b>${r.mark != null ? fmt(r.mark) : esc(r.markText || "—")}</b>${r.mark != null ? `<small>من ${fmt(s.max)}</small>` : ""}</div></div>
@@ -240,7 +240,7 @@ function statsOf(marks, max, pass) {
 }
 // تعديل يدوي لدرجة طالب واحد بنتيجة معينة (تصحيح خطأ، اعتراض مقبول، طالب ما انطابق)
 function editOne(s, done) {
-  const b = openSheet(`<div class="form"><h2>✏️ تعديل درجة طالب</h2><p class="muted small">${esc(s.subject || "")} · ${esc(s.title)} · من ${fmt(s.max)}</p>
+  const b = openSheet(`<div class="form" data-noeli><h2>✏️ تعديل درجة طالب</h2><p class="muted small">${esc(s.subject || "")} · ${esc(s.title)} · من ${fmt(s.max)}</p>
     <label class="field"><span>ابحث بالاسم أو الكود</span><input id="ge-q" placeholder="مثلاً: علي حسن أو A305" autocomplete="off"></label>
     <div id="ge-list" class="clist"></div><div id="ge-form"></div></div>`);
   const L = S.roster || [];
@@ -283,7 +283,7 @@ function editOne(s, done) {
 // ⏳ الدرجات المعلّقة: ربط كل اسم بطالب من القائمة الرسمية
 async function openPending(s, done) {
   const P = await S.api.get(`personalInfo/${s.id}/rows/_pending`).catch(() => null), items = (P && P.items) || [];
-  const b = openSheet(`<div class="form"><h2>⏳ معلّقة — ${esc(s.subject || "")} · ${esc(s.title)}</h2>
+  const b = openSheet(`<div class="form" data-noeli><h2>⏳ معلّقة — ${esc(s.subject || "")} · ${esc(s.title)}</h2>
     <p class="muted small">هذولة بملف الدكتور بس ما انطابقوا وكت الرفع. اربط كل واحد بالطالب الصحيح من القائمة الرسمية. إذا الطالب مو موجود بيها، صحّح القائمة الرسمية أول وارجع هنا.</p>
     <div id="pl">${items.map((x, i) => { const top = fuzzyTop(x.n, S.roster || [], 5);
       return `<div class="gr-mm"><span><b>${esc(x.n)}</b> ← ${esc(x.raw)}${x.why ? ` <em class="gr-nf">${esc(x.why)}</em>` : ""}</span>
@@ -310,7 +310,7 @@ async function openPending(s, done) {
 // 📊 التغطية: منو من القائمة الرسمية ما وصلته نتيجة
 async function coverage(sets) {
   const L = sets.filter((s) => s.rowCount > 0);
-  const b = openSheet(`<div class="form"><h2>📊 تغطية الدرجات</h2><p class="muted small">⏳ يحسب… (${L.length} نتيجة)</p></div>`);
+  const b = openSheet(`<div class="form" data-noeli><h2>📊 تغطية الدرجات</h2><p class="muted small">⏳ يحسب… (${L.length} نتيجة)</p></div>`);
   const have = new Map(); let pendAll = 0;
   for (const s of L) { const rows = await S.api.query(`personalInfo/${s.id}/rows`).catch(() => []); have.set(s.id, new Set(rows.filter((r) => r.id !== "_pending").map((r) => r.id))); pendAll += s.pending || 0; }
   const ro = (S.roster || []).filter((r) => r.code && r.role !== "staff");
@@ -339,7 +339,7 @@ export async function secGrades(el, ensure) {
   $$("[data-gpart]", el).forEach((x) => (x.onclick = async () => {
     const s = sets.find((y) => y.id === x.dataset.gpart), cfg = (await assessCfg())[skey(s.subject)];
     if (!cfg) return toast(`ماكو تقسيم سعي لمادة ${s.subject} — سوّيه من «⚙️ تقسيم السعي»`, "err");
-    const b = openSheet(`<div class="form"><h2>ينحسب ضمن</h2><p class="muted small">${esc(s.subject)} · ${esc(s.title)}</p>
+    const b = openSheet(`<div class="form" data-noeli><h2>ينحسب ضمن</h2><p class="muted small">${esc(s.subject)} · ${esc(s.title)}</p>
       <select id="gpp"><option value="">— ما ينحسب بالسعي —</option>${cfg.parts.map((p) => `<option value="${esc(p.id)}" ${s.part === p.id ? "selected" : ""}>${esc(p.label)} (${fmt(p.w)})</option>`).join("")}</select>
       <button class="btn primary block mt" id="gps">حفظ</button></div>`);
     $("#gps", b).onclick = async () => { await S.api.update(`personalInfo/${s.id}`, { part: $("#gpp", b).value }); closeSheet(); toast("انحفظ"); secGrades(el, ensure); };
@@ -350,7 +350,7 @@ export async function secGrades(el, ensure) {
   $$("[data-gact]", el).forEach((x) => (x.onchange = async () => { await S.api.update(`personalInfo/${x.dataset.gact}`, { active: x.checked }); toast(x.checked ? "صارت ظاهرة للطلاب" : "انخفت عن الطلاب"); }));
   $$("[data-gurl]", el).forEach((x) => (x.onclick = () => {
     const s = sets.find((y) => y.id === x.dataset.gurl);
-    const b = openSheet(`<div class="form"><h2>رابط القائمة الرسمية</h2><p class="muted small">${esc(s.subject || "")} · ${esc(s.title)}</p>
+    const b = openSheet(`<div class="form" data-noeli><h2>رابط القائمة الرسمية</h2><p class="muted small">${esc(s.subject || "")} · ${esc(s.title)}</p>
       <label class="field"><span>رابط الـ PDF (Drive أو تلگرام)</span><input id="gu" dir="ltr" value="${esc(s.url || "")}" placeholder="https://drive.google.com/..."></label>
       <button class="btn primary block" id="gus">حفظ</button></div>`);
     $("#gus", b).onclick = async () => { const u = $("#gu", b).value.trim(); if (u && !/^https:\/\//.test(u)) return toast("الرابط لازم يبدأ بـ https://", "err");
@@ -365,7 +365,7 @@ export async function secGrades(el, ensure) {
 
 async function newGrade(done, preset) {
   const subs = (await getSubjects().catch(() => [])).filter((x) => x.stage === currentStage()).map((x) => x.name);
-  const b = openSheet(`<div class="form"><h2>رفع نتيجة امتحان</h2>
+  const b = openSheet(`<div class="form" data-noeli><h2>رفع نتيجة امتحان</h2>
     <div class="two"><label class="field"><span>المادة</span><input id="gs" list="gsl" maxlength="60" placeholder="Pathology"><datalist id="gsl">${subs.map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>
       <label class="field"><span>الامتحان</span><input id="gt" maxlength="80" placeholder="Midterm — نظري"></label></div>
     <div class="two"><label class="field"><span>الدرجة الكاملة</span><input id="gm" type="number" inputmode="decimal" value="100" min="1"></label>
@@ -502,7 +502,7 @@ function mapTable(b, table, src, done) {
 async function editAssess() {
   const cfg = await assessCfg();
   const subs = Object.values(cfg).map((c) => c.name);
-  const b = openSheet(`<div class="form"><h2>تقسيم السعي الفصلي</h2>
+  const b = openSheet(`<div class="form" data-noeli><h2>تقسيم السعي الفصلي</h2>
     <p class="muted small">لكل مادة: سطر لكل جزء بالشكل <b>الاسم | درجته | كم امتحان | ينحسب الأعلى</b> (آخر رقمين اختياريين).</p>
     <label class="field"><span>المادة</span><input id="as" list="asl" dir="ltr" value="${esc(subs[0] || "")}"><datalist id="asl">${subs.map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>
     <label class="field"><span>السعي الكلي</span><input id="at" type="number" inputmode="decimal" value="10"></label>
@@ -542,7 +542,7 @@ export async function importGradesLink(k) {
   const show = async () => {
     const ex = await S.api.query("personalInfo", { where: [["kind", "==", "grade"]] }).catch(() => []);
     const same = (p) => ex.filter((x) => x.subject === p.subject && x.title === p.title);
-    const b = openSheet(`<div class="form"><h2>📥 نتائج جاهزة للنشر</h2><p class="muted small">${J.sets.length} نتائج · كل وحدة: تفتح المعاينة والمطابقة، وانت تتأكد وتضغط «نشر». الأسماء والدرجات ما تطلع لأي خدمة خارجية.</p>
+    const b = openSheet(`<div class="form" data-noeli><h2>📥 نتائج جاهزة للنشر</h2><p class="muted small">${J.sets.length} نتائج · كل وحدة: تفتح المعاينة والمطابقة، وانت تتأكد وتضغط «نشر». الأسماء والدرجات ما تطلع لأي خدمة خارجية.</p>
       <div class="clist">${J.sets.map((p, i) => { const s2 = same(p); return `<div class="crow"><div><strong>${D.has(p.key) ? "✅ " : ""}${esc(p.subject)} · ${esc(p.title)}</strong><small>${p.table.length - 1} طالب · من ${fmt(p.max)}${p.note ? " · " + esc(p.note) : ""}</small>
         ${s2.length ? `<small class="warn-t">⚠️ أكو نتيجة منشورة بنفس الاسم — احذفها من «الدرجات والنتائج» قبل حتى ما تنحسب مرتين</small>` : ""}</div>
         <div class="u-side"><button class="btn sm ${D.has(p.key) ? "" : "primary"}" data-gi="${i}">${D.has(p.key) ? "إعادة" : "رفع"}</button></div></div>`; }).join("")}</div></div>`);
