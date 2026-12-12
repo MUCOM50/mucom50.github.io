@@ -227,7 +227,7 @@ export async function fillOx(root) {
     const line = (i, ok) => `<p class="qz-ol ${ok ? "ok" : "no"}"><b>${ok ? "✓" : "✗"} <bdi dir="auto">${esc(nm(i))}</bdi></b> ${bidi(String(x.o[i] || ""))}</p>`;
     const rest = x.o.map((_, i) => i).filter((i) => i !== a && i !== pick);
     const fold = "fold" in el.dataset;   // تصفّح الورقة كلها: مطوية حتى القائمة تبقى خفيفة
-    const warn = x.bad ? `<p class="qz-obad">⚠️ الذكاء الاصطناعي يشك إن الجواب المأشّر صح: ${bidi(String(x.fix || ""))} — تأكد من الملزمة، وإذا غلط بلّغ.</p>` : "";
+    const warn = x.bad && !x.ok ? `<p class="qz-obad">⚠️ الذكاء الاصطناعي يشك إن الجواب المأشّر صح: ${bidi(String(x.fix || ""))} — تأكد من الملزمة، وإذا غلط بلّغ.</p>` : "";
     el.innerHTML = (fold ? `${warn}<details class="qz-ofd"><summary>🔎 ليش؟ — شرح كل خيار</summary>` : `<p class="qz-oh">🔎 ليش؟</p>${warn}`) + `
       ${pick >= 0 && pick !== a && x.o[pick] ? line(pick, false) : ""}${line(a, true)}
       ${x.k ? `<p class="qz-otrap">🪤 <b>فخ الامتحان:</b> ${bidi(String(x.k))}</p>` : ""}

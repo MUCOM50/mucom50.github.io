@@ -308,6 +308,9 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
                 if okr and json.dumps(r, sort_keys=True, ensure_ascii=False) != json.dumps(draft[it["id"]], sort_keys=True, ensure_ascii=False): fixed += 1
                 m = m2 if okr else m1
                 out[it["id"]] = bank_store(r if okr else draft[it["id"]], it, m, okr)
+                px = cur.get(it["id"]) or {}
+                if px.get("ok") and px.get("h") == it["h"]:   # الكادر تأكد إن الجواب صح ← يبقى (الترقية ما ترجّع التحذير)
+                    out[it["id"]]["ok"] = 1; out[it["id"]].pop("bad", None); out[it["id"]].pop("fix", None)
             if LITE.search(m or ""): total["lite"] += 1
         if len(json.dumps({"items": out}, ensure_ascii=False).encode("utf-8")) > 950_000:   # 📦 وثيقة Firestore حدها 1 MiB: الحزمة الكبيرة جداً تنقسم بعدين، ما يوكع التشغيل
             out = prev; log(f"  [{gid}] too big for one document — the rest of this bundle waits (split needed)"); break

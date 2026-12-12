@@ -26,7 +26,7 @@ COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "tabs", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tabs",
-    "js/qbank.js": "bank", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "load", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "load", "js/upload.js": "load",
@@ -187,6 +187,10 @@ def fake_ai(rq):
     if rq.get("method") == "GET": return 200, "application/json", json.dumps({"models": [{"name": "models/gemini-flash-latest"}]})
     try: txt = "".join(p.get("text", "") for c in json.loads(body).get("contents", []) for p in c.get("parts", []))
     except Exception: txt = body
+    if "question from a photo" in body:   # 📸 صوّر سؤال وحلّه
+        t = json.dumps({"q": "Trial photo question: which trial option is right?", "o": ["Trial photo A", "Trial photo B", "Trial photo C", "Trial photo D"], "a": 2, "conf": 0.9,
+                        "opts": ["Trial: غلط.", "Trial: غلط.", "Trial: هذا الصح.", "Trial: غلط."], "trap": "Trial: لا تخلط B ويا C.", "x": "Trial: الفكرة."}, ensure_ascii=False)
+        return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
     if "flashcards" in body and "Extracted text" in txt:   # 🃏 بطاقات من الملزمة
         t = json.dumps([{"q": f"Trial card question {i}?", "a": f"Trial card answer {i}."} for i in (1, 2, 3)])
         return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
@@ -386,11 +390,24 @@ def j_bank(B, ctx):
     p.no_scroll("أخطائي بصياغة ثانية"); close_sheet(p)
     if p.ai_calls: raise TrialError(f"البنك صرف طلبات ذكاء اصطناعي ({len(p.ai_calls)}) — لازم كله من الجاهز")
     p.errors("البنك")
-    # 🤔 للكادر
+    # 🤔 للكادر: «✏️ صلّحه» (يتحدّث البنك) و«✓ الجواب صح» (يشيل التحذير)
     p2 = Page(B, B.new_ctx()); login(p2, "rep")
-    seed(p2, "qbank/_eli_doubt", {"v": 7, "items": [{"b": BID, "id": "tq2", "q": QS[1]["q"], "o": QS[1]["o"], "a": 1, "fix": "Trial fix"}]}); pub(p2, {"eliv": 7})
+    seed(p2, "qbank/" + BID, {"subject": "trial", "kind": "theory", "section": "Trial", "qs": QS})
+    seed(p2, "qbank/_eli_qb." + BID, {"v": 7, "items": {**ELIQ, "tq1": {**ELIQ["tq1"], "bad": 1, "fix": "Trial doubt"}}})
+    seed(p2, "qbank/_eli_doubt", {"v": 7, "items": [{"b": BID, "id": "tq2", "q": QS[1]["q"], "o": QS[1]["o"], "a": 1, "fix": "Trial fix"},
+                                                  {"b": BID, "id": "tq1", "q": QS[0]["q"], "o": QS[0]["o"], "a": 1, "fix": "Trial doubt"}]}); pub(p2, {"eliv": 7})
     p2.click('[data-tab="qbank"]'); p2.wait("document.querySelector('#q-dbt')", 10, "قائمة 🤔 ما طلعت للكادر")
-    p2.click("#q-dbt"); p2.wait("document.querySelector('#sheet-root .qb-dl li.mk')", 8, "قائمة 🤔 ما انفتحت"); p2.no_scroll("قائمة 🤔"); p2.errors("قائمة 🤔")
+    p2.click("#q-dbt"); p2.wait("document.querySelector('#sheet-root .qb-dl li.mk')", 8, "قائمة 🤔 ما انفتحت"); p2.no_scroll("قائمة 🤔"); p2.shot("bank_doubts")
+    p2.click('#sheet-root article[data-n="0"] [data-fix]', "«✏️ صلّحه»")
+    p2.click('#sheet-root article[data-n="0"] li[data-i="2"]'); p2.click('#sheet-root article[data-n="0"] li[data-i="2"]', "تأكيد الجواب الصح")
+    p2.wait("document.querySelector('#sheet-root article[data-n=\"0\"] .qb-dlok')", 10, "«✏️ صلّحه» ما خلص")
+    p2.click('#sheet-root article[data-n="1"] [data-ok]', "«✓ الجواب صح»"); p2.wait("document.querySelector('#sheet-root article[data-n=\"1\"] .qb-dlok')", 10, "«✓ الجواب صح» ما خلص")
+    st = p2.js(f"""(async () => {{ const st = await import('/js/state.js'); const b = await st.S.api.get('qbank/{BID}'), e = await st.S.api.get('qbank/_eli_qb.{BID}'), d = await st.S.api.get('qbank/_eli_doubt');
+        return [b.qs.find((q) => q.id === 'tq2').a, e.items.tq1.ok, e.items.tq1.bad, d.items.length]; }})()""")
+    if st != [2, 1, 0, 0]: raise TrialError(f"التصليح ما انحفظ صح (الجواب، ✓، التحذير، القائمة) = {st}")
+    close_sheet(p2); p2.pump(0.3)
+    if p2.count("#q-dbt"): raise TrialError("زر 🤔 بقى بعد ما خلصت القائمة")
+    p2.errors("قائمة 🤔")
 
 def put_run(p, ans):
     p.js(f"""(async () => {{ const st = await import('/js/state.js'); const uid = st.S.user.uid;
@@ -480,6 +497,23 @@ def j_reader(B, ctx):
     n = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); return m ? Object.values(m.items).filter((x) => x.src === 'card' && x.id.startsWith('card:rd:')).length : 0; })()")
     if n != 3: raise TrialError(f"دفتر أغلاطي بيه {n} بطاقة من الملزمة (المفروض 3)")
     p.errors("دفتري داخل المنصة")
+
+@journey("snap", "📸 «صوّر سؤال وحلّه»: الجواب و«ليش؟» لكل خيار، ويدخل دفتر أغلاطي")
+def j_snap(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    p.click('[data-tab="qbank"]'); view_ready(p, "البنك"); p.click("#q-snap", "«📸 صوّر سؤال وحلّه»")
+    p.wait("document.querySelector('#sheet-root .qs-pick')", 8, "شاشة «📸» ما انفتحت")
+    p.js("""(async () => { const c = document.createElement('canvas'); c.width = 640; c.height = 320; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 320);
+        g.fillStyle = '#111'; g.font = '22px sans-serif'; ['Trial photo question?', 'A) Trial photo A', 'B) Trial photo B', 'C) Trial photo C', 'D) Trial photo D'].forEach((t, i) => g.fillText(t, 30, 50 + i * 50));
+        (await import('/js/qsnap.js')).run(document.querySelector('#sheet-root .qs').parentElement, c.toDataURL('image/jpeg', 0.9)); return 1; })()""")
+    p.wait("document.querySelectorAll('#sheet-root .qs-o li').length === 4 && document.querySelector('#sheet-root .qs-o li.ok') && document.querySelectorAll('#sheet-root .qz-ox .qz-ol').length === 4", 15, "الحل ما طلع")
+    if "Trial photo C" not in (p.text("#sheet-root .qs-o li.ok") or ""): raise TrialError("الجواب الصح ما تأشّر صح")
+    p.no_scroll("📸 الحل"); p.shot("snap")
+    p.click("#sheet-root .qs-act [data-add]", "«➕ ضيفه»")
+    n = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); const x = m && Object.values(m.items).find((y) => y.src === 'photo'); return x ? [x.o.length, x.ai] : null; })()")
+    if n != [4, 2]: raise TrialError(f"السؤال المصوّر ما دخل دفتر أغلاطي صح ({n})")
+    if len(p.ai_calls) != 1: raise TrialError(f"الحل صرف {len(p.ai_calls)} طلب (المفروض 1)")
+    p.errors("📸")
 
 @journey("write", "«دفتري»: المكتبة، دفتر جديد، وأدوات الكتابة")
 def j_write(B, ctx):

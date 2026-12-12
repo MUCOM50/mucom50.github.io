@@ -1,10 +1,10 @@
 // بنك الأسئلة (MCQ فقط): مادة ← نظري/عملي ← موضوع ← ملزمة
 // الأسئلة المعتمدة تنخزن «حزمة» وحدة لكل موضوع (قراءة وحدة مهما كثرت الأسئلة)، وفهرس واحد لكل البنك
 import { NOW } from "./data.js";
-import { S, needMember, isStaff, isLeader, canLectures, audit, getSubjects, getLecturesOf, currentStage } from "./state.js";
+import { S, needMember, isStaff, isLeader, canLectures, audit, getSubjects, getLecturesOf, currentStage, vcDrop } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, icon, ago } from "./ui.js";
 import * as MB from "./mistakes.js";
-import { isOff } from "./net.js";
+import { isOff, needNet } from "./net.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const SRC = { past: "من امتحان سابق", handout: "من الملزمة", student: "من طالب", ai: "مولّد بالمساعد الذكي", staff: "من الكادر" };
@@ -88,6 +88,43 @@ export async function renderBank(v) {
   if (!nav.kind) return drawKinds(v, cur, idx);
   return drawTopics(v, cur, idx);
 }
+// 🤔 قائمة الأجوبة المشكوك بيها (للكادر): كل سؤال ← «✓ الجواب صح» (يشيل التحذير نهائياً) أو «✏️ صلّحه» (تختار الصح ← البنك يتحدّث للكل)
+function doubtSheet(L, sec, gone) {
+  const b = openSheet(`<div class="qb-dl"><h2>🤔 أجوبة تحتاج مراجعة</h2><p class="muted small">الذكاء الاصطناعي (وراه مراجعة ثانية) يشوف إن الجواب المأشّر بهالأسئلة ممكن غلط. هذا رأي مو حكم — الملزمة هي المرجع.</p>
+    ${L.map((x, n) => `<article data-n="${n}"><small dir="auto">${esc(sec(x.b))}</small><p dir="auto">${esc(x.q)}</p>${Array.isArray(x.o) ? `<ul>${x.o.map((o, i) => `<li class="${i === x.a ? "mk" : ""}" data-i="${i}" dir="auto">${i === x.a ? "📌 " : ""}${esc(o)}</li>`).join("")}</ul>` : ""}<p class="qz-obad" dir="auto">🤖 ${esc(x.fix)}</p>
+      <div class="qb-dla"><button class="btn sm" data-ok>✓ الجواب صح</button>${Array.isArray(x.o) ? `<button class="btn sm primary-soft" data-fix>✏️ صلّحه</button>` : ""}</div></article>`).join("")}
+    <p class="muted small">📌 = الجواب المأشّر هسة بالبنك. التصليح يوصل للكل، و«ليش؟» مال السؤال يتجهّز من جديد بالليل.</p></div>`);
+  $$("article[data-n]", b).forEach((ar) => {
+    const x = L[+ar.dataset.n], done = (msg) => { ar.innerHTML = `<p class="qb-dlok">${msg}</p>`; gone(x); };
+    $("[data-ok]", ar).onclick = async (e) => { e.target.disabled = true; try { await doubtAct(x, null); done("✓ تأكدت — التحذير انشال"); } catch (err) { e.target.disabled = false; toast(err.message || "ما كدرت أحفظ", "err"); } };
+    const fx = $("[data-fix]", ar); if (fx) fx.onclick = () => {
+      fx.textContent = "👇 اختار الجواب الصح"; fx.disabled = true; ar.classList.add("pick");
+      $$("li[data-i]", ar).forEach((li) => (li.onclick = async () => {
+        const i = +li.dataset.i; if (i === x.a) return toast("هذا هو المأشّر هسة — إذا صح اضغط «✓ الجواب صح»");
+        if (li.dataset.c !== "1") { $$("li[data-i]", ar).forEach((y) => { delete y.dataset.c; y.classList.remove("sel"); }); li.dataset.c = "1"; li.classList.add("sel"); return toast("اضغط مرة ثانية للتأكيد"); }
+        try { await doubtAct(x, i); done(`✏️ انصلح — الجواب الصح صار: ${esc(x.o[i])}`); } catch (err) { toast(err.message || "ما كدرت أحفظ", "err"); }
+      }));
+    };
+  });
+}
+async function doubtAct(x, fix) {
+  if (needNet("تصليح الأجوبة")) throw new Error("📶 يحتاج نت");
+  if (fix != null) {   // الجواب نفسه بالحزمة (state.js يرفع رقم نسختها وحده) ← «ليش؟» القديم يختفي عند الكل لحد ما يتجهّز بالجواب الصح
+    const bd = await S.api.get(`qbank/${x.b}`); if (!bd || !Array.isArray(bd.qs) || !bd.qs.some((q) => q.id === x.id)) throw new Error("السؤال ما موجود بالحزمة (يمكن انحذف)");
+    const { id: _id, ...rest } = bd;
+    await S.api.set(`qbank/${x.b}`, { ...rest, qs: bd.qs.map((q) => (q.id === x.id ? { ...q, a: fix } : q)), updatedAt: NOW }); dropCache(x.b);
+  } else {   // ✓ صح: «ليش؟» يشيل التحذير (ويبقى شايله حتى لو ترقّى الشرح — aiprep.py يحترم ok)
+    const ref = `qbank/_eli_qb.${x.b}`, d = await S.api.get(ref).catch(() => null);
+    if (d && d.items && d.items[x.id]) { const { id: _i, ...dr } = d, it = { ...d.items[x.id], bad: 0, ok: 1 }; delete it.fix; await S.api.set(ref, { ...dr, v: Date.now(), items: { ...d.items, [x.id]: it } }); }
+  }
+  const dl = await S.api.get("qbank/_eli_doubt").catch(() => null);
+  if (dl && Array.isArray(dl.items)) { const { id: _d, ...dr } = dl; await S.api.set("qbank/_eli_doubt", { ...dr, v: Date.now(), items: dl.items.filter((y) => !(y.b === x.b && y.id === x.id)) }); }
+  // التلفونات تجيب الجديد: الممثل يرفع رقم النسخة هسه، وغيره ← تشغيلة الليل (aiprep.py يقرا v الوثيقة)
+  const v = Date.now(), q = { doubt: v, ...(fix == null ? { [`qb~${x.b}`]: v } : {}) };
+  try { await S.api.set("config/public", { eliq: q }, true); S.pub.eliq = { ...(S.pub.eliq || {}), ...q }; } catch {}
+  vcDrop("eli.doubt"); vcDrop("eli.qb." + x.b);   // تلفونك يشوف التغيير هسه
+  audit(fix != null ? "qbank_keyfix" : "qbank_keyok", x.b, `${x.id}${fix != null ? ` → ${fix}` : ""}`);
+}
 const total = (idx, subj, kind) => Object.values((idx.subjects[subj] || {}).b || {}).filter((b) => !kind || b.kind === kind).reduce((a, b) => a + b.n, 0);
 
 function drawHome(v, cur, idx) {
@@ -101,6 +138,7 @@ function drawHome(v, cur, idx) {
       <div class="lv-acts"><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button>` : ""}</div></header>
     ${canReview() ? `<div id="q-doubt"></div>` : ""}
     ${canReview() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
+    <button class="qb-ai" id="q-snap"><i>📸</i><span><strong>صوّر سؤال وحلّه</strong><small>من ورقة امتحان قديمة أو ملزمة — الجواب و«ليش؟» لكل خيار، وتضيفه لدفتر أغلاطي</small></span><b>←</b></button>
     <button class="qb-ai" id="q-ai"><i>🤖</i><span><strong>أسئلة بالذكاء الاصطناعي</strong><small>اختار المادة والملزمة، والمساعد يولّدلك MCQs منها هسة</small></span><b>←</b></button>
     <div class="qb-cards">
       <button class="qb-card daily" id="q-daily"><i>🔥</i><strong>تحدي اليوم</strong><small>5 أسئلة جديدة كل يوم${streak >= 2 ? ` · ${streak} أيام ورا بعض` : ""}</small></button>
@@ -117,12 +155,12 @@ function drawHome(v, cur, idx) {
   const qd = $("#q-doubt", v); if (qd) import("./eli.js").then((m) => m.doubts()).then((L) => {
     if (!L.length || !qd.isConnected) return;
     const sec = (b) => { for (const sx of Object.values(idx.subjects || {})) { const x = ((sx || {}).b || {})[b]; if (x) return x.section || b; } return (idx.papers || {})[b] ? "📜 امتحان سابق" : String(b).split("__").pop().replace(/_/g, " "); };
-    qd.innerHTML = `<button class="qb-doubt" id="q-dbt"><i>🤔</i><span><b>${pl(L.length, "سؤال")} الذكاء الاصطناعي يشك بجوابه المأشّر</b><small>راجعها ويا الملزمة — إذا الجواب غلط صلّحه من «المراجعة»</small></span><em>←</em></button>`;
-    $("#q-dbt", qd).onclick = () => openSheet(`<div class="qb-dl"><h2>🤔 أجوبة تحتاج مراجعة</h2><p class="muted small">الذكاء الاصطناعي (وراه مراجعة ثانية) يشوف إن الجواب المأشّر بهالأسئلة ممكن غلط. هذا رأي مو حكم — الملزمة هي المرجع.</p>
-      ${L.map((x) => `<article><small dir="auto">${esc(sec(x.b))}</small><p dir="auto">${esc(x.q)}</p>${Array.isArray(x.o) ? `<ul>${x.o.map((o, i) => `<li class="${i === x.a ? "mk" : ""}" dir="auto">${i === x.a ? "📌 " : ""}${esc(o)}</li>`).join("")}</ul>` : ""}<p class="qz-obad" dir="auto">🤖 ${esc(x.fix)}</p></article>`).join("")}
-      <p class="muted small">📌 = الجواب المأشّر هسة بالبنك.</p></div>`);
+    const ban = () => { qd.innerHTML = !L.length ? "" : `<button class="qb-doubt" id="q-dbt"><i>🤔</i><span><b>${pl(L.length, "سؤال")} الذكاء الاصطناعي يشك بجوابه المأشّر</b><small>راجعها ويا الملزمة — ✓ صح، أو ✏️ صلّحه بضغطة</small></span><em>←</em></button>`;
+      const b = $("#q-dbt", qd); if (b) b.onclick = () => doubtSheet(L, sec, (x) => { L = L.filter((y) => y !== x); ban(); }); };
+    ban();
   }).catch(() => {});
   $("#q-ai", v).onclick = () => needMember() || import("./aiq.js").then((m) => m.openAIQ(cur));
+  $("#q-snap", v).onclick = () => import("./qsnap.js").then((m) => m.openSnap());
   $("#q-daily", v).onclick = () => needMember() || daily(cur, idx);
   $("#q-mock", v).onclick = () => needMember() || mockSetup(cur, idx);
   $("#q-arch", v).onclick = () => import("./papers.js").then((m) => m.openArchiveAll(cur, idx, (s) => goQ({ subj: s, kind: null })));
@@ -295,8 +333,9 @@ export async function reviewWrong() {
   const sh = openSheet(`<div class="qb-wm"><h2>🎯 أخطائي</h2><p class="muted small">${pl(list.length, "سؤال")} غلطت بيه — شلون تعيدها؟</p>
     <button class="qb-ai" id="wm-same"><i>🎯</i><span><strong>نفس الأسئلة</strong><small>تعيدها مثل ما هي</small></span><b>←</b></button>
     <button class="qb-ai" id="wm-alt"><i>🔁</i><span><strong>نفس الأفكار بأسئلة جديدة</strong><small>${pl(alts.length, "سؤال")} بصياغة ثانية — تتأكد إنك فهمت مو حافظ مكان الجواب</small></span><b>←</b></button></div>`);
-  $("#wm-same", sh).onclick = () => { closeSheet(); same(); };
-  $("#wm-alt", sh).onclick = () => { closeSheet(); quiz(shuffle(alts).slice(0, 20), { title: "🔁 أخطائي بصياغة ثانية", practice: true, track: false }); };
+  // الاختبار يفتح بنفس الورقة (بدون closeSheet: رجوع التاريخ يتأخر ويسد الورقة الجديدة)
+  $("#wm-same", sh).onclick = () => same();
+  $("#wm-alt", sh).onclick = () => quiz(shuffle(alts).slice(0, 20), { title: "🔁 أخطائي بصياغة ثانية", practice: true, track: false });
 }
 async function mockSetup(cur, idx) {
   const b = openSheet(`<form id="mk" class="form"><h2>امتحان تجريبي ⏱️</h2>
