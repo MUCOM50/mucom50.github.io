@@ -312,6 +312,13 @@ def tabs_round(p, tag, admin=False):
 @journey("tabs", "الدخول وكل الخانات (طالب وممثل، فاتح وليلي)")
 def j_tabs(B, ctx):
     p = Page(B, ctx); login(p, "student"); tabs_round(p, ""); p.errors("خانات الطالب")
+    # تنبيه (ما يوكّف النشر): إذا خط المنصة ما تحمّل (أول فتحة بدون نت، نت ضعيف) — الخانات بالخط الاحتياطي بدون تمرير عرضي؟
+    p.js("(() => { document.documentElement.style.setProperty('--font', '\"NoFontTrial\", sans-serif'); return 1; })()")
+    for t in TABS:
+        p.click(f'[data-tab="{t}"]'); view_ready(p, f"خانة {t}"); p.pump(0.3)
+        o = p.overflow()
+        if o and o > 1: B.warns.append(f"بالخط الاحتياطي: تمرير عرضي {o}px بخانة {t}: " + " | ".join(p.culprits() or [])[:300])
+    p.js("(() => { document.documentElement.style.removeProperty('--font'); return 1; })()")
     p2 = Page(B, B.new_ctx(), dark=True); login(p2, "rep"); tabs_round(p2, " ليلي", admin=True); p2.errors("خانات الممثل بالليلي")
     # «؟» التعليمات تنفتح بكل خانة
     p2.click('[data-tab="qbank"]'); view_ready(p2, "البنك")
@@ -475,7 +482,7 @@ def main():
     try:
         for name, (title, f) in J.items():
             if ONLY and name not in ONLY: continue
-            t0, ok, err = time.time(), False, ""
+            t0, ok, err = time.time(), False, ""; B.warns = []
             for attempt in (1, 2):   # محاولتين: إذا الثانية نجحت نكتب ⚠️ (مو ❌)
                 ctx = B.new_ctx()
                 try: f(B, ctx); ok = True
@@ -492,6 +499,7 @@ def main():
                 if ok: break
             mark = "✅" if ok and attempt == 1 else "⚠️ " if ok else "❌"
             print(f"{mark} {title} ({time.time() - t0:.0f} ث){'' if ok else ' — ' + err}{' — نجحت بالمحاولة الثانية: ' + err if ok and attempt == 2 else ''}")
+            for w in dict.fromkeys(B.warns): print(f"   ⚠️ تنبيه: {w}")
             if not ok: fails.append(name)
     finally:
         B.close(); server(False)
