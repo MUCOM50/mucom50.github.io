@@ -12,7 +12,7 @@ import os, re, sys, json, time, base64, hashlib, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BATCH, PACE, BUDGET = 8, 12.0, 46 * 60          # عناصر بالطلب · ثواني بين الطلبات · وقت التشغيل الأقصى
-FALLBACK = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]
+FALLBACK = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]   # الترتيب الفعلي: الأقوى أول (تحت)
 LITE = re.compile(r"lite", re.I)                 # نموذج أضعف: ينحفظ، بس ينعاد بالأقوى بعدين
 
 def sys_prompt():
@@ -113,8 +113,8 @@ class Gem:
     def __init__(s, key, models, gem=http_gem, sleep=time.sleep, now=time.time):
         s.key, s.models, s.gem, s.sleep, s.now = key, models, gem, sleep, now
         s.out, s.last, s.stats = set(), 0.0, {"calls": 0, "r429": 0, "day": [], "err": 0}
-    def call(s, parts, system, think=1024):
-        for m in [x for x in s.models if x not in s.out]:
+    def call(s, parts, system, think=1024, models=None):
+        for m in [x for x in (models or s.models) if x not in s.out]:
             th = think
             for attempt in range(4):
                 wait = PACE - (s.now() - s.last)
@@ -164,17 +164,22 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print):
         need = [it for it in items if force or not (cur.get(it["id"]) or {}).get("t") or cur[it["id"]].get("h") != it["h"]
                 or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r")]
         need.sort(key=lambda it: (bool((cur.get(it["id"]) or {}).get("t")), it["kind"] != "station"))  # الناقص أول، والمحطات أول
+        upg = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"] and cur[it["id"]].get("r") and LITE.search(cur[it["id"]].get("m", ""))
+        STRONG = [m for m in G.models if not LITE.search(m)]
         total["kept"] += len(items) - len(need)
         log(f"[{sid}] items={len(items)} need={len(need)}")
         out = {k: x for k, x in cur.items() if k in live}               # اللي انشال من المحاكي ينشال من الشرح
         for i in range(0, len(need), BATCH):
             if now() - t0 > budget: log("time budget reached — the rest continues next run"); break
             b = need[i:i + BATCH]
-            draft, m1 = G.call(parts_for(b), GEN_SYS, think=1024)
+            only_up = all(upg(it) for it in b)
+            if only_up and not [m for m in STRONG if m not in G.out]: log("  upgrades wait for a stronger model (quota) — next run"); break
+            ML = STRONG if only_up else None
+            draft, m1 = G.call(parts_for(b), GEN_SYS, think=1024, models=ML)
             if not draft: total["fail"] += len(b); log(f"  batch {i // BATCH + 1}: no answer"); continue
             draft = {k: clean(x) for k, x in norm_map(draft).items()}
             good = [it for it in b if ok_out(draft.get(it["id"]))]
-            fin, m2 = (G.call(parts_for(good, review=draft), REV_SYS, think=1024) if good else (None, None))
+            fin, m2 = (G.call(parts_for(good, review=draft), REV_SYS, think=1024, models=ML) if good else (None, None))
             fin = norm_map(fin) if fin else None
             fixed = 0
             for it in good:
@@ -206,5 +211,8 @@ if __name__ == "__main__":
     if not ai.get("key"): print("no Gemini key in config/ai — nothing to do"); sys.exit(0)
     if ai.get("enabled") is False: print("AI disabled in settings — skipped"); sys.exit(0)
     primary = ai.get("model") or "gemini-flash-latest"
-    G = Gem(ai["key"], [primary] + [m for m in FALLBACK if m != primary])
+    order = [m for m in FALLBACK if not LITE.search(m)] + ([primary] if not LITE.search(primary) and primary not in FALLBACK else []) \
+            + ([primary] if LITE.search(primary) else []) + [m for m in FALLBACK if LITE.search(m) and m != primary]
+    G = Gem(ai["key"], list(dict.fromkeys(order)))   # الأقوى أول؛ الأضعف آخر حل (وينعاد بالأقوى بعدين)
+    print("models:", " > ".join(G.models))
     run(db, G, only=req.get("only") or None, force=bool(req.get("force")))
