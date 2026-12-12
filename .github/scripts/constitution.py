@@ -176,7 +176,21 @@ def m20():
     if "constitution.py" not in read(".github/scripts/sitecheck.py"): out.append((".github/scripts/sitecheck.py", "فحص الموقع ما يشغّل فحص الدستور"))
     res(20, out, "النشر يمر بفحص الموقع وفحص الدستور")
 
-CHECKS = {1: m1, 2: m2, 4: m4, 5: m5, 7: m7, 8: m8, 9: m9, 11: m11, 15: m15, 18: m18, 20: m20}
+# م21 كلشي يتجرب قبل ما ينرفع
+def m21():
+    out, t = [], read(".github/scripts/trial.py")
+    if not t: out.append((".github/scripts/trial.py", "ماكو تجربة"))
+    else:
+        pairs = re.findall(r'"((?:js|hx|write)/[^"/]+\.m?js)"\s*:\s*"([a-z0-9_]+)"', t)
+        cover, names = {f for f, _ in pairs}, set(re.findall(r'@journey\("([a-z0-9_]+)"', t))
+        out += [(f, "ملف JS ما مذكور بقائمة التجربة (COVER بـ trial.py) — ضيف رحلته") for f in JS if f not in cover]
+        out += [(".github/scripts/trial.py", f"COVER بيه ملف مو موجود: {f}") for f in sorted(cover - set(JS))]
+        out += [(".github/scripts/trial.py", f"{f}: رحلة «{j}» مو موجودة") for f, j in pairs if j != "load" and j not in names]
+        if not re.search(r"Fetch\.failRequest", t): out.append((".github/scripts/trial.py", "التجربة لازم تسد أي طلب لبرّا الجهاز"))
+    if "trial.py" not in read(".github/scripts/sitecheck.py"): out.append((".github/scripts/sitecheck.py", "فحص الموقع ما يشغّل التجربة"))
+    res(21, out, f"التجربة مربوطة بالنشر، و{len(JS)} ملف JS كلها بقائمتها")
+
+CHECKS = {1: m1, 2: m2, 4: m4, 5: m5, 7: m7, 8: m8, 9: m9, 11: m11, 15: m15, 18: m18, 20: m20, 21: m21}
 problems = []
 auto = {n for n, mark, _ in ARTS if mark == "🤖"}
 for n in sorted(auto - CHECKS.keys()): problems.append(f"م{n} 🤖 بالدستور بس ماكو إله فحص بـ constitution.py — ضيف فحصه بنفس الـ commit")

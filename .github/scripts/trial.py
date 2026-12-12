@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+# 🧪 التجربة (م21 بالدستور): كل تحديث يتجرب بمتصفح Chrome حقيقي بحجم التلفون (390×844) قبل ما ينشر.
+#    رحلات الطالب والممثل الحقيقية بالوضع التجريبي (?demo): الدخول وكل الخانات (فاتح وليلي)، كل ملف JS ينفتح،
+#    بنك الأسئلة و«🔎 ليش؟» ودفتر أغلاطي، 🧒، خانة العملي و«🤖 صحّحلي»، بدون نت، «دفتري»، Hx50، الإدارة والدستور.
+#    أي خطأ JS، أو تمرير عرضي، أو خطوة ما اشتغلت = ❌ والتحديث ما ينشر (sitecheck.py ← pages.yml).
+#    بدون أي مكتبة خارجية: Chrome DevTools Protocol على WebSocket مكتوب هنا.
+#    الذكاء الاصطناعي بالتجربة وهمي (لا مفتاح ولا حصة)، وكل طلب لبرّا الجهاز ينسد (النتيجة ما تتأثر بالنت).
+#    محتوى التجربة مخترع («Trial …») — لا أسئلة حقيقية ولا أسماء.
+#
+#    محلياً:  python3 .github/scripts/trial.py            (كلها)
+#             python3 .github/scripts/trial.py --only bank,ospe --shots /tmp/trial
+#
+#    ميزة جديدة؟ ضيف رحلتها هنا (J[...]) بنفس الـ commit، وكل ملف JS جديد لازم ينذكر بـ COVER (م21 يفحصها).
+import base64, functools, glob, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ARG = lambda k, d=None: next((sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == k), d)
+POS = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("-") and not sys.argv[i - 1].startswith("--")]   # بدون قيم الخيارات (--shots DIR)
+ROOT = os.path.abspath(next((a for a in POS if os.path.isdir(a)), os.path.join(HERE, "..", "..")))
+ONLY = set(filter(None, (ARG("--only") or "").split(",")))
+SHOTS = ARG("--shots")
+W, H = 390, 844
+
+# ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
+COVER = {
+    "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/lectures.js": "tabs", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tabs",
+    "js/qbank.js": "bank", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
+    "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "load", "js/lecai.js": "load",
+    "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "load", "js/upload.js": "load",
+    "js/grades.js": "load", "js/pdfgrades.js": "load", "js/absence.js": "load", "js/timetable.js": "load", "js/seminars.js": "load", "js/tgimport.js": "load",
+    "js/studio.js": "tabs", "js/study.js": "load", "js/studylab.js": "load", "js/studymode.js": "load", "js/zgame.js": "load", "js/zonecore.js": "load",
+    "js/zcoach.js": "load", "js/zeve.js": "load", "js/zicons.js": "load", "js/zisland.js": "load", "js/zlab.js": "load", "js/focus.js": "load",
+    "js/scope3d.js": "load", "js/scopeui.js": "load", "js/slides.js": "load", "js/youtube.js": "load", "js/mine.js": "load", "js/myfiles.js": "load",
+    "js/reader.js": "write", "js/write.js": "write", "js/inklib.js": "write", "js/inkdb.js": "write", "js/inkgeo.js": "load", "js/inkpdf.js": "load",
+    "js/soundhq.js": "load", "js/soundscape.js": "load", "js/ambient.js": "load", "js/games.js": "load", "js/fun.js": "load", "js/react.js": "load",
+    "js/rt.js": "load", "js/diag.js": "load", "js/overlay.js": "load", "js/annimg.js": "load", "js/santa.js": "load", "js/xmas.js": "load",
+    "js/xmas3d.js": "load", "js/xmasfun.js": "load", "js/xmasgames.js": "load", "js/fireworks.js": "load", "js/fwscene.js": "load",
+    "js/frame.js": "tabs", "js/boot-guard.js": "tabs", "hx/gate.js": "hx", "hx/app.js": "load",
+}
+CLASSIC = {"js/frame.js", "js/boot-guard.js"}
+
+class TrialError(Exception): pass
+
+# ---------------- WebSocket (RFC 6455، عميل بسيط) ----------------
+class WS:
+    def __init__(self, url):
+        u = urllib.request.urlparse(url)
+        self.s = socket.create_connection((u.hostname, u.port), timeout=30)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall((f"GET {u.path} HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            c = self.s.recv(4096)
+            if not c: raise ConnectionError("ws handshake")
+            buf += c
+        head, rest = buf.split(b"\r\n\r\n", 1)
+        if b" 101 " not in head.split(b"\r\n")[0]: raise ConnectionError("ws handshake: " + head[:80].decode(errors="replace"))
+        self.buf, self.parts = bytearray(rest), []
+    def send(self, text):
+        d = text.encode("utf-8"); n = len(d); h = bytearray([0x81])
+        if n < 126: h.append(0x80 | n)
+        elif n < 65536: h.append(0x80 | 126); h += struct.pack(">H", n)
+        else: h.append(0x80 | 127); h += struct.pack(">Q", n)
+        mk = os.urandom(4); h += mk
+        m = (mk * (n // 4 + 1))[:n]
+        self.s.sendall(bytes(h) + (int.from_bytes(d, "big") ^ int.from_bytes(m, "big")).to_bytes(n, "big") if n else bytes(h))
+    def _frame(self):   # إطار كامل من الذاكرة، أو None (ما ناكل شي ناقص)
+        b = self.buf
+        if len(b) < 2: return None
+        n, i = b[1] & 0x7F, 2
+        if n == 126:
+            if len(b) < 4: return None
+            n, i = struct.unpack(">H", b[2:4])[0], 4
+        elif n == 127:
+            if len(b) < 10: return None
+            n, i = struct.unpack(">Q", b[2:10])[0], 10
+        if b[1] & 0x80: i += 4
+        if len(b) < i + n: return None
+        fin, op, data = b[0] & 0x80, b[0] & 0x0F, bytes(b[i:i + n]); del b[:i + n]
+        return fin, op, data
+    def recv(self, timeout):   # رسالة JSON وحدة أو None إذا خلص الوقت
+        end = time.time() + timeout
+        while True:
+            f = self._frame()
+            if f:
+                fin, op, data = f
+                if op == 8: raise ConnectionError("ws closed")
+                if op == 9: continue
+                if op in (0, 1, 2): self.parts.append(data)
+                if fin and op != 9:
+                    msg = b"".join(self.parts); self.parts = []
+                    return json.loads(msg.decode("utf-8", "replace"))
+                continue
+            left = end - time.time()
+            if left <= 0: return None
+            self.s.settimeout(left)
+            try: c = self.s.recv(1 << 20)
+            except socket.timeout: return None
+            if not c: raise ConnectionError("ws closed")
+            self.buf += c
+
+# ---------------- Chrome DevTools Protocol ----------------
+class CDP:
+    def __init__(self, url): self.ws, self.n, self.on = WS(url), 0, {}
+    def send(self, method, params=None, sid=None):
+        self.n += 1; m = {"id": self.n, "method": method, "params": params or {}}
+        if sid: m["sessionId"] = sid
+        self.ws.send(json.dumps(m)); return self.n
+    def call(self, method, params=None, sid=None, timeout=45):
+        i, end = self.send(method, params, sid), time.time() + timeout
+        while True:
+            left = end - time.time()
+            if left <= 0: raise TrialError(f"المتصفح ما رد ({method})")
+            m = self.ws.recv(min(left, 1.0))
+            if m is None: continue
+            if m.get("id") == i:
+                if "error" in m: raise TrialError(f"{method}: {m['error'].get('message')}")
+                return m.get("result", {})
+            self._ev(m)
+    def pump(self, t):
+        end = time.time() + t
+        while True:
+            left = end - time.time()
+            if left <= 0: return
+            m = self.ws.recv(left)
+            if m is not None: self._ev(m)
+    def _ev(self, m):
+        h = self.on.get(m.get("method"))
+        if h: h(m.get("params") or {}, m.get("sessionId"))
+
+NOISE = re.compile(r"Failed to load resource|net::ERR_|ERR_BLOCKED_BY_CLIENT|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_REFUSED|"
+                   r"googleapis|gstatic|firebase|Failed to fetch|NetworkError|Load failed|favicon")
+
+class Browser:
+    def __init__(self):
+        self.chrome = next((c for c in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"] if shutil.which(c)), None)
+        if not self.chrome: raise TrialError("ماكو Chrome بالجهاز")
+        self.tmp = tempfile.mkdtemp(prefix="trial-")
+        with socket.socket() as so: so.bind(("127.0.0.1", 0)); port = so.getsockname()[1]
+        self.proc = subprocess.Popen([self.chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-extensions", "--no-first-run",
+                                      "--no-default-browser-check", "--disable-background-networking", "--disable-component-update",
+                                      "--disable-features=Translate,MediaRouter,OptimizationHints", "--mute-audio", "--lang=ar",
+                                      f"--remote-debugging-port={port}", f"--user-data-dir={self.tmp}", "about:blank"],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        url, end = None, time.time() + 30
+        while not url:
+            try: url = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2))["webSocketDebuggerUrl"]
+            except Exception:
+                if time.time() > end: raise TrialError("Chrome ما اشتغل")
+                time.sleep(0.2)
+        self.cdp, self.pages = CDP(url), {}
+        self.cdp.on["Runtime.exceptionThrown"] = lambda p, s: self._err(s, (p.get("exceptionDetails") or {}).get("exception", {}).get("description") or (p.get("exceptionDetails") or {}).get("text", "exception"))
+        self.cdp.on["Runtime.consoleAPICalled"] = lambda p, s: p.get("type") == "error" and self._err(s, " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", [])))
+        self.cdp.on["Fetch.requestPaused"] = self._paused
+    def _err(self, sid, text):
+        pg = self.pages.get(sid)
+        if pg is not None and not NOISE.search(text or ""): pg.errs.append(str(text)[:300])
+    def _paused(self, p, sid):
+        pg, rq = self.pages.get(sid), p.get("request") or {}
+        if pg is not None and "generativelanguage.googleapis.com" in rq.get("url", "") and rq.get("method") == "OPTIONS":   # CORS preflight
+            self.cdp.send("Fetch.fulfillRequest", {"requestId": p["requestId"], "responseCode": 204, "responseHeaders": [
+                {"name": "access-control-allow-origin", "value": "*"}, {"name": "access-control-allow-methods", "value": "GET, POST, OPTIONS"},
+                {"name": "access-control-allow-headers", "value": "*"}, {"name": "access-control-max-age", "value": "600"}]}, sid)
+        elif pg is not None and "generativelanguage.googleapis.com" in rq.get("url", ""):
+            st, ctype, body = pg.ai(rq)
+            self.cdp.send("Fetch.fulfillRequest", {"requestId": p["requestId"], "responseCode": st,
+                                                    "responseHeaders": [{"name": "content-type", "value": ctype}, {"name": "access-control-allow-origin", "value": "*"}],
+                                                    "body": base64.b64encode(body.encode("utf-8")).decode()}, sid)
+        else: self.cdp.send("Fetch.failRequest", {"requestId": p["requestId"], "errorReason": "BlockedByClient"}, sid)   # برّا الجهاز = مسدود
+    def close(self):
+        try: self.proc.terminate(); self.proc.wait(10)
+        except Exception: self.proc.kill()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+# ---------------- الذكاء الاصطناعي الوهمي ----------------
+ELI_TXT = "💡 الفكرة: هذا شرح تجربة بالعراقي عن الـ Trial item حتى نتأكد إن الشرح يوصل ويبين.\n🍎 تخيّل: مثل استكان الچاي.\n🧠 حتى تنطبع: «تجربة»."
+def sse(t): return "data: " + json.dumps({"candidates": [{"content": {"parts": [{"text": t}]}, "finishReason": "STOP"}]}, ensure_ascii=False) + "\r\n\r\n"
+def jres(t): return json.dumps({"candidates": [{"content": {"parts": [{"text": t}]}, "finishReason": "STOP"}]}, ensure_ascii=False)
+def fake_ai(rq):
+    url, body = rq.get("url", ""), rq.get("postData") or ""
+    if rq.get("method") == "GET": return 200, "application/json", json.dumps({"models": [{"name": "models/gemini-flash-latest"}]})
+    try: txt = "".join(p.get("text", "") for c in json.loads(body).get("contents", []) for p in c.get("parts", []))
+    except Exception: txt = body
+    if "grade these items" in txt:   # 🤖 صحّحلي: كل جواب ← درجة وسطر
+        out = {}
+        for i in re.findall(r'"id":\s*"(\d+:\d+)"', txt):
+            out[i] = {"m": 1, "why": "صح — Trial answer بالضبط."} if i.endswith(":0") else {"m": 0.5, "why": "ناقص: ذكرت نص الـ Trial use بس."}
+        t = json.dumps(out, ensure_ascii=False)
+    else: t = ELI_TXT
+    return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
+
+class Page:
+    def __init__(self, B, ctx, dark=False):
+        self.B, self.errs, self.ai_calls = B, [], []
+        self.tid = B.cdp.call("Target.createTarget", {"url": "about:blank", "browserContextId": ctx})["targetId"]
+        self.sid = B.cdp.call("Target.attachToTarget", {"targetId": self.tid, "flatten": True})["sessionId"]
+        B.pages[self.sid] = self
+        for m, p in [("Page.enable", None), ("Runtime.enable", None), ("Network.enable", None),
+                     ("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}),
+                     ("Emulation.setTimezoneOverride", {"timezoneId": "Asia/Baghdad"}),
+                     ("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}]}),
+                     ("Fetch.enable", {"patterns": [{"urlPattern": "https://*", "requestStage": "Request"}]})]:
+            B.cdp.call(m, p, self.sid)
+    def ai(self, rq): self.ai_calls.append(rq.get("url", "")); return fake_ai(rq)
+    def js(self, expr, timeout=45):
+        r = self.B.cdp.call("Runtime.evaluate", {"expression": expr, "awaitPromise": True, "returnByValue": True, "userGesture": True}, self.sid, timeout)
+        if r.get("exceptionDetails"):
+            d = r["exceptionDetails"]; raise TrialError(f"JS: {(d.get('exception') or {}).get('description') or d.get('text')}"[:300])
+        return (r.get("result") or {}).get("value")
+    def pump(self, t): self.B.cdp.pump(t)
+    def goto(self, path):
+        self.B.cdp.call("Page.navigate", {"url": self.B.base + path}, self.sid)
+        self.wait("document.readyState === 'complete'", 30, f"الصفحة {path} ما انفتحت")
+    def wait(self, cond, t=15, what=""):
+        end = time.time() + t
+        while True:
+            try: ok = self.js(f"(() => {{ try {{ return !!({cond}); }} catch (e) {{ return false; }} }})()", 15)
+            except TrialError: ok = False
+            if ok: return
+            if time.time() > end:
+                try: st = self.js("location.pathname + location.search + ' | ' + (document.body ? document.body.innerText.replace(/\\s+/g, ' ').trim().slice(0, 140) : '(no body)')", 5)
+                except Exception as e: st = f"(?) {e}"
+                raise TrialError(f"{what or 'ما صار: ' + cond[:90]} [{st}]" + (f" — أخطاء: {' | '.join(self.errs)[:200]}" if self.errs else ""))
+            self.pump(0.15)
+    def click(self, sel, what=""):
+        ok = self.js(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return false; e.scrollIntoView({{ block: 'center' }}); e.click(); return true; }})()")
+        if not ok: raise TrialError(f"ماكو: {what or sel}")
+        self.pump(0.25)
+    def text(self, sel): return self.js(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); return e ? e.innerText.replace(/\\s+/g, ' ').trim() : null; }})()")
+    def count(self, sel): return self.js(f"document.querySelectorAll({json.dumps(sel)}).length")
+    def overflow(self): return self.js("Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0) - innerWidth")
+    def shot(self, name):
+        if not SHOTS: return
+        os.makedirs(SHOTS, exist_ok=True)
+        d = self.B.cdp.call("Page.captureScreenshot", {"format": "jpeg", "quality": 72}, self.sid)["data"]
+        open(os.path.join(SHOTS, name + ".jpg"), "wb").write(base64.b64decode(d))
+    def offline(self, on):
+        self.B.cdp.call("Network.emulateNetworkConditions", {"offline": on, "latency": 0, "downloadThroughput": -1, "uploadThroughput": -1}, self.sid)
+    def errors(self, where):
+        if self.errs: raise TrialError(f"خطأ JS ({where}): " + " | ".join(dict.fromkeys(self.errs))[:400])
+    def no_scroll(self, where):
+        o = self.overflow()
+        if o is not None and o > 1: raise TrialError(f"تمرير عرضي {o}px بحجم التلفون ({where})")
+
+# ---------------- مساعدات الرحلات ----------------
+def login(p, role="student"):
+    p.goto("/?demo"); p.wait("document.querySelector('#g')", 25, "واجهة الدخول ما طلعت")
+    p.click("#g", "زر الدخول التجريبي"); p.wait("document.querySelector('[data-tab=feed]')", 25, "المنصة ما انفتحت بعد الدخول")
+    want = {"student": "طالب", "rep": "ممثل"}[role]
+    for _ in range(8):
+        if want in (p.text("#demo-role") or ""): break
+        p.click("#demo-role", "زر تبديل الدور"); p.pump(0.35)
+    if want not in (p.text("#demo-role") or ""): raise TrialError(f"ما كدرت أبدّل الدور لـ {want}")
+    # 🤖 الذكاء الاصطناعي الوهمي: مفتاح تجربة بالتلفون (الطالب) وبالإعدادات (الكادر)
+    p.js("""(async () => { const st = await import('/js/state.js');
+        localStorage.setItem('mucom50.aicfg', JSON.stringify({ t: Date.now(), d: { key: 'TRIAL', model: 'gemini-flash-latest' } }));
+        await st.S.api.set('config/ai', { key: 'TRIAL', model: 'gemini-flash-latest' }); (await import('/js/ai.js')).resetAI(); return 1; })()""")
+def seed(p, path, data):
+    p.js(f"(async () => {{ const st = await import('/js/state.js'); await st.S.api.set({json.dumps(path)}, {json.dumps(data, ensure_ascii=False)}); return 1; }})()")
+def pub(p, data): p.js(f"(async () => {{ const st = await import('/js/state.js'); Object.assign(st.S.pub, {json.dumps(data, ensure_ascii=False)}); return 1; }})()")
+def close_sheet(p): p.js("(async () => { const ui = await import('/js/ui.js'); ui.closeSheet(); return 1; })()"); p.pump(0.4)
+def view_ready(p, what):
+    p.wait("(() => { const v = document.getElementById('view'); return v && !v.querySelector('.skel') && !document.querySelector('.zp') && v.innerText.trim().length > 15; })()", 20, f"{what}: الصفحة ما انرسمت")
+
+# ---------------- محتوى التجربة (مخترع) ----------------
+BID = "trial__theory__T1"
+QS = [{"id": f"tq{i}", "q": f"Trial question {i}: pick the right trial option.", "o": [f"Trial option {L}{i}" for L in "ABCD"], "a": 1, "x": "Trial explanation.",
+       "lv": 1, "src": "", "lecId": "", "lecTitle": "Trial lecture", "by": "trial"} for i in (1, 2, 3)]
+QS[2]["a"] = 2
+ELIQ = {
+    "tq1": {"t": ELI_TXT, "o": ["Trial: هذا غلط لأن A1 للشي الثاني.", "Trial: هذا الصح لأن B1 هو المطلوب.", "Trial: C1 مو هنا.", "Trial: D1 مو هنا."],
+            "k": "Trial: لا تخلط A1 ويا B1.", "a": 1, "h": "x", "m": "trial", "r": 1},
+    "tq2": {"t": ELI_TXT, "o": ["Trial A2.", "Trial B2.", "Trial C2.", "Trial D2."], "a": 1, "bad": 1, "fix": "Trial: الأرجح الصح Trial option C2.", "h": "x", "m": "trial", "r": 1},
+    "tq3": {"t": "💡 الفكرة: شرح قديم ما لازم يطلع (الجواب تغيّر).\n🍎 تخيّل: قديم.\n🧠 حتى تنطبع: قديم.", "o": ["x", "y", "z", "w"], "a": 0, "h": "x", "m": "trial", "r": 1},
+}
+HUB = {"id": "tr1", "title": "Trial practical", "labs": {"1": "Trial lab"},
+       "spot": [{"k": "t1", "lab": 1, "q": ["Name trial item T1.", "Trial use of T1?"], "a": ["Trial answer T1", "Trial use T1: the full use"], "imp": "1"},
+                {"k": "t2", "lab": 1, "q": ["Name trial item T2."], "a": ["Trial answer T2"]},
+                {"k": "t3", "lab": 1, "q": ["Name trial item T3."], "a": ["Trial answer T3"]}],
+       "oral": [{"k": "o1", "br": "bac", "lab": 1, "q": "Trial oral question?", "a": "Trial oral answer: point one · point two."}],
+       "steps": [], "hint": "", "hints": {}, "focus": [], "vids": [], "bench": None}
+
+# ---------------- الرحلات ----------------
+J = {}
+def journey(name, title):
+    def deco(f): J[name] = (title, f); return f
+    return deco
+
+TABS = ["lectures", "qbank", "feed", "info", "study"]
+def tabs_round(p, tag, admin=False):
+    for t in TABS + (["admin"] if admin else []):
+        p.click(f'[data-tab="{t}"]', f"خانة {t}")
+        view_ready(p, f"خانة {t}"); p.pump(0.3)
+        p.no_scroll(f"خانة {t}{tag}"); p.shot(f"tabs_{t}{tag}")
+    p.click("#t-me", "حسابي"); view_ready(p, "حسابي"); p.no_scroll(f"حسابي{tag}"); p.shot(f"tabs_me{tag}")
+
+@journey("tabs", "الدخول وكل الخانات (طالب وممثل، فاتح وليلي)")
+def j_tabs(B, ctx):
+    p = Page(B, ctx); login(p, "student"); tabs_round(p, ""); p.errors("خانات الطالب")
+    p2 = Page(B, B.new_ctx(), dark=True); login(p2, "rep"); tabs_round(p2, " ليلي", admin=True); p2.errors("خانات الممثل بالليلي")
+    # «؟» التعليمات تنفتح بكل خانة
+    p2.click('[data-tab="qbank"]'); view_ready(p2, "البنك")
+
+@journey("load", "كل ملف JS ينفتح بدون خطأ")
+def j_load(B, ctx):
+    p = Page(B, ctx); login(p, "rep")
+    mods = sorted(os.path.relpath(f, ROOT) for f in glob.glob(os.path.join(ROOT, "js", "*.js")))
+    mods = [m for m in mods if m not in CLASSIC and m != "js/write.js"]   # write.js يشتغل بصفحة /write/ (رحلة «دفتري»)
+    bad = p.js(f"""(async () => {{ const bad = [];
+        for (const m of {json.dumps(mods)}) {{ try {{ await import('/' + m); }} catch (e) {{ bad.push(m + ': ' + String(e && e.message || e).slice(0, 120)); }} }}
+        return bad; }})()""", 120)
+    if bad: raise TrialError("ملفات ما انفتحت: " + " | ".join(bad)[:500])
+    p.pump(1.0); p.errors("فتح الملفات")
+
+@journey("bank", "بنك الأسئلة: «🔎 ليش؟» و🧒 الجاهز ودفتر أغلاطي و🤔 للكادر")
+def j_bank(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    seed(p, "qbank/" + BID, {"subject": "trial", "kind": "theory", "section": "Trial", "qs": QS})
+    seed(p, "qbank/_eli_qb." + BID, {"v": 7, "items": ELIQ}); pub(p, {"eliv": 7})
+    p.js(f"(async () => {{ (await import('/js/qbank.js')).quiz({json.dumps(QS)}, {{ title: 'Trial', bid: '{BID}', practice: true }}); return 1; }})()")
+    p.wait("document.querySelector('#sheet-root .qz [data-o]')", 15, "التمرين ما انفتح")
+    p.click('#sheet-root .qz [data-o="0"]', "خيار")
+    p.wait("document.querySelector('#sheet-root .qz-ox .qz-ol.ok')", 10, "«🔎 ليش؟» ما طلع بعد الجواب")
+    t = p.text("#sheet-root .qz-ox")
+    if "Trial option A1" not in t or "Trial option B1" not in t or "فخ" not in t: raise TrialError("«ليش؟» ناقص: " + t[:160])
+    p.no_scroll("ليش؟"); p.shot("bank_why")
+    p.click("#sheet-root .qz .eli-go", "زر 🧒"); p.wait("document.querySelector('#sheet-root .qz .eli-card .eli-i')", 10, "🧒 الجاهز ما طلع")
+    p.click("#sheet-root #qz-next", "التالي"); p.click('#sheet-root .qz [data-o="1"]')
+    p.wait("document.querySelector('#sheet-root .qz-ox .qz-obad')", 10, "تنبيه «يشك بالجواب المأشّر» ما طلع")
+    p.click("#sheet-root #qz-next", "التالي"); p.click('#sheet-root .qz [data-o="2"]'); p.pump(0.8)
+    if p.js("(() => { const d = document.querySelector('#sheet-root .qz-ox'); return d && d.innerHTML.length > 0; })()"): raise TrialError("شرح قديم (الجواب تغيّر بعده) طلع")
+    p.click("#sheet-root #qz-fin", "إنهاء"); p.click("#sheet-root #qz-rev", "المراجعة")
+    p.wait("document.querySelectorAll('#sheet-root .qr .qz-ox .qz-ol').length >= 2", 10, "«ليش؟» ما طلع بالمراجعة")
+    close_sheet(p)
+    bid = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); const x = m && m.items['qb:tq1']; return x ? x.bid : null; })()")
+    if bid != BID: raise TrialError(f"الغلطة انحفظت بدفتر أغلاطي بدون حزمتها ({bid})")
+    p.js("(async () => { (await import('/js/mistakes.js')).open(); return 1; })()"); p.wait("document.querySelector('#sheet-root #mbk-go')", 10, "دفتر أغلاطي")
+    p.click("#sheet-root #mbk-go"); p.click('#sheet-root .mbk-o [data-o="0"]')
+    p.wait("document.querySelector('#sheet-root .qz-ox .qz-ol.ok')", 10, "«ليش؟» ما طلع بدفتر أغلاطي")
+    close_sheet(p)
+    if p.ai_calls: raise TrialError(f"البنك صرف طلبات ذكاء اصطناعي ({len(p.ai_calls)}) — لازم كله من الجاهز")
+    p.errors("البنك")
+    # 🤔 للكادر
+    p2 = Page(B, B.new_ctx()); login(p2, "rep")
+    seed(p2, "qbank/_eli_doubt", {"v": 7, "items": [{"b": BID, "id": "tq2", "q": QS[1]["q"], "o": QS[1]["o"], "a": 1, "fix": "Trial fix"}]}); pub(p2, {"eliv": 7})
+    p2.click('[data-tab="qbank"]'); p2.wait("document.querySelector('#q-dbt')", 10, "قائمة 🤔 ما طلعت للكادر")
+    p2.click("#q-dbt"); p2.wait("document.querySelector('#sheet-root .qb-dl li.mk')", 8, "قائمة 🤔 ما انفتحت"); p2.no_scroll("قائمة 🤔"); p2.errors("قائمة 🤔")
+
+def put_run(p, ans):
+    p.js(f"""(async () => {{ const st = await import('/js/state.js'); const uid = st.S.user.uid;
+        const run = {{ kind: 'ospe', c: {{ mode: 'ospe', write: true, snd: false, sec: 60 }}, p: 4, ph: 'over', left: 0,
+          M: {{ start: 1, end: 4, path: [{{ no: 1, t: 'spot', k: 't1' }}, {{ no: 2, t: 'spot', k: 't2' }}, {{ no: 3, t: 'spot', k: 't3' }}, {{ no: 4, t: 'oral', k: 'o1' }}],
+               ans: {json.dumps(ans)}, br: {{}}, mk: null, ai: null, t0: Date.now() - 6e5 }}, v: 1, at: Date.now() }};
+        localStorage.setItem('mucom50.spot.run.tr1.' + uid, JSON.stringify(run)); return 1; }})()""")
+
+@journey("ospe", "خانة العملي: التعلّم و🧒 والامتحان التجريبي و«🤖 صحّحلي»")
+def j_ospe(B, ctx):
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_spot_tr1", HUB)
+    p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1'); return 1; })()")
+    p.wait("(() => { const r = document.querySelector('#stn'); return r && !r.querySelector('.skel') && r.innerText.trim().length > 30; })()", 15, "خانة العملي ما انفتحت")
+    p.no_scroll("خانة العملي"); p.shot("ospe_home")
+    p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1', { to: 'learn:1' }); return 1; })()")
+    p.wait("document.querySelectorAll('#sheet-root .eli-go').length >= 3", 15, "أزرار 🧒 ما طلعت بالتعلّم")
+    p.click("#sheet-root .eli-go", "🧒"); p.wait("document.querySelector('#sheet-root .eli-card .eli-i')", 15, "🧒 ما شرح")
+    if len(p.ai_calls) != 1: raise TrialError(f"🧒 صرف {len(p.ai_calls)} طلب (المفروض 1)")
+    p.click("#sheet-root .eli-card .eli-x", "سد الشرح"); p.click("#sheet-root .eli-go"); p.pump(0.8)
+    if len(p.ai_calls) != 1: raise TrialError("🧒 نفس الشرح مرة ثانية صرف طلب (المفروض من التلفون)")
+    close_sheet(p)
+    put_run(p, {"1": ["Trial answer T1", "trial use"], "2": ["Trial answer T2"], "4": ["Trial oral answer"]})
+    p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1', { to: 'resume:run' }); return 1; })()")
+    p.wait("document.querySelector('#sheet-root #os-mark')", 15, "الامتحان التجريبي ما رجع من الحفظ"); p.click("#sheet-root #os-mark")
+    p.wait("document.querySelector('#sheet-root #os-ai')", 10, "زر «🤖 صحّحلي» ما طلع"); p.no_scroll("ورقة التصحيح")
+    n0 = len(p.ai_calls); p.click("#sheet-root #os-ai")
+    p.wait("document.querySelectorAll('#sheet-root .os-ain').length === 4", 20, "«صحّحلي» ما حط ملاحظات على الأجوبة الأربعة")
+    if len(p.ai_calls) - n0 != 1: raise TrialError(f"«صحّحلي» صرف {len(p.ai_calls) - n0} طلب (المفروض 1 للورقة كلها)")
+    tot = p.text("#sheet-root .os-tot") or ""
+    if "كلشي مصحح" not in tot: raise TrialError("بعد «صحّحلي» بعد أكو فروع بدون درجة: " + tot)
+    p.no_scroll("ملاحظات صحّحلي"); p.shot("ospe_ai")
+    close_sheet(p); p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1', { to: 'resume:run' }); return 1; })()")
+    p.wait("document.querySelectorAll('#sheet-root .os-ain').length === 4", 12, "ملاحظات «صحّحلي» ما رجعت ويا الورقة")
+    p.errors("خانة العملي")
+
+@journey("offline", "بدون نت: المنصة تنفتح والدراسة تشتغل")
+def j_offline(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    p.js("(async () => { await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }); return 1; })()")
+    p.wait("navigator.serviceWorker.controller", 40, "الـ service worker ما مسك الصفحة")
+    for _ in range(80):
+        n = p.js("(async () => { const k = (await caches.keys()).find((x) => /^mucom50-v\\d+$/.test(x)); return k ? (await (await caches.open(k)).keys()).length : 0; })()")
+        if n and n >= 100: break
+        p.pump(0.5)
+    else: raise TrialError(f"الـ service worker خزن {n} ملف بس")
+    for t in TABS: p.click(f'[data-tab="{t}"]'); view_ready(p, f"{t} بالنت")
+    # «📥 جهّز الدراسة بدون نت» من حسابي
+    p.click("#t-me", "حسابي"); view_ready(p, "حسابي"); p.click("#off-go", "زر «📥 جهّز»")
+    p.wait("document.querySelector('#offp-go')", 10, "لوحة «📥 جهّز» ما انفتحت"); p.click("#offp-go", "ابدي التجهيز")
+    p.wait("(() => { const t = (document.querySelector('#offp-pt') || {}).textContent || ''; return t.startsWith('✅') || t.includes('انگطع'); })()", 60, "التجهيز ما خلص")
+    if "انگطع" in (p.text("#offp-pt") or ""): raise TrialError("«📥 جهّز» انگطع: " + p.text("#offp-pt"))
+    close_sheet(p)
+    B.server(False); p.offline(True)
+    try:
+        p.goto("/?demo"); p.wait("document.querySelector('#g')", 25, "بدون نت: المنصة ما انفتحت (الـ service worker)")
+        p.click("#g"); p.wait("document.querySelector('[data-tab=feed]')", 25, "بدون نت: الدخول ما اشتغل")
+        if "تعذر تحميل التطبيق" in (p.js("document.body.innerText") or ""): raise TrialError("بدون نت: طلعت «تعذر تحميل التطبيق»")
+        for t in ("lectures", "qbank", "info", "study"):
+            p.click(f'[data-tab="{t}"]'); view_ready(p, f"{t} بدون نت"); p.no_scroll(f"{t} بدون نت")
+        p.shot("offline_study")
+    finally: p.offline(False); B.server(True)
+    p.errors("بدون نت")
+
+@journey("write", "«دفتري»: المكتبة، دفتر جديد، وأدوات الكتابة")
+def j_write(B, ctx):
+    p = Page(B, ctx); p.goto("/write/?demo")
+    p.wait("document.querySelector('.rdl')", 25, "مكتبة «دفتري» ما طلعت"); p.pump(0.6)
+    p.no_scroll("مكتبة دفتري"); p.shot("write_lib")
+    p.click('.lib-new[data-a="nb"]', "زر «دفتر جديد»"); p.wait("document.querySelector('.rd-pop .lib-in')", 8, "نافذة «دفتر جديد» ما طلعت")
+    p.js("(() => { const i = document.querySelector('.rd-pop .lib-in'); i.value = 'Trial notebook'; return 1; })()")
+    p.click(".rd-pop [data-go]", "«سوّي الدفتر»")
+    p.wait("document.querySelectorAll('.rd-t[data-t]').length >= 4 && document.querySelector('canvas')", 15, "الدفتر الجديد ما انفتح بأدوات الكتابة")
+    p.click('.rd-t[data-t="pen"]', "القلم"); p.pump(0.4)
+    p.no_scroll("الدفتر الجديد"); p.shot("write_book"); p.errors("دفتري")
+
+@journey("hx", "Hx50 تنفتح")
+def j_hx(B, ctx):
+    p = Page(B, ctx); p.goto("/hx/?demo")
+    p.wait("document.body && document.body.innerText.trim().length > 20", 25, "Hx50 ما انرسمت"); p.pump(1.0)
+    p.no_scroll("Hx50"); p.shot("hx"); p.errors("Hx50")
+
+@journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
+def j_admin(B, ctx):
+    p = Page(B, ctx); login(p, "rep")
+    p.click('[data-tab="admin"]', "الإدارة"); view_ready(p, "الإدارة")
+    arts = len(re.findall(r"^\*\*م\d+\s*(?:🤖|👀)", open(os.path.join(ROOT, "CONSTITUTION.md"), encoding="utf-8").read(), re.M))
+    p.click('[data-sec="law"]', "قسم الدستور")
+    p.wait(f"document.querySelectorAll('#view .law-a, #view .law article, #view [data-art]').length >= {arts}", 20, f"صفحة الدستور ما بيها {arts} مادة")
+    p.no_scroll("الدستور"); p.shot("admin_law"); p.errors("الإدارة")
+
+# ---------------- التشغيل ----------------
+def main():
+    print("🧪 التجربة — Chrome حقيقي بحجم التلفون (390×844)")
+    # خادم محلي للمستودع (يوكف ويرجع بنفس البورت لتجربة «بدون نت»)
+    with socket.socket() as so: so.bind(("127.0.0.1", 0)); port = so.getsockname()[1]
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def end_headers(self): self.send_header("Cache-Control", "no-store"); super().end_headers()
+    Hd = functools.partial(Q, directory=ROOT)
+    http.server.ThreadingHTTPServer.allow_reuse_address = True
+    box = {"srv": None}
+    def server(on):
+        if on and not box["srv"]:
+            box["srv"] = http.server.ThreadingHTTPServer(("127.0.0.1", port), Hd); threading.Thread(target=box["srv"].serve_forever, daemon=True).start()
+        elif not on and box["srv"]: box["srv"].shutdown(); box["srv"].server_close(); box["srv"] = None
+    server(True)
+    B = Browser(); B.base, B.server = f"http://127.0.0.1:{port}", server
+    B.ctxs = []
+    def new_ctx():   # كل رحلة بتلفون نظيف (تخزين وكاش و service worker مستقلين)
+        c = B.cdp.call("Target.createBrowserContext", {"disposeOnDetach": True})["browserContextId"]; B.ctxs.append(c); return c
+    B.new_ctx = new_ctx
+    fails, t_all = [], time.time()
+    try:
+        for name, (title, f) in J.items():
+            if ONLY and name not in ONLY: continue
+            t0, ok, err = time.time(), False, ""
+            for attempt in (1, 2):   # محاولتين: إذا الثانية نجحت نكتب ⚠️ (مو ❌)
+                ctx = B.new_ctx()
+                try: f(B, ctx); ok = True
+                except (TrialError, ConnectionError, OSError) as e: err = str(e)
+                finally:
+                    for sid, pg in list(B.pages.items()):
+                        try: B.cdp.call("Target.closeTarget", {"targetId": pg.tid}, timeout=10)
+                        except Exception: pass
+                        B.pages.pop(sid, None)
+                    for c in B.ctxs:
+                        try: B.cdp.call("Target.disposeBrowserContext", {"browserContextId": c}, timeout=10)
+                        except Exception: pass
+                    B.ctxs.clear(); server(True)
+                if ok: break
+            mark = "✅" if ok and attempt == 1 else "⚠️ " if ok else "❌"
+            print(f"{mark} {title} ({time.time() - t0:.0f} ث){'' if ok else ' — ' + err}{' — نجحت بالمحاولة الثانية: ' + err if ok and attempt == 2 else ''}")
+            if not ok: fails.append(name)
+    finally:
+        B.close(); server(False)
+    print(f"\nالتجربة: {len([n for n in J if not ONLY or n in ONLY]) - len(fails)} عبرت · {len(fails)} فشلت · {time.time() - t_all:.0f} ثانية")
+    return 1 if fails else 0
+
+if __name__ == "__main__":
+    sys.exit(main())

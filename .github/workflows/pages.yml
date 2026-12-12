@@ -1,5 +1,6 @@
 # 🚦 نشر الموقع بعد الفحص — حتى ما يتكرر عطل «المنصة علكت على شاشة التحميل»
-#   كل تحديث يمر على .github/scripts/sitecheck.py: قراءة كل ملفات JS، وربط الـ imports، وتشغيل حقيقي بـ Chrome.
+#   كل تحديث يمر على .github/scripts/sitecheck.py: قراءة كل ملفات JS، وربط الـ imports، وتشغيل حقيقي بـ Chrome،
+#   والدستور، و🧪 التجربة (trial.py): رحلات الطالب والممثل كاملة بحجم التلفون.
 #   إذا فشل الفحص: ما ينشر، والموقع يبقى على آخر نسخة سليمة، ولوحة الصحة تنبّه الممثل.
 #   النشر الحقيقي من هنا يشتغل وحده لما مصدر GitHub Pages يصير «GitHub Actions» (إعداد واحد بالمستودع).
 #   قبلها يفحص بس (والنشر يبقى من الفرع مثل ما چان).
@@ -13,7 +14,7 @@ concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20   # 🧪 التجربة (م21) بمتصفح حقيقي ~2–4 دقايق
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

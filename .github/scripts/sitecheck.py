@@ -152,5 +152,11 @@ cr = subprocess.run([sys.executable, os.path.join(ROOT, ".github", "scripts", "c
 print(cr.stdout.rstrip())
 if cr.returncode != 0: bad("الدستور: مادة انكسرت (شوف فوك) — الإضافة ما تنضاف لحد ما تتعالج")
 
+# 6) 🧪 التجربة (م21): رحلات الطالب والممثل بمتصفح حقيقي بحجم التلفون — إذا رحلة فشلت، التحديث ما ينشر
+if "--no-browser" not in sys.argv and "--no-trial" not in sys.argv and not errs:
+    tr = subprocess.run([sys.executable, os.path.join(ROOT, ".github", "scripts", "trial.py"), ROOT], capture_output=True, text=True, timeout=1200)
+    print(tr.stdout.rstrip())
+    if tr.returncode != 0: bad("التجربة: رحلة فشلت (شوف فوك) — التحديث ما ينشر لحد ما تتصلّح" + (f" · {tr.stderr.strip().splitlines()[-1][:200]}" if tr.stderr.strip() else ""))
+
 print(f"\n{len(MODULES)} module · {len(CLASSIC)} سكربت عادي · الأخطاء: {len(errs)}")
 sys.exit(1 if errs else 0)
