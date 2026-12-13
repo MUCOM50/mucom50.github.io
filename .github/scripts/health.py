@@ -82,6 +82,15 @@ try:
 except Exception as e:
     print("diag clean:", e)
 
+# ---------- 2ب) طابور «المراجعة» بالبنك: بلاغات الطلاب (🚩 خطأ بسؤال · 👎 شرح ذكاء اصطناعي غلط) والأسئلة الجديدة ----------
+#    عدد بس — لا نص بلاغ ولا اسم بالإشعار أو بالسجل (المستودع عام)
+qlast = H.get("qrepAt") or (now - timedelta(hours=1))
+qnew = []
+try:
+    qnew = [d.to_dict() for d in db.collection("questions").where("createdAt", ">", qlast).order_by("createdAt").limit(200).stream()]
+except Exception as e:
+    print("review queue read:", e)
+
 # ---------- 3) تنبيه الممثل: إشعار على تلفونه ----------
 def dm(text): return notify("🩺 صحة المنصة", text)
 # أجهزة حساب الإدارة تشترك بموضوع t_ops وحدها (push.yml لمن الممثل يفتح المنصة والإشعارات مفعّلة) — هنا بس نشوف إذا اشترك جهاز
@@ -248,12 +257,17 @@ if usage:
             warned[f"{day}:{k}"] = lvl
 if lines:
     dm("\n".join(lines) + "\nالتفاصيل: الإدارة ← 🩺 صحة المنصة")
+pend = [q for q in qnew if q.get("status") == "pending"]
+if pend:
+    rp = [q for q in pend if q.get("kind") == "report"]; ai = sum(1 for q in rp if q.get("src") in ("eli", "ox", "alt")); nq = len(pend) - len(rp)
+    parts = ([f"🚩 {len(rp)} بلاغ" + (f" ({ai} منها «👎 الشرح غلط»)" if ai else "")] if rp else []) + ([f"📥 {nq} سؤال جديد"] if nq else [])
+    print("review queue:", len(rp), "reports,", nq, "questions"); notify("📋 تنتظر المراجعة", " · ".join(parts) + "\nالبنك ← «المراجعة»", tag="review")
 
 top = [{"kind": k[0], "msg": k[1], "n": g["n"], "users": len(g["users"]), "src": g["src"][:120], "tab": g["tab"], "ver": g["ver"]} for k, g in sorted(groups.items(), key=lambda kv: -kv[1]["n"])[:12]]
 recent = (H.get("recent") or [])
 if top: recent = (top + recent)[:20]
 warned = {k: v for k, v in warned.items() if k.startswith(day)}
-href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": firestore.DELETE_FIELD, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last),
+href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": firestore.DELETE_FIELD, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last), "qrepAt": (qnew[-1]["createdAt"] if qnew else qlast),
           "lastHour": top, "recent": recent, "warned": warned, "checks": checks, "alerts": alerts, "rulesSha": rules_sha}, merge=True)
 print("health ok", len(errs), "errors")
 if os.environ.get("HEALTH_OUT"):  # نسخة للتأكد بعد تعديل الفحص نفسه (تنحفظ مشفّرة)

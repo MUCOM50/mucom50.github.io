@@ -556,10 +556,12 @@ async function reportQ(q, bid) {
 async function openReview() {
   const b = openSheet(`<div><h2>مراجعة الأسئلة</h2><div id="rv"><div class="skel"></div></div></div>`, "full");
   const list = (await S.api.query("questions", { where: [["status", "==", "pending"]], limit: 60 }).catch(() => [])).sort((a, c) => (a.createdAt || 0) - (c.createdAt || 0));
+  const E = await import("./eli.js").catch(() => null), isAI = (q) => /^(eli|ox|alt)$/.test(q.src || "");
   const draw = () => {
     $("#rv", b).innerHTML = list.length ? list.map((q) => q.kind === "report"
-      ? `<article class="rvq rep"><p class="muted small">🚩 بلاغ من ${esc(q.authorName)} · ${q.createdAt ? ago(q.createdAt) : ""}</p><strong dir="auto">${esc(q.q)}</strong><p dir="auto">${esc(q.report)}</p>
-          <div class="row-actions"><button class="btn sm" data-fix="${esc(q.id)}">فتح السؤال</button><button class="btn sm ghost" data-done="${esc(q.id)}">تم</button></div></article>`
+      ? `<article class="rvq rep"><p class="muted small">${isAI(q) ? "👎 بلاغ على شرح الذكاء الاصطناعي" : "🚩 بلاغ"} من ${esc(q.authorName)} · ${q.createdAt ? ago(q.createdAt) : ""}</p><strong dir="auto">${esc(q.q)}</strong><p dir="auto">${E ? E.bidiHTML(q.report) : esc(q.report)}</p>
+          ${isAI(q) ? `<p class="muted small">إذا البلاغ صح: «♻️ امسح الشرح» يشيله من عند الكل هسه، ويتجهّز من جديد بالليل بالنموذج الأقوى ويتراجع. وإذا الجواب المأشّر نفسه غلط: «فتح السؤال» وصلّحه.</p>` : ""}
+          <div class="row-actions">${isAI(q) ? `<button class="btn sm" data-wipe="${esc(q.id)}">♻️ امسح الشرح</button>` : ""}${String(q.bid || "").replace(/^(qb|alt)\./, "") && (!isAI(q) || /^(qb|alt)\./.test(q.bid || "")) ? `<button class="btn sm" data-fix="${esc(q.id)}">فتح السؤال</button>` : ""}<button class="btn sm ghost" data-done="${esc(q.id)}">تم</button></div></article>`
       : `<article class="rvq"><p class="muted small">${esc(q.authorName)} · <span dir="auto">${esc(q.section)}</span>${q.lecTitle ? " · " + esc(q.lecTitle) : ""} · ${esc(SRC[q.src] || "")}</p>
           <strong dir="auto">${esc(q.q)}</strong><ol type="A">${q.o.map((o, k) => `<li class="${k === q.a ? "ok" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ol>${q.x ? `<small dir="auto">${esc(q.x)}</small>` : ""}
           <div class="row-actions"><button class="btn sm primary" data-ok="${esc(q.id)}">اعتماد</button><button class="btn sm danger" data-no="${esc(q.id)}">رفض</button></div></article>`).join("")
@@ -570,7 +572,20 @@ async function openReview() {
       catch (e) { toast(e.message || "تعذر", "err"); x.disabled = false; }
     }));
     $$("[data-no], [data-done]", b).forEach((x) => (x.onclick = async () => { const id = x.dataset.no || x.dataset.done; try { await S.api.del(`questions/${id}`); list.splice(list.findIndex((y) => y.id === id), 1); draw(); } catch { toast("تعذر", "err"); } }));
-    $$("[data-fix]", b).forEach((x) => (x.onclick = async () => { const q = list.find((y) => y.id === x.dataset.fix); if (q && q.bid) { const bd = await getBundle(q.bid, true); manage(q.bid, bd.section || ""); } }));
+    $$("[data-fix]", b).forEach((x) => (x.onclick = async () => { const q = list.find((y) => y.id === x.dataset.fix), bid = q && String(q.bid || "").replace(/^(qb|alt)\./, ""); if (bid) { const bd = await getBundle(bid, true).catch(() => null); if (!bd) return toast("الحزمة ما موجودة (يمكن انحذفت)", "err"); manage(bid, bd.section || ""); } }));
+    // 👎 بلاغ على شرح الذكاء الاصطناعي: الشرح ينمسح ← aiprep.py يولّده من جديد بالليل (ويتراجع)
+    $$("[data-wipe]", b).forEach((x) => confirmClick(x, async () => {
+      const q = list.find((y) => y.id === x.dataset.wipe); if (!q || needNet("مسح الشرح")) return;
+      try {
+        // bid جاي من الطالب: مسار وثيقة شرح بس (لا «/» ولا قائمة الشك)، والقطعة لازم تكون موجودة بخريطة items
+        const gid = String(q.bid || ""), qid = String(q.qid || ""); if (!/^[\p{L}\p{N}_.~-]{1,200}$/u.test(gid) || gid === "doubt" || !qid) throw new Error("البلاغ ما بيه مكان شرح واضح — اضغط «تم»");
+        const ref = `qbank/_eli_${gid}`, d = await S.api.get(ref).catch(() => null);
+        if (d && d.items && !Array.isArray(d.items) && typeof d.items === "object" && d.items[qid]) { const { id: _i, ...dr } = d, items = { ...d.items }; delete items[qid]; await S.api.set(ref, { ...dr, v: Date.now(), items }); vcDrop("eli." + gid); }
+        try { const v = Date.now(), k = gid.replace(/\./g, "~"); await S.api.set("config/public", { eliq: { [k]: v } }, true); S.pub.eliq = { ...(S.pub.eliq || {}), [k]: v }; } catch {}
+        await S.api.del(`questions/${q.id}`); list.splice(list.indexOf(q), 1); draw(); toast("♻️ انمسح — يتجهّز من جديد بالليل");
+        audit("eli_wipe", gid, qid);
+      } catch (e) { toast(e.message || "تعذر", "err"); }
+    }, "متأكد؟ اضغط مرة ثانية"));
   };
   draw();
 }

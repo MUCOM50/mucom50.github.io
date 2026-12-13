@@ -15,6 +15,7 @@
 import { S, needMember, vcached, pv } from "./state.js";
 import { esc, toast } from "./ui.js";
 import { needNet, isOff } from "./net.js";
+import { NOW } from "./data.js";
 
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -177,6 +178,8 @@ export async function fill(card, req, { force = false } = {}) {
     if (card._tok !== tok) return null;
     b.innerHTML = bodyHTML(r.text); ft.hidden = false; card._text = r.text;
     card.classList.toggle("pre", !!r.pre); const sm = ft.querySelector("small");
+    const of = ft.querySelector(".eli-flag"); if (of) of.remove();
+    if (r.pre && req.id && req.id.includes(":")) { const i = req.id.indexOf(":"), sp = ft.querySelector("span"); if (sp) sp.insertAdjacentHTML("afterbegin", flagHTML("eli", req.id.slice(0, i), req.id.slice(i + 1), req.text)); }
     if (sm) sm.textContent = r.pre ? `⚡ شرح جاهز للدفعة${r.rev ? " وتراجع" : ""} (ذكاء اصطناعي) — إذا يختلف ويا الملزمة، الملزمة أصح` : "✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح";
     return r.text;
   } catch (e) {
@@ -213,8 +216,35 @@ export async function cards(req) {
 }
 export const errText = (e) => MSG[e && e.code] || (e && e.offline ? MSG.off : "ما كدرت هسة (ضغط على الذكاء الاصطناعي) — جرّب بعد شوية");
 
+/* ---------- 👎 «غلط؟»: الطالب يبلّغ عن شرح ذكاء اصطناعي جاهز للدفعة (🧒 / «ليش؟» / السؤال الثاني) ----------
+   البلاغ يروح لـ questions (kind: report, src: eli|ox|alt — نفس قواعد «بلّغ عن خطأ بالسؤال») ← «المراجعة» بالبنك: «♻️ امسح الشرح» (ينعاد بالليل) */
+const FLAGK = "mucom50.eliflag";
+const flagged = (k) => { try { return JSON.parse(localStorage.getItem(FLAGK) || "[]").includes(k); } catch { return false; } };
+export const flagHTML = (src, gid, id, q) => `<button type="button" class="eli-flag" data-src="${esc(src)}" data-g="${esc(gid)}" data-id="${esc(id)}" data-q="${esc(String(q || "").replace(/\s+/g, " ").slice(0, 300))}">👎 غلط؟</button>`;
+function flagOpen(b) {
+  const k = `${b.dataset.src}|${b.dataset.g}|${b.dataset.id}`;
+  if (flagged(k)) return toast("بلّغت عليه قبل — شكراً 🙏");
+  if (needMember()) return;
+  const box = document.createElement("div"); box.className = "eli-fbox";
+  box.innerHTML = `<textarea rows="2" maxlength="300" dir="auto" placeholder="شنو الغلط؟ (اختياري) — مثلاً: الملزمة تگول…"></textarea><div><button type="button" class="eli-fgo">إرسال للكادر</button><button type="button" class="eli-fx">إلغاء</button></div>`;
+  b.replaceWith(box);
+  box.querySelector(".eli-fx").onclick = () => box.replaceWith(b);
+  box.querySelector(".eli-fgo").onclick = async (e) => {
+    if (needNet("البلاغ")) return;
+    e.target.disabled = true;
+    const note = box.querySelector("textarea").value.trim(), what = { eli: "🧒 الشرح المبسّط", ox: "«🔎 ليش؟»", alt: "«🔁 السؤال الثاني»" }[b.dataset.src] || "شرح الذكاء الاصطناعي";
+    try {
+      await S.api.add("questions", { kind: "report", src: b.dataset.src, report: `👎 ${what} غلط${note ? `: ${note}` : ""}`.slice(0, 500), qid: b.dataset.id.slice(0, 40), bid: b.dataset.g.slice(0, 200),
+        q: (b.dataset.q || "—").slice(0, 300), uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, status: "pending", createdAt: NOW });
+      try { const L = JSON.parse(localStorage.getItem(FLAGK) || "[]"); L.push(k); localStorage.setItem(FLAGK, JSON.stringify(L.slice(-200))); } catch {}
+      box.innerHTML = `<p class="eli-fok">✓ وصل للكادر — شكراً 🙏</p>`;
+    } catch (err) { console.warn("flag", err); e.target.disabled = false; toast("ما كدرت أرسل — جرّب بعد شوية", "err"); }
+  };
+}
+
 /* ---------- 🔎 «ليش؟» تحت سؤال البنك (qbank.js + mistakes.js) ---------- */
 // <div class="qz-ox" data-ox="<حزمة>|<id السؤال>" data-pick="<اختيار الطالب أو -1>" data-a="<الصح>" data-opts="<JSON الخيارات>"></div> — يتعبّى من الجاهز للدفعة (aiprep.py)، وإذا بعده ما تجهّز يبقى فارغ
+const qText = (el) => { const c = el.closest("article, .qz, .mbk-r"), t = c && c.querySelector(".qz-q, h4, .mbk-q"); return t ? t.textContent : ""; };
 export async function fillOx(root) {
   for (const el of $$(".qz-ox[data-ox]:not([data-done])", root)) {
     el.dataset.done = "1";
@@ -232,11 +262,11 @@ export async function fillOx(root) {
       ${pick >= 0 && pick !== a && x.o[pick] ? line(pick, false) : ""}${line(a, true)}
       ${x.k ? `<p class="qz-otrap">🪤 <b>فخ الامتحان:</b> ${bidi(String(x.k))}</p>` : ""}
       ${rest.length ? `<details class="qz-oall"><summary>باقي الخيارات (${rest.length})</summary>${rest.map((i) => line(i, false)).join("")}</details>` : ""}
-      <small class="qz-oft">⚡ جاهز للدفعة (ذكاء اصطناعي${x.r ? "، تراجع" : ""}) — إذا يختلف ويا الملزمة، الملزمة أصح</small>` + (fold ? "</details>" : "");
+      <small class="qz-oft">⚡ جاهز للدفعة (ذكاء اصطناعي${x.r ? "، تراجع" : ""}) — إذا يختلف ويا الملزمة، الملزمة أصح ${flagHTML("ox", "qb." + b, id, qText(el))}</small>` + (fold ? "</details>" : "");
     // 🔁 «جرّبها بسؤال ثاني»: سؤال جديد يفحص نفس الفكرة (aiprep.py يجهّزه بالليل بعد «ليش؟») — تتأكد إنك فهمت، مو حافظ مكان الجواب
     const al = await pre(`alt.${b}:${id}`).catch(() => null);
     if (al && al.a0 === a && Array.isArray(al.o) && al.o.length >= 2 && al.o[al.a] != null && el.isConnected) {
-      const box = document.createElement("div"); box.className = "qz-alt";
+      const box = document.createElement("div"); box.className = "qz-alt"; box.dataset.g = "alt." + b; box.dataset.id = id;
       box.innerHTML = `<button type="button" class="qz-altb">🔁 جرّبها بسؤال ثاني<small>نفس الفكرة بصياغة ثانية — تتأكد إنك فهمتها مو حافظها</small></button>`;
       (el.querySelector(".qz-ofd") || el).append(box);
       box.querySelector(".qz-altb").onclick = () => altQ(box, al);
@@ -256,7 +286,7 @@ function altQ(box, al) {
     box.querySelectorAll("[data-i]").forEach((y) => { y.disabled = true; if (+y.dataset.i === al.a) y.classList.add("ok"); else if (y === bt) y.classList.add("no"); });
     const r = box.querySelector(".qz-altr"); r.hidden = false;
     r.innerHTML = `<p class="qz-altv ${ok ? "ok" : "no"}">${ok ? "✓ صح — الفكرة ثبتت 👏" : "✗ مو هذا — ارجع اقرا «ليش؟» فوك وجرّب مرة ثانية بعدين"}</p>${al.x ? `<p class="qz-altx">${bidi(String(al.x))}</p>` : ""}
-      <small class="qz-oft">✨ سؤال من الذكاء الاصطناعي${al.r ? " (وتراجع)" : ""} — إذا يختلف ويا الملزمة، الملزمة أصح</small>`;
+      <small class="qz-oft">✨ سؤال من الذكاء الاصطناعي${al.r ? " (وتراجع)" : ""} — إذا يختلف ويا الملزمة، الملزمة أصح ${flagHTML("alt", box.dataset.g || "", box.dataset.id || "", al.t)}</small>`;
     const q = box.querySelector(".qz-altq"); if (q) q.removeAttribute("data-eli-wait");
   }));
 }
@@ -360,6 +390,7 @@ export function init() {
   MO.observe(document.body, { childList: true, subtree: true });
   // أزرار الشرح (قبل أي ضغطة ثانية على نفس المكان — مثلاً «اضغط الجواب حتى يبين»)
   document.addEventListener("click", (e) => {
+    const fl = e.target.closest && e.target.closest(".eli-flag"); if (fl) { e.preventDefault(); e.stopPropagation(); return flagOpen(fl); }
     const t = e.target.closest && e.target.closest(".eli-go, .eli-card:not([data-own]) .eli-x, .eli-card:not([data-own]) .eli-re"); if (!t) return;
     e.preventDefault(); e.stopPropagation();
     if (t.classList.contains("eli-go")) return toggle(t);

@@ -29,7 +29,7 @@ COVER = {
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "load", "js/lecai.js": "load",
-    "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "load", "js/upload.js": "load",
+    "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/upload.js": "load",
     "js/grades.js": "load", "js/pdfgrades.js": "load", "js/absence.js": "load", "js/timetable.js": "load", "js/seminars.js": "load", "js/tgimport.js": "load",
     "js/studio.js": "tabs", "js/study.js": "load", "js/studylab.js": "load", "js/studymode.js": "load", "js/zgame.js": "load", "js/zonecore.js": "load",
     "js/zcoach.js": "load", "js/zeve.js": "load", "js/zicons.js": "load", "js/zisland.js": "load", "js/zlab.js": "load", "js/focus.js": "load",
@@ -364,6 +364,16 @@ def j_bank(B, ctx):
     p.wait("document.querySelector('#sheet-root .qz-altv.ok')", 8, "السؤال الثاني ما صحّح الجواب الصح")
     p.no_scroll("السؤال الثاني"); p.shot("bank_alt")
     p.click("#sheet-root .qz .eli-go", "زر 🧒"); p.wait("document.querySelector('#sheet-root .qz .eli-card .eli-i')", 10, "🧒 الجاهز ما طلع")
+    p.wait("document.querySelector('#sheet-root .qz .eli-card .eli-ft:not([hidden]) .eli-flag') && document.querySelector('#sheet-root .qz-alt .qz-oft .eli-flag')", 8, "«👎 غلط؟» ما طلع ب🧒 الجاهز أو بالسؤال الثاني")
+    # 👎 «غلط؟» تحت «ليش؟»: الطالب يكتب ليش ويرسل ← يوصل لـ«المراجعة» بالبنك
+    p.click("#sheet-root .qz-ox > .qz-oft .eli-flag", "«👎 غلط؟» تحت «ليش؟»"); p.wait("document.querySelector('#sheet-root .eli-fbox textarea')", 6, "خانة البلاغ ما انفتحت")
+    p.js("(() => { document.querySelector('#sheet-root .eli-fbox textarea').value = 'Trial: the handout says otherwise'; return 1; })()")
+    p.no_scroll("بلاغ «غلط؟»"); p.shot("bank_flag")
+    p.click("#sheet-root .eli-fbox .eli-fgo", "«إرسال للكادر»"); p.wait("document.querySelector('#sheet-root .eli-fok')", 8, "البلاغ ما وصل")
+    flag = p.js("""(async () => { const st = await import('/js/state.js'); const L = await st.S.api.query('questions', { where: [['status', '==', 'pending']], limit: 10 });
+        const r = L.find((x) => x.kind === 'report' && x.src === 'ox'); return r ? { bid: r.bid, qid: r.qid, report: r.report, q: r.q, uid: r.uid === st.S.user.uid } : null; })()""")
+    if not flag or flag["bid"] != "qb." + BID or flag["qid"] != "tq1" or "Trial: the handout" not in flag["report"] or not flag["q"].startswith("Trial") or not flag["uid"]:
+        raise TrialError(f"بلاغ «غلط؟» انحفظ ناقص: {flag}")
     p.click("#sheet-root #qz-next", "التالي"); p.click('#sheet-root .qz [data-o="1"]')
     p.wait("document.querySelector('#sheet-root .qz-ox .qz-obad')", 10, "تنبيه «يشك بالجواب المأشّر» ما طلع")
     p.click("#sheet-root #qz-next", "التالي"); p.click('#sheet-root .qz [data-o="2"]'); p.pump(0.8)
@@ -408,6 +418,22 @@ def j_bank(B, ctx):
     close_sheet(p2); p2.pump(0.3)
     if p2.count("#q-dbt"): raise TrialError("زر 🤔 بقى بعد ما خلصت القائمة")
     p2.errors("قائمة 🤔")
+    # 👎 البلاغ بـ«المراجعة»: «♻️ امسح الشرح» ← ينمسح من الجاهز (ويتجهّز من جديد بالليل) والبلاغ يختفي
+    seed(p2, "questions/trialflag1", {"kind": "report", "src": "ox", "report": flag["report"], "qid": "tq1", "bid": "qb." + BID, "q": flag["q"], "uid": "trial-student",
+                                      "authorName": "Trial Student", "status": "pending", "createdAt": int(time.time() * 1000) - 5400000})
+    seed(p2, "questions/trialflag2", {"kind": "report", "src": "ox", "report": "Trial crafted", "qid": "0", "bid": "doubt", "q": "Trial", "uid": "trial-student",
+                                      "authorName": "Trial Student", "status": "pending", "createdAt": int(time.time() * 1000) - 600000})
+    p2.click("#q-review", "«المراجعة»"); p2.wait("document.querySelectorAll('#sheet-root [data-wipe]').length === 2", 10, "بلاغ «غلط؟» ما طلع بالمراجعة")
+    p2.no_scroll("المراجعة"); p2.shot("bank_review_flag")
+    if p2.count('#sheet-root [data-wipe="trialflag2"] ~ [data-fix]') or not p2.count('#sheet-root [data-wipe="trialflag1"] ~ [data-fix]'): raise TrialError("«فتح السؤال» لازم يطلع لبلاغ سؤال البنك بس")
+    for _ in range(2): p2.click('#sheet-root [data-wipe="trialflag2"]', "بلاغ بمكان مو شرح"); p2.pump(0.3)
+    p2.pump(0.4); p2.click('#sheet-root [data-wipe="trialflag1"]', "«♻️ امسح الشرح»")
+    if p2.count('#sheet-root [data-wipe="trialflag1"]') and "متأكد" not in p2.text('#sheet-root [data-wipe="trialflag1"]'): raise TrialError("«♻️ امسح الشرح» لازم يطلب ضغطة ثانية للتأكيد")
+    p2.click('#sheet-root [data-wipe="trialflag1"]', "تأكيد «♻️ امسح الشرح»"); p2.wait("!document.querySelector('#sheet-root [data-wipe=\"trialflag1\"]')", 10, "«♻️ امسح الشرح» ما خلص")
+    st = p2.js(f"""(async () => {{ const st = await import('/js/state.js'); const e = await st.S.api.get('qbank/_eli_qb.{BID}'), d = await st.S.api.get('qbank/_eli_doubt'), r = await st.S.api.get('questions/trialflag1');
+        return ['tq1' in e.items, 'tq2' in e.items, Array.isArray(d.items), !!r, !!document.querySelector('#sheet-root [data-wipe="trialflag2"]')]; }})()""")
+    if st != [False, True, True, False, True]: raise TrialError(f"«♻️ امسح الشرح» ما اشتغل صح (tq1 انمسح، tq2 باقي، قائمة الشك سليمة، البلاغ انشال، البلاغ المزوّر ما سوّى شي) = {st}")
+    p2.errors("مراجعة البلاغات")
 
 def put_run(p, ans):
     p.js(f"""(async () => {{ const st = await import('/js/state.js'); const uid = st.S.user.uid;
@@ -543,6 +569,42 @@ def j_hx(B, ctx):
     p = Page(B, ctx); p.goto("/hx/?demo")
     p.wait("document.body && document.body.innerText.trim().length > 20", 25, "Hx50 ما انرسمت"); p.pump(1.0)
     p.no_scroll("Hx50"); p.shot("hx"); p.errors("Hx50")
+
+@journey("announce", "📣 تبليغ: الممثل ينشر تبليغ «يحتاج تأكيد» ← الطالب يشوفه ويأكّد")
+def j_announce(B, ctx):
+    p = Page(B, ctx); login(p, "rep")
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.click("#fab", "زر «تبليغ جديد»"); p.wait("document.querySelector('#cmp input[name=title]')", 10, "نافذة التبليغ ما انفتحت")
+    p.js("""(() => { const f = document.querySelector('#cmp'); f.title.value = 'Trial announcement 📣'; f.body.value = 'Trial body: this is a trial announcement for the batch.';
+        f.ack.checked = true; const t = f.target; if (t) t.value = 'all'; return 1; })()""")
+    p.no_scroll("نافذة التبليغ"); p.shot("ann_compose")
+    p.click('#cmp [type="submit"]', "«نشر الآن»")
+    p.wait("!document.querySelector('#sheet-root.open') && [...document.querySelectorAll('[data-ann]')].some((c) => c.innerText.includes('Trial announcement'))", 15, "التبليغ ما طلع بالرئيسية بعد النشر")
+    p.errors("نشر التبليغ (الممثل)")
+    # الطالب: يشوفه ويأكّد
+    for _ in range(4):
+        if "طالب" in (p.text("#demo-role") or ""): break
+        p.click("#demo-role"); p.pump(0.35)
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية (طالب)")
+    p.js("(() => { const c = [...document.querySelectorAll('[data-ann]')].find((c) => c.innerText.includes('Trial announcement')); c.click(); return 1; })()")
+    p.wait("document.querySelector('#sheet-root #ack')", 10, "زر «تأكدت من الاطلاع» ما طلع للطالب")
+    p.click("#sheet-root #ack", "«تأكدت من الاطلاع»"); p.wait("document.querySelector('#sheet-root .acked') || !document.querySelector('#sheet-root #ack')", 10, "التأكيد ما انحفظ")
+    p.no_scroll("التبليغ عند الطالب"); p.shot("ann_ack"); p.errors("التبليغ عند الطالب")
+
+@journey("register", "🆕 طالب جديد: التسجيل (الاسم، المجموعة، الفرعية) ← ينتظر ← الممثلية تقبله ← المنصة تنفتح")
+def j_register(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    p.js("(async () => { const st = await import('/js/state.js'); await st.S.api.del('users/' + st.S.user.uid); return 1; })()")
+    p.wait("document.querySelector('#wz input[name=name]')", 15, "شاشة التسجيل ما طلعت لحساب جديد")
+    p.js("(() => { const f = document.querySelector('#wz'); f.name.value = 'طالب تجربة اختبار'; return 1; })()"); p.click('#wz [type="submit"]', "التالي (الاسم)")
+    p.wait("document.querySelector('#wz .seg-b[data-v]')", 8, "خطوة المجموعة ما طلعت"); p.click("#wz .seg-b[data-v]", "المجموعة")
+    p.wait("document.querySelector('#wz .chip[data-v]')", 8, "خطوة المجموعة الفرعية ما طلعت"); p.click("#wz .chip[data-v]", "المجموعة الفرعية")
+    p.wait("document.querySelector('#wz [name=agree]')", 8, "خطوة المراجعة ما طلعت")
+    p.no_scroll("التسجيل"); p.shot("register_review")
+    p.js("(() => { document.querySelector('#wz [name=agree]').checked = true; return 1; })()"); p.click('#wz [type="submit"]', "«تسجيل»")
+    p.wait("document.querySelector('#demo-approve')", 15, "شاشة «ينتظر موافقة الممثلية» ما طلعت")
+    p.click("#demo-approve", "محاكاة قبول الممثل"); p.wait("document.querySelector('[data-tab=feed]')", 15, "المنصة ما انفتحت بعد القبول")
+    p.errors("التسجيل")
 
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
 def j_admin(B, ctx):
