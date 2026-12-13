@@ -808,7 +808,9 @@ def j_lectures(B, ctx):
 def j_search(B, ctx):
     p = Page(B, ctx); login(p, "student")
     sid = p.js(f"""(async () => {{ const st = await import('/js/state.js'); const sub = (await st.getSubjects()).filter((x) => x.stage === st.currentStage())[0]; if (!sub) return '';
-        await st.S.api.set('qbank/_index', {{ subjects: {{ [sub.id]: {{ b: {{ '{BID}': {{ kind: 'theory', section: 'Trial', n: {len(QS)} }} }} }} }} }});
+        await st.S.api.set('qbank/_index', {{ subjects: {{ [sub.id]: {{ b: {{ '{BID}': {{ kind: 'theory', section: 'Trial', n: {len(QS)} }} }} }} }},
+          papers: {{ pp__trialpaper: {{ s: sub.id, t: 'mid', y: '2025', ti: '', k: 'theory', n: 1 }} }} }});
+        await st.S.api.set('qbank/pp__trialpaper', {{ qs: [{{ id: 'tp1', q: 'Trial paper question about an invented enzyme?', o: ['Trial P1', 'Trial P2', 'Trial P3', 'Trial P4'], a: 0, x: '' }}] }});
         await st.S.api.set('qbank/{BID}', {{ subject: sub.id, kind: 'theory', section: 'Trial', qs: {json.dumps(QS)} }});
         await st.S.api.set('qbank/_eli_qb.{BID}', {{ v: 7, items: {json.dumps(ELIQ, ensure_ascii=False)} }}); Object.assign(st.S.pub, {{ eliv: 7 }});
         Object.keys(localStorage).filter((k) => k.startsWith('mucom50.qidx') || k.startsWith('mucom50.qb.')).forEach((k) => localStorage.removeItem(k)); return sub.id; }})()""")
@@ -827,6 +829,8 @@ def j_search(B, ctx):
     close_sheet(p)
     find("Trial option B1")   # هسه الحزمة محفوظة: النتيجة فوراً وبدون زر التنزيل
     p.wait("document.querySelector('#sheet-root #sqq [data-qi]') && !document.querySelector('#sheet-root #sqq-all')", 8, "البحث ما لگى السؤال من الحزمة المحفوظة")
+    close_sheet(p); find("invented enzyme")   # 📜 أوراق الامتحانات السابقة هم
+    p.wait("[...document.querySelectorAll('#sheet-root #sqq [data-qi]')].some((b) => b.innerText.includes('فصلي 2025'))", 8, "البحث ما لگى سؤال ورقة الامتحان السابقة")
     p.errors("البحث بالأسئلة")
 
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")

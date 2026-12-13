@@ -36,7 +36,10 @@ async function getBundle(id, force = false) {
 export async function searchQs(match, { all = false, limit = 8 } = {}) {
   const idx = await getIndex(), subs = (await getSubjects().catch(() => [])).filter((x) => x.stage === currentStage());
   const out = []; let miss = 0, seen = 0;
-  for (const sub of subs) for (const [bid, meta] of Object.entries(((idx.subjects || {})[sub.id] || {}).b || {})) {
+  const PT = { past: "نهائي", mid: "فصلي" }, plab = (p) => `📜 ${p.ti || PT[p.t] || "ورقة امتحان"}${p.y ? " " + p.y : ""}`.trim();
+  const src = subs.flatMap((sub) => [...Object.entries(((idx.subjects || {})[sub.id] || {}).b || {}).map(([bid, meta]) => [sub, bid, meta]),
+    ...Object.entries(idx.papers || {}).filter(([, p]) => p && p.s === sub.id).map(([bid, p]) => [sub, bid, { n: p.n, section: plab(p), kind: p.k }])]);   // + أوراق الامتحانات السابقة
+  for (const [sub, bid, meta] of src) {
     if (!meta || !meta.n) continue;
     const c = LS("mucom50.qb." + bid); let bd = c && c.d;
     if (!bd) { if (!all || isOff()) { miss++; continue; } bd = await getBundle(bid).catch(() => null); }

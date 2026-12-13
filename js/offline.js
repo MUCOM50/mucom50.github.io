@@ -98,7 +98,7 @@ export async function panel() {
       // 2ب) «🔎 ليش؟» و🧒 الجاهز لأسئلة البنك (قراءة وحدة لكل حزمة، وبس اللي تغيّر من آخر مرة)
       try {
         const ids = q.ids || [];
-        for (let i = 0; i < ids.length; i++) { step(`🔎 شرح أسئلة البنك: ${i + 1} من ${ids.length}`, .4); res.eli = (res.eli || 0) + (await (await import("./eli.js")).prefetch(["qb." + ids[i]])); }
+        for (let i = 0; i < ids.length; i++) { step(`🔎 شرح أسئلة البنك: ${i + 1} من ${ids.length}`, .4); res.eli = (res.eli || 0) + (await (await import("./eli.js")).prefetch(["qb." + ids[i], "alt." + ids[i]])); }   // «ليش؟» + «🔁 السؤال الثاني»
       } catch {}
       // 3) صور العملي + 4) الأصوات (اختياري)
       const files = [], m = await manifest();
