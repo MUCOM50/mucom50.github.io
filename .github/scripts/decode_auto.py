@@ -139,9 +139,13 @@ def seal_for(pub_b64, obj):   # نسخة المراجعة: X25519 (نفس فكر
     return {"epk": base64.b64encode(epk).decode(), "n": base64.b64encode(n).decode(), "c": base64.b64encode(c).decode()}
 
 # ---------- الملزمة ----------
+CODES = {}
 def drive_bytes(fid):
     q = urllib.parse.quote(fid)
-    with urllib.request.urlopen(f"https://www.googleapis.com/drive/v3/files/{q}?alt=media&key={WEBKEY}", timeout=120) as r: return r.read()
+    try:
+        with urllib.request.urlopen(f"https://www.googleapis.com/drive/v3/files/{q}?alt=media&key={WEBKEY}", timeout=120) as r: return r.read()
+    except Exception as e:
+        k = str(getattr(e, "code", type(e).__name__)); CODES[k] = CODES.get(k, 0) + 1; raise
 def drive_md5(fid):
     try:
         q = urllib.parse.quote(fid)
@@ -259,8 +263,11 @@ def main():
         md5 = drive_md5(fid); cur = by_fid.get(fid)
         if cur and cur.get("md5") == md5 and cur.get("pv") == PV: st["same"] += 1; continue
         if (state.get(H16(fid)) or {}).get("md5") == md5 and md5: st["scan"] += 1; continue   # ملزمة صور انفحصت قبل
-        try: pdf = drive_bytes(fid)
-        except Exception: st["err"] += 1; continue
+        try: pdf = drive_bytes(fid); fails = 0
+        except Exception:
+            st["err"] += 1; fails = locals().get("fails", 0) + 1
+            if fails >= 3: break                                        # التنزيل مقطوع: لا نكمّل على الفاضي
+            continue
         try: pkg, s = build(G, lec, subj, fid, pdf, models)
         except Exception as e: print("خطأ بملزمة:", type(e).__name__); st["err"] += 1; continue
         st["calls"] += s.get("calls", 0); st["drop"] += s.get("drop", 0)
@@ -288,6 +295,7 @@ def main():
         json.dump(meta, open(J("__/c/dca/meta.json"), "w"), separators=(",", ":"))
     print(f"DECODE ⚡: محاضرات بالخطة {len(T)} · جديدة {st['new']} · ما تغيّرت {st['same']} · مستثناة/مراجَعة {st['skip']} · صور بلا نص {st['scan']} · "
           f"وقفت للحصة {st['quota']} · أخطاء {st['err']} · قطع انشالت بالفحص {st['drop']} · طلبات {st['calls']} · منشورة {len(index)} · مفتوحة للطلاب {meta['open']}")
+    if CODES: print("تنزيل الملازم من درايف فشل — الرموز بس:", " ".join(f"{k}×{v}" for k, v in sorted(CODES.items())))
 
 if __name__ == "__main__":
     main()
