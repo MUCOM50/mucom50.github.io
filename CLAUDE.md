@@ -27,6 +27,11 @@
   - خزنة الطالب `js/vault.js`.
   - «دراستي» (`js/info.js`).
   - أدوات المحاضرة الشخصية.
+- **«DECODE»** (من 13/12 — ملازم DECODE v4.2 داخل المنصة، المرجع `.github/DECODE.md`):
+  - القارئ وملف المراجعة: `js/decode.js` و`decode.css`.
+  - المسودات المشفّرة `__/dcd/` (تنفتح بس برابط المراجعة `#decode=`)، والمنشور `__/c/dc/` بمفتاح المحتوى.
+  - النشر بعد موافقة حسن (المرحلة 8): `.github/scripts/decode.py` + `.github/workflows/decode.yml` + طلب مشفّر `.github/import/decode.enc` (بمفتاح `qimport` العام).
+  - ياخذ من «دفتري» تنزيل الـ PDF ورسمه بس (`reader.handoutBytes`، `inkpdf.open`) — ما يعدّل عليه.
 
 ملف يخص المحادثة الثانية: تعديل صغير بمكانه بس، ويتسجّل بـ SESSIONS.md.
 
