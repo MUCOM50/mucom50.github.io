@@ -654,7 +654,8 @@ export async function openReview() {
   const draw = () => {
     $("#rv", b).innerHTML = list.length ? list.map((q) => q.kind === "report"
       ? `<article class="rvq rep"><p class="muted small">${isAI(q) ? "👎 بلاغ على شرح الذكاء الاصطناعي" : "🚩 بلاغ"} من ${esc(q.authorName)} · ${q.createdAt ? ago(q.createdAt) : ""}</p><strong dir="auto">${esc(q.q)}</strong><p dir="auto">${E ? E.bidiHTML(q.report) : esc(q.report)}</p>
-          ${isAI(q) ? `<p class="muted small">إذا البلاغ صح: «♻️ امسح الشرح» يشيله من عند الكل هسه، ويتجهّز من جديد بالليل بالنموذج الأقوى ويتراجع. وإذا الجواب المأشّر نفسه غلط: «فتح السؤال» وصلّحه.</p>` : ""}
+          ${isAI(q) ? `<details class="rv-ai" data-pre="${esc(`${q.bid || ""}:${q.qid || ""}`)}"><summary>👀 شوف الشرح الحالي</summary><div class="rv-ai-b"><div class="skel sm"></div></div></details>
+          <p class="muted small">إذا البلاغ صح: «♻️ امسح الشرح» يشيله من عند الكل هسه، ويتجهّز من جديد بالليل بالنموذج الأقوى ويتراجع. وإذا الجواب المأشّر نفسه غلط: «فتح السؤال» وصلّحه.</p>` : ""}
           <div class="row-actions">${isAI(q) ? `<button class="btn sm" data-wipe="${esc(q.id)}">♻️ امسح الشرح</button>` : ""}${String(q.bid || "").replace(/^(qb|alt)\./, "") && (!isAI(q) || /^(qb|alt)\./.test(q.bid || "")) ? `<button class="btn sm" data-fix="${esc(q.id)}">فتح السؤال</button>` : ""}<button class="btn sm ghost" data-done="${esc(q.id)}">تم</button></div></article>`
       : `<article class="rvq"><p class="muted small">${esc(q.authorName)} · <span dir="auto">${esc(q.section)}</span>${q.lecTitle ? " · " + esc(q.lecTitle) : ""} · ${esc(SRC[q.src] || "")}</p>
           <strong dir="auto">${esc(q.q)}</strong><ol type="A">${q.o.map((o, k) => `<li class="${k === q.a ? "ok" : ""}" dir="auto">${esc(o)}</li>`).join("")}</ol>${q.x ? `<small dir="auto">${esc(q.x)}</small>` : ""}
@@ -668,6 +669,16 @@ export async function openReview() {
     $$("[data-no], [data-done]", b).forEach((x) => (x.onclick = async () => { const id = x.dataset.no || x.dataset.done; try { await S.api.del(`questions/${id}`); list.splice(list.findIndex((y) => y.id === id), 1); draw(); } catch { toast("تعذر", "err"); } }));
     $$("[data-fix]", b).forEach((x) => (x.onclick = async () => { const q = list.find((y) => y.id === x.dataset.fix), bid = q && String(q.bid || "").replace(/^(qb|alt)\./, ""); if (bid) { const bd = await getBundle(bid, true).catch(() => null); if (!bd) return toast("الحزمة ما موجودة (يمكن انحذفت)", "err"); manage(bid, bd.section || ""); } }));
     // 👎 بلاغ على شرح الذكاء الاصطناعي: الشرح ينمسح ← aiprep.py يولّده من جديد بالليل (ويتراجع)
+    // 👀 الشرح اللي انبلّغ عليه (من الجاهز للدفعة) — حتى القرار يكون على شي شايفه
+    $$("details.rv-ai", b).forEach((d) => (d.ontoggle = async () => {
+      if (!d.open || d.dataset.done || !E) return; d.dataset.done = "1";
+      const box = $(".rv-ai-b", d), x = await E.preGet(d.dataset.pre).catch(() => null);
+      if (!x) { box.innerHTML = `<p class="muted small">ماكو شرح جاهز هسه (يمكن انمسح أو لسه ما تجهّز).</p>`; return; }
+      const L = "ABCDE";
+      box.innerHTML = Array.isArray(x.o) && typeof x.a === "number" && x.a0 != null   // 🔁 سؤال ثاني
+        ? `<p dir="ltr"><b>${esc(x.t)}</b></p>${x.o.map((o, i) => `<p dir="ltr" class="${i === x.a ? "ok" : ""}">${L[i]}) ${esc(o)}</p>`).join("")}${x.x ? E.bodyHTML(x.x) : ""}`
+        : `${E.bodyHTML(x.t || "")}${Array.isArray(x.o) ? x.o.map((o, i) => o ? `<p class="${i === x.a ? "ok" : ""}"><b>${L[i]}:</b> ${E.bidiHTML(o)}</p>` : "").join("") : ""}${x.k ? `<p>🪤 ${E.bidiHTML(x.k)}</p>` : ""}`;
+    }));
     $$("[data-wipe]", b).forEach((x) => confirmClick(x, async () => {
       const q = list.find((y) => y.id === x.dataset.wipe); if (!q || needNet("مسح الشرح")) return;
       try {

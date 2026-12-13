@@ -450,6 +450,8 @@ def j_bank(B, ctx):
     seed(p2, "questions/trialflag2", {"kind": "report", "src": "ox", "report": "Trial crafted", "qid": "0", "bid": "doubt", "q": "Trial", "uid": "trial-student",
                                       "authorName": "Trial Student", "status": "pending", "createdAt": int(time.time() * 1000) - 600000})
     p2.click("#q-review", "«المراجعة»"); p2.wait("document.querySelectorAll('#sheet-root [data-wipe]').length === 2", 10, "بلاغ «غلط؟» ما طلع بالمراجعة")
+    p2.js("(() => { const d = document.querySelector('#sheet-root details.rv-ai'); d.open = true; d.dispatchEvent(new Event('toggle')); return 1; })()")
+    p2.wait("(document.querySelector('#sheet-root details.rv-ai .rv-ai-b') || {}).innerText?.includes('A1 للشي الثاني')", 8, "«👀 شوف الشرح الحالي» ما عرض الشرح اللي انبلّغ عليه")
     p2.no_scroll("المراجعة"); p2.shot("bank_review_flag")
     if p2.count('#sheet-root [data-wipe="trialflag2"] ~ [data-fix]') or not p2.count('#sheet-root [data-wipe="trialflag1"] ~ [data-fix]'): raise TrialError("«فتح السؤال» لازم يطلع لبلاغ سؤال البنك بس")
     for _ in range(2): p2.click('#sheet-root [data-wipe="trialflag2"]', "بلاغ بمكان مو شرح"); p2.pump(0.3)
