@@ -14,7 +14,9 @@ import os, re, sys, json, time, base64, hashlib, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BATCH, PACE, BUDGET = 8, 12.0, 46 * 60          # عناصر بالطلب · ثواني بين الطلبات · وقت التشغيل الأقصى
-FALLBACK = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]   # الترتيب الفعلي: الأقوى أول (تحت)
+FALLBACK = ["gemini-flash-latest", "gemini-3.6-flash", "gemini-flash-lite-latest"]   # الترتيب الفعلي: الأقوى أول (تحت)
+# (2026-12-13) gemini-2.5-flash انحصر بالمشاريع اللي استعملته قبل: لهالمفتاح يرجّع 404 بكل طلب — تشغيلتين الليلة ضيّعن ~110 طلب (× 12 ث ≈ 22 دقيقة) عليه.
+#   بداله gemini-3.6-flash (نموذج قوي ثاني بحصة منفصلة عن flash-latest). وأي نموذج يرجّع 404 يطلع من التشغيلة من أول مرة.
 LITE = re.compile(r"lite", re.I)                 # نموذج أضعف: ينحفظ، بس ينعاد بالأقوى بعدين
 
 def sys_prompt():
@@ -114,7 +116,7 @@ def http_gem(key, model, parts, system, think, max_out=8192, timeout=150):
 class Gem:
     def __init__(s, key, models, gem=http_gem, sleep=time.sleep, now=time.time):
         s.key, s.models, s.gem, s.sleep, s.now = key, models, gem, sleep, now
-        s.out, s.last, s.stats = set(), 0.0, {"calls": 0, "r429": 0, "day": [], "err": 0}
+        s.out, s.last, s.stats = set(), 0.0, {"calls": 0, "r429": 0, "day": [], "err": 0, "gone": []}
     def call(s, parts, system, think=1024, models=None):
         for m in [x for x in (models or s.models) if x not in s.out]:
             th = think
@@ -131,6 +133,7 @@ class Gem:
                     if q["day"]: s.out.add(m); s.stats["day"].append(m); break  # حد اليوم: النموذج اللي بعده
                     s.sleep(min(90, (q["sec"] or 30) + 2)); continue
                 if code == 400 and th: th = None; continue                      # نموذج ما يقبل «التفكير»
+                if code == 404: s.out.add(m); s.stats["gone"].append(m); break    # النموذج مو متوفر لهالمفتاح: يطلع من التشغيلة (لا نعيده بكل دفعة)
                 if code in (0, 500, 502, 503, 504): s.sleep(8 * (attempt + 1)); continue
                 s.stats["err"] += 1
                 E = (j or {}).get("error") or {}

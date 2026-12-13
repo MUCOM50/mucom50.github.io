@@ -20,7 +20,7 @@ export const liveModel = (m) => RETIRED[m] || m;
 // gpt-oss «يفكر» قبل الجواب وتفكيره ينحسب من max_tokens: نخلّيه تفكير قليل ونضيف مجال فوق حد الجواب (حتى الجواب ما يطلع فارغ)
 export const oaiBody = (url, model, max) => { const m = liveModel(model), oss = /gpt-oss/.test(m) && /groq\.com|cerebras\.ai/.test(String(url)); return { model: m, max_tokens: max + (oss ? 512 : 0), ...(oss ? { reasoning_effort: "low" } : {}) }; };
 
-export const GEM_FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
+export const GEM_FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.6-flash"];   // (12/13) 2.5 صار للمشاريع القديمة بس — يرجّع 404 لمفتاحنا
 
 // قائمة المزوّدين حسب الترتيب: Gemini، الاحتياطي القديم، بعدين الإضافيين
 export function providersOf(c) {
@@ -106,6 +106,7 @@ export async function callProvider(p, req) {
       if (r.ok) return ((j.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join("").trim();
       const e = err(r.status, String((j.error && j.error.message) || r.status)); if (!first) first = e;
       if (r.status === 429) { e.q = q429(j); cool(p.key, m, e); }
+      else if (r.status === 404) cool(p.key, m, { q: { day: true } });   // النموذج مو متوفر لهالمفتاح: لا نعيده لحد باچر
       if (!retryable(e)) throw e;
     }
     throw first;

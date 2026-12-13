@@ -118,6 +118,7 @@ export async function gemGen(key, model, body, { ms = 45000, onText = null, thin
     }
     const e = httpErr(r.status, String((j.error && j.error.message) || r.status)); if (!first || (first.status === 404 && r.status !== 404) || (!busyErr(first) && busyErr(e))) first = e;
     if (r.status === 429) { e.q = q429(j); cool(key, m, e); }   // بالضبط شكد Google تريد ننتظر (حد الدقيقة / اليوم)
+    else if (r.status === 404) cool(key, m, { q: { day: true } });   // النموذج مو متوفر لهالمفتاح (مثل 2.5 للمشاريع الجديدة): لا نعيده لحد باچر
     if (!retryable(e) && !(gem && r.status === 400)) throw e;   // Gemma قديم ما يقبل شي (صورة مثلاً): نجرب اللي بعده
   }
   throw first || httpErr(0, "no-model");
@@ -187,6 +188,6 @@ export function pickChecker(list, primaryModel, isCooled = () => false, { n = 0,
   if (other.length) return { ...other[Math.abs(n | 0) % other.length], diverse: true };
   if (!g) return null;
   const pm = isGemma(pm0) ? "" : pm0 || g.model || "gemini-flash-latest";
-  const m = ["gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].find((x) => x !== pm && !isCooled({ ...g, model: x }));
+  const m = ["gemini-3.6-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].find((x) => x !== pm && !isCooled({ ...g, model: x }));   // 2.5 صار للمشاريع القديمة بس (404)
   return m ? { ...g, model: m, name: "Gemini (" + m + ")", diverse: false } : null;
 }

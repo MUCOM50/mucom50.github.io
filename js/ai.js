@@ -88,7 +88,7 @@ function quota() {
   return { left: DAILY - q.n, use: () => { q.n++; LS(k, JSON.stringify(q)); } };
 }
 // إذا النموذج مضغوط (high demand) نجرب اللي بعده تلقائياً
-const FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
+const FALLBACK = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.6-flash"];   // 2.5 صار للمشاريع القديمة بس (404)
 export async function tryModels(key, model, contents, extra = {}) {
   const list = [model, ...FALLBACK.filter((m) => m !== model)];
   let last, first;
