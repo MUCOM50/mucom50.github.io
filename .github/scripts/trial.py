@@ -751,6 +751,12 @@ def j_whatsnew(B, ctx):
     p2 = Page(B, B.new_ctx()); login(p2, "rep"); p2.clock(day)
     p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelectorAll('#sheet-root .wn-i.st').length >= 2", 8, "أدوات الكادر ما طلعت للممثل")
     p2.click('#sheet-root [data-go="s-rev"]', "«📋 المراجعة»"); p2.wait("document.querySelector('#sheet-root.open #rv')", 10, "«المراجعة» ما انفتحت من «شنو الجديد»")
+    # 📣 مسودة تبليغ بالأدوات الجديدة (ما تنتشر — الممثل يراجعها)
+    close_sheet(p2); p2.pump(0.3)
+    p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelector('#sheet-root.open #wn-ann')", 8, "زر «📣 سوّيها تبليغ» ما طلع للممثل")
+    p2.click("#sheet-root #wn-ann", "«📣 سوّيها تبليغ للدفعة»")
+    p2.wait("(document.querySelector('#sheet-root.open #cmp input[name=title]') || {}).value === '🆕 أدوات جديدة بالمنصة' && document.querySelector('#sheet-root #cmp textarea[name=body]').value.includes('«ليش؟» لكل خيار')", 10, "مسودة التبليغ ما انفتحت بالأدوات الجديدة")
+    if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
 
 def as_role(p, role):   # تبديل الدور بنفس الصفحة (نفس البيانات التجريبية)

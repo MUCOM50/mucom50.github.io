@@ -102,8 +102,14 @@ export async function open() {
     ${L.length ? L.map((x) => `<section class="wn-i${x.staff ? " st" : ""}" data-id="${esc(x.id)}"><i aria-hidden="true">${x.i}</i><div>
       <h3>${esc(x.t)}${x.staff ? ` <small>للكادر</small>` : ""}</h3><p>${esc(x.d)}</p>
       ${x.go ? `<button class="btn sm primary" type="button" data-go="${esc(x.id)}">${esc(x.b || "جرّبها")} ←</button>` : ""}</div></section>`).join("")
-      : `<div class="empty"><p>ماكو شي جديد هسه — أول ما تنضاف أداة تطلعلك هنا 👌</p></div>`}</div>`, "full");
+      : `<div class="empty"><p>ماكو شي جديد هسه — أول ما تنضاف أداة تطلعلك هنا 👌</p></div>`}
+    ${isStaff() && L.some((x) => !x.staff) ? `<button class="btn block wn-ann" type="button" id="wn-ann">📣 سوّيها تبليغ للدفعة <small>(تراجعه وتنشره إنت)</small></button>` : ""}</div>`, "full");
   mark(L.map((x) => x.id));
   const el = document.getElementById("newcard"); if (el) { el.innerHTML = ""; dispatchEvent(new Event("nowstrip")); }
   $$("[data-go]", b).forEach((btn) => (btn.onclick = () => { const x = L.find((y) => y.id === btn.dataset.go); if (x && x.go) afterClose(x.go); }));
+  // 📣 للممثلية: مسودة تبليغ جاهزة بالأدوات الجديدة (للطلاب بس) — تنفتح بنافذة التبليغ، والنشر بإيدك
+  const an = $("#wn-ann", b); if (an) an.onclick = () => afterClose(async () => {
+    const T = L.filter((x) => !x.staff), body = `أدوات جديدة بالمنصة تساعدكم بالدراسة:\n\n${T.map((x) => `${x.i} ${x.t}: ${x.d}`).join("\n\n")}\n\nكلها تلگونها بالرئيسية ← «🆕 جديد بالمنصة»، أو من «؟» ← «🆕 شنو الجديد».`;
+    (await import("./compose.js")).openCompose({ draft: { isTemplate: true, title: "🆕 أدوات جديدة بالمنصة", body: body.slice(0, 4000), category: "general", target: "all" } });
+  });
 }
