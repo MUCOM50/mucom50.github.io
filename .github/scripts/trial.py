@@ -461,8 +461,8 @@ def j_bank(B, ctx):
           const L = (await st.getLecturesOf(sub.id, true)).filter((l) => l.kind === 'theory');
           const secs = [...new Set(L.map((l) => (l.section || '').trim() || 'عام'))]; secs.sort((x, y) => (x === 'Trial topic A' ? -1 : y === 'Trial topic A' ? 1 : 0)); if (secs.length < 2) continue;
           const id = qb.bundleId(sub.id, 'theory', secs[0]);
-          await st.S.api.set('qbank/_index', { subjects: { [sub.id]: { b: { [id]: { kind: 'theory', section: secs[0], n: 3 } } } } });
-          await st.S.api.set('qbank/_eli_stats', { at: Date.now() - 36e5, g: { ['qb~' + id]: { n: 3, t: 3, lite: 1, r: 2, skip: 0, bad: 0 }, ['alt~' + id]: { n: 3, t: 2 } } });
+          await st.S.api.set('qbank/_index', { subjects: { [sub.id]: { b: { [id]: { kind: 'theory', section: secs[0], n: 3 } } } }, papers: { pp__trialcov: { s: sub.id, t: 'mid', y: '2025', ti: '', k: 'theory', n: 4 } } });
+          await st.S.api.set('qbank/_eli_stats', { at: Date.now() - 36e5, g: { ['qb~' + id]: { n: 3, t: 3, lite: 1, r: 2, skip: 0, bad: 0 }, ['alt~' + id]: { n: 3, t: 2 }, 'qb~pp__trialcov': { n: 4, t: 4, lite: 0, r: 4 } } });
           Object.keys(localStorage).filter((k) => k.startsWith('mucom50.qidx')).forEach((k) => localStorage.removeItem(k));
           return { sec: secs[0], gaps: secs.length - 1 }; }
         return null; })()""")
@@ -471,6 +471,7 @@ def j_bank(B, ctx):
     p2.click("#q-cov", "«📊 التغطية»"); p2.wait("document.querySelector('#sheet-root .qcv-sum')", 10, "«📊 تغطية البنك» ما انفتحت")
     t = p2.text("#sheet-root .qcv") or ""
     if "🔎 3/3" not in t or "🔁 2" not in t or "1 خفيف" not in t: raise TrialError("التغطية: أرقام «ليش؟» للموضوع ناقصة: " + t[:200])
+    if "📜 أوراق الامتحانات السابقة" not in t or "فصلي 2025" not in t or "🔎 4/4" not in t: raise TrialError("التغطية: ورقة الامتحان السابقة ما طلعت")
     z = p2.count("#sheet-root .qcv-t.zero [data-add]")
     if z < cv["gaps"] or f"{z} موضوع" not in (p2.text("#sheet-root .qcv-sum .warn") or "") or "Trial topic B" not in (p2.text("#sheet-root .qcv-t.zero") or "" ) and "Trial topic B" not in t:
         raise TrialError(f"التغطية: المواضيع اللي بلا أسئلة ما طلعت صح ({z})")

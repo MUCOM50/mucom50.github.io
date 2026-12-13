@@ -610,6 +610,11 @@ export async function openCoverage() {
         return { sec, id, kind, n: +(info[id] || {}).n || 0, lecs: L.filter((l) => secOf(l) === sec), ox, al }; });
       return { kind, T };
     }).filter((k) => k.T.length);
+    // 📜 أوراق الامتحانات السابقة للمادة (حزم بالبنك هم — «ليش؟» إلها من نفس تشغيلة الليل)
+    const PT = { past: "نهائي", mid: "فصلي" };
+    const P = Object.entries(idx.papers || {}).filter(([, x]) => x && x.s === sub.id).map(([id, x]) => { const k = id.replace(/\./g, "~");
+      return { sec: `${x.ti || PT[x.t] || "ورقة امتحان"}${x.y ? " " + x.y : ""}`, id, kind: x.k || "theory", n: +x.n || 0, lecs: [], ox: G["qb~" + k], al: G["alt~" + k], paper: true }; });
+    if (P.length) kinds.push({ kind: "papers", T: P });
     return { sub, kinds };
   }));
   const all = per.flatMap((x) => x.kinds.flatMap((k) => k.T)), nq = all.reduce((a, t) => a + t.n, 0);
@@ -620,12 +625,13 @@ export async function openCoverage() {
     return `<li class="qcv-t${t.n ? "" : " zero"}"><div class="qcv-tt"><b dir="auto">${esc(t.sec)}</b><span>${t.n ? pl(t.n, "سؤال") : t.lecs.length ? `⛔ ماكو أسئلة · ${pl(t.lecs.length, "ملزمة")}` : "ماكو أسئلة"}</span></div>
       ${t.n ? `<i class="qcv-bar" title="«ليش؟»"><b style="width:${o == null ? 0 : pc(o, t.n)}%"></b></i><small>${o == null ? "«🔎 ليش؟» تتجهّز بالليل" : `🔎 ${o}/${t.n}${t.al ? ` · 🔁 ${t.al.t || 0}` : ""}${t.ox.lite ? ` · ⚡ ${t.ox.lite} خفيف` : ""}${t.ox.bad ? ` · 🤔 ${t.ox.bad}` : ""}`}</small>`
         : t.lecs.length ? `<button class="btn sm" type="button" data-add="${esc(t.id)}">➕ سؤال</button>` : ""}</li>`; };
-  $("#qcv", b).innerHTML = `<div class="qcv-sum"><div><b>${nq}</b><small>سؤال</small></div><div><b>${st ? pc(ox, nq) + "%" : "—"}</b><small>بيها «🔎 ليش؟»</small></div>
+  const hasP = all.some((t) => t.paper);
+  $("#qcv", b).innerHTML = `<div class="qcv-sum"><div><b>${nq}</b><small>سؤال${hasP ? " (ويا الأوراق السابقة)" : ""}</small></div><div><b>${st ? pc(ox, nq) + "%" : "—"}</b><small>بيها «🔎 ليش؟»</small></div>
       <div><b>${st && ox ? pc(ox - lite, ox) + "%" : "—"}</b><small>بالنموذج الأقوى</small></div><div class="${gap.length ? "warn" : ""}"><b>${gap.length}</b><small>موضوع بلا أسئلة</small></div></div>
     <p class="muted small">${st && st.at ? `أرقام «ليش؟» من تشغيلة الليل (${ago(st.at)}) — الخفيف ينعاد بالأقوى ويتراجع بالليالي الجاية وحده.` : "أرقام «ليش؟» تطلع بعد أول تشغيلة ليلية."} المواضيع من المحاضرات المرفوعة.</p>
     ${per.map(({ sub, kinds }) => { const n = kinds.reduce((a, k) => a + k.T.reduce((x, t) => x + t.n, 0), 0), z = kinds.reduce((a, k) => a + k.T.filter((t) => !t.n && t.lecs.length).length, 0);
       return `<details class="qcv-s"${z ? " open" : ""}><summary><b dir="auto">${esc(sub.name)}</b><small>${pl(n, "سؤال")}${z ? ` · <em>${pl(z, "موضوع")} ناقص</em>` : ""}</small></summary>
-        ${kinds.map((k) => `<p class="qcv-k">${KN[k.kind] || k.kind}</p><ul>${k.T.sort((a, c) => (!!a.n - !!c.n) || 0).map(row).join("")}</ul>`).join("")}</details>`; }).join("")
+        ${kinds.map((k) => `<p class="qcv-k">${k.kind === "papers" ? "📜 أوراق الامتحانات السابقة" : KN[k.kind] || k.kind}</p><ul>${k.T.sort((a, c) => (!!a.n - !!c.n) || 0).map(row).join("")}</ul>`).join("")}</details>`; }).join("")
       || `<div class="empty"><p>ماكو مواد لهالمرحلة بعد.</p></div>`}`;
   $$("[data-add]", b).forEach((x) => (x.onclick = () => { const t = all.find((y) => y.id === x.dataset.add); if (t) addQuestion({ subj: t.id.split("__")[0], kind: t.kind, sec: t.sec, lecs: t.lecs }); }));
 }
