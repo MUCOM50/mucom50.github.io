@@ -853,6 +853,30 @@ def j_weak(B, ctx):
     if "Trial question 2" in q: raise TrialError("التمرين ما بدى بالأسئلة اللي غلط بيها")
     p.errors("ركّز هنا")
 
+@journey("contrib", "➕ «ساهم بسؤال»: الطالب يضيف سؤال لموضوع ← ينضاف للبنك باسمه ← يطلع للدفعة بالموضوع")
+def j_contrib(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    info = p.js("""(async () => { const st = await import('/js/state.js'), qb = await import('/js/qbank.js');
+        const sub = (await st.getSubjects()).filter((x) => x.stage === st.currentStage())[0]; if (!sub) return null;
+        const lecs = (await st.getLecturesOf(sub.id)).filter((l) => l.kind === 'theory').slice(0, 2);
+        window.__ctx = { subj: sub.id, kind: 'theory', sec: 'Trial contributed topic', lecs };
+        qb.addQuestion(window.__ctx); return { bid: qb.bundleId(sub.id, 'theory', 'Trial contributed topic'), name: st.S.profile.officialName || st.S.profile.name, lec: lecs[0] ? lecs[0].id : '' }; })()""")
+    if not info: raise TrialError("بيانات التجربة: ماكو مادة لهالمرحلة")
+    p.wait("document.querySelector('#sheet-root #qf')", 8, "نموذج «سؤال جديد» ما انفتح")
+    # بالأول ناقص: خيارين بس ← لازم يرفض
+    p.js("""(() => { const f = document.querySelector('#qf'); f.q.value = 'Trial contributed question: which invented option is right?'; f.o0.value = 'Trial X'; f.o1.value = 'Trial Y'; return 1; })()""")
+    p.click('#qf [type="submit"]', "«إضافة للبنك» (ناقص)"); p.pump(0.3)
+    if "3 خيارات" not in (p.text("#toast") or ""): raise TrialError("سؤال بخيارين انقبل (لازم 3 على الأقل)")
+    p.js(f"""(() => {{ const f = document.querySelector('#qf'); f.o2.value = 'Trial Z'; f.o3.value = 'Trial W'; f.querySelector('[name=a][value="2"]').checked = true;
+        f.x.value = 'Trial: Z is right because it is invented.'; if ({json.dumps(info['lec'])}) f.lec.value = {json.dumps(info['lec'])}; return 1; }})()""")
+    p.no_scroll("نموذج السؤال"); p.click('#qf [type="submit"]', "«إضافة للبنك»")
+    p.wait("!document.querySelector('#sheet-root #qf')", 10, "السؤال ما انضاف")
+    got = p.js(f"""(async () => {{ const st = await import('/js/state.js'); const d = await st.S.api.get('qbank/{info["bid"]}'); const q = d && (d.qs || []).find((x) => x.q.startsWith('Trial contributed question'));
+        return q ? {{ a: q.a, o: q.o, by: q.by, src: q.src, lec: q.lecId, uid: q.uid === st.S.user.uid }} : null; }})()""")
+    if not got or got["o"][got["a"]] != "Trial Z" or got["by"] != info["name"] or got["src"] != "student" or not got["uid"] or (info["lec"] and got["lec"] != info["lec"]):
+        raise TrialError(f"السؤال انحفظ غلط بالبنك: {got}")
+    p.errors("ساهم بسؤال")
+
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
 def j_admin(B, ctx):
     p = Page(B, ctx); login(p, "rep")
