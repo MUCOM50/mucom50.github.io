@@ -12,7 +12,7 @@ import { renderTickets, openNew as openTicketForm } from "./tickets.js";
 const renderAdmin = (...a) => import("./admin.js").then((m) => m.renderAdmin(...a));
 import { renderLectures, openPath, openLectureById, lecLevel, lecBack, openIndex } from "./lectures.js";
 import { renderLanding } from "./site.js";
-import { initSkin, skinToggle, bindSkinToggle, fillArt } from "./skin.js"; // 💜 شكل المنصة (ذهبي / بنفسجي)
+import { initSkin, skinToggle, bindSkinToggle, fillArt, skinNow, maybeGate } from "./skin.js"; // 💜🏛️ شكل المنصة (ذهبي / بنفسجي / بابِلِم)
 import { openSearch, openAssistant } from "./ai.js";
 // 🔷 شعار Gemini الرسمي من سيرفرات Google نفسها (مو مرسوم هنا) — وإذا ما حمّل (بدون نت): يرجع رمز البريق
 const GEMINI_LOGOS = ["https://www.gstatic.com/images/branding/productlogos/gemini_2025/v1/web-24dp/logo_gemini_2025_color_2x_web_24dp.png", "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg"], GEMINI_LOGO = GEMINI_LOGOS[0];
@@ -237,7 +237,8 @@ export function hideSplash() {
   sp.classList.add("out"); setTimeout(() => sp.remove(), 700);
 }
 setTimeout(hideSplash, 15000); // أمان: ما تبقى عالقة إذا صار خطأ
-initSkin(); // 💜 لون شريط التلفون + خط الوضع البنفسجي (إذا مختار)
+initSkin(); // 💜 لون شريط التلفون + خط الوضع (إذا مختار)
+maybeGate(); // 🏛️ «بابِلِم»: دخول قصير من بوابة عشتار — أول فتحة باليوم بس
 export function render() {
   const app = $("#app");
   if (!(S.user && !S.guest && S.profile === undefined)) requestAnimationFrame(hideSplash);
@@ -796,7 +797,7 @@ function greeting() {
   const g = h < 5 ? "تصبح على خير" : h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
   const first = esc(String((S.profile && (S.profile.officialName || S.profile.name)) || "").trim().split(/\s+/)[0] || "");
   const day = new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long" });
-  return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}</div>
+  return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}<button type="button" class="hello-gate" data-gate>🏛️ ادخل من بوابة عشتار</button></div>
     <div class="hello-art" data-art="hero" aria-hidden="true"></div>
     <div class="hello-act"><span class="hello-badge" id="hb" hidden></span><button class="hello-tk" data-gotk aria-label="طلباتي">📨 طلباتي<i class="tk-dot" id="tk-dot" ${(() => { try { return +localStorage.getItem("mucom50.newReplies") > 0 ? "" : "hidden"; } catch { return "hidden"; } })()}></i></button></div></div>`;
 }
@@ -1080,7 +1081,7 @@ function renderMe() {
       ${!standalone ? `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="warn">مو مضاف للشاشة الرئيسية</small></span><button class="btn sm primary" id="install">إضافة</button></div>` : `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="ok">مضاف للشاشة الرئيسية ✓</small></span></div>`}
       ${apkRow()}
       <div class="me-row"><i>✏️</i><span><strong>بياناتي</strong><small>${p.status === "pending" ? "تكدر تعدّلها قبل القبول" : "لتعديل الاسم أو الكروب قدّم طلب"}</small></span>${p.status === "pending" ? `<button class="btn sm" id="edit">تعديل</button>` : `<button class="btn sm ghost" id="req">طلب تعديل</button>`}</div>
-      <div class="me-row me-skin"><i>🎨</i><span><strong>شكل المنصة</strong><small>ذهبي (الأصلي) أو بنفسجي — يتغيّر فوراً</small></span>${skinToggle("in-me")}</div>
+      <div class="me-row me-skin"><i>🎨</i><span><strong>شكل المنصة</strong><small>ذهبي (الأصلي) أو بنفسجي أو بابِلِم — يتغيّر فوراً</small></span>${skinToggle("in-me")}</div>
       <div class="me-row"><i>📴</i><span><strong>الدراسة بدون نت</strong><small id="off-st">جهّز بنك الأسئلة والمحاضرات وصور العملي مرة وحدة</small></span><button class="btn sm primary" id="off-go">📥 جهّز</button></div>
       <div class="me-row"><i>🔄</i><span><strong>تحديث المنصة</strong><small>إذا شي ما يطلع صح</small></span><button class="btn sm ghost" id="hard">تحديث</button></div>
     </div>

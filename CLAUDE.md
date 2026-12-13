@@ -5,7 +5,7 @@
 - 🤖 مواده تنفحص وحدها بكل نشر (`sitecheck.py` يشغّل `.github/scripts/constitution.py`) — اللي يفشل ما ينشر. قبل الـ push: `python3 .github/scripts/constitution.py --base origin/main`.
 - 🧪 **التجربة (م21، من 12/13):** `sitecheck.py` يشغّل `.github/scripts/trial.py` — Chrome حقيقي بحجم التلفون يمشي رحلات الطالب والممثل (ذكاء اصطناعي وهمي، وأي طلب لبرّا الجهاز مسدود). قبل الـ push: `python3 .github/scripts/trial.py` (أو `--only bank,ospe --shots /tmp/t` للقطات).
   - ميزة جديدة = رحلتها بـ `trial.py` (`@journey`) بنفس الـ commit. ملف JS جديد = سطره بـ `COVER` (رحلة أو `"load"`)، وإلا م21 يفشل.
-  - الرحلات (20، 12/13): tabs، load، bank، ospe، offline، reader، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
+  - الرحلات (22، 12/13): tabs، load، bank، ospe، offline، reader، decode، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
   - محتوى التجربة مخترع («Trial …»): لا أسئلة حقيقية ولا أسماء.
 - 👀 مواده (الخصوصية ويا الذكاء الاصطناعي، المقبولين، القراءات، التلفون، اللغة، الربط، الدقة، الملكية، موافقة حسن) راجعها بنفسك قبل الـ commit.
 - الدستور يعدّله حسن بس. مادة 🤖 جديدة = فحصها بنفس الـ commit. الاستثناء المؤقت بجدول الدستور بموافقة حسن.
@@ -72,6 +72,7 @@
 - **Gemini:** لا ترسل له أسماء أو درجات الطلاب.
 - **المحتوى:** الزوار يشوفون التبليغات بس، والمحتوى للطلاب المقبولين. أجوبة الأسئلة ما تنحط بالمستودع كنص مكشوف (الاستيراد مشفّر عن طريق `qimport`).
 - **Telegram:** انشال نهائياً، لا ترجعه. تنبيهات الإدارة تروح FCM على topic `t_ops`.
+- **🏛️ أشكال المنصة (من 12/13):** ذهبي (الأصلي) / بنفسجي `plum` / «بابِلِم» `babylon` — كلها `html[data-skin=…]` ويا متغيرات CSS. أي لون ثابت جديد بشاشة = سطر للبنفسجي وسطر لبابل. «بابِلِم»: `js/babylon.js` (3D + `skyAt`)، `babtex.js`، `babdata.js` (كل معلومة تاريخية بمصدرها — م16). صفر قراءات، وبدون WebGL تطلع رسمة ثابتة.
 - **⏰ اليوم الدراسي يخلص 2 الظهر (من حسن):** أي شي مربوط بيوم يختفي وحده 2 الظهر من ذاك اليوم، أو بعد ما يخلص إذا وقته بعد 2. يشمل الامتحان والسمنار والموعد والتبليغ بتاريخ وأي عد تنازلي.
   - استعمل `goneAt(day, end)` و`isGone(day, end)` و`expAt(ann)` من `state.js`. لا `setHours(23, 59…)` ولا تواريخ «لنهاية اليوم».
   - أي ميزة جديدة بيها وقت لازم تختفي وحدها. حسن ما لازم يطلبها كل مرة.

@@ -4715,3 +4715,163 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .rv-ai summary{cursor:pointer;font-size:.82rem;font-weight:700;color:var(--accent)}
 .rv-ai-b{font-size:.84rem;line-height:1.7;margin-top:6px}.rv-ai-b p{margin:3px 0}.rv-ai-b .ok{color:#15803d;font-weight:700}
 .subj-card .sc-prog{display:block;margin-top:2px;font-size:.72rem;opacity:.85}.subj-card .sc-prog b{font-weight:800}
+/* ===================== 🏛️ «بابِلِم» — الدخول من بوابة عشتار (babylon.js) =====================
+   شاشة كاملة فوك المنصة: الرسم 3D + العنوان + سطر الأثر + تخطّي + بطاقة الأثر. تطلع بوضع «بابِلِم» بس. */
+.bab-gate{position:fixed;inset:0;z-index:9000;background:#05070d;color:#F3ECDF;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;opacity:0;transition:opacity .45s ease}
+.bab-gate.on{opacity:1}.bab-gate.out{opacity:0;transition:opacity .6s ease}
+.bab-gate canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bab-gate .bg-veil{position:absolute;inset:0;background:#05070d;pointer-events:none;opacity:1;transition:background .6s}
+.bab-gate .bg-veil.white{background:#FFF6E3}
+.bab-gate .bg-top{position:absolute;top:calc(16px + env(safe-area-inset-top));inset-inline:0;text-align:center;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+.bab-gate .bg-k{display:block;font-family:"Reem Kufi",var(--font-h,"IBM Plex Sans Arabic"),sans-serif;font-size:2.1rem;font-weight:700;letter-spacing:.03em;color:#F1D79A;line-height:1.2}
+.bab-gate .bg-top span{display:block;font-size:.8rem;color:rgba(243,236,223,.88);margin-top:2px}
+.bab-gate .bg-cap{position:absolute;inset-inline:0;bottom:calc(86px + env(safe-area-inset-bottom));display:flex;justify-content:center;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s;padding:0 16px;pointer-events:none}
+.bab-gate .bg-cap.on{opacity:1;transform:none;pointer-events:auto}
+.bab-gate .bg-cap button{font:inherit;font-size:.94rem;font-weight:700;color:#fff;background:rgba(12,22,52,.6);border:1px solid rgba(241,215,154,.5);border-radius:999px;padding:10px 16px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;line-height:1.5}
+.bab-gate .bg-cap i{font-style:normal;color:#F1D79A;margin-inline-start:4px}
+.bab-gate .bg-bot{position:absolute;inset-inline:16px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px;transition:opacity .3s}
+.bab-gate .bg-hint{font-size:.76rem;line-height:1.5;color:rgba(243,236,223,.88);text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.bab-gate .bg-skip{font:inherit;font-size:.9rem;font-weight:800;color:#0F2557;background:#F1D79A;border:0;border-radius:999px;padding:11px 18px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;flex:none}
+.bab-gate .bg-card{position:absolute;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-height:74%;overflow:auto;background:rgba(250,246,238,.97);color:#1B1A2E;border-radius:22px;padding:16px 16px 12px;box-shadow:0 20px 50px rgba(0,0,0,.5);border-top:4px solid #1D3F8F;animation:bgUp .35s cubic-bezier(.2,.7,.2,1) both;touch-action:pan-y}
+@keyframes bgUp{from{transform:translateY(24px);opacity:0}}
+.bab-gate.carded .bg-bot,.bab-gate.carded .bg-cap{opacity:0;pointer-events:none}
+.bg-c-h{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
+.bg-c-h>i{font-style:normal;font-size:1.7rem;line-height:1.1}
+.bg-c-h>div{flex:1;min-width:0}.bg-c-h b{display:block;font-size:1.18rem;font-family:"Reem Kufi",var(--font-h,"IBM Plex Sans Arabic"),sans-serif;color:#0F2557}
+.bg-c-h small{display:block;color:#6B6455;font-size:.8rem;margin-top:2px}
+.bg-x{font:inherit;border:0;background:#EEE6D3;color:#1B1A2E;width:34px;height:34px;border-radius:50%;cursor:pointer;flex:none}
+.bab-gate .bg-card ul{margin:6px 0;padding-inline-start:18px;font-size:.92rem;line-height:1.8}
+.bab-gate .bg-card li{margin:3px 0}
+.bg-ln{background:#1D3F8F;color:#F3ECDF;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:.84rem}
+.bg-ln div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.14)}.bg-ln div:last-child{border:0}
+.bg-ln code{font-family:ui-monospace,"DejaVu Sans Mono",monospace;color:#F1D79A;font-size:.8rem}
+.bg-now{font-size:.88rem;line-height:1.7;margin:8px 0;padding:9px 11px;background:#F1EADB;border-radius:12px}
+.bg-src summary{cursor:pointer;font-size:.86rem;font-weight:700;color:#1D3F8F;padding:6px 0}
+.bg-src a{display:block;font-size:.8rem;color:#1D3F8F;padding:5px 0;word-break:break-word}
+.bab-gate::before,.bab-gate::after{content:"";position:absolute;inset-inline:0;pointer-events:none;z-index:1}
+.bab-gate::before{top:0;height:150px;background:linear-gradient(rgba(5,7,13,.55),rgba(5,7,13,0))}
+.bab-gate::after{bottom:0;height:190px;background:linear-gradient(rgba(5,7,13,0),rgba(5,7,13,.6))}
+.bab-gate>:not(canvas):not(.bg-veil){z-index:2}
+.bab-gate .bg-veil{z-index:3}
+.bab-gate .bg-card{z-index:4}
+
+/* ===================== 🏛️ وضع «بابِلِم» — html[data-skin=babylon] =====================
+   شكل ثالث يختاره الطالب: لازورد مزجّج (أزرق بوابة عشتار) + أصفر التزجيج + أبيض الوردات + طين مفخور.
+   العناوين بخط كوفي هندسي (Reem Kufi)، وطابوق بفواصل خفيفة وشريط وردات — مثل جدران بابل.
+   كله تحت html[data-skin=babylon]؛ الذهبي والبنفسجي ما يتغيّرون. الاختيار بالتلفون بس (skin.js + frame.js). */
+.sk-tog .sw.b{background:radial-gradient(circle,#F1D79A 0 24%,transparent 26%),linear-gradient(160deg,#2A55B4,#16326F);box-shadow:inset 0 0 0 1.5px rgba(241,215,154,.65)}
+/* بالتحية (بالأشكال اللي بيها رسمة): الأزرار غير المختارة لون بس، حتى يكفي المكان */
+html[data-skin] .sk-tog.in-hello button:not(.on){padding:6px 8px}
+html[data-skin] .sk-tog.in-hello button:not(.on) span{display:none}
+html[data-skin=babylon]{
+  --paper:#F4EDE1;--card:#FFFCF6;--ink:#161A33;--ink-2:#3B3F5C;--muted:#7C7464;--line:#E6DCCA;
+  --accent:#1D3F8F;--accent-ink:#FFFFFF;--accent-soft:#E6ECF8;--gold:#C98B22;--notice:#B8772A;--general-soft:#EEF2FA;
+  --r:16px;--shadow:0 1px 2px rgba(15,37,87,.06),0 10px 28px rgba(15,37,87,.09);
+  --bb:#1D3F8F;--bb2:#173575;--bb3:#0F2557;--bb-hi:#2A55B4;--bb-y:#E1A83A;--bb-yl:#F1D79A;--bb-w:#EEE6D3;--bb-t:#C9D4EE;
+  --bb-brick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='66' height='17'%3E%3Cg fill='none' stroke='%2306123A' stroke-opacity='.28'%3E%3Cpath d='M0 .5H66M0 9H66M.5 0V8.5M33.5 0V8.5M16.5 9V17M49.5 9V17'/%3E%3C/g%3E%3C/svg%3E");
+  --bb-ros:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='12'%3E%3Ccircle cx='11' cy='6' r='4.4' fill='%23EEE6D3'/%3E%3Ccircle cx='11' cy='6' r='1.8' fill='%23E1A83A'/%3E%3C/svg%3E");
+  --font-h:"Reem Kufi",var(--font,"IBM Plex Sans Arabic"),sans-serif;
+}
+@media (prefers-color-scheme:dark){html[data-skin=babylon]{
+  --paper:#0A1330;--card:#121E44;--ink:#F3EEE3;--ink-2:#D6D0C2;--muted:#9AA2BE;--line:#24315C;
+  --accent:#E1A83A;--accent-ink:#0F2557;--accent-soft:#1C2A56;--gold:#E1A83A;--notice:#E1A83A;--general-soft:#18244C;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.35);
+}}
+html[data-skin=babylon] :is(h1,h2,h3){font-family:var(--font-h);letter-spacing:0}
+html[data-skin=babylon] :is(h1,h2){font-weight:700}
+/* الهيدر: لازورد مزجّج بطابوق، وشريط وردات تحت */
+html[data-skin=babylon] .top{background:var(--bb-brick),linear-gradient(165deg,var(--bb-hi) 0%,var(--bb) 45%,var(--bb2) 100%);color:#fff;border-bottom:0;box-shadow:0 10px 26px rgba(15,37,87,.24);-webkit-backdrop-filter:none;backdrop-filter:none;position:relative}
+html[data-skin=babylon] .top::after{content:"";position:absolute;inset-inline:0;bottom:-12px;height:12px;background:var(--bb-ros) center/22px 12px repeat-x,var(--bb2);pointer-events:none;border-radius:0 0 4px 4px}
+html[data-skin=babylon] .top-center strong{font-family:var(--font-h);font-weight:700;letter-spacing:.02em;color:#fff}
+html[data-skin=babylon] .top-center small{color:var(--bb-t)}
+html[data-skin=babylon] .top :is(.tool,.top-admin,.top-me,.tq,.top-code){background:rgba(255,255,255,.1);border-color:rgba(241,215,154,.28);color:#fff;box-shadow:none}
+html[data-skin=babylon] .top :is(.tool,.top-admin,.top-me,.tq) :is(small,span,b){color:inherit}
+html[data-skin=babylon] .top .top-admin.on,html[data-skin=babylon] .top .top-me.on{background:var(--bb-yl);color:var(--bb3);border-color:var(--bb-yl)}
+html[data-skin=babylon] .top .tm-av{background:var(--bb-y);color:var(--bb3)}
+html[data-skin=babylon] .top-tools>:is(.hx-tool,#t-ai.gem){background:#fff;border-color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+html[data-skin=babylon] .top-tools>.ink-tool{background:rgba(255,255,255,.1);border:1px solid rgba(241,215,154,.28);color:#fff;box-shadow:none}
+html[data-skin=babylon] .top-tools>.ink-tool span{color:#fff}
+/* الشريط السفلي + زر الرئيسية (لازورد بحلقة ذهبية) */
+html[data-skin=babylon] .tabs{background:color-mix(in srgb,var(--card) 95%,transparent);border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(15,37,87,.07)}
+html[data-skin=babylon] .tabs button.on{color:var(--bb)}
+html[data-skin=babylon] .tabs button::before{background:var(--bb-y)}
+html[data-skin=babylon] .home-o{background:var(--bb-brick),radial-gradient(120% 120% at 30% 20%,var(--bb-hi) 0,var(--bb) 55%,var(--bb2) 100%);box-shadow:0 10px 24px rgba(15,37,87,.42),0 0 0 4px var(--card)}
+html[data-skin=babylon] .tabs5 button.home.on .home-o{box-shadow:0 12px 28px rgba(15,37,87,.5),0 0 0 4px var(--card),0 0 0 6.5px var(--bb-y)}
+html[data-skin=babylon] .tabs5 button.home:not(.on) .home-o{filter:none;opacity:.92}
+@media (prefers-color-scheme:dark){html[data-skin=babylon] .tabs button.on,html[data-skin=babylon] .tabs5 button.home span{color:var(--bb-y)}}
+/* الأزرار والفلاتر والكروت والنوافذ */
+html[data-skin=babylon] .btn{border-radius:12px}
+html[data-skin=babylon] .btn.primary,html[data-skin=babylon] .fab{background:var(--bb);border-color:var(--bb);color:#fff}
+html[data-skin=babylon] .btn.primary:hover{background:var(--bb-hi)}
+html[data-skin=babylon] .btn.primary-soft{background:var(--accent-soft);color:var(--bb)}
+html[data-skin=babylon] :is(.cat.on,.chip.on){background:var(--bb);border-color:var(--bb);color:#fff}
+@media (prefers-color-scheme:dark){
+  html[data-skin=babylon] .btn.primary,html[data-skin=babylon] .fab,html[data-skin=babylon] :is(.cat.on,.chip.on){background:var(--bb-y);border-color:var(--bb-y);color:var(--bb3)}
+  html[data-skin=babylon] .btn.primary-soft{color:var(--bb-y)}
+}
+html[data-skin=babylon] .fab{border-radius:16px;box-shadow:0 12px 28px rgba(15,37,87,.38)}
+html[data-skin=babylon] .card{border-color:var(--line);box-shadow:var(--shadow)}
+html[data-skin=babylon] #sheet-root .sheet{border-radius:24px 24px 0 0;border-top:4px solid var(--bb)}
+html[data-skin=babylon] #sheet-root .scrim{background:rgba(10,19,48,.5)}
+html[data-skin=babylon] #toast{background:var(--bb2);color:#fff;border-radius:999px}
+html[data-skin=babylon] .nb{background:var(--bb-brick),linear-gradient(135deg,var(--bb) 0,var(--bb2) 100%);color:#fff}
+html[data-skin=babylon] .nb .btn.primary{background:var(--bb-y);border-color:var(--bb-y);color:var(--bb3)}
+/* 👋 الرئيسية: التحية جدار مزجّج، فوكه شريط وردات، وبجنبه بوابة عشتار */
+html[data-skin=babylon] .hello{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 128px;align-items:center;gap:0 6px;margin:16px 0 14px;padding:22px 16px 16px;border-radius:18px;background:var(--bb-brick),radial-gradient(130% 150% at 0 0,var(--bb-hi) 0,var(--bb) 46%,var(--bb2) 100%);color:#fff;overflow:hidden;box-shadow:0 16px 36px rgba(15,37,87,.24)}
+html[data-skin=babylon] .hello::before{content:"";position:absolute;inset-inline:0;top:0;height:12px;background:var(--bb-ros) center/22px 12px repeat-x,var(--bb3)}
+html[data-skin=babylon] .hello-tx{grid-column:1;grid-row:1;min-width:0;position:relative;z-index:1}
+html[data-skin=babylon] .hello-art{display:block;grid-column:2;grid-row:1;align-self:end;margin:18px -4px -16px 0;position:relative;z-index:1}
+html[data-skin=babylon] .hello-art svg{display:block;width:100%;height:auto}
+html[data-skin=babylon] .hello-day{color:var(--bb-t);font-weight:600}
+html[data-skin=babylon] .hello h2{color:#fff;font-size:1.5rem;line-height:1.35;margin:2px 0 0}
+html[data-skin=babylon] .hello .hn{display:block;color:var(--bb-yl)}
+html[data-skin=babylon] .hello-act{position:absolute;top:18px;inset-inline-end:12px;z-index:2}
+html[data-skin=babylon] .hello-tk{background:rgba(255,255,255,.12);border-color:rgba(241,215,154,.3);color:#fff}
+html[data-skin=babylon] .hello .sk-tog{background:rgba(0,0,0,.22);border-color:rgba(241,215,154,.2)}
+html[data-skin=babylon] .hello .sk-tog button{color:var(--bb-t)}
+html[data-skin=babylon] .hello .sk-tog button.on{background:var(--bb-yl);color:var(--bb3)}
+.hello-gate{display:none}
+html[data-skin=babylon] .hello-gate{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font:inherit;font-size:.8rem;font-weight:700;color:var(--bb-yl);background:rgba(0,0,0,.18);border:1px solid rgba(241,215,154,.45);border-radius:999px;padding:7px 12px;cursor:pointer}
+html[data-skin=babylon] .ann-none{border-style:solid;background:var(--card);box-shadow:var(--shadow)}
+html[data-skin=babylon] .ann-none>i{display:none}
+html[data-skin=babylon] .ann-none .an-art{display:block;width:46px;height:46px;flex:none}
+html[data-skin=babylon] .ann-none .an-art svg{display:block;width:100%;height:100%}
+html[data-skin=babylon] :is(.ann-none em,.ann-prev b){color:var(--bb)}
+@media (prefers-color-scheme:dark){html[data-skin=babylon] :is(.ann-none em,.ann-prev b){color:var(--bb-y)}}
+@media (min-width:760px){html[data-skin=babylon] .hello{grid-template-columns:minmax(0,1fr) 190px}html[data-skin=babylon] .hello h2{font-size:1.85rem}}
+/* 🚪 صفحة الدخول: لازورد كامل، عنوان كوفي بالذهبي، والبوابة */
+html[data-skin=babylon] .lx{--g:#F1D79A;--g2:#FFFFFF;--gi:#F1D79A;--bg:#0F2557;--bg2:#1D3F8F;--tx:#FFFFFF;--tx2:#C9D4EE;--ln:rgba(241,215,154,.2)}
+html[data-skin=babylon] .lx-hero{justify-content:flex-start;align-items:stretch;text-align:start;padding-top:calc(96px + var(--safe-t))}
+html[data-skin=babylon] .lx-hero::before{background:var(--bb-brick),radial-gradient(70% 40% at 0 0,rgba(42,85,180,.55),transparent 70%)}
+html[data-skin=babylon] :is(.lx-pat,.lx-crest,.lx-eyebrow,.lx-hero>h1,.lx-rule){display:none}
+html[data-skin=babylon] .lx-pl{display:block;width:100%;max-width:440px;margin:0 auto;animation:lxUp .8s cubic-bezier(.2,.7,.2,1) both}
+html[data-skin=babylon] .lx-pl-k{margin:0 0 10px;font-size:.7rem;letter-spacing:.22em;color:var(--tx2);font-weight:700;text-align:right}
+html[data-skin=babylon] .lx-pl-h{font-family:var(--font-h);font-weight:700;font-size:clamp(2.3rem,10.5vw,3.3rem);line-height:1.2;color:#fff;margin:0;background:none;-webkit-text-fill-color:currentColor}
+html[data-skin=babylon] .lx-pl-h em{font-style:normal;color:var(--bb-yl)}
+html[data-skin=babylon] .lx-pl-art{display:block;margin:22px -8px 6px}
+html[data-skin=babylon] .lx-pl-art svg{display:block;width:100%;height:auto}
+html[data-skin=babylon] .lx-lead{max-width:440px;margin:0 auto 22px;text-align:right;width:100%}
+html[data-skin=babylon] .lx-act{margin:0 auto;max-width:440px}
+html[data-skin=babylon] .lx-cta{background:var(--bb-yl);color:var(--bb3);box-shadow:0 10px 28px rgba(0,0,0,.25);font-weight:800}
+html[data-skin=babylon] .lx-cta.ghost{background:transparent;color:#fff;border:0;box-shadow:none;height:48px}
+html[data-skin=babylon] .lx-facts{align-self:center}
+html[data-skin=babylon] .lx-top .sk-tog button.on{background:var(--bb-yl);color:var(--bb3)}
+/* بطاقات غامقة (الأعياد، بنك الأسئلة): لازورد بدل الأخضر/البني */
+html[data-skin=babylon] .xm-card{background:var(--bb-brick),radial-gradient(120% 130% at 0 0,rgba(225,168,58,.2),transparent 55%),linear-gradient(150deg,#21489F,#0F2557 75%);border-color:rgba(241,215,154,.42);box-shadow:0 14px 30px -16px rgba(15,37,87,.85)}
+html[data-skin=babylon] .xm-lg{color:var(--bb-yl);opacity:.95}
+html[data-skin=babylon] .qb-ai{background:linear-gradient(135deg,#0F2557,#1D3F8F 60%,#2A55B4);box-shadow:0 10px 26px rgba(15,37,87,.22)}
+html[data-skin=babylon] .qb-ai.imp{background:linear-gradient(135deg,#0A1A40,#173575 60%,#21489F)}
+html[data-skin=babylon] .qb-card.daily{background:var(--bb-brick),linear-gradient(135deg,#1D3F8F,#0F2557)}
+html[data-skin=babylon] .qb-card.daily small{color:var(--bb-yl)}
+.bg-ln code{background:none;border:0;padding:0}
+.bab-gate .bg-flat{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 18px;background:radial-gradient(90% 60% at 50% 40%,#1D3F8F,#0A1330 75%)}
+.bab-gate .bg-flat svg{width:100%;max-width:420px;height:auto;filter:drop-shadow(0 20px 40px rgba(0,0,0,.45))}
+/* صفحة الدخول: نفس الزر المختصر (الشكل المختار بالاسم، والباقي لون) حتى يكفي بالتلفون */
+.sk-tog.in-lx button:not(.on){padding:6px 8px}
+.sk-tog.in-lx button:not(.on) span{display:none}
+.bab-gate .bg-flat svg{width:78%;max-width:380px}
+.bab-gate.flat .bg-hint{visibility:hidden}
+/* حسابي: زر الأشكال الثلاثة بسطر وحده تحت الكلام (حتى ما ينعصر الشرح) */
+.me-row.me-skin{flex-wrap:wrap}
+.me-row.me-skin>span{flex:1 1 60%;min-width:0}
+.me-row.me-skin .sk-tog{flex-basis:auto;margin-inline-start:34px;margin-top:8px}

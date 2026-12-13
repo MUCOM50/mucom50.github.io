@@ -1,0 +1,542 @@
+// 🏛️ «بابِلِم» — الدخول لبابل: تمشي بشارع الموكب بين الأسود لحد بوابة عشتار، والبوابة تنفتح عالمنصة (المرحلة 1).
+//   • 3D حقيقي (WebGL) بدون أي مكتبة، وكل النسيج يترسم بالتلفون (babtex.js) — صفر تحميل صور، صفر قراءات Firebase.
+//   • الشمس بمكانها الحقيقي فوك بابل هسه (32.54° شمال، 44.42° شرق) والظلال تنحسب منها؛ وبالليل القمر بطوره ومكانه الحقيقي والنجوم.
+//   • المقاسات: البوابة الأمامية حسب إعادة البناء ببرلين (26.4 × 14.7 × 4.4 م)، الأسود ≈ 1 × 2.3 م، والجدران أبراج تتناوب ويا جدار.
+//   • تضغط على أي أثر (أسد، نقش، بوابة، رصيف، طابوق) تطلع بطاقته ومصدره (babdata.js).
+//   • ذكي ويا التلفون: يختار الجودة حسب الجهاز والبطارية، وينزّلها وحده إذا الرسم ثقل؛ و«تقليل الحركة» = صورة ثابتة بس.
+import * as TX from "./babtex.js";
+import { CARDS, CAPTIONS, gateArt } from "./babdata.js";
+
+const RAD = Math.PI / 180, LAT = 32.5425, LON = 44.4211;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const ease2 = (x) => { x = clamp(x, 0, 1); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* =====================================================================================
+   ☀️🌙 السماء الحقيقية فوك بابل (طريقة Paul Schlyter — دقة دقائق قوسية، تكفي للعين)
+   ===================================================================================== */
+const rev = (x) => x - Math.floor(x / 360) * 360;
+const sind = (x) => Math.sin(x * RAD), cosd = (x) => Math.cos(x * RAD);
+function sunEl(d) {
+  const w = 282.9404 + 4.70935e-5 * d, e = 0.016709 - 1.151e-9 * d, M = rev(356.0470 + 0.9856002585 * d);
+  const E = M + (180 / Math.PI) * e * sind(M) * (1 + e * cosd(M));
+  const xv = cosd(E) - e, yv = Math.sqrt(1 - e * e) * sind(E);
+  const v = Math.atan2(yv, xv) / RAD, lon = rev(v + w);
+  return { lon, M, L: rev(M + w) };
+}
+const ecl = (d) => 23.4393 - 3.563e-7 * d;
+function eq(lon, lat, d) {   // إحداثيات دائرة البروج ← خط الاستواء السماوي
+  const o = ecl(d), x = cosd(lon) * cosd(lat), y = sind(lon) * cosd(lat), z = sind(lat);
+  const ye = y * cosd(o) - z * sind(o), ze = y * sind(o) + z * cosd(o);
+  return { ra: rev(Math.atan2(ye, x) / RAD), dec: Math.atan2(ze, Math.hypot(x, ye)) / RAD };
+}
+function moonEl(d, S) {
+  const N = rev(125.1228 - 0.0529538083 * d), i = 5.1454, w = rev(318.0634 + 0.1643573223 * d), a = 60.2666, e = 0.0549, M = rev(115.3654 + 13.0649929509 * d);
+  let E = M + (180 / Math.PI) * e * sind(M) * (1 + e * cosd(M));
+  for (let k = 0; k < 4; k++) E = E - (E - (180 / Math.PI) * e * sind(E) - M) / (1 - e * cosd(E));
+  const xv = a * (cosd(E) - e), yv = a * Math.sqrt(1 - e * e) * sind(E), v = Math.atan2(yv, xv) / RAD, r = Math.hypot(xv, yv);
+  const xh = r * (cosd(N) * cosd(v + w) - sind(N) * sind(v + w) * cosd(i)), yh = r * (sind(N) * cosd(v + w) + cosd(N) * sind(v + w) * cosd(i)), zh = r * sind(v + w) * sind(i);
+  let lon = Math.atan2(yh, xh) / RAD, lat = Math.atan2(zh, Math.hypot(xh, yh)) / RAD;
+  const Ms = S.M, Lm = rev(M + w + N), D = Lm - S.L, F = Lm - N;
+  lon += -1.274 * sind(M - 2 * D) + 0.658 * sind(2 * D) - 0.186 * sind(Ms) - 0.059 * sind(2 * M - 2 * D) - 0.057 * sind(M - 2 * D + Ms) + 0.053 * sind(M + 2 * D) + 0.046 * sind(2 * D - Ms) + 0.041 * sind(M - Ms) - 0.035 * sind(D) - 0.031 * sind(M + Ms) - 0.015 * sind(2 * F - 2 * D) + 0.011 * sind(M - 4 * D);
+  lat += -0.173 * sind(F - 2 * D) - 0.055 * sind(M - F - 2 * D) - 0.046 * sind(M + F - 2 * D) + 0.033 * sind(F + 2 * D) + 0.017 * sind(2 * M + F);
+  const el = Math.acos(clamp(cosd(lon - S.lon) * cosd(lat), -1, 1)) / RAD;   // البعد عن الشمس
+  return { lon, lat, frac: (1 - cosd(el)) / 2 };
+}
+// اتجاه بالعالم (x شرق، y فوك، z جنوب) من المطلع والميل
+function dirOf(ra, dec, lst) {
+  const ha = rev(lst - ra), x = cosd(ha) * cosd(dec), y = sind(ha) * cosd(dec), z = sind(dec);
+  const xh = x * sind(LAT) - z * cosd(LAT), zh = x * cosd(LAT) + z * sind(LAT);
+  const az = rev(Math.atan2(y, xh) / RAD + 180), alt = Math.asin(clamp(zh, -1, 1)) / RAD;
+  return [cosd(alt) * sind(az), sind(alt), -cosd(alt) * cosd(az), alt];
+}
+// ⭐ ألمع نجوم سماء بابل (المطلع بالساعات، الميل بالدرجات، القدر) — المرحلة الجاية: أسماؤها البابلية
+const STARS = [[6.752,-16.72,-1.46],[14.261,19.18,-0.05],[18.616,38.78,0.03],[5.278,46.0,0.08],[5.242,-8.2,0.13],[7.655,5.23,0.34],[5.919,7.41,0.5],[19.846,8.87,0.76],[4.599,16.51,0.86],[16.49,-26.43,0.96],[13.42,-11.16,0.97],[7.755,28.03,1.14],[22.961,-29.62,1.16],[20.69,45.28,1.25],[10.139,11.97,1.35],[6.977,-28.97,1.5],[7.577,31.89,1.58],[17.56,-37.1,1.62],[5.419,6.35,1.64],[5.438,28.61,1.65],[5.604,-1.2,1.69],[5.679,-1.94,1.77],[5.533,-0.3,2.23],[12.9,55.96,1.77],[11.062,61.75,1.79],[3.405,49.86,1.79],[7.14,-26.39,1.83],[13.792,49.31,1.86],[5.992,44.95,1.9],[6.629,16.4,1.92],[2.53,89.26,1.98],[6.378,-17.96,1.98],[9.46,-8.66,1.98],[2.12,23.46,2.0],[0.727,-17.99,2.04],[18.921,-26.3,2.05],[13.399,54.93,2.04],[5.796,-9.67,2.06],[17.582,12.56,2.07],[3.136,40.96,2.12],[11.818,14.57,2.13],[0.14,29.09,2.06],[1.163,35.62,2.05],[14.845,74.16,2.08],[2.065,42.33,2.1],[0.675,56.54,2.24],[0.153,59.15,2.28],[11.031,56.38,2.37],[11.897,53.7,2.44],[12.257,57.03,3.3],[1.911,20.81,2.64],[3.791,24.11,2.87],[3.819,24.05,3.62],[3.748,24.11,3.7],[3.763,24.37,3.87],[3.772,23.95,4.18],[3.754,24.47,4.29],[21.736,9.88,2.38],[23.079,15.21,2.48],[23.063,28.08,2.42],[0.22,15.18,2.83],[20.37,40.26,2.23],[20.77,33.97,2.48],[19.512,27.96,3.08],[15.283,-9.38,2.61],[14.848,-16.04,2.75],[16.006,-22.62,2.29],[17.622,-43.0,1.86],[18.403,-34.39,1.85],[10.333,19.84,2.08],[11.235,20.52,2.56],[5.546,-17.82,2.58],[15.738,6.43,2.63],[13.036,10.96,2.83],[12.694,-1.45,2.74],[15.578,26.72,2.22],[14.75,27.07,2.37],[17.943,51.49,2.23],[21.784,-16.13,2.85],[21.526,-5.57,2.9],[3.038,4.09,2.54]];
+
+export function skyAt(t = Date.now()) {
+  const d = t / 86400000 + 2440587.5 - 2451543.5, S = sunEl(d), ut = ((t / 3600000) % 24 + 24) % 24;
+  const lst = rev(S.L + 180 + ut * 15 + LON);
+  const se = eq(S.lon, 0, d), sun = dirOf(se.ra, se.dec, lst);
+  const m = moonEl(d, S), me = eq(m.lon, m.lat, d), moon = dirOf(me.ra, me.dec, lst);
+  moon[1] -= 0.0166 * Math.cos(Math.asin(clamp(moon[1], -1, 1)));   // اختلاف المنظر (القمر قريب)
+  const stars = STARS.map(([ra, dec, mag]) => { const v = dirOf(ra * 15, dec, lst); return [v[0], v[1], v[2], mag]; }).filter((s) => s[1] > -0.02);
+  return { sun, moon, frac: m.frac, stars };
+}
+
+/* =====================================================================================
+   🧮 مصفوفات
+   ===================================================================================== */
+const V = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
+function persp(fy, asp, n, f) { const t = 1 / Math.tan(fy / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; }
+function look(e, c, u) {
+  const z = V.norm(V.sub(e, c)), x = V.norm(V.cross(u, z)), y = V.cross(z, x), o = new Float32Array(16);
+  o[0] = x[0]; o[4] = x[1]; o[8] = x[2]; o[1] = y[0]; o[5] = y[1]; o[9] = y[2]; o[2] = z[0]; o[6] = z[1]; o[10] = z[2];
+  o[12] = -V.dot(x, e); o[13] = -V.dot(y, e); o[14] = -V.dot(z, e); o[15] = 1; return o;
+}
+function mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
+function inv(m) {
+  const o = new Float32Array(16), [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+  const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  const det = 1 / (b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06);
+  o[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det; o[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det; o[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det; o[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+  o[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det; o[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det; o[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det; o[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+  o[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det; o[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det; o[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det; o[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+  o[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det; o[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det; o[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det; o[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+  return o;
+}
+function rotY(a, tx, tz) { const c = Math.cos(a), s = Math.sin(a), o = new Float32Array(16); o[0] = c; o[2] = -s; o[5] = 1; o[8] = s; o[10] = c; o[12] = tx; o[14] = tz; o[15] = 1; return o; }
+
+/* =====================================================================================
+   🧱 المدينة (الأبعاد بالمتر: x شرق، y فوك، z جنوب؛ البوابة عند z=0 ووجهها للشمال)
+   ===================================================================================== */
+const MAT = {
+  plain: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2 }, plinth: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2, tint: 0.72 },
+  lapis: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2 }, peacock: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2 },
+  frieze: { tw: 5.2, th: 2.6, gloss: 1, relief: 5 }, gate: { tw: 5.2, th: 5.2, gloss: 1, relief: 5 }, band: { tw: 5.2, th: 0.65, gloss: 1, relief: 4 },
+  plaque: { tw: 3.6, th: 4.0, gloss: 1, relief: 3 }, pave: { tw: 2.1, th: 2.1, gloss: 0.1, relief: 1.6 }, brec: { tw: 0.66, th: 0.66, gloss: 0.3, relief: 1.6 },
+  cedar: { tw: 1.0, th: 2.0, gloss: 0.12, relief: 1.2 }, sand: { tw: 1.32, th: 0.66, gloss: 0.02, relief: 0.6, tint: 0.92 },
+};
+export const DIM = { streetW: 8, wallT: 6, wallH: 12, len: 190, gateW: 13.2, gateH: 14.73, gateD: 4.38, towerF: -1.2, archR: 2.25, archY: 5.5, midH: 12.4 };
+
+function buildCity() {
+  const G = {}, pick = [], box6 = [];
+  const push = (m, p, n, u) => (G[m] ||= []).push(p[0], p[1], p[2], n[0], n[1], n[2], u[0], u[1]);
+  const tri = (m, a, b, c, n, ua, ub, uc) => { push(m, a, n, ua); push(m, b, n, ub); push(m, c, n, uc); };
+  // جدار عمودي من p0 لـ p1 (u يزيد من p0 لـ p1 بالمتر/عرض النسيج)
+  const vw = (m, x0, z0, x1, z1, y0, y1, n, uo = 0, vo = 0) => {
+    const T = MAT[m], L = Math.hypot(x1 - x0, z1 - z0), u0 = uo / T.tw, u1 = (uo + L) / T.tw, v0 = (y0 - vo) / T.th, v1 = (y1 - vo) / T.th;
+    tri(m, [x0, y0, z0], [x1, y0, z1], [x1, y1, z1], n, [u0, v0], [u1, v0], [u1, v1]);
+    tri(m, [x0, y0, z0], [x1, y1, z1], [x0, y1, z0], n, [u0, v0], [u1, v1], [u0, v1]);
+  };
+  const hz = (m, x0, z0, x1, z1, y, n = [0, 1, 0]) => {
+    const T = MAT[m], a = [x0 / T.tw, z0 / T.th], b = [x1 / T.tw, z1 / T.th];
+    tri(m, [x0, y, z0], [x1, y, z0], [x1, y, z1], n, [a[0], a[1]], [b[0], a[1]], [b[0], b[1]]);
+    tri(m, [x0, y, z0], [x1, y, z1], [x0, y, z1], n, [a[0], a[1]], [b[0], b[1]], [a[0], b[1]]);
+  };
+  // صندوق: كل وجه متوجّه صح من برّه (النسيج مو مقلوب)
+  const box = (m, x0, y0, z0, x1, y1, z1, f = "nsewt", mt) => {
+    const M2 = mt || m;
+    if (f.includes("n")) vw(m, x1, z0, x0, z0, y0, y1, [0, 0, -1]);
+    if (f.includes("s")) vw(m, x0, z1, x1, z1, y0, y1, [0, 0, 1]);
+    if (f.includes("w")) vw(m, x0, z0, x0, z1, y0, y1, [-1, 0, 0]);
+    if (f.includes("e")) vw(m, x1, z1, x1, z0, y0, y1, [1, 0, 0]);
+    if (f.includes("t")) hz(M2, x0, z0, x1, z1, y1);
+  };
+  // شرافات بابلية مدرّجة (3 درجات) على طول حافة
+  const merlons = (m, a0, a1, fixed, axis, y, dir = 1, step = 1.45) => {
+    for (let a = a0 + 0.5; a + 1.0 <= a1; a += step) {
+      const s = [[1.0, 0.45], [0.66, 0.4], [0.32, 0.36]]; let yy = y;
+      for (const [w, h] of s) {
+        const c = a + 0.5, lo = c - w / 2, hi = c + w / 2;
+        if (axis === "z") box(m, fixed - (dir > 0 ? 0 : 0.6), yy, lo, fixed + (dir > 0 ? 0.6 : 0), yy + h, hi, "nsewt");
+        else box(m, lo, yy, fixed - (dir > 0 ? 0 : 0.6), hi, yy + h, fixed + (dir > 0 ? 0.6 : 0), "nsewt");
+        yy += h;
+      }
+    }
+  };
+  const D = DIM, W = D.streetW, z0 = -D.len, zg = D.towerF;
+  /* --- الرصيف: حجر جيري بالنص وبريشيا عالحواف --- */
+  hz("pave", -5, z0, 5, D.gateD + 6, 0);
+  hz("brec", -W, z0, -5, D.gateD + 6, 0); hz("brec", 5, z0, W, D.gateD + 6, 0);
+  hz("sand", -90, -260, 90, 60, -0.3);
+  pick.push({ k: "street", t: "floor" });
+  /* --- جداري الشارع: أبراج تتناوب ويا جدار، والأسود على الجدار --- */
+  const towers = []; for (let zc = -10; zc > z0 + 6; zc -= 20) towers.push(zc);
+  for (const side of [-1, 1]) {
+    const xi = side * W, xo = side * (W + D.wallT), nI = [-side, 0, 0];
+    box("plain", Math.min(xi, xo), 0, z0, Math.max(xi, xo), D.wallH, zg, "t");
+    box6.push([Math.min(xi, xo), 0, z0, Math.max(xi, xo), D.wallH, zg]);
+    // الوجه الداخلي: قاعدة + شريط الأسود + تزجيج + طابوق عادي — مقطّع بين الأبراج
+    const cuts = [zg, ...towers.flatMap((zc) => [zc + 2, zc - 2]), z0];
+    for (let i = 0; i < cuts.length; i += 2) {
+      const za = cuts[i], zb = cuts[i + 1];   // za جنوب، zb شمال
+      vw("plinth", xi, za, xi, zb, 0, 0.9, nI);
+      vw("frieze", xi, za, xi, zb, 0.9, 3.5, nI, -za, 0.9);
+      vw("peacock", xi, za, xi, zb, 3.5, 4.2, nI);
+      vw("plain", xi, za, xi, zb, 4.2, D.wallH, nI);
+    }
+    for (const zc of towers) {
+      const xt = xi - side * 1.0, zs = zc + 2, zn = zc - 2;
+      vw("plinth", xt, zs, xt, zn, 0, 0.9, nI); vw("band", xt, zs, xt, zn, 0.9, 1.55, nI); vw("peacock", xt, zs, xt, zn, 1.55, 4.2, nI); vw("plain", xt, zs, xt, zn, 4.2, 14, nI);
+      vw("plain", xi, zs, xt, zs, 0, 14, [0, 0, 1]); vw("plain", xt, zn, xi, zn, 0, 14, [0, 0, -1]);
+      hz("plain", Math.min(xt, xi), zn, Math.max(xt, xi), zs, 14);
+      merlons("plain", zn, zs, xt, "z", 14, -side);
+      vw("plain", xi, zn, xi, zs, D.wallH, 14, nI);
+    }
+    merlons("plain", z0, zg, xi, "z", D.wallH, -side);
+  }
+  /* --- 📜 لوح النقش على الجدار الشرقي قرب البوابة --- */
+  vw("band", W - 0.02, -2.3, W - 0.02, -6.5, 0.9, 1.55, [-1, 0, 0]);
+  vw("plaque", W - 0.03, -2.6, W - 0.03, -6.2, 1.6, 5.6, [-1, 0, 0], 0, 1.6);
+  vw("band", W - 0.02, -2.3, W - 0.02, -6.5, 5.6, 6.25, [-1, 0, 0]);
+  /* --- 🏛️ بوابة عشتار (الأمامية) --- */
+  const H = D.gateH, gd = D.gateD, R = D.archR, ay = D.archY, top = ay + R, mh = D.midH;
+  // واجهة مقسّمة شرائط: تزجيج / وردات / حيوانات / وردات / تزجيج — والحيوانات تمشي صوب الممر
+  const facade = (x0, x1, z, y0, y1, faceE) => {   // faceE: الحيوانات وجهها للشرق (الجهة الغربية)
+    const p0 = faceE ? x0 : x1, p1 = faceE ? x1 : x0, uo = faceE ? x0 : -x1, n = [0, 0, -1];
+    const st = [[y0, Math.min(y1, 0.3), "lapis"], [0.3, 0.95, "band"], [0.95, y1 - 1.35, "gate"], [y1 - 1.35, y1 - 0.7, "band"], [y1 - 0.7, y1, "lapis"]];
+    for (const [a0, b0, m] of st) { const a = Math.max(a0, y0), b = Math.min(b0, y1); if (b > a + 0.01) vw(m, p0, z, p1, z, a, b, n, uo, m === "gate" ? 0.95 : 0); }
+  };
+  for (const side of [-1, 1]) {
+    const xa = side * 6, xb = side * D.gateW, lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+    facade(lo, hi, zg, 0, H, side < 0);
+    box("lapis", lo, 0, zg, hi, H, gd, side < 0 ? "wt" : "et");
+    vw("lapis", side < 0 ? -6 : 6, zg, side < 0 ? -6 : 6, 0, 0, H, [side < 0 ? 1 : -1, 0, 0]);
+    box6.push([lo, 0, zg, hi, H, gd]);
+    merlons("lapis", lo, hi, zg, "x", H, 1);
+    // الأرصفة بجنب الممر والممر نفسه
+    const pa = side * R, pb = side * 6;
+    facade(Math.min(pa, pb), Math.max(pa, pb), 0, 0, mh, side < 0);
+    vw("lapis", pa, 0, pa, gd, 0, ay, [-side, 0, 0]);
+    box6.push([Math.min(pa, pb), 0, 0, Math.max(pa, pb), top, gd]);
+  }
+  facade(-R, R, 0, top, mh, true);
+  hz("lapis", -6, 0, 6, gd, mh);
+  merlons("lapis", -6, 6, 0, "x", mh, 1);
+  box6.push([-6, top, 0, 6, mh, gd]);
+  // القوس: نص أسطوانة جوّه الممر + المثلثات اللي بين القوس والمستطيل بالواجهة
+  const seg = 16;
+  for (let i = 0; i < seg; i++) {
+    const a0 = (i / seg) * Math.PI, a1 = ((i + 1) / seg) * Math.PI;
+    const p = (a) => [R * Math.cos(a), ay + R * Math.sin(a)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1), n = V.norm([-(x0 + x1) / 2, -((y0 + y1) / 2 - ay), 0]);
+    const T = MAT.lapis, u0 = (a0 * R) / T.tw, u1 = (a1 * R) / T.tw;
+    tri("lapis", [x0, y0, 0], [x1, y1, 0], [x1, y1, gd], n, [u0, 0], [u1, 0], [u1, gd / T.th]);
+    tri("lapis", [x0, y0, 0], [x1, y1, gd], [x0, y0, gd], n, [u0, 0], [u1, gd / T.th], [u0, gd / T.th]);
+    const corner = a1 <= Math.PI / 2 ? [R, top] : [-R, top], T2 = MAT.gate, uv = (x, y) => [(x + R) / T2.tw, (y - 0.95) / T2.th];
+    tri("gate", [x0, y0, 0], [corner[0], corner[1], 0], [x1, y1, 0], [0, 0, -1], uv(x0, y0), uv(corner[0], corner[1]), uv(x1, y1));
+  }
+  pick.push({ k: "gate", t: "plane", z: zg - 0.01, x0: -D.gateW, x1: D.gateW, y1: H });
+  /* --- الفناء والبوابة الخلفية (الأكبر) --- */
+  for (const side of [-1, 1]) {
+    const lo = side < 0 ? -D.gateW : 6, hi = side < 0 ? -6 : D.gateW;
+    box("lapis", lo, 0, gd, hi, 12, 10, side < 0 ? "et" : "wt");
+    const a = side * 4, b = side * 16, l2 = Math.min(a, b), h2 = Math.max(a, b);
+    facade(l2, h2, 10, 0, 23, side < 0); box("lapis", l2, 0, 10, h2, 23, 22, "ewst"); merlons("lapis", l2, h2, 10, "x", 23, 1);
+    box6.push([l2, 0, 10, h2, 23, 22]);
+    const c0 = side * 2.6, c1 = side * 4;
+    facade(Math.min(c0, c1), Math.max(c0, c1), 10, 0, 20, side < 0); vw("lapis", c0, 10, c0, 22, 0, 9, [-side, 0, 0]);
+  }
+  facade(-2.6, 2.6, 10, 9, 20, true); hz("lapis", -4, 10, 4, 22, 20); merlons("lapis", -4, 4, 10, "x", 20, 1);
+  hz("lapis", -2.6, 10, 2.6, 22, 9, [0, -1, 0]);
+  /* --- سور المدينة (طابوق مفخور عادي) يمتد شرق وغرب البوابة --- */
+  for (const side of [-1, 1]) {
+    const lo = side < 0 ? -80 : D.gateW, hi = side < 0 ? -D.gateW : 80;
+    box("plain", lo, 0, 0, hi, D.wallH, 8, "nt"); merlons("plain", lo, hi, 0, "x", D.wallH, 1);
+    box6.push([lo, 0, 0, hi, D.wallH, 8]);
+    for (let x = side * 24; Math.abs(x) < 78; x += side * 20) { box("plain", x - 2.5, 0, -2, x + 2.5, 14, 0, "nwet"); merlons("plain", x - 2.5, x + 2.5, -2, "x", 14, 1); }
+  }
+  /* --- 🏔️ زقّورة إيتيمينانكي بعيد بالجنوب (قاعدة 90 م وارتفاع 90 م — لوح إيساگيلا) --- */
+  const zx = -40, zz = 950; let y = 0;
+  for (const [w, h] of [[91, 33], [78, 18], [60, 6], [51, 6], [42, 6], [33, 6], [24, 15]]) { box("plain", zx - w / 2, y, zz - w / 2, zx + w / 2, y + h, zz + w / 2, "nwet"); y += h; }
+  return { G, pick, box6 };
+}
+// أبواب الأرز (درفتين) — كل وحدة تدور حول مفصلها
+function buildDoor(side) {
+  const G = [], R = DIM.archR, H = DIM.archY + R, T = MAT.cedar;
+  const x0 = side < 0 ? 0 : -R, x1 = side < 0 ? R : 0;
+  const q = (a, b, c, d, n, uv) => { for (const [p, u] of [[a, uv[0]], [b, uv[1]], [c, uv[2]], [a, uv[0]], [c, uv[2]], [d, uv[3]]]) G.push(p[0], p[1], p[2], n[0], n[1], n[2], u[0], u[1]); };
+  const u = (x, yy) => [x / T.tw, yy / T.th];
+  for (const z of [-0.09, 0.09]) q([x0, 0, z], [x1, 0, z], [x1, H, z], [x0, H, z], [0, 0, z < 0 ? -1 : 1], [u(x0, 0), u(x1, 0), u(x1, H), u(x0, H)]);
+  return new Float32Array(G);
+}
+
+/* =====================================================================================
+   🎨 الرسم (WebGL1)
+   ===================================================================================== */
+const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uVP;uniform mat4 uM;varying vec3 vP;varying vec3 vN;varying vec2 vU;
+void main(){vec4 w=uM*vec4(aP,1.);vP=w.xyz;vN=(uM*vec4(aN,0.)).xyz;vU=aU;gl_Position=uVP*w;}`;
+const FS = `#extension GL_OES_standard_derivatives : enable
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vP;varying vec3 vN;varying vec2 vU;
+uniform sampler2D uT;uniform vec2 uTx;uniform float uGl;uniform float uRl;uniform float uTint;
+uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uCam;uniform vec3 uFogC;uniform float uFog;uniform float uExp;
+uniform vec3 uBa[12];uniform vec3 uBb[12];uniform int uNB;uniform float uSh;
+float shade(vec3 p,vec3 n){if(uSh<.5||uL.y<0.)return 1.;vec3 ro=p+n*.03;vec3 rd=uL+vec3(1e-5);
+ for(int i=0;i<12;i++){if(i>=uNB)break;vec3 t0=(uBa[i]-ro)/rd,t1=(uBb[i]-ro)/rd;vec3 a=min(t0,t1),b=max(t0,t1);
+ float tn=max(max(a.x,a.y),a.z),tf=min(min(b.x,b.y),b.z);if(tf>max(tn,0.))return 0.;}return 1.;}
+void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);
+ float h=tx.a,hx=texture2D(uT,vU+vec2(uTx.x,0.)).a,hy=texture2D(uT,vU+vec2(0.,uTx.y)).a;
+ vec3 dp1=dFdx(vP),dp2=dFdy(vP);vec2 du1=dFdx(vU),du2=dFdy(vU);vec3 d2=cross(dp2,N),d1=cross(N,dp1);
+ vec3 T=d2*du1.x+d1*du2.x,B=d2*du1.y+d1*du2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));
+ float mip=max(length(fwidth(vU)/uTx),1.);float rl=uRl/mip;vec3 n=normalize(T*im*(h-hx)*rl+B*im*(h-hy)*rl+N);
+ vec3 c=pow(tx.rgb,vec3(2.2))*uTint;vec3 Vv=normalize(uCam-vP);
+ float s=shade(vP,N),nl=max(dot(n,uL),0.)*s;
+ float gl=uGl*smoothstep(.25,.4,h);vec3 Hh=normalize(uL+Vv);float sp=pow(max(dot(n,Hh),0.),90.)*gl*s;
+ float fr=pow(1.-max(dot(n,Vv),0.),5.);vec3 R=reflect(-Vv,n);vec3 env=mix(uGnd,uSky,smoothstep(-.2,.5,R.y));
+ vec3 amb=mix(uGnd,uSky,.5+.5*n.y);float ao=.62+.38*smoothstep(0.,2.2,vP.y);
+ vec3 col=c*(amb*ao+uLc*nl)+uLc*sp*1.4+env*(.03+.55*fr)*gl;
+ float d=length(uCam-vP);col=mix(col,uFogC,1.-exp(-d*uFog));col*=uExp;
+ col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
+const SKY_VS = `attribute vec2 aP;varying vec2 vQ;void main(){vQ=aP;gl_Position=vec4(aP,.9999,1.);}`;
+const SKY_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vQ;uniform mat4 uIVP;uniform vec3 uL;uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uGlow;uniform vec3 uDisk;
+uniform vec3 uMoon;uniform float uMf;uniform float uMa;uniform float uExp;
+void main(){vec4 a=uIVP*vec4(vQ,1.,1.);vec4 b=uIVP*vec4(vQ,-1.,1.);vec3 d=normalize(a.xyz/a.w-b.xyz/b.w);
+ vec3 c=mix(uHor,uZen,pow(clamp(d.y,0.,1.),.42));float mu=dot(d,uL);
+ c+=uGlow*(pow(max(mu,0.),48.)+.12*pow(max(mu,0.),5.));c+=uDisk*smoothstep(.99955,.9998,mu);
+ float mm=dot(d,uMoon);if(uMa>0.&&mm>.99985){vec3 r=normalize(cross(uMoon,vec3(0.,1.,0.)));vec3 u=cross(r,uMoon);
+  vec2 q=vec2(dot(d-uMoon,r),dot(d-uMoon,u))/.0165;float rr=dot(q,q);
+  if(rr<1.){vec3 sp=vec3(q,-sqrt(1.-rr));vec3 ls=normalize(vec3(dot(uL,r),dot(uL,u),dot(uL,uMoon)));float lit=smoothstep(-.05,.08,dot(sp,ls));
+   c=mix(c,vec3(.97,.95,.88)*1.7*uMa,lit*smoothstep(1.,.9,rr));c+=vec3(.03,.035,.05)*uMa*(1.-lit)*smoothstep(1.,.9,rr);}}
+ c=mix(c,uHor*.6,smoothstep(0.,-.12,d.y));c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
+const ST_VS = `attribute vec4 aS;uniform mat4 uVP;uniform float uK;varying float vA;void main(){gl_Position=uVP*vec4(aS.xyz*400.,1.);gl_Position.z=gl_Position.w*.99985;
+ float m=aS.w;gl_PointSize=uK*clamp(3.6-m*.75,1.,4.2);vA=clamp(1.25-m*.3,.15,1.);}`;
+const ST_FS = `precision mediump float;varying float vA;uniform float uA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q);gl_FragColor=vec4(vec3(1.,.97,.9),vA*uA*smoothstep(.25,0.,r));}`;
+
+function prog(gl, vs, fs, attrs) {
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const inf = gl.getActiveUniform(p, i), k = inf.name.replace(/\[0\]$/, ""); u[k] = gl.getUniformLocation(p, inf.name); }
+  return { p, u };
+}
+function upTex(gl, cv, aniso) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  return { t, w: cv.width, h: cv.height };
+}
+
+/* ---------- 💡 الضوء حسب الشمس الحقيقية (أو القمر بالليل) ---------- */
+function lighting(sky) {
+  const s = sky.sun, el = Math.asin(clamp(s[1], -1, 1)) / RAD, day = clamp((el + 4) / 14, 0, 1), gold = clamp(1 - Math.abs(el - 6) / 12, 0, 1) * (el > -2 ? 1 : 0);
+  const night = 1 - clamp((el + 10) / 10, 0, 1), m = sky.moon, mUp = m[1] > 0 ? 1 : 0, mf = sky.frac;
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+  let L, Lc;
+  if (el > -3) { L = V.norm([s[0], Math.max(s[1], 0.02), s[2]]); Lc = mix([2.45, 2.27, 2.05], [2.4, 1.35, 0.7], gold).map((x) => x * clamp((el + 3) / 6, 0, 1)); }
+  else { L = mUp ? V.norm([m[0], Math.max(m[1], 0.03), m[2]]) : [0.3, 0.8, -0.5]; Lc = [0.16, 0.19, 0.27].map((x) => x * (0.25 + mf * 0.9 * mUp)); }
+  const sky0 = mix([0.05, 0.07, 0.14], [0.5, 0.64, 0.92], day), skyC = mix(sky0, [0.62, 0.5, 0.48], gold * 0.45);
+  const gnd = mix([0.04, 0.045, 0.06], [0.42, 0.34, 0.24], day);
+  return {
+    L, Lc, sky: skyC.map((x) => x * 0.95), gnd: gnd.map((x) => x * 0.85), el,
+    zen: mix(mix([0.012, 0.018, 0.045], [0.05, 0.13, 0.36], day), [0.12, 0.16, 0.34], gold * 0.4),
+    hor: mix(mix([0.04, 0.05, 0.09], [0.36, 0.46, 0.62], day), [0.95, 0.56, 0.32], gold * 0.85),
+    glow: mix([0, 0, 0], [0.9, 0.62, 0.38], clamp((el + 6) / 10, 0, 1)), disk: el > -1 ? [30, 26, 20] : [0, 0, 0],
+    fog: mix(mix([0.05, 0.06, 0.1], [0.42, 0.47, 0.56], day), [0.8, 0.55, 0.38], gold * 0.6), night, starA: clamp((-el - 6) / 8, 0, 1),
+  };
+}
+
+/* =====================================================================================
+   🎬 المشهد: البناء والرسم
+   ===================================================================================== */
+async function makeScene(cv, q) {
+  const gl = cv.getContext("webgl", { antialias: q.aa, alpha: false, depth: true, powerPreference: q.tier >= 2 ? "high-performance" : "default", preserveDrawingBuffer: !!q.keep });
+  if (!gl) throw new Error("no-webgl");
+  if (!gl.getExtension("OES_standard_derivatives")) throw new Error("no-derivatives");
+  const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+  const P = prog(gl, VS, FS, ["aP", "aN", "aU"]), PS = prog(gl, SKY_VS, SKY_FS, ["aP"]), PT = prog(gl, ST_VS, ST_FS, ["aS"]);
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const big = q.tier >= 2 ? 2048 : 1024, T = {};
+  const make = [["frieze", () => TX.friezeTexture(big)], ["gate", () => TX.gateTexture(big)], ["band", () => TX.rosetteBandTexture(big / 2)],
+    ["lapis", () => TX.glazeTexture(512, TX.GLAZE.lapis, 3)], ["peacock", () => TX.glazeTexture(512, TX.GLAZE.peacock, 4)], ["plain", () => TX.plainBrickTexture(512)],
+    ["pave", () => TX.pavingTexture(512)], ["brec", () => TX.brecciaTexture(256)], ["cedar", () => TX.cedarTexture(256)], ["plaque", () => TX.plaqueTexture(512)]];
+  for (const [k, f] of make) { T[k] = upTex(gl, f(), aniso); await tick(); }
+  T.plinth = T.plain; T.sand = T.plain;
+  const city = buildCity(), bufs = [];
+  for (const [m, arr] of Object.entries(city.G)) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); bufs.push({ m, b, n: arr.length / 8 }); }
+  const doors = [-1, 1].map((s) => { const a = buildDoor(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return { s, b, n: a.length / 8 }; });
+  const tri = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const stB = gl.createBuffer();
+  const boxes = city.box6.slice(0, 11), ba = new Float32Array(36), bb = new Float32Array(36);
+  boxes.push([-DIM.archR, 0, DIM.gateD / 2 - 0.12, DIM.archR, DIM.archY + DIM.archR, DIM.gateD / 2 + 0.12]);
+  boxes.forEach((b, i) => { ba.set(b.slice(0, 3), i * 3); bb.set(b.slice(3), i * 3); });
+  const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  let sky = skyAt(q.at || Date.now()), Lt = lighting(sky), skyT = 0;
+
+  function draw(cam, t, doorA) {
+    const w = cv.width, h = cv.height; gl.viewport(0, 0, w, h);
+    if (!q.at && t - skyT > 20) { sky = skyAt(Date.now()); Lt = lighting(sky); skyT = t; }
+    const asp = w / h, fy = clamp(2 * Math.atan(Math.tan((q.fovX || 54) * RAD / 2) / asp), 50 * RAD, 82 * RAD);
+    const VP = mul(persp(fy, asp, 0.3, 1600), look(cam.e, cam.c, [0, 1, 0])), exp = 1.0 + Lt.night * 0.7;
+    // السماء
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.useProgram(PS.p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    for (let i = 1; i < 3; i++) gl.disableVertexAttribArray(i);
+    const U = PS.u; gl.uniformMatrix4fv(U.uIVP, false, inv(VP)); gl.uniform3fv(U.uL, sky.sun.slice(0, 3)); gl.uniform3fv(U.uZen, Lt.zen); gl.uniform3fv(U.uHor, Lt.hor); gl.uniform3fv(U.uGlow, Lt.glow); gl.uniform3fv(U.uDisk, Lt.disk);
+    gl.uniform3fv(U.uMoon, V.norm(sky.moon.slice(0, 3))); gl.uniform1f(U.uMf, sky.frac); gl.uniform1f(U.uMa, sky.moon[1] > -0.02 ? 1 : 0); gl.uniform1f(U.uExp, exp);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // النجوم
+    if (Lt.starA > 0.01 && q.stars) {
+      const arr = new Float32Array(sky.stars.flat()); gl.useProgram(PT.p); gl.bindBuffer(gl.ARRAY_BUFFER, stB); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.uniformMatrix4fv(PT.u.uVP, false, mul(VP, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, cam.e[0], cam.e[1], cam.e[2], 1]));
+      gl.uniform1f(PT.u.uK, Math.max(1.4, w / 300)); gl.uniform1f(PT.u.uA, Lt.starA);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.drawArrays(gl.POINTS, 0, sky.stars.length); gl.disable(gl.BLEND);
+    }
+    // المدينة
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE);
+    gl.useProgram(P.p); const u = P.u;
+    gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uL, Lt.L); gl.uniform3fv(u.uLc, Lt.Lc); gl.uniform3fv(u.uSky, Lt.sky); gl.uniform3fv(u.uGnd, Lt.gnd);
+    gl.uniform3fv(u.uCam, cam.e); gl.uniform3fv(u.uFogC, Lt.fog); gl.uniform1f(u.uFog, 0.0011); gl.uniform1f(u.uExp, exp);
+    const di = (boxes.length - 1) * 3; bb[di + 1] = doorA > 0.5 ? -1 : DIM.archY + DIM.archR; gl.uniform3fv(u.uBa, ba); gl.uniform3fv(u.uBb, bb); gl.uniform1i(u.uNB, boxes.length); gl.uniform1f(u.uSh, q.shadows ? 1 : 0);
+    gl.uniform1i(u.uT, 0); gl.activeTexture(gl.TEXTURE0);
+    const stream = (b, M) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, b); for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+      gl.uniformMatrix4fv(u.uM, false, M || I);
+    };
+    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); };
+    for (const B of bufs) { useMat(B.m); stream(B.b); gl.drawArrays(gl.TRIANGLES, 0, B.n); }
+    useMat("cedar");
+    for (const d of doors) { stream(d.b, rotY(d.s < 0 ? -doorA : doorA, d.s * DIM.archR, DIM.gateD / 2)); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
+    return VP;
+  }
+  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick };
+}
+
+/* =====================================================================================
+   🎥 الكاميرا والوقت
+   ===================================================================================== */
+const PLAN = {
+  full: { dur: 12.2, z0: -150, z1: -15, walk: [0.5, 8.6], door: [8.8, 10.4], through: [9.9, 12.0] },
+  short: { dur: 3.8, z0: -30, z1: -12, walk: [0, 1.7], door: [1.2, 2.5], through: [2.1, 3.6] },
+};
+function camAt(p, t, look) {
+  const w = ease2((t - p.walk[0]) / (p.walk[1] - p.walk[0])), th = ease((t - p.through[0]) / (p.through[1] - p.through[0]));
+  let z = p.z0 + (p.z1 - p.z0) * w; z += (6 - p.z1) * th;
+  const bob = Math.sin(t * 5.2) * 0.025 * (1 - th), sway = Math.sin(t * 0.45) * 0.5 * (1 - w);
+  const e = [sway, 1.72 + bob + 0.3 * (1 - w), z];
+  const up = 3.0 + 6.5 * ease((t - p.walk[1] + 1.8) / 2.6) * (1 - th) + 1.2 * th;
+  const auto = p.dur > 8 ? 0.34 * Math.sin(clamp((t - 1.8) / 5.6, 0, 1) * Math.PI * 2) * (1 - th) : 0;
+  const yaw = (look?.yaw || 0) + auto, pit = (look?.pitch || 0);
+  const tgt = [e[0] * 0.4 + Math.sin(yaw) * 30, up + pit * 30, z + Math.cos(yaw) * 30];
+  return { e, c: tgt };
+}
+
+/* =====================================================================================
+   🖼️ الواجهة (فوك الرسم): العنوان، السطور، التخطّي، البطاقات
+   ===================================================================================== */
+function cardHTML(k) {
+  const c = CARDS[k]; if (!c) return "";
+  const lines = c.lines ? `<div class="bg-ln" dir="ltr">${c.lines.map(([a, b]) => `<div><code>${esc(a)}</code><span dir="rtl">${esc(b)}</span></div>`).join("")}</div>` : "";
+  return `<div class="bg-c-h"><i>${c.i}</i><div><b>${esc(c.t)}</b><small>${esc(c.s)}</small></div><button type="button" class="bg-x" aria-label="سد">✕</button></div>
+    <ul>${c.p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${lines}
+    <p class="bg-now"><b>وين هسه؟</b> ${esc(c.now)}</p>
+    <details class="bg-src"><summary>📚 المصادر</summary>${c.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details>`;
+}
+// شنو اللي انضغط؟ شعاع من الكاميرا (أسد، نقش، بوابة، رصيف، طابوق)
+function hitTest(VP, w, h, x, y) {
+  const iv = inv(VP), nx = (x / w) * 2 - 1, ny = 1 - (y / h) * 2;
+  const a = iv, p = (z) => { const v = [nx, ny, z, 1], o = [0, 0, 0, 0]; for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[r] += a[k * 4 + r] * v[k]; return [o[0] / o[3], o[1] / o[3], o[2] / o[3]]; };
+  const o = p(-1), d = V.norm(V.sub(p(1), o)); let best = null;
+  const hit = (t, k) => { if (t > 0 && (!best || t < best.t)) best = { t, k }; };
+  for (const s of [-1, 1]) { const x0 = s * DIM.streetW, t = (x0 - o[0]) / d[0], yy = o[1] + d[1] * t, zz = o[2] + d[2] * t; if (zz < DIM.towerF && zz > -DIM.len && yy > 0) hit(t, s > 0 && zz > -6.5 && zz < -2.3 && yy > 0.9 && yy < 6.25 ? "plaque" : yy < 3.5 && yy > 0.9 ? "lion" : "brick"); }
+  { const t = (DIM.towerF - o[2]) / d[2], xx = o[0] + d[0] * t, yy = o[1] + d[1] * t; if (Math.abs(xx) < DIM.gateW && yy > 0 && yy < DIM.gateH) hit(t, "gate"); }
+  { const t = -o[1] / d[1]; if (d[1] < 0) hit(t, "street"); }
+  return best?.k;
+}
+
+/* ---------- 📱 الجودة حسب الجهاز ---------- */
+async function quality() {
+  let tier = 1;
+  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+  if (mem >= 6 && cores >= 6) tier = 2; else if (mem <= 2 || cores <= 2) tier = 0.5;
+  // الآيفون/الآيباد ما يكشف الذاكرة والأنوية صح (خصوصية سفاري) — كرت شاشته قوي، فما ننزله تحت المتوسط
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) tier = Math.max(tier, 1);
+  try { const b = await navigator.getBattery?.(); if (b && !b.charging && b.level < 0.2) tier = Math.min(tier, 0.5); } catch {}
+  if (navigator.connection?.saveData) tier = Math.min(tier, 0.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, tier >= 2 ? 2 : tier >= 1 ? 1.5 : 1);
+  return { tier, dpr, aa: tier >= 1, shadows: tier >= 1, stars: tier >= 0.5 };
+}
+
+let OPEN = null;
+/**
+ * يشغّل الدخول. mode: "full" (أول مرة) أو "short" (كل يوم مرة) أو "still" (صورة ثابتة).
+ * يرجع Promise ينحل لما الدخول يخلص أو يتخطّاه الطالب.
+ */
+export function enterGate({ mode = "full", at = 0, debug = null } = {}) {
+  if (OPEN) return OPEN.done;
+  if (reduceMotion() && !debug) mode = "still";
+  const root = document.createElement("div");
+  root.className = "bab-gate"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "الدخول لبابل من بوابة عشتار"); root.dir = "rtl";
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="bg-veil"></div>
+    <div class="bg-top"><b class="bg-k">بابِلِم</b><span>بابل · القرن السادس قبل الميلاد</span></div>
+    <div class="bg-cap" aria-live="polite"></div>
+    <div class="bg-bot"><span class="bg-hint">👆 اضغط على أي أثر يطلعلك شنو هو ومن وين · واسحب حتى تتلفّت</span><button type="button" class="bg-skip">تخطّي ←</button></div>
+    <div class="bg-card" hidden></div>`;
+  document.body.appendChild(root);
+  const cv = root.querySelector("canvas"), cap = root.querySelector(".bg-cap"), card = root.querySelector(".bg-card"), veil = root.querySelector(".bg-veil");
+  let resolve; const done = new Promise((r) => (resolve = r));
+  let alive = true, raf = 0, sc = null, t0 = 0, paused = 0, pauseAt = 0, VP = null, look = { yaw: 0, pitch: 0 }, slow = 0, frames = 0, ftSum = 0, lastNow = 0;
+  const plan = PLAN[mode === "still" ? "short" : mode] || PLAN.full;
+  const finish = () => {
+    if (!alive) return; alive = false; cancelAnimationFrame(raf);
+    root.classList.add("out"); setTimeout(() => { root.remove(); try { sc?.gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {} }, 650);
+    OPEN = null; resolve();
+  };
+  OPEN = { done, close: finish };
+  root.querySelector(".bg-skip").onclick = finish;
+  const onKey = (e) => { if (e.key === "Escape") { if (!card.hidden) closeCard(); else finish(); } };
+  document.addEventListener("keydown", onKey); done.then(() => document.removeEventListener("keydown", onKey));
+  const openCard = (k) => { if (!CARDS[k]) return; card.innerHTML = cardHTML(k); card.hidden = false; root.classList.add("carded"); if (!paused) { paused = 1; pauseAt = performance.now(); } card.querySelector(".bg-x").onclick = closeCard; };
+  const closeCard = () => { card.hidden = true; root.classList.remove("carded"); if (paused) { t0 += performance.now() - pauseAt; paused = 0; } };
+  // سحب = تلفت، ضغطة = بطاقة الأثر
+  let down = null;
+  cv.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, yaw: look.yaw, pitch: look.pitch, m: 0 }; });
+  cv.addEventListener("pointermove", (e) => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 8) down.m = 1; look.yaw = clamp(down.yaw - dx * 0.004, -0.9, 0.9); look.pitch = clamp(down.pitch - dy * 0.003, -0.25, 0.5); });
+  cv.addEventListener("pointerup", (e) => {
+    const d0 = down; down = null; if (!d0 || d0.m || !VP) return;
+    const r = cv.getBoundingClientRect(), k = hitTest(VP, r.width, r.height, e.clientX - r.left, e.clientY - r.top); if (k) openCard(k);
+  });
+  (async () => {
+    const q = await quality(); q.keep = !!debug; if (debug) Object.assign(q, debug.q || {});
+    const size = () => { const r = root.getBoundingClientRect(); cv.width = Math.round(r.width * q.dpr); cv.height = Math.round(r.height * q.dpr); };
+    size(); if (!debug) { addEventListener("resize", size); done.then(() => removeEventListener("resize", size)); }
+    try { sc = await makeScene(cv, { ...q, at }); } catch (e) { console.warn("[بابل]", e); flat(); return; }
+    cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); finish(); });
+    if (!alive) return;
+    root.classList.add("on");
+    if (debug) { await new Promise((r) => setTimeout(r, 400)); size(); const tt = debug.t ?? 6; const c = debug.cam || camAt(plan, tt, look), dA = 1.45 * ease((tt - plan.door[0]) / (plan.door[1] - plan.door[0])); VP = sc.draw(c, 0, dA); veil.style.opacity = 0; showCaps(tt); if (debug.diag) debug.diag(sc, cv); if (debug.card) openCard(debug.card); root.dataset.ready = "1"; return; }
+    if (mode === "still") { const c = camAt(PLAN.short, 0.4, look); VP = sc.draw(c, 0, 0); veil.style.opacity = 0; showCaps(9); setTimeout(finish, 2800); return; }
+    t0 = performance.now();
+    const loop = (now) => {
+      if (!alive) return; raf = requestAnimationFrame(loop);
+      if (paused) return;
+      const t = (now - t0) / 1000, c = camAt(plan, t, look), dA = 1.45 * ease((t - plan.door[0]) / (plan.door[1] - plan.door[0]));
+      VP = sc.draw(c, t, dA);
+      // ثقيل؟ (الوقت بين الإطارات) ننزّل الدقة وحدها، وإذا بعده ثقيل نطفي الظلال والنجوم
+      frames++; if (frames > 8) { ftSum += now - (lastNow || now); if (frames === 38) { const avg = ftSum / 30; if (avg > 24 && slow < 2) { slow++; q.dpr = Math.max(0.7, q.dpr * 0.72); size(); if (avg > 40 || slow === 2) { q.shadows = false; q.stars = false; } } frames = 8; ftSum = 0; } }
+      lastNow = now;
+      veil.style.opacity = String(clamp(1 - t / 0.7, 0, 1) + clamp((t - (plan.dur - 1.0)) / 0.8, 0, 1));
+      veil.classList.toggle("white", t > plan.dur - 1.2);
+      showCaps(t);
+      if (t > plan.dur) finish();
+    };
+    raf = requestAnimationFrame(loop);
+  })();
+  // تلفون بدون WebGL (أو «تقليل الحركة» وفشل الرسم): البوابة كرسمة ثابتة وتختفي وحدها
+  function flat() {
+    if (!alive) return;
+    root.classList.add("on", "flat"); veil.style.opacity = 0;
+    const f = document.createElement("div"); f.className = "bg-flat"; f.innerHTML = gateArt("hero"); root.insertBefore(f, cv.nextSibling);
+    showCaps(9); setTimeout(finish, 2800);
+  }
+  const vis = () => { if (document.hidden) finish(); };
+  document.addEventListener("visibilitychange", vis); done.then(() => document.removeEventListener("visibilitychange", vis));
+  let capK = "";
+  function showCaps(t) {
+    if (mode === "short") return;
+    const c = CAPTIONS.find((x) => t >= x.at && t < x.to), k = c ? c.k : "";
+    if (k === capK) return; capK = k;
+    cap.classList.remove("on"); if (!c) return;
+    setTimeout(() => { cap.innerHTML = `<button type="button" data-k="${c.k}">${esc(c.tx)} <i>ⓘ</i></button>`; cap.querySelector("button").onclick = () => openCard(c.k); cap.classList.add("on"); }, 160);
+  }
+  return done;
+}
+export const gateOpen = () => !!OPEN;

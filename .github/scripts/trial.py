@@ -25,7 +25,7 @@ W, H = 390, 844
 # ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
-    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
@@ -775,6 +775,9 @@ def j_whatsnew(B, ctx):
     tryit("srch", "document.querySelector('#sheet-root.open #sq')", "«ابحث»"); close_sheet(p)
     tryit("eli", "document.querySelector('.rdl')", "«افتح دفتري»")
     p.js("(async () => { (await import('/js/reader.js')).back && 0; history.back(); return 1; })()"); p.pump(0.8)
+    tryit("bab", "document.documentElement.dataset.skin === 'babylon' && document.querySelector('.bab-gate')", "«🏛️ ادخل بابل»")
+    p.wait("!document.querySelector('.bab-gate')", 10, "البوابة ما تسكّرت وحدها (بدون WebGL)")
+    p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     # انشافت ← البطاقة ما ترجع
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
     if p.count("#newcard .wn-card"): raise TrialError("بطاقة «شنو الجديد» رجعت بعد ما الطالب شاف الورقة")
@@ -802,6 +805,50 @@ def j_whatsnew(B, ctx):
     p2.wait("(document.querySelector('#sheet-root.open #cmp input[name=title]') || {}).value === '🆕 أدوات جديدة بالمنصة' && document.querySelector('#sheet-root #cmp textarea[name=body]').value.includes('«ليش؟» لكل خيار')", 10, "مسودة التبليغ ما انفتحت بالأدوات الجديدة")
     if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
+
+@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة (والرسمة الثابتة بدون WebGL)، التخطّي، زر التحية، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
+def j_babylon(B, ctx):
+    for dark in (False, True):
+        p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
+        if p.count('.hello .sk-tog [data-skin]') != 3: raise TrialError("زر شكل المنصة لازم بيه 3 خيارات")
+        p.click('.hello .sk-tog [data-skin="babylon"]', "«بابِلِم»")
+        p.wait("document.documentElement.dataset.skin === 'babylon' && localStorage.getItem('mucom50.skin') === 'babylon'", 5, "وضع «بابِلِم» ما تطبّق")
+        p.wait("document.querySelector('.bab-gate')", 5, "الدخول من بوابة عشتار ما طلع")
+        p.wait("document.querySelector('.bab-gate .bg-flat svg') || (document.querySelector('.bab-gate.on canvas') && !document.querySelector('.bab-gate .bg-flat'))", 15, "البوابة ما انرسمت (ولا رسمتها الثابتة)")
+        p.no_scroll("البوابة"); p.shot("bab_gate_dk" if dark else "bab_gate")
+        p.click(".bab-gate .bg-skip", "«تخطّي»"); p.wait("!document.querySelector('.bab-gate')", 6, "«تخطّي» ما سكّر البوابة")
+        p.wait("document.querySelector('.hello-art svg') && getComputedStyle(document.querySelector('.hello-gate')).display !== 'none'", 8, "رسمة البوابة أو زرها ما طلعوا بالتحية")
+        p.no_scroll("الرئيسية بـ«بابِلِم»"); p.shot("bab_home_dk" if dark else "bab_home")
+        for tb in ("lectures", "qbank", "info", "study"):
+            p.click(f'[data-tab="{tb}"]'); p.pump(0.6); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
+        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+        p.click(".hello-gate", "«🏛️ ادخل من بوابة عشتار»"); p.wait("document.querySelector('.bab-gate')", 5, "زر البوابة ما فتحها")
+        p.js("(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return 1; })()")
+        p.wait("!document.querySelector('.bab-gate')", 6, "Escape ما سكّر البوابة")
+        p.errors("بابِلِم" + (" (ليلي)" if dark else ""))
+    # 🏷️ كل بطاقة: عنوان، نقاط، «وين هسه»، ومصدر https — والسطور اللي تطلع وكت المشي تأشر على بطاقة موجودة
+    bad = p.js("""(async () => { const { CARDS, CAPTIONS } = await import('/js/babdata.js');
+      const b = Object.entries(CARDS).filter(([k, c]) => !c.t || !c.s || !(c.p || []).length || !c.now || !(c.src || []).length || c.src.some(([t, u]) => !t || !/^https:\\/\\//.test(u))).map(([k]) => k);
+      return b.concat(CAPTIONS.filter((x) => !CARDS[x.k]).map((x) => 'cap:' + x.k)); })()""")
+    if bad: raise TrialError(f"بطاقات «بابِلِم» ناقصة: {bad}")
+    # 🌙☀️ السماء الحقيقية: بدر 24/12/2026 01:28 ومحاق 9/12 00:51 (UTC)، وشمس ظهر 13/12 ببابل ≈ 34°
+    fr = p.js("(async () => { const b = await import('/js/babylon.js'); const s = b.skyAt(Date.parse('2026-12-13T08:50:00Z')); return [b.skyAt(Date.parse('2026-12-24T01:28:00Z')).frac, b.skyAt(Date.parse('2026-12-09T00:51:00Z')).frac, Math.asin(s.sun[1]) * 180 / Math.PI]; })()")
+    if not (fr[0] > 0.985 and fr[1] < 0.015 and 33 < fr[2] < 35.5): raise TrialError(f"حساب السماء غلط: {fr}")
+    # 🗓️ مرة باليوم، وما يطلع وحده بأيام الامتحانات (امتحان خلال 3 أيام)
+    q = Page(B, B.new_ctx()); login(q, "student")
+    q.js("(() => { localStorage.setItem('mucom50.skin', 'babylon'); document.documentElement.dataset.skin = 'babylon'; localStorage.setItem('mucom50.skin.seenB', '1'); return 1; })()")
+    ex = q.js("(async () => { const L = await (await import('/js/timetable.js')).examsFor(); return L.length ? [L[0].at, L[L.length - 1].endAt] : null; })()")
+    if ex:
+        q.clock(ex[0] - 864e5); q.js("(() => { localStorage.removeItem('mucom50.bab.gate'); return 1; })()")
+        q.js("(async () => { await (await import('/js/skin.js')).maybeGate(); return 1; })()"); q.pump(0.6)
+        if q.count(".bab-gate"): raise TrialError("الدخول طلع وحده بيوم قبل امتحان (لازم يهدأ بأيام الامتحانات)")
+        q.clock(ex[1] + 6 * 864e5)
+    q.js("(() => { localStorage.removeItem('mucom50.bab.gate'); return 1; })()")
+    q.js("(async () => { await (await import('/js/skin.js')).maybeGate(); return 1; })()"); q.wait("document.querySelector('.bab-gate')", 6, "الدخول القصير ما طلع أول فتحة باليوم")
+    q.wait("!document.querySelector('.bab-gate')", 10, "الدخول القصير ما تسكّر")
+    q.js("(async () => { await (await import('/js/skin.js')).maybeGate(); return 1; })()"); q.pump(0.6)
+    if q.count(".bab-gate"): raise TrialError("الدخول القصير طلع مرتين بنفس اليوم")
+    q.errors("بابِلِم (مرة باليوم)")
 
 def as_role(p, role):   # تبديل الدور بنفس الصفحة (نفس البيانات التجريبية)
     want = {"student": "طالب", "rep": "ممثل"}[role]
