@@ -65,8 +65,8 @@
 .dc-trap{background:var(--dc-clay-soft);border:1px solid var(--dc-clay)}
 .dc-clin{background:var(--dc-card);border:1px dashed var(--dc-petrol)}
 .dc-ext{background:var(--dc-card);border-inline-start:4px solid var(--dc-clay);border-top:1px solid var(--dc-line);border-bottom:1px solid var(--dc-line);border-inline-end:1px solid var(--dc-line)}
-.dc-key>b,.dc-mech>b,.dc-trap>b,.dc-clin>b,.dc-ext>b{display:block;font-size:12.5px;letter-spacing:.02em;margin-bottom:2px}
-.dc-ext small{display:block;font-size:11.5px;color:var(--dc-muted);margin:-2px 0 4px}
+.dc-key>b:first-child,.dc-mech>b:first-child,.dc-trap>b:first-child,.dc-clin>b:first-child,.dc-ext>b:first-child{display:block;font-size:12.5px;letter-spacing:.02em;margin-bottom:2px}
+.dc-ext>small{display:block;font-size:11.5px;color:var(--dc-muted);margin:-2px 0 4px}
 .dc-pf{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 12px;border-top:1px solid var(--dc-line)}
 .dc-pf button{border:1px solid var(--dc-line);background:var(--dc-bg);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600}
 .dc-pf button.on{border-color:var(--dc-petrol);background:var(--dc-petrol);color:#fff}
@@ -148,7 +148,7 @@
   .dcp-ar .dc-clin{border:.5pt dashed #315B5A}
   .dcp-ar .dc-key{border:.5pt solid #D9DED7}
   .dcp-ar .dc-ext{border-right:2pt solid #A8694D;background:#fff}
-  .dcp-ar .dc-ext small{display:block;font-size:7.5pt;color:#686A68}
+  .dcp-ar .dc-ext>small{display:block;font-size:7.5pt;color:#686A68}
   .dcp-ft{display:flex;justify-content:space-between;gap:6mm;border-top:.5pt solid #D9DED7;padding-top:1.5mm;margin-top:2mm;font-size:7.5pt;color:#686A68}
   .dcp-rv{direction:rtl;font-size:10.5pt;line-height:1.75}
   .dcp-rv h3{font-size:12.5pt;color:#315B5A;margin:3mm 0 1.5mm;break-after:avoid}
@@ -159,3 +159,14 @@
   .dcp-cover h2{font-size:15pt;color:#315B5A;margin:4mm 0 2mm;direction:ltr}
   .dcp-cover p{font-size:10pt;color:#686A68;margin:1mm 0}
 }
+/* 🔎 فحص المطابقة بالمسودة (للمراجع) */
+.dc .dc-qc{margin:0 0 12px;padding:10px 12px;border:1px dashed var(--dc-line);border-radius:12px;background:var(--dc-card);font-size:.82rem;line-height:1.7}
+.dc .dc-qc summary{cursor:pointer}
+.dc .dc-qc ul{margin:8px 0 4px;padding-inline-start:18px}
+.dc .dc-qc li{margin:3px 0}
+.dc .dc-qc a{color:var(--dc-petrol);font-weight:700}
+.dc .dc-qc code{font:500 .76rem/1.4 ui-monospace,monospace;background:color-mix(in srgb,var(--dc-line) 45%,transparent);padding:0 4px;border-radius:4px;overflow-wrap:anywhere}
+.dc .dc-qc p{margin:6px 0 0;color:var(--dc-muted)}
+.dc bdi.dc-nw,#dc-print bdi.dc-nw{white-space:nowrap}
+.dc .dc-tbl bdi.dc-nw,#dc-print .dcp-tbl bdi.dc-nw{white-space:normal}
+.dc .dc-tbl td,.dc .dc-tbl th{overflow-wrap:break-word}

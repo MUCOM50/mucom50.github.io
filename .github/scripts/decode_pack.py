@@ -48,6 +48,7 @@ def check(P, quiet=False):
                 if len(ks) != 1: err.append(f"ص {p} {side}[{j}]: نوع واحد من {sorted(kinds)}")
                 if "fig" in b and not (isinstance(b["fig"], list) and len(b["fig"]) == 4 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in b["fig"]) and b["fig"][0] < b["fig"][2] and b["fig"][1] < b["fig"][3]):
                     err.append(f"ص {p} fig لازم [x0,y0,x1,y1] بين 0 و 1")
+        if "t" in pg and not (isinstance(pg["t"], str) and pg["t"].strip()): err.append(f"ص {p}: t (عنوان التنقّل) لازم نص")
         if not pg.get("orig") and not pg.get("en"): err.append(f"ص {p}: ماكو مصدر إنگليزي (وما معلّمة orig)")
         if not pg.get("ar"): err.append(f"ص {p}: ماكو شرح عراقي")
         r = pg.get("recall")
@@ -66,16 +67,16 @@ def check(P, quiet=False):
         print(f"✓ {P['id']}: {len(L)} صفحة · {n_ar} قطعة شرح · {n_fig} صورة · ملف المراجعة {len(rv)} قسم")
 
 # ---------- المرحلة 7: مطابقة المصدر حرفياً ----------
-TOK = re.compile(r"[A-Za-z][A-Za-z0-9'’\-]*|\d+(?:\.\d+)?")
+TOK = re.compile(r"[A-Za-z][A-Za-z0-9'’]*|\d+(?:\.\d+)?")   # الشارحة (-) فاصل: «disease-\nmodifying» بالـ PDF = «disease-modifying»
 def toks(s): return [t.lower().replace("’", "'") for t in TOK.findall(s or "")]
 def en_text(pg):
     out = []
     for b in pg.get("en") or []:
-        for k in ("h", "h4", "p", "note"):
+        for k in ("h", "h4", "p"):   # note = ملاحظة الكاتب (توثيق تصحيح)، مو من المصدر
             if k in b: out.append(b[k])
         for k in ("ul", "ol"):
-            for x in b.get(k) or []:
-                out.append(x if isinstance(x, str) else " ".join([x.get("t", "")] + list(x.get("sub") or [])))
+            for i, x in enumerate(b.get(k) or [], 1):   # الـ ol ترقّم وحدها (1. 2. …) — الرقم جزء من نص المصدر
+                out.append((f"{i} " if k == "ol" else "") + (x if isinstance(x, str) else " ".join([x.get("t", "")] + list(x.get("sub") or []))))
         for r in b.get("tbl") or []: out.extend(str(c) for c in r)
         if "fig" in b and b.get("cap"): out.append(b["cap"])
     return re.sub(r"\*\*", "", " ".join(out))
@@ -99,7 +100,11 @@ def qc(P, pdf):
     for p, ns, m, miss, extra in rows:
         flag = "✓" if m == 0 and not extra else "⚠️"
         print(f"  {flag} ص {p}: {ns} كلمة بالمصدر · ناقص {m}" + (f" {miss}" if miss else "") + (f" · زايد {extra}" if extra else ""))
-    P["qc"] = {"src_words": total_src, "missing": total_miss, "pages": len(rows)}
+    flags = [{"p": p, "miss": miss, "extra": extra} for p, ns, m, miss, extra in rows if m or extra]
+    P["qc"] = {"src_words": total_src, "missing": total_miss, "pages": len(rows), "flags": flags, "sha": sha[:12]}
+    for f in flags:   # الكاتب يشوف الملاحظات الموثّقة جنب كل فرق
+        notes = [b["note"] for pg in P["lecture"] if pg["p"] == f["p"] for b in pg.get("en") or [] if "note" in b]
+        print(f"  📝 ص {f['p']}: " + (" | ".join(notes) if notes else "⚠️ فرق بدون ملاحظة موثّقة"))
     print(f"المجموع: ناقص {total_miss} من {total_src} كلمة")
     return P
 

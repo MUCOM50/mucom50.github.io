@@ -127,13 +127,34 @@ export function dueCount() {
 }
 
 /* ---------- الكتابة: نص آمن + **غامق** ---------- */
-const fmt = (s) => esc(String(s == null ? "" : s)).replace(/\*\*([^*]+?)\*\*/g, "<b>$1</b>");
 const AR = /[\u0600-\u06FF]/;
+// الشرح العربي فيه مصطلحات إنگليزية: كل مقطع إنگليزي (كلمات + أرقام + ↑↓ + أقواس إنگليزية + «→» بيناتها) يصير <bdi dir="ltr"> مستقل،
+// فالسطر يبقى يتقرا من اليمين: الأسهم برّا المقاطع «←» (ويّا القراءة)، وجوّاها «→»، و«≥ 36» ما تنقلب «≤».
+const LT = "A-Za-z\\u00C0-\\u024F\\u0370-\\u03FF\\u1D00-\\u1DBF", SUPS = "⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉½";
+const W_ = `[${LT}][${LT}0-9${SUPS}'’\\-/]*(?:\\.(?=[0-9${LT}])[${LT}0-9${SUPS}'’\\-/]*)*:?`;
+const N_ = `[<>≥≤~±]?\\s?\\d+(?:[.,:–\\-/]\\d+)*(?:\\s?%)?`;
+const NX = `(?:[<>≥≤~±]\\s?\\d+(?:[.,:–\\-/]\\d+)*|\\d+(?:[.,:–\\-/]\\d+)+)(?:\\s?%)?|\\d+\\s?%`;   // رقم «يحتاج» عزل: مقارنة، مدى، كسر، نسبة
+const PA = `\\([^()\\u0600-\\u06FF]*\\)`;
+const T_ = `(?:[↑↓]\\s?)?(?:${W_}|${N_}|${PA})`, T0 = `(?:[↑↓]\\s?)?(?:${W_}|${NX}|${PA})`;
+const RUN = new RegExp(`${T0}(?:(?:\\s*[+×=&/→←]\\s*|\\s+)${T_})*`, "g");
+function bidiAr(t) {
+  let out = "", i = 0;
+  for (const m of t.matchAll(RUN)) {
+    const r = m[0].replace(/←/g, "→").replace(/([↑↓<>≥≤~±])\s/g, "$1\u00A0");   // «↑ HR» و«≥ 36» ما تنكسر بين سطرين
+    out += esc(t.slice(i, m.index).replace(/→/g, "←")) + `<bdi dir="ltr"${r.length <= 18 ? ' class="dc-nw"' : ""}>${esc(r)}</bdi>`;
+    i = m.index + m[0].length;
+  }
+  return out + esc(t.slice(i).replace(/→/g, "←"));
+}
+let RTLX = false;   // داخل الشرح العربي وجداول المراجعة: حتى السطر الإنگليزي الصافي يتعزل (مثلاً «0.5–0.9 ng/mL» ما تصير «0.9–0.5»)
+const fmt = (s) => { const t = String(s == null ? "" : s); return (RTLX || AR.test(t) ? bidiAr(t) : esc(t)).replace(/\*\*([^*]+?)\*\*/g, "<b>$1</b>"); };
+const rtl = (f) => { const o = RTLX; RTLX = true; try { return f(); } finally { RTLX = o; } };
 const dirOf = (s) => (AR.test(String(s || "")) ? "rtl" : "ltr");
 let AUTO = false;   // ملف المراجعة: كل سطر باتجاه كلامه (الصفحة: الإنگليزي LTR والشرح RTL دائماً)
 const da = (s) => (AUTO ? ` dir="${dirOf(s)}"` : "");
 const li = (x) => (typeof x === "string" ? `<li${da(x)}>${fmt(x)}</li>` : `<li${da(x && x.t)}>${fmt(x && x.t)}${x && x.sub ? `<ul>${x.sub.map(li).join("")}</ul>` : ""}</li>`);
 function table(b, cls = "dc-tbl") {
+  if (AUTO && !RTLX) return rtl(() => table(b, cls));   // جداول المراجعة RTL
   const rows = (b.tbl || []).filter(Array.isArray); if (!rows.length) return "";
   const head = b.head !== false, body = head ? rows.slice(1) : rows;
   return `<div class="dc-tw"><table class="${cls}">${head ? `<thead><tr>${rows[0].map((c) => `<th>${fmt(c)}</th>`).join("")}</tr></thead>` : ""}<tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${fmt(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -160,8 +181,9 @@ function blocks(B, pn) {
 }
 // نص الصفحة الإنگليزي (لـ 🧒 والبحث): بدون الصور
 const plain = (B) => (B || []).map((b) => (b.h || b.h4 || b.p || b.note || (b.ul || b.ol || []).map((x) => (typeof x === "string" ? x : [x.t].concat(x.sub || []).join(" "))).join(" • ") || (b.tbl || []).map((r) => (r || []).join(" | ")).join("\n") || "")).filter(Boolean).join("\n").replace(/\*\*/g, "");
-const firstH = (pg) => !!(pg.en && pg.en[0] && pg.en[0].h);   // أول عنوان يطلع برأس الصفحة بس
-const titleOf = (pg) => { const h = (pg.en || []).find((b) => b && (b.h || b.h4)); return h ? String(h.h || h.h4).replace(/\*\*/g, "") : ""; };
+// عنوان الصفحة برأسها وبالفهرس: pg.t (عنوان تنقّل، لصفحات المصدر اللي بلا عنوان) وإلا أول عنوان بالمصدر
+const firstH = (pg) => !pg.t && !!(pg.en && pg.en[0] && pg.en[0].h);   // أول عنوان يطلع برأس الصفحة بس (ما يتكرر)
+const titleOf = (pg) => { if (pg.t) return String(pg.t); const h = (pg.en || []).find((b) => b && (b.h || b.h4)); return h ? String(h.h || h.h4).replace(/\*\*/g, "") : ""; };
 
 /* ---------- الملزمة الأصلية (نفس مخزن «دفتري») ---------- */
 async function pdfOf(me) {
@@ -233,6 +255,7 @@ export async function openPkg(pkg, opt = {}) {
   const aiNote = me.draft
     ? `<div class="dc-ban draft">🧪 <b>مسودة للمراجعة (المرحلة ${+pkg.stage || 7} من 8)</b> — ما منشورة للطلاب. اكتب ملاحظتك على أي صفحة بـ«✏️»، وبالآخر «📋 انسخ ملاحظاتي» من «⋯» ودزها بالمحادثة.</div>`
     : "";
+  const qcBox = me.draft && pkg.qc ? qcHtml(pkg.qc) : "";
   const ai = `<div class="dc-ban">✍️ <b>الشرح العراقي مكتوب بالذكاء الاصطناعي</b> حسب DECODE v4.2${pkg.ok ? "، وراجعه الكادر قبل النشر" : ""}. <b>إذا يختلف ويا الملزمة، الملزمة أصح.</b>${pkg.src && pkg.src.name ? `<br><small dir="auto">المصدر: ${esc(pkg.src.name)}${pkg.src.pages ? ` · ${+pkg.src.pages} صفحة` : ""}</small>` : ""}</div>`;
   el.innerHTML = `<header class="dc-top">
       <button class="dc-i" data-a="x" aria-label="سد">✕</button>
@@ -241,7 +264,7 @@ export async function openPkg(pkg, opt = {}) {
       <button class="dc-i" data-a="more" aria-label="المزيد">⋯</button></header>
     <nav class="dc-tabs"><button data-tab="lec" class="on">ملف المحاضرة</button><button data-tab="rev">المراجعة والتدريب</button></nav>
     <div class="dc-sc">
-      <section class="dc-lec"><div class="dc-wrap">${aiNote}${ai}<div class="dc-duew"></div>
+      <section class="dc-lec"><div class="dc-wrap">${aiNote}${qcBox}${ai}<div class="dc-duew"></div>
         ${pkg.lecture.map((pg, i) => page(me, pg, i, subj)).join("")}</div></section>
       <section class="dc-rv" hidden><div class="dc-wrap">${aiNote}${review(pkg)}</div></section>
     </div>`;
@@ -258,13 +281,20 @@ export async function openPkg(pkg, opt = {}) {
   if (st.last) { const t = $(`#dc-p${st.last}`, el); if (t && st.last > 1) setTimeout(() => t.scrollIntoView({ block: "start" }), 60); }
   return me;
 }
+// 🔎 المرحلة 7 (للمراجع بالمسودة): نتيجة مطابقة الإنگليزي ويا نص الـ PDF نفسه (decode_pack.py qc)
+function qcHtml(q) {
+  const F = Array.isArray(q.flags) ? q.flags : [], ok = !q.missing && !F.length;
+  const list = (a) => (a || []).map((x) => `<code dir="ltr">${esc(x)}</code>`).join(" ");
+  return `<details class="dc-qc"${ok ? "" : " open"}><summary>🔎 <b>فحص المطابقة (المرحلة 7):</b> ${+q.src_words || 0} كلمة بالمصدر — ${ok ? "كلها مطابقة ✓" : `ناقص ${+q.missing || 0} · ${F.length} صفحة بيها فرق`}</summary>
+    ${F.length ? `<ul>${F.map((f) => `<li><a href="#" data-a="goto" data-p="${+f.p}">ص ${+f.p}</a>${f.miss && f.miss.length ? ` — بالمصدر بس: ${list(f.miss)}` : ""}${f.extra && f.extra.length ? ` — بالمكتوب بس: ${list(f.extra)}` : ""}</li>`).join("")}</ul><p>كل فرق لازم يكون موثّق بملاحظة 📝 بصفحته (تصحيح خطأ طباعي أو اتجاه كتابة)، وإلا صلّحه.</p>` : ""}</details>`;
+}
 function page(me, pg, i, subj) {
   const pn = +pg.p || i + 1, t = titleOf(pg), en = plain(pg.en), qs = me.qByPage[pn] || [];
   return `<article class="dc-pg" id="dc-p${pn}" data-p="${pn}">
     <header class="dc-ph"><span class="dc-pn">${pn}</span><b dir="ltr">${fmt(t || "Page " + pn)}</b><em class="dc-pst" aria-hidden="true"></em></header>
     ${pg.orig ? `<div class="dc-en"><figure class="dc-fig" data-fig="0,0,1,1" data-pg="${pn}"><canvas role="img" aria-label="الصفحة الأصلية ${pn}"></canvas></figure></div>`
       : `<div class="dc-en" lang="en" data-eli data-eli-text="${esc(en.slice(0, 2400))}" data-eli-ctx="${esc(subj)}">${blocks(firstH(pg) ? pg.en.slice(1) : pg.en, pn)}</div>`}
-    ${(pg.ar || []).length ? `<div class="dc-div">الشرح</div><div class="dc-ar">${blocks(pg.ar, pn)}</div>` : ""}
+    ${(pg.ar || []).length ? `<div class="dc-div">الشرح</div><div class="dc-ar">${rtl(() => blocks(pg.ar, pn))}</div>` : ""}
     <footer class="dc-pf">
       <button type="button" data-a="got">✓ فهمتها</button><button type="button" class="huh" data-a="huh">🤔 مو واضحة</button>
       ${qs.length ? `<button type="button" data-a="q">❓ أسئلة (${qs.length})</button>` : ""}
@@ -348,6 +378,7 @@ function bind(me) {
     if (a === "more") return more(me);
     if (a === "due") return recallSheet(me);
     if (a === "orig") return showOrig(me, pn);
+    if (a === "goto") { e.preventDefault(); const tg = $(`#dc-p${+t.dataset.p}`, el); if (tg) tg.scrollIntoView({ block: "start" }); return; }
     if (a === "got" || a === "huh") {
       const cur = (me.st.g[pn] || {}).s, want = a === "got" ? "ok" : "huh";
       const pgd = me.pkg.lecture.find((x) => +x.p === pn) || {};
@@ -450,6 +481,7 @@ async function printBlocks(me, B, pn) {
   }
   return out.join("");
 }
+async function printBlocksR(me, B, pn) { const o = RTLX; RTLX = true; try { return await printBlocks(me, B, pn); } finally { RTLX = o; } }
 async function printFile(me, which) {
   const P = me.pkg, title = esc(P.title || ""), note = "الشرح بالذكاء الاصطناعي حسب DECODE v4.2 · إذا يختلف ويا الملزمة، الملزمة أصح";
   toast("⏳ دا أجهّز الملف…");
@@ -461,18 +493,18 @@ async function printFile(me, which) {
     for (const pg of P.lecture) {
       const pn = +pg.p || ++i; i = pn;
       const en = pg.orig ? await figImg(me, { fig: [0, 0, 1, 1] }, pn) : await printBlocks(me, pg.en, pn);
-      html += `<section class="dcp-page">${hd(pn)}<div class="dcp-en"><p class="dcp-lbl">ENGLISH SOURCE</p>${en}</div>${(pg.ar || []).length ? `<div class="dcp-ar"><p class="dcp-lbl">الشرح العراقي</p>${await printBlocks(me, pg.ar, pn)}</div>` : ""}${ft(pn)}</section>`;
+      html += `<section class="dcp-page">${hd(pn)}<div class="dcp-en"><p class="dcp-lbl">ENGLISH SOURCE</p>${en}</div>${(pg.ar || []).length ? `<div class="dcp-ar"><p class="dcp-lbl">الشرح العراقي</p>${await printBlocksR(me, pg.ar, pn)}</div>` : ""}${ft(pn)}</section>`;
     }
   } else {
     const secs = ((P.review || {}).sections || []).filter(Boolean);
-    const body = secs.map((s) => {
+    const body = rtl(() => secs.map((s) => {
       let b = "";
       if (s.t === "recall") b = (s.items || []).map((x) => `<div class="dc-rc"><b dir="auto">${fmt(x.q)}</b><p dir="auto">${fmt(x.a)}</p></div>`).join("");
       else if (s.t === "mcq") b = (s.items || []).map((q, i) => `<div class="dc-q"><p class="dc-en"><b>${i + 1}.</b> ${fmt(q.q)}</p><div class="dc-en">${(q.o || []).map((o, k) => `${String.fromCharCode(65 + k)}. ${fmt(o)}`).join("<br>")}</div><p dir="auto"><b>✓ ${String.fromCharCode(65 + (+q.a || 0))}</b> — ${fmt(q.x || "")}</p></div>`).join("");
       else if (s.t === "cmp") b = (s.tables || [s]).map((t) => `${t.title && t !== s ? `<h4>${fmt(t.title)}</h4>` : ""}${table(t, "dcp-tbl")}`).join("");
       else b = blocks(s.blocks || (s.items ? [{ ul: s.items }] : []));
       return `<h3>${fmt(s.title || "")}</h3>${b}`;
-    }).join("");
+    }).join(""));
     html += `<section class="dcp-page">${hd(0)}<div class="dcp-rv">${body}</div>${ft("Review")}</section>`;
   }
   let box = document.getElementById("dc-print"); if (box) box.remove();
