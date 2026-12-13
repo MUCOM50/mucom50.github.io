@@ -252,7 +252,7 @@ export function render() {
   const keepScroll = $(".shell") ? scrollY : 0;
   app.innerHTML = viewShell(); bindShell(); renderTab();
   try { if (S.user && !S.guest && (S.profile.status === "approved" || isStaff())) localStorage.setItem("mucom50.hxok", JSON.stringify({ uid: S.user.uid, t: Date.now(), staff: ["admin", "assistant"].includes(S.profile.role), name: S.user.displayName || "" })); } catch {}
-  if (/^#(lec|lecture|ann|hub|duel)\/|^#sem|^#grimport|^#fihris|^#santa|^#pix\b|^#fw\b/.test(location.hash)) setTimeout(routeHash, 50);
+  if (/^#(lec|lecture|ann|hub|duel)\/|^#sem|^#grimport|^#decode=|^#fihris|^#santa|^#pix\b|^#fw\b/.test(location.hash)) setTimeout(routeHash, 50);
   if (keepScroll) scrollTo(0, keepScroll);
   resumeUpload();
   resumeMyFile();
@@ -630,6 +630,7 @@ async function routeHash() {
     if (S.anns.some((x) => x.id === m[1])) openAnn(m[1]);
     return;
   }
+  if (/^#decode=/.test(location.hash)) { const raw = location.hash; history.replaceState(null, "", location.pathname + location.search); return (await import("./decode.js")).routeLink(raw); } // 📘 مسودة DECODE للمراجعة
   if ((m = h.match(/^#grimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./grades.js")).importGradesLink(m[1]); }
   if ((m = h.match(/^#semimport=([\w-]+)/))) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).importFromLink(m[1]); }
   if (/^#sem\b/.test(h)) { history.replaceState(null, "", location.pathname + location.search); return (await import("./seminars.js")).openSeminars(); }

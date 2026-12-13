@@ -1,0 +1,27 @@
+{
+ "v": 1, "id": "trial-demo", "subj": "Trial subject", "title": "Trial DECODE lecture", "stage": 7,
+ "src": {"fid": "TRIALDECODEFID0000000000", "name": "Trial handout.pdf", "pages": 1},
+ "lecture": [
+  {"p": 1,
+   "en": [{"h": "Trial handout - Lab 1"},
+          {"ul": ["Trial fact one: item **T1** grows on the trial agar.", {"t": "Trial fact two: item T2 is the trial answer.", "sub": ["Trial sub-point."]}]},
+          {"fig": [0.05, 0.03, 0.95, 0.2], "alt": "Trial crop of the handout title", "cap": "Trial figure"},
+          {"tbl": [["Trial item", "Trial note"], ["T1", "grows on agar"], ["T2", "the answer"]]}],
+   "ar": [{"p": "Trial: هذا شرح مخترع للتجربة بس — الـ **T1** ينمو على الآگار."},
+          {"key": "Trial: الفكرة المخترعة."},
+          {"mech": ["Trial خطوة 1", "Trial خطوة 2 ← Trial نتيجة"]},
+          {"trap": "Trial: لا تخلط T1 ويا T2."},
+          {"clin": "Trial: ربط سريري مخترع."},
+          {"ext": "Trial: إضافة من برّا الملزمة.", "kind": "clar"}],
+   "recall": {"q": "Trial: شنو T2؟", "a": "Trial: الجواب المخترع."}}
+ ],
+ "review": {"sections": [
+  {"t": "integ", "title": "Trial Concept Integration", "blocks": [{"p": "Trial: ربط مخترع بين الأفكار."}]},
+  {"t": "hy", "title": "Trial High-Yield Points", "items": ["Trial point one", "Trial point two"]},
+  {"t": "cmp", "title": "Trial comparison", "tbl": [["Trial A", "Trial B"], ["Trial a1", "Trial b1"]]},
+  {"t": "mem", "title": "Trial Memory Tools", "items": ["Trial mnemonic"]},
+  {"t": "trap", "title": "Trial Exam Traps", "items": ["Trial trap"]},
+  {"t": "recall", "title": "Trial Active Recall", "items": [{"q": "Trial Q?", "a": "Trial A."}]},
+  {"t": "mcq", "title": "Trial Question Bank", "items": [{"q": "Trial MCQ: which trial item is the answer?", "o": ["Trial T1", "Trial T2", "Trial T3", "Trial T4"], "a": 1, "x": "Trial: الـ T2 هو الجواب المخترع.", "p": 1}]}
+ ]}
+}

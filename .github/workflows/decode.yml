@@ -1,0 +1,41 @@
+# 📘 نشر ملازم DECODE المعتمدة (المرحلة 8) — شوف .github/scripts/decode.py و .github/DECODE.md (محادثة «DECODE»)
+#   يشتغل لما يتغيّر طلب النشر المختوم أو مسودة، وكل ليلة (إذا مفتاح المحتوى تبدّل يعيد التشفير). بدون أي قراءة من الطلاب.
+name: decode
+on:
+  push:
+    branches: [main]
+    paths: [".github/import/decode.enc", "__/dcd/**", ".github/scripts/decode.py", ".github/workflows/decode.yml"]
+  schedule:
+    - cron: "41 22 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: decode, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check secret
+        id: chk
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; echo "FIREBASE_SA missing"; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - if: steps.chk.outputs.ok == '1'
+        name: Install locked deps (hash-verified)
+        run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - if: steps.chk.outputs.ok == '1'
+        name: Publish approved booklets
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: python3 .github/scripts/decode.py
+      - if: steps.chk.outputs.ok == '1'
+        name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A __/c/dc 2>/dev/null || true
+          git diff --cached --quiet || (git commit -qm "📘 DECODE: نسخة الملازم المنشورة" && git pull --rebase -q && git push -q)

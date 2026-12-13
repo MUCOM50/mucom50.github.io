@@ -159,6 +159,8 @@ function handoutLoader(key, fid, title, staff) {
     return bytes;
   };
 }
+// 📘 DECODE (js/decode.js): بايتات ملزمة درايف من نفس مخزن «دفتري» (تنزل مرة وحدة وتبقى بالتلفون)
+export const handoutBytes = (fid, title = "", staff = false, onP = () => {}) => handoutLoader("d:" + fid, fid, title, staff)(onP);
 export function openHandout(l, url, label = "", ctx = {}) {
   const fid = driveId(url); if (!fid) { window.open(url, "_blank", "noopener"); return; }
   const key = "d:" + fid, title = l.title || label || "الملزمة";

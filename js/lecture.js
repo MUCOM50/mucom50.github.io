@@ -79,6 +79,7 @@ export async function openLecturePage(l, ctx = {}) {
         <span class="lph-t"><small>الملزمة</small><strong dir="auto">${esc(main.label && !/^pdf$/i.test(main.label.trim()) ? main.label : "ملزمة المحاضرة")}</strong>
           <em id="lph-st">تنفتح هنا وتكتب عليها بالقلم · تنزل مرة وحدة وتبقى بتلفونك</em>${l.fileBy ? `<u class="lph-by">📤 من <bdi>${esc(l.fileBy)}</bdi> — شكراً</u>` : ""}</span>
         <span class="lph-go">افتح</span></button>` : ""}
+    ${S.guest ? "" : `<div id="lp-dc" hidden></div>`}
     ${rest.length ? `<section class="lp-sec"><h3>${main ? "ملفات ثانية" : "ملف المحاضرة"}</h3>${!main && l.fileBy ? `<p class="lph-by2">📤 من <bdi>${esc(l.fileBy)}</bdi> — شكراً</p>` : ""}<div class="fbtns">${rest.map(fileBtn).join("")}</div></section>` : ""}
     ${!files.length ? `<div class="lp-sf" id="lp-sf"><p class="lp-nofile">⏳ الكادر بعدهم ما ضافوا ملف لهالمحاضرة.</p></div>` : ""}
     <div class="lp-tools">
@@ -104,6 +105,7 @@ export async function openLecturePage(l, ctx = {}) {
     e.preventDefault(); openRd(a.getAttribute("href"), a.dataset.lb);
   });
   const hero = $("#lp-hero", b); if (hero) hero.onclick = () => openRd(hero.dataset.href, hero.dataset.lb);
+  if (!S.guest) import("./decode.js").then((D) => D.mountLecture($("#lp-dc", b), l)).catch(() => {}); // 📘 DECODE
   // حالة الملزمة ودفتر المحاضرة: من التلفون (IndexedDB) — صفر قراءات، وتتحدّث لما تسد «دفتري»
   const fid = main ? dId(main.url) : "";
   const status = async () => {

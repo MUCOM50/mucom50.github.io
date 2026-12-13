@@ -40,6 +40,7 @@ COVER = {
     "js/rt.js": "load", "js/diag.js": "load", "js/overlay.js": "load", "js/annimg.js": "load", "js/santa.js": "load", "js/xmas.js": "load",
     "js/xmas3d.js": "load", "js/xmasfun.js": "load", "js/xmasgames.js": "load", "js/fireworks.js": "load", "js/fwscene.js": "load",
     "js/frame.js": "tabs", "js/boot-guard.js": "tabs", "hx/gate.js": "hx", "hx/app.js": "load",
+    "js/decode.js": "decode",
 }
 CLASSIC = {"js/frame.js", "js/boot-guard.js"}
 
@@ -605,6 +606,47 @@ def j_reader(B, ctx):
     n = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); return m ? Object.values(m.items).filter((x) => x.src === 'card' && x.id.startsWith('card:rd:')).length : 0; })()")
     if n != 3: raise TrialError(f"دفتر أغلاطي بيه {n} بطاقة من الملزمة (المفروض 3)")
     p.errors("دفتري داخل المنصة")
+
+# 📘 DECODE: مسودة مخترعة (tools/decode/trial-demo.json ← __/dcd/trial-demo.enc). المفتاح علني لأن المحتوى مخترع («Trial …»).
+DC_KEY = "sO8js_VBOR9O28Uyv-Lt9YF2CQhgRBvRH4C5tgEpeWE"
+DC_FID = "TRIALDECODEFID0000000000"
+@journey("decode", "📘 DECODE: رابط المراجعة للكادر ← ملف المحاضرة (مصدر + صورة من الملزمة + شرح) ← «📄 الأصل» ← «✓ فهمتها» ← أسئلة الصفحة ← المراجعة والتدريب ← الطالب ما يفتح المسودة")
+def j_decode(B, ctx):
+    p = Page(B, ctx); login(p, "rep")
+    b64 = base64.b64encode(trial_pdf()).decode()
+    p.js(f"(async () => {{ const DB = await import('/js/inkdb.js'); const b = Uint8Array.from(atob('{b64}'), (c) => c.charCodeAt(0)); await DB.put('pdf', 'd:{DC_FID}', {{ b: new Blob([b], {{ type: 'application/pdf' }}), n: b.length, t: 'Trial', at: Date.now() }}); localStorage.removeItem('mucom50.dc.trial-demo'); return 1; }})()")
+    p.js(f"location.hash = '#decode=trial-demo.{DC_KEY}'; 1")
+    p.wait("document.querySelector('.dc .dc-pg .dc-ph b') && document.querySelector('.dc .dc-en li') && document.querySelector('.dc .dc-ar .dc-ext')", 20, "مسودة DECODE ما انفتحت للممثل")
+    if "#decode" in (p.js("location.hash") or ""): raise TrialError("مفتاح المسودة بقى بشريط العنوان")
+    if "Trial handout" not in (p.text(".dc .dc-ph b") or "") or "Trial fact one" not in (p.text(".dc .dc-en") or ""): raise TrialError("المصدر الإنگليزي ما انرسم")
+    if not p.count(".dc .dc-en .dc-tbl") or not p.count(".dc .dc-ar .dc-mech") or not p.count(".dc .dc-ban.draft"): raise TrialError("أجزاء الصفحة ناقصة (جدول/آلية/شريط المسودة)")
+    p.wait("document.querySelector('.dc .dc-fig.ok canvas') && document.querySelector('.dc .dc-fig.ok canvas').width > 50", 25, "صورة الملزمة ما انرسمت من الـ PDF")
+    p.no_scroll("DECODE ملف المحاضرة"); p.shot("decode_lecture")
+    p.js("document.querySelector('.dc .dc-ar').scrollIntoView({ block: 'start' }); 1"); p.pump(0.4); p.shot("decode_lecture_ar")
+    p.click('.dc .dc-pg [data-a="got"]', "«✓ فهمتها»")
+    st = p.js("JSON.parse(localStorage.getItem('mucom50.dc.trial-demo') || '{}')") or {}
+    g = ((st.get("g") or {}).get("1") or {})
+    if g.get("s") != "ok" or not g.get("due"): raise TrialError(f"«✓ فهمتها» ما انحفظت ويا موعد الاسترجاع: {g}")
+    p.click('.dc .dc-pg [data-a="orig"]', "«📄 الأصل»")
+    p.wait("document.querySelector('.dc-orig canvas') && !document.querySelector('.dc-orig canvas').hidden", 20, "الصفحة الأصلية ما انرسمت")
+    p.click(".dc-orig [data-x]", "سد الأصل"); p.wait("!document.querySelector('.dc-orig')", 8, "الصفحة الأصلية ما انسدت")
+    p.click('.dc .dc-pg [data-a="q"]', "«❓ أسئلة الصفحة»"); p.wait("document.querySelector('.dc .dc-pq .dc-q')", 8, "أسئلة الصفحة ما طلعت")
+    p.click('.dc .dc-pq [data-o="0"]', "خيار غلط")
+    if not p.count(".dc .dc-pq button.ok") or not p.count(".dc .dc-pq button.no") or p.js("document.querySelector('.dc .dc-pq .dc-qx').hidden"): raise TrialError("الجواب والشرح ما انكشفوا")
+    p.js("(() => { const t = document.querySelector('.dc textarea[data-n=\"1\"]'); t.value = 'Trial note'; t.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()")
+    if (((p.js("JSON.parse(localStorage.getItem('mucom50.dc.trial-demo') || '{}')") or {}).get("n") or {}).get("1")) != "Trial note": raise TrialError("ملاحظة المراجعة ما انحفظت")
+    p.click('.dc [data-tab="rev"]', "تبويب «المراجعة والتدريب»")
+    p.wait("!document.querySelector('.dc .dc-rv').hidden && document.querySelectorAll('.dc .dc-rv .dc-sec').length === 7", 8, "ملف المراجعة ما انرسم")
+    p.click('.dc .dc-rv [data-o="1"]', "جواب صح"); p.wait("document.querySelector('.dc .dc-rv button.ok') && !document.querySelector('.dc .dc-rv .dc-qx').hidden", 5, "جواب المراجعة ما انكشف")
+    p.no_scroll("DECODE المراجعة والتدريب"); p.shot("decode_review")
+    p.click('.dc [data-a="idx"]', "الفهرس"); p.wait("document.querySelector('.dc-sheet [data-go]')", 5, "الفهرس ما طلع")
+    p.click(".dc-sheet [data-go]", "صفحة من الفهرس"); p.wait("!document.querySelector('.dc-sheet') && !document.querySelector('.dc .dc-lec').hidden", 5, "الفهرس ما ودّى للصفحة")
+    p.click('.dc [data-a="x"]', "سد DECODE"); p.wait("!document.querySelector('.dc')", 8, "DECODE ما انسد")
+    as_role(p, "student")
+    p.js(f"location.hash = '#decode=trial-demo.{DC_KEY}'; 1"); p.pump(1.2)
+    if p.count(".dc"): raise TrialError("طالب فتح مسودة DECODE (لازم للكادر والمشرفين الأكاديميين بس)")
+    if "للكادر" not in (p.text("#toast") or ""): raise TrialError("الطالب ما طلعتله رسالة إن الرابط للكادر")
+    p.errors("DECODE")
 
 @journey("snap", "📸 «صوّر سؤال وحلّه»: الجواب و«ليش؟» لكل خيار، ويدخل دفتر أغلاطي")
 def j_snap(B, ctx):
