@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ⚡ DECODE التلقائي (محادثة «DECODE» — .github/DECODE.md؛ قرار حسن 13/12: مستويين ⚡ تلقائي + ✓ مراجَع)
 #  • يتجهّز بالليل مرة وحدة للدفعة كلها (م9) — الطالب يضغط الزر ويفتح الجاهز، ما يولّد شي.
-#  • لكل ملزمة درايف بالمواد اللي بـ .github/decode/plan.json (الأقرب امتحاناً أول):
+#  • لكل ملزمة درايف بكل المواد (.github/decode/plan.json يرتّبها: الأقرب امتحاناً أول، وبعدها الباقي):
 #      الصفحة الأصلية نفسها تطلع للطالب (ما ننقل نص ← ماكو غلط نقل) + شرح عراقي لكل صفحة + سؤال استرجاع
 #      + ملف المراجعة والتدريب (ربط، high-yield، فخاخ، استرجاع، MCQs) — وكل MCQ ينفحص مرة ثانية ويّا صفحته.
 #  • فحص ثابت (م16 «الأرقام تنأخذ من مصدرها بس»): أي رقم أو اسم دوا بالشرح لازم يكون بنص الصفحة/المحاضرة، وإلا ينشال.
@@ -211,16 +211,22 @@ def build(G, lec, subj, fid, pdf, models):
 
 # ---------- التشغيلة ----------
 def targets(aes, plan):
-    """المحاضرات اللي إلها ملزمة درايف بالمواد المطلوبة — الأقرب امتحاناً أول، وبكل مادة بترتيب المحاضرات"""
+    """كل محاضرة إلها ملزمة درايف بكل المواد — المادة اللي امتحانها أقرب أول (plan.subjects)، وبعدها أي مادة باقية (plan.rest)،
+    وبكل مادة بترتيب المحاضرات. plan.skip_subj = مواد ما يناسبها DECODE (مثلاً مصدرها عربي مو إنگليزي)."""
     subs = unseal(aes, J("__/c/subs.enc")) if os.path.exists(J("__/c/subs.enc")) else []
-    want = []
-    for rule in plan.get("subjects") or []:
-        mt = str(rule.get("match", "")).lower()
+    low = lambda s: str(s.get("name", "")).lower() + " " + str(s.get("id", "")).lower()
+    skip = [str(x).lower() for x in plan.get("skip_subj") or []]
+    subs = [s for s in subs if not any(k in low(s) for k in skip)]
+    order, seen = [], set()
+    for rule in sorted(plan.get("subjects") or [], key=lambda r: r.get("exam") or "9999"):
+        ms = rule.get("match"); ms = [ms] if isinstance(ms, str) else (ms or [])
+        nots = [str(x).lower() for x in rule.get("not") or []]
         for s in subs:
-            if mt and (mt in str(s.get("name", "")).lower() or mt == str(s.get("id", "")).lower()): want.append((rule.get("exam") or "9999", s))
-    want.sort(key=lambda x: x[0])
+            if s["id"] in seen: continue
+            if any(str(m).lower() in low(s) for m in ms) and not any(n in low(s) for n in nots): order.append(s); seen.add(s["id"])
+    if plan.get("rest", True): order += sorted([s for s in subs if s["id"] not in seen], key=lambda s: str(s.get("name", "")))
     out = []
-    for _, s in want:
+    for s in order:
         f = J("__/c/lec", re.sub(r"[^A-Za-z0-9_-]", "_", s["id"]) + ".enc")
         if not os.path.exists(f): continue
         L = unseal(aes, f)
