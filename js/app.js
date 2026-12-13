@@ -485,6 +485,7 @@ function bindShell() {
   const gl = $("#t-ai .gem-logo"); if (gl) { let k = 0; const fb = () => { if (!gl.isConnected) return; if (++k < GEMINI_LOGOS.length) gl.src = GEMINI_LOGOS[k]; else gl.outerHTML = icon.spark; }; gl.onerror = fb; if (gl.complete && !gl.naturalWidth) fb(); }
   }
   import("./focus.js").then((m) => m.initFocus()).catch(() => {});
+  if (!window.__babL) { window.__babL = 1; document.addEventListener("mucom50:skin", (e) => { if (e.detail === "babylon" && $(".shell")) babSync(); }); } // 🏛️ تحوّل لبابل وانت بأي قسم
   if (!window.__amb) { window.__amb = 1; import("./ambient.js").then((m) => m.initAmbient()).catch(() => {}); } // 🎶 موسيقى المنصة
   setTimeout(() => registerPush(), 4000);
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
@@ -582,7 +583,13 @@ function renderTab() {
   else if (S.tab === "admin") renderAdmin(v);
   else renderMe();
   updateBadge();
-  import("./help.js").then((m) => m.firstTip(S.tab)).catch(() => {});
+  if (skinNow() === "babylon") babSync(); // 🏛️ نظام بابل: المدينة والأماكن بدل الهيدر والشريط
+  import("./help.js").then((m) => m.firstTip(S.tab)).catch(() => {}); // (بالمدينة تنخفي، وتطلع لمن تدخل المكان)
+}
+// 🏛️ «بابِلِم» نظام ثاني للمنصة (babshell.js): يتحمّل بس بوضع بابل
+function babSync() {
+  const p = S.profile || {}, name = (p.officialName || p.name || "").trim().split(/\s+/)[0] || "";
+  import("./babshell.js").then((m) => m.sync({ tab: S.tab, name, staff: !S.guest && canManage(), hx: !S.guest && (p.status === "approved" || isStaff()), guest: !!S.guest })).catch((e) => console.warn("[بابل]", e));
 }
 // حركة دخول للمحتوى الجديد (تنطفي بعد شوية حتى التحديثات الحية ما ترمش)
 export function enter(el) {

@@ -25,7 +25,7 @@ W, H = 390, 844
 # ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
-    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
@@ -911,7 +911,7 @@ def j_whatsnew(B, ctx):
     if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
 
-@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة (والرسمة الثابتة بدون WebGL)، التخطّي، زر التحية، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
+@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة، والمنصة تصير مدينة بابل (الأماكن تفتح الأقسام، «المدينة» يرجّع، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
 def j_babylon(B, ctx):
     for dark in (False, True):
         p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
@@ -926,13 +926,29 @@ def j_babylon(B, ctx):
         # 📷 خامات حقيقية: الهيدر طابوق مزجّج، والبطاقات طين (بالليل بازلت)
         tx = p.js("(() => { const t = getComputedStyle(document.querySelector('.top')).backgroundImage, c = document.querySelector('.card,.qb-card,.lec,.wn-card'); return [t.includes('wall-v2'), c ? getComputedStyle(c).backgroundImage : 'none']; })()")
         if not tx[0]: raise TrialError("الهيدر بـ«بابِلِم» مو طابوق مزجّج (wall-v2)")
+        # 🏙️ نظام ثاني: المدينة بدل الرئيسية — الهيدر والشريط ينشالون، والأماكن تفتح الأقسام، و«المدينة» يرجّع
+        p.wait("document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", 20, "مدينة بابل ما طلعت")
+        if p.js("getComputedStyle(document.querySelector('.shell > .top')).display !== 'none' || getComputedStyle(document.querySelector('.shell > .tabs')).display !== 'none'"): raise TrialError("الهيدر أو شريط الأقسام بعدهم طالعين بوضع بابل")
+        p.no_scroll("مدينة بابل"); p.shot("bab_city_dk" if dark else "bab_city")
+        p.click('#bab-city [data-place="lectures"]', "«بيت الألواح»")
+        p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-lectures') && (document.querySelector('#bab-bar b') || {}).textContent === 'بيت الألواح'", 10, "«بيت الألواح» ما فتح المحاضرات")
+        p.no_scroll("بيت الألواح")
+        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "زر «المدينة» ما رجّع للمدينة")
+        p.click('#bab-city [data-place="gate"]', "«المنادي»")
+        p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-feed') && (document.querySelector('#bab-bar b') || {}).textContent === 'المنادي'", 10, "«المنادي» ما فتح التبليغات")
+        p.click('#bab-bar [data-bb="menu"]', "«الألواح»"); p.wait("document.querySelector('#sheet-root.open .bm [data-go]')", 6, "«الألواح» ما انفتحت"); close_sheet(p)
+        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من «المنادي»")
         p.no_scroll("الرئيسية بـ«بابِلِم»"); p.shot("bab_home_dk" if dark else "bab_home")
-        for tb in ("lectures", "qbank", "info", "study"):
+        for tb, nm in (("lectures", "بيت الألواح"), ("qbank", "المسلّة"), ("info", "بيتك"), ("study", "الزقّورة")):
             p.click(f'[data-tab="{tb}"]'); p.pump(0.6); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
-        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+            if p.text("#bab-bar b") != nm: raise TrialError(f"خانة {tb} بـ«بابِلِم» شريطها مو «{nm}»: {p.text('#bab-bar b')!r}")
+        p.click('[data-tab="feed"]'); p.wait("document.body.classList.contains('bab-city')", 10, "خانة الرئيسية بـ«بابِلِم» لازم تكون المدينة")
+        p.click('#bab-city [data-place="gate"]', "«المنادي»"); view_ready(p, "المنادي (التبليغات)")
         p.click(".hello-gate", "«🏛️ ادخل من بوابة عشتار»"); p.wait("document.querySelector('.bab-gate')", 5, "زر البوابة ما فتحها")
         p.js("(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return 1; })()")
         p.wait("!document.querySelector('.bab-gate')", 6, "Escape ما سكّر البوابة")
+        p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()")
+        p.wait("!document.getElementById('bab-city') && !document.body.classList.contains('bab-on') && getComputedStyle(document.querySelector('.shell > .top')).display !== 'none'", 8, "الرجوع للذهبي ما رجّع نظام المنصة")
         p.errors("بابِلِم" + (" (ليلي)" if dark else ""))
     miss = p.js("""(async () => { const { PHOTOS } = await import('/js/babylon.js'); const css = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules].map((r) => r.cssText); } catch { return []; } }).join(' ');
       const ui = [...new Set((css.match(/img\\/bab\\/[\\w.-]+\\.webp/g) || []))], all = ui.concat(Object.values(PHOTOS).map((n) => `img/bab/${n}.webp`), ['img/bab/tablet-v1.webp']);
@@ -943,6 +959,9 @@ def j_babylon(B, ctx):
       const b = Object.entries(CARDS).filter(([k, c]) => !c.t || !c.s || !(c.p || []).length || !c.now || !(c.src || []).length || c.src.some(([t, u]) => !t || !/^https:\\/\\//.test(u))).map(([k]) => k);
       return b.concat(CAPTIONS.filter((x) => !CARDS[x.k]).map((x) => 'cap:' + x.k)); })()""")
     if bad: raise TrialError(f"بطاقات «بابِلِم» ناقصة: {bad}")
+    # 📅 التقويم البابلي: 14/12/2026 = 4 طيبيتو (هلال غروب 10/12)، 21/3/2026 = 1 نيسانو، وغروب بابل 14/12 ≈ 16:59 ببغداد، والرقم المسماري SVG
+    bd = p.js("(async () => { const c = await import('/js/babcal.js'); const a = c.babDate(Date.parse('2026-12-14T09:00:00Z')), b = c.babDate(Date.parse('2026-03-21T09:00:00Z')), s = new Date(c.sunset(Date.parse('2026-12-14T09:00:00Z'))); return [a.day, a.ak, b.day, b.ak, s.getUTCHours() * 60 + s.getUTCMinutes(), c.cune(14).includes('<svg')]; })()")
+    if bd[:4] != [4, "Ṭebetu", 1, "Nisannu"] or not (835 <= bd[4] <= 842) or not bd[5]: raise TrialError(f"التقويم البابلي غلط: {bd}")
     # 🌙☀️ السماء الحقيقية: بدر 24/12/2026 01:28 ومحاق 9/12 00:51 (UTC)، وشمس ظهر 13/12 ببابل ≈ 34°
     fr = p.js("(async () => { const b = await import('/js/babylon.js'); const s = b.skyAt(Date.parse('2026-12-13T08:50:00Z')); return [b.skyAt(Date.parse('2026-12-24T01:28:00Z')).frac, b.skyAt(Date.parse('2026-12-09T00:51:00Z')).frac, Math.asin(s.sun[1]) * 180 / Math.PI]; })()")
     if not (fr[0] > 0.985 and fr[1] < 0.015 and 33 < fr[2] < 35.5): raise TrialError(f"حساب السماء غلط: {fr}")

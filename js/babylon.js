@@ -70,6 +70,7 @@ export function skyAt(t = Date.now()) {
    ===================================================================================== */
 const V = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
 function persp(fy, asp, n, f) { const t = 1 / Math.tan(fy / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; }
+function ortho(l, r, b, t, n, f) { const o = new Float32Array(16); o[0] = 2 / (r - l); o[5] = 2 / (t - b); o[10] = -2 / (f - n); o[12] = -(r + l) / (r - l); o[13] = -(t + b) / (t - b); o[14] = -(f + n) / (f - n); o[15] = 1; return o; }
 function look(e, c, u) {
   const z = V.norm(V.sub(e, c)), x = V.norm(V.cross(u, z)), y = V.cross(z, x), o = new Float32Array(16);
   o[0] = x[0]; o[4] = x[1]; o[8] = x[2]; o[1] = y[0]; o[5] = y[1]; o[9] = y[2]; o[2] = z[0]; o[6] = z[1]; o[10] = z[2];
@@ -113,7 +114,8 @@ export const PHOTOS = { frieze: "pwR-v1", lapis: "lapis-v2", peacock: "turq-v1",
 let MAT = MAT0;
 export const DIM = { streetW: 8, wallT: 6, wallH: 12, len: 190, gateW: 13.2, gateH: 14.73, gateD: 4.38, towerF: -1.2, archR: 2.25, archY: 7.05, midH: 11.4, faceW: 4.667, faceH: 12.5 };
 
-function buildCity(photo) {
+// 🧰 مُنشئ هندسة (جدران، أرضيات، صناديق، شرافات) — المشهد والمدينة (babcity.js) يستعملونه
+export function builder() {
   const G = {}, pick = [], box6 = [];
   const push = (m, p, n, u) => (G[m] ||= []).push(p[0], p[1], p[2], n[0], n[1], n[2], u[0], u[1]);
   const tri = (m, a, b, c, n, ua, ub, uc) => { push(m, a, n, ua); push(m, b, n, ub); push(m, c, n, uc); };
@@ -149,11 +151,15 @@ function buildCity(photo) {
       }
     }
   };
+  return { G, pick, box6, push, tri, vw, hz, box, merlons };
+}
+export function buildCity(photo, B = builder(), opt = {}) {
+  const { G, pick, box6, tri, vw, hz, box, merlons } = B;
   const D = DIM, W = D.streetW, z0 = -D.len, zg = D.towerF, BH = photo ? MATP.band.th : 0.65, ANIM = photo ? "tower" : "gate";
   /* --- الرصيف: حجر جيري بالنص وبريشيا عالحواف --- */
   hz("pave", -5, z0, 5, D.gateD + 6, 0);
   hz("brec", -W, z0, -5, D.gateD + 6, 0); hz("brec", 5, z0, W, D.gateD + 6, 0);
-  hz("sand", -90, -260, 90, 60, -0.3);
+  if (!opt.city) hz("sand", -90, -260, 90, 60, -0.3);
   pick.push({ k: "street", t: "floor" });
   /* --- جداري الشارع: أبراج تتناوب ويا جدار، والأسود على الجدار --- */
   const towers = []; for (let zc = -10; zc > z0 + 6; zc -= 20) towers.push(zc);
@@ -249,8 +255,8 @@ function buildCity(photo) {
     for (let x = side * 24; Math.abs(x) < 78; x += side * 20) { box("plain", x - 2.5, 0, -2, x + 2.5, 14, 0, "nwet"); merlons("plain", x - 2.5, x + 2.5, -2, "x", 14, 1); }
   }
   /* --- 🏔️ زقّورة إيتيمينانكي بعيد بالجنوب (قاعدة 90 م وارتفاع 90 م — لوح إيساگيلا) --- */
-  const zx = -40, zz = 950; let y = 0;
-  for (const [w, h] of [[91, 33], [78, 18], [60, 6], [51, 6], [42, 6], [33, 6], [24, 15]]) { box("plain", zx - w / 2, y, zz - w / 2, zx + w / 2, y + h, zz + w / 2, "nwet"); y += h; }
+  if (!opt.city) { const zx = -40, zz = 950; let y = 0;
+    for (const [w, h] of [[91, 33], [78, 18], [60, 6], [51, 6], [42, 6], [33, 6], [24, 15]]) { box("plain", zx - w / 2, y, zz - w / 2, zx + w / 2, y + h, zz + w / 2, "nwet"); y += h; } }
   return { G, pick, box6 };
 }
 // أبواب الأرز (درفتين) — كل وحدة تدور حول مفصلها
@@ -266,34 +272,39 @@ function buildDoor(side) {
 /* =====================================================================================
    🎨 الرسم (WebGL1)
    ===================================================================================== */
-const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uVP;uniform mat4 uM;varying vec3 vP;varying vec3 vN;varying vec2 vU;
-void main(){vec4 w=uM*vec4(aP,1.);vP=w.xyz;vN=(uM*vec4(aN,0.)).xyz;vU=aU;gl_Position=uVP*w;}`;
+const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uVP;uniform mat4 uM;uniform mat4 uLVP;uniform float uSMo;varying vec3 vP;varying vec3 vN;varying vec2 vU;varying vec4 vS;
+void main(){vec4 w=uM*vec4(aP,1.);vec3 nw=(uM*vec4(aN,0.)).xyz;vP=w.xyz;vN=nw;vU=aU;vS=uLVP*vec4(w.xyz+normalize(nw)*uSMo,1.);gl_Position=uVP*w;}`;
 const FS = `#extension GL_OES_standard_derivatives : enable
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec3 vP;varying vec3 vN;varying vec2 vU;
-uniform sampler2D uT;uniform vec2 uTx;uniform float uGl;uniform float uRl;uniform float uTint;uniform float uCut;
-uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uCam;uniform vec3 uFogC;uniform float uFog;uniform float uExp;
+varying vec3 vP;varying vec3 vN;varying vec2 vU;varying vec4 vS;
+uniform sampler2D uT;uniform vec2 uTx;uniform float uGl;uniform float uRl;uniform float uTint;uniform float uCut;uniform vec3 uTc;uniform float uTwo;
+uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uCam;uniform vec3 uFogC;uniform float uFog;uniform float uExp;uniform float uAOh;
 uniform vec3 uBa[12];uniform vec3 uBb[12];uniform int uNB;uniform float uSh;
+uniform sampler2D uSM;uniform float uSMk;uniform vec2 uSMt;uniform float uSMb;
+float unpk(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
+float smv(){vec3 s=vS.xyz*.5+.5;float e=max(abs(s.x-.5),abs(s.y-.5));if(e>.5||s.z>1.)return 1.;float z=s.z-uSMb,v=0.;vec2 o=uSMt*.85;
+ v+=step(z,unpk(texture2D(uSM,s.xy)));v+=step(z,unpk(texture2D(uSM,s.xy+o)));v+=step(z,unpk(texture2D(uSM,s.xy-o)));
+ v+=step(z,unpk(texture2D(uSM,s.xy+vec2(o.x,-o.y))));v+=step(z,unpk(texture2D(uSM,s.xy+vec2(-o.x,o.y))));return mix(v*.2,1.,smoothstep(.44,.5,e));}
 float shade(vec3 p,vec3 n){if(uSh<.5||uL.y<0.)return 1.;vec3 ro=p+n*.03;vec3 rd=uL+vec3(1e-5);
  for(int i=0;i<12;i++){if(i>=uNB)break;vec3 t0=(uBa[i]-ro)/rd,t1=(uBb[i]-ro)/rd;vec3 a=min(t0,t1),b=max(t0,t1);
  float tn=max(max(a.x,a.y),a.z),tf=min(min(b.x,b.y),b.z);if(tf>max(tn,0.))return 0.;}return 1.;}
-void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);
+void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);if(uTwo>.5&&dot(N,uCam-vP)<0.)N=-N;
  float h=tx.a,hx=texture2D(uT,vU+vec2(uTx.x,0.)).a,hy=texture2D(uT,vU+vec2(0.,uTx.y)).a;
  vec3 dp1=dFdx(vP),dp2=dFdy(vP);vec2 du1=dFdx(vU),du2=dFdy(vU);vec3 d2=cross(dp2,N),d1=cross(N,dp1);
  vec3 T=d2*du1.x+d1*du2.x,B=d2*du1.y+d1*du2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));
  float mip=max(length(fwidth(vU)/uTx),1.);float rl=uRl/mip;vec3 n=normalize(T*im*(h-hx)*rl+B*im*(h-hy)*rl+N);
- vec3 c=pow(tx.rgb,vec3(2.2))*uTint;vec3 Vv=normalize(uCam-vP);
- float s=shade(vP,N),nl=max(dot(n,uL),0.)*s;
+ vec3 c=pow(tx.rgb,vec3(2.2))*uTint*uTc;vec3 Vv=normalize(uCam-vP);
+ float s=uSMk>.5?smv():shade(vP,N),nl=(uTwo>.5?.3+.7*max(dot(n,uL),0.):max(dot(n,uL),0.))*s;
  float gl=uGl*smoothstep(.25,.4,h);vec3 Hh=normalize(uL+Vv);float sp=pow(max(dot(n,Hh),0.),90.)*gl*s;
  float fr=pow(1.-max(dot(n,Vv),0.),5.);vec3 R=reflect(-Vv,n);vec3 env=mix(uGnd,uSky,smoothstep(-.2,.5,R.y));
- vec3 amb=mix(uGnd,uSky,.5+.5*n.y);float ao=.62+.38*smoothstep(0.,2.2,vP.y);
+ vec3 amb=mix(uGnd,uSky,.5+.5*n.y);float ao=.62+.38*smoothstep(0.,uAOh,vP.y);
  vec3 col=c*(amb*ao+uLc*nl)+uLc*sp*1.4+env*(.03+.55*fr)*gl;
  float d=length(uCam-vP);col=mix(col,uFogC,1.-exp(-d*uFog));col*=uExp;
- col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);if(uCut>.5&&tx.a<.5)discard;gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
+ col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);if(uCut>.5&&tx.a<mix(.5,.24,clamp(log2(mip)*.3,0.,1.)))discard;gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
 const SKY_VS = `attribute vec2 aP;varying vec2 vQ;void main(){vQ=aP;gl_Position=vec4(aP,.9999,1.);}`;
 const SKY_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -314,6 +325,18 @@ const ST_VS = `attribute vec4 aS;uniform mat4 uVP;uniform float uK;varying float
  float m=aS.w;gl_PointSize=uK*clamp(3.6-m*.75,1.,4.2);vA=clamp(1.25-m*.3,.15,1.);}`;
 const ST_FS = `precision mediump float;varying float vA;uniform float uA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q);gl_FragColor=vec4(vec3(1.,.97,.9),vA*uA*smoothstep(.25,0.,r));}`;
 
+// 🌑 خريطة الظل (ظلال الشمس الحقيقية بالمدينة): العمق من جهة الشمس، مضغوط بـ RGBA
+const SM_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uLVP;uniform mat4 uM;varying vec2 vU;varying float vZ;void main(){vec4 p=uLVP*(uM*vec4(aP,1.));gl_Position=p;vU=aU;vZ=p.z*.5+.5;}`;
+const SM_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vU;varying float vZ;uniform sampler2D uT;uniform float uCut;
+void main(){if(uCut>.5&&texture2D(uT,vU).a<.4)discard;vec4 e=fract(vZ*vec4(1.,255.,65025.,16581375.));e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.);gl_FragColor=e;}`;
+// نقطة ضوء دافية (مشعل) — حجمها يصغر ويا البعد
+const PL_VS = `attribute vec3 aP;uniform mat4 uVP;uniform float uK;varying float vF;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=clamp(uK*2600./gl_Position.w,2.,26.);vF=clamp(1.2-gl_Position.w/2600.,.35,1.);}`;
+const PL_FS = `precision mediump float;varying float vF;uniform float uA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q)*4.;float a=exp(-r*3.2)*uA*vF;gl_FragColor=vec4(vec3(1.,.72,.38)*(1.+.8*exp(-r*18.)),a);}`;
 function prog(gl, vs, fs, attrs) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
@@ -355,7 +378,7 @@ function lighting(sky) {
 /* =====================================================================================
    🎬 المشهد: البناء والرسم
    ===================================================================================== */
-async function makeScene(cv, q) {
+export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
   const gl = cv.getContext("webgl", { antialias: q.aa, alpha: false, depth: true, powerPreference: q.tier >= 2 ? "high-performance" : "default", preserveDrawingBuffer: !!q.keep });
   if (!gl) throw new Error("no-webgl");
   if (!gl.getExtension("OES_standard_derivatives")) throw new Error("no-derivatives");
@@ -369,27 +392,64 @@ async function makeScene(cv, q) {
   const load = (n) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `img/bab/${n}.webp`; });
   const imgs = q.photo === false ? {} : Object.fromEntries(await Promise.all(Object.entries(PHOTOS).map(async ([k, n]) => [k, await load(n)])));
   const photo = Object.keys(PHOTOS).every((k) => imgs[k]);
-  MAT = photo ? { ...MAT0, ...MATP } : MAT0;
-  make.push(["tower", () => TX.gateTexture(big)]);
+  MAT = { ...(photo ? { ...MAT0, ...MATP } : MAT0), ...(q.extraMat || {}) };
+  make.push(["tower", () => TX.gateTexture(big)], ...(q.extraTex || []));
   for (const [k, f] of make) { T[k] = upTex(gl, photo && imgs[k] ? imgs[k] : f(), aniso); await tick(); }
   if (photo) T.gatef = upTex(gl, imgs.gatef, aniso);
   T.plinth = T.plain; T.sand = T.plain;
-  const city = buildCity(photo), bufs = [];
+  const city = build(photo), bufs = [];
   for (const [m, arr] of Object.entries(city.G)) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); bufs.push({ m, b, n: arr.length / 8 }); }
   const doors = [-1, 1].map((s) => { const a = buildDoor(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return { s, b, n: a.length / 8 }; });
   const tri = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const stB = gl.createBuffer();
-  const boxes = city.box6.slice(0, 11), ba = new Float32Array(36), bb = new Float32Array(36);
+  const LIGHTS = q.lights || city.lights || null;
+  const boxes = city.box6.slice(0, 11), ba = new Float32Array(36), bb = new Float32Array(36), PL = LIGHTS ? prog(gl, PL_VS, PL_FS, ["aP"]) : null, plB = LIGHTS ? gl.createBuffer() : null;
+  if (plB) { gl.bindBuffer(gl.ARRAY_BUFFER, plB); gl.bufferData(gl.ARRAY_BUFFER, LIGHTS, gl.STATIC_DRAW); }
   boxes.push([-DIM.archR, 0, DIM.gateD / 2 - 0.12, DIM.archR, DIM.archY + DIM.archR, DIM.gateD / 2 + 0.12]);
   boxes.forEach((b, i) => { ba.set(b.slice(0, 3), i * 3); bb.set(b.slice(3), i * 3); });
-  const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), ONE = [1, 1, 1];
   let sky = skyAt(q.at || Date.now()), Lt = lighting(sky), skyT = 0;
+  // 🌑 خريطة الظل (q.sm = المقاس، q.smBox = المنطقة): تنرسم من جهة الشمس، وتتجدد لمن الشمس تتحرك (~كل دقيقة)
+  let SM = null;
+  if (q.sm && q.smBox) {
+    const N = q.sm, tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const fb = gl.createFramebuffer(), rb = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, N, N);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null);
+    if (ok) { try { SM = { N, tex, fb, P: prog(gl, SM_VS, SM_FS, ["aP", "aN", "aU"]), L: null, VP: I, o: 0, b: 0 }; } catch (e) { console.warn("[بابل] الظل", e); } }
+  }
+  function smRender(L) {
+    const bx = q.smBox, up = Math.abs(L[1]) > 0.98 ? [0, 0, 1] : [0, 1, 0], c = [(bx[0] + bx[3]) / 2, (bx[1] + bx[4]) / 2, (bx[2] + bx[5]) / 2];
+    const Vw = look([c[0] + L[0] * 3000, c[1] + L[1] * 3000, c[2] + L[2] * 3000], c, up), mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < 8; i++) {
+      const p = [bx[i & 1 ? 3 : 0], bx[i & 2 ? 4 : 1], bx[i & 4 ? 5 : 2]];
+      for (let r = 0; r < 3; r++) { const v = Vw[r] * p[0] + Vw[4 + r] * p[1] + Vw[8 + r] * p[2] + Vw[12 + r]; mn[r] = Math.min(mn[r], v); mx[r] = Math.max(mx[r], v); }
+    }
+    const n = -mx[2] - 20, f = -mn[2] + 20, texel = Math.max(mx[0] - mn[0], mx[1] - mn[1]) / SM.N;
+    SM.VP = mul(ortho(mn[0], mx[0], mn[1], mx[1], n, f), Vw); SM.o = texel * 1.4; SM.b = 0.25 / (f - n); SM.L = L.slice();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, SM.fb); gl.viewport(0, 0, SM.N, SM.N); gl.clearColor(1, 1, 1, 1);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // ⚠️ خريطة الظل لازم ما تكون مربوطة بأي وحدة نسيج وهي هدف الرسم (وإلا حلقة: الرسم يفشل بصمت)
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.plain.t);
+    const u = SM.P.u; gl.useProgram(SM.P.p); gl.uniformMatrix4fv(u.uLVP, false, SM.VP); gl.uniformMatrix4fv(u.uM, false, I); gl.uniform1i(u.uT, 0);
+    for (const B of bufs) {
+      const mt = MAT[B.m]; if (mt.noShadow) continue;
+      gl.uniform1f(u.uCut, mt.cut ? 1 : 0); if (mt.cut) gl.bindTexture(gl.TEXTURE_2D, T[B.m].t);
+      gl.bindBuffer(gl.ARRAY_BUFFER, B.b); for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+      gl.drawArrays(gl.TRIANGLES, 0, B.n);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
 
   function draw(cam, t, doorA) {
     const w = cv.width, h = cv.height; gl.viewport(0, 0, w, h);
     if (!q.at && t - skyT > 20) { sky = skyAt(Date.now()); Lt = lighting(sky); skyT = t; }
-    const asp = w / h, fy = clamp(2 * Math.atan(Math.tan((q.fovX || 54) * RAD / 2) / asp), 50 * RAD, 82 * RAD);
-    const VP = mul(persp(fy, asp, 0.3, 1600), look(cam.e, cam.c, [0, 1, 0])), exp = 1.0 + Lt.night * 0.7;
+    if (SM && (!SM.L || V.dot(SM.L, Lt.L) < 0.99999)) { smRender(Lt.L); gl.viewport(0, 0, w, h); }
+    const VP = viewProj(cam, w, h, q), exp = (q.exp || 1.0) + Lt.night * 0.7;
     // السماء
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.useProgram(PS.p);
     gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -408,18 +468,27 @@ async function makeScene(cv, q) {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE);
     gl.useProgram(P.p); const u = P.u;
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uL, Lt.L); gl.uniform3fv(u.uLc, Lt.Lc); gl.uniform3fv(u.uSky, Lt.sky); gl.uniform3fv(u.uGnd, Lt.gnd);
-    gl.uniform3fv(u.uCam, cam.e); gl.uniform3fv(u.uFogC, Lt.fog); gl.uniform1f(u.uFog, 0.0011); gl.uniform1f(u.uExp, exp);
-    const di = (boxes.length - 1) * 3; bb[di + 1] = doorA > 0.5 ? -1 : DIM.archY + DIM.archR; gl.uniform3fv(u.uBa, ba); gl.uniform3fv(u.uBb, bb); gl.uniform1i(u.uNB, boxes.length); gl.uniform1f(u.uSh, q.shadows ? 1 : 0);
+    gl.uniform3fv(u.uCam, cam.e); gl.uniform3fv(u.uFogC, Lt.fog); gl.uniform1f(u.uFog, q.fog || 0.0011); gl.uniform1f(u.uExp, exp);
+    const di = (boxes.length - 1) * 3; bb[di + 1] = doorA > 0.5 ? -1 : DIM.archY + DIM.archR; gl.uniform3fv(u.uBa, ba); gl.uniform3fv(u.uBb, bb); gl.uniform1i(u.uNB, boxes.length); gl.uniform1f(u.uSh, q.shadows && !SM ? 1 : 0); gl.uniform1f(u.uAOh, q.aoH || 2.2);
+    gl.uniform1f(u.uSMk, SM ? 1 : 0); gl.uniformMatrix4fv(u.uLVP, false, SM ? SM.VP : I); gl.uniform1f(u.uSMo, SM ? SM.o : 0);
+    if (SM) { gl.uniform2f(u.uSMt, 1 / SM.N, 1 / SM.N); gl.uniform1f(u.uSMb, SM.b); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SM.tex); gl.uniform1i(u.uSM, 1); }
     gl.uniform1i(u.uT, 0); gl.activeTexture(gl.TEXTURE0);
     const stream = (b, M) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, b); for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
       gl.uniformMatrix4fv(u.uM, false, M || I);
     };
-    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); };
+    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); gl.uniform3fv(u.uTc, mt.tc || ONE); gl.uniform1f(u.uTwo, mt.two ? 1 : 0); };
     for (const B of bufs) { useMat(B.m); stream(B.b); gl.drawArrays(gl.TRIANGLES, 0, B.n); }
     useMat("cedar");
     for (const d of doors) { stream(d.b, rotY(d.s < 0 ? -doorA : doorA, d.s * DIM.archR, DIM.gateD / 2)); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
+    // 🔥 مشاعل بالليل (المدينة): نقاط ضوء دافية تنطفي بالنهار
+    if (PL && Lt.night > 0.12) {
+      for (let i = 1; i < 3; i++) gl.disableVertexAttribArray(i);
+      gl.useProgram(PL.p); gl.bindBuffer(gl.ARRAY_BUFFER, plB); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.uniformMatrix4fv(PL.u.uVP, false, VP); gl.uniform1f(PL.u.uK, h / 900); gl.uniform1f(PL.u.uA, clamp((Lt.night - 0.12) * 1.6, 0, 1) * (0.85 + 0.15 * Math.sin(t * 7.3)));
+      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.drawArrays(gl.POINTS, 0, LIGHTS.length / 3); gl.disable(gl.BLEND); gl.depthMask(true);
+    }
     return VP;
   }
   return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo };
@@ -468,7 +537,12 @@ function hitTest(VP, w, h, x, y) {
 }
 
 /* ---------- 📱 الجودة حسب الجهاز ---------- */
-async function quality() {
+/** مصفوفة العرض (نفس اللي يرسم بيها المشهد) — المدينة تحتاجها حتى تضبط الكاميرا وتحط التسميات */
+export function viewProj(cam, w, h, q = {}) {
+  const asp = w / h, fy = clamp(2 * Math.atan(Math.tan((q.fovX || 54) * RAD / 2) / asp), 50 * RAD, 82 * RAD);
+  return mul(persp(fy, asp, q.near || 0.3, q.far || 1600), look(cam.e, cam.c, [0, 1, 0]));
+}
+export async function quality() {
   let tier = 1;
   const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
   if (mem >= 6 && cores >= 6) tier = 2; else if (mem <= 2 || cores <= 2) tier = 0.5;
