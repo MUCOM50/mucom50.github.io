@@ -23,6 +23,10 @@ const db = (u) => env.authenticatedContext(u, { email: `${u}@example.com`, email
 const settings = (o = {}) => ({ on: true, lim: 3, cd: 2, until: Timestamp.fromMillis(Date.now() + H), by: "boss", at: serverTimestamp(), ...o });
 
 let who = null, total = null;
+// 👎 (2026-12-13) بلاغ «غلط؟» على شرح الذكاء الاصطناعي — نفس شكل «بلّغ عن خطأ» (questions، kind: report) ويا src
+const FLAG = (o = {}) => ({ kind: "report", src: "ox", report: "👎 «🔎 ليش؟» غلط: Trial note", qid: "tq1", bid: "qb.path__theory__T", q: "Trial question 1",
+  uid: "s1", authorName: "زينب علي حسين", status: "pending", createdAt: serverTimestamp(), ...o });
+const ask = (u, o) => setDoc(doc(collection(db(u), "questions")), FLAG(o));
 
 const CASES = [
   // 🧱 اللوحة انشالت: محد يقرا أو يكتب (ولا الممثل) — والبيانات القديمة تنمسح بحساب الخدمة بس
@@ -49,6 +53,19 @@ const CASES = [
   ["🚩 ينتظر الموافقة يطلق", () => setDoc(doc(db("pend"), `${FW}/u/pend`), { t: 5, at: serverTimestamp() }), false],
   ["— الوقت خلص —", () => admin((x) => updateDoc(doc(x, FW), { end: Timestamp.fromMillis(Date.now() - 1000) })), true],
   ["🚩 إطلاق بعد ما خلص الوقت", () => setDoc(doc(db("boss"), `${FW}/u/boss`), { t: 5, at: serverTimestamp() }), false],
+  // 👎 «غلط؟» (eli.js flagOpen) ← «المراجعة» ← «♻️ امسح الشرح» (qbank.js) — بدون أي تغيير بالقواعد
+  ["👎 الطالب يبلّغ على «ليش؟»", () => ask("s1"), true],
+  ["👎 بلاغ على 🧒 محطة (src: eli، المجموعة mp1)", () => ask("s1", { src: "eli", bid: "mp1", qid: "st3" }), true],
+  ["👎 بلاغ على «🔁 السؤال الثاني» (src: alt)", () => ask("s1", { src: "alt", bid: "alt.path__theory__T" }), true],
+  ["🚩 بلاغ باسم طالب ثاني", () => ask("s1", { authorName: "علي كريم جاسم" }), false],
+  ["🚩 بلاغ بحقل زايد", () => ask("s1", { extra: 1 }), false],
+  ["🚩 بلاغ أطول من 500 حرف", () => ask("s1", { report: "x".repeat(501) }), false],
+  ["🚩 طالب ينتظر الموافقة يبلّغ", () => ask("pend", { uid: "pend", authorName: "طالب ينتظر الموافقة" }), false],
+  ["— شرح جاهز بالليل —", () => admin((x) => setDoc(doc(x, "qbank/_eli_qb.path__theory__T"), { v: 1, items: { tq1: { t: "x", h: "h" }, tq2: { t: "y", h: "h" } } })), true],
+  ["♻️ الممثل يمسح القطعة من الشرح", () => setDoc(doc(db("boss"), "qbank/_eli_qb.path__theory__T"), { v: 2, items: { tq2: { t: "y", h: "h" } } }), true],
+  ["♻️ الممثل يرفع رقم نسخة المجموعة", () => setDoc(doc(db("boss"), "config/public"), { eliq: { "qb~path__theory__T": 2 } }, { merge: true }), true],
+  ["🚩 الطالب يمسح شرح الدفعة", () => setDoc(doc(db("s1"), "qbank/_eli_qb.path__theory__T"), { v: 3, items: {} }), false],
+  ["📊 الطالب يقرا أرقام التغطية (qbank/_eli_stats)", () => getDoc(doc(db("s1"), "qbank/_eli_stats")), true],
 ];
 
 let pass = 0, fail = 0;
