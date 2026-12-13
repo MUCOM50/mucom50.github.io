@@ -38,7 +38,7 @@ const tokens = (q) => String(q).toLowerCase().split(/\s+/).map((w) => normName(w
 const score = (text, ws) => { const t = normName(text).toLowerCase(); return ws.reduce((a, w) => a + (t.includes(w) ? 1 : 0), 0); };
 export async function openSearch(openAnn) {
   const b = openSheet(`<div class="srch">
-    <div class="search big">🔎<input id="sq" type="search" placeholder="ابحث: محاضرة، قسم، امتحان، تبليغ…" autocomplete="off"></div>
+    <div class="search big">🔎<input id="sq" type="search" placeholder="ابحث: محاضرة، قسم، سؤال، امتحان، تبليغ…" autocomplete="off"></div>
     <div id="sres"><p class="muted small pad">اكتب كلمة، مثل <b>hemolytic</b> أو <b>امتحان</b> أو <b>Inflammation 3</b>.</p></div>
     <button class="btn primary-soft block" id="toai">✨ ما لگيت اللي تريده؟ اسأل المساعد الذكي</button></div>`);
   const inp = $("#sq", b); inp.focus();
@@ -57,7 +57,8 @@ export async function openSearch(openAnn) {
     const E = IDX.events.filter((e) => score(`${e.title} ${e.note || ""} ${EVENT_TYPES[e.type] || ""}`, ws) >= Math.max(1, ws.length * 0.6)).slice(0, 6);
     const A = IDX.anns.map((a) => ({ a, s: score(`${a.title} ${a.body}`, ws) })).filter((x) => x.s >= Math.max(1, ws.length * 0.6)).sort((x, y) => y.s - x.s).slice(0, 6);
     const S2 = [...secs.values()].slice(0, 6);
-    if (!L.length && !E.length && !A.length && !S2.length) { el.innerHTML = `<p class="muted small pad">ماكو نتائج لـ «${esc(q)}»</p>`; return; }
+    const tok = (run.tok = (run.tok || 0) + 1), none = !L.length && !E.length && !A.length && !S2.length;
+    if (none) { el.innerHTML = `<p class="muted small pad" id="sq-none">ماكو نتائج لـ «${esc(q)}»</p><div id="sqq"></div>`; qsBox(ws, tok, el, false); return; }
     el.innerHTML = `
       ${S2.length ? `<h4>الأقسام</h4>${S2.map((l) => `<button class="sr" data-path="${esc(l.subject)}|${esc(l.kind)}|${esc(l.section)}"><i>📂</i><span><strong dir="auto">${esc(l.section)}</strong><small dir="auto">${esc(l.subjName)} · ${KN[l.kind]}</small></span></button>`).join("")}` : ""}
       ${L.length ? `<h4>المحاضرات</h4>${L.map(({ l }) => `<button class="sr" data-lec="${esc(l.id)}"><i>📄</i><span><strong dir="auto">${esc(l.title)}</strong><small dir="auto">${esc(l.subjName)} · ${KN[l.kind]}${l.section ? " · " + esc(l.section) : ""}</small></span></button>`).join("")}` : ""}
@@ -66,6 +67,19 @@ export async function openSearch(openAnn) {
     $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
     $$("[data-ann]", el).forEach((x) => (x.onclick = () => openAnn(x.dataset.ann)));
     $$("[data-path]", el).forEach((x) => (x.onclick = () => { const [s, k, c] = x.dataset.path.split("|"); location.hash = `#lec/${s}/${k}/${encodeURIComponent(c)}`; }));
+    el.insertAdjacentHTML("beforeend", `<div id="sqq"></div>`); qsBox(ws, tok, el, false);
+  }
+  // ❓ أسئلة البنك: المحفوظة بالتلفون فوراً، و«دوّر بكل البنك» ينزّل الباقي — الضغطة تفتح السؤال (ويا «🔎 ليش؟» بعد الجواب)
+  async function qsBox(ws, tok, el, all) {
+    const thr = Math.max(1, ws.length * 0.6), QB = await import("./qbank.js").catch(() => null); if (!QB) return;
+    const r = await QB.searchQs((t) => { const s = score(t, ws); return s >= thr ? s : 0; }, { all }).catch(() => null);
+    if (!r || tok !== run.tok) return;
+    const box = $("#sqq", el); if (!box) return;
+    if (r.hits.length) { const n0 = $("#sq-none", el); if (n0) n0.remove(); }
+    box.innerHTML = (r.hits.length ? `<h4>الأسئلة${r.total > r.hits.length ? ` <small>(${r.total})</small>` : ""}</h4>${r.hits.map((h, i) => `<button class="sr" data-qi="${i}"><i>❓</i><span><strong dir="auto">${esc(String(h.q.q).slice(0, 140))}</strong><small dir="auto">${esc(h.sub)}${h.sec ? " · " + esc(h.sec) : ""}</small></span></button>`).join("")}` : "")
+      + (r.miss && !all ? `<button class="btn sm ghost block" type="button" id="sqq-all">🔎 دوّر بأسئلة البنك كلها <small>(${r.miss} موضوع مو محفوظ بتلفونك)</small></button>` : "");
+    $$("[data-qi]", box).forEach((x) => (x.onclick = () => { const h = r.hits[+x.dataset.qi]; QB.quiz([h.q], { title: "🔎 من البحث", bid: h.q.b, practice: true }); }));
+    const ab = $("#sqq-all", box); if (ab) ab.onclick = () => { if (needNet("البحث بكل البنك")) return; ab.disabled = true; ab.textContent = "⏳ ينزّل الأسئلة…"; qsBox(ws, tok, el, true); };
   }
 }
 

@@ -31,6 +31,25 @@ async function getBundle(id, force = false) {
   if (!d || !Array.isArray(d.qs)) return c ? c.d : { qs: [] };
   LS("mucom50.qb." + id, { t: Date.now(), d }); return d;
 }
+// 🔎 البحث العام (ai.js openSearch) يدوّر بأسئلة البنك (2026-12-13): الحزم المحفوظة بالتلفون أول — فوري، بدون نت وبدون قراءة —
+//    و«دوّر بكل البنك» (all) ينزّل الباقي من النسخة الثابتة المشفّرة أول (static.js)، وبعدها Firestore. match(نص) ← درجة (0 = ما يطابق)
+export async function searchQs(match, { all = false, limit = 8 } = {}) {
+  const idx = await getIndex(), subs = (await getSubjects().catch(() => [])).filter((x) => x.stage === currentStage());
+  const out = []; let miss = 0, seen = 0;
+  for (const sub of subs) for (const [bid, meta] of Object.entries(((idx.subjects || {})[sub.id] || {}).b || {})) {
+    if (!meta || !meta.n) continue;
+    const c = LS("mucom50.qb." + bid); let bd = c && c.d;
+    if (!bd) { if (!all || isOff()) { miss++; continue; } bd = await getBundle(bid).catch(() => null); }
+    if (!bd || !Array.isArray(bd.qs)) continue; seen++;
+    for (const q of bd.qs) {
+      if (!q || !q.q || !Array.isArray(q.o)) continue;
+      const sc = match(`${q.q} ${q.o.join(" ")} ${q.x || ""} ${q.lecTitle || ""}`);
+      if (sc) out.push({ q: { ...q, b: bid }, s: sc, sub: sub.name || "", sec: meta.section || bd.section || "", kind: meta.kind || bd.kind || "" });
+    }
+  }
+  out.sort((a, c) => c.s - a.s);
+  return { hits: out.slice(0, limit), total: out.length, miss, seen };
+}
 // 📥 «جهّز الدراسة بدون نت» (offline.js): ينزّل الفهرس وكل حزم المواد المطلوبة بالتلفون. يرجّع {banks, qs, fail}
 export async function prefetchAll(subjIds, onP = () => {}) {
   const idx = await getIndex(); const ids = [];                      // النسخة الثابتة أول (بلا قراءات Firestore)

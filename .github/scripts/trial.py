@@ -702,6 +702,7 @@ def j_whatsnew(B, ctx):
     tryit("off", "document.querySelector('#sheet-root.open .offp')", "«📴 جهّز»"); close_sheet(p)
     tryit("alt", "(document.getElementById('toast') || {}).textContent.includes('ماكو أخطاء')", "«🎯 أخطائي» (بدون أغلاط)")
     tryit("why", "document.querySelector('[data-tab=\"qbank\"].on') && !document.querySelector('#sheet-root.open')", "«افتح البنك»")
+    tryit("srch", "document.querySelector('#sheet-root.open #sq')", "«ابحث»"); close_sheet(p)
     tryit("eli", "document.querySelector('.rdl')", "«افتح دفتري»")
     p.js("(async () => { (await import('/js/reader.js')).back && 0; history.back(); return 1; })()"); p.pump(0.8)
     # انشافت ← البطاقة ما ترجع
@@ -802,6 +803,31 @@ def j_lectures(B, ctx):
     p.wait("document.getElementById('view').innerText.includes('Trial lecture: invented topic') && document.getElementById('view').innerText.includes('Trial section')", 12, "المحاضرة الجديدة ما طلعت للطالب")
     if p.count("#lk-tools"): raise TrialError("أدوات الكادر طلعت للطالب")
     p.no_scroll("المحاضرات (طالب)"); p.shot("lecture_student"); p.errors("المحاضرات (طالب)")
+
+@journey("search", "🔎 البحث يلگى أسئلة البنك: المحفوظة فوراً، و«دوّر بكل البنك» للباقي ← السؤال ينفتح ويا «ليش؟»")
+def j_search(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    sid = p.js(f"""(async () => {{ const st = await import('/js/state.js'); const sub = (await st.getSubjects()).filter((x) => x.stage === st.currentStage())[0]; if (!sub) return '';
+        await st.S.api.set('qbank/_index', {{ subjects: {{ [sub.id]: {{ b: {{ '{BID}': {{ kind: 'theory', section: 'Trial', n: {len(QS)} }} }} }} }} }});
+        await st.S.api.set('qbank/{BID}', {{ subject: sub.id, kind: 'theory', section: 'Trial', qs: {json.dumps(QS)} }});
+        await st.S.api.set('qbank/_eli_qb.{BID}', {{ v: 7, items: {json.dumps(ELIQ, ensure_ascii=False)} }}); Object.assign(st.S.pub, {{ eliv: 7 }});
+        Object.keys(localStorage).filter((k) => k.startsWith('mucom50.qidx') || k.startsWith('mucom50.qb.')).forEach((k) => localStorage.removeItem(k)); return sub.id; }})()""")
+    if not sid: raise TrialError("بيانات التجربة: ماكو مادة لهالمرحلة")
+    def find(word):
+        p.click("#t-search", "🔎 البحث"); p.wait("document.querySelector('#sheet-root #sq')", 8, "البحث ما انفتح")
+        p.js(f"(() => {{ const i = document.querySelector('#sheet-root #sq'); i.value = {json.dumps(word)}; i.dispatchEvent(new Event('input')); return 1; }})()")
+    find(QS[0]["q"].split(":")[0])
+    p.wait("document.querySelector('#sheet-root #sqq-all')", 10, "زر «دوّر بأسئلة البنك كلها» ما طلع (الحزمة مو محفوظة)")
+    p.click("#sheet-root #sqq-all", "«دوّر بأسئلة البنك كلها»")
+    p.wait("document.querySelector('#sheet-root #sqq [data-qi]')", 10, "سؤال البنك ما طلع بالبحث")
+    p.no_scroll("البحث بالأسئلة"); p.shot("search_qs")
+    p.click("#sheet-root #sqq [data-qi]", "نتيجة السؤال"); p.wait("document.querySelector('#sheet-root .qz .qz-q')", 10, "السؤال ما انفتح من البحث")
+    if "Trial question 1" not in (p.text("#sheet-root .qz .qz-q") or ""): raise TrialError("انفتح سؤال غير اللي بالبحث")
+    p.click('#sheet-root .qz [data-o="0"]', "جواب"); p.wait("document.querySelector('#sheet-root .qz-ox .qz-ol.ok')", 10, "«🔎 ليش؟» ما طلع لسؤال البحث")
+    close_sheet(p)
+    find("Trial option B1")   # هسه الحزمة محفوظة: النتيجة فوراً وبدون زر التنزيل
+    p.wait("document.querySelector('#sheet-root #sqq [data-qi]') && !document.querySelector('#sheet-root #sqq-all')", 8, "البحث ما لگى السؤال من الحزمة المحفوظة")
+    p.errors("البحث بالأسئلة")
 
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
 def j_admin(B, ctx):
