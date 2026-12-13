@@ -239,7 +239,15 @@ def alt_store(v, it, m, reviewed):
     return {"t": clean(v["q"]), "o": [clean(z) for z in v["o"]], "a": v["a"], "x": clean(v["x"])[:400], "a0": it["a"], "h": it["h"], "m": m, **({"r": 1} if reviewed else {})}
 
 # ---------- مجموعة وحدة (محاكي أو حزمة): الناقص أول، وأول بأول، والأضعف يترقّى بالأقوى بس ----------
-def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, vers=None, phase="all"):
+STATS = {}   # 📊 تغطية كل مجموعة ← qbank/_eli_stats (خريطة تغطية البنك للكادر): {n, t جاهز, lite خفيف, r متراجع, skip, bad}
+
+def stat_of(items, out):
+    hs = {it["id"]: it["h"] for it in items}
+    done = [x for k, x in out.items() if k in hs and isinstance(x, dict) and x.get("t") and x.get("h") == hs[k]]
+    return {"n": len(items), "t": len(done), "lite": sum(1 for x in done if LITE.search(str(x.get("m") or ""))), "r": sum(1 for x in done if x.get("r")),
+            "skip": sum(1 for k, x in out.items() if k in hs and isinstance(x, dict) and x.get("skip")), "bad": sum(1 for x in done if x.get("bad") and not x.get("ok"))}
+
+def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, vers=None, phase="all", dry=False):
     ref = db.document(f"qbank/_eli_{gid}")
     cdoc = ref.get().to_dict() or {}
     cur = cdoc.get("items") or {}
@@ -253,6 +261,7 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
     isup = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"]   # عنده شرح لنفس النص = ترقية بس
     if phase == "new": need = [it for it in need if not isup(it)]
     elif phase == "up": need = [it for it in need if isup(it)]
+    if dry: need = []   # 📊 عدّ بس (prep.json mode: stats): ولا طلب ذكاء اصطناعي ولا كتابة شرح
     upg = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"] and cur[it["id"]].get("r") and LITE.search(cur[it["id"]].get("m", ""))
     STRONG = [m for m in G.models if not LITE.search(m)]
     if phase != "up": total["items"] += len(items); total["kept"] += len(items) - n_all; log(f"[{gid}] items={len(items)} need={len(need)}")
@@ -321,8 +330,9 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
         log(f"  batch {i // BATCH + 1}: ok={len(good)}/{len(b)} reviewed={'yes' if fin else 'no'} fixed={fixed}")
         ref.set({"v": v, "at": v, "items": out}); changed = True                # أول بأول (إذا وقف بالنص ما يضيع شي)
         if vers is not None: vers[gid] = v
-    if not changed and len(out) != len(cur): ref.set({"v": v, "at": v, "items": out}); changed = True
+    if not changed and len(out) != len(cur) and not dry: ref.set({"v": v, "at": v, "items": out}); changed = True
     if changed and vers is not None: vers[gid] = v
+    STATS[gid] = stat_of(items, out)
     return out, changed, stop
 
 # النسخ: eliv العام (للتلفونات القديمة) + eliq لكل مجموعة — المفتاح بدون نقطة (qb.x ← qb~x)
@@ -335,9 +345,13 @@ def _finish(db, vers, v, changed, log):
             try: db.document("config/public").update(data)          # الحقل كله ينكتب (مفاتيحه حرفية)
             except Exception: db.document("config/public").set(data, merge=True)
     except Exception as e: log(f"versions: {type(e).__name__}")
+    try:   # 📊 للكادر: خريطة تغطية البنك (أرقام بس) — المجموعة اللي ما انزارت الليلة تبقى بأرقامها القديمة (merge)
+        if STATS: db.document("qbank/_eli_stats").set({"at": v, "g": {k.replace(".", "~"): x for k, x in STATS.items()}}, merge=True)
+    except Exception as e: log(f"stats: {type(e).__name__}")
 
-def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, bank=True, alt=True):
+def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, bank=True, alt=True, dry=False):
     t0, total = now(), {"items": 0, "new": 0, "kept": 0, "fail": 0, "rev_fix": 0, "lite": 0, "doubt": 0}
+    STATS.clear()
     v = int(now() * 1000); changed = False
     vers = {}   # رقم نسخة كل مجموعة ← config/public.eliq: التلفون يعيد قراءة بس المجموعة اللي تغيّرت (مو كلشي كل ليلة)
     # المجموعات: 1) خانات الامتحان العملي (أقرب امتحان) — المحاكيات الفعّالة من «مادة الامتحان» · 2) 📝 كل حزمة ببنك الأسئلة + أوراق الامتحانات السابقة (شرح كل خيار)
@@ -365,12 +379,12 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
     # الجديد أول بكل المجموعات (البنك ما ينتظر ترقية شرح المحاكي)، وبعدين ترقية الأضعف بالأقوى
     outs, stop, new_done = {}, False, False
     try:
-        for phase in ("new", "up"):
+        for phase in (("new",) if dry else ("new", "up")):
             for gid, its, mode in groups:
                 try:
                     if callable(its): its = its()
                     if not its: continue
-                    out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force, budget, now, log, vers, phase)
+                    out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force, budget, now, log, vers, phase, dry)
                 except Exception as e:   # مجموعة وحدة تعطّلت: تنكتب بالسجل (بدون تفاصيل) والباقي يكمل — تنعاد الليلة الجاية
                     log(f"[{gid}] error: {type(e).__name__} — skipped (next run retries)"); total["err"] = total.get("err", 0) + 1; continue
                 changed |= ch; outs[gid] = out
@@ -410,4 +424,7 @@ if __name__ == "__main__":
             + ([primary] if LITE.search(primary) else []) + [m for m in FALLBACK if LITE.search(m) and m != primary]
     G = Gem(ai["key"], list(dict.fromkeys(order)))   # الأقوى أول؛ الأضعف آخر حل (وينعاد بالأقوى بعدين)
     print("models:", " > ".join(G.models))
-    run(db, G, only=req.get("only") or None, force=bool(req.get("force")))
+    # mode: "stats" = عدّ التغطية بس (بدون أي طلب ذكاء اصطناعي) — يصير بس لتشغيلة الـ push نفسها، وتشغيلة الليل المجدولة تبقى عادية
+    dry = req.get("mode") == "stats" and os.environ.get("GITHUB_EVENT_NAME", "push") == "push"
+    if dry: print("mode: stats only (no AI calls)")
+    run(db, G, only=req.get("only") or None, force=bool(req.get("force")), dry=dry)

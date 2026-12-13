@@ -4679,3 +4679,23 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .wn-i.st{border-style:dashed}
 .hlp-new{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:0 0 12px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);border-inline-start:4px solid var(--accent);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:start}
 .hlp-new b{font-size:.95rem}.hlp-new small{font-size:.78rem;color:var(--muted)}
+/* 📊 تغطية البنك (للكادر — qbank.js openCoverage) */
+.qcv-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.qcv-sum>div{padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);min-width:0}
+.qcv-sum b{display:block;font-size:1.25rem;line-height:1.2}.qcv-sum small{color:var(--muted);font-size:.76rem}
+.qcv-sum .warn b{color:var(--urgent)}
+.qcv-s{margin:10px 0;border-radius:16px;background:var(--card);border:1px solid var(--line);padding:4px 12px}
+.qcv-s summary{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:9px 0;cursor:pointer;list-style:none}
+.qcv-s summary::-webkit-details-marker{display:none}
+.qcv-s summary small{color:var(--muted);font-size:.78rem;white-space:nowrap}.qcv-s summary em{color:var(--urgent);font-style:normal;font-weight:700}
+.qcv-k{margin:6px 0 2px;font-size:.74rem;font-weight:800;color:var(--muted)}
+.qcv-s ul{list-style:none;margin:0 0 8px;padding:0}
+.qcv-t{padding:8px 0;border-top:1px solid var(--line);display:grid;gap:4px;min-width:0}
+.qcv-tt{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0}
+.qcv-tt b{font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.qcv-tt span{font-size:.76rem;color:var(--muted);white-space:nowrap}
+.qcv-t.zero .qcv-tt span{color:var(--urgent);font-weight:700}
+.qcv-bar{display:block;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:hidden}
+.qcv-bar b{display:block;height:100%;background:var(--accent);border-radius:99px}
+.qcv-t small{font-size:.74rem;color:var(--muted)}
+.qcv-t .btn{justify-self:start}

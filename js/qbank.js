@@ -135,7 +135,7 @@ function drawHome(v, cur, idx) {
   const all = cur.reduce((a, s) => a + total(idx, s.id), 0);
   v.innerHTML = `<section class="qb">
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${pl(all, "سؤال")} MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
-      <div class="lv-acts"><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button>` : ""}</div></header>
+      <div class="lv-acts"><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button><button class="btn sm" id="q-cov">📊 التغطية</button>` : ""}</div></header>
     ${canReview() ? `<div id="q-doubt"></div>` : ""}
     ${canReview() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
     <button class="qb-ai" id="q-snap"><i>📸</i><span><strong>صوّر سؤال وحلّه</strong><small>من ورقة امتحان قديمة أو ملزمة — الجواب و«ليش؟» لكل خيار، وتضيفه لدفتر أغلاطي</small></span><b>←</b></button>
@@ -166,6 +166,7 @@ function drawHome(v, cur, idx) {
   $("#q-arch", v).onclick = () => import("./papers.js").then((m) => m.openArchiveAll(cur, idx, (s) => goQ({ subj: s, kind: null })));
   const w = $("#q-wrong", v); if (w) w.onclick = () => reviewWrong();
   const r = $("#q-review", v); if (r) r.onclick = () => openReview();
+  const cv = $("#q-cov", v); if (cv) cv.onclick = () => openCoverage();
   $("#q-contrib", v).onclick = () => needMember() || import("./contrib.js").then((m) => m.openContribute());
 }
 const crumbs = (cur) => `<nav class="crumbs"><button data-up="0">بنك الأسئلة</button><i>‹</i>${nav.kind ? `<button data-up="1" dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</button><i>‹</i><span>${KN[nav.kind]}</span>` : `<span dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</span>`}</nav>`;
@@ -553,6 +554,45 @@ async function reportQ(q, bid) {
     catch (err) { console.error(err); toast("تعذر", "err"); }
   };
 }
+// 📊 خريطة تغطية البنك (للكادر، 2026-12-13): كل مادة ← النظري والعملي ← المواضيع: كم سؤال، و«🔎 ليش؟» و«🔁» جاهزة لكم واحد،
+//    وشكد منها لسه بالنموذج الخفيف، والمواضيع اللي بيها محاضرات وماكو بيها أسئلة (➕ مباشرة).
+//    القراءات: الفهرس والمحاضرات (مخزونة بالتلفون) + qbank/_eli_stats (وثيقة وحدة — aiprep.py يحدّثها كل ليلة)
+const secOf = (l) => (l.section || "").trim() || "عام";
+export async function openCoverage() {
+  if (!canReview()) return;
+  const b = openSheet(`<div class="qcv"><h2>📊 تغطية البنك</h2><div id="qcv"><div class="skel"></div></div></div>`, "full");
+  const [idx, subs, st] = await Promise.all([getIndex(), getSubjects().catch(() => []), isOff() ? null : S.api.get("qbank/_eli_stats").catch(() => null)]);
+  const G = (st && st.g) || {}, cur = subs.filter((x) => x.stage === currentStage());
+  const per = await Promise.all(cur.map(async (sub) => {
+    const lecs = await getLecturesOf(sub.id).catch(() => []), info = (idx.subjects[sub.id] || {}).b || {};
+    const kinds = ["theory", "practical"].map((kind) => {
+      const L = lecs.filter((l) => l.kind === kind), ord = (l) => l.order ?? l.createdAt ?? 0, secs = [];
+      [...L].sort((a, c) => ord(a) - ord(c)).forEach((l) => { const s = secOf(l); if (!secs.includes(s)) secs.push(s); });
+      Object.values(info).filter((x) => x.kind === kind && x.section && !secs.includes(x.section)).forEach((x) => secs.push(x.section));
+      const T = secs.map((sec) => { const id = bundleId(sub.id, kind, sec), k = id.replace(/\./g, "~"), ox = G["qb~" + k], al = G["alt~" + k];
+        return { sec, id, kind, n: +(info[id] || {}).n || 0, lecs: L.filter((l) => secOf(l) === sec), ox, al }; });
+      return { kind, T };
+    }).filter((k) => k.T.length);
+    return { sub, kinds };
+  }));
+  const all = per.flatMap((x) => x.kinds.flatMap((k) => k.T)), nq = all.reduce((a, t) => a + t.n, 0);
+  const has = all.filter((t) => t.n && t.ox), ox = has.reduce((a, t) => a + Math.min(t.n, t.ox.t || 0), 0), lite = has.reduce((a, t) => a + (t.ox.lite || 0), 0);
+  const gap = all.filter((t) => !t.n && t.lecs.length);
+  const pc = (a, n) => (n ? Math.round((a / n) * 100) : 0);
+  const row = (t) => { const o = t.ox ? Math.min(t.n, t.ox.t || 0) : null;
+    return `<li class="qcv-t${t.n ? "" : " zero"}"><div class="qcv-tt"><b dir="auto">${esc(t.sec)}</b><span>${t.n ? pl(t.n, "سؤال") : t.lecs.length ? `⛔ ماكو أسئلة · ${pl(t.lecs.length, "ملزمة")}` : "ماكو أسئلة"}</span></div>
+      ${t.n ? `<i class="qcv-bar" title="«ليش؟»"><b style="width:${o == null ? 0 : pc(o, t.n)}%"></b></i><small>${o == null ? "«🔎 ليش؟» تتجهّز بالليل" : `🔎 ${o}/${t.n}${t.al ? ` · 🔁 ${t.al.t || 0}` : ""}${t.ox.lite ? ` · ⚡ ${t.ox.lite} خفيف` : ""}${t.ox.bad ? ` · 🤔 ${t.ox.bad}` : ""}`}</small>`
+        : t.lecs.length ? `<button class="btn sm" type="button" data-add="${esc(t.id)}">➕ سؤال</button>` : ""}</li>`; };
+  $("#qcv", b).innerHTML = `<div class="qcv-sum"><div><b>${nq}</b><small>سؤال</small></div><div><b>${st ? pc(ox, nq) + "%" : "—"}</b><small>بيها «🔎 ليش؟»</small></div>
+      <div><b>${st && ox ? pc(ox - lite, ox) + "%" : "—"}</b><small>بالنموذج الأقوى</small></div><div class="${gap.length ? "warn" : ""}"><b>${gap.length}</b><small>موضوع بلا أسئلة</small></div></div>
+    <p class="muted small">${st && st.at ? `أرقام «ليش؟» من تشغيلة الليل (${ago(st.at)}) — الخفيف ينعاد بالأقوى ويتراجع بالليالي الجاية وحده.` : "أرقام «ليش؟» تطلع بعد أول تشغيلة ليلية."} المواضيع من المحاضرات المرفوعة.</p>
+    ${per.map(({ sub, kinds }) => { const n = kinds.reduce((a, k) => a + k.T.reduce((x, t) => x + t.n, 0), 0), z = kinds.reduce((a, k) => a + k.T.filter((t) => !t.n && t.lecs.length).length, 0);
+      return `<details class="qcv-s"${z ? " open" : ""}><summary><b dir="auto">${esc(sub.name)}</b><small>${pl(n, "سؤال")}${z ? ` · <em>${pl(z, "موضوع")} ناقص</em>` : ""}</small></summary>
+        ${kinds.map((k) => `<p class="qcv-k">${KN[k.kind] || k.kind}</p><ul>${k.T.sort((a, c) => (!!a.n - !!c.n) || 0).map(row).join("")}</ul>`).join("")}</details>`; }).join("")
+      || `<div class="empty"><p>ماكو مواد لهالمرحلة بعد.</p></div>`}`;
+  $$("[data-add]", b).forEach((x) => (x.onclick = () => { const t = all.find((y) => y.id === x.dataset.add); if (t) addQuestion({ subj: t.id.split("__")[0], kind: t.kind, sec: t.sec, lecs: t.lecs }); }));
+}
+
 export async function openReview() {
   const b = openSheet(`<div><h2>مراجعة الأسئلة</h2><div id="rv"><div class="skel"></div></div></div>`, "full");
   const list = (await S.api.query("questions", { where: [["status", "==", "pending"]], limit: 60 }).catch(() => [])).sort((a, c) => (a.createdAt || 0) - (c.createdAt || 0));

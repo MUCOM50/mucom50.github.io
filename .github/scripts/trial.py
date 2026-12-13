@@ -451,6 +451,32 @@ def j_bank(B, ctx):
         return ['tq1' in e.items, 'tq2' in e.items, Array.isArray(d.items), !!r, !!document.querySelector('#sheet-root [data-wipe="trialflag2"]')]; }})()""")
     if st != [False, True, True, False, True]: raise TrialError(f"«♻️ امسح الشرح» ما اشتغل صح (tq1 انمسح، tq2 باقي، قائمة الشك سليمة، البلاغ انشال، البلاغ المزوّر ما سوّى شي) = {st}")
     p2.errors("مراجعة البلاغات")
+    # 📊 تغطية البنك (للكادر): موضوع بيه أسئلة و«ليش؟» من أرقام الليل، والمواضيع اللي بيها محاضرات بلا أسئلة ← «➕ سؤال»
+    close_sheet(p2)
+    cv = p2.js("""(async () => { const st = await import('/js/state.js'), qb = await import('/js/qbank.js');
+        const subs = (await st.getSubjects()).filter((x) => x.stage === st.currentStage());
+        for (const sub of subs.slice(0, 1)) {
+          for (const [k, sec] of [['trlecA', 'Trial topic A'], ['trlecB', 'Trial topic B']])
+            await st.S.api.set('lectures/' + k, { subject: sub.id, number: k === 'trlecA' ? 91 : 92, title: 'Trial lecture ' + sec, lecturer: 'Trial', kind: 'theory', section: sec, date: Date.now() - 864e5, links: [], target: 'all', createdBy: 'trial', createdAt: Date.now() - 864e5 });
+          const L = (await st.getLecturesOf(sub.id, true)).filter((l) => l.kind === 'theory');
+          const secs = [...new Set(L.map((l) => (l.section || '').trim() || 'عام'))]; secs.sort((x, y) => (x === 'Trial topic A' ? -1 : y === 'Trial topic A' ? 1 : 0)); if (secs.length < 2) continue;
+          const id = qb.bundleId(sub.id, 'theory', secs[0]);
+          await st.S.api.set('qbank/_index', { subjects: { [sub.id]: { b: { [id]: { kind: 'theory', section: secs[0], n: 3 } } } } });
+          await st.S.api.set('qbank/_eli_stats', { at: Date.now() - 36e5, g: { ['qb~' + id]: { n: 3, t: 3, lite: 1, r: 2, skip: 0, bad: 0 }, ['alt~' + id]: { n: 3, t: 2 } } });
+          Object.keys(localStorage).filter((k) => k.startsWith('mucom50.qidx')).forEach((k) => localStorage.removeItem(k));
+          return { sec: secs[0], gaps: secs.length - 1 }; }
+        return null; })()""")
+    if not cv: raise TrialError("بيانات التجربة: ماكو مادة بيها محاضرات نظري بمواضيع مختلفة")
+    p2.click('[data-tab="feed"]'); view_ready(p2, "الرئيسية"); p2.click('[data-tab="qbank"]'); view_ready(p2, "البنك")
+    p2.click("#q-cov", "«📊 التغطية»"); p2.wait("document.querySelector('#sheet-root .qcv-sum')", 10, "«📊 تغطية البنك» ما انفتحت")
+    t = p2.text("#sheet-root .qcv") or ""
+    if "🔎 3/3" not in t or "🔁 2" not in t or "1 خفيف" not in t: raise TrialError("التغطية: أرقام «ليش؟» للموضوع ناقصة: " + t[:200])
+    z = p2.count("#sheet-root .qcv-t.zero [data-add]")
+    if z < cv["gaps"] or f"{z} موضوع" not in (p2.text("#sheet-root .qcv-sum .warn") or "") or "Trial topic B" not in (p2.text("#sheet-root .qcv-t.zero") or "" ) and "Trial topic B" not in t:
+        raise TrialError(f"التغطية: المواضيع اللي بلا أسئلة ما طلعت صح ({z})")
+    p2.no_scroll("تغطية البنك"); p2.shot("bank_coverage")
+    p2.click("#sheet-root .qcv-t.zero [data-add]", "«➕ سؤال»"); p2.wait("document.querySelector('#sheet-root #qf')", 8, "«➕ سؤال» من التغطية ما فتح نموذج السؤال")
+    p2.errors("تغطية البنك")
 
 def put_run(p, ans):
     p.js(f"""(async () => {{ const st = await import('/js/state.js'); const uid = st.S.user.uid;
