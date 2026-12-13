@@ -12,6 +12,7 @@
 #
 #    ميزة جديدة؟ ضيف رحلتها هنا (J[...]) بنفس الـ commit، وكل ملف JS جديد لازم ينذكر بـ COVER (م21 يفحصها).
 import base64, functools, glob, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
+from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARG = lambda k, d=None: next((sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == k), d)
@@ -202,6 +203,14 @@ def fake_ai(rq):
     else: t = ELI_TXT
     return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
 
+# ⏰ Date وهمي: الوقت الحقيقي + globalThis.__trialOff (ملّي ثانية). التوقيت نفسه بغداد (Emulation.setTimezoneOverride)
+CLOCK_JS = """(() => { const RD = Date; globalThis.__trialOff = %d; const now = () => RD.now() + (globalThis.__trialOff || 0);
+  function FD(...a) { if (!new.target) return new RD(now()).toString(); return a.length ? new RD(...a) : new RD(now()); }
+  FD.prototype = RD.prototype; FD.now = now; FD.parse = RD.parse; FD.UTC = RD.UTC; globalThis.Date = FD; })();"""
+BG = timezone(timedelta(hours=3))   # بغداد: +3 طول السنة (ما بيها توقيت صيفي)
+def bg_at(h, m, s=0):   # ساعة بغداد من اليوم ← ملّي ثانية
+    d = datetime.now(BG).date(); return int(datetime(d.year, d.month, d.day, h, m, s, tzinfo=BG).timestamp() * 1000)
+
 class Page:
     def __init__(self, B, ctx, dark=False, fonts=True):
         self.B, self.errs, self.ai_calls, self.fonts = B, [], [], fonts
@@ -215,6 +224,12 @@ class Page:
                      ("Fetch.enable", {"patterns": [{"urlPattern": "https://*", "requestStage": "Request"}]})]:
             B.cdp.call(m, p, self.sid)
     def ai(self, rq): self.ai_calls.append(rq.get("url", "")); return fake_ai(rq)
+    def clock(self, at_ms):   # ⏰ ساعة وهمية للصفحة (Date.now و new Date) — تتحرك بدون إعادة تحميل، والصفحة تبقى بنفس بياناتها
+        off = int(at_ms - time.time() * 1000)
+        if not getattr(self, "_clk", False):
+            self.B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": CLOCK_JS % off}, self.sid); self._clk = True
+        try: self.js(f"(globalThis.__trialOff = {off}, 1)")
+        except TrialError: pass
     def js(self, expr, timeout=45):
         r = self.B.cdp.call("Runtime.evaluate", {"expression": expr, "awaitPromise": True, "returnByValue": True, "userGesture": True}, self.sid, timeout)
         if r.get("exceptionDetails"):
@@ -245,6 +260,8 @@ class Page:
     def shot(self, name):
         if not SHOTS: return
         os.makedirs(SHOTS, exist_ok=True)
+        try: self.js("new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r(1))); setTimeout(() => r(0), 400); })", 5)   # إطار جديد مرسوم (مو قديم)
+        except TrialError: pass
         d = self.B.cdp.call("Page.captureScreenshot", {"format": "jpeg", "quality": 72}, self.sid)["data"]
         open(os.path.join(SHOTS, name + ".jpg"), "wb").write(base64.b64decode(d))
     def offline(self, on):
@@ -605,6 +622,35 @@ def j_register(B, ctx):
     p.wait("document.querySelector('#demo-approve')", 15, "شاشة «ينتظر موافقة الممثلية» ما طلعت")
     p.click("#demo-approve", "محاكاة قبول الممثل"); p.wait("document.querySelector('[data-tab=feed]')", 15, "المنصة ما انفتحت بعد القبول")
     p.errors("التسجيل")
+
+@journey("clock", "⏰ اليوم الدراسي يخلص 2 الظهر: تبليغ ينتهي اليوم وموعد اليوم يختفون وحدهم (1:55 ← 2:05 ببغداد)، والساعة اللي يختارها الكادر تبقى")
+def j_clock(B, ctx):
+    p = Page(B, ctx); p.clock(bg_at(13, 55)); login(p, "rep")
+    p.js(f"""(async () => {{ const c = await import('/js/compose.js'), st = await import('/js/state.js');
+        await c.publish({{ title: 'Trial ends today (old 23:59 format)', body: 'Trial body: old format, ends 2 PM.', category: 'exams', target: 'all', expiresAt: {bg_at(23, 59, 59)} }});
+        await c.publish({{ title: 'Trial ends today at 4 PM', body: 'Trial body: the staff picked 4 PM.', category: 'exams', target: 'all', expiresAt: {bg_at(16, 0)} }});
+        await st.S.api.set('events/trialev1', {{ title: 'Trial exam today', date: {{ __ts: {bg_at(9, 0)} }}, type: 'exam', target: 'all', note: '', createdBy: 'trial', createdAt: {{ __ts: {bg_at(8, 0)} }} }});
+        return 1; }})()""")
+    for _ in range(4):
+        if "طالب" in (p.text("#demo-role") or ""): break
+        p.click("#demo-role"); p.pump(0.35)
+    feed = lambda: p.js("[...document.querySelectorAll('#view [data-ann]')].map((c) => c.innerText).join(' | ')") or ""
+    def check(at, want_old, want_4pm, want_ev):
+        p.click('[data-tab="info"]'); view_ready(p, f"دراستي ({at})")
+        p.js("(async () => { (await import('/js/info.js')).openSec('events'); return 1; })()")
+        p.wait("document.querySelector('#sheet-root #events') && !document.querySelector('#sheet-root #events .skel')", 10, f"المواعيد ({at}) ما انفتحت")
+        ev = "Trial exam today" in (p.text("#sheet-root #events") or ""); close_sheet(p)
+        p.click('[data-tab="feed"]'); view_ready(p, f"الرئيسية ({at})"); f = feed()
+        got = ["Trial ends today (old" in f, "Trial ends today at 4 PM" in f, ev]
+        if got != [want_old, want_4pm, want_ev]:
+            raise TrialError(f"الساعة {at} ببغداد: [تبليغ ينتهي اليوم (23:59 القديمة)، تبليغ ينتهي 4، موعد اليوم] بالشاشة = {got}، المفروض {[want_old, want_4pm, want_ev]}")
+    check("1:55", True, True, True)
+    if "ينتهي اليوم" not in feed(): raise TrialError("1:55: تبليغ ينتهي اليوم بدون «⏳ ينتهي اليوم»")
+    p.shot("clock_155")
+    p.clock(bg_at(14, 5)); check("2:05", False, True, False)
+    if not p.count("#view #to-arch"): raise TrialError("2:05: التبليغ اللي خلص ما راح لـ«📜 التبليغات السابقة»")
+    p.shot("clock_205"); p.clock(bg_at(16, 1)); check("4:01", False, False, False)
+    p.errors("2 الظهر")
 
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
 def j_admin(B, ctx):
