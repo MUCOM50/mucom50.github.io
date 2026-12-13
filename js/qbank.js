@@ -149,6 +149,12 @@ async function doubtAct(x, fix) {
 }
 const total = (idx, subj, kind) => Object.values((idx.subjects[subj] || {}).b || {}).filter((b) => !kind || b.kind === kind).reduce((a, b) => a + b.n, 0);
 
+// تقدّمك بمادة (من التلفون بس): كم سؤال حليت من حزمها، وكم منها صح بآخر محاولة
+function subjProg(idx, sid) {
+  const bs = new Set([...Object.keys(((idx.subjects || {})[sid] || {}).b || {}), ...Object.entries(idx.papers || {}).filter(([, p]) => p && p.s === sid).map(([b]) => b)]);
+  let n = 0, ok = 0; for (const x of Object.values(prog().q || {})) if (x && bs.has(x.b)) { n++; if (!x.wrong) ok++; }
+  return { n, ok };
+}
 // 🎯 أضعف مواضيعك (2026-12-13): من تقدّمك المحفوظ بالتلفون بس (صفر قراءات) — موضوع حليت بيه 3 أسئلة أو أكثر وأقل من 80% صح هسه
 export function weakTopics(idx, cur, max = 3) {
   const p = prog(), by = {};
@@ -181,7 +187,7 @@ function drawHome(v, cur, idx) {
       <button class="qb-card arch" id="q-arch"><i>📜</i><strong>أرشيف الامتحانات</strong><small>${Object.keys(idx.papers || {}).length ? `${pl(Object.keys(idx.papers).length, "امتحان")} · سنوات سابقة، كوزات، فصلي` : "سنوات سابقة، كوزات، فصلي، تقييم"}</small></button>
       <div class="qb-card stat"><i>📊</i><strong>${today} اليوم</strong><small>${pl(Object.keys(p.q).length, "سؤال")} حليته بالمجموع</small></div>
     </div>
-    <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${pl(total(idx, s.id), "سؤال")}` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
+    <div class="subj-grid">${cur.map((s, i) => { const m = subjProg(idx, s.id); return `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${pl(total(idx, s.id), "سؤال")}` : "ماكو أسئلة بعد"}</small>${m.n ? `<small class="sc-prog">حليت ${m.n} · <b>${Math.round((m.ok / m.n) * 100)}%</b> صح هسه</small>` : ""}</button>`; }).join("")}</div>
   </section>`;
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
   $$("[data-wk]", v).forEach((b) => (b.onclick = async () => { const bd = await getBundle(b.dataset.wk).catch(() => null); if (!bd || !(bd.qs || []).length) return toast("الموضوع ما بيه أسئلة هسه", "err");

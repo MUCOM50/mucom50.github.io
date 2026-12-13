@@ -4714,3 +4714,4 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .rv-ai{margin:6px 0;border-radius:12px;border:1px dashed var(--line);padding:6px 10px}
 .rv-ai summary{cursor:pointer;font-size:.82rem;font-weight:700;color:var(--accent)}
 .rv-ai-b{font-size:.84rem;line-height:1.7;margin-top:6px}.rv-ai-b p{margin:3px 0}.rv-ai-b .ok{color:#15803d;font-weight:700}
+.subj-card .sc-prog{display:block;margin-top:2px;font-size:.72rem;opacity:.85}.subj-card .sc-prog b{font-weight:800}

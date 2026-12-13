@@ -881,6 +881,7 @@ def j_weak(B, ctx):
     if not ok: raise TrialError("بيانات التجربة: ماكو مادة لهالمرحلة")
     p.click('[data-tab="qbank"]'); view_ready(p, "البنك")
     p.wait("document.querySelector('.qb-weak [data-wk]')", 10, "«🎯 ركّز هنا» ما طلع")
+    if "حليت 3 · 33% صح هسه" not in (p.text(".subj-grid") or ""): raise TrialError("تقدّم المادة ما طلع على كارتها (لازم «حليت 3 · 33% صح هسه»)")
     t = p.text(".qb-weak") or ""
     if "Trial weak topic" not in t or "1 من 3" not in t: raise TrialError("«ركّز هنا» بأرقام غلط: " + t[:120])
     p.js("(() => { document.querySelector('.qb-weak').scrollIntoView({ block: 'center' }); return 1; })()"); p.pump(0.3)
