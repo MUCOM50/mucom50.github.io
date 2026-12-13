@@ -6,7 +6,8 @@
 //    المسودة: __/dcd/<id>.enc بمفتاح خاص بيها، تنفتح بس برابط المراجعة (#decode=<id>.<مفتاح>) للكادر والمشرفين الأكاديميين.
 //  • «✓ فهمتها» و«🤔» وملاحظات المراجعة بالتلفون بس (localStorage). الملزمة تنزل مرة وحدة من درايف بنفس مخزن «دفتري».
 //  • الشرح بالذكاء الاصطناعي ومراجَع بشرياً (المرحلة 8) — م16: الصفحة تبيّن هذا، و«إذا يختلف ويا الملزمة، الملزمة أصح».
-import { S, canLectures } from "./state.js";
+import { S, canLectures, vcDrop } from "./state.js";
+import { NOW } from "./data.js";
 import { esc, toast } from "./ui.js";
 import { overlay, back, swap } from "./overlay.js";
 import { isOff } from "./net.js";
@@ -52,16 +53,26 @@ async function getText(url, keep, fresh = false) {
   }
   return keep ? cget(keep) : null;
 }
-let META = null, metaT = 0, IDX = null;
-async function meta() {
-  if (META && Date.now() - metaT < 10 * 6e4) return META;
-  metaT = Date.now(); IDX = null;
-  const t = await getText(`${PUB}meta.json?v=${Math.floor(Date.now() / 6e4)}`, PUB + "meta.json", true);
-  try { META = t ? JSON.parse(t) : null; } catch { META = null; }
-  return META;
+// مستويين (قرار حسن 13/12): ✓ «مراجَعة» (__/c/dc/ — المرحلة 8) و⚡ «تلقائية» (__/c/dca/ — تتجهّز بالليل للدفعة، م9)
+//  • التلقائية تطلع للطلاب بس لما meta.open (لحد ما حسن يشوف العيّنة: للكادر بس). المراجَعة تغطّي التلقائية لنفس الملزمة.
+const TIER = { ok: PUB, auto: "__/c/dca/" };
+let METAS = {}, metaT = 0, IDX = null;
+async function meta1(tier) {
+  const base = TIER[tier];
+  const t = await getText(`${base}meta.json?v=${Math.floor(Date.now() / 6e4)}`, base + "meta.json", true);
+  try { return t ? JSON.parse(t) : null; } catch { return null; }
 }
-async function pubGet(name, ver) {
-  const t = await getText(`${PUB}${name}.enc?v=${ver || 0}`, `${PUB}${name}.enc`);
+async function metas() {
+  if (metaT && Date.now() - metaT < 10 * 6e4) return METAS;
+  metaT = Date.now(); IDX = null;
+  const [ok, auto] = await Promise.all([meta1("ok"), meta1("auto")]);
+  METAS = { ok, auto };
+  return METAS;
+}
+const meta = async () => (await metas()).ok;
+async function pubGet(name, ver, tier = "ok") {
+  const base = TIER[tier] || PUB;
+  const t = await getText(`${base}${name}.enc?v=${ver || 0}`, `${base}${name}.enc`);
   if (!t) return null;
   for (const fresh of [false, true]) {   // يمكن مفتاح المحتوى تبدّل
     const k = await ckey(fresh); if (!k) return null;
@@ -70,38 +81,82 @@ async function pubGet(name, ver) {
   return null;
 }
 const demo = () => !!(S.guest || (S.api && S.api.demo));
-// قائمة الملازم المنشورة: [{id, lec, fid, subj, title, pages, ver}]
+const autoOpen = (M) => !!(M && M.auto && M.auto.open);
+// للتجربة (trial.py) بس: قائمة وأرقام مخترعة بدل الملفات المنشورة
+let TRIAL = null;
+export function _trial(t) { TRIAL = t; IDX = null; }
+// قائمة الملازم المنشورة: [{id, lec, fid, subj, title, pages, ver, tier}] — المراجَعة أول، والتلقائية لملزمة ما إلها مراجَعة
 export async function list() {
+  if (TRIAL) return TRIAL.list;
   if (demo()) return [];
   if (IDX) return IDX;
-  const m = await meta(); if (!m || !m.index) return [];
-  IDX = (await pubGet("index", m.index)) || [];
-  return IDX;
+  const M = await metas(), out = [];
+  for (const tier of ["ok", "auto"]) {
+    const m = M[tier]; if (!m || !m.index) continue;
+    if (tier === "auto" && !autoOpen(M) && !canLectures()) continue;
+    const L = (await pubGet("index", m.index, tier)) || [];
+    for (const x of L) if (!out.some((y) => (x.fid && y.fid === x.fid) || (x.lec && y.lec === x.lec))) out.push({ ...x, tier });
+  }
+  return (IDX = out);
 }
+// هل DECODE «انطلق» للطلاب؟ (التلقائية مفتوحة) — قبلها الزر يطلع للكادر بس، إلا الملزمة المراجَعة
+async function launched() { if (TRIAL) return !!TRIAL.open; return autoOpen(await metas()); }
 const DRV = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/;
 const fidOf = (u) => (String(u || "").match(DRV) || [])[1] || "";
+const fidsOf = (l) => (l && l.links || []).map((x) => fidOf(x && x.url)).filter(Boolean);
 // ملزمة هالمحاضرة (بالـ id، أو بملف درايف نفسه — DECODE مربوط بالنسخة المعتمدة من المصدر، v4.2 المرحلة 1)
 export async function forLecture(l) {
   if (!l) return null;
   const L = await list(); if (!L.length) return null;
-  const fids = new Set((l.links || []).map((x) => fidOf(x && x.url)).filter(Boolean));
+  const fids = new Set(fidsOf(l));
   return L.find((x) => (x.lec && x.lec === l.id) || (x.fid && fids.has(x.fid))) || null;
 }
-// زر «📘 DECODE» بصفحة المحاضرة (lecture.js) — يطلع بس إذا اكو ملزمة منشورة
-export async function mountLecture(el, l) {
-  if (!el || demo()) return;
-  const it = await forLecture(l).catch(() => null); if (!it || !el.isConnected) return;
-  await css();
-  el.innerHTML = `<button class="lp-dc" type="button"><i>📘</i><span><small>DECODE × MUCOM 50</small><b>الملزمة المشروحة</b><em>ملف المحاضرة + المراجعة والتدريب · ${+it.pages || ""} صفحة</em></span></button>`;
-  el.hidden = false;
-  $("button", el).onclick = () => openId(it.id);
+export async function forFid(fid) { const L = await list(); return L.find((x) => x.fid && x.fid === fid) || null; }
+// حالة زر DECODE لملزمة: {st: "ok"|"auto"|"wait", it} أو null (ما يطلع)
+async function stateOf(it) {
+  if (it) return { st: it.tier === "auto" ? "auto" : "ok", it };
+  if (canLectures() || (await launched())) return { st: "wait", it: null };
+  return null;
 }
-export async function openId(id) {
-  const m = await meta(); const ver = m && m.items && m.items[id];
+const BTN = {
+  ok: (it) => ({ i: "📘", b: "الملزمة المشروحة", e: `✓ مراجَعة · ملف المحاضرة + المراجعة والتدريب${+it.pages ? ` · ${+it.pages} صفحة` : ""}` }),
+  auto: (it) => ({ i: "📘", b: "الملزمة المشروحة", e: `⚡ شرح تلقائي (ما مراجَع بعد)${+it.pages ? ` · ${+it.pages} صفحة` : ""}` }),
+  wait: () => ({ i: "⏳", b: "بالطريق", e: "تتجهّز بالليل حسب قرب الامتحان — ترجع تلگاها هنا" }),
+};
+const waitMsg = () => toast("⏳ DECODE لهالملزمة بعده يتجهّز — يتجهّز بالليل حسب قرب الامتحان، وأول ما يجهز يطلع هنا");
+// زر «📘 DECODE» بصفحة المحاضرة (lecture.js) — لكل محاضرة إلها ملزمة درايف
+export async function mountLecture(el, l) {
+  if (!el || (demo() && !TRIAL)) return;
+  const it = await forLecture(l).catch(() => null);
+  if (!it && !fidsOf(l).length) return;
+  const s = await stateOf(it); if (!s || !el.isConnected) return;
+  await css();
+  const t = BTN[s.st](it || {});
+  el.innerHTML = `<button class="lp-dc ${s.st}" type="button" data-st="${s.st}"><i>${t.i}</i><span><small>DECODE × MUCOM 50</small><b>${t.b}</b><em>${t.e}</em></span></button>`;
+  el.hidden = false;
+  $("button", el).onclick = () => (it ? openId(it.id, { tier: it.tier }) : waitMsg());
+}
+// 📖 «دفتري»: زر بالشريط الفوكاني يقلب نفس الصفحة لـ DECODE (reader.js)
+export async function readerBtn(fid, btn) {
+  if (!btn || !fid || (demo() && !TRIAL)) return;
+  const it = await forFid(fid).catch(() => null), s = await stateOf(it);
+  if (!s || !btn.isConnected) return;
+  await css();
+  btn.dataset.st = s.st; btn.hidden = false;
+  btn.setAttribute("aria-label", s.st === "wait" ? "DECODE — بالطريق" : "DECODE — الملزمة المشروحة");
+}
+export async function fromReader(fid, page) {
+  const it = await forFid(fid).catch(() => null);
+  if (!it) return waitMsg();
+  return openId(it.id, { tier: it.tier, page });
+}
+export async function openId(id, o = {}) {
+  const tier = o.tier || "ok", M = await metas(), m = M[tier];
+  const ver = TRIAL ? (TRIAL.vers || {})[id] : m && m.items && m.items[id];
   if (!ver) { toast("هالملزمة مو منشورة هسه", "err"); return; }
-  const pkg = await pubGet(id, ver);
+  const pkg = TRIAL && TRIAL.pkgs ? TRIAL.pkgs[id] : await pubGet(id, ver, tier);
   if (!pkg) { toast(isOff() ? "افتحها مرة وحدة وانت بالنت، وبعدها تشتغل بدون نت" : "ما گدرت أفتح الملزمة — جرّب بعد شوية", "err"); return; }
-  return openPkg(pkg, { id });
+  return openPkg(pkg, { id, tier, page: o.page });
 }
 // 🧪 رابط المراجعة: #decode=<id>.<مفتاح المسودة> — للكادر والمشرفين الأكاديميين بس (app.js routeHash)
 export async function routeLink(hash) {
@@ -248,7 +303,7 @@ export async function openPkg(pkg, opt = {}) {
   const prev = CUR;
   const id = opt.id || pkg.id || "x", st = getSt(id);
   const el = document.createElement("div"); el.className = "dc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "DECODE — " + (pkg.title || ""));
-  const me = { pkg, id, el, st, draft: !!opt.draft, pdfP: null, io: null };
+  const me = { pkg, id, el, st, draft: !!opt.draft, tier: opt.draft ? "draft" : opt.tier || "ok", pdfP: null, io: null };
   const qByPage = {}; (((pkg.review || {}).sections || []).filter((s) => s && s.t === "mcq")).forEach((s) => (s.items || []).forEach((q, i) => { if (q && q.p) (qByPage[q.p] = qByPage[q.p] || []).push(q); }));
   me.qByPage = qByPage;
   const subj = pkg.subj || "";
@@ -256,7 +311,10 @@ export async function openPkg(pkg, opt = {}) {
     ? `<div class="dc-ban draft">🧪 <b>مسودة للمراجعة (المرحلة ${+pkg.stage || 7} من 8)</b> — ما منشورة للطلاب. اكتب ملاحظتك على أي صفحة بـ«✏️»، وبالآخر «📋 انسخ ملاحظاتي» من «⋯» ودزها بالمحادثة.</div>`
     : "";
   const qcBox = me.draft && pkg.qc ? qcHtml(pkg.qc) : "";
-  const ai = `<div class="dc-ban">✍️ <b>الشرح العراقي مكتوب بالذكاء الاصطناعي</b> حسب DECODE v4.2${pkg.ok ? "، وراجعه الكادر قبل النشر" : ""}. <b>إذا يختلف ويا الملزمة، الملزمة أصح.</b>${pkg.src && pkg.src.name ? `<br><small dir="auto">المصدر: ${esc(pkg.src.name)}${pkg.src.pages ? ` · ${+pkg.src.pages} صفحة` : ""}</small>` : ""}</div>`;
+  const src = pkg.src && pkg.src.name ? `<br><small dir="auto">المصدر: ${esc(pkg.src.name)}${pkg.src.pages ? ` · ${+pkg.src.pages} صفحة` : ""}</small>` : "";
+  const ai = me.tier === "auto"
+    ? `<div class="dc-ban auto">⚡ <b>DECODE تلقائي — ما مراجَع بعد.</b> فوك كل شرح صفحة الملزمة الأصلية نفسها، والشرح كتبه الذكاء الاصطناعي بالليل حسب DECODE v4.2 من نص الصفحة بس. <b>إذا يختلف ويا الملزمة، الملزمة أصح.</b> شفت غلط؟ «⚑ غلط؟» تحت الصفحة يوصّله للممثلية.${src}</div>`
+    : `<div class="dc-ban">✍️ <b>الشرح العراقي مكتوب بالذكاء الاصطناعي</b> حسب DECODE v4.2${pkg.ok ? "، وراجعه الكادر قبل النشر" : ""}. <b>إذا يختلف ويا الملزمة، الملزمة أصح.</b>${src}</div>`;
   el.innerHTML = `<header class="dc-top">
       <button class="dc-i" data-a="x" aria-label="سد">✕</button>
       <div class="dc-tt"><small>DECODE × MUCOM 50</small><b dir="auto">${esc(pkg.title || "الملزمة")}</b></div>
@@ -278,7 +336,8 @@ export async function openPkg(pkg, opt = {}) {
   // الصور: ترسم لما توصلها (تحمّل الملزمة مرة وحدة)
   me.io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { me.io.unobserve(e.target); drawFig(me, e.target); } }, { root: $(".dc-sc", el), rootMargin: "700px 0px" });
   $$(".dc-fig", el).forEach((f) => me.io.observe(f));
-  if (st.last) { const t = $(`#dc-p${st.last}`, el); if (t && st.last > 1) setTimeout(() => t.scrollIntoView({ block: "start" }), 60); }
+  const want = +opt.page > 0 ? +opt.page : st.last;   // من «دفتري»: نفس الصفحة؛ وإلا آخر صفحة وصلها
+  if (want > 1) { const P = $$(".dc-lec .dc-pg", el).filter((a) => +a.dataset.p <= want).pop(); if (P) setTimeout(() => P.scrollIntoView({ block: "start" }), 60); }
   return me;
 }
 // 🔎 المرحلة 7 (للمراجع بالمسودة): نتيجة مطابقة الإنگليزي ويا نص الـ PDF نفسه (decode_pack.py qc)
@@ -292,13 +351,14 @@ function page(me, pg, i, subj) {
   const pn = +pg.p || i + 1, t = titleOf(pg), en = plain(pg.en), qs = me.qByPage[pn] || [];
   return `<article class="dc-pg" id="dc-p${pn}" data-p="${pn}">
     <header class="dc-ph"><span class="dc-pn">${pn}</span><b dir="ltr">${fmt(t || "Page " + pn)}</b><em class="dc-pst" aria-hidden="true"></em></header>
-    ${pg.orig ? `<div class="dc-en"><figure class="dc-fig" data-fig="0,0,1,1" data-pg="${pn}"><canvas role="img" aria-label="الصفحة الأصلية ${pn}"></canvas></figure></div>`
+    ${pg.orig ? `<div class="dc-en"${pg.tx ? ` lang="en" data-eli data-eli-text="${esc(String(pg.tx).slice(0, 2400))}" data-eli-ctx="${esc(subj)}"` : ""}><figure class="dc-fig" data-fig="0,0,1,1" data-pg="${pn}"><canvas role="img" aria-label="الصفحة الأصلية ${pn}"></canvas></figure></div>`
       : `<div class="dc-en" lang="en" data-eli data-eli-text="${esc(en.slice(0, 2400))}" data-eli-ctx="${esc(subj)}">${blocks(firstH(pg) ? pg.en.slice(1) : pg.en, pn)}</div>`}
     ${(pg.ar || []).length ? `<div class="dc-div">الشرح</div><div class="dc-ar">${rtl(() => blocks(pg.ar, pn))}</div>` : ""}
     <footer class="dc-pf">
       <button type="button" data-a="got">✓ فهمتها</button><button type="button" class="huh" data-a="huh">🤔 مو واضحة</button>
       ${qs.length ? `<button type="button" data-a="q">❓ أسئلة (${qs.length})</button>` : ""}
       ${pg.orig ? "" : `<button type="button" data-a="orig">📄 الأصل</button>`}
+      ${me.draft ? "" : `<button type="button" class="rep" data-a="rep">⚑ غلط؟</button>`}
     </footer>
     <div class="dc-pq" hidden></div>
     ${me.draft ? `<details class="dc-note"${me.st.n[pn] ? " open" : ""}><summary>✏️ ملاحظة على الصفحة ${pn}</summary><textarea dir="auto" data-n="${pn}" placeholder="شنو الغلط أو الناقص؟">${esc(me.st.n[pn] || "")}</textarea></details>` : ""}
@@ -363,6 +423,26 @@ function sheet(me, html, onMount) {
   if (onMount) onMount(sh.firstElementChild, sh);
   return sh;
 }
+// ⚑ «غلط؟»: يوصل للممثلية كطلب بـ«📨 طلباتي» (نفس شكل tickets.js بالضبط — بدون قواعد جديدة)
+function report(me, pn) {
+  if (S.guest || !S.user) { toast("سجّل دخول حتى تبلّغ", "err"); return; }
+  const tl = me.tier === "auto" ? "⚡ تلقائي" : "✓ مراجَع";
+  sheet(me, `<h4>⚑ شنو الغلط بصفحة ${pn}؟</h4><p class="dc-sn">يوصل للممثلية بـ«📨 طلباتي» ويا اسم الملزمة ورقم الصفحة — والرد يجيك هناك.</p>
+    <textarea dir="auto" rows="4" maxlength="1500" placeholder="مثلاً: الشرح يكول كذا والملزمة تكول كذا…"></textarea>
+    <label class="dc-anon"><input type="checkbox"> اخفي اسمي (يطلع «مجهول»)</label>
+    <button class="it pri" type="button" data-send>إرسال</button>`, (box, sh) => {
+    const ta = $("textarea", box); setTimeout(() => ta.focus(), 80);
+    $("[data-send]", box).onclick = async () => {
+      const body = ta.value.trim(); if (body.length < 4) { toast("اكتب شنو الغلط", "err"); return; }
+      const anon = $("input", box).checked, p = S.profile || {};
+      try {
+        await S.api.add("tickets", { uid: S.user.uid, name: anon ? "" : p.officialName || p.name, code: anon ? "" : p.code || "", subgroup: p.subgroup, type: "other",
+          subject: `⚑ DECODE · ${String(me.pkg.title || me.id).slice(0, 70)} · ص ${pn}`, body: `${body}\n\n— ${tl} · صفحة ${pn} · ${me.id}`, anonymous: anon, status: "open", reply: "", createdAt: NOW });
+        vcDrop("tk." + S.user.uid); sh.close(); toast("✓ وصل للممثلية — شكراً، الرد يجيك بـ«📨 طلباتي»", "ok");
+      } catch (e) { console.error(e); toast("ما انرسل — جرّب بعد شوية", "err"); }
+    };
+  });
+}
 function bind(me) {
   const el = me.el, sc = $(".dc-sc", el);
   el.addEventListener("click", (e) => {
@@ -378,6 +458,7 @@ function bind(me) {
     if (a === "more") return more(me);
     if (a === "due") return recallSheet(me);
     if (a === "orig") return showOrig(me, pn);
+    if (a === "rep") return report(me, pn);
     if (a === "goto") { e.preventDefault(); const tg = $(`#dc-p${+t.dataset.p}`, el); if (tg) tg.scrollIntoView({ block: "start" }); return; }
     if (a === "got" || a === "huh") {
       const cur = (me.st.g[pn] || {}).s, want = a === "got" ? "ok" : "huh";

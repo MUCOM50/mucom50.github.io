@@ -1,0 +1,10 @@
+{
+ "v": 1,
+ "open": false,
+ "per_run": 2,
+ "budget_min": 40,
+ "subjects": [{"match": "pharma", "exam": "2026-12-30"}],
+ "skip_h": ["d276cf3165b10275"],
+ "models": ["gemini-3.6-flash"],
+ "review_pub": "077CbHBys/V+cMtXxcUEmYIuFBy2IdCa8fG5fn0FljU="
+}

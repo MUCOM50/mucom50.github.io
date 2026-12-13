@@ -648,6 +648,56 @@ def j_decode(B, ctx):
     if "للكادر" not in (p.text("#toast") or ""): raise TrialError("الطالب ما طلعتله رسالة إن الرابط للكادر")
     p.errors("DECODE")
 
+# 📘 زر DECODE (قرار حسن 13/12): بكل محاضرة إلها ملزمة ← ✓ مراجَعة / ⚡ تلقائية / ⏳ بالطريق، وبـ«دفتري» يقلب نفس الصفحة، و«⚑ غلط؟» يوصل للممثلية
+DC_AUTO = {"v": 1, "id": "trial-auto", "tier": "auto", "subj": "Trial subject", "title": "Trial auto lecture", "stage": "auto", "src": {"fid": DC_FID, "pages": 1},
+           "lecture": [{"p": 1, "orig": True, "t": "Trial handout - Lab 1", "tx": "Trial handout - Lab 1. Trial fact one: item T1 grows on the trial agar.",
+                        "ar": [{"key": "Trial: الفكرة المخترعة للصفحة."}, {"mech": ["Trial خطوة 1", "Trial خطوة 2"]}], "recall": {"q": "Trial: شنو T1؟", "a": "Trial: ينمو على الآگار."}}],
+           "review": {"sections": [{"t": "mcq", "title": "Trial Question Bank", "items": [{"q": "Trial MCQ: where does T1 grow?", "o": ["Trial agar", "Trial broth", "Trial plate", "Trial tube"], "a": 0, "x": "Trial: على الآگار.", "p": 1}]}]}}
+def dc_lec(fid, lid): return {"id": lid, "title": "Trial DECODE lecture " + lid, "kind": "lecture", "links": [{"label": "PDF", "url": f"https://drive.google.com/file/d/{fid}/view"}]}
+def dc_trial(p, items, open_):
+    p.js(f"(async () => {{ (await import('/js/decode.js'))._trial({json.dumps({'list': items, 'open': open_, 'vers': {'trial-auto': 'v1'}, 'pkgs': {'trial-auto': DC_AUTO}}, ensure_ascii=False)}); return 1; }})()")
+def dc_lecture(p, l):
+    p.js(f"(async () => {{ (await import('/js/lecture.js')).openLecturePage({json.dumps(l)}, {{ subjName: 'Trial subject' }}); return 1; }})()")
+    p.wait("document.querySelector('#sheet-root .lpage')", 10, "صفحة المحاضرة ما انفتحت")
+@journey("dcbtn", "📘 زر DECODE: ⏳ بالطريق ← ⚡ تلقائية (الصفحة الأصلية + 🧒 + شرح) ← «⚑ غلط؟» للممثلية ← زر «دفتري» يقلب نفس الصفحة ← الطالب ما يشوف اللي مو منشور")
+def j_dcbtn(B, ctx):
+    p = Page(B, ctx); login(p, "rep")
+    b64 = base64.b64encode(trial_pdf()).decode()
+    p.js(f"(async () => {{ const DB = await import('/js/inkdb.js'); const b = Uint8Array.from(atob('{b64}'), (c) => c.charCodeAt(0)); await DB.put('pdf', 'd:{DC_FID}', {{ b: new Blob([b], {{ type: 'application/pdf' }}), n: b.length, t: 'Trial', at: Date.now() }}); localStorage.removeItem('mucom50.dc.trial-auto'); return 1; }})()")
+    auto = [{"id": "trial-auto", "fid": DC_FID, "lec": "", "subj": "Trial subject", "title": "Trial auto lecture", "pages": 1, "ver": "v1", "tier": "auto"}]
+    dc_trial(p, auto, False)
+    # ⏳ ملزمة بعدها ما جاهزة (الكادر يشوف الزر حتى قبل الإطلاق)
+    dc_lecture(p, dc_lec("TRIALWAITFID000000000000", "w1"))
+    p.wait("document.querySelector('#lp-dc:not([hidden]) .lp-dc.wait')", 10, "زر «⏳ بالطريق» ما طلع بصفحة المحاضرة")
+    p.click("#lp-dc .lp-dc", "زر DECODE «بالطريق»"); p.wait("(document.querySelector('#toast') || {}).innerText && document.querySelector('#toast').innerText.includes('يتجهّز')", 6, "رسالة «يتجهّز» ما طلعت")
+    p.no_scroll("صفحة المحاضرة ويّا زر DECODE"); close_sheet(p)
+    # ⚡ تلقائية: الصفحة الأصلية نفسها + 🧒 على نصها + الشرح
+    dc_lecture(p, dc_lec(DC_FID, "a1"))
+    p.wait("document.querySelector('#lp-dc:not([hidden]) .lp-dc.auto')", 10, "زر «⚡ تلقائية» ما طلع")
+    p.shot("dcbtn_lecture"); p.click("#lp-dc .lp-dc", "زر DECODE «تلقائية»")
+    p.wait("document.querySelector('.dc .dc-ban.auto') && document.querySelector('.dc .dc-pg .dc-ar .dc-key')", 15, "DECODE التلقائي ما انفتح")
+    if not p.count(".dc .dc-pg .dc-en[data-eli]"): raise TrialError("الصفحة الأصلية بالتلقائي بدون 🧒 (data-eli على نصها)")
+    p.wait("document.querySelector('.dc .dc-fig.ok canvas')", 25, "الصفحة الأصلية ما انرسمت من الـ PDF")
+    p.no_scroll("DECODE التلقائي"); p.shot("dcbtn_auto")
+    # ⚑ غلط؟ ← طلب للممثلية (نفس شكل tickets.js)
+    p.click('.dc .dc-pg [data-a="rep"]', "«⚑ غلط؟»"); p.wait("document.querySelector('.dc .dc-sheet textarea')", 6, "ورقة «⚑ غلط؟» ما انفتحت")
+    p.js("(() => { const t = document.querySelector('.dc .dc-sheet textarea'); t.value = 'Trial: the explanation says X but the handout says Y'; return 1; })()")
+    p.click(".dc .dc-sheet [data-send]", "«إرسال»"); p.wait("!document.querySelector('.dc .dc-sheet') && document.querySelector('#toast').innerText.includes('وصل')", 8, "البلاغ ما انرسل")
+    n = p.js("(async () => { const st = await import('/js/state.js'); const L = await st.S.api.query('tickets', {}); return L.filter((t) => String(t.subject || '').includes('DECODE') && t.status === 'open' && t.type === 'other').length; })()")
+    if not n: raise TrialError("البلاغ ما صار طلب بـ«📨 طلباتي»")
+    p.click('.dc [data-a="x"]', "سد DECODE"); p.wait("!document.querySelector('.dc')", 8, "DECODE ما انسد"); close_sheet(p)
+    # 📖 «دفتري»: زر DECODE بالشريط يقلب نفس الصفحة، والسد يرجّع للملزمة
+    p.js(f"(async () => {{ (await import('/js/reader.js')).openHandout({json.dumps(dc_lec(DC_FID, 'a1'))}, 'https://drive.google.com/file/d/{DC_FID}/view', 'PDF', {{ subjName: 'Trial subject' }}); return 1; }})()")
+    p.wait("document.querySelector('.rdr canvas') && document.querySelector('.rdr [data-a=\"dc\"]:not([hidden])')", 20, "زر DECODE ما طلع بشريط «دفتري»")
+    p.click('.rdr [data-a="dc"]', "زر DECODE بـ«دفتري»"); p.wait("document.querySelector('.dc .dc-ban.auto')", 10, "DECODE ما انفتح من «دفتري»")
+    p.click('.dc [data-a="x"]', "سد DECODE"); p.wait("!document.querySelector('.dc') && document.querySelector('.rdr')", 8, "السد ما رجّع لـ«دفتري»")
+    p.click('.rdr [data-a="x"]', "سد «دفتري»"); p.wait("!document.querySelector('.rdr')", 8, "«دفتري» ما انسد")
+    # 🎓 الطالب: التلقائية مو مفتوحة بعد ← لا زر ⚡ ولا ⏳
+    as_role(p, "student"); dc_trial(p, auto, False)
+    dc_lecture(p, dc_lec("TRIALWAITFID000000000000", "w2")); p.pump(1.0)
+    if p.count("#lp-dc:not([hidden]) .lp-dc"): raise TrialError("الطالب شاف زر DECODE قبل الإطلاق")
+    close_sheet(p); p.errors("زر DECODE")
+
 @journey("snap", "📸 «صوّر سؤال وحلّه»: الجواب و«ليش؟» لكل خيار، ويدخل دفتر أغلاطي")
 def j_snap(B, ctx):
     p = Page(B, ctx); login(p, "student")

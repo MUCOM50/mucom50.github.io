@@ -170,3 +170,19 @@
 .dc bdi.dc-nw,#dc-print bdi.dc-nw{white-space:nowrap}
 .dc .dc-tbl bdi.dc-nw,#dc-print .dcp-tbl bdi.dc-nw{white-space:normal}
 .dc .dc-tbl td,.dc .dc-tbl th{overflow-wrap:break-word}
+/* ⚡ التلقائية، ⚑ غلط؟، وأزرار DECODE بصفحة المحاضرة و«دفتري» */
+.dc-ban.auto{border-color:#C9A227;background:#FBF4DC;color:#4A3D10}
+@media (prefers-color-scheme:dark){.dc-ban.auto{background:#2B2611;color:#EBDDA7}.dc-ban.auto b{color:#F7EFD0}}
+.dc-pf button.rep{margin-inline-start:auto;border-style:dashed;color:var(--dc-muted);font-weight:500}
+.dc-sheet textarea{width:100%;box-sizing:border-box;border:1px solid var(--dc-line);border-radius:12px;padding:10px;font:inherit;font-size:14px;background:var(--dc-bg);color:var(--dc-ink);margin:6px 0 8px}
+.dc-sheet .dc-anon{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dc-muted);margin:0 0 10px}
+.dc-sheet .it.pri{background:var(--dc-petrol);color:#fff;border-color:var(--dc-petrol);justify-content:center;font-weight:700}
+@media (prefers-color-scheme:dark){.dc-sheet .it.pri{color:#0F1414}}
+.lp-dc.auto{border-color:#C9A227}
+.lp-dc.auto i{background:#8A6D12}
+.lp-dc.wait{border-style:dashed;opacity:.92}
+.lp-dc.wait i{background:#D9DED7;color:#292D2D}
+.rdr .rd-dc{font-size:18px;line-height:1;position:relative}
+.rdr .rd-dc[data-st="wait"]{opacity:.55}
+.rdr .rd-dc[data-st="auto"]::after{content:"";position:absolute;top:7px;inset-inline-end:7px;width:7px;height:7px;border-radius:50%;background:#C9A227}
+

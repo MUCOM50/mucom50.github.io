@@ -1,0 +1,45 @@
+# ⚡ DECODE التلقائي — يتجهّز بالليل مرة وحدة للدفعة كلها (م9)، بعد aiprep حتى ما يزاحمه على الحصة. شوف .github/scripts/decode_auto.py
+#   تشغيل يدوي = عدّل .github/decode/plan.json بـ commit (كم محاضرة: per_run). السجل العام أرقام بس.
+#   Node من الأدوات المنصّبة بالـ runner نفسه (بدون npm — م5)، لـ pdf.js اللي بـ vendor/pdfjs.
+name: decode-auto
+on:
+  schedule:
+    - cron: "43 1 * * *"      # 4:43 الصبح ببغداد — بعد aiprep (2:17)
+  push:
+    branches: [main]
+    paths: [".github/decode/plan.json", ".github/scripts/decode_auto.py", ".github/scripts/pdftext.mjs", ".github/workflows/decode-auto.yml"]
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: decode-auto, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions: { contents: write }
+    steps:
+      - name: Check secret
+        id: chk
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; echo "FIREBASE_SA missing"; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - if: steps.chk.outputs.ok == '1'
+        name: Install locked deps (hash-verified)
+        run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - if: steps.chk.outputs.ok == '1'
+        name: Build auto DECODE
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: |
+          N=$(ls -d /opt/hostedtoolcache/node/2[2-9]*/x64/bin 2>/dev/null | sort -V | tail -1); if [ -n "$N" ]; then export PATH="$N:$PATH"; fi
+          echo "node $(node --version)"
+          python3 .github/scripts/decode_auto.py
+      - if: steps.chk.outputs.ok == '1'
+        name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A __/c/dca .github/decode/review 2>/dev/null || true
+          git diff --cached --quiet || (git commit -qm "⚡ DECODE: الملازم التلقائية" && for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done)

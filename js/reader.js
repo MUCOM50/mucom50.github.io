@@ -219,6 +219,7 @@ async function open(src) {
       <button class="rd-rec" data-a="mic" aria-label="سجّل صوت المحاضرة">${svg("mic")}<span></span></button>
       <button class="rd-i rd-play" data-a="play" aria-label="التسجيلات" hidden>${svg("play")}</button>
       ${src.kind !== "notebook" ? `<button class="rd-i" data-a="find" aria-label="بحث بالملزمة">${svg("search")}</button>` : ""}
+      ${src.kind === "handout" ? `<button class="rd-i rd-dc" data-a="dc" aria-label="DECODE" hidden>📘</button>` : ""}
       <button class="rd-i" data-a="pages" aria-label="الصفحات">${svg("pages")}</button>
       <button class="rd-i" data-a="undo" aria-label="تراجع" disabled>${svg("undo")}</button><button class="rd-i" data-a="redo" aria-label="إعادة" disabled>${svg("redo")}</button>
       <button class="rd-i" data-a="more" aria-label="المزيد">${svg("more")}</button></header>
@@ -1303,6 +1304,13 @@ function bindUI() {
   $("[data-a=redo]", el).onclick = () => undo(true);
   $("[data-a=more]", el).onclick = (e) => moreMenu(e.currentTarget);
   $("[data-a=pages]", el).onclick = () => me.ready && pagesPanel();
+  // 📘 DECODE (js/decode.js، محادثة «DECODE»): نفس الصفحة بالملزمة المشروحة — الزر يطلع بس إذا إلها DECODE (أو بالطريق)
+  const dc = $("[data-a=dc]", el);
+  if (dc && me.src.key.startsWith("d:")) {
+    const fid = me.src.key.slice(2), pdfPg = () => { for (let i = Math.max(0, me.cur); i >= 0; i--) { const id = me.pages[i] && me.pages[i].id; if (id && id[0] === "p") return +id.slice(1) + 1; } return 1; };
+    dc.onclick = () => import("./decode.js").then((D) => D.fromReader(fid, pdfPg())).catch(() => {});
+    import("./decode.js").then((D) => D.readerBtn(fid, dc)).catch(() => {});
+  }
   $("[data-a=paste]", el).onclick = paste;
   $("[data-a=mic]", el).onclick = () => me.ready && recToggle();
   $("[data-a=play]", el).onclick = () => (me.play ? playerClose(me) : playerOpen());
