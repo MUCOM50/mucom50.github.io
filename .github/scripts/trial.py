@@ -535,6 +535,12 @@ def j_offline(B, ctx):
         p.pump(0.5)
     else: raise TrialError(f"الـ service worker خزن {n} ملف بس")
     for t in TABS: p.click(f'[data-tab="{t}"]'); view_ready(p, f"{t} بالنت")
+    # حزمة بالبنك + «ليش؟» إلها حتى «📥 جهّز» ينزّلها — وبدون نت نجرّب البحث و«ليش؟» و«👎 غلط؟»
+    p.js(f"""(async () => {{ const st = await import('/js/state.js'); const sub = (await st.getSubjects()).filter((x) => x.stage === st.currentStage())[0];
+        await st.S.api.set('qbank/_index', {{ subjects: {{ [sub.id]: {{ b: {{ '{BID}': {{ kind: 'theory', section: 'Trial', n: {len(QS)} }} }} }} }} }});
+        await st.S.api.set('qbank/{BID}', {{ subject: sub.id, kind: 'theory', section: 'Trial', qs: {json.dumps(QS)} }});
+        await st.S.api.set('qbank/_eli_qb.{BID}', {{ v: 7, items: {json.dumps(ELIQ, ensure_ascii=False)} }}); Object.assign(st.S.pub, {{ eliv: 7 }});
+        Object.keys(localStorage).filter((k) => k.startsWith('mucom50.qidx')).forEach((k) => localStorage.removeItem(k)); return 1; }})()""")
     # «📥 جهّز الدراسة بدون نت» من حسابي
     p.click("#t-me", "حسابي"); view_ready(p, "حسابي"); p.click("#off-go", "زر «📥 جهّز»")
     p.wait("document.querySelector('#offp-go')", 10, "لوحة «📥 جهّز» ما انفتحت"); p.click("#offp-go", "ابدي التجهيز")
@@ -549,6 +555,16 @@ def j_offline(B, ctx):
         for t in ("lectures", "qbank", "info", "study"):
             p.click(f'[data-tab="{t}"]'); view_ready(p, f"{t} بدون نت"); p.no_scroll(f"{t} بدون نت")
         p.shot("offline_study")
+        # ❓ البحث بأسئلة البنك بدون نت (من اللي نزّله «جهّز») ← السؤال و«🔎 ليش؟» ← «👎 غلط؟» يگول يحتاج نت
+        p.click("#t-search", "🔎 البحث (بدون نت)"); p.wait("document.querySelector('#sheet-root #sq')", 8, "البحث ما انفتح بدون نت")
+        p.js("(() => { const i = document.querySelector('#sheet-root #sq'); i.value = 'Trial question 1'; i.dispatchEvent(new Event('input')); return 1; })()")
+        p.wait("document.querySelector('#sheet-root #sqq [data-qi]')", 10, "بدون نت: البحث ما لگى أسئلة البنك المحفوظة")
+        p.click("#sheet-root #sqq [data-qi]", "سؤال من البحث (بدون نت)"); p.wait("document.querySelector('#sheet-root .qz [data-o]')", 10, "بدون نت: السؤال ما انفتح")
+        p.click('#sheet-root .qz [data-o="0"]'); p.wait("document.querySelector('#sheet-root .qz-ox .qz-ol.ok')", 10, "بدون نت: «🔎 ليش؟» ما طلع (لازم ينزل ويا «جهّز»)")
+        p.click("#sheet-root .qz-ox > .qz-oft .eli-flag", "«👎 غلط؟» (بدون نت)"); p.wait("document.querySelector('#sheet-root .eli-fbox')", 6, "بدون نت: خانة البلاغ ما انفتحت")
+        p.click("#sheet-root .eli-fbox .eli-fgo", "«إرسال للكادر» (بدون نت)"); p.pump(0.4)
+        if p.count("#sheet-root .eli-fok"): raise TrialError("بدون نت: البلاغ گال «وصل» وهو ما انرسل")
+        close_sheet(p)
     finally: p.offline(False); B.server(True)
     p.errors("بدون نت")
 

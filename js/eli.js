@@ -12,7 +12,7 @@
 //  • كل الطلبات تمر من ai.js (الطابور: ينتظر الضغط بدل ما يفشل؛ Gemini ← Gemma ← الاحتياطي). الشرح ينحفظ بالتلفون (يرجع فوراً وبدون نت)،
 //    واللي إجا من نموذج احتياطي يتجدد بعد 12 ساعة بالأقوى. وحد يومي للتلفون.
 //  • الخصوصية: ما ينرسل غير الكلام الدراسي — ولا اسم ولا درجة (Gemini: قاعدة المستودع).
-import { S, needMember, vcached, pv } from "./state.js";
+import { S, needMember, vcached, vcAny, pv } from "./state.js";
 import { esc, toast } from "./ui.js";
 import { needNet, isOff } from "./net.js";
 import { NOW } from "./data.js";
@@ -85,7 +85,8 @@ const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.
 // 📴 بدون نت أو خطأ شبكة: يرمي (ما ينحفظ «فارغ» 7 أيام فوق الشرح اللي ممكن يجي) — «ماكو بعد» بس ينحفظ (يتجدد ويا eliv)
 // رقم نسخة كل مجموعة (aiprep.py ← config/public.eliq، المفتاح qb~حزمة): التلفون يعيد قراءة بس اللي تغيّر — وإذا ماكو رقم، الرقم العام eliv
 const gv = (g) => +(((S.pub && S.pub.eliq) || {})[String(g).replace(/\./g, "~")]) || pv("eliv");
-const preDoc = (g) => vcached("eli." + g, gv(g), 7 * 864e5, async () => { if (isOff()) throw err("off"); return (await S.api.get("qbank/_eli_" + g)) || { items: {} }; });
+const preDoc = (g) => vcached("eli." + g, gv(g), 7 * 864e5, async () => { if (isOff()) throw err("off"); return (await S.api.get("qbank/_eli_" + g)) || { items: {} }; })
+  .catch((e) => { const c = isOff() || /off|network|fetch/i.test(String(e && e.message)) ? vcAny("eli." + g) : undefined; if (c && c.items) return c; throw e; });   // 📴 بدون نت: آخر نسخة نزلت (fillOx يخفي الشرح إذا السؤال تغيّر بعده)
 async function pre(id) {
   const i = String(id || "").indexOf(":"); if (i < 1 || !S.api) return null;
   const d = await preDoc(id.slice(0, i)).catch(() => null), x = d && d.items && d.items[id.slice(i + 1)];

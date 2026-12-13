@@ -220,6 +220,8 @@ export function vcGet(key, ver, ttl) {
 }
 export function vcSet(key, ver, d) { try { localStorage.setItem(VC + key, JSON.stringify({ v: ver || 0, t: Date.now(), d })); } catch {} }
 export const vcDrop = (key) => { try { localStorage.removeItem(VC + key); } catch {} };
+// 📴 آخر نسخة محفوظة حتى لو رقمها أقدم أو عتگت — للقراءة بدون نت بس (أحسن من لا شي؛ اللي ينعرض لازم يتأكد إنه يطابق المحتوى)
+export function vcAny(key) { try { const x = JSON.parse(localStorage.getItem(VC + key) || "null"); return x ? x.d : undefined; } catch { return undefined; } }
 export async function vcached(key, ver, ttl, fetcher) {
   const c = vcGet(key, ver, ttl); if (c !== undefined) return c;
   if (INFL.has(key)) return INFL.get(key);
