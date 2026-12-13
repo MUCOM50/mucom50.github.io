@@ -344,8 +344,8 @@ const isOpen = (p) => !p.closesAt || p.closesAt > Date.now();
 function pollCard(p, vote) {
   const open = isOpen(p), canVote = open && !vote && S.profile.status !== "rejected";
   return `<article class="poll" id="poll-${esc(p.id)}">
-    <header><h3>${esc(p.question)}</h3><small>${open ? (p.closesAt ? "يسد " + fmtDateTime(p.closesAt) : "مفتوح") : "مسدود"}${p.target !== "all" ? " · " + esc(targetLabel(p.target)) : ""}</small></header>
-    <div class="opts">${p.options.map((o, i) => `<button class="opt ${vote && vote.choice === i ? "mine" : ""}" data-o="${i}" ${canVote ? "" : "disabled"}><span>${esc(o)}</span><i class="pbar"></i><b class="pct"></b></button>`).join("")}</div>
+    <header><h3 dir="auto">${esc(p.question)}</h3><small>${open ? (p.closesAt ? "يسد " + fmtDateTime(p.closesAt) : "مفتوح") : "مسدود"}${p.target !== "all" ? " · " + esc(targetLabel(p.target)) : ""}</small></header>
+    <div class="opts">${p.options.map((o, i) => `<button class="opt ${vote && vote.choice === i ? "mine" : ""}" data-o="${i}" ${canVote ? "" : "disabled"}><span dir="auto">${esc(o)}</span><i class="pbar"></i><b class="pct"></b></button>`).join("")}</div>
     <footer><span class="muted small res">${vote ? "صوّتت ✓" : open ? "اختر جواب وحد — ما يتغير بعد التصويت" : ""}</span>${isStaff() ? `<button class="btn sm ghost" data-manage>التفاصيل</button>` : ""}</footer>
   </article>`;
 }

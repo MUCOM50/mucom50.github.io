@@ -26,7 +26,7 @@ W, H = 390, 844
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/help.js": "tabs", "js/static.js": "tabs",
-    "js/lectures.js": "tabs", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tabs",
+    "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "load", "js/lecai.js": "load",
@@ -725,6 +725,83 @@ def j_whatsnew(B, ctx):
     p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelectorAll('#sheet-root .wn-i.st').length >= 2", 8, "أدوات الكادر ما طلعت للممثل")
     p2.click('#sheet-root [data-go="s-rev"]', "«📋 المراجعة»"); p2.wait("document.querySelector('#sheet-root.open #rv')", 10, "«المراجعة» ما انفتحت من «شنو الجديد»")
     p2.errors("شنو الجديد (الممثل)")
+
+def as_role(p, role):   # تبديل الدور بنفس الصفحة (نفس البيانات التجريبية)
+    want = {"student": "طالب", "rep": "ممثل"}[role]
+    for _ in range(4):
+        if want in (p.text("#demo-role") or ""): return
+        p.click("#demo-role"); p.pump(0.35)
+    raise TrialError(f"ما كدرت أبدّل الدور لـ{want}")
+
+@journey("tickets", "📨 طلباتي: الطالب يقدّم طلب (ويخفي اسمه) ← الممثلية تشوفه «مجهول» وترد ← الطالب يشوف الرد")
+def j_tickets(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    p.js("(() => { window.__goTab('tickets'); return 1; })()"); p.wait("document.querySelector('#new-t') && !document.querySelector('#tlist .skel')", 10, "«طلباتي» ما انفتحت")
+    p.click("#new-t", "«طلب جديد»"); p.wait("document.querySelector('#sheet-root #tf')", 8, "نموذج الطلب ما انفتح")
+    p.js("""(() => { const f = document.querySelector('#tf'); f.querySelectorAll('[data-k]')[1].click(); f.subject.value = 'Trial request subject';
+        f.body.value = 'Trial request body: invented text for the trial.'; f.anon.checked = true; return 1; })()""")
+    p.no_scroll("نموذج الطلب"); p.click('#tf [type="submit"]', "«إرسال»")
+    p.wait("[...document.querySelectorAll('#tlist [data-t]')].some((c) => c.innerText.includes('Trial request subject'))", 10, "الطلب ما طلع بـ«طلباتي»")
+    doc = p.js("""(async () => { const st = await import('/js/state.js'); const L = await st.S.api.query('tickets', { where: [['uid', '==', st.S.user.uid]] });
+        const t = L.find((x) => x.subject === 'Trial request subject'); return t ? { name: t.name, code: t.code, anon: t.anonymous, status: t.status, type: t.type } : null; })()""")
+    if not doc or doc["name"] or doc["code"] or not doc["anon"] or doc["status"] != "open" or doc["type"] == "question":
+        raise TrialError(f"الطلب المخفي انحفظ غلط (لازم بدون اسم ولا كود، ونوعه اللي اختاره): {doc}")
+    p.errors("طلب الطالب")
+    as_role(p, "rep"); p.js("(() => { window.__goTab('tickets'); return 1; })()")
+    p.wait("[...document.querySelectorAll('#tlist [data-t]')].some((c) => c.innerText.includes('Trial request subject'))", 10, "الطلب ما طلع للممثلية")
+    card = p.js("[...document.querySelectorAll('#tlist [data-t]')].find((c) => c.innerText.includes('Trial request subject')).innerText")
+    if "مجهول" not in card: raise TrialError("الطلب المخفي طلع للممثلية بدون «مجهول»")
+    p.js("(() => { [...document.querySelectorAll('#tlist [data-t]')].find((c) => c.innerText.includes('Trial request subject')).click(); return 1; })()")
+    p.wait("document.querySelector('#sheet-root #rf')", 8, "نافذة الرد ما انفتحت")
+    p.js("(() => { const f = document.querySelector('#rf'); f.reply.value = 'Trial reply from the class rep.'; f.querySelector('[data-s=\"closed\"]').click(); return 1; })()")
+    p.no_scroll("الرد على الطلب"); p.click('#rf [type="submit"]', "«حفظ» الرد"); p.wait("!document.querySelector('#sheet-root #rf')", 8, "الرد ما انحفظ")
+    p.errors("رد الممثلية")
+    as_role(p, "student"); p.js("(async () => { (await import('/js/state.js')).vcDrop && 0; Object.keys(localStorage).filter((k) => k.includes('tk.')).forEach((k) => localStorage.removeItem(k)); window.__goTab('tickets'); return 1; })()")
+    p.wait("[...document.querySelectorAll('#tlist [data-t]')].some((c) => c.innerText.includes('Trial request subject') && c.querySelector('.has-reply'))", 10, "الطالب ما شاف «وصل رد»")
+    p.js("(() => { [...document.querySelectorAll('#tlist [data-t]')].find((c) => c.innerText.includes('Trial request subject')).click(); return 1; })()")
+    p.wait("(document.querySelector('#sheet-root .reply') || {}).innerText?.includes('Trial reply from the class rep')", 8, "الرد ما طلع للطالب")
+    if p.count("#sheet-root #rf"): raise TrialError("نموذج الرد (للكادر) طلع للطالب")
+    p.shot("tickets_reply"); p.errors("الطالب يشوف الرد")
+
+@journey("polls", "🗳 استبيان: الممثلية تنشره ← الطالب يصوّت (ضغطتين) ← يشوف النتيجة وما يكدر يصوّت مرتين")
+def j_polls(B, ctx):
+    p = Page(B, ctx); login(p, "rep")
+    p.click('[data-tab="info"]'); view_ready(p, "دراستي")
+    p.js("(async () => { (await import('/js/info.js')).openSec('polls'); return 1; })()"); p.wait("document.querySelector('#sheet-root #add-poll')", 8, "«الاستبيانات» ما انفتحت للممثلية")
+    p.click("#sheet-root #add-poll", "«＋ استبيان»"); p.wait("document.querySelector('#sheet-root #pf')", 8, "نموذج الاستبيان ما انفتح")
+    p.js("""(() => { const f = document.querySelector('#pf'); f.q.value = 'Trial poll: which day suits the review?'; f.opts.value = 'Trial Sunday\\nTrial Monday\\nTrial Tuesday'; f.target.value = 'all'; return 1; })()""")
+    p.no_scroll("نموذج الاستبيان"); p.click('#pf [type="submit"]', "«نشر الاستبيان»"); p.wait("!document.querySelector('#sheet-root #pf')", 8, "الاستبيان ما انتشر")
+    p.errors("نشر الاستبيان"); close_sheet(p)
+    as_role(p, "student"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.click('[data-tab="info"]'); view_ready(p, "دراستي (طالب)")
+    p.js("(async () => { (await import('/js/info.js')).openSec('polls'); return 1; })()")
+    sel = "[...document.querySelectorAll('#sheet-root .poll')].find((c) => c.innerText.includes('Trial poll'))"
+    p.wait(f"{sel} && !{sel}.querySelector('[data-o]').disabled", 10, "الاستبيان ما طلع للطالب أو ما يقبل تصويت")
+    p.js(f"(() => {{ {sel}.querySelector('[data-o=\"1\"]').click(); return 1; }})()"); p.pump(0.3)
+    if "للتأكيد" not in (p.js(f"{sel}.innerText") or ""): raise TrialError("التصويت لازم يطلب ضغطة ثانية للتأكيد")
+    p.js(f"(() => {{ {sel}.querySelector('[data-o=\"1\"]').click(); return 1; }})()")
+    p.wait(f"{sel} && {sel}.innerText.includes('صوّتت') && [...{sel}.querySelectorAll('[data-o]')].every((b) => b.disabled)", 10, "التصويت ما انحفظ أو بقى يقبل تصويت ثاني")
+    p.wait(f"{sel}.querySelector('[data-o=\"1\"].mine') && {sel}.querySelector('.pct') && {sel}.querySelector('[data-o=\"1\"] .pct').textContent === '100%'", 10, "النتيجة ما طلعت للطالب بعد التصويت")
+    p.no_scroll("الاستبيان"); p.shot("poll_voted"); p.errors("تصويت الطالب")
+
+@journey("lectures", "📚 المحاضرات: الممثلية تضيف محاضرة بقسم جديد ← الطالب يلگاها بمادتها")
+def j_lectures(B, ctx):
+    p = Page(B, ctx); login(p, "rep")
+    sid = p.js("(async () => { const st = await import('/js/state.js'); return ((await st.getSubjects()).filter((x) => x.stage === st.currentStage())[0] || {}).id || ''; })()")
+    if not sid: raise TrialError("بيانات التجربة: ماكو مادة لهالمرحلة")
+    p.click('[data-tab="lectures"]'); view_ready(p, "المحاضرات")
+    p.js(f"(async () => {{ const m = await import('/js/lectures.js'); m.openPath({json.dumps(sid)}, 'theory'); await m.renderLectures(document.getElementById('view')); return 1; }})()")
+    p.wait("document.querySelector('#lk-tools')", 10, "أدوات الكادر بالمادة ما طلعت"); p.click("#lk-tools", "«أدوات»")
+    p.wait("document.querySelector('#sheet-root [data-a=\"add\"]')", 8, "قائمة الأدوات ما انفتحت"); p.click('#sheet-root [data-a="add"]', "«＋ محاضرة»")
+    p.wait("document.querySelector('#sheet-root #lf')", 8, "نموذج المحاضرة ما انفتح")
+    p.js("""(() => { const f = document.querySelector('#lf'); f.section.value = 'Trial section'; f.title.value = 'Trial lecture: invented topic'; f.kind.value = 'theory';
+        if (f.announce) f.announce.checked = false; return 1; })()""")
+    p.no_scroll("نموذج المحاضرة"); p.click('#lf [type="submit"]', "«حفظ» المحاضرة"); p.wait("!document.querySelector('#sheet-root #lf')", 10, "المحاضرة ما انحفظت")
+    p.errors("إضافة محاضرة")
+    as_role(p, "student"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.click('[data-tab="lectures"]'); view_ready(p, "المحاضرات (طالب)")
+    p.js(f"(async () => {{ const m = await import('/js/lectures.js'); m.openPath({json.dumps(sid)}, 'theory', 'Trial section'); await m.renderLectures(document.getElementById('view')); return 1; }})()")
+    p.wait("document.getElementById('view').innerText.includes('Trial lecture: invented topic') && document.getElementById('view').innerText.includes('Trial section')", 12, "المحاضرة الجديدة ما طلعت للطالب")
+    if p.count("#lk-tools"): raise TrialError("أدوات الكادر طلعت للطالب")
+    p.no_scroll("المحاضرات (طالب)"); p.shot("lecture_student"); p.errors("المحاضرات (طالب)")
 
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
 def j_admin(B, ctx):
