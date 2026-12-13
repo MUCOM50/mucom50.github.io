@@ -221,6 +221,13 @@ try:   # 🤔 أسئلة البنك اللي الذكاء الاصطناعي ي�
     _dq = (db.document("qbank/_eli_doubt").get().to_dict() or {}).get("items") or []
     if _dq: chk("ai:doubt", True, f"🤔 {len(_dq)} سؤال بالبنك الذكاء الاصطناعي يشك بجوابه المأشّر — تنراجع من بنك الأسئلة (يطلع للكادر)")
 except Exception as e: print("doubt check:", type(e).__name__)
+try:   # 🔎 تغطية «ليش؟» بالبنك (aiprep.py ← qbank/_eli_stats، أرقام بس) — معلومة للكادر، بدون إشعار
+    _st = (db.document("qbank/_eli_stats").get().to_dict() or {}).get("g") or {}
+    _qb = [x for k, x in _st.items() if k.startswith("qb~") and isinstance(x, dict)]
+    if _qb:
+        _n = sum(int(x.get("n") or 0) for x in _qb); _t = sum(min(int(x.get("t") or 0), int(x.get("n") or 0)) for x in _qb); _l = sum(int(x.get("lite") or 0) for x in _qb)
+        chk("ai:cover", True, f"🔎 «ليش؟» جاهزة لـ {_t} من {_n} سؤال بالبنك" + (f" — {_l} لسه بالنموذج الخفيف وتنعاد بالأقوى بالليالي الجاية" if _l else " — كلها بالنموذج الأقوى ✓"))
+except Exception as e: print("cover check:", type(e).__name__)
 alerts = dict(H.get("alerts") or {}); bad = {c["k"]: c for c in checks if not c["ok"]}
 alert_lines, ts = [], now.isoformat()
 for k, c in bad.items():

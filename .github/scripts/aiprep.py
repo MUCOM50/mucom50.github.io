@@ -14,7 +14,9 @@ import os, re, sys, json, time, base64, hashlib, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BATCH, PACE, BUDGET = 8, 12.0, 46 * 60          # عناصر بالطلب · ثواني بين الطلبات · وقت التشغيل الأقصى
-FALLBACK = ["gemini-flash-latest", "gemini-3.6-flash", "gemini-flash-lite-latest"]   # الترتيب الفعلي: الأقوى أول (تحت)
+FALLBACK = ["gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]   # الترتيب الفعلي: الأقوى أول (تحت)
+# (12/13) gemini-3.6-flash أول: الطلاب يستعملون gemini-flash-latest طول النهار، وحصته اليومية تتصفّر 11 الصبح ببغداد —
+#   تشغيلة الليل تصرف من النموذج القوي اللي الطلاب ما يستعملوه، حتى flash-latest يبقى إلهم الصبح (والاثنين أقوياء).
 # (2026-12-13) gemini-2.5-flash انحصر بالمشاريع اللي استعملته قبل: لهالمفتاح يرجّع 404 بكل طلب — تشغيلتين الليلة ضيّعن ~110 طلب (× 12 ث ≈ 22 دقيقة) عليه.
 #   بداله gemini-3.6-flash (نموذج قوي ثاني بحصة منفصلة عن flash-latest). وأي نموذج يرجّع 404 يطلع من التشغيلة من أول مرة.
 LITE = re.compile(r"lite", re.I)                 # نموذج أضعف: ينحفظ، بس ينعاد بالأقوى بعدين
