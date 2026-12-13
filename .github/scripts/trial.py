@@ -776,7 +776,7 @@ def j_whatsnew(B, ctx):
     tryit("eli", "document.querySelector('.rdl')", "«افتح دفتري»")
     p.js("(async () => { (await import('/js/reader.js')).back && 0; history.back(); return 1; })()"); p.pump(0.8)
     tryit("bab", "document.documentElement.dataset.skin === 'babylon' && document.querySelector('.bab-gate')", "«🏛️ ادخل بابل»")
-    p.wait("!document.querySelector('.bab-gate')", 10, "البوابة ما تسكّرت وحدها (بدون WebGL)")
+    p.click(".bab-gate .bg-skip", "«تخطّي»"); p.wait("!document.querySelector('.bab-gate')", 8, "«تخطّي» ما سكّر البوابة")   # (بـ WebGL أو بدونه)
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     # انشافت ← البطاقة ما ترجع
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
@@ -845,7 +845,7 @@ def j_babylon(B, ctx):
         q.clock(ex[1] + 6 * 864e5)
     q.js("(() => { localStorage.removeItem('mucom50.bab.gate'); return 1; })()")
     q.js("(async () => { await (await import('/js/skin.js')).maybeGate(); return 1; })()"); q.wait("document.querySelector('.bab-gate')", 6, "الدخول القصير ما طلع أول فتحة باليوم")
-    q.wait("!document.querySelector('.bab-gate')", 10, "الدخول القصير ما تسكّر")
+    q.click(".bab-gate .bg-skip", "«تخطّي»"); q.wait("!document.querySelector('.bab-gate')", 8, "الدخول القصير ما تسكّر")
     q.js("(async () => { await (await import('/js/skin.js')).maybeGate(); return 1; })()"); q.pump(0.6)
     if q.count(".bab-gate"): raise TrialError("الدخول القصير طلع مرتين بنفس اليوم")
     q.errors("بابِلِم (مرة باليوم)")
