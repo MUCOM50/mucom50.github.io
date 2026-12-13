@@ -168,7 +168,7 @@ function drawHome(v, cur, idx) {
   const all = cur.reduce((a, s) => a + total(idx, s.id), 0);
   v.innerHTML = `<section class="qb">
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${pl(all, "سؤال")} MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
-      <div class="lv-acts"><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button><button class="btn sm" id="q-cov">📊 التغطية</button>` : ""}</div></header>
+      <div class="lv-acts"><button class="btn sm" id="q-find" aria-label="ابحث بالأسئلة">🔎 ابحث</button><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button><button class="btn sm" id="q-cov">📊 التغطية</button>` : ""}</div></header>
     ${canReview() ? `<div id="q-doubt"></div>` : ""}
     ${(() => { const W = weakTopics(idx, cur); return W.length ? `<div class="qb-weak"><p class="qb-wh">🎯 ركّز هنا — أضعف مواضيعك</p>${W.map((t) => `<button class="qb-wk" type="button" data-wk="${esc(t.b)}" data-wks="${esc(t.sec)}"><span><b dir="auto">${esc(t.sec)}</b><small><bdi>${esc(t.sub)}</bdi> · ${t.ok} من ${pl(t.n, "سؤال")} صح هسه</small><i class="qb-wbar"><b style="width:${Math.round(t.m * 100)}%"></b></i></span><em>تمرّن ←</em></button>`).join("")}</div>` : ""; })()}
     ${canReview() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
@@ -204,6 +204,7 @@ function drawHome(v, cur, idx) {
   const r = $("#q-review", v); if (r) r.onclick = () => openReview();
   const cv = $("#q-cov", v); if (cv) cv.onclick = () => openCoverage();
   $("#q-contrib", v).onclick = () => needMember() || import("./contrib.js").then((m) => m.openContribute());
+  const qf = $("#q-find", v); if (qf) qf.onclick = () => { const t = document.getElementById("t-search"); if (t) t.click(); };   // ❓ البحث العام يدوّر بالأسئلة هم
 }
 const crumbs = (cur) => `<nav class="crumbs"><button data-up="0">بنك الأسئلة</button><i>‹</i>${nav.kind ? `<button data-up="1" dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</button><i>‹</i><span>${KN[nav.kind]}</span>` : `<span dir="auto">${esc((cur.find((s) => s.id === nav.subj) || {}).name || "")}</span>`}</nav>`;
 const bindCrumbs = (v) => $$("[data-up]", v).forEach((b) => (b.onclick = () => { if (b.dataset.up === "0") nav = { subj: null, kind: null }; else nav.kind = null; renderBank(v); }));

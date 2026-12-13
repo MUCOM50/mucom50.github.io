@@ -748,14 +748,15 @@ def j_tickets(B, ctx):
     if not doc or doc["name"] or doc["code"] or not doc["anon"] or doc["status"] != "open" or doc["type"] == "question":
         raise TrialError(f"الطلب المخفي انحفظ غلط (لازم بدون اسم ولا كود، ونوعه اللي اختاره): {doc}")
     p.errors("طلب الطالب")
-    as_role(p, "rep"); p.js("(() => { window.__goTab('tickets'); return 1; })()")
-    p.wait("[...document.querySelectorAll('#tlist [data-t]')].some((c) => c.innerText.includes('Trial request subject'))", 10, "الطلب ما طلع للممثلية")
+    as_role(p, "rep"); p.pump(0.5); p.js("(() => { window.__goTab('tickets'); return 1; })()")
+    p.wait("!document.querySelector('#tlist .skel') && [...document.querySelectorAll('#tlist [data-t]')].some((c) => c.innerText.includes('Trial request subject'))", 10, "الطلب ما طلع للممثلية")
+    p.pump(0.6)   # القائمة تتحمّل مرتين (تبديل الدور + الخانة): ننتظر تستقر قبل ما نفتح الطلب
     card = p.js("[...document.querySelectorAll('#tlist [data-t]')].find((c) => c.innerText.includes('Trial request subject')).innerText")
     if "مجهول" not in card: raise TrialError("الطلب المخفي طلع للممثلية بدون «مجهول»")
     p.js("(() => { [...document.querySelectorAll('#tlist [data-t]')].find((c) => c.innerText.includes('Trial request subject')).click(); return 1; })()")
-    p.wait("document.querySelector('#sheet-root #rf')", 8, "نافذة الرد ما انفتحت")
+    p.wait("document.querySelector('#sheet-root.open #rf')", 8, "نافذة الرد ما انفتحت"); p.pump(0.3)
     p.js("(() => { const f = document.querySelector('#rf'); f.reply.value = 'Trial reply from the class rep.'; f.querySelector('[data-s=\"closed\"]').click(); return 1; })()")
-    p.no_scroll("الرد على الطلب"); p.click('#rf [type="submit"]', "«حفظ» الرد"); p.wait("!document.querySelector('#sheet-root #rf')", 8, "الرد ما انحفظ")
+    p.no_scroll("الرد على الطلب"); p.click('#rf [type="submit"]', "«حفظ» الرد"); p.wait("!document.querySelector('#sheet-root #rf')", 12, "الرد ما انحفظ")
     p.errors("رد الممثلية")
     as_role(p, "student"); p.js("(async () => { (await import('/js/state.js')).vcDrop && 0; Object.keys(localStorage).filter((k) => k.includes('tk.')).forEach((k) => localStorage.removeItem(k)); window.__goTab('tickets'); return 1; })()")
     p.wait("[...document.querySelectorAll('#tlist [data-t]')].some((c) => c.innerText.includes('Trial request subject') && c.querySelector('.has-reply'))", 10, "الطالب ما شاف «وصل رد»")
@@ -815,6 +816,8 @@ def j_search(B, ctx):
         await st.S.api.set('qbank/_eli_qb.{BID}', {{ v: 7, items: {json.dumps(ELIQ, ensure_ascii=False)} }}); Object.assign(st.S.pub, {{ eliv: 7 }});
         Object.keys(localStorage).filter((k) => k.startsWith('mucom50.qidx') || k.startsWith('mucom50.qb.')).forEach((k) => localStorage.removeItem(k)); return sub.id; }})()""")
     if not sid: raise TrialError("بيانات التجربة: ماكو مادة لهالمرحلة")
+    p.click('[data-tab="qbank"]'); view_ready(p, "البنك"); p.click("#q-find", "«🔎 ابحث» بالبنك")
+    p.wait("document.querySelector('#sheet-root #sq')", 8, "«🔎 ابحث» بالبنك ما فتح البحث"); close_sheet(p)
     def find(word):
         p.click("#t-search", "🔎 البحث"); p.wait("document.querySelector('#sheet-root #sq')", 8, "البحث ما انفتح")
         p.js(f"(() => {{ const i = document.querySelector('#sheet-root #sq'); i.value = {json.dumps(word)}; i.dispatchEvent(new Event('input')); return 1; }})()")
