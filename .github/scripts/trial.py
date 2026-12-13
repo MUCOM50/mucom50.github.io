@@ -833,6 +833,26 @@ def j_search(B, ctx):
     p.wait("[...document.querySelectorAll('#sheet-root #sqq [data-qi]')].some((b) => b.innerText.includes('فصلي 2025'))", 8, "البحث ما لگى سؤال ورقة الامتحان السابقة")
     p.errors("البحث بالأسئلة")
 
+@journey("weak", "🎯 «ركّز هنا»: أضعف مواضيع الطالب بالبنك (من تقدّمه بالتلفون) ← تمرين يبدي بغلطاته")
+def j_weak(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    ok = p.js(f"""(async () => {{ const st = await import('/js/state.js'); const sub = (await st.getSubjects()).filter((x) => x.stage === st.currentStage())[0]; if (!sub) return false;
+        await st.S.api.set('qbank/_index', {{ subjects: {{ [sub.id]: {{ b: {{ '{BID}': {{ kind: 'theory', section: 'Trial weak topic', n: {len(QS)} }} }} }} }} }});
+        await st.S.api.set('qbank/{BID}', {{ subject: sub.id, kind: 'theory', section: 'Trial weak topic', qs: {json.dumps(QS)} }});
+        localStorage.setItem('mucom50.qprog', JSON.stringify({{ q: {{ tq1: {{ n: 1, ok: 0, wrong: true, b: '{BID}', t: 1 }}, tq2: {{ n: 2, ok: 2, wrong: false, b: '{BID}', t: 2 }}, tq3: {{ n: 1, ok: 0, wrong: true, b: '{BID}', t: 3 }} }}, days: {{}} }}));
+        Object.keys(localStorage).filter((k) => k.startsWith('mucom50.qidx')).forEach((k) => localStorage.removeItem(k)); return true; }})()""")
+    if not ok: raise TrialError("بيانات التجربة: ماكو مادة لهالمرحلة")
+    p.click('[data-tab="qbank"]'); view_ready(p, "البنك")
+    p.wait("document.querySelector('.qb-weak [data-wk]')", 10, "«🎯 ركّز هنا» ما طلع")
+    t = p.text(".qb-weak") or ""
+    if "Trial weak topic" not in t or "1 من 3" not in t: raise TrialError("«ركّز هنا» بأرقام غلط: " + t[:120])
+    p.js("(() => { document.querySelector('.qb-weak').scrollIntoView({ block: 'center' }); return 1; })()"); p.pump(0.3)
+    p.no_scroll("ركّز هنا"); p.shot("bank_weak")
+    p.click(".qb-weak [data-wk]", "«تمرّن ←»"); p.wait("document.querySelector('#sheet-root .qz .qz-q')", 10, "التمرين ما انفتح")
+    q = p.text("#sheet-root .qz .qz-q") or ""
+    if "Trial question 2" in q: raise TrialError("التمرين ما بدى بالأسئلة اللي غلط بيها")
+    p.errors("ركّز هنا")
+
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
 def j_admin(B, ctx):
     p = Page(B, ctx); login(p, "rep")

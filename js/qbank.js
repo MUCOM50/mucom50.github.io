@@ -149,6 +149,17 @@ async function doubtAct(x, fix) {
 }
 const total = (idx, subj, kind) => Object.values((idx.subjects[subj] || {}).b || {}).filter((b) => !kind || b.kind === kind).reduce((a, b) => a + b.n, 0);
 
+// 🎯 أضعف مواضيعك (2026-12-13): من تقدّمك المحفوظ بالتلفون بس (صفر قراءات) — موضوع حليت بيه 3 أسئلة أو أكثر وأقل من 80% صح هسه
+export function weakTopics(idx, cur, max = 3) {
+  const p = prog(), by = {};
+  for (const x of Object.values(p.q || {})) { if (!x || !x.b) continue; const t = (by[x.b] = by[x.b] || { n: 0, ok: 0 }); t.n++; if (!x.wrong) t.ok++; }
+  const PT = { past: "نهائي", mid: "فصلي" };
+  const name = (b) => { for (const s of cur) { const m = (((idx.subjects || {})[s.id] || {}).b || {})[b]; if (m) return { sub: s.name || "", sec: m.section || "عام" }; }
+    const pp = (idx.papers || {})[b], s = pp && cur.find((c) => c.id === pp.s); return s ? { sub: s.name || "", sec: `📜 ${pp.ti || PT[pp.t] || "ورقة امتحان"}${pp.y ? " " + pp.y : ""}` } : null; };
+  return Object.entries(by).map(([b, t]) => ({ b, ...t, m: t.ok / t.n, ...(name(b) || {}) })).filter((t) => t.sub != null && t.n >= 3 && t.m < 0.8)
+    .sort((a, c) => a.m - c.m || c.n - a.n).slice(0, max);
+}
+
 function drawHome(v, cur, idx) {
   const p = prog(), wrong = Object.values(p.q).filter((x) => x.wrong).length;
   const today = p.days[new Date().toDateString()] || 0;
@@ -159,6 +170,7 @@ function drawHome(v, cur, idx) {
     <header class="lv-head"><div><h2>بنك الأسئلة</h2><p class="muted small">${pl(all, "سؤال")} MCQ · اختار مادة، بعدها الموضوع والملزمة</p></div>
       <div class="lv-acts"><button class="btn sm primary-soft" id="q-contrib">➕ ساهم بسؤال</button>${canReview() ? `<button class="btn sm" id="q-review">المراجعة</button><button class="btn sm" id="q-cov">📊 التغطية</button>` : ""}</div></header>
     ${canReview() ? `<div id="q-doubt"></div>` : ""}
+    ${(() => { const W = weakTopics(idx, cur); return W.length ? `<div class="qb-weak"><p class="qb-wh">🎯 ركّز هنا — أضعف مواضيعك</p>${W.map((t) => `<button class="qb-wk" type="button" data-wk="${esc(t.b)}" data-wks="${esc(t.sec)}"><span><b dir="auto">${esc(t.sec)}</b><small><bdi>${esc(t.sub)}</bdi> · ${t.ok} من ${pl(t.n, "سؤال")} صح هسه</small><i class="qb-wbar"><b style="width:${Math.round(t.m * 100)}%"></b></i></span><em>تمرّن ←</em></button>`).join("")}</div>` : ""; })()}
     ${canReview() ? `<button class="qb-ai imp" id="q-imp"><i>📥</i><span><strong>رفع أسئلة ذكي</strong><small>ارفع ورقة واكتب «فصلي أول باثو 2025» — المساعد يرتّبها بمكانها</small></span><b>←</b></button>` : ""}
     <button class="qb-ai" id="q-snap"><i>📸</i><span><strong>صوّر سؤال وحلّه</strong><small>من ورقة امتحان قديمة أو ملزمة — الجواب و«ليش؟» لكل خيار، وتضيفه لدفتر أغلاطي</small></span><b>←</b></button>
     <button class="qb-ai" id="q-ai"><i>🤖</i><span><strong>أسئلة بالذكاء الاصطناعي</strong><small>اختار المادة والملزمة، والمساعد يولّدلك MCQs منها هسة</small></span><b>←</b></button>
@@ -172,6 +184,8 @@ function drawHome(v, cur, idx) {
     <div class="subj-grid">${cur.map((s, i) => `<button class="subj-card c${i % 8}" data-s="${esc(s.id)}"><strong dir="auto">${esc(s.name)}</strong><small>${total(idx, s.id) ? `${pl(total(idx, s.id), "سؤال")}` : "ماكو أسئلة بعد"}</small></button>`).join("")}</div>
   </section>`;
   $$("[data-s]", v).forEach((b) => (b.onclick = () => goQ({ subj: b.dataset.s, kind: null })));
+  $$("[data-wk]", v).forEach((b) => (b.onclick = async () => { const bd = await getBundle(b.dataset.wk).catch(() => null); if (!bd || !(bd.qs || []).length) return toast("الموضوع ما بيه أسئلة هسه", "err");
+    quiz(weakFirst(bd.qs).slice(0, 10), { title: "🎯 " + b.dataset.wks, bid: b.dataset.wk, practice: true }); }));
   const imp = $("#q-imp", v); if (imp) imp.onclick = () => import("./papers.js").then((m) => m.openSmartImport(cur, () => { if (S.tab === "qbank") renderBank($("#view")); }));
   // 🤔 للكادر: aiprep.py كل ليلة يفحص الجواب المأشّر لكل سؤال — اللي يشك بيه يطلع هنا حتى يتراجع ويا الملزمة
   const qd = $("#q-doubt", v); if (qd) import("./eli.js").then((m) => m.doubts()).then((L) => {

@@ -4699,3 +4699,13 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .qcv-bar b{display:block;height:100%;background:var(--accent);border-radius:99px}
 .qcv-t small{font-size:.74rem;color:var(--muted)}
 .qcv-t .btn{justify-self:start}
+/* 🎯 أضعف مواضيعك (qbank.js weakTopics) */
+.qb-weak{margin:12px 0;padding:10px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--urgent)}
+.qb-wh{margin:2px 0 6px;font-size:.82rem;font-weight:800;color:var(--urgent)}
+.qb-wk{display:flex;align-items:center;gap:10px;width:100%;padding:9px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer;text-align:start}
+.qb-wk:first-of-type{border-top:0}
+.qb-wk>span{flex:1;min-width:0;display:grid;gap:3px}
+.qb-wk b{font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qb-wk small{font-size:.75rem;color:var(--muted)}
+.qb-wbar{display:block;height:5px;border-radius:99px;background:color-mix(in srgb,var(--urgent) 15%,transparent);overflow:hidden}
+.qb-wbar b{display:block;height:100%;background:var(--urgent);border-radius:99px}
+.qb-wk em{font-style:normal;font-size:.8rem;font-weight:800;color:var(--accent);white-space:nowrap}
