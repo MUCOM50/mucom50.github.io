@@ -92,11 +92,12 @@ export function openHelp(k = S.tab) {
   const b = openSheet(`<div class="hlp"></div>`, "full");
   const draw = (key) => {
     const h = H[key];
-    $(".hlp", b).innerHTML = `<div class="chips hlp-tabs">${KEYS.map((x) => `<button class="chip ${x === key ? "on" : ""}" data-h="${x}">${H[x].i} ${H[x].n}</button>`).join("")}</div>
+    $(".hlp", b).innerHTML = `${S.user && !S.guest ? `<button class="hlp-new" type="button" id="hlp-new">🆕 <b>شنو الجديد بالمنصة؟</b><small>الأدوات اللي انضافت هالأيام — كل وحدة بضغطة</small></button>` : ""}<div class="chips hlp-tabs">${KEYS.map((x) => `<button class="chip ${x === key ? "on" : ""}" data-h="${x}">${H[x].i} ${H[x].n}</button>`).join("")}</div>
       <h2>${h.i} ${h.n}</h2><p class="hlp-tip">${esc(h.tip)}</p>
       ${h.secs.map(([t, L]) => `<section class="hlp-s ${/ساهم/.test(t) ? "star" : ""}"><h3>${esc(t)}</h3><ul>${L.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`).join("")}
       ${isStaff() ? `<p class="muted small mt">هاي التعليمات تطلع للطلاب. أدوات الكادر موضحة داخل كل خانة.</p>` : ""}`;
     $$("[data-h]", b).forEach((x) => (x.onclick = () => draw(x.dataset.h)));
+    const nw = $("#hlp-new", b); if (nw) nw.onclick = () => import("./whatsnew.js").then((m) => m.open());
     b.scrollTop = 0;
   };
   draw(k);

@@ -1,0 +1,97 @@
+// 🆕 «شنو الجديد» (2026-12-13، حسن: «هسة شنو»): الأدوات الجديدة تطلع للطالب ببطاقة بشريط «مهم هسة» بالرئيسية،
+//    وورقة بيها كل أداة بسطر عراقي وزر يفتحها بضغطة.
+//  - القائمة ثابتة هنا بالكود: صفر قراءات من السيرفر، وتشتغل بدون نت.
+//  - كل أداة «جديدة» 14 يوم من تاريخها وبعدها تختفي وحدها (2 الظهر، goneAt — قاعدة اليوم الدراسي).
+//  - البطاقة تطلع لحد ما تفتح الورقة أو تضغط «فهمت»، وترجع بس إذا انضافت أداة جديدة ما شفتها.
+//  - الورقة تبقى بـ«؟» التعليمات ← «🆕 شنو الجديد» حتى بعد ما تشوفها.
+//  - أداة جديدة؟ سطر بـ NEW (تاريخها، والزر يفتحها) — ورحلة «whatsnew» بـ trial.py تفحص كل زر.
+import { S, isStaff, isLeader, canLectures, goneAt, needMember } from "./state.js";
+import { $, $$, esc, openSheet, closeSheet, toast } from "./ui.js";
+
+const DAYS = 14, DAY = 864e5;
+const tab = (t) => { const b = document.querySelector(`[data-tab="${t}"]`); if (b) b.click(); };
+const spot = async () => ((await (await import("./spot.js")).activeSpots().catch(() => []))[0] || null);
+const review = () => isStaff() || isLeader() || canLectures();
+
+export const NEW = [
+  { id: "why", at: "2026-12-13", i: "🔎", t: "«ليش؟» لكل خيار",
+    d: "تجاوب سؤال بالبنك ويطلعلك: ليش اختيارك غلط، وليش الصح صح، و🪤 فخ الامتحان. جاهز للدفعة كلها ويفتح بدون نت.",
+    b: "افتح البنك", go: () => tab("qbank") },
+  { id: "alt", at: "2026-12-13", i: "🔁", t: "نفس الفكرة بسؤال ثاني",
+    d: "تحت «ليش؟» سؤال جديد يفحص نفس الفكرة، و«🎯 أخطائي» يعيد غلطاتك بأسئلة جديدة — حتى تتأكد إنك فاهمها مو حافظ مكان الجواب.",
+    b: "🎯 أخطائي", go: async () => (await import("./qbank.js")).reviewWrong() },
+  { id: "snap", at: "2026-12-13", i: "📸", t: "صوّر سؤال وحلّه",
+    d: "صوّر سؤال MCQ من ورقة قديمة أو ملزمة: يطلعلك الجواب و«ليش؟» لكل خيار، ويدخل دفتر أغلاطك.",
+    b: "صوّر سؤال", go: async () => (await import("./qsnap.js")).openSnap() },
+  { id: "oral", at: "2026-12-13", i: "🗣️", t: "تمرّن على الـ Oral بصوتك",
+    d: "بخانة الامتحان العملي جاوب بـ🎤 أو اكتب، و«🤖 صحّحلي» يصحّح مثل الممتحن ويگلك شنو ناقص.",
+    b: "تمرّن", when: async () => !!(await spot()), go: async () => { const s = await spot(); if (s) (await import("./spot.js")).openSpot(s.id, { to: "oralm" }); } },
+  { id: "eli", at: "2026-12-12", i: "🧒", t: "اشرحلي ببساطة",
+    d: "تحت أي كلام دراسي إنگليزي زر يشرحه بالعراقي. وبـ«دفتري» اسحب على جزء من الملزمة، و«🃏 سوّيها بطاقات» يحوّله بطاقات مراجعة.",
+    b: "افتح دفتري", go: async () => (await import("./reader.js")).openLibrary() },
+  { id: "off", at: "2026-12-12", i: "📴", t: "ادرس بدون نت",
+    d: "«📥 جهّز الدراسة بدون نت» ينزّل اللي تحتاجه، والبنك والمحاضرات ودفتري يشتغلون بلا إنترنت.",
+    b: "جهّز", go: async () => (await import("./offline.js")).panel() },
+  { id: "flag", at: "2026-12-13", i: "👎", t: "شرح غلط؟ بلّغ",
+    d: "جنب أي شرح جاهز للدفعة زر «👎 غلط؟». إذا يخالف الملزمة اكتب ليش، ويوصل للكادر يصلّحه للكل." },
+  // للكادر بس
+  { id: "s-rev", at: "2026-12-13", staff: true, i: "📋", t: "بلاغات «👎» بالمراجعة",
+    d: "بلاغ الطالب على شرح الذكاء الاصطناعي يطلع بالبنك ← «المراجعة». «♻️ امسح الشرح» يشيله من عند الكل هسه ويتجهّز من جديد بالليل. ويوصلك إشعار إذا أكو جديد.",
+    b: "المراجعة", go: async () => (await import("./qbank.js")).openReview() },
+  { id: "s-dbt", at: "2026-12-13", staff: true, i: "🤔", t: "الأجوبة المشكوك بيها",
+    d: "إذا الذكاء الاصطناعي يشك بجواب مأشّر بالبنك تطلع قائمة 🤔 فوك البنك: «✓ صح» أو «✏️ صلّحه» بضغطة.",
+    b: "افتح البنك", go: () => tab("qbank") },
+];
+
+const K = () => "mucom50.new." + (S.user?.uid || "x");
+const seen = () => { try { return JSON.parse(localStorage.getItem(K()) || "[]"); } catch { return []; } };
+const mark = (ids) => { try { localStorage.setItem(K(), JSON.stringify([...new Set([...seen(), ...ids])].slice(-80))); } catch {} };
+// تاريخ الأداة (يوم بتوقيت الجهاز) ← تختفي 2 الظهر من يومها الـ14
+const until = (x) => goneAt(new Date(x.at + "T12:00:00").getTime() + DAYS * DAY);
+
+// الأدوات الحالية لهالشخص (للكادر أدواتهم فوك). أداة بيها when (مثلاً خانة امتحان عملي فعّالة) تطلع بس إذا متوفرة هسه
+export async function current() {
+  if (!S.user || S.guest) return [];
+  const st = review(), L = NEW.filter((x) => Date.now() < until(x) && (!x.staff || st));
+  const ok = await Promise.all(L.map((x) => (x.when ? x.when().catch(() => false) : true)));
+  return L.filter((_, i) => ok[i]).sort((a, b) => !!b.staff - !!a.staff);
+}
+
+// بطاقة الرئيسية (بشريط «مهم هسة»)
+export async function card(el) {
+  if (!el) return;
+  const L = await current(), s = seen(), fresh = L.filter((x) => !s.includes(x.id));
+  if (!fresh.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<article class="wn-card" id="wn-card" tabindex="0" role="button" aria-label="شنو الجديد بالمنصة">
+    <div class="wn-top"><span class="wn-badge">🆕 جديد بالمنصة</span><b>${fresh.length === 1 ? "أداة وحدة" : `${fresh.length} أدوات`}</b></div>
+    <h3>أدوات جديدة تساعدك تدرس أسرع</h3>
+    <div class="wn-ics" aria-hidden="true">${fresh.slice(0, 6).map((x) => `<i>${x.i}</i>`).join("")}</div>
+    <div class="wn-act"><button class="btn primary" type="button" data-wn="open">شوف الجديد ←</button><button class="btn ghost" type="button" data-wn="ok">فهمت</button></div></article>`;
+  const c = $("#wn-card", el);
+  c.onclick = (e) => {
+    if (e.target.closest('[data-wn="ok"]')) { mark(L.map((x) => x.id)); el.innerHTML = ""; dispatchEvent(new Event("nowstrip")); return; }
+    open();
+  };
+  c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) open(); };
+}
+
+// يسد الورقة وينتظر رجوع التاريخ، وبعدين يفتح الأداة (ورقة جديدة فوك ورقة تنسد بالرجوع المتأخر)
+function afterClose(fn) {
+  if (!document.querySelector("#sheet-root.open")) return fn();
+  let done = false;
+  const go = () => { if (done) return; done = true; removeEventListener("popstate", go); setTimeout(() => Promise.resolve(fn()).catch((e) => { console.warn("whatsnew", e); toast("ما انفتحت — جرّب من مكانها", "err"); }), 40); };
+  addEventListener("popstate", go); closeSheet(); setTimeout(go, 450);
+}
+
+export async function open() {
+  if (needMember()) return;
+  const L = await current();
+  const b = openSheet(`<div class="wn-sheet"><h2>🆕 شنو الجديد</h2><p class="sec-hint">أدوات انضافت هالأيام — كل وحدة تنفتح بضغطة.</p>
+    ${L.length ? L.map((x) => `<section class="wn-i${x.staff ? " st" : ""}" data-id="${esc(x.id)}"><i aria-hidden="true">${x.i}</i><div>
+      <h3>${esc(x.t)}${x.staff ? ` <small>للكادر</small>` : ""}</h3><p>${esc(x.d)}</p>
+      ${x.go ? `<button class="btn sm primary" type="button" data-go="${esc(x.id)}">${esc(x.b || "جرّبها")} ←</button>` : ""}</div></section>`).join("")
+      : `<div class="empty"><p>ماكو شي جديد هسه — أول ما تنضاف أداة تطلعلك هنا 👌</p></div>`}</div>`, "full");
+  mark(L.map((x) => x.id));
+  const el = document.getElementById("newcard"); if (el) { el.innerHTML = ""; dispatchEvent(new Event("nowstrip")); }
+  $$("[data-go]", b).forEach((btn) => (btn.onclick = () => { const x = L.find((y) => y.id === btn.dataset.go); if (x && x.go) afterClose(x.go); }));
+}

@@ -553,7 +553,7 @@ async function reportQ(q, bid) {
     catch (err) { console.error(err); toast("تعذر", "err"); }
   };
 }
-async function openReview() {
+export async function openReview() {
   const b = openSheet(`<div><h2>مراجعة الأسئلة</h2><div id="rv"><div class="skel"></div></div></div>`, "full");
   const list = (await S.api.query("questions", { where: [["status", "==", "pending"]], limit: 60 }).catch(() => [])).sort((a, c) => (a.createdAt || 0) - (c.createdAt || 0));
   const E = await import("./eli.js").catch(() => null), isAI = (q) => /^(eli|ox|alt)$/.test(q.src || "");

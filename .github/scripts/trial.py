@@ -30,7 +30,7 @@ COVER = {
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "load", "js/lecai.js": "load",
-    "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/upload.js": "load",
+    "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
     "js/grades.js": "load", "js/pdfgrades.js": "load", "js/absence.js": "load", "js/timetable.js": "load", "js/seminars.js": "load", "js/tgimport.js": "load",
     "js/studio.js": "tabs", "js/study.js": "load", "js/studylab.js": "load", "js/studymode.js": "load", "js/zgame.js": "load", "js/zonecore.js": "load",
     "js/zcoach.js": "load", "js/zeve.js": "load", "js/zicons.js": "load", "js/zisland.js": "load", "js/zlab.js": "load", "js/focus.js": "load",
@@ -204,7 +204,7 @@ def fake_ai(rq):
     return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
 
 # ⏰ Date وهمي: الوقت الحقيقي + globalThis.__trialOff (ملّي ثانية). التوقيت نفسه بغداد (Emulation.setTimezoneOverride)
-CLOCK_JS = """(() => { const RD = Date; globalThis.__trialOff = %d; const now = () => RD.now() + (globalThis.__trialOff || 0);
+CLOCK_JS = """(() => { if (globalThis.__trialClk) return; globalThis.__trialClk = 1; const RD = Date; globalThis.__trialOff = %d; const now = () => RD.now() + (globalThis.__trialOff || 0);
   function FD(...a) { if (!new.target) return new RD(now()).toString(); return a.length ? new RD(...a) : new RD(now()); }
   FD.prototype = RD.prototype; FD.now = now; FD.parse = RD.parse; FD.UTC = RD.UTC; globalThis.Date = FD; })();"""
 BG = timezone(timedelta(hours=3))   # بغداد: +3 طول السنة (ما بيها توقيت صيفي)
@@ -228,7 +228,7 @@ class Page:
         off = int(at_ms - time.time() * 1000)
         if not getattr(self, "_clk", False):
             self.B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": CLOCK_JS % off}, self.sid); self._clk = True
-        try: self.js(f"(globalThis.__trialOff = {off}, 1)")
+        try: self.js(CLOCK_JS % off + f"; globalThis.__trialOff = {off}; 1")   # الصفحة المفتوحة هسه هم (مو بس اللي تنفتح بعدين)
         except TrialError: pass
     def js(self, expr, timeout=45):
         r = self.B.cdp.call("Runtime.evaluate", {"expression": expr, "awaitPromise": True, "returnByValue": True, "userGesture": True}, self.sid, timeout)
@@ -651,6 +651,54 @@ def j_clock(B, ctx):
     if not p.count("#view #to-arch"): raise TrialError("2:05: التبليغ اللي خلص ما راح لـ«📜 التبليغات السابقة»")
     p.shot("clock_205"); p.clock(bg_at(16, 1)); check("4:01", False, False, False)
     p.errors("2 الظهر")
+
+@journey("whatsnew", "🆕 «شنو الجديد»: البطاقة بالرئيسية ← الورقة ← كل زر يفتح أداته، وتختفي لمن تنشاف أو بعد 14 يوم")
+def j_whatsnew(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    # الساعة على يوم أحدث أداة (حتى التجربة تبقى تشتغل بعد ما تعتق القائمة)
+    last = p.js("(async () => (await import('/js/whatsnew.js')).NEW.map((x) => x.at).sort().pop())()")
+    y, m, d = map(int, last.split("-")); day = int(datetime(y, m, d, 10, 0, tzinfo=BG).timestamp() * 1000)
+    p.clock(day); p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.wait("document.querySelector('#nowstrip:not([hidden]) #newcard:not([hidden]) .wn-card')", 10, "بطاقة «🆕 شنو الجديد» ما طلعت بالرئيسية")
+    p.js("(() => { document.getElementById('newcard').scrollIntoView({ block: 'center' }); return 1; })()"); p.pump(0.3)
+    p.no_scroll("بطاقة الجديد"); p.shot("new_card")
+    n = p.js("(async () => (await (await import('/js/whatsnew.js')).current()).length)()")
+    p.click("#newcard [data-wn=open]", "«شوف الجديد ←»"); p.wait(f"document.querySelectorAll('#sheet-root .wn-i').length === {n}", 8, "ورقة «شنو الجديد» ناقصة")
+    if p.count("#sheet-root .wn-i.st"): raise TrialError("أدوات الكادر طلعت للطالب")
+    p.no_scroll("ورقة الجديد"); p.shot("new_sheet"); close_sheet(p)
+    # كل زر يفتح أداته (الورقة تنسد أول، والأداة تبقى مفتوحة)
+    def tryit(gid, cond, what):
+        p.wait("!document.querySelector('#sheet-root .sheet')", 6, "الورقة اللي قبلها ما انسدت")   # لا نضغط زر بورقة دا تنسد
+        p.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p.wait(f"document.querySelector('#sheet-root.open [data-go=\"{gid}\"]')", 8, f"زر {what} ما طلع بالورقة")
+        p.click(f'#sheet-root.open [data-go="{gid}"]', what); p.wait(cond, 10, f"زر {what} ما فتح أداته"); p.pump(0.5)
+        if not p.js(f"!!({cond})"): raise TrialError(f"زر {what} فتح أداته وبعدين انسدت (رجوع التاريخ)")
+    tryit("snap", "document.querySelector('#sheet-root.open .qs-pick')", "«📸 صوّر سؤال»"); close_sheet(p)
+    tryit("off", "document.querySelector('#sheet-root.open .offp')", "«📴 جهّز»"); close_sheet(p)
+    tryit("alt", "(document.getElementById('toast') || {}).textContent.includes('ماكو أخطاء')", "«🎯 أخطائي» (بدون أغلاط)")
+    tryit("why", "document.querySelector('[data-tab=\"qbank\"].on') && !document.querySelector('#sheet-root.open')", "«افتح البنك»")
+    tryit("eli", "document.querySelector('.rdl')", "«افتح دفتري»")
+    p.js("(async () => { (await import('/js/reader.js')).back && 0; history.back(); return 1; })()"); p.pump(0.8)
+    # انشافت ← البطاقة ما ترجع
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
+    if p.count("#newcard .wn-card"): raise TrialError("بطاقة «شنو الجديد» رجعت بعد ما الطالب شاف الورقة")
+    # «فهمت» يشيلها والشريط يترتّب
+    p.js("(() => { Object.keys(localStorage).filter((k) => k.startsWith('mucom50.new.')).forEach((k) => localStorage.removeItem(k)); return 1; })()")
+    p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.wait("document.querySelector('#newcard .wn-card')", 8, "البطاقة ما رجعت بعد مسح «انشافت»"); p.click('#newcard [data-wn="ok"]', "«فهمت»"); p.pump(0.3)
+    if p.count("#newcard .wn-card") or not p.js("document.getElementById('newcard').hidden"): raise TrialError("«فهمت» ما شال البطاقة من الشريط")
+    # بـ«؟» التعليمات تبقى
+    p.click("#t-help", "«؟»"); p.wait("document.querySelector('#sheet-root #hlp-new')", 8, "«🆕 شنو الجديد» ما طلع بالتعليمات")
+    p.click("#sheet-root #hlp-new"); p.wait(f"document.querySelectorAll('#sheet-root .wn-i').length === {n}", 8, "«شنو الجديد» ما انفتح من التعليمات"); close_sheet(p)
+    # بعد 14 يوم تختفي وحدها
+    p.js("(() => { Object.keys(localStorage).filter((k) => k.startsWith('mucom50.new.')).forEach((k) => localStorage.removeItem(k)); return 1; })()")
+    p.clock(day + 15 * 864e5); p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
+    if p.count("#newcard .wn-card") or p.js("(async () => (await (await import('/js/whatsnew.js')).current()).length)()"): raise TrialError("«شنو الجديد» بقى بعد 15 يوم")
+    p.errors("شنو الجديد (طالب)")
+    # الكادر: أدواتهم فوك، و«📋 المراجعة» تنفتح
+    p2 = Page(B, B.new_ctx()); login(p2, "rep"); p2.clock(day)
+    p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelectorAll('#sheet-root .wn-i.st').length >= 2", 8, "أدوات الكادر ما طلعت للممثل")
+    p2.click('#sheet-root [data-go="s-rev"]', "«📋 المراجعة»"); p2.wait("document.querySelector('#sheet-root.open #rv')", 10, "«المراجعة» ما انفتحت من «شنو الجديد»")
+    p2.errors("شنو الجديد (الممثل)")
 
 @journey("admin", "الإدارة: الأقسام و«📜 الدستور»")
 def j_admin(B, ctx):
