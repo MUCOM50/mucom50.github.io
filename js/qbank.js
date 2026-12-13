@@ -283,6 +283,17 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
   const items = list.map((q) => { const order = shuffle(q.o.map((_, i) => i)); return { q, order, pick: null }; });
   let i = 0, t0 = Date.now(), timer = null;
   const b = openSheet(`<div class="qz"></div>`, "full");
+  // ⌨️ باللابتوب: A–E أو 1–5 = الخيار، Enter أو ← = التالي، → = السابق (يشتغل بس والاختبار مفتوح، ومو وكت الكتابة)
+  const onKey = (e) => {
+    if (!b.isConnected) return removeEventListener("keydown", onKey);   // الورقة انسدت أو انفتحت غيرها
+    if (!document.querySelector("#sheet-root.open") || !b.querySelector(".qz-opts, #qz-fin, #qz-next")) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable], .eli-fbox"))) return;
+    const k = String(e.key || "").toLowerCase(), j = "abcde".includes(k) && k ? "abcde".indexOf(k) : "12345".includes(k) && k ? "12345".indexOf(k) : -1;
+    if (j >= 0) { const o = b.querySelectorAll(".qz-opts [data-o]")[j]; if (o && !o.disabled) { e.preventDefault(); o.click(); } return; }
+    if ((k === "enter" && !(e.target.closest && e.target.closest("button, a"))) || k === "arrowleft") { const n = b.querySelector("#qz-next:not([disabled]), #qz-fin:not([disabled])"); if (n) { e.preventDefault(); n.click(); } return; }
+    if (k === "arrowright") { const pv = b.querySelector("#qz-prev:not([disabled])"); if (pv) { e.preventDefault(); pv.click(); } }
+  };
+  addEventListener("keydown", onKey);
   const end = minutes ? t0 + minutes * 6e4 : 0;
   const finish = () => {
     clearInterval(timer);
