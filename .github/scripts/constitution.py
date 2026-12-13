@@ -188,7 +188,8 @@ def m21():
         out += [(".github/scripts/trial.py", f"{f}: رحلة «{j}» مو موجودة") for f, j in pairs if j != "load" and j not in names]
         if not re.search(r"Fetch\.failRequest", t): out.append((".github/scripts/trial.py", "التجربة لازم تسد أي طلب لبرّا الجهاز"))
     if "trial.py" not in read(".github/scripts/sitecheck.py"): out.append((".github/scripts/sitecheck.py", "فحص الموقع ما يشغّل التجربة"))
-    res(21, out, f"التجربة مربوطة بالنشر، و{len(JS)} ملف JS كلها بقائمتها")
+    nj = len(set(re.findall(r'@journey\("([a-z0-9_]+)"', t or "")))
+    res(21, out, f"التجربة مربوطة بالنشر: {nj} رحلة بمتصفح حقيقي بحجم التلفون، و{len(JS)} ملف JS كلها بقائمتها")
 
 CHECKS = {1: m1, 2: m2, 4: m4, 5: m5, 7: m7, 8: m8, 9: m9, 11: m11, 15: m15, 18: m18, 20: m20, 21: m21}
 problems = []
