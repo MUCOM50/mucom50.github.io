@@ -75,8 +75,16 @@ export async function fillArt(root = document) {
   const v = skinNow(); if (v === "gold") return;
   const els = [...root.querySelectorAll("[data-art]")].filter((el) => el.dataset.done !== v); if (!els.length) return;
   if (v === "babylon") {
-    const m = await import("./babdata.js").catch(() => null); if (!m) return;
-    els.forEach((el) => { el.innerHTML = m.gateArt(el.dataset.art); el.dataset.done = v; });
+    // 📷 صور حقيقية: صفحة الدخول = بوابة عشتار (Raimond Spekking، CC BY-SA 4.0)، «ماكو تبليغات» = لوح تمرين بابلي (المتروبوليتان، CC0).
+    //    التحية: صورة الأسد خلفية بالـ CSS. وإذا الصورة ما نزلت (بدون نت أول مرة) ترجع الرسمة.
+    const PH = { landing: "gatef-v1", spot: "tablet-v1" };
+    els.forEach((el) => {
+      const k = el.dataset.art; el.dataset.done = v;
+      if (!PH[k]) { el.textContent = ""; return; }
+      const im = new Image(); im.alt = ""; im.decoding = "async"; im.className = "bab-ph"; im.src = `img/bab/${PH[k]}.webp`;
+      im.onerror = () => import("./babdata.js").then((m) => { el.innerHTML = m.gateArt(k); }).catch(() => {});
+      el.replaceChildren(im);
+    });
     return;
   }
   const m = await import("./skinart.js").catch(() => null); if (!m) return;

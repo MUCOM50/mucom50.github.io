@@ -92,16 +92,28 @@ function rotY(a, tx, tz) { const c = Math.cos(a), s = Math.sin(a), o = new Float
 /* =====================================================================================
    🧱 المدينة (الأبعاد بالمتر: x شرق، y فوك، z جنوب؛ البوابة عند z=0 ووجهها للشمال)
    ===================================================================================== */
-const MAT = {
+const MAT0 = {
   plain: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2 }, plinth: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2, tint: 0.72 },
   lapis: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2 }, peacock: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2 },
   frieze: { tw: 5.2, th: 2.6, gloss: 1, relief: 5 }, gate: { tw: 5.2, th: 5.2, gloss: 1, relief: 5 }, band: { tw: 5.2, th: 0.65, gloss: 1, relief: 4 },
   plaque: { tw: 3.6, th: 4.0, gloss: 1, relief: 3 }, pave: { tw: 2.1, th: 2.1, gloss: 0.1, relief: 1.6 }, brec: { tw: 0.66, th: 0.66, gloss: 0.3, relief: 1.6 },
   cedar: { tw: 1.0, th: 2.0, gloss: 0.12, relief: 1.2 }, sand: { tw: 1.32, th: 0.66, gloss: 0.02, relief: 0.6, tint: 0.92 },
+  tower: { tw: 5.2, th: 5.2, gloss: 1, relief: 5 },
 };
-export const DIM = { streetW: 8, wallT: 6, wallH: 12, len: 190, gateW: 13.2, gateH: 14.73, gateD: 4.38, towerF: -1.2, archR: 2.25, archY: 5.5, midH: 12.4 };
+// 📷 خامات من صور حقيقية (المقاس بالمتر من الصورة): طابوق لازوردي وفيروزي، لوح الأسد، صف الوردات، واجهة الأبراج، وواجهة البوابة الوسطى
+const MATP = {
+  lapis: { tw: 0.99, th: 0.345, gloss: 1, relief: 1.6 }, peacock: { tw: 0.99, th: 0.345, gloss: 1, relief: 1.6 },
+  frieze: { tw: 4.83, th: 2.59, gloss: 1, relief: 2.4 }, band: { tw: 1.62, th: 0.42, gloss: 1, relief: 1.6 },
+  tower: { tw: 1.57, th: 3.97, gloss: 1, relief: 1.4 }, gatef: { tw: 1, th: 1, gloss: 1, relief: 0, cut: 1 },
+  plain: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0 }, plinth: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0, tint: 0.72 }, sand: { tw: 1.32, th: 0.704, gloss: 0.02, relief: 0.6, tint: 0.92 },
+  cedar: { tw: 2.25, th: 2.325, gloss: 0.5, relief: 1.2 },
+};
+// الصور (img/bab/، تنخزن أول مرة): إذا وحدة ما نزلت (بدون نت أول مرة) يرجع المشهد كله للرسم بالكود
+export const PHOTOS = { frieze: "pwR-v1", lapis: "lapis-v2", peacock: "turq-v1", band: "band3d-v1", tower: "tower-v1", gatef: "gatef-v1", plain: "plain-v1", cedar: "cedar-v1" };
+let MAT = MAT0;
+export const DIM = { streetW: 8, wallT: 6, wallH: 12, len: 190, gateW: 13.2, gateH: 14.73, gateD: 4.38, towerF: -1.2, archR: 2.25, archY: 7.05, midH: 11.4, faceW: 4.667, faceH: 12.5 };
 
-function buildCity() {
+function buildCity(photo) {
   const G = {}, pick = [], box6 = [];
   const push = (m, p, n, u) => (G[m] ||= []).push(p[0], p[1], p[2], n[0], n[1], n[2], u[0], u[1]);
   const tri = (m, a, b, c, n, ua, ub, uc) => { push(m, a, n, ua); push(m, b, n, ub); push(m, c, n, uc); };
@@ -137,7 +149,7 @@ function buildCity() {
       }
     }
   };
-  const D = DIM, W = D.streetW, z0 = -D.len, zg = D.towerF;
+  const D = DIM, W = D.streetW, z0 = -D.len, zg = D.towerF, BH = photo ? MATP.band.th : 0.65, ANIM = photo ? "tower" : "gate";
   /* --- الرصيف: حجر جيري بالنص وبريشيا عالحواف --- */
   hz("pave", -5, z0, 5, D.gateD + 6, 0);
   hz("brec", -W, z0, -5, D.gateD + 6, 0); hz("brec", 5, z0, W, D.gateD + 6, 0);
@@ -160,7 +172,7 @@ function buildCity() {
     }
     for (const zc of towers) {
       const xt = xi - side * 1.0, zs = zc + 2, zn = zc - 2;
-      vw("plinth", xt, zs, xt, zn, 0, 0.9, nI); vw("band", xt, zs, xt, zn, 0.9, 1.55, nI); vw("peacock", xt, zs, xt, zn, 1.55, 4.2, nI); vw("plain", xt, zs, xt, zn, 4.2, 14, nI);
+      vw("plinth", xt, zs, xt, zn, 0, 0.9, nI); vw("band", xt, zs, xt, zn, 0.9, 0.9 + BH, nI); vw("peacock", xt, zs, xt, zn, 0.9 + BH, 4.2, nI); vw("plain", xt, zs, xt, zn, 4.2, 14, nI);
       vw("plain", xi, zs, xt, zs, 0, 14, [0, 0, 1]); vw("plain", xt, zn, xi, zn, 0, 14, [0, 0, -1]);
       hz("plain", Math.min(xt, xi), zn, Math.max(xt, xi), zs, 14);
       merlons("plain", zn, zs, xt, "z", 14, -side);
@@ -169,16 +181,16 @@ function buildCity() {
     merlons("plain", z0, zg, xi, "z", D.wallH, -side);
   }
   /* --- 📜 لوح النقش على الجدار الشرقي قرب البوابة --- */
-  vw("band", W - 0.02, -2.3, W - 0.02, -6.5, 0.9, 1.55, [-1, 0, 0]);
+  vw("band", W - 0.02, -2.3, W - 0.02, -6.5, 0.9, 0.9 + BH, [-1, 0, 0]);
   vw("plaque", W - 0.03, -2.6, W - 0.03, -6.2, 1.6, 5.6, [-1, 0, 0], 0, 1.6);
-  vw("band", W - 0.02, -2.3, W - 0.02, -6.5, 5.6, 6.25, [-1, 0, 0]);
+  vw("band", W - 0.02, -2.3, W - 0.02, -6.5, 5.6, 5.6 + BH, [-1, 0, 0]);
   /* --- 🏛️ بوابة عشتار (الأمامية) --- */
   const H = D.gateH, gd = D.gateD, R = D.archR, ay = D.archY, top = ay + R, mh = D.midH;
   // واجهة مقسّمة شرائط: تزجيج / وردات / حيوانات / وردات / تزجيج — والحيوانات تمشي صوب الممر
   const facade = (x0, x1, z, y0, y1, faceE) => {   // faceE: الحيوانات وجهها للشرق (الجهة الغربية)
     const p0 = faceE ? x0 : x1, p1 = faceE ? x1 : x0, uo = faceE ? x0 : -x1, n = [0, 0, -1];
-    const st = [[y0, Math.min(y1, 0.3), "lapis"], [0.3, 0.95, "band"], [0.95, y1 - 1.35, "gate"], [y1 - 1.35, y1 - 0.7, "band"], [y1 - 0.7, y1, "lapis"]];
-    for (const [a0, b0, m] of st) { const a = Math.max(a0, y0), b = Math.min(b0, y1); if (b > a + 0.01) vw(m, p0, z, p1, z, a, b, n, uo, m === "gate" ? 0.95 : 0); }
+    const st = [[y0, Math.min(y1, 0.3), "lapis"], [0.3, 0.3 + BH, "band"], [0.3 + BH, y1 - 1.35, ANIM], [y1 - 1.35, y1 - 1.35 + BH, "band"], [y1 - 1.35 + BH, y1, "lapis"]];
+    for (const [a0, b0, m] of st) { const a = Math.max(a0, y0), b = Math.min(b0, y1); if (b > a + 0.01) vw(m, p0, z, p1, z, a, b, n, uo, m === ANIM ? 0.3 + BH : 0); }
   };
   for (const side of [-1, 1]) {
     const xa = side * 6, xb = side * D.gateW, lo = Math.min(xa, xb), hi = Math.max(xa, xb);
@@ -189,13 +201,19 @@ function buildCity() {
     merlons("lapis", lo, hi, zg, "x", H, 1);
     // الأرصفة بجنب الممر والممر نفسه
     const pa = side * R, pb = side * 6;
-    facade(Math.min(pa, pb), Math.max(pa, pb), 0, 0, mh, side < 0);
+    if (photo) {   // 📷 الواجهة الوسطى صورة حقيقية (تحت)؛ هنا بس الطابوق من حافة الصورة لحد البرج
+      const fa = side * D.faceW, lo = Math.min(fa, pb), hi = Math.max(fa, pb);
+      vw("lapis", lo, 0, hi, 0, 0, mh, [0, 0, -1]); merlons("lapis", side < 0 ? lo - 0.667 : lo, side < 0 ? hi : hi + 0.2, 0, "x", mh, 1);
+    } else facade(Math.min(pa, pb), Math.max(pa, pb), 0, 0, mh, side < 0);
     vw("lapis", pa, 0, pa, gd, 0, ay, [-side, 0, 0]);
     box6.push([Math.min(pa, pb), 0, 0, Math.max(pa, pb), top, gd]);
   }
-  facade(-R, R, 0, top, mh, true);
+  if (photo) {   // 🏛️ واجهة بوابة عشتار الوسطى — صورة حقيقية (Raimond Spekking، CC BY-SA 4.0): السما والباب شفافين
+    const FW = D.faceW, FH = D.faceH, zf = -0.02, nf = [0, 0, -1];
+    tri("gatef", [FW, 0, zf], [-FW, 0, zf], [-FW, FH, zf], nf, [0, 0], [1, 0], [1, 1]);
+    tri("gatef", [FW, 0, zf], [-FW, FH, zf], [FW, FH, zf], nf, [0, 0], [1, 1], [0, 1]);
+  } else { facade(-R, R, 0, top, mh, true); merlons("lapis", -6, 6, 0, "x", mh, 1); }
   hz("lapis", -6, 0, 6, gd, mh);
-  merlons("lapis", -6, 6, 0, "x", mh, 1);
   box6.push([-6, top, 0, 6, mh, gd]);
   // القوس: نص أسطوانة جوّه الممر + المثلثات اللي بين القوس والمستطيل بالواجهة
   const seg = 16;
@@ -206,6 +224,7 @@ function buildCity() {
     const T = MAT.lapis, u0 = (a0 * R) / T.tw, u1 = (a1 * R) / T.tw;
     tri("lapis", [x0, y0, 0], [x1, y1, 0], [x1, y1, gd], n, [u0, 0], [u1, 0], [u1, gd / T.th]);
     tri("lapis", [x0, y0, 0], [x1, y1, gd], [x0, y0, gd], n, [u0, 0], [u1, gd / T.th], [u0, gd / T.th]);
+    if (photo) continue;
     const corner = a1 <= Math.PI / 2 ? [R, top] : [-R, top], T2 = MAT.gate, uv = (x, y) => [(x + R) / T2.tw, (y - 0.95) / T2.th];
     tri("gate", [x0, y0, 0], [corner[0], corner[1], 0], [x1, y1, 0], [0, 0, -1], uv(x0, y0), uv(corner[0], corner[1]), uv(x1, y1));
   }
@@ -256,7 +275,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec3 vP;varying vec3 vN;varying vec2 vU;
-uniform sampler2D uT;uniform vec2 uTx;uniform float uGl;uniform float uRl;uniform float uTint;
+uniform sampler2D uT;uniform vec2 uTx;uniform float uGl;uniform float uRl;uniform float uTint;uniform float uCut;
 uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uCam;uniform vec3 uFogC;uniform float uFog;uniform float uExp;
 uniform vec3 uBa[12];uniform vec3 uBb[12];uniform int uNB;uniform float uSh;
 float shade(vec3 p,vec3 n){if(uSh<.5||uL.y<0.)return 1.;vec3 ro=p+n*.03;vec3 rd=uL+vec3(1e-5);
@@ -274,7 +293,7 @@ void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);
  vec3 amb=mix(uGnd,uSky,.5+.5*n.y);float ao=.62+.38*smoothstep(0.,2.2,vP.y);
  vec3 col=c*(amb*ao+uLc*nl)+uLc*sp*1.4+env*(.03+.55*fr)*gl;
  float d=length(uCam-vP);col=mix(col,uFogC,1.-exp(-d*uFog));col*=uExp;
- col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
+ col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);if(uCut>.5&&tx.a<.5)discard;gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
 const SKY_VS = `attribute vec2 aP;varying vec2 vQ;void main(){vQ=aP;gl_Position=vec4(aP,.9999,1.);}`;
 const SKY_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -347,9 +366,15 @@ async function makeScene(cv, q) {
   const make = [["frieze", () => TX.friezeTexture(big)], ["gate", () => TX.gateTexture(big)], ["band", () => TX.rosetteBandTexture(big / 2)],
     ["lapis", () => TX.glazeTexture(512, TX.GLAZE.lapis, 3)], ["peacock", () => TX.glazeTexture(512, TX.GLAZE.peacock, 4)], ["plain", () => TX.plainBrickTexture(512)],
     ["pave", () => TX.pavingTexture(512)], ["brec", () => TX.brecciaTexture(256)], ["cedar", () => TX.cedarTexture(256)], ["plaque", () => TX.plaqueTexture(512)]];
-  for (const [k, f] of make) { T[k] = upTex(gl, f(), aniso); await tick(); }
+  const load = (n) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `img/bab/${n}.webp`; });
+  const imgs = q.photo === false ? {} : Object.fromEntries(await Promise.all(Object.entries(PHOTOS).map(async ([k, n]) => [k, await load(n)])));
+  const photo = Object.keys(PHOTOS).every((k) => imgs[k]);
+  MAT = photo ? { ...MAT0, ...MATP } : MAT0;
+  make.push(["tower", () => TX.gateTexture(big)]);
+  for (const [k, f] of make) { T[k] = upTex(gl, photo && imgs[k] ? imgs[k] : f(), aniso); await tick(); }
+  if (photo) T.gatef = upTex(gl, imgs.gatef, aniso);
   T.plinth = T.plain; T.sand = T.plain;
-  const city = buildCity(), bufs = [];
+  const city = buildCity(photo), bufs = [];
   for (const [m, arr] of Object.entries(city.G)) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); bufs.push({ m, b, n: arr.length / 8 }); }
   const doors = [-1, 1].map((s) => { const a = buildDoor(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return { s, b, n: a.length / 8 }; });
   const tri = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tri); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -391,13 +416,13 @@ async function makeScene(cv, q) {
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
       gl.uniformMatrix4fv(u.uM, false, M || I);
     };
-    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); };
+    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); };
     for (const B of bufs) { useMat(B.m); stream(B.b); gl.drawArrays(gl.TRIANGLES, 0, B.n); }
     useMat("cedar");
     for (const d of doors) { stream(d.b, rotY(d.s < 0 ? -doorA : doorA, d.s * DIM.archR, DIM.gateD / 2)); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
     return VP;
   }
-  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick };
+  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo };
 }
 
 /* =====================================================================================
@@ -524,7 +549,10 @@ export function enterGate({ mode = "full", at = 0, debug = null } = {}) {
   function flat() {
     if (!alive) return;
     root.classList.add("on", "flat"); veil.style.opacity = 0;
-    const f = document.createElement("div"); f.className = "bg-flat"; f.innerHTML = gateArt("hero"); root.insertBefore(f, cv.nextSibling);
+    const f = document.createElement("div"); f.className = "bg-flat";
+    f.innerHTML = `<img src="img/bab/gatef-v1.webp" alt="بوابة عشتار (إعادة البناء ببرلين)">`;
+    f.querySelector("img").onerror = () => { f.innerHTML = gateArt("hero"); };
+    root.insertBefore(f, cv.nextSibling);
     showCaps(9); setTimeout(finish, 2800);
   }
   const vis = () => { if (document.hidden) finish(); };

@@ -17,6 +17,7 @@ export const CARDS = {
       ["Staatliche Museen zu Berlin — Ishtar Gate (outer gate)", "https://artsandculture.google.com/asset/ishtar-gate-reconstruction-of-the-outer-gate-unknown/DwG4vt3_ylapbQ"],
       ["ISAW (NYU) — A Wonder to Behold", "https://isaw.nyu.edu/publications/newsletters/025/ishtar"],
       ["Wikipedia — Ishtar Gate", "https://en.wikipedia.org/wiki/Ishtar_Gate"],
+      ["صورة البوابة بالمشهد: © Raimond Spekking / CC BY-SA 4.0 (Wikimedia Commons)", "https://commons.wikimedia.org/wiki/File:Pergamonmuseum_Babylon_Ischtar-Tor.jpg"],
     ],
   },
   lion: {
@@ -29,7 +30,8 @@ export const CARDS = {
     ],
     now: "أغلبها ببرلين، وألواح منها بمتاحف عالمية مثل المتروبوليتان بنيويورك.",
     src: [
-      ["The Met — Panel with striding lion", "https://www.metmuseum.org/art/collection/search/322585"],
+      ["The Met — Panel with striding lion (صور الأسود بالمنصة، CC0)", "https://www.metmuseum.org/art/collection/search/322585"],
+      ["The Met — Panel with striding lion (اللوح الثاني)", "https://www.metmuseum.org/art/collection/search/322586"],
       ["Staatliche Museen zu Berlin — Processional Way", "https://artsandculture.google.com/asset/proceeding-lion-detail-from-the-processional-way-of-babylon-unknown/QAFcGuAYEoi2sA"],
       ["Wikipedia — Striding Lion", "https://en.wikipedia.org/wiki/Striding_Lion"],
     ],

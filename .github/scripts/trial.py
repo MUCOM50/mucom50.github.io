@@ -919,10 +919,13 @@ def j_babylon(B, ctx):
         p.click('.hello .sk-tog [data-skin="babylon"]', "«بابِلِم»")
         p.wait("document.documentElement.dataset.skin === 'babylon' && localStorage.getItem('mucom50.skin') === 'babylon'", 5, "وضع «بابِلِم» ما تطبّق")
         p.wait("document.querySelector('.bab-gate')", 5, "الدخول من بوابة عشتار ما طلع")
-        p.wait("document.querySelector('.bab-gate .bg-flat svg') || (document.querySelector('.bab-gate.on canvas') && !document.querySelector('.bab-gate .bg-flat'))", 15, "البوابة ما انرسمت (ولا رسمتها الثابتة)")
+        p.wait("document.querySelector('.bab-gate .bg-flat :is(svg,img)') || (document.querySelector('.bab-gate.on canvas') && !document.querySelector('.bab-gate .bg-flat'))", 15, "البوابة ما انرسمت (ولا صورتها الثابتة)")
         p.no_scroll("البوابة"); p.shot("bab_gate_dk" if dark else "bab_gate")
         p.click(".bab-gate .bg-skip", "«تخطّي»"); p.wait("!document.querySelector('.bab-gate')", 6, "«تخطّي» ما سكّر البوابة")
-        p.wait("document.querySelector('.hello-art svg') && getComputedStyle(document.querySelector('.hello-gate')).display !== 'none'", 8, "رسمة البوابة أو زرها ما طلعوا بالتحية")
+        p.wait("getComputedStyle(document.querySelector('.hello')).backgroundImage.includes('lion-v1') && getComputedStyle(document.querySelector('.hello-gate')).display !== 'none'", 8, "صورة الأسد أو زر البوابة ما طلعوا بالتحية")
+        # 📷 خامات حقيقية: الهيدر طابوق مزجّج، والبطاقات طين (بالليل بازلت)
+        tx = p.js("(() => { const t = getComputedStyle(document.querySelector('.top')).backgroundImage, c = document.querySelector('.card,.qb-card,.lec,.wn-card'); return [t.includes('wall-v2'), c ? getComputedStyle(c).backgroundImage : 'none']; })()")
+        if not tx[0]: raise TrialError("الهيدر بـ«بابِلِم» مو طابوق مزجّج (wall-v2)")
         p.no_scroll("الرئيسية بـ«بابِلِم»"); p.shot("bab_home_dk" if dark else "bab_home")
         for tb in ("lectures", "qbank", "info", "study"):
             p.click(f'[data-tab="{tb}"]'); p.pump(0.6); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
@@ -931,6 +934,10 @@ def j_babylon(B, ctx):
         p.js("(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return 1; })()")
         p.wait("!document.querySelector('.bab-gate')", 6, "Escape ما سكّر البوابة")
         p.errors("بابِلِم" + (" (ليلي)" if dark else ""))
+    miss = p.js("""(async () => { const { PHOTOS } = await import('/js/babylon.js'); const css = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules].map((r) => r.cssText); } catch { return []; } }).join(' ');
+      const ui = [...new Set((css.match(/img\\/bab\\/[\\w.-]+\\.webp/g) || []))], all = ui.concat(Object.values(PHOTOS).map((n) => `img/bab/${n}.webp`), ['img/bab/tablet-v1.webp']);
+      const bad = []; for (const u of all) { const r = await fetch('/' + u); if (!r.ok) bad.push(u); } return [bad, ui.length]; })()""")
+    if miss[0] or miss[1] < 6: raise TrialError(f"صور «بابِلِم» ناقصة: {miss}")
     # 🏷️ كل بطاقة: عنوان، نقاط، «وين هسه»، ومصدر https — والسطور اللي تطلع وكت المشي تأشر على بطاقة موجودة
     bad = p.js("""(async () => { const { CARDS, CAPTIONS } = await import('/js/babdata.js');
       const b = Object.entries(CARDS).filter(([k, c]) => !c.t || !c.s || !(c.p || []).length || !c.now || !(c.src || []).length || c.src.some(([t, u]) => !t || !/^https:\\/\\//.test(u))).map(([k]) => k);
