@@ -12,6 +12,7 @@ import { buildLife, FEST } from "./bablife.js";
 import { helloToday, akitu, sealIcon, skyWhen, progress, tiersOf, zigSVG } from "./babui.js";
 import { PLANETS, CONST, skyCards, planetRaDec } from "./babsky.js";
 import * as FX from "./babfx.js";
+import { skinToggle, bindSkinToggle } from "./skin.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -38,6 +39,7 @@ export const IC = {
   mute: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   market: S('<path d="M3.5 10.5L5.5 5h13l2 5.5"/><path d="M3.5 10.5c0 1.5 1.2 2.5 2.8 2.5s2.8-1 2.8-2.5c0 1.5 1.2 2.5 2.9 2.5s2.9-1 2.9-2.5c0 1.5 1.2 2.5 2.8 2.5s2.8-1 2.8-2.5"/><path d="M5.5 13v7.5h13V13"/><path d="M10 20.5v-4.5h4v4.5"/>'),
   sky: S('<path d="M16.5 3.5a7.5 7.5 0 1 0 4 13.6A8.5 8.5 0 0 1 16.5 3.5z"/><path d="M6 4.5l.7 1.6 1.6.7-1.6.7L6 9.1l-.7-1.6-1.6-.7 1.6-.7z" fill="currentColor" stroke-width=".7"/><circle cx="10.5" cy="13" r=".9" fill="currentColor" stroke="none"/><circle cx="4.5" cy="15.5" r=".8" fill="currentColor" stroke="none"/>'),
+  flask: S('<path d="M9.5 3h5"/><path d="M10.3 3v5.6L4.9 18.2A1.9 1.9 0 0 0 6.6 21h10.8a1.9 1.9 0 0 0 1.7-2.8l-5.4-9.6V3"/><path d="M7.2 14.5h9.6" stroke-width="1.3"/><circle cx="10.8" cy="17.4" r=".9" fill="currentColor" stroke="none"/><circle cx="13.9" cy="16.6" r=".7" fill="currentColor" stroke="none"/>'),
 };
 // 🗺️ طبقة الخريطة: الأحياء العشرة (تِنتِر V) والبوابات الثمانية
 const QN = { eridu: "إريدو", shuanna: "شوانّا", kadingirra: "كا-دِنگِرّا", newcity: "المدينة الجديدة", kullab: "كُلّاب", tee: "TE.E", bablug: "باب-لوگال-إرّا", kumar: "كومار", tuba: "توبا", nux: "nu-?-ù" };
@@ -130,8 +132,8 @@ async function mount(ctx) {
   root.setAttribute("role", "region"); root.setAttribute("aria-label", "مدينة بابل — اختار مكان");
   root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="bc-vig"></div>
     <div class="bc-sky" hidden><svg class="bcs-l" aria-hidden="true"></svg><div class="bcs-n"></div><p class="bcs-h">اسحب حتى تتلفّت بالسما · دوس على أي اسم</p></div><div class="bc-labels"></div>
-    <div class="bc-top"><div class="bc-date"></div><button type="button" class="bc-seal" data-bc="seal" aria-label="ختمك الأسطواني">${sealIcon()}</button></div>
-    <div class="bc-tools"><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-skyb" data-bc="sky" aria-pressed="false" aria-label="سما بابل بالليل">${IC.sky}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
+    <div class="bc-top"><div class="bc-date"></div><div class="bc-sk">${skinToggle("in-city")}</div></div>
+    <div class="bc-tools"><button type="button" class="bc-seal" data-bc="seal" aria-label="ختمك الأسطواني">${sealIcon()}</button><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-skyb" data-bc="sky" aria-pressed="false" aria-label="سما بابل بالليل">${IC.sky}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
     <div class="bc-hw"><div class="bc-hello"></div><div class="bc-chips"></div></div>
     <div class="bc-dock">
       <button type="button" data-bc="search">${IC.seer}<span>العرّاف</span></button>
@@ -140,6 +142,16 @@ async function mount(ctx) {
       <button type="button" data-bc="menu">${IC.tablets}<span>الألواح</span></button>
     </div><div class="bg-card bc-card" hidden></div>`;
   document.body.appendChild(root);
+  bindSkinToggle(root);
+  // 💡 أول مرة بالمدينة: تلميح تحت زر الأشكال حتى محد يعلك ببابل (مرة وحدة بس)
+  let tipSeen = true; try { tipSeen = localStorage.getItem("mucom50.bab.tip") === "1"; } catch {}
+  if (!tipSeen) {
+    const t = document.createElement("div"); t.className = "bc-tip"; t.setAttribute("role", "status");
+    t.innerHTML = "ترجع للشكل <b>الذهبي</b> أو <b>البنفسجي</b> من هنا";
+    root.appendChild(t); try { localStorage.setItem("mucom50.bab.tip", "1"); } catch {}
+    const off = () => { root.removeEventListener("pointerdown", off, true); t.classList.add("out"); setTimeout(() => t.remove(), 450); };
+    root.addEventListener("pointerdown", off, true); setTimeout(off, 9000);
+  }
   let map0 = false; try { map0 = localStorage.getItem("mucom50.bab.map") === "1"; } catch {}
   const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), d0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 }, map: map0, focus: null, lastCam: null };
   C = S0;
@@ -156,6 +168,7 @@ async function mount(ctx) {
     if (k === "hello" || k === "med") { FX.play("seal"); return openCard(k === "med" ? "med_" + medToday().k : "hello"); }
     if (k === "akitu") return akituGo();
     if (k === "zig") return S.ctx.go("progress");
+    if (k === "exam") { FX.play("tap"); return import("./spot.js").then((m) => m.openSpot(b.dataset.sp)).catch(() => {}); }   // 🧫 خانة الامتحان العملي
     S.ctx.go(k);
   });
   // سحب = تلفّت، إصبعين = تقريب/تبعيد ولف، دوسة = بطاقة البناية
@@ -360,14 +373,27 @@ function hud() {
 // 🎉 أكيتو، 🏔️ زقّورتك، 🏺 طب بابل اليوم
 function chips() {
   const el = C.root.querySelector(".bc-chips"); if (!el) return;
-  const a = akitu(), md = medToday();
-  el.innerHTML = (a ? `<button type="button" class="bc-chip bc-ak" data-bc="akitu">🎉<span><b>${a.fest ? (a.fest === 1 ? "موكب أكيتو طالع هسة" : "موكب أكيتو راجع هسة") : "أكيتو — رأس السنة البابلية"}</b><small>${cune(a.day)} اليوم ${a.day} من 12${a.fest ? " · دوس وشوفه" : ""}</small></span></button>` : "")
+  const a = akitu(), md = medToday(), sp = C.sp && C.sp[0];
+  el.innerHTML = (sp ? `<button type="button" class="bc-chip bc-ex" data-bc="exam" data-sp="${esc(sp.id)}"><i class="bc-ci">${IC.flask}</i><span><b>${esc(sp.name)}</b><small>${esc(sp.sub)}</small></span></button>` : "")
+    + (a ? `<button type="button" class="bc-chip bc-ak" data-bc="akitu">🎉<span><b>${a.fest ? (a.fest === 1 ? "موكب أكيتو طالع هسة" : "موكب أكيتو راجع هسة") : "أكيتو — رأس السنة البابلية"}</b><small>${cune(a.day)} اليوم ${a.day} من 12${a.fest ? " · دوس وشوفه" : ""}</small></span></button>` : "")
     + `<button type="button" class="bc-chip bc-zg" data-bc="zig" aria-label="زقّورتك — تقدّمك"><span class="bc-zz">${C.zig || ""}</span><span><b>زقّورتك</b><small class="bc-zn">${C.zigN != null ? `${cune(C.zigN)} ${C.zigN} من 7` : "…"}</small></span></button>`
     + `<button type="button" class="bc-chip bc-md" data-bc="med">🏺<span><b>طب بابل اليوم</b><small dir="auto">${esc(md.t)}</small></span></button>`;
   if (!C.zigP && (!C.zigAt || Date.now() - C.zigAt > 120000)) {
     C.zigP = progress().then((P) => { if (!C) return; C.zigAt = Date.now(); C.zig = zigSVG(P.all, `زقّورتك: ${tiersOf(P.all)} من 7`); C.zigN = tiersOf(P.all); const z = C.root.querySelector(".bc-zz"), zn = C.root.querySelector(".bc-zn"); if (z) z.innerHTML = C.zig; if (zn) zn.innerHTML = `${cune(C.zigN)} ${C.zigN} من 7`; })
       .catch(() => {}).finally(() => { if (C) C.zigP = null; });
   }
+  if (!C.spP && !(C.ctx && C.ctx.guest) && (!C.spAt || Date.now() - C.spAt > 60000)) {
+    const key = (L) => (L || []).map((x) => x.id + "|" + x.sub).join(",");
+    C.spP = import("./spot.js").then((m) => m.activeSpots()).then((L) => { if (!C) return; const was = key(C.sp); C.sp = L || []; C.spAt = Date.now(); if (key(C.sp) !== was) chips(); })
+      .catch(() => {}).finally(() => { if (C) C.spP = null; });
+  }
+  requestAnimationFrame(hwFit);
+}
+// بدون WebGL: شبكة الأماكن تبدي تحت التحية والشرايط بالضبط (مهما كثرت الشرايط)
+function hwFit() {
+  if (!C || !C.flat || !C.root) return; const hw = C.root.querySelector(".bc-hw"); if (!hw) return;
+  const r = hw.getBoundingClientRect(), r0 = C.root.getBoundingClientRect(); if (!r.height) return;
+  C.root.style.setProperty("--hwb", Math.round(r.bottom - r0.top + 12) + "px");
 }
 // 🎉 الموكب: باليوم 8 طالع لبرّه، وباليوم 11 راجع (لحد 2 الظهر)
 function festNow() { const a = akitu(); C.fest = a ? a.fest : 0; if (C.sc && C.sc.fest) C.sc.fest(C.fest); if (!C.fest && C.follow === "fest") C.follow = null; }

@@ -61,7 +61,7 @@ export async function maybeGate() {
 // زر التبديل — نفس الشكل بالرئيسية وحسابي وصفحة الدخول
 export function skinToggle(cls = "") {
   const v = skinNow(), fresh = !ls(SEEN_B);
-  const b = (k, sw, tx, extra = "") => `<button type="button" role="radio" aria-checked="${v === k}" data-skin="${k}" class="${v === k ? "on" : ""}"><i class="sw ${sw}"></i><span>${tx}</span>${extra}</button>`;
+  const b = (k, sw, tx, extra = "") => `<button type="button" role="radio" aria-checked="${v === k}" aria-label="${tx}" title="${tx}" data-skin="${k}" class="${v === k ? "on" : ""}"><i class="sw ${sw}"></i><span>${tx}</span>${extra}</button>`;
   return `<div class="sk-tog ${cls}" role="radiogroup" aria-label="شكل المنصة">`
     + b("gold", "g", "ذهبي") + b("plum", "p", "بنفسجي") + b("babylon", "b", "بابِلِم", fresh ? `<b class="sk-new">جديد</b>` : "") + `</div>`;
 }

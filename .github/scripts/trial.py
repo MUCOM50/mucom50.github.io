@@ -541,7 +541,7 @@ FETCH_EXAMS_JS = r"""(() => { const X = %s, F = window.fetch; window.fetch = fun
   if (/(^|\/)data\/exams\.json(\?|$)/.test(s)) return Promise.resolve(new Response(JSON.stringify(X), { headers: { 'content-type': 'application/json' } }));
   return F.apply(this, arguments); }; })();"""
 
-@journey("slots", "🕗 موعد الكروب من تبليغ الفرع: الوجبة ووقتها ونص الكروب الخاص بدل «8:00–10:00» (الرئيسية، الخانة، التوزيع، الخطة، دراستي، المساعد) + تبليغ الفرع بالخانة")
+@journey("slots", "🕗 موعد الكروب من تبليغ الفرع: الوجبة ووقتها ونص الكروب الخاص بدل «8:00–10:00» (الرئيسية، الخانة، التوزيع، الخطة، مدينة بابل، دراستي، المساعد) + تبليغ الفرع بالخانة")
 def j_slots(B, ctx):
     d = (datetime.now(BG) + timedelta(days=1)).strftime("%Y-%m-%d")   # باچر: الامتحان جاي — الطالب التجريبي كروب A3
     X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Practical", "start": d, "end": d, "dist": True,
@@ -579,6 +579,16 @@ def j_slots(B, ctx):
     p.wait("document.querySelector('#stn .px-plh')", 10, "خطتي لحد الامتحان ما انفتحت")
     if mine not in (p.text("#stn .px-plh") or ""): raise TrialError("الخطة: " + (p.text("#stn .px-plh") or "")[:160])
     close_sheet(p)
+    # 🏛️ «بابِلِم»: الامتحان شريط بالمدينة (الشاشة الرئيسية) يفتح الخانة، وزر الأشكال يرجّع للذهبي
+    p.js("(async () => { localStorage.setItem('mucom50.bab.snd', '0'); (await import('/js/skin.js')).setSkin('babylon'); return 1; })()")
+    p.wait("document.querySelector('.bab-gate .bg-skip') || document.body.classList.contains('bab-city')", 10, "«بابِلِم» ما انفتح")
+    if p.js("!!document.querySelector('.bab-gate .bg-skip')"): p.click(".bab-gate .bg-skip", "«تخطّي»")
+    p.wait("document.body.classList.contains('bab-city') && document.querySelector('#bab-city .bc-chip.bc-ex')", 20, "شريط الامتحان العملي ما طلع بمدينة بابل")
+    t = p.text("#bab-city .bc-chip.bc-ex") or ""
+    if "Trial: بعد المختبر" not in t: raise TrialError("شريط الامتحان بالمدينة ما بيه وقت الكروب: " + t[:160])
+    p.click("#bab-city .bc-chip.bc-ex", "شريط الامتحان بالمدينة"); p.wait("document.querySelector('#stn .px-me')", 15, "شريط الامتحان بالمدينة ما فتح الخانة")
+    close_sheet(p); p.click('#bab-city .bc-sk [data-skin="gold"]', "«ذهبي» من المدينة")
+    p.wait("!document.getElementById('bab-city') && !document.body.classList.contains('bab-on')", 8, "زر «ذهبي» بالمدينة ما رجّع المنصة")
     # 📚 دراستي ← الامتحانات
     p.click('[data-tab="info"]'); view_ready(p, "دراستي")
     p.js("(async () => { (await import('/js/info.js')).openSec('exams'); return 1; })()")
@@ -990,7 +1000,10 @@ def j_babylon(B, ctx):
         p.click(".hello-gate", "«🏛️ ادخل من بوابة عشتار»"); p.wait("document.querySelector('.bab-gate')", 5, "زر البوابة ما فتحها")
         p.js("(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return 1; })()")
         p.wait("!document.querySelector('.bab-gate')", 6, "Escape ما سكّر البوابة")
-        p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()")
+        # 🎨 زر الأشكال بالشاشة الرئيسية (المدينة): الذهبي يرجّع نظام المنصة — وأول مرة يطلع تلميح تحته
+        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city') && document.querySelector('#bab-city .bc-sk .sk-tog [data-skin=\"gold\"]') && document.querySelector('#bab-city .bc-sk .sk-tog [data-skin=\"babylon\"].on')", 10, "زر الأشكال (ذهبي/بنفسجي/بابِلِم) ما طالع بالمدينة")
+        if p.js("localStorage.getItem('mucom50.bab.tip')") != "1": raise TrialError("تلميح «ترجع للذهبي من هنا» ما طلع أول مرة بالمدينة")
+        p.click('#bab-city .bc-sk [data-skin="gold"]', "«ذهبي» من المدينة")
         p.wait("!document.getElementById('bab-city') && !document.body.classList.contains('bab-on') && getComputedStyle(document.querySelector('.shell > .top')).display !== 'none'", 8, "الرجوع للذهبي ما رجّع نظام المنصة")
         p.errors("بابِلِم" + (" (ليلي)" if dark else ""))
     miss = p.js("""(async () => { const { PHOTOS } = await import('/js/babylon.js'); const css = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules].map((r) => r.cssText); } catch { return []; } }).join(' ');

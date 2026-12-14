@@ -5005,7 +5005,7 @@ html[data-skin=babylon] body.bab-city .fab,html[data-skin=babylon] body.bab-city
 .bm-g.t button i{color:var(--bb)}
 .bm-n{margin-top:14px;font-size:.74rem;color:var(--muted);line-height:1.6}
 /* 🗺️ أدوات المدينة (يسار تحت الختم): الخريطة، الرجوع لمنظر المدينة، الصوت */
-.bc-tools{position:absolute;top:calc(68px + var(--safe-t));inset-inline-end:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.bc-tools{position:absolute;top:calc(56px + var(--safe-t));inset-inline-end:12px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
 .bc-tb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;padding:9px;font:inherit;color:#EFD49A;background:rgba(12,18,34,.72);border:1px solid rgba(239,212,154,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 18px -8px rgba(0,0,0,.6);cursor:pointer;transition:background .2s,color .2s,transform .15s}
 .bc-tb svg{display:block;width:100%;height:100%}
 .bc-tb[aria-pressed="true"]{background:linear-gradient(180deg,#F1D58E,#C99A3C);color:#2A1D08;border-color:transparent}
@@ -5190,6 +5190,22 @@ body.bab-enter #app{animation:babRise .6s cubic-bezier(.2,.8,.2,1) both}
 .bc.flying .bc-sky,.bc.carded .bcs-h{opacity:0}
 @media (prefers-reduced-motion:reduce){.bsl-roll.go .bsl-imp,.bsl-roll.go .bsl-cyl,.bsl-roll.go .bsl-cyl i,.bc-chip{animation:none!important}.bsl-cyl{display:none}}
 .bc.flat .bc-skyb{display:none!important}
-.bc.flat .bc-labels{top:calc(212px + var(--safe-t))}
+.bc.flat .bc-labels{top:var(--hwb,calc(212px + var(--safe-t)))}
+.bc.flat .bc-pl em{top:6px;inset-inline-start:6px}
 .bab-cs .bg-x{display:none}
 .bc.focused .bc-hw{opacity:0;pointer-events:none;transition:opacity .25s}.bc.focused .bc-hw *{pointer-events:none!important}
+/* 🎨 زر الأشكال بالشاشة الرئيسية لـ«بابِلِم» (حسن 14/12: «لازم نخلي أماكن التبديل بين الأوضاع بالشاشة الرئيسية») — نفس زر الرئيسية بالذهبي */
+.bc-sk{flex:none;display:flex}
+.bc-sk .sk-tog{background:rgba(12,18,34,.62);border:1px solid rgba(239,212,154,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 8px 18px -10px rgba(0,0,0,.6)}
+.bc-sk .sk-tog button{color:#D9DFEC}
+.bc-sk .sk-tog button.on{background:var(--gild);color:#2A1D08;box-shadow:none}
+.bc-sk .sk-tog button:not(.on){padding:6px 8px}
+.bc-sk .sk-tog button:not(.on) span{display:none}
+/* 💡 أول مرة: تلميح تحت الزر */
+.bc-tip{position:absolute;top:calc(54px + var(--safe-t));inset-inline-end:10px;z-index:4;max-width:230px;padding:9px 12px;border-radius:12px;background:#F6EEDD;color:#2A1D08;font-size:.8rem;font-weight:600;line-height:1.5;box-shadow:0 10px 24px -8px rgba(0,0,0,.6);animation:bcIn .4s .6s both;transition:opacity .35s;pointer-events:none}
+.bc-tip::before{content:"";position:absolute;top:-5px;inset-inline-end:94px;width:11px;height:11px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.bc-tip b{color:#8A5E1A}
+.bc-tip.out{opacity:0}
+/* 🧫 شريط أقرب امتحان عملي (مثل «مهم هسة») */
+.bc-ci{display:block;flex:none;width:22px;height:22px;color:#EFD49A}.bc-ci svg{display:block;width:100%;height:100%}
+.bc-chip.bc-ex{background:linear-gradient(180deg,rgba(42,77,144,.9),rgba(17,35,74,.9));border-color:rgba(239,212,154,.6)}
