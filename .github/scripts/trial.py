@@ -570,6 +570,11 @@ def j_slots(B, ctx):
     # 🧫 الخانة: موعدي + «📢 تبليغ الفرع» ← التفاصيل (التبليغ، التوزيع بالوجبات، نص الكروب الخاص)
     p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1'); return 1; })()")
     p.wait("document.querySelector('#stn .px-me') && document.querySelector('#stn .px-upd-b')", 15, "الخانة: موعدي أو زر تبليغ الفرع ما طلع")
+    # 📱 آيفون بنوتش (شريط الساعة ~50px): زر ✕ بالخانة (ورقة كاملة) لازم ينزل تحته حتى ينداس
+    p.js("(() => { document.documentElement.style.setProperty('--safe-t', '50px'); return 1; })()"); p.pump(0.2)
+    xt = p.js("(() => { const x = document.querySelector('#sheet-root .sheet.full > .sheet-x'); return x ? Math.round(x.getBoundingClientRect().top) : -1; })()")
+    p.js("(() => { document.documentElement.style.removeProperty('--safe-t'); return 1; })()")
+    if xt < 56: raise TrialError(f"زر ✕ بالخانة تحت شريط الساعة بالآيفون (top={xt}px ويّا نوتش 50px)")
     t = p.text("#stn .px-me") or ""
     if mine not in t or old(t): raise TrialError("موعدي بالخانة: " + t[:160])
     p.no_scroll("الخانة (وقت الوجبة)"); p.shot("slots_hub")

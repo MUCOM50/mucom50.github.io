@@ -515,7 +515,9 @@ body{line-height:1.75}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 
 /* ===================== صفحة المحاضرة ===================== */
-#sheet-root .sheet.full{max-height:100dvh;height:100dvh;border-radius:0;padding-top:24px}
+#sheet-root .sheet.full{max-height:100dvh;height:100dvh;border-radius:0;padding-top:calc(24px + var(--safe-t))}
+/* 📱 الورقة الكاملة توصل لفوك الشاشة: زر ✕ ينزل تحت شريط الساعة والنوتش (الآيفون) حتى ينداس — طالب ما گدر يسد خانة الامتحان (14/12) */
+#sheet-root .sheet.full>.sheet-x{top:calc(14px + var(--safe-t))}
 @media (min-width:760px){#sheet-root .sheet.full{height:auto;max-height:92dvh;border-radius:22px}}
 .lpage{display:flex;flex-direction:column;gap:16px}
 .lp-head h2{font-size:1.35rem;line-height:1.35;margin:8px 0 2px}
