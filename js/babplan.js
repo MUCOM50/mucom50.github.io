@@ -84,7 +84,11 @@ function texCanvas(N, seed, f, M = N) {
   g.putImageData(im, 0, 0); return c;
 }
 const mixc = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
-const mudTex = (seed, a, b) => texCanvas(128, seed, (v, u, w, n) => { const k = n(u * 2 + 0.1, w * 6); const c = mixc(a, b, v * 0.7 + k * 0.3); return [...c, 140 + v * 80]; });
+// جدار طين: لبخة (لياسة طين) بتموّج الملّاسة وحبيبات تبن. (اللبن اللي يبين تحت اللبخة الواگعة يترسم بالشيدر حسب مكان الجدار — بلا تكرار)
+const mudTex = (seed, a, b) => texCanvas(256, seed, (v, u, w, n) => {
+  const k = n(u * 2 + 0.1, w * 6), g = n(u * 16 + 0.3, w * 16 + 0.7), c = mixc(a, b, v * 0.62 + k * 0.28 + g * 0.1), st = g > 0.8 ? 1.06 : 1;
+  return [c[0] * st, c[1] * st, c[2] * st * 0.98, 140 + v * 70 + g * 18];
+});
 const roofTex = (seed, a, b) => texCanvas(128, seed, (v, u, w, n) => { const k = n(u * 5 + 0.2, w * 5); const c = mixc(a, b, v), sp = k > 0.74 ? 0.8 : k < 0.2 ? 1.06 : 1; return [c[0] * sp, c[1] * sp, c[2] * sp, 130 + v * 90]; });
 // جدار بدعامات (واجهات المعابد والقصر البابلية): عمود بارز 2.3 م ودخلة غامقة 0.9 م، وخطوط الطابوق
 function buttressTex(seed, a, b) {
@@ -171,7 +175,11 @@ export const EXTRA_TEX = [
     const h = Math.sin(bx * 12.9898 + by * 78.233) * 43758.5453, r = h - Math.floor(h), c = mixc([166, 138, 100], [198, 170, 126], r * 0.6 + v * 0.4), k = j ? 0.58 : 1;
     return [c[0] * k, c[1] * k * 0.98, c[2] * k * 0.95, j ? 70 : 150 + v * 70];
   })],
-  ["water", () => texCanvas(256, 3, (v, u, w, n) => { const k = n(u * 2 + 0.5, w * 7); const c = mixc([34, 60, 58], [62, 90, 80], v * 0.7 + k * 0.3); return [...c, 120 + 120 * k]; })],
+  ["water", () => texCanvas(256, 3, (v, u, w, n) => { const k = n(u * 2 + 0.5, w * 7); const c = mixc([48, 52, 36], [76, 76, 52], v * 0.7 + k * 0.3); return [...c, 120 + 120 * k]; })],   // الفرات: طيني مخضر، مو أزرق
+  ["door", () => texCanvas(64, 41, (v, u, w, n) => {   // 🚪 باب خشب: 4 ألواح عمودية وعارضتين، والخشب محروگ ومتوسّخ من تحت
+    const pu = (u * 4) % 1, gap = pu < 0.06, bat = Math.abs(w - 0.2) < 0.035 || Math.abs(w - 0.8) < 0.035, gr = n(u * 16, w * 2), dirt = 1 - 0.22 * Math.max(0, 1 - w * 5);
+    const c = mixc([70, 50, 34], [104, 78, 52], v * 0.5 + gr * 0.5), q = (gap ? 0.45 : bat ? 0.82 : 1) * dirt; return [c[0] * q, c[1] * q, c[2] * q, gap ? 40 : bat ? 230 : 150 + gr * 40];
+  }, 128)],
   ["garden", () => texCanvas(256, 7, (v, u, w, n) => { const k = Math.pow(n(u * 4.3, w * 4.3), 1.6); const c = mixc([52, 70, 34], [104, 122, 58], v * 0.6 + k * 0.5); return [...c, 90 + 160 * k]; })],
   ["stone", () => texCanvas(64, 13, (v) => [32 + v * 22, 32 + v * 22, 36 + v * 22, 160 + v * 60])],
   ["field", () => fieldTex(512, 21)], ["frond", frondTex], ["roofs", roofscapeTex], ["cren", crenTex],
@@ -179,15 +187,15 @@ export const EXTRA_TEX = [
   ["bwP", () => buttressTex(67, [150, 118, 82], [178, 146, 104])],    // القصر (طابوق مفخور)
   ["trunk", () => texCanvas(64, 31, (v, u, w) => { const band = 0.78 + 0.22 * Math.abs(Math.sin(w * Math.PI * 16)); const c = mixc([84, 72, 58], [118, 102, 82], v); return [c[0] * band, c[1] * band, c[2] * band, 90 + 120 * band * v]; })],
 ];
-const WALLM = { tw: 5, th: 3.2, gloss: 0.02, relief: 0.9 }, ROOFM = { tw: 9, th: 9, gloss: 0.02, relief: 0.7 };
+const WALLM = { tw: 5, th: 3.2, gloss: 0.02, relief: 1.1, wx: 1 }, ROOFM = { tw: 9, th: 9, gloss: 0.02, relief: 0.7, wx: 1 };
 export const EXTRA_MAT = {
-  earth: { tw: 48, th: 48, gloss: 0.02, relief: 0.5 }, mud: WALLM, mud2: WALLM, mud3: WALLM, roof: ROOFM, roof2: ROOFM, roof3: ROOFM,
-  court: { tw: 4, th: 4, gloss: 0.03, relief: 0.8 }, bpave: { tw: 2.64, th: 2.64, gloss: 0.03, relief: 0.9 }, field: { tw: 420, th: 420, gloss: 0.04, relief: 0.8 },
-  frond: { tw: 1, th: 1, gloss: 0.1, relief: 0, cut: 1, two: 1, sway: 1 }, trunk: { tw: 1, th: 1, gloss: 0.02, relief: 1.2 },
-  roofs: { tw: 72, th: 72, gloss: 0.02, relief: 0.4 }, cren: { tw: 1.6, th: 1.6, gloss: 0.03, relief: 0.3, cut: 1, two: 1 },
-  bwT: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2 }, bwP: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2 },
-  plain: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0, tint: 0.8 },
-  water: { tw: 34, th: 34, gloss: 1, relief: 0.9, wave: 1 }, garden: { tw: 30, th: 30, gloss: 0.08, relief: 1.6 }, stone: { tw: 2.5, th: 2.5, gloss: 0.6, relief: 0.6 },
+  earth: { tw: 48, th: 48, gloss: 0.02, relief: 0.5, wx: 1 }, mud: WALLM, mud2: WALLM, mud3: WALLM, roof: ROOFM, roof2: ROOFM, roof3: ROOFM,
+  court: { tw: 4, th: 4, gloss: 0.03, relief: 0.8, wx: 0.8 }, bpave: { tw: 2.64, th: 2.64, gloss: 0.03, relief: 0.9, wx: 0.6 }, field: { tw: 420, th: 420, gloss: 0.04, relief: 0.8, wx: 0.35 },
+  frond: { tw: 1, th: 1, gloss: 0.1, relief: 0, cut: 1, two: 1, sway: 1, wx: 0 }, trunk: { tw: 1, th: 1, gloss: 0.02, relief: 1.2, wx: 0.3 },
+  roofs: { tw: 72, th: 72, gloss: 0.02, relief: 0.4, wx: 0.8 }, cren: { tw: 1.6, th: 1.6, gloss: 0.03, relief: 0.3, cut: 1, two: 1, wx: 0.7 },
+  bwT: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2, wx: 0.55 }, bwP: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2, wx: 0.7 },
+  plain: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0, tint: 0.8, wx: 0.65 },
+  water: { tw: 34, th: 34, gloss: 0.78, relief: 0.9, wave: 1, wx: 0 }, door: { tw: 0.95, th: 1.95, gloss: 0.06, relief: 1.2, wx: 0.5 }, garden: { tw: 30, th: 30, gloss: 0.08, relief: 1.6, wx: 0.35 }, stone: { tw: 2.5, th: 2.5, gloss: 0.6, relief: 0.6, wx: 0.4 },
 };
 // منطقة الظلال الدقيقة (خريطة الظل): القلب — من الفرات لشرق مرگس، ومن شمال البوابة لجنوب إيساگيلا
 export const SM_BOX = [-760, -2, -230, 560, 105, 1170];
@@ -301,6 +309,15 @@ export function buildBabylon(photo, opt = {}) {
     }
     if (flat && R() < 0.45) { const t = 0.35, ph = 0.75; box(wm, x0, h, z0, x1, h + ph, z0 + t, "nsewt"); box(wm, x0, h, z1 - t, x1, h + ph, z1, "nsewt"); box(wm, x0, h, z0 + t, x0 + t, h + ph, z1 - t, "ewt"); box(wm, x1 - t, h, z0 + t, x1, h + ph, z1 - t, "ewt"); }
     decal(x0, z0, x1, z1, Math.min(4.5, h * 0.6));
+    // 🚪 باب خشب بواجهة وحدة، وفوكه عارضة من جذع نخل (القرعة بهاش المكان، مو بـ R، حتى ما تتغيّر المدينة)
+    const sd = Math.floor(hs(x0 * 1.31 + 0.7, z1 * 0.77) * 4), L = sd < 2 ? w : d, dw = 0.95, dh = 1.95, o = 0.04;
+    if (L > 3.2) {
+      const c = (sd < 2 ? x0 : z0) + L * (0.5 + (hs(z0 + 0.3, x1) - 0.5) * 0.44);
+      if (sd === 0) { vw("door", c + dw / 2, z0 - o, c - dw / 2, z0 - o, 0, dh, [0, 0, -1]); box("trunk", c - 0.72, dh, z0 - 0.13, c + 0.72, dh + 0.17, z0, "nt"); }
+      else if (sd === 1) { vw("door", c - dw / 2, z1 + o, c + dw / 2, z1 + o, 0, dh, [0, 0, 1]); box("trunk", c - 0.72, dh, z1, c + 0.72, dh + 0.17, z1 + 0.13, "st"); }
+      else if (sd === 2) { vw("door", x0 - o, c - dw / 2, x0 - o, c + dw / 2, 0, dh, [-1, 0, 0]); box("trunk", x0 - 0.13, dh, c - 0.72, x0, dh + 0.17, c + 0.72, "wt"); }
+      else { vw("door", x1 + o, c + dw / 2, x1 + o, c - dw / 2, 0, dh, [1, 0, 0]); box("trunk", x1, dh, c - 0.72, x1 + 0.13, dh + 0.17, c + 0.72, "et"); }
+    }
   };
   const lots = (x0, z0, x1, z1, dep, f) => {
     const w = x1 - x0, d = z1 - z0;

@@ -94,20 +94,20 @@ function rotY(a, tx, tz) { const c = Math.cos(a), s = Math.sin(a), o = new Float
    🧱 المدينة (الأبعاد بالمتر: x شرق، y فوك، z جنوب؛ البوابة عند z=0 ووجهها للشمال)
    ===================================================================================== */
 const MAT0 = {
-  plain: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2 }, plinth: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2, tint: 0.72 },
-  lapis: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2 }, peacock: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2 },
-  frieze: { tw: 5.2, th: 2.6, gloss: 1, relief: 5 }, gate: { tw: 5.2, th: 5.2, gloss: 1, relief: 5 }, band: { tw: 5.2, th: 0.65, gloss: 1, relief: 4 },
-  plaque: { tw: 3.6, th: 4.0, gloss: 1, relief: 3 }, pave: { tw: 2.1, th: 2.1, gloss: 0.1, relief: 1.6 }, brec: { tw: 0.66, th: 0.66, gloss: 0.3, relief: 1.6 },
-  cedar: { tw: 1.0, th: 2.0, gloss: 0.12, relief: 1.2 }, sand: { tw: 1.32, th: 0.66, gloss: 0.02, relief: 0.6, tint: 0.92 },
-  tower: { tw: 5.2, th: 5.2, gloss: 1, relief: 5 },
+  plain: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2, wx: 0.6 }, plinth: { tw: 1.32, th: 0.66, gloss: 0.04, relief: 2.2, tint: 0.72, wx: 0.6 },
+  lapis: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2, wx: 0.2 }, peacock: { tw: 1.32, th: 0.66, gloss: 1, relief: 2.2, wx: 0.2 },
+  frieze: { tw: 5.2, th: 2.6, gloss: 1, relief: 5, wx: 0.15 }, gate: { tw: 5.2, th: 5.2, gloss: 1, relief: 5, wx: 0.15 }, band: { tw: 5.2, th: 0.65, gloss: 1, relief: 4, wx: 0.15 },
+  plaque: { tw: 3.6, th: 4.0, gloss: 1, relief: 3, wx: 0.15 }, pave: { tw: 2.1, th: 2.1, gloss: 0.06, relief: 1.6, wx: 0.6, tint: 0.84 }, brec: { tw: 0.66, th: 0.66, gloss: 0.3, relief: 1.6, wx: 0.5 },
+  cedar: { tw: 1.0, th: 2.0, gloss: 0.12, relief: 1.2, wx: 0.2 }, sand: { tw: 1.32, th: 0.66, gloss: 0.02, relief: 0.6, tint: 0.92, wx: 0.8 },
+  tower: { tw: 5.2, th: 5.2, gloss: 1, relief: 5, wx: 0.15 },
 };
 // 📷 خامات من صور حقيقية (المقاس بالمتر من الصورة): طابوق لازوردي وفيروزي، لوح الأسد، صف الوردات، واجهة الأبراج، وواجهة البوابة الوسطى
 const MATP = {
-  lapis: { tw: 0.99, th: 0.345, gloss: 1, relief: 1.6 }, peacock: { tw: 0.99, th: 0.345, gloss: 1, relief: 1.6 },
-  frieze: { tw: 4.83, th: 2.59, gloss: 1, relief: 2.4 }, band: { tw: 1.62, th: 0.42, gloss: 1, relief: 1.6 },
-  tower: { tw: 1.57, th: 3.97, gloss: 1, relief: 1.4 }, gatef: { tw: 1, th: 1, gloss: 1, relief: 0, cut: 1 },
-  plain: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0 }, plinth: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0, tint: 0.72 }, sand: { tw: 1.32, th: 0.704, gloss: 0.02, relief: 0.6, tint: 0.92 },
-  cedar: { tw: 2.25, th: 2.325, gloss: 0.5, relief: 1.2 },
+  lapis: { tw: 0.99, th: 0.345, gloss: 1, relief: 1.6, wx: 0.2 }, peacock: { tw: 0.99, th: 0.345, gloss: 1, relief: 1.6, wx: 0.2 },
+  frieze: { tw: 4.83, th: 2.59, gloss: 1, relief: 2.4, wx: 0.12 }, band: { tw: 1.62, th: 0.42, gloss: 1, relief: 1.6, wx: 0.12 },
+  tower: { tw: 1.57, th: 3.97, gloss: 1, relief: 1.4, wx: 0.12 }, gatef: { tw: 1, th: 1, gloss: 1, relief: 0, cut: 1, wx: 0.1 },
+  plain: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0, wx: 0.6 }, plinth: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0, tint: 0.72, wx: 0.6 }, sand: { tw: 1.32, th: 0.704, gloss: 0.02, relief: 0.6, tint: 0.92, wx: 0.8 },
+  cedar: { tw: 2.25, th: 2.325, gloss: 0.5, relief: 1.2, wx: 0.15 },
 };
 // الصور (img/bab/، تنخزن أول مرة): إذا وحدة ما نزلت (بدون نت أول مرة) يرجع المشهد كله للرسم بالكود
 export const PHOTOS = { frieze: "pwR-v1", lapis: "lapis-v2", peacock: "turq-v1", band: "band3d-v1", tower: "tower-v1", gatef: "gatef-v1", plain: "plain-v1", cedar: "cedar-v1" };
@@ -284,7 +284,9 @@ varying vec3 vP;varying vec3 vN;varying vec2 vU;varying vec4 vS;
 uniform sampler2D uT;uniform vec2 uTx;uniform float uGl;uniform float uRl;uniform float uTint;uniform float uCut;uniform vec3 uTc;uniform float uTwo;
 uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uCam;uniform vec3 uFogC;uniform float uFog;uniform float uExp;uniform float uAOh;
 uniform vec3 uBa[12];uniform vec3 uBb[12];uniform int uNB;uniform float uSh;
-uniform sampler2D uSM;uniform float uSMk;uniform vec2 uSMt;uniform float uSMb;uniform float uWave;uniform float uTw;
+uniform sampler2D uSM;uniform float uSMk;uniform vec2 uSMt;uniform float uSMb;uniform float uWave;uniform float uTw;uniform float uWx;
+float hs(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+1.),f.x),f.y);}
 float unpk(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
 float smv(){vec3 s=vS.xyz*.5+.5;float e=max(abs(s.x-.5),abs(s.y-.5));if(e>.5||s.z>1.)return 1.;float z=s.z-uSMb,v=0.;vec2 o=uSMt*.85;
  v+=step(z,unpk(texture2D(uSM,s.xy)));v+=step(z,unpk(texture2D(uSM,s.xy+o)));v+=step(z,unpk(texture2D(uSM,s.xy-o)));
@@ -299,10 +301,20 @@ void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);if(uTwo>.5&&dot(N,uCam
  float mip=max(length(fwidth(vU)/uTx),1.);float rl=uRl/mip;vec3 n=normalize(T*im*(h-hx)*rl+B*im*(h-hy)*rl+N);
   if(uWave>.5){float t=uTw;n=normalize(n+vec3(sin(vP.x*.09+t*.9)*.07+sin(vP.z*.15-t*1.4)*.04,0.,cos(vP.z*.08+t*.7)*.07+sin((vP.x+vP.z)*.05+t*1.1)*.04));}
  vec3 c=pow(tx.rgb,vec3(2.2))*uTint*uTc;vec3 Vv=normalize(uCam-vP);
+ if(uWx>0.){float vt=1.-smoothstep(.45,.75,abs(N.y)),al=vP.x+vP.z;vec2 wq=mix(vP.xz,vec2(al,vP.y*1.6),vt);   // 🏚️ الزمن: مو لون واحد ونظيف
+  float m1=vn(vP.xz*.045+7.),m2=vn(wq*.21),m3=vn(wq*1.3),m4=vn(vP.xz*.013+3.);c*=1.+((m1-.5)*.62+(m2-.5)*.3+(m3-.5)*.14+(m4-.5)*.3)*uWx;
+  c=mix(c,c*vec3(1.12,.95,.8),uWx*smoothstep(.5,.85,m1)*.85);c=mix(c,vec3(dot(c,vec3(.3,.4,.3)))*vec3(1.02,.98,.93),uWx*smoothstep(.5,.15,m4)*.16);
+  c*=1.-uWx*vt*(1.-smoothstep(.04,1.1,vP.y))*(.3+.14*m3);
+  if(uWx>.9&&vt>.5){float er=smoothstep(.6,.68,vn(vec2(al*.33,vP.y*.55)+11.))*(1.-smoothstep(.4,1.7,vP.y));   // اللبخة واگعة قرب القاعدة: يبين اللبن (33×12 سم)
+   vec2 bq=vec2(al/.33,vP.y/.12);bq.x+=mod(floor(bq.y),2.)*.5;vec2 bf=fract(bq);float jn=max(1.-smoothstep(.1,.16,bf.y),1.-smoothstep(.03,.06,bf.x));
+   c=mix(c,c*vec3(.9,.85,.8)*(1.-jn*.3),er);}
+  c*=1.-uWx*vt*smoothstep(.58,.9,vn(vec2(al*2.3,vP.y*.12)))*.13;
+  c=mix(c,vec3(dot(c,vec3(.333)))*vec3(1.09,1.05,.98),uWx*(1.-vt)*smoothstep(1.,3.,vP.y)*.1);
+  c*=1.+uWx*(1.-vt)*(1.-smoothstep(.15,.6,vP.y))*(vn(vP.xz*.6)-.5)*.24;}
  float s=uSMk>.5?smv():shade(vP,N),nl=(uTwo>.5?.3+.7*max(dot(n,uL),0.):max(dot(n,uL),0.))*s;
  float gl=uGl*smoothstep(.25,.4,h);vec3 Hh=normalize(uL+Vv);float sp=pow(max(dot(n,Hh),0.),90.)*gl*s;
  float fr=pow(1.-max(dot(n,Vv),0.),5.);vec3 R=reflect(-Vv,n);vec3 env=mix(uGnd,uSky,smoothstep(-.2,.5,R.y));
- vec3 amb=mix(uGnd,uSky,.5+.5*n.y);float ao=.62+.38*smoothstep(0.,uAOh,vP.y);
+ vec3 amb=mix(uGnd,uSky,.5+.5*n.y);amb=mix(amb,uGnd*1.15,(1.-smoothstep(0.,3.5,vP.y))*.32*step(.01,uWx));float ao=.62+.38*smoothstep(0.,uAOh,vP.y);   // قرب الأرض: ضوء دافي راجع من الجدران المشمّسة
  vec3 col=c*(amb*ao+uLc*nl)+uLc*sp*1.4+env*(.03+.55*fr)*gl;
  float d=length(uCam-vP);col=mix(col,uFogC,1.-exp(-d*uFog));col*=uExp;
  col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);if(uCut>.5&&tx.a<mix(.5,.24,clamp(log2(mip)*.3,0.,1.)))discard;gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
@@ -349,17 +361,32 @@ const PL_FS = `precision mediump float;varying float vF;uniform float uA;void ma
 // كل رأس: مكانه المحلي (x قدّام، y فوك، z يمين)، عموده، لونه، مساره A→B، و(سرعة، طور، ارتفاع، نوع)
 //   النوع: 0 رايح-جاي (ناس وحمير) · 1 نازل ويا الماي ويختفي بالأطراف (قفف) · 2 يدور (طيور، المسار = مركز ونصف قطر)
 const ACT_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec4 aA;attribute vec4 aB;
-uniform mat4 uVP;uniform float uT;uniform vec3 uCam;varying vec3 vN;varying vec3 vC;varying vec3 vW;
-void main(){float k=aB.w,f=fract(aB.y+uT*aB.x),s=1.,y=aB.z,far=700.;vec2 A=aA.xy,B=aA.zw,d=B-A,p,fw;vec3 l=aP;
- if(k<.5){float g=1.-abs(1.-2.*f);p=A+d*g;fw=normalize(d)*(f<.5?1.:-1.);y+=abs(sin(uT*6.5+aB.y*40.))*.05;}
+uniform mat4 uVP;uniform float uT;uniform vec3 uCam;uniform mat4 uLVP;uniform float uSMo;varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec4 vS;varying float vH;
+vec2 rot(vec2 q,float a){float c=cos(a),s=sin(a);return vec2(q.x*c-q.y*s,q.x*s+q.y*c);}
+void main(){float k=floor(aB.w+.001),pt=floor(fract(aB.w)*16.+.5),f=fract(aB.y+uT*aB.x),s=1.,y=aB.z,far=700.;vec2 A=aA.xy,B=aA.zw,d=B-A,p,fw;vec3 l=aP,nn=aN;
+ if(k<.5){float g=1.-abs(1.-2.*f),ph=uT*6.5+aB.y*40.;p=A+d*g;fw=normalize(d)*(f<.5?1.:-1.);y+=abs(sin(ph))*.04;
+  if(pt>4.5){float w=1.-smoothstep(0.,.95,l.y);l.x+=sin(ph)*.055*w;l.z+=cos(ph)*.012*w;}   // الثوب يتمرجح ويا الخطوة
+  else if(pt>.5&&pt<2.5){float a=sin(ph)*.34*(pt<1.5?1.:-1.);vec2 q=rot(vec2(l.x,l.y-1.31),a);l.xy=vec2(q.x,q.y+1.31);nn.xy=rot(nn.xy,a);}   // الإيدين من الكتف
+  else if(pt>2.5){float a=sin(uT*5.2+aB.y*40.)*.3*(pt<3.5?1.:-1.),x0=l.x>0.?.37:-.41;vec2 q=rot(vec2(l.x-x0,l.y-.76),a);l.xy=vec2(q.x+x0,q.y+.76);nn.xy=rot(nn.xy,a);}}   // رجلين الحمار: كل زوج مقاطع سوا
  else if(k<1.5){p=A+d*f;fw=normalize(d);s=smoothstep(0.,.04,f)*(1.-smoothstep(.96,1.,f));float r=sin(uT*1.3+aB.y*20.)*.05;l.y+=l.z*r;far=1700.;}
  else{float a=6.2832*f;p=A+vec2(cos(a),sin(a))*B.x;fw=vec2(-sin(a),cos(a));y+=sin(a*3.+aB.y*9.)*5.;l.y+=abs(l.z)*sin(uT*11.+aB.y*30.)*.55;far=1300.;}
- vec2 rt=vec2(-fw.y,fw.x);float dd=length(vec3(p.x,y,p.y)-uCam);l*=s*(1.+clamp((dd-80.)/420.,0.,1.)*.8);
+ vH=l.y;vec2 rt=vec2(-fw.y,fw.x);float dd=length(vec3(p.x,y,p.y)-uCam);l*=s*(1.+clamp((dd-80.)/420.,0.,1.)*.8);
  vec3 W=vec3(p.x,y,p.y)+vec3(fw.x,0.,fw.y)*l.x+vec3(0.,l.y,0.)+vec3(rt.x,0.,rt.y)*l.z;
- vN=vec3(fw.x,0.,fw.y)*aN.x+vec3(0.,aN.y,0.)+vec3(rt.x,0.,rt.y)*aN.z;vC=aC;vW=W;
+ vN=vec3(fw.x,0.,fw.y)*nn.x+vec3(0.,nn.y,0.)+vec3(rt.x,0.,rt.y)*nn.z;vC=aC;vW=W;vS=uLVP*vec4(W+normalize(vN)*uSMo,1.);
  if(length(W-uCam)>far||s<.01){gl_Position=vec4(2.,2.,2.,1.);return;}gl_Position=uVP*vec4(W,1.);}`;
-const ACT_FS = `precision mediump float;varying vec3 vN;varying vec3 vC;varying vec3 vW;uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uFogC;uniform vec3 uEye;uniform float uFog;uniform float uExp;
-void main(){vec3 n=normalize(vN);float nl=max(dot(n,uL),0.);vec3 c=pow(vC,vec3(2.2))*(uSky*(.62+.38*max(n.y,0.))+uLc*nl);c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;
+// الناس والحيوانات تاخذ ظل البنايات (نفس خريطة الظل)، وتغمق شوية عند الرجلين (تلامس الأرض)
+const ACT_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec4 vS;varying float vH;uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uFogC;uniform vec3 uEye;uniform float uFog;uniform float uExp;
+uniform sampler2D uSM;uniform float uSMk;uniform vec2 uSMt;uniform float uSMb;
+float unpk(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
+float smv(){if(uSMk<.5)return 1.;vec3 s=vS.xyz*.5+.5;if(max(abs(s.x-.5),abs(s.y-.5))>.5||s.z>1.)return 1.;float z=s.z-uSMb,v=0.;vec2 o=uSMt*.85;
+ v+=step(z,unpk(texture2D(uSM,s.xy)));v+=step(z,unpk(texture2D(uSM,s.xy+o)));v+=step(z,unpk(texture2D(uSM,s.xy-o)));return v/3.;}
+void main(){vec3 n=normalize(vN);float sh=smv(),nl=max(dot(n,uL),0.)*sh,ao=.55+.45*smoothstep(0.,.6,vH);
+ vec3 amb=mix(uGnd,uSky,.5+.5*n.y)*ao;vec3 c=pow(vC,vec3(2.2))*(amb+uLc*nl);c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;
  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
 // 🔥 دخان التنانير: لطخات ناعمة (مربعات تواجه الكاميرا — بلا حد لحجم النقطة) تطلع من أحواش البيوت، تكبر وتخفّ، وتميل ويا الريح
 //   aP = مكان التنور + طور، aC = زاوية المربع (±1)
@@ -397,16 +424,16 @@ function lighting(sky) {
   const night = 1 - clamp((el + 10) / 10, 0, 1), m = sky.moon, mUp = m[1] > 0 ? 1 : 0, mf = sky.frac;
   const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   let L, Lc;
-  if (el > -3) { L = V.norm([s[0], Math.max(s[1], 0.02), s[2]]); Lc = mix([2.45, 2.27, 2.05], [2.4, 1.35, 0.7], gold).map((x) => x * clamp((el + 3) / 6, 0, 1)); }
+  if (el > -3) { L = V.norm([s[0], Math.max(s[1], 0.02), s[2]]); Lc = mix([2.62, 2.4, 2.1], [2.4, 1.35, 0.7], gold).map((x) => x * clamp((el + 3) / 6, 0, 1)); }
   else { L = mUp ? V.norm([m[0], Math.max(m[1], 0.03), m[2]]) : [0.3, 0.8, -0.5]; Lc = [0.16, 0.19, 0.27].map((x) => x * (0.25 + mf * 0.9 * mUp)); }
-  const sky0 = mix([0.05, 0.07, 0.14], [0.5, 0.64, 0.92], day), skyC = mix(sky0, [0.62, 0.5, 0.48], gold * 0.45);
-  const gnd = mix([0.04, 0.045, 0.06], [0.42, 0.34, 0.24], day);
+  const sky0 = mix([0.05, 0.07, 0.14], [0.47, 0.57, 0.78], day), skyC = mix(sky0, [0.62, 0.5, 0.48], gold * 0.45);
+  const gnd = mix([0.04, 0.045, 0.06], [0.5, 0.4, 0.28], day);
   return {
     L, Lc, sky: skyC.map((x) => x * 0.95), gnd: gnd.map((x) => x * 0.85), el,
     zen: mix(mix([0.012, 0.018, 0.045], [0.05, 0.13, 0.36], day), [0.12, 0.16, 0.34], gold * 0.4),
-    hor: mix(mix([0.04, 0.05, 0.09], [0.36, 0.46, 0.62], day), [0.95, 0.56, 0.32], gold * 0.85),
+    hor: mix(mix([0.04, 0.05, 0.09], [0.45, 0.52, 0.61], day), [0.95, 0.56, 0.32], gold * 0.85),
     glow: mix([0, 0, 0], [0.9, 0.62, 0.38], clamp((el + 6) / 10, 0, 1)), disk: el > -1 ? [30, 26, 20] : [0, 0, 0],
-    fog: mix(mix([0.05, 0.06, 0.1], [0.42, 0.47, 0.56], day), [0.8, 0.55, 0.38], gold * 0.6), night, starA: clamp((-el - 6) / 8, 0, 1),
+    fog: mix(mix([0.05, 0.06, 0.1], [0.47, 0.5, 0.55], day), [0.8, 0.55, 0.38], gold * 0.6), night, starA: clamp((-el - 6) / 8, 0, 1),
   };
 }
 
@@ -526,7 +553,8 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
       gl.uniformMatrix4fv(u.uM, false, M || I);
     };
-    const useMat = (m) => { const t = T[m], mt = M[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); gl.uniform1f(u.uSway, mt.sway || 0); gl.uniform1f(u.uWave, mt.wave || 0); gl.uniform3fv(u.uTc, mt.tc || ONE); gl.uniform1f(u.uTwo, mt.two ? 1 : 0); };
+    const WXQ = q.tier >= 1 && q.weather !== false ? 1 : 0;   // التعتيق بالتلفونات الوسط وفوك
+    const useMat = (m) => { const t = T[m], mt = M[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); gl.uniform1f(u.uSway, mt.sway || 0); gl.uniform1f(u.uWave, mt.wave || 0); gl.uniform3fv(u.uTc, mt.tc || ONE); gl.uniform1f(u.uTwo, mt.two ? 1 : 0); gl.uniform1f(u.uWx, WXQ * (mt.wx == null ? 0.5 : mt.wx)); };
     for (const B of bufs) { useMat(B.m); stream(B.b); gl.drawArrays(gl.TRIANGLES, 0, B.n); }
     useMat("cedar");
     for (const d of doors) { stream(d.b, rotY(d.s < 0 ? -doorA : doorA, d.s * DIM.archR, DIM.gateD / 2)); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
@@ -540,7 +568,9 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     }
     if (PA) {   // 🚶 الحياة
       gl.useProgram(PA.p); const a = PA.u; gl.uniformMatrix4fv(a.uVP, false, VP); gl.uniform1f(a.uT, t); gl.uniform3fv(a.uCam, cam.e); gl.uniform3fv(a.uEye, cam.e);
-      gl.uniform3fv(a.uL, Lt.L); gl.uniform3fv(a.uLc, Lt.Lc); gl.uniform3fv(a.uSky, Lt.sky); gl.uniform3fv(a.uFogC, Lt.fog); gl.uniform1f(a.uFog, q.fog || 0.0011); gl.uniform1f(a.uExp, exp);
+      gl.uniform3fv(a.uL, Lt.L); gl.uniform3fv(a.uLc, Lt.Lc); gl.uniform3fv(a.uSky, Lt.sky); gl.uniform3fv(a.uGnd, Lt.gnd); gl.uniform3fv(a.uFogC, Lt.fog); gl.uniform1f(a.uFog, q.fog || 0.0011); gl.uniform1f(a.uExp, exp);
+      gl.uniform1f(a.uSMk, SM ? 1 : 0); gl.uniformMatrix4fv(a.uLVP, false, SM ? SM.VP : I); gl.uniform1f(a.uSMo, SM ? SM.o : 0);   // ظل البنايات على الناس
+      if (SM) { gl.uniform2f(a.uSMt, 1 / SM.N, 1 / SM.N); gl.uniform1f(a.uSMb, SM.b); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SM.tex); gl.uniform1i(a.uSM, 1); gl.activeTexture(gl.TEXTURE0); }
       gl.bindBuffer(gl.ARRAY_BUFFER, actB); for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 68, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 68, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 68, 24); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 68, 36); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 68, 52);
       gl.drawArrays(gl.TRIANGLES, 0, actN); gl.disableVertexAttribArray(3); gl.disableVertexAttribArray(4);

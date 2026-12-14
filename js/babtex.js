@@ -304,7 +304,7 @@ export function pavingTexture(W = 512) {
 // البريشيا (حجر أحمر بعروق بيض) — حواف الشارع
 export function brecciaTexture(W = 256) {
   const c = mk(W, W), g = c.getContext("2d"), r = rng(33);
-  g.fillStyle = "#74362B"; g.fillRect(0, 0, W, W);
+  g.fillStyle = "#6B3B30"; g.fillRect(0, 0, W, W);
   for (let k = 0; k < 120; k++) { g.fillStyle = `rgba(${r() > 0.6 ? "220,200,185" : "70,30,22"},${0.15 + r() * 0.3})`; g.beginPath(); const x = r() * W, y = r() * W; g.moveTo(x, y); for (let q = 0; q < 4; q++) g.lineTo(x + (r() - 0.5) * 40, y + (r() - 0.5) * 40); g.closePath(); g.fill(); }
   g.strokeStyle = "rgba(240,230,220,.5)"; g.lineWidth = 1.2;
   for (let k = 0; k < 14; k++) { g.beginPath(); let x = r() * W, y = r() * W; g.moveTo(x, y); for (let q = 0; q < 6; q++) { x += (r() - 0.5) * 50; y += (r() - 0.5) * 50; g.lineTo(x, y); } g.stroke(); }
