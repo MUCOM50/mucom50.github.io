@@ -25,7 +25,7 @@ W, H = 390, 844
 # ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
-    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
@@ -962,6 +962,9 @@ def j_babylon(B, ctx):
     # 📅 التقويم البابلي: 14/12/2026 = 4 طيبيتو (هلال غروب 10/12)، 21/3/2026 = 1 نيسانو، وغروب بابل 14/12 ≈ 16:59 ببغداد، والرقم المسماري SVG
     bd = p.js("(async () => { const c = await import('/js/babcal.js'); const a = c.babDate(Date.parse('2026-12-14T09:00:00Z')), b = c.babDate(Date.parse('2026-03-21T09:00:00Z')), s = new Date(c.sunset(Date.parse('2026-12-14T09:00:00Z'))); return [a.day, a.ak, b.day, b.ak, s.getUTCHours() * 60 + s.getUTCMinutes(), c.cune(14).includes('<svg')]; })()")
     if bd[:4] != [4, "Ṭebetu", 1, "Nisannu"] or not (835 <= bd[4] <= 842) or not bd[5]: raise TrialError(f"التقويم البابلي غلط: {bd}")
+    # 🗺️ مخطط بابل الحقيقي: بوابة مردوخ عالسور الشرقي، بوابة أوراش عالجنوبي، والزقّورة بمكانها (Pleiades)، وكل معلم إله بطاقة بمصادر (م16)
+    bp = p.js("(async () => { const m = await import('/js/babplan.js'), d = await import('/js/babdata.js'); const S = m.SITE, ks = ['palace','north','emah','nabu','agade','ninurta','ishara','zig','temenos','esagila','bridge','walls','marduk','urash','home','asu','stele','river']; return [S.marduk[0], S.marduk[1], S.urash[1], S.zig[0], S.zig[1], ks.filter((k) => !(d.CITY[k] && d.CITY[k].src && d.CITY[k].src.length))]; })()")
+    if not (abs(bp[0] - 1021) < 15 and abs(bp[1] - 484) < 15 and abs(bp[2] - 1637) < 15 and abs(bp[3] + 345) < 15 and abs(bp[4] - 728) < 15) or bp[5]: raise TrialError(f"مخطط بابل أو بطاقاته: {bp}")
     # 🌙☀️ السماء الحقيقية: بدر 24/12/2026 01:28 ومحاق 9/12 00:51 (UTC)، وشمس ظهر 13/12 ببابل ≈ 34°
     fr = p.js("(async () => { const b = await import('/js/babylon.js'); const s = b.skyAt(Date.parse('2026-12-13T08:50:00Z')); return [b.skyAt(Date.parse('2026-12-24T01:28:00Z')).frac, b.skyAt(Date.parse('2026-12-09T00:51:00Z')).frac, Math.asin(s.sun[1]) * 180 / Math.PI]; })()")
     if not (fr[0] > 0.985 and fr[1] < 0.015 and 33 < fr[2] < 35.5): raise TrialError(f"حساب السماء غلط: {fr}")

@@ -247,8 +247,8 @@ export function buildCity(photo, B = builder(), opt = {}) {
   }
   facade(-2.6, 2.6, 10, 9, 20, true); hz("lapis", -4, 10, 4, 22, 20); merlons("lapis", -4, 4, 10, "x", 20, 1);
   hz("lapis", -2.6, 10, 2.6, 22, 9, [0, -1, 0]);
-  /* --- سور المدينة (طابوق مفخور عادي) يمتد شرق وغرب البوابة --- */
-  for (const side of [-1, 1]) {
+  /* --- سور المدينة (طابوق مفخور عادي) يمتد شرق وغرب البوابة — بالمدينة: السور المزدوج الحقيقي من babplan.js --- */
+  if (!opt.city) for (const side of [-1, 1]) {
     const lo = side < 0 ? -80 : D.gateW, hi = side < 0 ? -D.gateW : 80;
     box("plain", lo, 0, 0, hi, D.wallH, 8, "nt"); merlons("plain", lo, hi, 0, "x", D.wallH, 1);
     box6.push([lo, 0, 0, hi, D.wallH, 8]);
@@ -334,6 +334,14 @@ precision mediump float;
 #endif
 varying vec2 vU;varying float vZ;uniform sampler2D uT;uniform float uCut;
 void main(){if(uCut>.5&&texture2D(uT,vU).a<.4)discard;vec4 e=fract(vZ*vec4(1.,255.,65025.,16581375.));e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.);gl_FragColor=e;}`;
+// 🌫️ ظل ناعم عند قواعد البنايات وحواف الأحواش (مثل الإطباق المحيطي): طبقة تضرب الأرض (multiply)
+//    aN = (نص العرض، نص العمق، المدى: + برّه / − جوّه الحوش)، aU = البعد عن النص بالمتر
+const DEC_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uVP;varying vec3 vH;varying vec2 vL;varying vec3 vW;
+void main(){vH=aN;vL=aU;vW=aP;gl_Position=uVP*vec4(aP,1.);}`;
+const DEC_FS = `precision mediump float;varying vec3 vH;varying vec2 vL;varying vec3 vW;uniform vec3 uCam;uniform float uFog;uniform float uK;
+void main(){vec2 q=abs(vL)-vH.xy;float r=abs(vH.z),a;
+ if(vH.z>0.)a=1.-smoothstep(0.,r,length(max(q,0.)));else a=1.-smoothstep(0.,r,-max(q.x,q.y));
+ a=a*a*uK*exp(-uFog*length(uCam-vW));gl_FragColor=vec4(vec3(1.-a),1.);}`;
 // نقطة ضوء دافية (مشعل) — حجمها يصغر ويا البعد
 const PL_VS = `attribute vec3 aP;uniform mat4 uVP;uniform float uK;varying float vF;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=clamp(uK*2600./gl_Position.w,2.,26.);vF=clamp(1.2-gl_Position.w/2600.,.35,1.);}`;
 const PL_FS = `precision mediump float;varying float vF;uniform float uA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q)*4.;float a=exp(-r*3.2)*uA*vF;gl_FragColor=vec4(vec3(1.,.72,.38)*(1.+.8*exp(-r*18.)),a);}`;
@@ -408,7 +416,11 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
   boxes.push([-DIM.archR, 0, DIM.gateD / 2 - 0.12, DIM.archR, DIM.archY + DIM.archR, DIM.gateD / 2 + 0.12]);
   boxes.forEach((b, i) => { ba.set(b.slice(0, 3), i * 3); bb.set(b.slice(3), i * 3); });
   const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), ONE = [1, 1, 1];
-  let sky = skyAt(q.at || Date.now()), Lt = lighting(sky), skyT = 0;
+  // 🧭 المدينة مبنية على شبكة شوارع بابل (مايلة عن الشمال): نلف الشمس والقمر والنجوم بنفس الزاوية حتى الظلال صحيحة
+  const skyN = (k) => { if (!q.north) return k; const c = Math.cos(q.north), sn = Math.sin(q.north), R = (v) => [v[0] * c - v[2] * sn, v[1], v[0] * sn + v[2] * c, ...v.slice(3)]; return { ...k, sun: R(k.sun), moon: R(k.moon), stars: k.stars.map(R) }; };
+  let sky = skyN(skyAt(q.at || Date.now())), Lt = lighting(sky), skyT = 0;
+  let PD = null, decB = null, decN = 0;
+  if (city.dec && city.dec.length) { try { PD = prog(gl, DEC_VS, DEC_FS, ["aP", "aN", "aU"]); decB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, decB); gl.bufferData(gl.ARRAY_BUFFER, city.dec, gl.STATIC_DRAW); decN = city.dec.length / 8; } catch (e) { console.warn("[بابل] الظل الناعم", e); PD = null; } }
   // 🌑 خريطة الظل (q.sm = المقاس، q.smBox = المنطقة): تنرسم من جهة الشمس، وتتجدد لمن الشمس تتحرك (~كل دقيقة)
   let SM = null;
   if (q.sm && q.smBox) {
@@ -447,7 +459,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
 
   function draw(cam, t, doorA) {
     const w = cv.width, h = cv.height; gl.viewport(0, 0, w, h);
-    if (!q.at && t - skyT > 20) { sky = skyAt(Date.now()); Lt = lighting(sky); skyT = t; }
+    if (!q.at && t - skyT > 20) { sky = skyN(skyAt(Date.now())); Lt = lighting(sky); skyT = t; }
     if (SM && (!SM.L || V.dot(SM.L, Lt.L) < 0.99999)) { smRender(Lt.L); gl.viewport(0, 0, w, h); }
     const VP = viewProj(cam, w, h, q), exp = (q.exp || 1.0) + Lt.night * 0.7;
     // السماء
@@ -482,6 +494,14 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     for (const B of bufs) { useMat(B.m); stream(B.b); gl.drawArrays(gl.TRIANGLES, 0, B.n); }
     useMat("cedar");
     for (const d of doors) { stream(d.b, rotY(d.s < 0 ? -doorA : doorA, d.s * DIM.archR, DIM.gateD / 2)); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
+    if (PD) {   // 🌫️ الظل الناعم فوك الأرض
+      gl.useProgram(PD.p); gl.uniformMatrix4fv(PD.u.uVP, false, VP); gl.uniform3fv(PD.u.uCam, cam.e); gl.uniform1f(PD.u.uFog, (q.fog || 0.0011) * 1.6); gl.uniform1f(PD.u.uK, (q.decK || 0.5) * (1 - Lt.night * 0.6));
+      gl.bindBuffer(gl.ARRAY_BUFFER, decB); for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+      gl.drawArrays(gl.TRIANGLES, 0, decN);
+      gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true);
+    }
     // 🔥 مشاعل بالليل (المدينة): نقاط ضوء دافية تنطفي بالنهار
     if (PL && Lt.night > 0.12) {
       for (let i = 1; i < 3; i++) gl.disableVertexAttribArray(i);
@@ -491,7 +511,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     }
     return VP;
   }
-  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo };
+  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo, tris: Math.round(bufs.reduce((a, b) => a + b.n, 0) / 3) };
 }
 
 /* =====================================================================================
@@ -516,13 +536,19 @@ function camAt(p, t, look) {
 /* =====================================================================================
    🖼️ الواجهة (فوك الرسم): العنوان، السطور، التخطّي، البطاقات
    ===================================================================================== */
-function cardHTML(k) {
-  const c = CARDS[k]; if (!c) return "";
+export function cardHTML(k, cards = CARDS) {
+  const c = cards[k]; if (!c) return "";
   const lines = c.lines ? `<div class="bg-ln" dir="ltr">${c.lines.map(([a, b]) => `<div><code>${esc(a)}</code><span dir="rtl">${esc(b)}</span></div>`).join("")}</div>` : "";
   return `<div class="bg-c-h"><i>${c.i}</i><div><b>${esc(c.t)}</b><small>${esc(c.s)}</small></div><button type="button" class="bg-x" aria-label="سد">✕</button></div>
     <ul>${c.p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${lines}
     <p class="bg-now"><b>وين هسه؟</b> ${esc(c.now)}</p>
     <details class="bg-src"><summary>📚 المصادر</summary>${c.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details>`;
+}
+/** شعاع من الكاميرا عبر نقطة بالشاشة (المدينة تستعمله حتى تعرف أي بناية انداست) */
+export function screenRay(VP, w, h, x, y) {
+  const a = inv(VP), nx = (x / w) * 2 - 1, ny = 1 - (y / h) * 2;
+  const p = (z) => { const v = [nx, ny, z, 1], o = [0, 0, 0, 0]; for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[r] += a[k * 4 + r] * v[k]; return [o[0] / o[3], o[1] / o[3], o[2] / o[3]]; };
+  const o = p(-1); return { o, d: V.norm(V.sub(p(1), o)) };
 }
 // شنو اللي انضغط؟ شعاع من الكاميرا (أسد، نقش، بوابة، رصيف، طابوق)
 function hitTest(VP, w, h, x, y) {

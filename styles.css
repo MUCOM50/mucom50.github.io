@@ -4745,7 +4745,7 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .bab-gate .bg-bot{position:absolute;inset-inline:16px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px;transition:opacity .3s}
 .bab-gate .bg-hint{font-size:.76rem;line-height:1.5;color:rgba(243,236,223,.88);text-shadow:0 1px 8px rgba(0,0,0,.7)}
 .bab-gate .bg-skip{font:inherit;font-size:.9rem;font-weight:800;color:#0F2557;background:#F1D79A;border:0;border-radius:999px;padding:11px 18px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;flex:none}
-.bab-gate .bg-card{position:absolute;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-height:74%;overflow:auto;background:rgba(250,246,238,.97);color:#1B1A2E;border-radius:22px;padding:16px 16px 12px;box-shadow:0 20px 50px rgba(0,0,0,.5);border-top:4px solid #1D3F8F;animation:bgUp .35s cubic-bezier(.2,.7,.2,1) both;touch-action:pan-y}
+:is(.bab-gate,.bc) .bg-card{position:absolute;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-height:74%;overflow:auto;background:rgba(250,246,238,.97);color:#1B1A2E;border-radius:22px;padding:16px 16px 12px;box-shadow:0 20px 50px rgba(0,0,0,.5);border-top:4px solid #1D3F8F;animation:bgUp .35s cubic-bezier(.2,.7,.2,1) both;touch-action:pan-y}
 @keyframes bgUp{from{transform:translateY(24px);opacity:0}}
 .bab-gate.carded .bg-bot,.bab-gate.carded .bg-cap{opacity:0;pointer-events:none}
 .bg-c-h{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
@@ -4753,8 +4753,8 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .bg-c-h>div{flex:1;min-width:0}.bg-c-h b{display:block;font-size:1.18rem;font-family:"Reem Kufi",var(--font-h,"IBM Plex Sans Arabic"),sans-serif;color:#0F2557}
 .bg-c-h small{display:block;color:#6B6455;font-size:.8rem;margin-top:2px}
 .bg-x{font:inherit;border:0;background:#EEE6D3;color:#1B1A2E;width:34px;height:34px;border-radius:50%;cursor:pointer;flex:none}
-.bab-gate .bg-card ul{margin:6px 0;padding-inline-start:18px;font-size:.92rem;line-height:1.8}
-.bab-gate .bg-card li{margin:3px 0}
+:is(.bab-gate,.bc) .bg-card ul{margin:6px 0;padding-inline-start:18px;font-size:.92rem;line-height:1.8}
+:is(.bab-gate,.bc) .bg-card li{margin:3px 0}
 .bg-ln{background:#1D3F8F;color:#F3ECDF;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:.84rem}
 .bg-ln div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.14)}.bg-ln div:last-child{border:0}
 .bg-ln code{font-family:ui-monospace,"DejaVu Sans Mono",monospace;color:#F1D79A;font-size:.8rem}
@@ -4767,6 +4767,8 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .bab-gate>:not(canvas):not(.bg-veil){z-index:2}
 .bab-gate .bg-veil{z-index:3}
 .bab-gate .bg-card{z-index:4}
+.bc .bg-card{z-index:6}.bc .bg-card[hidden]{display:none}
+.bc.carded .bc-dock,.bc.carded .bc-labels,.bc.carded .bc-hello{opacity:0;pointer-events:none;transition:opacity .2s}
 
 /* ===================== 🏛️ وضع «بابِلِم» — html[data-skin=babylon] (نسخة 2: خامات حقيقية) =====================
    النهار: جدار جص فاتح، وكل بطاقة لوح طين (ملمس حقيقي يندمج بـ overlay ويا لون البطاقة)، والأزرار الرئيسية طابوق لازورد مزجّج،

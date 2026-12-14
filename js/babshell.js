@@ -81,7 +81,7 @@ async function menu() {
       <button type="button" data-go="city"><i>${IC.zig}</i><b>المدينة</b><small>من الجو</small></button></div>
     <h3>الأدوات</h3><div class="bm-g t">${tools.map(([k, i, n, s]) => `<button type="button" data-tool="${k}"><i>${i}</i><b>${n}</b><small>${s}</small></button>`).join("")}</div>
     <h3>شكل المنصة</h3><div class="bm-sk">${sk.skinToggle("in-menu")}</div>
-    <p class="bm-n">بابل هنا مضغوطة حتى تكفي بالتلفون: الأماكن الحقيقية (البوابة، القصر، الزقّورة، إيساگيلا، الفرات) بأماكنها التقريبية، وبيت الألواح وبيتك والمسلّة وبيت الآسو أماكن رمزية.</p>
+    <p class="bm-n">بابل هنا بمقياسها الحقيقي ومن مصادر (Pleiades، حفريات كولدفاي، لوح إيساگيلا): البوابة، القصر، معبد نابو (بيت الألواح)، الزقّورة، إيساگيلا، الجسر والأسوار بأماكنها وقياساتها؛ وبيتك والمسلّة وبيت الآسو رمزية. دوس على أي بناية تطلعلك قصتها ومصادرها.</p>
   </div>`, "bm-sheet");
   sk.bindSkinToggle(body);
   body.addEventListener("click", (e) => {
