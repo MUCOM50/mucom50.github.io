@@ -67,6 +67,7 @@ function project(VP, p, w, h) {
 
 /* ---------- 🏙️ الواجهة: المدينة كطبقة فوك المنصة ---------- */
 let C = null;   // الحالة: { root, cv, sc, raf, ... }
+let WANT = false, DEAD = false, MOUNTING = null;   // المدينة مطلوبة هسة؟ انشالت وهي تتركّب؟ التركيب اللي ماشي
 const vis = () => C && C.on && !document.hidden;
 export function isOn() { return !!(C && C.on); }
 /**
@@ -74,14 +75,22 @@ export function isOn() { return !!(C && C.on); }
  * go(k): الطلعة للمكان (babshell يقرر). badge(): عدد التبليغات الجديدة.
  */
 export async function show(ctx) {
-  if (!C) C = await mount(ctx); else C.ctx = ctx;
+  WANT = true; DEAD = false;
+  if (!C) {
+    MOUNTING = MOUNTING || mount(ctx); const S = await MOUNTING; MOUNTING = null;
+    if (!C) C = S;
+    if (DEAD) { DEAD = false; return destroy(); }
+  }
+  C.ctx = ctx;
+  if (!WANT) return hide();   // راح لمكان (أو بدّل الشكل) قبل ما تجهز المدينة: تبقى مخفية
   C.on = true; C.root.hidden = false; C.root.classList.remove("out");
   hud(); labels(); requestAnimationFrame(() => C && C.root.classList.add("in"));
   if (C.back) { const from = C.back; C.back = null; fly(from, null, 1.0); }   // راجع من مكان: الكاميرا تطلع للجو
   loop();
 }
-export function hide() { if (!C) return; C.on = false; C.root.classList.remove("in"); C.root.hidden = true; cancelAnimationFrame(C.raf); C.raf = 0; }
+export function hide() { WANT = false; if (!C) return; C.on = false; C.root.classList.remove("in"); C.root.hidden = true; cancelAnimationFrame(C.raf); C.raf = 0; }
 export function destroy() {
+  WANT = false; if (MOUNTING) DEAD = true;
   if (!C) return; hide(); try { C.sc?.gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {}
   C.root.remove(); removeEventListener("resize", C.resize); removeEventListener("pointermove", C.pm); removeEventListener("pointerup", C.pu); removeEventListener("pointercancel", C.pu); document.removeEventListener("visibilitychange", C.onVis); C = null;
 }
@@ -100,7 +109,7 @@ async function mount(ctx) {
   document.body.appendChild(root);
   const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 } };
   C = S0;
-  root.addEventListener("click", (e) => { const b = e.target.closest("[data-bc],[data-place]"); if (!b) return; e.preventDefault(); if (b.dataset.place) goPlace(b.dataset.place); else C.ctx.go(b.dataset.bc); });
+  root.addEventListener("click", (e) => { const b = e.target.closest("[data-bc],[data-place]"); if (!b) return; e.preventDefault(); if (b.dataset.place) goPlace(b.dataset.place, C || S0); else (C || S0).ctx.go(b.dataset.bc); });
   // سحب = تلفّت، إصبعين = تقريب/تبعيد ولف، دوسة = بطاقة البناية
   const pts = new Map(); let dn = null, two = null;
   const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, ang = () => { const [a, b] = [...pts.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
@@ -126,7 +135,9 @@ async function mount(ctx) {
   S0.onVis = () => { if (vis()) loop(); }; document.addEventListener("visibilitychange", S0.onVis);
   try {
     const q = await quality(); S0.q = q; S0.sq = { ...q, fog: 0.00011, fovX: 40, near: 2, far: 9000, exp: 0.9, aoH: 3, north: NORTH, decK: 0.55, sm: q.tier >= 1 ? 2048 : 1024, smBox: SM_BOX, extraTex: EXTRA_TEX, extraMat: EXTRA_MAT }; size();
-    S0.sc = await makeScene(S0.cv, S0.sq, (photo) => buildBabylon(photo, { tier: q.tier }));
+    // محاولة ثانية بعد لحظة: إذا WebGL ما انفتح بأول مرة (مثلاً سياق البوابة بعده ما انسدّ)
+    const mk = () => makeScene(S0.cv, S0.sq, (photo) => buildBabylon(photo, { tier: q.tier }));
+    try { S0.sc = await mk(); } catch (e1) { console.warn("[بابل-المدينة] محاولة ثانية", e1); await new Promise((r) => setTimeout(r, 900)); S0.sc = await mk(); }
   } catch (e) { console.warn("[بابل-المدينة]", e); S0.flat = true; root.classList.add("flat"); }
   return S0;
 }
@@ -158,9 +169,9 @@ function openCard(k) {
   el.innerHTML = cardHTML(k, cards); el.hidden = false; C.root.classList.add("carded"); el.querySelector(".bg-x").onclick = closeCard;
 }
 function closeCard() { const el = C && C.root.querySelector(".bc-card"); if (el && !el.hidden) { el.hidden = true; C.root.classList.remove("carded"); } }
-function goPlace(k) {
-  const p = PLACES.find((x) => x.k === k); if (!p || C.flyT) return;
-  if (C.flat) return C.ctx.go(k);
+function goPlace(k, S = C) {
+  const p = PLACES.find((x) => x.k === k); if (!p || !S || S.flyT) return;
+  if (S !== C || S.flat || !S.sc) return S.ctx.go(k);   // المشهد بعده ما جهز (أو ماكو WebGL): افتح القسم على طول
   closeCard(); C.back = k; fly(null, p, 1.05, () => C && C.ctx.go(k));
 }
 // طيران بين وضع المدينة (من الجو) ومكان

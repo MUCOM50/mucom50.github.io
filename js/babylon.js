@@ -340,7 +340,7 @@ const DEC_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform ma
 void main(){vH=aN;vL=aU;vW=aP;gl_Position=uVP*vec4(aP,1.);}`;
 const DEC_FS = `precision mediump float;varying vec3 vH;varying vec2 vL;varying vec3 vW;uniform vec3 uCam;uniform float uFog;uniform float uK;
 void main(){vec2 q=abs(vL)-vH.xy;float r=abs(vH.z),a;
- if(vH.z>0.)a=1.-smoothstep(0.,r,length(max(q,0.)));else a=1.-smoothstep(0.,r,-max(q.x,q.y));
+ if(vH.z>0.)a=max(q.x,q.y)<0.?0.:1.-smoothstep(0.,r,length(max(q,0.)));else a=1.-smoothstep(0.,r,-max(q.x,q.y));
  a=a*a*uK*exp(-uFog*length(uCam-vW));gl_FragColor=vec4(vec3(1.-a),1.);}`;
 // نقطة ضوء دافية (مشعل) — حجمها يصغر ويا البعد
 const PL_VS = `attribute vec3 aP;uniform mat4 uVP;uniform float uK;varying float vF;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=clamp(uK*2600./gl_Position.w,2.,26.);vF=clamp(1.2-gl_Position.w/2600.,.35,1.);}`;

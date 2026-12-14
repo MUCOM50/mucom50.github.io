@@ -142,6 +142,12 @@ export const EXTRA_TEX = [
   ["mud", () => mudTex(5, [140, 116, 86], [170, 144, 108])], ["mud2", () => mudTex(6, [128, 116, 98], [158, 142, 118])], ["mud3", () => mudTex(8, [146, 110, 82], [174, 138, 102])],
   ["roof", () => roofTex(9, [142, 124, 96], [172, 152, 118])], ["roof2", () => roofTex(19, [120, 104, 82], [150, 132, 104])], ["roof3", () => roofTex(23, [150, 128, 100], [176, 156, 124])],
   ["court", () => texCanvas(128, 29, (v, u, w, n) => { const k = n(u * 8, w * 8); const c = mixc([124, 108, 84], [156, 138, 108], v * 0.6 + k * 0.4); return [...c, 120 + v * 90]; })],
+  // طابوق مفخور مربع 33 سم بفواصل قير (أرضيات الأحواش الكبيرة) — 8×8 طابوقات بالخامة
+  ["bpave", () => texCanvas(256, 37, (v, u, w) => {
+    const bx = Math.floor(u * 8), by = Math.floor(w * 8), fx = (u * 8) % 1, fy = (w * 8) % 1, j = fx < 0.05 || fy < 0.05;
+    const h = Math.sin(bx * 12.9898 + by * 78.233) * 43758.5453, r = h - Math.floor(h), c = mixc([166, 138, 100], [198, 170, 126], r * 0.6 + v * 0.4), k = j ? 0.58 : 1;
+    return [c[0] * k, c[1] * k * 0.98, c[2] * k * 0.95, j ? 70 : 150 + v * 70];
+  })],
   ["water", () => texCanvas(256, 3, (v, u, w, n) => { const k = n(u * 2 + 0.5, w * 7); const c = mixc([34, 60, 58], [62, 90, 80], v * 0.7 + k * 0.3); return [...c, 120 + 120 * k]; })],
   ["garden", () => texCanvas(256, 7, (v, u, w, n) => { const k = Math.pow(n(u * 4.3, w * 4.3), 1.6); const c = mixc([52, 70, 34], [104, 122, 58], v * 0.6 + k * 0.5); return [...c, 90 + 160 * k]; })],
   ["stone", () => texCanvas(64, 13, (v) => [32 + v * 22, 32 + v * 22, 36 + v * 22, 160 + v * 60])],
@@ -153,7 +159,7 @@ export const EXTRA_TEX = [
 const WALLM = { tw: 5, th: 3.2, gloss: 0.02, relief: 0.9 }, ROOFM = { tw: 9, th: 9, gloss: 0.02, relief: 0.7 };
 export const EXTRA_MAT = {
   earth: { tw: 48, th: 48, gloss: 0.02, relief: 0.5 }, mud: WALLM, mud2: WALLM, mud3: WALLM, roof: ROOFM, roof2: ROOFM, roof3: ROOFM,
-  court: { tw: 4, th: 4, gloss: 0.03, relief: 0.8 }, field: { tw: 420, th: 420, gloss: 0.04, relief: 0.8 },
+  court: { tw: 4, th: 4, gloss: 0.03, relief: 0.8 }, bpave: { tw: 2.64, th: 2.64, gloss: 0.03, relief: 0.9 }, field: { tw: 420, th: 420, gloss: 0.04, relief: 0.8 },
   frond: { tw: 1, th: 1, gloss: 0.1, relief: 0, cut: 1, two: 1 }, trunk: { tw: 1, th: 1, gloss: 0.02, relief: 1.2 },
   roofs: { tw: 72, th: 72, gloss: 0.02, relief: 0.4 }, cren: { tw: 1.6, th: 1.6, gloss: 0.03, relief: 0.3, cut: 1, two: 1 },
   bwT: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2 }, bwP: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2 },
@@ -335,7 +341,7 @@ export function buildBabylon(photo, opt = {}) {
       cren(a, Math.min(o0, o1), b, Math.min(o0, o1), HO); cren(b, Math.max(o0, o1), a, Math.max(o0, o1), HO); cren(a, Math.min(i0, i1), b, Math.min(i0, i1), HI);
       for (let x = a + 8; x < b - 6; x += 20.5) { const z0 = dir > 0 ? o0 - 2.1 : o1, z1 = dir > 0 ? o1 : o0 + 2.1; box("plain", x - 2.55, 0, Math.min(z0, z1), x + 2.55, HO + 3, Math.max(z0, z1), "nsewt"); }
       let big = true; for (let x = a + 9; x < b - 6; x += 18.1, big = !big) { const w = big ? 4.8 : 3.4, p = big ? 3 : 1, z0 = dir > 0 ? i0 - p : i1, z1 = dir > 0 ? i1 : i0 + p; box("plain", x - w, 0, Math.min(z0, z1), x + w, HI + 4, Math.max(z0, z1), "nsewt"); }
-      decal(a, Math.min(o0, i1), b, Math.max(o0, i1), 6); LM("walls", [a, 0, Math.min(o0, i1) - 2, b, HI + 4, Math.max(o0, i1) + 2]);
+      decal(a, Math.min(o0, o1), b, Math.max(o0, o1), 5); decal(a, Math.min(i0, i1), b, Math.max(i0, i1), 6); LM("walls", [a, 0, Math.min(o0, i1) - 2, b, HI + 4, Math.max(o0, i1) + 2]);
     }
   };
   const runE = (z0, z1, xo, xi, holes = []) => {   // سور شرقي/غربي
@@ -348,7 +354,7 @@ export function buildBabylon(photo, opt = {}) {
       cren(Math.min(o0, o1), b, Math.min(o0, o1), a, HO); cren(Math.max(o0, o1), a, Math.max(o0, o1), b, HO); cren(Math.min(i0, i1), b, Math.min(i0, i1), a, HI);
       for (let z = a + 8; z < b - 6; z += 20.5) { const x0 = dir > 0 ? o0 - 2.1 : o1, x1 = dir > 0 ? o1 : o0 + 2.1; box("plain", Math.min(x0, x1), 0, z - 2.55, Math.max(x0, x1), HO + 3, z + 2.55, "nsewt"); }
       let big = true; for (let z = a + 9; z < b - 6; z += 18.1, big = !big) { const w = big ? 4.8 : 3.4, p = big ? 3 : 1, x0 = dir > 0 ? i0 - p : i1, x1 = dir > 0 ? i1 : i0 + p; box("plain", Math.min(x0, x1), 0, z - w, Math.max(x0, x1), HI + 4, z + w, "nsewt"); }
-      decal(Math.min(o0, i1), a, Math.max(o0, i1), b, 6); LM("walls", [Math.min(o0, i1) - 2, 0, a, Math.max(o0, i1) + 2, HI + 4, b]);
+      decal(Math.min(o0, o1), a, Math.max(o0, o1), b, 5); decal(Math.min(i0, i1), a, Math.max(i0, i1), b, 6); LM("walls", [Math.min(o0, i1) - 2, 0, a, Math.max(o0, i1) + 2, HI + 4, b]);
     }
   };
   const gateTowers = (x, z, horiz) => {   // بوابة: برجين عاليين عالجانبين
@@ -399,7 +405,7 @@ export function buildBabylon(photo, opt = {}) {
       if (xm > throne[0] - 6 && xm < throne[2] + 6) { const s = cuts.pop(); cuts.push([s[0], throne[1] - 6], [throne[3] + 6, s[1]]); }
       for (const [a, b] of cuts) if (b - a > 1) box("bwP", x, 0, a, x1, 13, b, "nsewt", "roof2");
     }
-    for (const [a, b, c, d] of courts) { hz("pave", a, b, c, d, 0.05); decal(a, b, c, d, 6, true); }
+    for (const [a, b, c, d] of courts) { hz("bpave", a, b, c, d, 0.05); decal(a, b, c, d, 6, true); }
     // قاعة العرش: أعلى، وواجهتها على الساحة الرئيسية مزجّجة (اللوح المحفوظ ببرلين)
     box("bwP", throne[0] - 6, 0, throne[1] - 6, throne[2] + 6, 20, throne[3] + 6, "sewt", "roof3");
     vw("lapis", throne[2] + 6, throne[1] - 6, throne[0] - 6, throne[1] - 6, 0, 20, [0, 0, -1]);
@@ -416,8 +422,8 @@ export function buildBabylon(photo, opt = {}) {
   /* --- 🏰 القصر الشمالي (بناه نبوخذنصّر شمال القصر الجنوبي، برّه السور) — المقاس تقريبي --- */
   { const c = SITE.north, x0 = Math.max(c[0] - 105, eA(-170) + 8), x1 = -22, z0 = -178, z1 = -26;
     const xm = x0 + 112;
-    courtB("bwP", x0, z0, xm, z1, 13, x0 + 30, z0 + 40, xm - 30, z1 - 40, "pave", "roof2");
-    courtB("bwP", xm + 4, z0 + 14, x1, z1 - 14, 12, xm + 26, z0 + 44, x1 - 26, z1 - 44, "pave", "roof3");
+    courtB("bwP", x0, z0, xm, z1, 13, x0 + 30, z0 + 40, xm - 30, z1 - 40, "bpave", "roof2");
+    courtB("bwP", xm + 4, z0 + 14, x1, z1 - 14, 12, xm + 26, z0 + 44, x1 - 26, z1 - 44, "bpave", "roof3");
     LM("north", [x0, 0, z0, x1, 13, z1]); }
 
   /* --- ⛩️ المعابد (المواقع من Pleiades؛ المقاسات تقريبية إلا اللي مكتوب) --- */
@@ -485,8 +491,8 @@ export function buildBabylon(photo, opt = {}) {
   LM("temenos", [T0.x0, 0, T0.z0, T0.x1, TH, T0.z1]);
   /* --- 🛕 إيساگيلا: الواجهة الشمالية 79.3 م والغربية 85.8 م، الفناء الداخلي 31.3×37.6 م، والملحق الشرقي 89.4×116 م (كولدفاي) --- */
   { const [ex, ez] = SITE.esagila, x0 = ex - 39.65, x1 = ex + 39.65, z0 = ez - 42.9, z1 = ez + 42.9;
-    courtB("bwT", x0, z0, x1, z1, 16, ex - 15.65, ez - 18.8, ex + 15.65, ez + 18.8, "pave", "roof3");
-    courtB("bwT", x1, z0, x1 + 89.4, z0 + 116, 11, x1 + 14, z0 + 16, x1 + 89.4 - 14, z0 + 116 - 16, "pave", "roof");
+    courtB("bwT", x0, z0, x1, z1, 16, ex - 15.65, ez - 18.8, ex + 15.65, ez + 18.8, "bpave", "roof3");
+    courtB("bwT", x1, z0, x1 + 89.4, z0 + 116, 11, x1 + 14, z0 + 16, x1 + 89.4 - 14, z0 + 116 - 16, "bpave", "roof");
     for (const s of [-1, 1]) box("bwT", ex + s * 6 - 4, 0, z0 - 3, ex + s * 6 + 4, 20, z0 + 3, "nsewt", "roof3");
     skip.push([x0 - 8, z0 - 8, x1 + 98, z0 + 124]); LM("esagila", [x0, 0, z0, x1 + 89.4, 20, z0 + 116]);
     lights.push(ex, 17, z0 - 2, x1 + 44, 12, z0 - 2); }
@@ -516,7 +522,7 @@ export function buildBabylon(photo, opt = {}) {
   blocks(CITY.w + 26, 26, wA(0) - 20, CITY.s - 26, (x0, z0, x1, z1) => x1 < wA(z1) - 16 && x0 > wA(z0) - 560, HIQ);
   blocks(CITY.w + 26, 26, wA(0) - 20, CITY.s - 26, (x0, z0, x1, z1) => x1 < wA(z1) - 16 && x0 <= wA(z0) - 560, false);
   /* --- 🗿 المسلّة (رمزية) بساحة صغيرة، وبيتك، وبيت الآسو (رمزيين بحي مرگس) --- */
-  { const cx = 60, cz = 520; hz("pave", cx - 20, cz - 18, cx + 20, cz + 18, 0.07); box("plain", cx - 8, 0, cz - 8, cx + 8, 1.4, cz + 8, "nsewt"); box("plain", cx - 5, 1.4, cz - 5, cx + 5, 2.6, cz + 5, "nsewt");
+  { const cx = 60, cz = 520; hz("bpave", cx - 20, cz - 18, cx + 20, cz + 18, 0.07); box("plain", cx - 8, 0, cz - 8, cx + 8, 1.4, cz + 8, "nsewt"); box("plain", cx - 5, 1.4, cz - 5, cx + 5, 2.6, cz + 5, "nsewt");
     box("stone", cx - 2.5, 2.6, cz - 2, cx + 2.5, 11, cz + 2, "nsewt", "stone"); decal(cx - 8, cz - 8, cx + 8, cz + 8, 4); lights.push(cx - 10, 3, cz - 10, cx + 10, 3, cz + 10); LM("stele", [cx - 8, 0, cz - 8, cx + 8, 11, cz + 8]); }
   { const x0 = 60, z0 = 270, x1 = 108, z1 = 310; courtB("mud", x0, z0, x1, z1, 7, x0 + 12, z0 + 12, x1 - 12, z1 - 12, "garden", "roof"); palm(x0 + 22, z0 + 20, 9); palm(x1 - 18, z1 - 17, 8); lights.push((x0 + x1) / 2, 8, z0 - 1); LM("asu", [x0, 0, z0, x1, 7, z1]); }
   { const x0 = 130, z0 = 436, x1 = 174, z1 = 474; courtB("mud3", x0, z0, x1, z1, 7.5, x0 + 15, z0 + 13, x1 - 15, z1 - 13, "court", "roof3"); palm(x0 + 22, z0 + 20, 8.5); lights.push((x0 + x1) / 2, 8.5, z1 + 1); LM("home", [x0, 0, z0, x1, 7.5, z1]); }
