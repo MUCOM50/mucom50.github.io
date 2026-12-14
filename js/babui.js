@@ -89,8 +89,8 @@ export async function openSeal({ uid, name, onMe, play }) {
     <h2>ختمك — <span dir="ltr">kunukku</span></h2><p class="bsl-s">${esc(c.s)}</p>
     <ul>${c.p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     <p class="bg-now"><b>وين هسه؟</b> ${esc(c.now)}</p>
-    <div class="bsl-a"><button type="button" data-a="roll">🔁 ادحرجه مرة ثانية</button>${onMe ? `<button type="button" data-a="me">⚙️ حسابي وإعداداتك</button>` : ""}</div>
-    <details class="bg-src"><summary>📚 المصادر</summary>${c.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details></div>`, "bsl-sheet");
+    <div class="bsl-a"><button type="button" data-a="roll">ادحرجه مرة ثانية</button>${onMe ? `<button type="button" data-a="me">حسابي وإعداداتك</button>` : ""}</div>
+    <details class="bg-src"><summary>المصادر</summary>${c.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details></div>`, "bsl-sheet");
   play && play();
   b.addEventListener("click", (e) => {
     const a = e.target.closest("[data-a]"); if (!a) return;
@@ -140,13 +140,13 @@ export function zigSVG(f, label = "") {
 /** ورقة «زقّورتك» */
 export async function openProgress({ go } = {}) {
   const { openSheet, closeSheet } = await import("./ui.js");
-  const b = openSheet(`<div class="bz" dir="rtl"><h2>زقّورتك 🏔️</h2><p class="bz-d">كل مادة زقّورة من 7 طبقات، مثل إيتيمينانكي (برج بابل): تنبني ويا المحاضرات اللي خلصتها والأسئلة اللي حليتها. كلها محسوبة بتلفونك.</p><div class="bz-body"><p class="muted small">⏳ نحسب…</p></div></div>`, "bz-sheet");
+  const b = openSheet(`<div class="bz" dir="rtl"><h2>زقّورتك</h2><p class="bz-d">كل مادة زقّورة من 7 طبقات، مثل إيتيمينانكي (برج بابل): تنبني ويا المحاضرات اللي خلصتها والأسئلة اللي حليتها. كلها محسوبة بتلفونك.</p><div class="bz-body"><p class="muted small">⏳ نحسب…</p></div></div>`, "bz-sheet");
   const P = await progress(), el = b.querySelector(".bz-body"); if (!el) return;
   if (!P.subs.length) { el.innerHTML = `<p class="muted">ماكو مواد بعد لهالمرحلة.</p>`; return; }
   const t = tiersOf(P.all);
   el.innerHTML = `<div class="bz-all">${zigSVG(P.all, `زقّورتك: ${t} من 7`)}<div><b>${cune(t, `${t} من 7`)} <span>${t} من 7 طبقات</span></b><small>معدّل كل موادك (${f1(P.all * 100)}٪)</small></div></div>
     <div class="bz-g">${P.subs.map((s) => { const n = tiersOf(s.f); return `<button type="button" class="bz-s" data-subj="${esc(s.id)}">${zigSVG(s.f, `${s.name}: ${n} من 7`)}<b dir="auto">${esc(s.name)}</b>
-      <small>${s.lt ? `📚 ${s.ld}/${s.lt} محاضرة` : "📚 ماكو محاضرات"}<br>${s.qt ? `🗿 ${s.qd}/${s.qt} سؤال` : "🗿 ماكو أسئلة"}</small><em>${cune(n, `${n} من 7`)}</em></button>`; }).join("")}</div>
+      <small>${s.lt ? `${s.ld}/${s.lt} محاضرة` : "ماكو محاضرات"}<br>${s.qt ? `${s.qd}/${s.qt} سؤال` : "ماكو أسئلة"}</small><em>${cune(n, `${n} من 7`)}</em></button>`; }).join("")}</div>
     <p class="bz-n">الطبقة تنبني لمن تخلص محاضرات (✓ «خلصتها») وتحل أسئلة من البنك. الرقم المسماري = عدد الطبقات.</p>`;
   el.addEventListener("click", (e) => { const s = e.target.closest("[data-subj]"); if (!s) return; closeSheet(); go && setTimeout(() => go("lectures"), 60); });
 }
@@ -157,32 +157,31 @@ const inner = (svg) => String(svg).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/
  * places: [{k, n, ic}] (ic = SVG كامل)، tools: [[k, icSvg, n]]. يرجّع SVG: data-go للأماكن والمدينة، data-tool للأدوات.
  */
 export function worldMap(places, tools) {
-  const cx = 190, cy = 184, R1 = 128, R0 = 108, id = `wm${++UID}`;
+  // 🕊️ نسخة هادئة: بلا مربع وملمس، خطوط رفيعة بلون الحبر، «النهر المرّ» بلون الماي، والأماكن والمثلثات ما تركب على بعض
+  const cx = 190, cy = 176, R1 = 124, R0 = 106, id = `wm${++UID}`;
   const icon = (svg, x, y, s) => `<svg x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner(svg)}</svg>`;
   // المثلثات الثمانية (ناگو) برّه «النهر المرّ»
   const tri = tools.slice(0, 8).map(([k, ic, n], i) => {
     const a = ((i + 0.5) / 8) * 6.2832, s = Math.sin(a), c = -Math.cos(a), bx = (r, o) => [cx + s * r + c * o, cy + c * r - s * o];
-    const p1 = bx(R1 - 1, -16), p2 = bx(R1 - 1, 16), tip = bx(R1 + 29, 0), ic0 = bx(R1 + 11, 0), lb = bx(R1 + 41, 0);
-    return `<g class="wm-t" data-tool="${k}" role="button" tabindex="0" aria-label="${esc(n)}"><path d="M${p1[0].toFixed(1)} ${p1[1].toFixed(1)}L${tip[0].toFixed(1)} ${tip[1].toFixed(1)}L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}z"/>${icon(ic, ic0[0], ic0[1], 13)}<text x="${lb[0].toFixed(1)}" y="${(lb[1] + 3.5).toFixed(1)}" text-anchor="middle">${esc(n)}</text></g>`;
+    const p1 = bx(R1 + 1, -15), p2 = bx(R1 + 1, 15), tip = bx(R1 + 29, 0), ic0 = bx(R1 + 11, 0), lb = bx(R1 + 43, 0);
+    return `<g class="wm-t" data-tool="${k}" role="button" tabindex="0" aria-label="${esc(n)}"><path d="M${p1[0].toFixed(1)} ${p1[1].toFixed(1)}L${tip[0].toFixed(1)} ${tip[1].toFixed(1)}L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}z"/>${icon(ic, ic0[0], ic0[1], 14)}<text x="${lb[0].toFixed(1)}" y="${(lb[1] + 3.8).toFixed(1)}" text-anchor="middle">${esc(n)}</text></g>`;
   }).join("");
-  // الأماكن: دواير مثل مدن الخريطة — عمودين يمين ويسار الفرات، واثنين تحت، والفرات (الموسيقى) على النهر نفسه
-  const col = [[58, -40], [58, -2], [58, 36], [-58, -40], [-58, -2], [-58, 36]].map(([x, y]) => [cx + x, cy + y]), low = [[cx + 28, cy + 72], [cx - 28, cy + 72]];
+  // الأماكن: عمودين يمين ويسار الفرات، واثنين تحت (بعيد عن النهر)، والفرات (الموسيقى) على النهر نفسه
+  const col = [[56, -44], [56, -6], [56, 32], [-56, -44], [-56, -6], [-56, 32]].map(([x, y]) => [cx + x, cy + y]), low = [[cx + 38, cy + 66], [cx - 38, cy + 66]];
   let ci = 0, li = 0;
   const circ = places.map((p) => {
-    const at = p.k === "music" ? [cx, cy + 20] : ci < col.length ? col[ci++] : li < low.length ? low[li++] : null; if (!at) return "";
+    const at = p.k === "music" ? [cx, cy + 14] : ci < col.length ? col[ci++] : li < low.length ? low[li++] : null; if (!at) return "";
     const [x, y] = at;
-    return `<g class="wm-p${p.k === "music" ? " riv" : ""}" data-go="${p.k}" role="button" tabindex="0" aria-label="${esc(p.n)}"><circle cx="${x}" cy="${y}" r="11.5"/>${icon(p.ic, x, y, 13.5)}<text x="${x}" y="${y + 22}" text-anchor="middle">${esc(p.n)}</text></g>`;
+    return `<g class="wm-p${p.k === "music" ? " riv" : ""}" data-go="${p.k}" role="button" tabindex="0" aria-label="${esc(p.n)}"><circle cx="${x}" cy="${y}" r="11.5"/>${icon(p.ic, x, y, 13)}<text x="${x}" y="${y + 23}" text-anchor="middle">${esc(p.n)}</text></g>`;
   }).join("");
-  return `<svg viewBox="0 0 380 372" class="wm" role="group" aria-label="خريطة العالم البابلية — أماكن المنصة وأدواتها"><defs>
-    <radialGradient id="${id}c" cx=".45" cy=".4" r=".75"><stop offset="0" stop-color="#D9B98F"/><stop offset=".7" stop-color="#C29D72"/><stop offset="1" stop-color="#A27C55"/></radialGradient>
-    <filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="11"/><feColorMatrix values="0 0 0 0 .25 0 0 0 0 .16 0 0 0 0 .09 0 0 0 .55 -.15"/></filter>
-    <pattern id="${id}w" width="12" height="6" patternUnits="userSpaceOnUse"><path d="M0 4q3-3 6 0t6 0" fill="none" stroke="#6E4E31" stroke-width=".9" opacity=".55"/></pattern></defs>
-   <rect x="2" y="2" width="376" height="368" rx="38" fill="url(#${id}c)"/><rect x="2" y="2" width="376" height="368" rx="38" filter="url(#${id}n)"/>
-   <circle cx="${cx}" cy="${cy}" r="${R1}" class="wm-r"/><circle cx="${cx}" cy="${cy}" r="${(R1 + R0) / 2}" fill="none" stroke="url(#${id}w)" stroke-width="${R1 - R0 - 2}"/><circle cx="${cx}" cy="${cy}" r="${R0}" class="wm-r in"/>
-   <text x="${cx}" y="${cy - R1 + 13}" text-anchor="middle" class="wm-l">النهر المرّ</text>
-   <path d="M${cx - 5} ${cy - R0 + 1}V${cy + 95}M${cx + 5} ${cy - R0 + 1}V${cy + 95}" class="wm-e"/>
-   <path d="M${cx - 22} ${cy + 96}q11 -5 22 0t22 0M${cx - 20} ${cy + 101}q10 -4 20 0t20 0" class="wm-e m"/><text x="${cx + 26}" y="${cy + 102}" class="wm-l s">المستنقع</text>
-   <g class="wm-b" data-go="city" role="button" tabindex="0" aria-label="بابل — المدينة"><rect x="${cx - 34}" y="${cy - 78}" width="68" height="30" rx="2"/><text x="${cx}" y="${cy - 58}" text-anchor="middle">بابل</text></g>
+  return `<svg viewBox="0 0 380 352" class="wm" role="group" aria-label="خريطة العالم البابلية — أماكن المنصة وأدواتها"><defs>
+    <pattern id="${id}w" width="12" height="6" patternUnits="userSpaceOnUse"><path d="M0 4q3-3 6 0t6 0" fill="none" stroke="currentColor" stroke-width=".8"/></pattern></defs>
+   <circle cx="${cx}" cy="${cy}" r="${(R1 + R0) / 2}" class="wm-sea" stroke-width="${R1 - R0}"/><circle cx="${cx}" cy="${cy}" r="${(R1 + R0) / 2}" class="wm-wv" stroke="url(#${id}w)" stroke-width="${R1 - R0 - 4}"/>
+   <circle cx="${cx}" cy="${cy}" r="${R1}" class="wm-r"/><circle cx="${cx}" cy="${cy}" r="${R0}" class="wm-r in"/>
+   <text x="${cx}" y="${cy - R1 + 12.5}" text-anchor="middle" class="wm-l">النهر المرّ</text>
+   <path d="M${cx - 4.5} ${cy - R0 + 1}V${cy + 82}M${cx + 4.5} ${cy - R0 + 1}V${cy + 82}" class="wm-e"/>
+   <path d="M${cx - 20} ${cy + 84}q10 -4.5 20 0t20 0M${cx - 17} ${cy + 89}q8.5 -3.5 17 0t17 0" class="wm-e m"/><text x="${cx}" y="${cy + 99}" text-anchor="middle" class="wm-l s">المستنقع</text>
+   <g class="wm-b" data-go="city" role="button" tabindex="0" aria-label="بابل — المدينة"><rect x="${cx - 32}" y="${cy - 80}" width="64" height="28" rx="4"/><text x="${cx}" y="${cy - 61}" text-anchor="middle">بابل</text></g>
    ${circ}${tri}</svg>`;
 }
 

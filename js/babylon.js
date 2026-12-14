@@ -641,7 +641,7 @@ export function cardHTML(k, cards = CARDS) {
   return `<div class="bg-c-h"><i>${c.i}</i><div><b>${esc(c.t)}</b><small>${esc(c.s)}</small></div><button type="button" class="bg-x" aria-label="سد">✕</button></div>
     <ul>${c.p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${lines}
     <p class="bg-now"><b>${esc(c.nowT || "وين هسه؟")}</b> ${esc(c.now)}</p>${c.act ? `<button type="button" class="bg-act" data-act="${esc(c.act[1])}">${esc(c.act[0])}</button>` : ""}
-    <details class="bg-src"><summary>📚 المصادر</summary>${c.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details>`;
+    <details class="bg-src"><summary>المصادر</summary>${c.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details>`;
 }
 /** شعاع من الكاميرا عبر نقطة بالشاشة (المدينة تستعمله حتى تعرف أي بناية انداست) */
 export function screenRay(VP, w, h, x, y) {
@@ -692,7 +692,7 @@ export function enterGate({ mode = "full", at = 0, debug = null } = {}) {
   root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="bg-veil"></div>
     <div class="bg-top"><b class="bg-k">بابِلِم</b><span>بابل · القرن السادس قبل الميلاد</span></div>
     <div class="bg-cap" aria-live="polite"></div>
-    <div class="bg-bot"><span class="bg-hint">👆 اضغط على أي أثر يطلعلك شنو هو ومن وين · واسحب حتى تتلفّت</span><button type="button" class="bg-skip">تخطّي ←</button></div>
+    <div class="bg-bot"><span class="bg-hint">اضغط على أي أثر يطلعلك شنو هو ومن وين · واسحب حتى تتلفّت</span><button type="button" class="bg-skip">تخطّي ←</button></div>
     <div class="bg-card" hidden></div>`;
   document.body.appendChild(root);
   const cv = root.querySelector("canvas"), cap = root.querySelector(".bg-cap"), card = root.querySelector(".bg-card"), veil = root.querySelector(".bg-veil");

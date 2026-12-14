@@ -369,7 +369,7 @@ export const CITY = {
     p: [
       "الرسائل البابلية للملك تبدي بتحية ثابتة: «العافية للملك سيّدي!» (lū šulmu ana šarri bēlīya).",
       "وبعدها: «نابو ومردوخ يباركون الملك سيّدي!» (Nabû u Marduk ana šarri bēlīya likrubū).",
-      "نابو إله الكتابة والحكمة، ومردوخ إله بابل — وإنت هنا الملك 👑.",
+      "نابو إله الكتابة والحكمة، ومردوخ إله بابل — وإنت هنا الملك.",
     ],
     now: "الرسائل محفوظة ومنشورة كاملة بمشروع ORACC (أرشيف الدولة الآشورية).",
     src: [["ORACC — SAA 19 134 (رسالة نابو-دامق، بالبابلية)", "https://oracc.museum.upenn.edu/saao/saa19/P393675"], ["ORACC — SAA 10 176", "https://oracc.museum.upenn.edu/saao/saa10/P334126/html"], ["Iraq (Cambridge) — A Letter From Šamaš-šumu-ukīn to Esarhaddon", "https://cambridge.org/core/journals/iraq/article/letter-from-samassumuukin-to-esarhaddon/EE7F5E973C488984E53199AE611C53E6"]],
@@ -518,7 +518,7 @@ const WT = (w, u) => ["Wiktionary — " + w, u];
 Object.assign(CITY, {
   t_feed: {
     i: "📢", t: "nāgiru — المنادي", s: "اسم «المنادي» بالأكدي",
-    p: ["nāgiru بالأكدي = المنادي (herald): اللي يعلن الأوامر والأخبار للناس بصوت عالي.", "وهنا بالمنصة هو مكان التبليغات — نفس الشغلة 📢."],
+    p: ["nāgiru بالأكدي = المنادي (herald): اللي يعلن الأوامر والأخبار للناس بصوت عالي.", "وهنا بالمنصة هو مكان التبليغات — نفس الشغلة."],
     nowT: "هنا:", now: "المنادي = تبليغات الممثلية، ويمّها بوابة عشتار.",
     src: [["CAD — The Assyrian Dictionary, N/1 (nāgiru)", "https://isac.uchicago.edu/sites/default/files/uploads/shared/docs/cad_n1.pdf"]],
   },
@@ -555,7 +555,7 @@ const S_WJ = ["West J Med 2001 — Epilepsy in Ancient Babylon (من Kinnier Wil
 const S_AR = ["Archaeology — Cuneiform medicine: Sakikku", "https://archaeology.org/issues/may-june-2016/collection/cuneiform-medicine/the-worlds-oldest-writing/"];
 const S_DS = ["Discover — Babylonian Neurology and Psychiatry", "https://www.discovermagazine.com/babylonian-neurology-and-psychiatry-9374"];
 const S_WZ = ["Würzburg — The experts: āšipu and asû", "https://phil.uni-wuerzburg.de/cmawro/magic-witchcraft/experts"];
-const MD = (k, t, en, kw, p, src) => ({ k, i: "🏺", t, s: "طب بابل اليوم — من ألواح التشخيص البابلية", p, nowT: "بلغة اليوم:", now: en, act: ["🔎 دوّر عليها بالمنصة: " + kw, "search:" + kw], src });
+const MD = (k, t, en, kw, p, src) => ({ k, i: "🏺", t, s: "طب بابل اليوم — من ألواح التشخيص البابلية", p, nowT: "بلغة اليوم:", now: en, act: ["دوّر عليها بالمنصة: " + kw, "search:" + kw], src });
 export const MED = [
   MD("miqtu", "miqtu — «المرض اللي يوگّع»", "Generalized tonic-clonic seizure (epilepsy)", "epilepsy", ["لوح التشخيص البابلي يگول: «إذا وقت النوبة يفقد وعيه ويطلع زبد من حلگه، هذا miqtu».", "miqtu يعني «الوگعة»، وعدهم كلمات ثانية للنوبة: ḫayyatu و ṣibtu.", "بس چانوا يحسبونها روح أو شيطان دخل بالجسم — ما ربطوها بالدماغ."], [S_WJ, S_CD, S_DS]),
   MD("absence", "مو كل نوبة وگعة", "Absence & focal motor seizures", "seizure", ["الألواح توصف أغلب أنواع النوبات اللي نعرفها اليوم، مو بس الوگعة.", "منها نوبة يغيب بيها المريض شوية بدون ما يوگع (absence)، ونوبة بحركة بجزء من الجسم (focal motor)."], [S_BR, S_CD]),

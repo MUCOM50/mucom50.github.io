@@ -40,6 +40,14 @@ export const IC = {
   market: S('<path d="M3.5 10.5L5.5 5h13l2 5.5"/><path d="M3.5 10.5c0 1.5 1.2 2.5 2.8 2.5s2.8-1 2.8-2.5c0 1.5 1.2 2.5 2.9 2.5s2.9-1 2.9-2.5c0 1.5 1.2 2.5 2.8 2.5s2.8-1 2.8-2.5"/><path d="M5.5 13v7.5h13V13"/><path d="M10 20.5v-4.5h4v4.5"/>'),
   sky: S('<path d="M16.5 3.5a7.5 7.5 0 1 0 4 13.6A8.5 8.5 0 0 1 16.5 3.5z"/><path d="M6 4.5l.7 1.6 1.6.7-1.6.7L6 9.1l-.7-1.6-1.6-.7 1.6-.7z" fill="currentColor" stroke-width=".7"/><circle cx="10.5" cy="13" r=".9" fill="currentColor" stroke="none"/><circle cx="4.5" cy="15.5" r=".8" fill="currentColor" stroke="none"/>'),
   flask: S('<path d="M9.5 3h5"/><path d="M10.3 3v5.6L4.9 18.2A1.9 1.9 0 0 0 6.6 21h10.8a1.9 1.9 0 0 0 1.7-2.8l-5.4-9.6V3"/><path d="M7.2 14.5h9.6" stroke-width="1.3"/><circle cx="10.8" cy="17.4" r=".9" fill="currentColor" stroke="none"/><circle cx="13.9" cy="16.6" r=".7" fill="currentColor" stroke="none"/>'),
+  jar: S('<path d="M9 3h6"/><path d="M10 3v2.6C7.4 6.8 5.8 9.4 5.8 12.4c0 3.3 1.9 6.3 4.3 8.1h3.8c2.4-1.8 4.3-4.8 4.3-8.1 0-3-1.6-5.6-4.2-6.8V3"/><path d="M6.8 8.6C5 8.3 4 9.2 4 10.6s1 2.4 2.2 2.4M17.2 8.6c1.8-.3 2.8.6 2.8 2s-1 2.4-2.2 2.4"/><path d="M7.4 12.6h9.2M8 15.4h8" stroke-width="1.2"/>'),
+  seal: S('<ellipse cx="8.5" cy="5" rx="3.5" ry="1.4"/><path d="M5 5v9.5M12 5v9.5"/><path d="M5 14.5a3.5 1.4 0 0 0 7 0"/><path d="M12 9.5h8.5v10H8.5v-3"/><path d="M14.3 12.6h1.5M17.4 12.6h1M14.3 15.8h4.1" stroke-width="1.2"/>'),
+  book: S('<path d="M3.5 5h5.8A2.7 2.7 0 0 1 12 7.7V20a2.2 2.2 0 0 0-2.2-2.2H3.5z"/><path d="M20.5 5h-5.8A2.7 2.7 0 0 0 12 7.7V20a2.2 2.2 0 0 1 2.2-2.2h6.3z"/>'),
+  play: S('<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.2 9.2v5.6l4.6-2.8z"/>'),
+  globe: S('<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6"/><path d="M12 3.2c2.4 2.5 3.6 5.4 3.6 8.8s-1.2 6.3-3.6 8.8c-2.4-2.5-3.6-5.4-3.6-8.8S9.6 5.7 12 3.2z"/>'),
+  refresh: S('<path d="M19.3 12.6A7.4 7.4 0 0 1 6.2 16.9"/><path d="M4.7 11.4A7.4 7.4 0 0 1 17.8 7.1"/><path d="M18.2 3.5v3.9h-3.9M5.8 20.5v-3.9h3.9"/>'),
+  chev: S('<path d="M14.5 6l-6 6 6 6"/>'),
+  star: S('<path d="M12.0 2.4L13.7 7.9L18.8 5.2L16.1 10.3L21.6 12.0L16.1 13.7L18.8 18.8L13.7 16.1L12.0 21.6L10.3 16.1L5.2 18.8L7.9 13.7L2.4 12.0L7.9 10.3L5.2 5.2L10.3 7.9z"/><circle cx="12" cy="12" r="1.6"/>'),
 };
 // 🗺️ طبقة الخريطة: الأحياء العشرة (تِنتِر V) والبوابات الثمانية
 const QN = { eridu: "إريدو", shuanna: "شوانّا", kadingirra: "كا-دِنگِرّا", newcity: "المدينة الجديدة", kullab: "كُلّاب", tee: "TE.E", bablug: "باب-لوگال-إرّا", kumar: "كومار", tuba: "توبا", nux: "nu-?-ù" };
@@ -134,7 +142,8 @@ async function mount(ctx) {
     <div class="bc-sky" hidden><svg class="bcs-l" aria-hidden="true"></svg><div class="bcs-n"></div><p class="bcs-h">اسحب حتى تتلفّت بالسما · دوس على أي اسم</p></div><div class="bc-labels"></div>
     <div class="bc-top"><div class="bc-date"></div><div class="bc-sk">${skinToggle("in-city")}</div></div>
     <div class="bc-tools"><button type="button" class="bc-seal" data-bc="seal" aria-label="ختمك الأسطواني">${sealIcon()}</button><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-skyb" data-bc="sky" aria-pressed="false" aria-label="سما بابل بالليل">${IC.sky}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
-    <div class="bc-hw"><div class="bc-hello"></div><div class="bc-chips"></div></div>
+    <div class="bc-hw"><div class="bc-hello"></div></div>
+    <div class="bc-chips" role="group" aria-label="اليوم ببابل"></div>
     <div class="bc-dock">
       <button type="button" data-bc="search">${IC.seer}<span>العرّاف</span></button>
       <button type="button" data-bc="ai">${IC.scribe}<span>الأخ الكبير</span></button>
@@ -193,7 +202,7 @@ async function mount(ctx) {
   };
   S0.cv.addEventListener("wheel", (e) => { e.preventDefault(); if (C.sky) return; C.cam.d = clamp(C.cam.d * Math.exp(e.deltaY * 0.0012), 26, 2600); }, { passive: false });
   addEventListener("pointermove", S0.pm); addEventListener("pointerup", S0.pu); addEventListener("pointercancel", S0.pu);
-  S0.resize = () => size(); addEventListener("resize", S0.resize);
+  S0.resize = () => { size(); requestAnimationFrame(reserve); }; addEventListener("resize", S0.resize);
   S0.onVis = () => { if (vis()) loop(); }; document.addEventListener("visibilitychange", S0.onVis);
   S0.onSnd = () => { sndIcon(); ambNow(); }; document.addEventListener("mucom50:babsnd", S0.onSnd);
   try {
@@ -212,7 +221,7 @@ function homeCam(yaw) {
   const r = C.root.getBoundingClientRect(), w = r.width || 390, h = r.height || 844;
   for (let d = 560; d <= 1800; d += 40) {
     const o = { t, d, yaw, pitch: HOME.pitch }, VP = viewProj(orbit(o), w, h, C.sq);
-    if (ps.every((p) => { const s = project(VP, p.at, w, h); return s && s[0] > w * 0.12 && s[0] < w * 0.88 && s[1] > h * 0.25 && s[1] < h * 0.87; })) return o;
+    if (ps.every((p) => { const s = project(VP, p.at, w, h); return s && s[0] > w * 0.12 && s[0] < w * 0.88 && s[1] > h * 0.25 && s[1] < h * 0.8; })) return o;   // تحت التحية وفوك الشرايط
   }
   return { t, d: 1400, yaw, pitch: HOME.pitch };
 }
@@ -318,8 +327,8 @@ function loop() {
 function allowed(p) { const x = C.ctx; return !p.need || (p.need === "staff" ? x.staff : p.need === "hx" ? x.hx : true); }
 function labels() {
   const L = C.root.querySelector(".bc-labels"), n = C.ctx.badge ? C.ctx.badge() : 0, B = badges(n);
-  L.innerHTML = PLACES.filter(allowed).map((p) => { const x = B[p.k]; return `<button type="button" class="bc-pl" data-place="${p.k}" style="--d:${PLACES.indexOf(p) * 60}ms">
-    <i>${IC[p.ic]}</i><span><b>${esc(p.n)}</b><small>${esc(p.s)}</small></span>${x ? `<em class="${x[2] || ""}" aria-label="${x[0]} ${x[1]}">${cune(x[0])}<span>${x[0]}</span></em>` : ""}</button>`; }).join("")
+  L.innerHTML = PLACES.filter(allowed).map((p) => { const x = B[p.k]; return `<button type="button" class="bc-pl" data-place="${p.k}" aria-label="${esc(p.n)} — ${esc(p.s)}" title="${esc(p.s)}" style="--d:${PLACES.indexOf(p) * 60}ms">
+    <i>${IC[p.ic]}${x ? `<em class="${x[2] || ""}" aria-label="${x[0]} ${x[1]}">${cune(x[0])}<span>${x[0]}</span></em>` : ""}</i><span><b>${esc(p.n)}</b><small>${esc(p.s)}</small></span></button>`; }).join("")
     + (C.map && !C.flat ? Object.entries(QN).map(([k, nm], i) => `<button type="button" class="bc-q" data-card="q_${k}" data-qk="${k}" style="--d:${i * 40}ms"><b>${esc(nm)}</b></button>`).join("")
       + GATES.map(([k], i) => `<button type="button" class="bc-q g" data-card="${k}" data-gk="${k}" style="--d:${200 + i * 40}ms">${IC.gate}<b>${esc(GN[k])}</b></button>`).join("") : "");
   const mb = C.root.querySelector('[data-bc="map"]'); if (mb) mb.setAttribute("aria-pressed", C.map ? "true" : "false");
@@ -332,30 +341,47 @@ function badges(n) {
   return o;
 }
 const GAT = Object.fromEntries(GATES);
-// كل تسمية فوك مكانها بخيط؛ إذا تغطّي وحدة ثانية (الأقرب أولى) تصعد شوية والخيط يطول — وما تطلع برّه الشاشة
+// 📍 كل مكان علامة: أيقونة مدوّرة على البناية بالضبط، واسمه سطر واحد تحتها — وإذا يركب على علامة ثانية أو على الواجهة: فوكها،
+//    وإذا بعد يركب تبقى الأيقونة بس (الاسم بالـ aria وبالدوسة). الأقرب أولى. بلا صناديق ولا خيوط.
 function place() {
   if (!C.VP) return; const r = C.root.getBoundingClientRect(), w = r.width, h = r.height, items = [], put = [];
   C.root.querySelectorAll(".bc-pl").forEach((el) => {
     const p = PLACES.find((x) => x.k === el.dataset.place), s = project(C.VP, p.at, w, h);
-    if (!s || s[0] < -40 || s[0] > w + 40 || s[1] < 70 || s[1] > h - 90) { el.style.visibility = "hidden"; return; }
-    if (!el._w) { el._w = el.offsetWidth || 112; el._h = el.offsetHeight || 42; }
-    const k = clamp(1.18 - s[2] / 3200, 0.84, 1.06);
+    if (!s || s[0] < -30 || s[0] > w + 30 || s[1] < 60 || s[1] > h - 60) { el.style.visibility = "hidden"; return; }
+    if (!el._w) { el.classList.remove("nm-off", "nm-up"); el._w = el.offsetWidth || 70; el._h = el.offsetHeight || 52; }
+    const k = clamp(1.12 - s[2] / 3600, 0.86, 1.04);
     items.push({ el, x: s[0], y: s[1], z: s[2], k, w: el._w * k, h: el._h * k });
   });
   items.sort((a, b) => a.z - b.z);
+  const R = C.res || []; for (const q of R) if (q[4] === "bot") put.push(q);
   C.root.querySelectorAll(".bc-q").forEach((el) => {
     const q = el.dataset.qk ? QUARTERS[el.dataset.qk] : null, p = q ? [q[0], 6, q[1]] : GAT[el.dataset.gk], s = p && project(C.VP, p, w, h);
     if (!s || s[0] < 0 || s[0] > w || s[1] < 80 || s[1] > h - 96) { el.style.visibility = "hidden"; return; }
     if (!el._w) el._w = el.offsetWidth || 70; const x = clamp(s[0], el._w / 2 + 6, w - el._w / 2 - 6);
     el.style.visibility = ""; el.style.transform = `translate(${(x - w / 2).toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-50%)`;
   });
+  const col = R.find((q) => q[4] === "col"), ov = (a, b, m) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+  const ui = (b) => R.some((q) => q[4] !== "bot" && ov(b, q, 0));
+  // ١) الأيقونات أول شي: كل مكان إله أيقونة على بنايته (تختفي بس إذا تحت التاريخ/التحية)
+  const P = [];
   for (const it of items) {
-    const cx = clamp(it.x, it.w / 2 + 6, w - it.w / 2 - 6), at = (st) => [cx - it.w / 2, it.y - st - it.h, cx + it.w / 2, it.y - st];
-    let st = 10;
-    for (let i = 0; i < 12 && put.some((q) => { const b = at(st); return b[0] < q[2] + 4 && b[2] > q[0] - 4 && b[1] < q[3] + 4 && b[3] > q[1] - 4; }); i++) st += 9;
-    put.push(at(st));
-    it.el.style.visibility = ""; it.el.style.setProperty("--stem", `${(st / it.k).toFixed(1)}px`);
-    it.el.style.transform = `translate(${(cx - w / 2).toFixed(1)}px,${(it.y - st).toFixed(1)}px) translate(-50%,-100%) scale(${it.k.toFixed(3)})`;
+    const M = 34 * it.k, half = Math.max(M, it.w) / 2;
+    let cx = clamp(it.x, half + 6, w - half - 6);
+    if (col && it.y - M / 2 < col[3] + 4 && cx - half < col[2] + 4) cx = Math.min(w - half - 6, col[2] + 4 + half);   // جنب عمود الأدوات: يمينه
+    const med = [cx - M / 2, it.y - M / 2, cx + M / 2, it.y + M / 2];
+    if (ui(med)) { it.el.style.visibility = "hidden"; continue; }
+    P.push({ it, cx, M, med });
+  }
+  // ٢) الأسماء: تحت الأيقونة، وإذا تركب على أيقونة/اسم/الواجهة فوكها، وإلا الأيقونة وحدها (الأقرب أولى)
+  const obst = put.concat(P.map((o) => o.med));
+  for (const { it, cx, M, med } of P) {
+    const nh = it.h - M, nw = it.w, dn = [cx - nw / 2, med[3], cx + nw / 2, med[3] + nh], up = [cx - nw / 2, med[1] - nh, cx + nw / 2, med[1]];
+    const free = (b) => !obst.some((q) => q !== med && ov(b, q, 2)) && !ui(b);
+    const mode = free(dn) ? "dn" : free(up) ? "up" : "off";
+    if (mode !== "off") obst.push(mode === "dn" ? dn : up);
+    it.el.classList.toggle("nm-up", mode === "up"); it.el.classList.toggle("nm-off", mode === "off");
+    it.el.style.visibility = "";
+    it.el.style.transform = `translate(${(cx - w / 2).toFixed(1)}px,${it.y.toFixed(1)}px) translate(-50%,${mode === "up" ? "calc(17px - 100%)" : "-17px"}) scale(${it.k.toFixed(3)})`;
   }
 }
 /* ---------- 📅 فوك: التاريخ البابلي، الختم، والتحية ---------- */
@@ -363,11 +389,11 @@ const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعا�
 function hud() {
   const b = babDate(), now = new Date(), x = C.ctx;
   const dEl = C.root.querySelector(".bc-date");
-  dEl.innerHTML = `<b><span class="bc-cn">${cune(b.day, `اليوم ${b.day}`)}</span> ${esc(b.name)}</b><small>${b.day} ${esc(b.name)} · ${WD[now.getDay()]} ${now.toLocaleDateString("ar-IQ-u-nu-latn", { day: "numeric", month: "long" })}${b.night ? " · بعد الغروب" : ""}</small>`;
+  dEl.innerHTML = `<b><span class="bc-cn">${cune(b.day, `اليوم ${b.day}`)}</span> ${b.day} ${esc(b.name)}</b><small>${WD[now.getDay()]} ${now.toLocaleDateString("ar-IQ-u-nu-latn", { day: "numeric", month: "long" })}${b.night ? " · بعد الغروب" : ""}</small>`;
   dEl.title = `${b.ak} — الشهر يبدي بأول هلال، واليوم البابلي يبدي من الغروب`;
   // 👑 التحية الأكدية (من رسائل بابل للملك — تتبدّل كل يوم)، وتحتها تحيتنا
   const [ak, ar] = helloToday(), hr = now.getHours(), g = hr < 12 ? "صباح الخير" : "مساء الخير";
-  C.root.querySelector(".bc-hello").innerHTML = `<button type="button" class="bc-hi" data-bc="hello" aria-label="${esc(ar)} — شنو هاي التحية؟"><em dir="ltr">${esc(ak)}</em><b>«${esc(ar)}»</b></button><small>${g}${x.name ? `، ${esc(x.name)}` : ""} — وين تروح اليوم ببابل؟</small>`;
+  C.root.querySelector(".bc-hello").innerHTML = `<button type="button" class="bc-hi" data-bc="hello" aria-label="${esc(ar)} — ${g}${x.name ? `، ${esc(x.name)}` : ""}. شنو هاي التحية؟"><em dir="ltr">${esc(ak)}</em><b>«${esc(ar)}»</b></button>`;
   chips();
 }
 // 🎉 أكيتو، 🏔️ زقّورتك، 🏺 طب بابل اليوم
@@ -375,9 +401,9 @@ function chips() {
   const el = C.root.querySelector(".bc-chips"); if (!el) return;
   const a = akitu(), md = medToday(), sp = C.sp && C.sp[0];
   el.innerHTML = (sp ? `<button type="button" class="bc-chip bc-ex" data-bc="exam" data-sp="${esc(sp.id)}"><i class="bc-ci">${IC.flask}</i><span><b>${esc(sp.name)}</b><small>${esc(sp.sub)}</small></span></button>` : "")
-    + (a ? `<button type="button" class="bc-chip bc-ak" data-bc="akitu">🎉<span><b>${a.fest ? (a.fest === 1 ? "موكب أكيتو طالع هسة" : "موكب أكيتو راجع هسة") : "أكيتو — رأس السنة البابلية"}</b><small>${cune(a.day)} اليوم ${a.day} من 12${a.fest ? " · دوس وشوفه" : ""}</small></span></button>` : "")
+    + (a ? `<button type="button" class="bc-chip bc-ak" data-bc="akitu"><i class="bc-ci">${IC.star}</i><span><b>${a.fest ? (a.fest === 1 ? "موكب أكيتو طالع هسة" : "موكب أكيتو راجع هسة") : "أكيتو — رأس السنة البابلية"}</b><small>${cune(a.day)} اليوم ${a.day} من 12${a.fest ? " · دوس وشوفه" : ""}</small></span></button>` : "")
     + `<button type="button" class="bc-chip bc-zg" data-bc="zig" aria-label="زقّورتك — تقدّمك"><span class="bc-zz">${C.zig || ""}</span><span><b>زقّورتك</b><small class="bc-zn">${C.zigN != null ? `${cune(C.zigN)} ${C.zigN} من 7` : "…"}</small></span></button>`
-    + `<button type="button" class="bc-chip bc-md" data-bc="med">🏺<span><b>طب بابل اليوم</b><small dir="auto">${esc(md.t)}</small></span></button>`;
+    + `<button type="button" class="bc-chip bc-md" data-bc="med"><i class="bc-ci">${IC.jar}</i><span><b>طب بابل اليوم</b><small dir="rtl">${esc(md.t)}</small></span></button>`;
   if (!C.zigP && (!C.zigAt || Date.now() - C.zigAt > 120000)) {
     C.zigP = progress().then((P) => { if (!C) return; C.zigAt = Date.now(); C.zig = zigSVG(P.all, `زقّورتك: ${tiersOf(P.all)} من 7`); C.zigN = tiersOf(P.all); const z = C.root.querySelector(".bc-zz"), zn = C.root.querySelector(".bc-zn"); if (z) z.innerHTML = C.zig; if (zn) zn.innerHTML = `${cune(C.zigN)} ${C.zigN} من 7`; })
       .catch(() => {}).finally(() => { if (C) C.zigP = null; });
@@ -387,9 +413,16 @@ function chips() {
     C.spP = import("./spot.js").then((m) => m.activeSpots()).then((L) => { if (!C) return; const was = key(C.sp); C.sp = L || []; C.spAt = Date.now(); if (key(C.sp) !== was) chips(); })
       .catch(() => {}).finally(() => { if (C) C.spP = null; });
   }
-  requestAnimationFrame(hwFit);
+  requestAnimationFrame(() => { hwFit(); reserve(); const c = C && C.root.querySelector(".bc-chips"); if (c) c.classList.toggle("ov", c.scrollWidth > c.clientWidth + 2); });
 }
-// بدون WebGL: شبكة الأماكن تبدي تحت التحية والشرايط بالضبط (مهما كثرت الشرايط)
+// المحجوز للواجهة: فوك (التاريخ، التحية، عمود الأدوات) وتحت (الشرايط وشريط الأدوات) — place() ما يحط أسماء تحتها
+function reserve() {
+  if (!C || !C.root) return; const r0 = C.root.getBoundingClientRect(), out = [];
+  const add = (sel, kind, pad = 6) => { const e = C.root.querySelector(sel); if (!e) return; const r = e.getBoundingClientRect(); if (!r.width || !r.height) return; out.push([r.left - r0.left - pad, r.top - r0.top - pad, r.right - r0.left + pad, r.bottom - r0.top + pad, kind]); };
+  add(".bc-top", "top"); add(".bc-hw", "top"); add(".bc-tools", "col"); add(".bc-chips", "bot", 4); add(".bc-dock", "bot", 4);
+  C.res = out;
+}
+// بدون WebGL: شبكة الأماكن تبدي تحت التحية بالضبط
 function hwFit() {
   if (!C || !C.flat || !C.root) return; const hw = C.root.querySelector(".bc-hw"); if (!hw) return;
   const r = hw.getBoundingClientRect(), r0 = C.root.getBoundingClientRect(); if (!r.height) return;
@@ -481,4 +514,5 @@ function skyPlace() {
 export function refresh() { if (C) { festNow(); hud(); labels(); ambNow(); } }
 // 🔊 جو المدينة (نهار/ليل حسب الشمس الحقيقية) — بس والمدينة ظاهرة والصوت شغّال
 function ambNow() { if (!C || !C.on || !FX.isOn()) return FX.amb(null); const night = C.sc && !C.flat ? C.sc.light().night > 0.5 : babDate().night; FX.amb(night ? "night" : "day"); }
-function sndIcon() { const b = C && C.root.querySelector(".bc-snd"); if (!b) return; const on = FX.isOn(); b.innerHTML = on ? IC.snd : IC.mute; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", on ? "أطفي أصوات بابل" : "شغّل أصوات بابل"); }
+function sndIcon() { const b = C && C.root.querySelector(".bc-snd"); if (!b) return; const on = FX.isOn(); b.innerHTML = on ? IC.snd : IC.mute; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", on ? "أطفي أصوات بابل" : "شغّل أصوات بابل"); b.hidden = !on; requestAnimationFrame(reserve); }
+

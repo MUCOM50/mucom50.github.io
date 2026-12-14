@@ -3,7 +3,7 @@
 //   الأقسام نفسها ما تغيّرت (نفس الكود والبيانات) — هذا الملف بس يربط التنقّل. app.js ينادي sync() ويا كل تبديل قسم.
 import * as City from "./babcity.js";
 import { IC, PLACES } from "./babcity.js";
-import { babDate, cune } from "./babcal.js";
+import { cune } from "./babcal.js";
 import { CITY as CC, CARDS, MED, medToday } from "./babdata.js";
 import { cardHTML } from "./babylon.js";
 import { TERMS, worldMap, openProgress, progress, tiersOf, zigSVG, openSeal } from "./babui.js";
@@ -101,26 +101,27 @@ function bar(tab) {
 async function menu() {
   const { openSheet, closeSheet } = await import("./ui.js"), sk = await import("./skin.js");
   const ok = (p) => !p.need || (p.need === "staff" ? CTX.staff : CTX.hx);
-  const b = babDate(), md = medToday(), nLm = City.GUIDE.reduce((a, [, ks]) => a + ks.length, 0), AC = allCards();
+  const md = medToday(), nLm = City.GUIDE.reduce((a, [, ks]) => a + ks.length, 0), AC = allCards();
   const tools = [["search", IC.seer, "العرّاف", "البحث"], ["ai", IC.scribe, "الأخ الكبير", "المساعد الذكي"], ["ink", IC.stylus, "لوحك", "دفتري"],
-    ["me", IC.house, "ختمك", "حسابي"], ["help", IC.tablet, "الدليل", "التعليمات"], ["yt", IC.seer, "يوتيوب", "شرح"], ["g", IC.seer, "كوكل", "بحث"], ["ref", IC.river, "تحديث", "آخر نسخة"]];
+    ["me", IC.seal, "ختمك", "حسابي"], ["help", IC.book, "الدليل", "التعليمات"], ["yt", IC.play, "يوتيوب", "شرح"], ["g", IC.globe, "كوكل", "بحث"], ["ref", IC.refresh, "تحديث", "آخر نسخة"]];
   const places = PLACES.filter(ok).map((p) => ({ k: p.k, n: p.n, ic: IC[p.ic] }));
+  // 🕊️ صفوف هادئة: أيقونة، اسم، وظيفته، وسهم
+  const row = (attr, ic, n, sm, cls = "") => `<button type="button" ${attr}${cls ? ` class="${cls}"` : ""}><i aria-hidden="true">${ic}</i><span><b>${n}</b>${sm ? `<small>${sm}</small>` : ""}</span><em class="bm-ch" aria-hidden="true">${IC.chev}</em></button>`;
   FX.play("seal");
   const body = openSheet(`<div class="bm">
-    <h2>الألواح</h2><p class="bm-d">${cune(b.day)} <b>${b.day} ${esc(b.name)}</b> <span>(${esc(b.ak)})</span></p>
+    <h2>الألواح</h2>
     <div class="bm-wm">${worldMap(places, tools.map(([k, i, n]) => [k, i, n]))}
-      <details class="bm-wmi"><summary>🗺️ شنو هاي الخريطة؟</summary><p>${esc(CC.worldmap.p.join(" "))}</p><p class="muted small">${esc(CC.worldmap.now)}</p>${CC.worldmap.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details></div>
+      <details class="bm-wmi"><summary>شنو هاي الخريطة؟</summary><p>${esc(CC.worldmap.p.join(" "))}</p><p class="muted small">${esc(CC.worldmap.now)}</p>${CC.worldmap.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details></div>
     <div class="bm-two">
-      <button type="button" class="bm-zig" data-go="progress"><span class="bm-zs"></span><b>زقّورتك</b><small>تقدّمك بكل مادة</small></button>
-      <button type="button" class="bm-med" data-go="med"><i aria-hidden="true">🏺</i><b>طب بابل اليوم</b><small dir="auto">${esc(md.t)}</small></button>
+      <button type="button" class="bm-zig" data-go="progress"><span class="bm-zs"></span><span><b>زقّورتك</b><small>تقدّمك بكل مادة</small></span></button>
+      <button type="button" class="bm-med" data-go="med"><i aria-hidden="true">${IC.jar}</i><span><b>طب بابل اليوم</b><small dir="rtl">${esc(md.t)}</small></span></button>
     </div>
-    <h3>أماكن بابل</h3><div class="bm-g">${PLACES.filter(ok).map((p) => `<button type="button" data-go="${p.k}"><i>${IC[p.ic]}</i><b>${esc(p.n)}</b><small>${esc(p.s)}</small></button>`).join("")}
-      <button type="button" data-go="city"><i>${IC.zig}</i><b>المدينة</b><small>من الجو</small></button></div>
-    <h3>معالم بابل <small>(${cune(nLm, String(nLm))} ${nLm} — كلها بمصادرها)</small></h3><div class="bm-lm">${City.GUIDE.map(([g, ks]) => `<details><summary>${esc(g)} <span>${ks.length}</span></summary><div class="bm-lg">${ks.map((k) => { const c = AC[k]; return c ? `<button type="button" data-lm="${k}"><i>${c.i}</i><b>${esc(c.t)}</b></button>` : ""; }).join("")}</div></details>`).join("")}</div>
-    <h3>الأدوات</h3><div class="bm-g t">${tools.map(([k, i, n, s]) => `<button type="button" data-tool="${k}"><i>${i}</i><b>${n}</b><small>${s}</small></button>`).join("")}</div>
-    <h3>أصوات بابل</h3><button type="button" class="bm-snd" data-snd aria-pressed="${FX.isOn()}"><i>${FX.isOn() ? IC.snd : IC.mute}</i><b>${FX.isOn() ? "شغّالة" : "مطفية"}</b><small>نهر وطيور وصراصير، وأوتار قيثارة وأبواب أرز بالتنقّل — تتولّد بالتلفون، بلا نت</small></button>
+    <h3>أماكن بابل</h3><div class="bm-list">${PLACES.filter(ok).map((p) => row(`data-go="${p.k}"`, IC[p.ic], esc(p.n), esc(p.s))).join("")}${row(`data-go="city"`, IC.map, "المدينة", "من الجو")}</div>
+    <h3>الأدوات</h3><div class="bm-list t">${tools.map(([k, i, n, sm]) => row(`data-tool="${k}"`, i, n, sm)).join("")}</div>
+    <h3>معالم بابل <small><span class="bm-cn">${cune(nLm, String(nLm))}</span> ${nLm} · كلها بمصادرها</small></h3><div class="bm-lm">${City.GUIDE.map(([g, ks]) => `<details><summary><b>${esc(g)}</b><span>${ks.length}</span><em class="bm-ch" aria-hidden="true">${IC.chev}</em></summary><div class="bm-lg">${ks.map((k) => { const c = AC[k]; return c ? `<button type="button" data-lm="${k}">${esc(c.t)}</button>` : ""; }).join("")}</div></details>`).join("")}</div>
+    <h3>أصوات بابل</h3><button type="button" class="bm-snd" data-snd aria-pressed="${FX.isOn()}"><i aria-hidden="true">${FX.isOn() ? IC.snd : IC.mute}</i><span><b>${FX.isOn() ? "شغّالة" : "مطفية"}</b><small>نهر وطيور وصراصير، وأوتار قيثارة وأبواب أرز بالتنقّل — تتولّد بالتلفون، بلا نت</small></span><em class="bm-sw" aria-hidden="true"></em></button>
     <h3>شكل المنصة</h3><div class="bm-sk">${sk.skinToggle("in-menu")}</div>
-    <p class="bm-n">بابل هنا بمقياسها الحقيقي ومن مصادر (Pleiades، حفريات كولدفاي، لوح إيساگيلا، نص تِنتِر): البوابات الثمانية، القصور، المعابد، الزقّورة (برج بابل)، إيساگيلا، الجسر والأسوار بأماكنها وقياساتها، والأحياء العشرة؛ وبيتك والمسلّة وبيت الآسو وسوق المرضى رمزية. دوس على أي بناية تطير الكاميرا إلها وتطلعلك قصتها ومصادرها، و🗺️ يبيّن أسماء الأحياء والبوابات، و🌌 بالليل يبيّن الكواكب والأبراج بأسمائها البابلية.</p>
+    <p class="bm-n">بابل هنا بمقياسها الحقيقي ومن مصادر (Pleiades، حفريات كولدفاي، لوح إيساگيلا، نص تِنتِر): البوابات الثمانية، القصور، المعابد، الزقّورة (برج بابل)، إيساگيلا، الجسر والأسوار بأماكنها وقياساتها، والأحياء العشرة؛ وبيتك والمسلّة وبيت الآسو وسوق المرضى رمزية. دوس على أي بناية تطير الكاميرا إلها وتطلعلك قصتها ومصادرها، وزر الخريطة يبيّن أسماء الأحياء والبوابات، وزر السما بالليل يبيّن الكواكب والأبراج بأسمائها البابلية.</p>
   </div>`, "bm-sheet");
   sk.bindSkinToggle(body);
   progress().then((P) => { const z = body.querySelector(".bm-zs"); if (z) z.innerHTML = zigSVG(P.all, `زقّورتك: ${tiersOf(P.all)} من 7`); }).catch(() => {});
