@@ -31,13 +31,36 @@ export const SITE = {
   north: LL(44.420838, 32.544023),           // القصر الشمالي
   babil: LL(44.424670, 32.565629),           // تل بابل (القصر الصيفي)
   outer: LL(44.4387476, 32.5503793),         // السور الخارجي الشرقي
+  zababa: LL(44.436979, 32.535602),          // بوابة زبابا (السور الشرقي — نقّبها كولدفاي)
+  enlil: LL(44.416392, 32.539609),           // بوابة إنليل (مقترحة: المدينة الغربية، السور الشمالي — Pedersén 2021)
+  adad: LL(44.411358, 32.525165),            // بوابة أدد (مقترحة: المدينة الغربية — Pedersén 2021)
+  shamash: LL(44.420733, 32.527),            // بوابة شمش (مقترحة: جنوب حي توبا — Pedersén 2021)
+};
+/* أحياء بابل العشرة (تِنتِر = بابل، اللوح الخامس): نقطة تمثيلية لكل حي من Pleiades (بعضها من مخطط جورج 1992) */
+export const QUARTERS = {
+  eridu: LL(44.42108445, 32.53632775), shuanna: LL(44.424226, 32.530856), kadingirra: LL(44.421146, 32.5407),
+  newcity: LL(44.426853, 32.542578), kullab: LL(44.43119, 32.54371), tee: LL(44.434117, 32.534242),
+  bablug: LL(44.413087, 32.538148), kumar: LL(44.415448, 32.532802), tuba: LL(44.418415, 32.528492), nux: LL(44.413507, 32.527972),
 };
 // الفرات أيام نبوخذنصّر: يمر غرب القصر الجنوبي وغرب الزقّورة وإيساگيلا؛ عرضه ≈ طول الجسر (123 م، كولدفاي)
 const RIV = { e: -285, w: -410 };            // حافتا النهر (x حقيقي، شرق-غرب)
 const bankA = (xTrue, B) => { const z = (B - xTrue * SN) / CN; return xTrue * CN - z * SN; };   // A على الحافة لـ B معيّن
-export const riverE = (B) => bankA(RIV.e, B), riverW = (B) => bankA(RIV.w, B);
+const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// المجرى تقديري ويمشي ويا الأدلّة: • جنب القصر الجنوبي ينحرف غرب — التحصين الغربي انبنى «بالنهر» (كولدفاي)
+//   • جنوب إيساگيلا ينحرف شرق، حتى بوابة شمش وحي توبا (من المدينة الغربية — Pleiades) يطلعون غرب النهر
+const RSH = (B) => 300 * sst(1100, 1640, B) - 85 * (sst(-20, 30, B) - sst(260, 330, B));
+export const riverE = (B) => bankA(RIV.e, B) + RSH(B), riverW = (B) => bankA(RIV.w, B) + RSH(B);
+const RN = [];   // نقاط تقسيم الضفاف (حيث المجرى ينحرف)
+for (let z = -20; z <= 30; z += 10) RN.push(z);
+for (let z = 260; z <= 330; z += 10) RN.push(z);
+for (let z = 1100; z <= 1640; z += 30) RN.push(z);
 // المدينة الداخلية (شبكة): السور الشمالي ببوابة عشتار، الشرقي ببوابة مردوخ، الجنوبي ببوابة أوراش، الغربي ببوابة الملك
 const CITY = { n: 0, e: r1(SITE.marduk[0]), s: r1(SITE.urash[1]), w: r1(SITE.king[0]) };
+// شارع الموكب (نص العرض، ونهايته الجنوبية قبل ما ينعطف للجسر) — للحياة (bablife.js)
+export const STREET = { sw: 12, z1: 945 };
+// البوابات الثمانية (للتسميات بطبقة الخريطة): [مفتاح البطاقة، النقطة فوك البوابة]
+export const GATES = [["gate", [0, 26, 6]], ["marduk", [CITY.e - 8, 24, SITE.marduk[1]]], ["zababa", [CITY.e - 8, 24, SITE.zababa[1]]], ["urash", [SITE.urash[0], 24, CITY.s - 8]],
+  ["shamash", [SITE.shamash[0], 24, CITY.s - 8]], ["adad", [SITE.adad[0], 24, CITY.s - 8]], ["king", [CITY.w + 8, 24, SITE.king[1]]], ["enlil", [SITE.enlil[0], 24, CITY.n + 8]]];
 
 /* ---------- 🎨 خامات (تترسم بالتلفون) ---------- */
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -160,11 +183,11 @@ const WALLM = { tw: 5, th: 3.2, gloss: 0.02, relief: 0.9 }, ROOFM = { tw: 9, th:
 export const EXTRA_MAT = {
   earth: { tw: 48, th: 48, gloss: 0.02, relief: 0.5 }, mud: WALLM, mud2: WALLM, mud3: WALLM, roof: ROOFM, roof2: ROOFM, roof3: ROOFM,
   court: { tw: 4, th: 4, gloss: 0.03, relief: 0.8 }, bpave: { tw: 2.64, th: 2.64, gloss: 0.03, relief: 0.9 }, field: { tw: 420, th: 420, gloss: 0.04, relief: 0.8 },
-  frond: { tw: 1, th: 1, gloss: 0.1, relief: 0, cut: 1, two: 1 }, trunk: { tw: 1, th: 1, gloss: 0.02, relief: 1.2 },
+  frond: { tw: 1, th: 1, gloss: 0.1, relief: 0, cut: 1, two: 1, sway: 1 }, trunk: { tw: 1, th: 1, gloss: 0.02, relief: 1.2 },
   roofs: { tw: 72, th: 72, gloss: 0.02, relief: 0.4 }, cren: { tw: 1.6, th: 1.6, gloss: 0.03, relief: 0.3, cut: 1, two: 1 },
   bwT: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2 }, bwP: { tw: 6.4, th: 6.4, gloss: 0.03, relief: 1.2 },
   plain: { tw: 1.32, th: 0.704, gloss: 0.04, relief: 2.0, tint: 0.8 },
-  water: { tw: 34, th: 34, gloss: 1, relief: 0.9 }, garden: { tw: 30, th: 30, gloss: 0.08, relief: 1.6 }, stone: { tw: 2.5, th: 2.5, gloss: 0.6, relief: 0.6 },
+  water: { tw: 34, th: 34, gloss: 1, relief: 0.9, wave: 1 }, garden: { tw: 30, th: 30, gloss: 0.08, relief: 1.6 }, stone: { tw: 2.5, th: 2.5, gloss: 0.6, relief: 0.6 },
 };
 // منطقة الظلال الدقيقة (خريطة الظل): القلب — من الفرات لشرق مرگس، ومن شمال البوابة لجنوب إيساگيلا
 export const SM_BOX = [-760, -2, -230, 560, 105, 1170];
@@ -210,11 +233,30 @@ export function buildBabylon(photo, opt = {}) {
     decal(x0, z0, x1, z1, Math.min(9, h * 0.55));
   };
   // بناية حول فناء (معبد، جناح قصر): 4 أجنحة + الفناء
-  const courtB = (m, x0, z0, x1, z1, h, cx0, cz0, cx1, cz1, floor = "court", top = "roof") => {
-    box(m, x0, 0, z0, x1, h, cz0, "nsewt", top); box(m, x0, 0, cz1, x1, h, z1, "nsewt", top);
-    box(m, x0, 0, cz0, cx0, h, cz1, "ewt", top); box(m, cx1, 0, cz0, x1, h, cz1, "ewt", top);
-    cren(x0, z0, x1, z0, h); cren(x1, z1, x0, z1, h); cren(x0, z1, x0, z0, h); cren(x1, z0, x1, z1, h);
-    hz(floor, cx0, cz0, cx1, cz1, 0.05); decal(x0, z0, x1, z1, Math.min(9, h * 0.55)); decal(cx0, cz0, cx1, cz1, Math.min(7, (cx1 - cx0) * 0.3), true);
+  const courtB = (m, x0, z0, x1, z1, h, cx0, cz0, cx1, cz1, floor = "court", top = "roof", y0 = 0) => {
+    const y1 = y0 + h;
+    box(m, x0, y0, z0, x1, y1, cz0, "nsewt", top); box(m, x0, y0, cz1, x1, y1, z1, "nsewt", top);
+    box(m, x0, y0, cz0, cx0, y1, cz1, "ewt", top); box(m, cx1, y0, cz0, x1, y1, cz1, "ewt", top);
+    cren(x0, z0, x1, z0, y1); cren(x1, z1, x0, z1, y1); cren(x0, z1, x0, z0, y1); cren(x1, z0, x1, z1, y1);
+    hz(floor, cx0, cz0, cx1, cz1, y0 + 0.05); if (!y0) { decal(x0, z0, x1, z1, Math.min(9, h * 0.55)); decal(cx0, cz0, cx1, cz1, Math.min(7, (cx1 - cx0) * 0.3), true); }
+  };
+  // مضلّع محدّب بجدران وسقف (التحصين الغربي)
+  const prism = (m, pts, y0, y1, top = m) => {
+    const n = pts.length; let cx = 0, cz = 0; for (const p of pts) { cx += p[0] / n; cz += p[1] / n; }
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; let nn = [dz / L, 0, -dx / L]; if (nn[0] * ((a[0] + b[0]) / 2 - cx) + nn[2] * ((a[1] + b[1]) / 2 - cz) < 0) nn = [-nn[0], 0, -nn[2]]; vw(m, a[0], a[1], b[0], b[1], y0, y1, nn); }
+    const uv = (p) => [p[0] / 9, p[1] / 9];
+    for (let i = 1; i < n - 1; i++) tri(top, [pts[0][0], y1, pts[0][1]], [pts[i][0], y1, pts[i][1]], [pts[i + 1][0], y1, pts[i + 1][1]], [0, 1, 0], uv(pts[0]), uv(pts[i]), uv(pts[i + 1]));
+  };
+  // قبو (نص اسطوانة) طوله على x — البناية المقبّبة
+  const vault = (x0, z0, x1, z1, y) => {
+    const r = (z1 - z0) / 2, zc = (z0 + z1) / 2, N = 8, U = (x1 - x0) / 1.32, arc = (i) => (Math.PI * r * i / N) / 0.704;
+    const pt = (a) => [zc - Math.cos(a) * r, y + Math.sin(a) * r];
+    for (let i = 0; i < N; i++) {
+      const a0 = Math.PI * i / N, a1 = Math.PI * (i + 1) / N, p0 = pt(a0), p1 = pt(a1), am = (a0 + a1) / 2, n = [0, Math.sin(am), -Math.cos(am)];
+      tri("plain", [x0, p0[1], p0[0]], [x1, p0[1], p0[0]], [x1, p1[1], p1[0]], n, [0, arc(i)], [U, arc(i)], [U, arc(i + 1)]);
+      tri("plain", [x0, p0[1], p0[0]], [x1, p1[1], p1[0]], [x0, p1[1], p1[0]], n, [0, arc(i)], [U, arc(i + 1)], [0, arc(i + 1)]);
+      for (const [x, sx] of [[x0, -1], [x1, 1]]) tri("plain", [x, y, zc], [x, p0[1], p0[0]], [x, p1[1], p1[0]], [sx, 0, 0], [0, 0], [p0[0] / 1.32, (p0[1] - y) / 0.704], [p1[0] / 1.32, (p1[1] - y) / 0.704]);
+    }
   };
   /* 🌴 نخلة */
   const palm = (x, z, h, lod = 1) => {
@@ -305,16 +347,18 @@ export function buildBabylon(photo, opt = {}) {
   const Nn = -240, FAR = 4200, EM = CITY.e + 14, SM = CITY.s + 14, Wc = CITY.w - 14, MW = 30;
   const eA = riverE, wA = riverW, CZ0 = 226, CZ1 = 239;
   // شرق النهر: المدينة الشرقية (الأرض مقطوعة عند القناة حتى ماي القناة يبين)
-  quad("earth", [[eA(Nn), Nn], [EM, Nn], [EM, CZ0], [eA(CZ0), CZ0]], -0.12);
+  const zs = (a, b) => [a, ...RN.filter((z) => z > a && z < b), b];
+  const strip = (m, a, b, xl, xr, y, tw = 48) => { const n = zs(a, b), X = (f, z) => (typeof f === "function" ? f(z) : f); for (let i = 0; i < n.length - 1; i++) { const z0 = n[i], z1 = n[i + 1]; quad(m, [[X(xl, z0), z0], [X(xr, z0), z0], [X(xr, z1), z1], [X(xl, z1), z1]], y, tw); } };
+  strip("earth", Nn, CZ0, eA, EM, -0.12);
   quad("earth", [[320, CZ0], [EM, CZ0], [EM, CZ1], [320, CZ1]], -0.12);
-  quad("earth", [[eA(CZ1), CZ1], [EM, CZ1], [EM, SM], [eA(SM), SM]], -0.12);
+  strip("earth", CZ1, SM, eA, EM, -0.12);
   // الخندق (شرق وجنوب) — عرضه تقدير
   quad("water", [[EM, Nn], [EM + MW, Nn], [EM + MW, SM + MW], [EM, SM + MW]], -1.2, 34);
   quad("water", [[eA(SM), SM], [EM, SM], [EM, SM + MW], [eA(SM + MW), SM + MW]], -1.2, 34);
   vw("plain", EM, Nn, EM, SM, -1.2, -0.1, [1, 0, 0]); vw("plain", EM + MW, SM + MW, EM + MW, Nn, -1.2, -0.1, [-1, 0, 0]);
   vw("plain", EM, SM, eA(SM), SM, -1.2, -0.1, [0, 0, 1]); vw("plain", eA(SM + MW), SM + MW, EM + MW, SM + MW, -1.2, -0.1, [0, 0, -1]);
   // غرب النهر
-  quad("earth", [[Wc, -20], [wA(-20), -20], [wA(SM), SM], [Wc, SM]], -0.12);
+  strip("earth", -20, SM, Wc, wA, -0.12);
   // حقول وبساتين برّه السور
   quad("field", [[eA(-FAR), -FAR], [FAR, -FAR], [FAR, Nn], [eA(Nn), Nn]], -0.1, 420);
   quad("field", [[EM + MW, Nn], [FAR, Nn], [FAR, SM + MW], [EM + MW, SM + MW]], -0.1, 420);
@@ -322,11 +366,28 @@ export function buildBabylon(photo, opt = {}) {
   quad("field", [[-FAR, -FAR], [wA(-FAR), -FAR], [wA(-20), -20], [-FAR, -20]], -0.1, 420);
   quad("field", [[-FAR, -20], [Wc, -20], [Wc, SM], [-FAR, SM]], -0.1, 420);
   quad("field", [[-FAR, SM], [wA(SM), SM], [wA(FAR), FAR], [-FAR, FAR]], -0.1, 420);
-  quad("water", [[wA(-FAR), -FAR], [eA(-FAR), -FAR], [eA(FAR), FAR], [wA(FAR), FAR]], -1.3, 34);
-  vw("plain", eA(-FAR), -FAR, eA(FAR), FAR, -1.3, -0.1, [-CN, 0, -SN]); vw("plain", wA(FAR), FAR, wA(-FAR), -FAR, -1.3, -0.1, [CN, 0, SN]);
+  strip("water", -FAR, FAR, wA, eA, -1.3, 34);
+  { const n = zs(-FAR, FAR); for (let i = 0; i < n.length - 1; i++) { const z0 = n[i], z1 = n[i + 1];
+    for (const [f, s] of [[eA, -1], [wA, 1]]) { const dx = f(z1) - f(z0), dz = z1 - z0, L = Math.hypot(dx, dz); vw("plain", f(z0), z0, f(z1), z1, -1.3, -0.1, [s * dz / L, 0, -s * dx / L]); } } }
   for (let z = -600; z < 2200; z += 100) LM("river", [Math.min(wA(z), wA(z + 100)), -1.5, z, Math.max(eA(z), eA(z + 100)), 0.2, z + 100]);
   // أرصفة الفرات (سور أرختو) جوّه المدينة: طابوق مفخور ببيتومين (كولدفاي)
-  for (const f of [eA, wA]) { const zA = CITY.n, zB = CITY.s, ax = f(zA), bx = f(zB), L = Math.hypot(bx - ax, zB - zA), cx = (ax + bx) / 2, cz = (zA + zB) / 2, ang = Math.atan2(zB - zA, bx - ax); obox("plain", cx, cz, L / 2, 3, ang, -1.3, 2.2, "plain"); }
+  const bankSeg = (f, a, b, cb) => { const n = zs(a, b); for (let i = 0; i < n.length - 1; i++) { for (let k = 0, m = Math.max(1, Math.round((n[i + 1] - n[i]) / 60)); k < m; k++) { const z0 = n[i] + (n[i + 1] - n[i]) * k / m, z1 = n[i] + (n[i + 1] - n[i]) * (k + 1) / m, ax = f(z0), bx = f(z1); cb((ax + bx) / 2, (z0 + z1) / 2, Math.hypot(bx - ax, z1 - z0), Math.atan2(z1 - z0, bx - ax)); } } };
+  bankSeg(wA, CITY.n, CITY.s, (cx, cz, L, ang) => obox("plain", cx, cz, L / 2, 3, ang, -1.3, 2.2, "plain"));
+  for (const [a, b] of [[CITY.n, 236], [1120, CITY.s]]) bankSeg(eA, a, b, (cx, cz, L, ang) => obox("plain", cx, cz, L / 2, 3, ang, -1.3, 2.2, "plain"));
+  /* 🧱 سور نبونيد على ضفة الفرات الشرقية (قدّام سور أرختو مال نبوبولاصر): عرضه 7.67 م، وأبراج عريضة (7.3 م) وضيّقة (6.3 م)
+        بالتناوب كل ~19 م، طابوقه بالقير (كولدفاي). الارتفاع تقدير. فتحة عند الجسر. */
+  { const H = 9, segs = [[236, 943], [970, 1120]];
+    for (const [a, b] of segs) {
+      bankSeg(eA, a, b, (cx, cz, L, ang) => { const nx = Math.sin(ang), nz = -Math.cos(ang); obox("plain", cx + nx * 3.84, cz + nz * 3.84, L / 2 + 0.3, 3.84, ang, -1.3, H, "roof2"); });
+      let acc = 9.5, pz = a, px = eA(a), big = true;
+      for (let z = a + 0.5; z <= b; z += 0.5) {
+        const x = eA(z); acc += Math.hypot(x - px, z - pz);
+        if (acc >= 19) { acc -= 19; const ang = Math.atan2(z - pz, x - px), nx = Math.sin(ang), nz = -Math.cos(ang), w = big ? 7.3 : 6.3; obox("plain", x + nx * 2.44, z + nz * 2.44, w / 2, 5.24, ang, -1.3, H + 3, "roof2"); big = !big; }
+        px = x; pz = z;
+      }
+      for (let z = a + 40; z < b; z += 120) lights.push(eA(z) + 4, H + 1, z);
+    }
+    LM("rwall", [Math.min(eA(236), eA(1120)) - 4, -1.3, 236, Math.max(eA(236), eA(1120)) + 10, H + 3, 1120]); }
 
   /* --- 🧱 السور الداخلي المزدوج (كولدفاي): إمگور-إنليل 6.5 م (جوّه) + نيميتي-إنليل 3.72 م (برّه)، بيناتهم 7.2 م.
          أبراج إمگور كل 18.1 م (كبير ويا صغير بالتناوب)، وأبراج نيميتي كل 20.5 م. الارتفاع تقدير (كولدفاي: 12–24 م). --- */
@@ -362,12 +423,20 @@ export function buildBabylon(photo, opt = {}) {
   };
   // المدينة الشرقية: الشمال (فتحة بوابة عشتار)، الشرق (بوابة مردوخ)، الجنوب (بوابة أوراش)
   runN(eA(CITY.n) + 6, CITY.e - 17, CITY.n, CITY.n + 17.42, [[-17, 17]]);
-  runE(CITY.n, CITY.s, CITY.e, CITY.e - 17.42, [[SITE.marduk[1] - 7, SITE.marduk[1] + 7]]);
+  runE(CITY.n, CITY.s, CITY.e, CITY.e - 17.42, [[SITE.marduk[1] - 7, SITE.marduk[1] + 7], [SITE.zababa[1] - 7, SITE.zababa[1] + 7]]);
   gateTowers(CITY.e - 17.4, SITE.marduk[1], false); LM("marduk", [CITY.e - 22, 0, SITE.marduk[1] - 16, CITY.e + 4, HI + 7, SITE.marduk[1] + 16]);
+  // بوابة زبابا: نقّبها كولدفاي (Pleiades: من مخططاته) — هنا على خط السور (الفرق عن موقعها ~45 م)
+  gateTowers(CITY.e - 17.4, SITE.zababa[1], false); LM("zababa", [CITY.e - 22, 0, SITE.zababa[1] - 16, CITY.e + 4, HI + 7, SITE.zababa[1] + 16]);
   runN(eA(CITY.s) + 6, CITY.e, CITY.s, CITY.s - 17.42, [[SITE.urash[0] - 7, SITE.urash[0] + 7]]);
   gateTowers(SITE.urash[0], CITY.s - 17.4, true); LM("urash", [SITE.urash[0] - 16, 0, CITY.s - 22, SITE.urash[0] + 16, HI + 7, CITY.s + 4]);
   // المدينة الغربية
-  runN(CITY.w, wA(CITY.n) - 6, CITY.n, CITY.n + 17.42); runE(CITY.n, CITY.s, CITY.w, CITY.w + 17.42, [[SITE.king[1] - 7, SITE.king[1] + 7]]); runN(CITY.w, wA(CITY.s) - 6, CITY.s, CITY.s - 17.42);
+  // البوابات الأربع الغربية ما انحفرت: مواقعها مقترحة (Pleiades من مخطط Pedersén 2021) — منقولة لخط السور الأقرب
+  runN(CITY.w, wA(CITY.n) - 6, CITY.n, CITY.n + 17.42, [[SITE.enlil[0] - 7, SITE.enlil[0] + 7]]);
+  gateTowers(SITE.enlil[0], CITY.n, true); LM("enlil", [SITE.enlil[0] - 16, 0, CITY.n - 4, SITE.enlil[0] + 16, HI + 7, CITY.n + 22]);
+  runE(CITY.n, CITY.s, CITY.w, CITY.w + 17.42, [[SITE.king[1] - 7, SITE.king[1] + 7]]);
+  gateTowers(CITY.w, SITE.king[1], false); LM("king", [CITY.w - 4, 0, SITE.king[1] - 16, CITY.w + 22, HI + 7, SITE.king[1] + 16]);
+  runN(CITY.w, wA(CITY.s) - 6, CITY.s, CITY.s - 17.42, [[SITE.adad[0] - 7, SITE.adad[0] + 7], [SITE.shamash[0] - 7, SITE.shamash[0] + 7]]);
+  for (const k of ["adad", "shamash"]) { gateTowers(SITE[k][0], CITY.s - 17.4, true); LM(k, [SITE[k][0] - 16, 0, CITY.s - 22, SITE[k][0] + 16, HI + 7, CITY.s + 4]); }
   // 🧱 السور الخارجي الشرقي (نبوخذنصّر): واجهة شمال-شرق 4400 م من تل بابل، جدارين 7 و7.8 م بينهم 12 م، أبراج كل 52.5 م (كولدفاي)
   { const a = SITE.babil, b0 = SITE.outer, d = [b0[0] - a[0], b0[1] - a[1]], L = Math.hypot(...d), u = [d[0] / L, d[1] / L], n = [u[1], -u[0]], ang = Math.atan2(u[1], u[0]);
     for (const [off, w] of [[0, 7], [-12 - 7.4, 7.8]]) { const cx = a[0] + u[0] * 2200 + n[0] * off, cz = a[1] + u[1] * 2200 + n[1] * off; obox("plain", cx, cz, 2200, w / 2, ang, 0, 14); }
@@ -394,14 +463,16 @@ export function buildBabylon(photo, opt = {}) {
     const xE = Math.min(P[0][0], P[3][0]) - 2, zN = Math.max(P[0][1], P[1][1]) + 2;
     const south = (x) => P[3][1] + (x - P[3][0]) * (P[2][1] - P[3][1]) / (P[2][0] - P[3][0]);
     const westZ = (x) => P[1][1] + (x - P[1][0]) * (P[2][1] - P[1][1]) / (P[2][0] - P[1][0]);
-    const courts = [[-70, 36, -22, 92, "east"], [-128, 36, -84, 92, "central"], [-196, 34, -141, 94, "main"], [-252, 38, -210, 90, "west"]];
+    const courts = [[-72, 68, -24, 118, "east"], [-128, 36, -84, 92, "central"], [-196, 34, -141, 94, "main"], [-252, 38, -210, 90, "west"], [-283, 58, -259, 100, "west2"]];
+    const VB = [-52, 28, -18, 62];   // البناية المقبّبة (≈ 34 م — كولدفاي: ربع «4 پلثرا» اللي كتبها سترابو وديودور)
+    const holes = [...courts, VB].sort((p, q) => p[1] - q[1]);
     const throne = [-194.5, 100, -142.5, 117];
     const xW = P[2][0];
     for (let x = xW + 2; x < xE; x += 6) {
       const x1 = Math.min(x + 6, xE), xm = (x + x1) / 2, zS = south(xm) - 2, z0 = xm < P[1][0] ? Math.max(zN, westZ(xm) + 2) : zN;
       if (zS - z0 < 6) continue;
       let cuts = [[z0, zS]];
-      for (const [a, b, c, d] of courts) if (xm > a && xm < c) { const s = cuts.pop(); cuts.push([s[0], b], [d, s[1]]); }
+      for (const [a, b, c, d] of holes) if (xm > a && xm < c) { const s = cuts.pop(); cuts.push([s[0], b], [d, s[1]]); }
       if (xm > throne[0] - 6 && xm < throne[2] + 6) { const s = cuts.pop(); cuts.push([s[0], throne[1] - 6], [throne[3] + 6, s[1]]); }
       for (const [a, b] of cuts) if (b - a > 1) box("bwP", x, 0, a, x1, 13, b, "nsewt", "roof2");
     }
@@ -416,6 +487,24 @@ export function buildBabylon(photo, opt = {}) {
     for (const [a, b, c, d] of courts) lights.push(a + 2, 12.5, b + 2, c - 2, 12.5, d - 2);
     lights.push(-168, 21, 110, -150, 21, 110);
     LM("palace", [xW, 0, zN, xE, 20, south(xE)]);
+    // 🏛️ البناية المقبّبة: 14 غرفة بأقبية على جانبي ممر بالنص، يحيطها سور قوي وممر ضيّق (كولدفاي) — اللي فوكها ما معروف
+    { const [a, b, c, d] = VB, H = 13, t = 3.2, yb = 7.5, cx = (a + c) / 2, pw2 = 1.8;
+      box("bwP", a, 0, b, c, H, b + t, "nsewt", "roof2"); box("bwP", a, 0, d - t, c, H, d, "nsewt", "roof2");
+      box("bwP", a, 0, b + t, a + t, H, d - t, "ewt", "roof2"); box("bwP", c - t, 0, b + t, c, H, d - t, "ewt", "roof2");
+      cren(a, b, c, b, H); cren(c, d, a, d, H); cren(a, d, a, b, H); cren(c, b, c, d, H);
+      box("plain", a + t, 0, b + t, c - t, yb, d - t, "t", "roof2");
+      const span = (d - b - 2 * t) / 7;
+      for (let i = 0; i < 7; i++) { const z0 = b + t + i * span + 0.4, z1 = z0 + span - 0.8; vault(a + t + 0.4, z0, cx - pw2, z1, yb); vault(cx + pw2, z0, c - t - 0.4, z1, yb); }
+      box("plain", cx - pw2, yb, b + t, cx + pw2, yb + 0.5, d - t, "nsewt");
+      lights.push(cx, H + 1, b - 1); LM("vaulted", [a, 0, b, c, H, d]); }
+    // 🛡️ التحصين الغربي: انبنى بمجرى الفرات غرب القصر، جدرانه 20–25 م عرض، طابوق نبوخذنصّر بالقير (كولدفاي). الشكل والارتفاع تقدير
+    { const pw = (z) => P[1][0] + (z - P[1][1]) * (P[2][0] - P[1][0]) / (P[2][1] - P[1][1]);
+      const pts = [[pw(40) - 8, 40], [pw(149) - 8, 149], [pw(149) - 8, 224], [-380, 224], [-380, 40]];
+      prism("plain", pts, 0, 14, "roof2"); for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; cren(p[0], p[1], q[0], q[1], 14); }
+      decal(-380, 40, pts[0][0], 224, 8); lights.push(-380, 15, 132, pts[1][0], 15, 224);
+      LM("outwork", [-380, 0, 40, pts[0][0], 14, 224]);
+      // ونبونيد بنى سور على ضفة النهر ينعطف غرب ويلتزق بالزاوية الجنوبية الغربية للتحصين
+      const bx = eA(236), dx = bx - -380, dz = 236 - 226; obox("plain", (-380 + bx) / 2, 231, Math.hypot(dx, dz) / 2, 3.84, Math.atan2(dz, dx), 0, 9, "roof2"); }
     // 🌴 حديقة على ضفة الفرات غرب القصر
     for (let z = 40; z < 210; z += 11) palm(eA(z) + 6 + R() * 6, z + R() * 4, 9 + R() * 5);
   }
@@ -425,6 +514,25 @@ export function buildBabylon(photo, opt = {}) {
     courtB("bwP", x0, z0, xm, z1, 13, x0 + 30, z0 + 40, xm - 30, z1 - 40, "bpave", "roof2");
     courtB("bwP", xm + 4, z0 + 14, x1, z1 - 14, 12, xm + 26, z0 + 44, x1 - 26, z1 - 44, "bpave", "roof3");
     LM("north", [x0, 0, z0, x1, 13, z1]); }
+
+  /* --- 🦁 أسد بابل: بازلت أسود (~2.6 م) أسد يدوس رجل، ما مكمّل — بالزاوية الشمالية الشرقية للقصر الرئيسي (كولدفاي) --- */
+  { const lx = -58, lz = -124;
+    box("stone", lx - 1.9, 0, lz - 0.95, lx + 1.9, 1, lz + 0.95, "nsewt", "stone");          // القاعدة (متر)
+    box("stone", lx - 1.25, 1.35, lz - 0.42, lx + 1.0, 2.2, lz + 0.42, "nsewt", "stone");     // الجسم
+    box("stone", lx + 0.85, 1.7, lz - 0.36, lx + 1.55, 2.55, lz + 0.36, "nsewt", "stone");    // الراس
+    for (const [dx, dz] of [[-1.1, -0.3], [-1.1, 0.3], [0.75, -0.3], [0.75, 0.3]]) box("stone", lx + dx - 0.16, 1, lz + dz - 0.12, lx + dx + 0.16, 1.4, lz + dz + 0.12, "nsewt", "stone");
+    box("stone", lx - 1.2, 1, lz - 0.55, lx + 0.6, 1.3, lz + 0.55, "nsewt", "stone");         // الرجل المطروح تحته
+    LM("lion", [lx - 6, 0, lz - 6, lx + 6, 4, lz + 6]); }
+  /* --- 🏯 القصر الصيفي بتل بابل: بناه نبوخذنصّر بأقصى شمال السور الخارجي، وتلّه أعلى خرائب بابل هسه (Pleiades).
+         الشكل والمقاس هنا تقريبي (التل ≈ 225 × 255 م بـ OpenStreetMap) --- */
+  { const [cx, cz] = SITE.babil, W = 170, D = 200, T = 8;
+    box("plain", cx - W / 2 - 18, 0, cz - D / 2 - 18, cx + W / 2 + 18, T, cz + D / 2 + 18, "nsewt", "roof");
+    decal(cx - W / 2 - 18, cz - D / 2 - 18, cx + W / 2 + 18, cz + D / 2 + 18, 10);
+    const xm = cx - 8;
+    courtB("bwP", cx - W / 2, cz - D / 2, xm, cz + D / 2, 12, cx - W / 2 + 24, cz - D / 2 + 34, xm - 24, cz + D / 2 - 34, "bpave", "roof2", T);
+    courtB("bwP", xm + 6, cz - D / 2 + 20, cx + W / 2, cz + D / 2 - 20, 11, xm + 28, cz - D / 2 + 50, cx + W / 2 - 22, cz + D / 2 - 50, "bpave", "roof3", T);
+    lights.push(cx, T + 13, cz - D / 2 - 1, cx - W / 2, T + 13, cz, cx + W / 2, T + 12, cz);
+    LM("summer", [cx - W / 2 - 18, 0, cz - D / 2 - 18, cx + W / 2 + 18, T + 12, cz + D / 2 + 18]); }
 
   /* --- ⛩️ المعابد (المواقع من Pleiades؛ المقاسات تقريبية إلا اللي مكتوب) --- */
   const temple = (k, c, w, d, h, court, gate = "n") => {
@@ -517,7 +625,7 @@ export function buildBabylon(photo, opt = {}) {
   // بلوكات: شرق مرگس، جنوب (شوانّا)، ومنطقة جنوب إيساگيلا، والمدينة الغربية كلها
   blocks(470, 40, CITY.e - 26, CITY.s - 26);
   blocks(SW + 8, 1110, 470, CITY.s - 26);
-  blocks(eA(1600) + 20, 1100, -SW - 8, CITY.s - 26, (x0, z0) => x0 > eA(z0) + 16);
+  blocks(Math.min(eA(1100), eA(1250)) + 20, 1100, -SW - 8, CITY.s - 26, (x0, z0, x1, z1) => x0 > Math.max(eA(z0), eA(z1)) + 16);
   // المدينة الغربية: القسم القريب من النهر (اللي يبين) بيوت، والبعيد بلوكات
   blocks(CITY.w + 26, 26, wA(0) - 20, CITY.s - 26, (x0, z0, x1, z1) => x1 < wA(z1) - 16 && x0 > wA(z0) - 560, HIQ);
   blocks(CITY.w + 26, 26, wA(0) - 20, CITY.s - 26, (x0, z0, x1, z1) => x1 < wA(z1) - 16 && x0 <= wA(z0) - 560, false);

@@ -272,8 +272,8 @@ function buildDoor(side) {
 /* =====================================================================================
    🎨 الرسم (WebGL1)
    ===================================================================================== */
-const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uVP;uniform mat4 uM;uniform mat4 uLVP;uniform float uSMo;varying vec3 vP;varying vec3 vN;varying vec2 vU;varying vec4 vS;
-void main(){vec4 w=uM*vec4(aP,1.);vec3 nw=(uM*vec4(aN,0.)).xyz;vP=w.xyz;vN=nw;vU=aU;vS=uLVP*vec4(w.xyz+normalize(nw)*uSMo,1.);gl_Position=uVP*w;}`;
+const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uVP;uniform mat4 uM;uniform mat4 uLVP;uniform float uSMo;uniform float uSway;uniform float uTm;varying vec3 vP;varying vec3 vN;varying vec2 vU;varying vec4 vS;
+void main(){vec3 q=aP;if(uSway>0.){float h=max(q.y-5.,0.);vec2 c=floor(q.xz/7.);float a=uTm*1.3+dot(c,vec2(1.7,2.3));q.xz+=vec2(sin(a),cos(a*.83))*h*.03*uSway;}vec4 w=uM*vec4(q,1.);vec3 nw=(uM*vec4(aN,0.)).xyz;vP=w.xyz;vN=nw;vU=aU;vS=uLVP*vec4(w.xyz+normalize(nw)*uSMo,1.);gl_Position=uVP*w;}`;
 const FS = `#extension GL_OES_standard_derivatives : enable
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -284,7 +284,7 @@ varying vec3 vP;varying vec3 vN;varying vec2 vU;varying vec4 vS;
 uniform sampler2D uT;uniform vec2 uTx;uniform float uGl;uniform float uRl;uniform float uTint;uniform float uCut;uniform vec3 uTc;uniform float uTwo;
 uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGnd;uniform vec3 uCam;uniform vec3 uFogC;uniform float uFog;uniform float uExp;uniform float uAOh;
 uniform vec3 uBa[12];uniform vec3 uBb[12];uniform int uNB;uniform float uSh;
-uniform sampler2D uSM;uniform float uSMk;uniform vec2 uSMt;uniform float uSMb;
+uniform sampler2D uSM;uniform float uSMk;uniform vec2 uSMt;uniform float uSMb;uniform float uWave;uniform float uTw;
 float unpk(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
 float smv(){vec3 s=vS.xyz*.5+.5;float e=max(abs(s.x-.5),abs(s.y-.5));if(e>.5||s.z>1.)return 1.;float z=s.z-uSMb,v=0.;vec2 o=uSMt*.85;
  v+=step(z,unpk(texture2D(uSM,s.xy)));v+=step(z,unpk(texture2D(uSM,s.xy+o)));v+=step(z,unpk(texture2D(uSM,s.xy-o)));
@@ -297,6 +297,7 @@ void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);if(uTwo>.5&&dot(N,uCam
  vec3 dp1=dFdx(vP),dp2=dFdy(vP);vec2 du1=dFdx(vU),du2=dFdy(vU);vec3 d2=cross(dp2,N),d1=cross(N,dp1);
  vec3 T=d2*du1.x+d1*du2.x,B=d2*du1.y+d1*du2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));
  float mip=max(length(fwidth(vU)/uTx),1.);float rl=uRl/mip;vec3 n=normalize(T*im*(h-hx)*rl+B*im*(h-hy)*rl+N);
+  if(uWave>.5){float t=uTw;n=normalize(n+vec3(sin(vP.x*.09+t*.9)*.07+sin(vP.z*.15-t*1.4)*.04,0.,cos(vP.z*.08+t*.7)*.07+sin((vP.x+vP.z)*.05+t*1.1)*.04));}
  vec3 c=pow(tx.rgb,vec3(2.2))*uTint*uTc;vec3 Vv=normalize(uCam-vP);
  float s=uSMk>.5?smv():shade(vP,N),nl=(uTwo>.5?.3+.7*max(dot(n,uL),0.):max(dot(n,uL),0.))*s;
  float gl=uGl*smoothstep(.25,.4,h);vec3 Hh=normalize(uL+Vv);float sp=pow(max(dot(n,Hh),0.),90.)*gl*s;
@@ -343,8 +344,23 @@ void main(){vec2 q=abs(vL)-vH.xy;float r=abs(vH.z),a;
  if(vH.z>0.)a=max(q.x,q.y)<0.?0.:1.-smoothstep(0.,r,length(max(q,0.)));else a=1.-smoothstep(0.,r,-max(q.x,q.y));
  a=a*a*uK*exp(-uFog*length(uCam-vW));gl_FragColor=vec4(vec3(1.-a),1.);}`;
 // نقطة ضوء دافية (مشعل) — حجمها يصغر ويا البعد
-const PL_VS = `attribute vec3 aP;uniform mat4 uVP;uniform float uK;varying float vF;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=clamp(uK*2600./gl_Position.w,2.,26.);vF=clamp(1.2-gl_Position.w/2600.,.35,1.);}`;
+const PL_VS = `attribute vec3 aP;uniform mat4 uVP;uniform float uK;uniform float uT;varying float vF;void main(){gl_Position=uVP*vec4(aP,1.);float fl=.8+.2*sin(uT*9.+aP.x*1.3+aP.z*2.1)*sin(uT*5.3+aP.z*.7);gl_PointSize=clamp(uK*2600./gl_Position.w,2.,26.)*fl;vF=clamp(1.2-gl_Position.w/2600.,.35,1.)*(.75+.25*fl);}`;
 const PL_FS = `precision mediump float;varying float vF;uniform float uA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q)*4.;float a=exp(-r*3.2)*uA*vF;gl_FragColor=vec4(vec3(1.,.72,.38)*(1.+.8*exp(-r*18.)),a);}`;
+// كل رأس: مكانه المحلي (x قدّام، y فوك، z يمين)، عموده، لونه، مساره A→B، و(سرعة، طور، ارتفاع، نوع)
+//   النوع: 0 رايح-جاي (ناس وحمير) · 1 نازل ويا الماي ويختفي بالأطراف (قفف) · 2 يدور (طيور، المسار = مركز ونصف قطر)
+const ACT_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec4 aA;attribute vec4 aB;
+uniform mat4 uVP;uniform float uT;uniform vec3 uCam;varying vec3 vN;varying vec3 vC;varying vec3 vW;
+void main(){float k=aB.w,f=fract(aB.y+uT*aB.x),s=1.,y=aB.z,far=700.;vec2 A=aA.xy,B=aA.zw,d=B-A,p,fw;vec3 l=aP;
+ if(k<.5){float g=1.-abs(1.-2.*f);p=A+d*g;fw=normalize(d)*(f<.5?1.:-1.);y+=abs(sin(uT*6.5+aB.y*40.))*.05;}
+ else if(k<1.5){p=A+d*f;fw=normalize(d);s=smoothstep(0.,.04,f)*(1.-smoothstep(.96,1.,f));float r=sin(uT*1.3+aB.y*20.)*.05;l.y+=l.z*r;far=1700.;}
+ else{float a=6.2832*f;p=A+vec2(cos(a),sin(a))*B.x;fw=vec2(-sin(a),cos(a));y+=sin(a*3.+aB.y*9.)*5.;l.y+=abs(l.z)*sin(uT*11.+aB.y*30.)*.55;far=1300.;}
+ vec2 rt=vec2(-fw.y,fw.x);float dd=length(vec3(p.x,y,p.y)-uCam);l*=s*(1.+clamp((dd-80.)/420.,0.,1.)*.8);
+ vec3 W=vec3(p.x,y,p.y)+vec3(fw.x,0.,fw.y)*l.x+vec3(0.,l.y,0.)+vec3(rt.x,0.,rt.y)*l.z;
+ vN=vec3(fw.x,0.,fw.y)*aN.x+vec3(0.,aN.y,0.)+vec3(rt.x,0.,rt.y)*aN.z;vC=aC;vW=W;
+ if(length(W-uCam)>far||s<.01){gl_Position=vec4(2.,2.,2.,1.);return;}gl_Position=uVP*vec4(W,1.);}`;
+const ACT_FS = `precision mediump float;varying vec3 vN;varying vec3 vC;varying vec3 vW;uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uFogC;uniform vec3 uEye;uniform float uFog;uniform float uExp;
+void main(){vec3 n=normalize(vN);float nl=max(dot(n,uL),0.);vec3 c=pow(vC,vec3(2.2))*(uSky*(.62+.38*max(n.y,0.))+uLc*nl);c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;
+ c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
 function prog(gl, vs, fs, attrs) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
@@ -419,7 +435,8 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
   // 🧭 المدينة مبنية على شبكة شوارع بابل (مايلة عن الشمال): نلف الشمس والقمر والنجوم بنفس الزاوية حتى الظلال صحيحة
   const skyN = (k) => { if (!q.north) return k; const c = Math.cos(q.north), sn = Math.sin(q.north), R = (v) => [v[0] * c - v[2] * sn, v[1], v[0] * sn + v[2] * c, ...v.slice(3)]; return { ...k, sun: R(k.sun), moon: R(k.moon), stars: k.stars.map(R) }; };
   let sky = skyN(skyAt(q.at || Date.now())), Lt = lighting(sky), skyT = 0;
-  let PD = null, decB = null, decN = 0;
+  let PD = null, decB = null, decN = 0, PA = null, actB = null, actN = 0;
+  if (city.actors && city.actors.length) { try { PA = prog(gl, ACT_VS, ACT_FS, ["aP", "aN", "aC", "aA", "aB"]); actB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, actB); gl.bufferData(gl.ARRAY_BUFFER, city.actors, gl.STATIC_DRAW); actN = city.actors.length / 17; } catch (e) { console.warn("[بابل] الحياة", e); PA = null; } }
   if (city.dec && city.dec.length) { try { PD = prog(gl, DEC_VS, DEC_FS, ["aP", "aN", "aU"]); decB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, decB); gl.bufferData(gl.ARRAY_BUFFER, city.dec, gl.STATIC_DRAW); decN = city.dec.length / 8; } catch (e) { console.warn("[بابل] الظل الناعم", e); PD = null; } }
   // 🌑 خريطة الظل (q.sm = المقاس، q.smBox = المنطقة): تنرسم من جهة الشمس، وتتجدد لمن الشمس تتحرك (~كل دقيقة)
   let SM = null;
@@ -484,13 +501,13 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     const di = (boxes.length - 1) * 3; bb[di + 1] = doorA > 0.5 ? -1 : DIM.archY + DIM.archR; gl.uniform3fv(u.uBa, ba); gl.uniform3fv(u.uBb, bb); gl.uniform1i(u.uNB, boxes.length); gl.uniform1f(u.uSh, q.shadows && !SM ? 1 : 0); gl.uniform1f(u.uAOh, q.aoH || 2.2);
     gl.uniform1f(u.uSMk, SM ? 1 : 0); gl.uniformMatrix4fv(u.uLVP, false, SM ? SM.VP : I); gl.uniform1f(u.uSMo, SM ? SM.o : 0);
     if (SM) { gl.uniform2f(u.uSMt, 1 / SM.N, 1 / SM.N); gl.uniform1f(u.uSMb, SM.b); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SM.tex); gl.uniform1i(u.uSM, 1); }
-    gl.uniform1i(u.uT, 0); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(u.uT, 0); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.uTm, t); gl.uniform1f(u.uTw, t);
     const stream = (b, M) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, b); for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
       gl.uniformMatrix4fv(u.uM, false, M || I);
     };
-    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); gl.uniform3fv(u.uTc, mt.tc || ONE); gl.uniform1f(u.uTwo, mt.two ? 1 : 0); };
+    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); gl.uniform1f(u.uSway, mt.sway || 0); gl.uniform1f(u.uWave, mt.wave || 0); gl.uniform3fv(u.uTc, mt.tc || ONE); gl.uniform1f(u.uTwo, mt.two ? 1 : 0); };
     for (const B of bufs) { useMat(B.m); stream(B.b); gl.drawArrays(gl.TRIANGLES, 0, B.n); }
     useMat("cedar");
     for (const d of doors) { stream(d.b, rotY(d.s < 0 ? -doorA : doorA, d.s * DIM.archR, DIM.gateD / 2)); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
@@ -502,16 +519,23 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
       gl.drawArrays(gl.TRIANGLES, 0, decN);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true);
     }
+    if (PA) {   // 🚶 الحياة
+      gl.useProgram(PA.p); const a = PA.u; gl.uniformMatrix4fv(a.uVP, false, VP); gl.uniform1f(a.uT, t); gl.uniform3fv(a.uCam, cam.e); gl.uniform3fv(a.uEye, cam.e);
+      gl.uniform3fv(a.uL, Lt.L); gl.uniform3fv(a.uLc, Lt.Lc); gl.uniform3fv(a.uSky, Lt.sky); gl.uniform3fv(a.uFogC, Lt.fog); gl.uniform1f(a.uFog, q.fog || 0.0011); gl.uniform1f(a.uExp, exp);
+      gl.bindBuffer(gl.ARRAY_BUFFER, actB); for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 68, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 68, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 68, 24); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 68, 36); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 68, 52);
+      gl.drawArrays(gl.TRIANGLES, 0, actN); gl.disableVertexAttribArray(3); gl.disableVertexAttribArray(4);
+    }
     // 🔥 مشاعل بالليل (المدينة): نقاط ضوء دافية تنطفي بالنهار
     if (PL && Lt.night > 0.12) {
       for (let i = 1; i < 3; i++) gl.disableVertexAttribArray(i);
       gl.useProgram(PL.p); gl.bindBuffer(gl.ARRAY_BUFFER, plB); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-      gl.uniformMatrix4fv(PL.u.uVP, false, VP); gl.uniform1f(PL.u.uK, h / 900); gl.uniform1f(PL.u.uA, clamp((Lt.night - 0.12) * 1.6, 0, 1) * (0.85 + 0.15 * Math.sin(t * 7.3)));
+      gl.uniformMatrix4fv(PL.u.uVP, false, VP); gl.uniform1f(PL.u.uK, h / 900); gl.uniform1f(PL.u.uT, t); gl.uniform1f(PL.u.uA, clamp((Lt.night - 0.12) * 1.6, 0, 1) * (0.85 + 0.15 * Math.sin(t * 7.3)));
       gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.drawArrays(gl.POINTS, 0, LIGHTS.length / 3); gl.disable(gl.BLEND); gl.depthMask(true);
     }
     return VP;
   }
-  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo, tris: Math.round(bufs.reduce((a, b) => a + b.n, 0) / 3) };
+  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo, tris: Math.round(bufs.reduce((a, b) => a + b.n, 0) / 3), actors: Math.round(actN / 3) };
 }
 
 /* =====================================================================================

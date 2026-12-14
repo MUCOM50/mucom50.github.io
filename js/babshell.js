@@ -4,6 +4,8 @@
 import * as City from "./babcity.js";
 import { IC, PLACES } from "./babcity.js";
 import { babDate, cune } from "./babcal.js";
+import { CITY as CC, CARDS } from "./babdata.js";
+import * as FX from "./babfx.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const $ = (s, r = document) => r.querySelector(s);
@@ -58,7 +60,7 @@ function bar(tab) {
   if (!tab) { if (el) el.hidden = true; return; }
   if (!el) {
     el = document.createElement("header"); el.id = "bab-bar"; el.className = "bb"; el.dir = "rtl";
-    el.addEventListener("click", (e) => { const b = e.target.closest("[data-bb]"); if (!b) return; if (b.dataset.bb === "city") toCity(); else if (b.dataset.bb === "menu") menu(); });
+    el.addEventListener("click", (e) => { const b = e.target.closest("[data-bb]"); if (!b) return; if (b.dataset.bb === "city") FX.doors(() => toCity(), { back: true }); else if (b.dataset.bb === "menu") menu(); });
     document.body.appendChild(el);
   }
   const [n, s, ic] = ROOMS[tab] || ["بابل", "", "gate"];
@@ -75,18 +77,23 @@ async function menu() {
   const b = babDate();
   const tools = [["search", IC.seer, "العرّاف", "البحث"], ["ai", IC.scribe, "الأخ الكبير", "المساعد الذكي"], ["ink", IC.stylus, "لوحك", "دفتري"],
     ["me", IC.house, "ختمك", "حسابي"], ["help", IC.tablet, "الدليل", "التعليمات"], ["yt", IC.seer, "يوتيوب", "شرح"], ["g", IC.seer, "كوكل", "بحث"], ["ref", IC.river, "تحديث", "آخر نسخة"]];
+  FX.play("seal");
   const body = openSheet(`<div class="bm">
     <h2>الألواح</h2><p class="bm-d">${cune(b.day)} <b>${b.day} ${esc(b.name)}</b> <span>(${esc(b.ak)})</span></p>
     <h3>أماكن بابل</h3><div class="bm-g">${PLACES.filter(ok).map((p) => `<button type="button" data-go="${p.k}"><i>${IC[p.ic]}</i><b>${esc(p.n)}</b><small>${esc(p.s)}</small></button>`).join("")}
       <button type="button" data-go="city"><i>${IC.zig}</i><b>المدينة</b><small>من الجو</small></button></div>
+    <h3>معالم بابل <small>(${City.GUIDE.reduce((a, [, ks]) => a + ks.length, 0)} — كلها بمصادرها)</small></h3><div class="bm-lm">${City.GUIDE.map(([g, ks]) => `<details><summary>${esc(g)} <span>${ks.length}</span></summary><div class="bm-lg">${ks.map((k) => { const c = CC[k] || CARDS[k]; return c ? `<button type="button" data-lm="${k}"><i>${c.i}</i><b>${esc(c.t)}</b></button>` : ""; }).join("")}</div></details>`).join("")}</div>
     <h3>الأدوات</h3><div class="bm-g t">${tools.map(([k, i, n, s]) => `<button type="button" data-tool="${k}"><i>${i}</i><b>${n}</b><small>${s}</small></button>`).join("")}</div>
+    <h3>أصوات بابل</h3><button type="button" class="bm-snd" data-snd aria-pressed="${FX.isOn()}"><i>${FX.isOn() ? IC.snd : IC.mute}</i><b>${FX.isOn() ? "شغّالة" : "مطفية"}</b><small>نهر وطيور وصراصير، وأوتار قيثارة وأبواب أرز بالتنقّل — تتولّد بالتلفون، بلا نت</small></button>
     <h3>شكل المنصة</h3><div class="bm-sk">${sk.skinToggle("in-menu")}</div>
-    <p class="bm-n">بابل هنا بمقياسها الحقيقي ومن مصادر (Pleiades، حفريات كولدفاي، لوح إيساگيلا): البوابة، القصر، معبد نابو (بيت الألواح)، الزقّورة، إيساگيلا، الجسر والأسوار بأماكنها وقياساتها؛ وبيتك والمسلّة وبيت الآسو رمزية. دوس على أي بناية تطلعلك قصتها ومصادرها.</p>
+    <p class="bm-n">بابل هنا بمقياسها الحقيقي ومن مصادر (Pleiades، حفريات كولدفاي، لوح إيساگيلا، نص تِنتِر): البوابات الثمانية، القصور، المعابد، الزقّورة، إيساگيلا، الجسر والأسوار بأماكنها وقياساتها، والأحياء العشرة؛ وبيتك والمسلّة وبيت الآسو رمزية. دوس على أي بناية تطير الكاميرا إلها وتطلعلك قصتها ومصادرها، و🗺️ يبيّن أسماء الأحياء والبوابات.</p>
   </div>`, "bm-sheet");
   sk.bindSkinToggle(body);
   body.addEventListener("click", (e) => {
-    const g = e.target.closest("[data-go]"), t = e.target.closest("[data-tool]");
-    if (g) { closeSheet(); const k = g.dataset.go; if (k === "city") toCity(); else setTimeout(() => go(k), 60); }
+    const g = e.target.closest("[data-go]"), t = e.target.closest("[data-tool]"), lm = e.target.closest("[data-lm]");
+    if (lm) { closeSheet(); City.focusOn(lm.dataset.lm); if (!City.isOn()) FX.doors(() => toCity(), { back: true }); return; }
+    if (e.target.closest("[data-snd]")) { const on = !FX.isOn(); FX.set(on); const b = body.querySelector("[data-snd]"); b.setAttribute("aria-pressed", on); b.querySelector("i").innerHTML = on ? IC.snd : IC.mute; b.querySelector("b").textContent = on ? "شغّالة" : "مطفية"; return; }
+    if (g) { closeSheet(); const k = g.dataset.go; if (k === "city") FX.doors(() => toCity(), { back: true }); else setTimeout(() => FX.doors(() => go(k)), 60); }
     if (t) {
       closeSheet(); const k = t.dataset.tool;
       setTimeout(() => {

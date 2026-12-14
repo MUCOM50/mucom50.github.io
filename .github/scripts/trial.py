@@ -25,7 +25,7 @@ W, H = 390, 844
 # ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
-    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
@@ -930,15 +930,24 @@ def j_babylon(B, ctx):
         p.wait("document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", 20, "مدينة بابل ما طلعت")
         if p.js("getComputedStyle(document.querySelector('.shell > .top')).display !== 'none' || getComputedStyle(document.querySelector('.shell > .tabs')).display !== 'none'"): raise TrialError("الهيدر أو شريط الأقسام بعدهم طالعين بوضع بابل")
         p.no_scroll("مدينة بابل"); p.shot("bab_city_dk" if dark else "bab_city")
+        # 🔊 أول مرة يسأل عن الأصوات (ما يطلع صوت فجأة)، و«لا» يحفظ الاختيار ويختفي
+        p.wait("document.querySelector('#bab-city .bx-ask [data-a]')", 6, "سؤال «أصوات بابل» ما طلع أول مرة")
+        p.click('#bab-city .bx-ask [data-a="0"]', "«لا، بعدين»"); p.wait("localStorage.getItem('mucom50.bab.snd') === '0' && !document.querySelector('#bab-city .bx-ask')", 4, "«لا» ما انحفظ أو السؤال ما اختفى")
         p.click('#bab-city [data-place="lectures"]', "«بيت الألواح»")
         p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-lectures') && (document.querySelector('#bab-bar b') || {}).textContent === 'بيت الألواح'", 10, "«بيت الألواح» ما فتح المحاضرات")
-        p.no_scroll("بيت الألواح")
+        p.no_scroll("بيت الألواح"); p.wait("!document.querySelector('#bab-doors.on')", 4, "باب الأرز علك بعد الدخول")
         p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "زر «المدينة» ما رجّع للمدينة")
         p.click('#bab-city [data-place="gate"]', "«المنادي»")
         p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-feed') && (document.querySelector('#bab-bar b') || {}).textContent === 'المنادي'", 10, "«المنادي» ما فتح التبليغات")
         p.click('#bab-bar [data-bb="menu"]', "«الألواح»"); p.wait("document.querySelector('#sheet-root.open .bm [data-go]')", 6, "«الألواح» ما انفتحت"); close_sheet(p)
         p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من «المنادي»")
         p.no_scroll("الرئيسية بـ«بابِلِم»"); p.shot("bab_home_dk" if dark else "bab_home")
+        p.click('#bab-city [data-bc="menu"]', "«الألواح» من المدينة"); p.wait("document.querySelectorAll('#sheet-root.open .bm [data-lm]').length >= 40 && document.querySelector('#sheet-root.open .bm [data-snd]')", 6, "دليل المعالم (40+) أو زر الأصوات ما طلعوا بـ«الألواح»")
+        p.click('#sheet-root.open .bm [data-snd]', "«أصوات بابل» شغّل"); p.wait("localStorage.getItem('mucom50.bab.snd') === '1' && document.querySelector('.bm [data-snd]').getAttribute('aria-pressed') === 'true'", 3, "زر الأصوات ما شغّلها")
+        p.click('#sheet-root.open .bm [data-snd]', "«أصوات بابل» أطفي"); p.wait("localStorage.getItem('mucom50.bab.snd') === '0'", 3, "زر الأصوات ما طفّاها")
+        p.click('#sheet-root.open .bm [data-lm="vaulted"]', "«البناية المقبّبة» بالدليل")
+        p.wait("(() => { const c = document.querySelector('#bab-city .bc-card:not([hidden])'); return c && c.textContent.includes('البناية المقبّبة') && c.querySelector('.bg-src a[href^=\"https://\"]'); })()", 8, "دوسة معلم بالدليل ما فتحت بطاقته بمصادرها")
+        p.no_scroll("بطاقة معلم"); p.click('#bab-city .bc-card .bg-x', "سد البطاقة"); p.wait("document.querySelector('#bab-city .bc-card').hidden", 3, "البطاقة ما تسكّرت")
         for tb, nm in (("lectures", "بيت الألواح"), ("qbank", "المسلّة"), ("info", "بيتك"), ("study", "الزقّورة")):
             p.click(f'[data-tab="{tb}"]'); p.pump(0.6); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
             if p.text("#bab-bar b") != nm: raise TrialError(f"خانة {tb} بـ«بابِلِم» شريطها مو «{nm}»: {p.text('#bab-bar b')!r}")
@@ -965,6 +974,15 @@ def j_babylon(B, ctx):
     # 🗺️ مخطط بابل الحقيقي: بوابة مردوخ عالسور الشرقي، بوابة أوراش عالجنوبي، والزقّورة بمكانها (Pleiades)، وكل معلم إله بطاقة بمصادر (م16)
     bp = p.js("(async () => { const m = await import('/js/babplan.js'), d = await import('/js/babdata.js'); const S = m.SITE, ks = ['palace','north','emah','nabu','agade','ninurta','ishara','zig','temenos','esagila','bridge','walls','marduk','urash','home','asu','stele','river']; return [S.marduk[0], S.marduk[1], S.urash[1], S.zig[0], S.zig[1], ks.filter((k) => !(d.CITY[k] && d.CITY[k].src && d.CITY[k].src.length))]; })()")
     if not (abs(bp[0] - 1021) < 15 and abs(bp[1] - 484) < 15 and abs(bp[2] - 1637) < 15 and abs(bp[3] + 345) < 15 and abs(bp[4] - 728) < 15) or bp[5]: raise TrialError(f"مخطط بابل أو بطاقاته: {bp}")
+    # 🏛️ معالم موثّقة إضافية: البوابات الثمانية (أربع بكل جهة من الفرات — ORACC)، الأحياء العشرة (تِنتِر V)، دليل المعالم كله بمصادر، وحياة المدينة
+    ex2 = p.js("""(async () => { const m = await import('/js/babplan.js'), d = await import('/js/babdata.js'), c = await import('/js/babcity.js'), L = await import('/js/bablife.js');
+      const cards = { ...d.CITY, gate: d.CARDS.gate, street: d.CARDS.street }, keys = c.GUIDE.flatMap(([, ks]) => ks);
+      const bad = keys.filter((k) => { const x = cards[k]; return !x || !x.t || !(x.p || []).length || !x.now || !(x.src || []).length || x.src.some(([t, u]) => !t || !/^https:\\/\\//.test(u)); });
+      const at = (k) => m.GATES.find(([q]) => q === k)[1];
+      const west = ['enlil', 'king', 'adad', 'shamash'].filter((k) => !(at(k)[0] < m.riverW(at(k)[2]))), east = ['gate', 'marduk', 'zababa', 'urash'].filter((k) => !(at(k)[0] > m.riverE(at(k)[2])));
+      const life = L.buildLife({ tier: 1 });
+      return [Object.keys(m.QUARTERS).length, m.GATES.length, keys.length, bad, west, east, life.length % 17 === 0 && life.length > 17 * 3000]; })()""")
+    if ex2[0] != 10 or ex2[1] != 8 or ex2[2] < 40 or ex2[3] or ex2[4] or ex2[5] or not ex2[6]: raise TrialError(f"معالم بابل الإضافية أو حياتها: {ex2}")
     # 🌙☀️ السماء الحقيقية: بدر 24/12/2026 01:28 ومحاق 9/12 00:51 (UTC)، وشمس ظهر 13/12 ببابل ≈ 34°
     fr = p.js("(async () => { const b = await import('/js/babylon.js'); const s = b.skyAt(Date.parse('2026-12-13T08:50:00Z')); return [b.skyAt(Date.parse('2026-12-24T01:28:00Z')).frac, b.skyAt(Date.parse('2026-12-09T00:51:00Z')).frac, Math.asin(s.sun[1]) * 180 / Math.PI]; })()")
     if not (fr[0] > 0.985 and fr[1] < 0.015 and 33 < fr[2] < 35.5): raise TrialError(f"حساب السماء غلط: {fr}")

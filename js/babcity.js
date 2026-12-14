@@ -5,9 +5,11 @@
 //   • بيت الألواح = معبد نابو شا خاري الحقيقي (ألواح المدرسة)، والزقّورة والقصر والبوابة والفرات حقيقيين؛ المسلّة وبيتك وبيت الآسو رمزية (البطاقات تقول).
 //   • صفر قراءات، والرسم يوكف لمن تدخل مكان أو تطلع من التطبيق.
 import { makeScene, quality, skyAt, viewProj, cardHTML, screenRay } from "./babylon.js";
-import { buildBabylon, EXTRA_TEX, EXTRA_MAT, SM_BOX, NORTH, gridV, LANDMARKS, SITE, riverE, riverW } from "./babplan.js";
+import { buildBabylon, EXTRA_TEX, EXTRA_MAT, SM_BOX, NORTH, gridV, LANDMARKS, SITE, riverE, riverW, QUARTERS, GATES } from "./babplan.js";
 import { CARDS, CITY as CCARDS } from "./babdata.js";
 import { babDate, cune } from "./babcal.js";
+import { buildLife } from "./bablife.js";
+import * as FX from "./babfx.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -28,7 +30,24 @@ export const IC = {
   scribe: S('<path d="M5 20V6.5A2.5 2.5 0 0 1 7.5 4H15l4 4v12z"/><path d="M15 4v4h4"/><path d="M8.5 11.5h7M8.5 14.5h7M8.5 17.5h4" stroke-width="1.3"/><path d="M19.5 2.5l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" fill="currentColor" stroke-width=".6"/>'),
   stylus: S('<path d="M4 20l1.2-4.2L16.5 4.5a2 2 0 0 1 3 3L8.2 18.8z"/><path d="M14.5 6.5l3 3"/><path d="M4 20h7" stroke-width="1.3"/>'),
   tablets: S('<rect x="4" y="3" width="13" height="6" rx="2"/><rect x="6" y="10" width="13" height="5.5" rx="2"/><rect x="5" y="16.5" width="13" height="5" rx="2"/>'),
+  map: S('<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>'),
+  home: S('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>'),
+  snd: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  mute: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
 };
+// 🗺️ طبقة الخريطة: الأحياء العشرة (تِنتِر V) والبوابات الثمانية
+const QN = { eridu: "إريدو", shuanna: "شوانّا", kadingirra: "كا-دِنگِرّا", newcity: "المدينة الجديدة", kullab: "كُلّاب", tee: "TE.E", bablug: "باب-لوگال-إرّا", kumar: "كومار", tuba: "توبا", nux: "nu-?-ù" };
+const GN = { gate: "عشتار", marduk: "مردوخ", zababa: "زبابا", urash: "أوراش", shamash: "شمش", adad: "أدد", king: "الملك", enlil: "إنليل" };
+// 🏛️ دليل المعالم («الألواح»): كل بطاقة موثّقة، مجمّعة
+export const GUIDE = [
+  ["البوابات والأسوار", ["gate", "street", "marduk", "zababa", "urash", "shamash", "adad", "king", "enlil", "walls", "rwall", "outwork"]],
+  ["القصور", ["palace", "vaulted", "north", "lion", "summer"]],
+  ["المعابد", ["zig", "temenos", "esagila", "emah", "nabu", "agade", "ninurta", "ishara"]],
+  ["الفرات", ["river", "bridge", "quffa", "palms"]],
+  ["الحياة اليومية", ["people"]],
+  ["الأحياء العشرة", ["q_eridu", "q_kadingirra", "q_shuanna", "q_newcity", "q_kullab", "q_tee", "q_bablug", "q_kumar", "q_tuba", "q_nux"]],
+  ["أماكن رمزية بالمنصة", ["home", "asu", "stele"]],
+];
 
 /* ---------- 📍 الأماكن ---------- */
 // at = مكان التسمية بالمشهد، cam = [عين، هدف] للطيران. need: "staff" | "hx"
@@ -85,20 +104,25 @@ export async function show(ctx) {
   if (!WANT) return hide();   // راح لمكان (أو بدّل الشكل) قبل ما تجهز المدينة: تبقى مخفية
   C.on = true; C.root.hidden = false; C.root.classList.remove("out");
   hud(); labels(); requestAnimationFrame(() => C && C.root.classList.add("in"));
+  const rising = !!C.back;
   if (C.back) { const from = C.back; C.back = null; fly(from, null, 1.0); }   // راجع من مكان: الكاميرا تطلع للجو
-  loop();
+  C.root.classList.toggle("focused", !!C.focus);
+  loop(); sndIcon(); FX.ask(C.root); ambNow();
+  if (PEND && C.sc) { const k = PEND; PEND = null; setTimeout(() => focusOn(k), rising ? 1150 : 250); }
 }
-export function hide() { WANT = false; if (!C) return; C.on = false; C.root.classList.remove("in"); C.root.hidden = true; cancelAnimationFrame(C.raf); C.raf = 0; }
+let PEND = null;   // معلم مطلوب قبل ما المدينة تطلع (من «الألواح» وانت داخل مكان)
+export function hide() { WANT = false; FX.amb(null); if (!C) return; C.on = false; C.root.classList.remove("in"); C.root.hidden = true; cancelAnimationFrame(C.raf); C.raf = 0; }
 export function destroy() {
   WANT = false; if (MOUNTING) DEAD = true;
   if (!C) return; hide(); try { C.sc?.gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {}
-  C.root.remove(); removeEventListener("resize", C.resize); removeEventListener("pointermove", C.pm); removeEventListener("pointerup", C.pu); removeEventListener("pointercancel", C.pu); document.removeEventListener("visibilitychange", C.onVis); C = null;
+  C.root.remove(); removeEventListener("resize", C.resize); removeEventListener("pointermove", C.pm); removeEventListener("pointerup", C.pu); removeEventListener("pointercancel", C.pu); document.removeEventListener("visibilitychange", C.onVis); document.removeEventListener("mucom50:babsnd", C.onSnd); FX.amb(null); C = null;
 }
 async function mount(ctx) {
   const root = document.createElement("div"); root.id = "bab-city"; root.className = "bc"; root.dir = "rtl";
   root.setAttribute("role", "region"); root.setAttribute("aria-label", "مدينة بابل — اختار مكان");
   root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="bc-vig"></div><div class="bc-labels"></div>
     <div class="bc-top"><div class="bc-date"></div><button type="button" class="bc-seal" data-bc="me" aria-label="ختمك — حسابي"></button></div>
+    <div class="bc-tools"><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
     <div class="bc-hello"></div>
     <div class="bc-dock">
       <button type="button" data-bc="search">${IC.seer}<span>العرّاف</span></button>
@@ -107,9 +131,19 @@ async function mount(ctx) {
       <button type="button" data-bc="menu">${IC.tablets}<span>الألواح</span></button>
     </div><div class="bg-card bc-card" hidden></div>`;
   document.body.appendChild(root);
-  const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 } };
+  let map0 = false; try { map0 = localStorage.getItem("mucom50.bab.map") === "1"; } catch {}
+  const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), d0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 }, map: map0, focus: null, lastCam: null };
   C = S0;
-  root.addEventListener("click", (e) => { const b = e.target.closest("[data-bc],[data-place]"); if (!b) return; e.preventDefault(); if (b.dataset.place) goPlace(b.dataset.place, C || S0); else (C || S0).ctx.go(b.dataset.bc); });
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bc],[data-place],[data-card]"); if (!b) return; e.preventDefault();
+    const S = C || S0, k = b.dataset.bc;
+    if (b.dataset.place) return goPlace(b.dataset.place, S);
+    if (b.dataset.card) return focusOn(b.dataset.card);
+    if (k === "map") return toggleMap();
+    if (k === "home") return goHome();
+    if (k === "snd") return FX.set(!FX.isOn());
+    S.ctx.go(k);
+  });
   // سحب = تلفّت، إصبعين = تقريب/تبعيد ولف، دوسة = بطاقة البناية
   const pts = new Map(); let dn = null, two = null;
   const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, ang = () => { const [a, b] = [...pts.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
@@ -120,7 +154,7 @@ async function mount(ctx) {
   });
   S0.pm = (e) => {
     if (!C || !pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (two && pts.size === 2) { C.cam.d = clamp(two.cd * two.d / Math.max(20, dist()), 180, 2600); C.cam.yaw = two.yaw - (ang() - two.a); return; }
+    if (two && pts.size === 2) { C.cam.d = clamp(two.cd * two.d / Math.max(20, dist()), 26, 2600); C.cam.yaw = two.yaw - (ang() - two.a); return; }
     if (!dn) return; dn.moved = Math.max(dn.moved, Math.hypot(e.clientX - dn.x, e.clientY - dn.y));
     C.cam.yaw = dn.yaw - (e.clientX - dn.x) * 0.005; C.cam.pitch = clamp(dn.pitch + (e.clientY - dn.y) * 0.003, 0.3, 1.32);
   };
@@ -129,14 +163,15 @@ async function mount(ctx) {
     pts.delete(e.pointerId); if (pts.size < 2) two = null; if (!pts.size) dn = null;
     if (tap) tapAt(e.clientX, e.clientY);
   };
-  S0.cv.addEventListener("wheel", (e) => { e.preventDefault(); C.cam.d = clamp(C.cam.d * Math.exp(e.deltaY * 0.0012), 180, 2600); }, { passive: false });
+  S0.cv.addEventListener("wheel", (e) => { e.preventDefault(); C.cam.d = clamp(C.cam.d * Math.exp(e.deltaY * 0.0012), 26, 2600); }, { passive: false });
   addEventListener("pointermove", S0.pm); addEventListener("pointerup", S0.pu); addEventListener("pointercancel", S0.pu);
   S0.resize = () => size(); addEventListener("resize", S0.resize);
   S0.onVis = () => { if (vis()) loop(); }; document.addEventListener("visibilitychange", S0.onVis);
+  S0.onSnd = () => { sndIcon(); ambNow(); }; document.addEventListener("mucom50:babsnd", S0.onSnd);
   try {
     const q = await quality(); S0.q = q; S0.sq = { ...q, fog: 0.00011, fovX: 40, near: 2, far: 9000, exp: 0.9, aoH: 3, north: NORTH, decK: 0.55, sm: q.tier >= 1 ? 2048 : 1024, smBox: SM_BOX, extraTex: EXTRA_TEX, extraMat: EXTRA_MAT }; size();
     // محاولة ثانية بعد لحظة: إذا WebGL ما انفتح بأول مرة (مثلاً سياق البوابة بعده ما انسدّ)
-    const mk = () => makeScene(S0.cv, S0.sq, (photo) => buildBabylon(photo, { tier: q.tier }));
+    const mk = () => makeScene(S0.cv, S0.sq, (photo) => { const B = buildBabylon(photo, { tier: q.tier }); try { B.actors = buildLife({ tier: q.tier }); } catch (e) { console.warn("[بابل] الحياة", e); } return B; });
     try { S0.sc = await mk(); } catch (e1) { console.warn("[بابل-المدينة] محاولة ثانية", e1); await new Promise((r) => setTimeout(r, 900)); S0.sc = await mk(); }
   } catch (e) { console.warn("[بابل-المدينة]", e); S0.flat = true; root.classList.add("flat"); }
   return S0;
@@ -162,22 +197,45 @@ function tapAt(x, y) {
     for (let i = 0; i < 3 && ok; i++) { const inv = 1 / (d[i] || 1e-9), ta = (b[i] - o[i]) * inv, tb = (b[i + 3] - o[i]) * inv; t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb)); ok = t1 >= t0; }
     if (ok && (!best || t0 < best.t)) best = { t: t0, k: L.k };
   }
-  if (best) openCard(best.k); else closeCard();
+  if (best) focusOn(best.k); else closeCard(true);
 }
+// 🎯 طيران لمعلم (أو حي) وفتح بطاقته: المعلم يطلع بالنص الفوكاني (البطاقة تغطي الجوّه)
+const PICK = { walls: (L) => L.b[2] < 30 && L.b[0] > 0, river: (L) => L.b[2] > 300 && L.b[2] < 600 };
+const ALIAS = { quffa: "river", palms: "river", people: "street" };   // بطاقات الحياة: الكاميرا تروح لمكانها
+export function focusOn(k) {
+  if (!C || !C.on) { PEND = k; return; }
+  if (!C.sc || C.flat) return openCard(k);
+  let t, d;
+  if (k.startsWith("q_")) { const p = QUARTERS[k.slice(2)]; if (!p) return; t = [p[0], 0, p[1]]; d = 620; }
+  else {
+    const lk = ALIAS[k] || k, all = LANDMARKS.filter((L) => L.k === lk), L = (PICK[lk] && all.find(PICK[lk])) || all[0];
+    if (!L) return openCard(k);
+    const b = L.b, sx = b[3] - b[0], sz = b[5] - b[2], sy = b[4] - b[1];
+    t = [(b[0] + b[3]) / 2, clamp(sy * 0.3, 0, 22), (b[2] + b[5]) / 2]; d = k === "lion" ? 30 : clamp(Math.max(sx, sz, sy * 1.6) * 2.1 + 60, 70, 1500);
+  }
+  const yaw = C.cam.yaw, pitch = clamp(1.0 - d / 3600, 0.62, 0.98), off = d * 0.62 * Math.cos(pitch);
+  const nc = { t: [t[0] + Math.sin(yaw) * off, t[1], t[2] + Math.cos(yaw) * off], d, yaw, pitch };
+  C.focus = k; C.root.classList.add("focused"); closeCard(true); FX.play("whoosh", { d: 0.95 }); flyCam(nc, 0.95);
+  setTimeout(() => { if (C && C.focus === k) { openCard(k); FX.play("seal"); } }, 420);
+}
+function goHome() { if (!C) return; C.focus = null; C.root.classList.remove("focused"); closeCard(true); FX.play("whoosh", { d: 1 }); if (C.sc && !C.flat) flyCam(homeCam(C.cam.yaw), 1.0); }
+function toggleMap() { FX.play("tap"); C.map = !C.map; try { localStorage.setItem("mucom50.bab.map", C.map ? "1" : "0"); } catch {} labels(); }
+// طيران بين وضعين للكاميرا الدوّارة (orbit)، ومن مكانها الحالي بالضبط
+function flyCam(nc, dur) { const a = C.lastCam || orbit(C.cam), b = orbit(nc); C.flyT = { a, b, cam: nc, t0: performance.now(), dur: dur * 1000, done: null }; C.root.classList.add("flying"); loop(); }
 function openCard(k) {
   const cards = { ...CCARDS, gate: CARDS.gate, street: CARDS.street }, el = C.root.querySelector(".bc-card"); if (!cards[k] || !el) return;
-  el.innerHTML = cardHTML(k, cards); el.hidden = false; C.root.classList.add("carded"); el.querySelector(".bg-x").onclick = closeCard;
+  el.innerHTML = cardHTML(k, cards); el.hidden = false; C.root.classList.add("carded"); el.querySelector(".bg-x").onclick = () => closeCard();
 }
-function closeCard() { const el = C && C.root.querySelector(".bc-card"); if (el && !el.hidden) { el.hidden = true; C.root.classList.remove("carded"); } }
+function closeCard(quiet) { const el = C && C.root.querySelector(".bc-card"); if (el && !el.hidden) { el.hidden = true; C.root.classList.remove("carded"); if (!quiet) FX.play("close"); } }
 function goPlace(k, S = C) {
   const p = PLACES.find((x) => x.k === k); if (!p || !S || S.flyT) return;
   if (S !== C || S.flat || !S.sc) return S.ctx.go(k);   // المشهد بعده ما جهز (أو ماكو WebGL): افتح القسم على طول
-  closeCard(); C.back = k; fly(null, p, 1.05, () => C && C.ctx.go(k));
+  closeCard(); C.back = k; FX.play("tap"); FX.play("whoosh", { d: 1.05 }); fly(null, p, 1.05, () => FX.doors(() => C && C.ctx.go(k)));
 }
 // طيران بين وضع المدينة (من الجو) ومكان
 function fly(from, to, dur, done) {
   const P = (x) => (x ? { e: x.cam[0], c: x.cam[1] } : null);
-  const a = from ? P(PLACES.find((x) => x.k === from)) : orbit(C.cam), b = to ? P(to) : orbit(C.cam);
+  const a = from ? P(PLACES.find((x) => x.k === from)) : (C.lastCam || orbit(C.cam)), b = to ? P(to) : orbit(C.cam);
   if (!a || !b) return done && done();
   C.flyT = { a, b, t0: performance.now(), dur: dur * 1000, done }; C.root.classList.add("flying"); loop();
 }
@@ -186,11 +244,11 @@ function camNow(now) {
     const f = C.flyT, k = clamp((now - f.t0) / f.dur, 0, 1), s = ease(k), hop = Math.sin(k * Math.PI) * 60 * (1 - Math.abs(f.a.e[1] - f.b.e[1]) / 400);
     const e = lerp3(f.a.e, f.b.e, s); e[1] += Math.max(0, hop);
     const c = lerp3(f.a.c, f.b.c, s);
-    if (k >= 1) { C.flyT = null; C.root.classList.remove("flying"); setTimeout(() => f.done && f.done(), 30); }
+    if (k >= 1) { C.flyT = null; C.root.classList.remove("flying"); if (f.cam) C.cam = f.cam; C.d0 = now; setTimeout(() => f.done && f.done(), 30); }
     return { e, c };
   }
-  // هدوء: الكاميرا تتمايل شوية حول المدينة
-  const drift = Math.sin((now - C.t0) / 9000) * 0.05;
+  // هدوء: الكاميرا تتمايل شوية حول المدينة (تبدي من صفر بعد كل طيران — بلا قفزة)
+  const drift = Math.sin((now - C.d0) / 9000) * 0.05;
   return orbit({ ...C.cam, yaw: C.cam.yaw + drift });
 }
 function loop() {
@@ -201,7 +259,7 @@ function loop() {
     C.raf = requestAnimationFrame(step);
     if (!C.sc) return;
     if (now - last < (C.flyT ? 15 : 33)) return; last = now;   // 30 إطار بالثانية يكفي للمدينة، والطيران أنعم
-    const cam = camNow(now);
+    const cam = camNow(now); C.lastCam = cam;
     C.VP = C.sc.draw(cam, (now - C.t0) / 1000, 0); place(cam);
   };
   C.raf = requestAnimationFrame(step);
@@ -211,8 +269,12 @@ function allowed(p) { const x = C.ctx; return !p.need || (p.need === "staff" ? x
 function labels() {
   const L = C.root.querySelector(".bc-labels"), n = C.ctx.badge ? C.ctx.badge() : 0;
   L.innerHTML = PLACES.filter(allowed).map((p) => `<button type="button" class="bc-pl" data-place="${p.k}" style="--d:${PLACES.indexOf(p) * 60}ms">
-    <i>${IC[p.ic]}</i><span><b>${esc(p.n)}</b><small>${esc(p.s)}</small></span>${p.k === "gate" && n ? `<em aria-label="${n} تبليغ جديد">${cune(n)}<span>${n}</span></em>` : ""}</button>`).join("");
+    <i>${IC[p.ic]}</i><span><b>${esc(p.n)}</b><small>${esc(p.s)}</small></span>${p.k === "gate" && n ? `<em aria-label="${n} تبليغ جديد">${cune(n)}<span>${n}</span></em>` : ""}</button>`).join("")
+    + (C.map && !C.flat ? Object.entries(QN).map(([k, nm], i) => `<button type="button" class="bc-q" data-card="q_${k}" data-qk="${k}" style="--d:${i * 40}ms"><b>${esc(nm)}</b></button>`).join("")
+      + GATES.map(([k], i) => `<button type="button" class="bc-q g" data-card="${k}" data-gk="${k}" style="--d:${200 + i * 40}ms">${IC.gate}<b>${esc(GN[k])}</b></button>`).join("") : "");
+  const mb = C.root.querySelector('[data-bc="map"]'); if (mb) mb.setAttribute("aria-pressed", C.map ? "true" : "false");
 }
+const GAT = Object.fromEntries(GATES);
 // كل تسمية فوك مكانها بخيط؛ إذا تغطّي وحدة ثانية (الأقرب أولى) تصعد شوية والخيط يطول — وما تطلع برّه الشاشة
 function place() {
   if (!C.VP) return; const r = C.root.getBoundingClientRect(), w = r.width, h = r.height, items = [], put = [];
@@ -224,6 +286,12 @@ function place() {
     items.push({ el, x: s[0], y: s[1], z: s[2], k, w: el._w * k, h: el._h * k });
   });
   items.sort((a, b) => a.z - b.z);
+  C.root.querySelectorAll(".bc-q").forEach((el) => {
+    const q = el.dataset.qk ? QUARTERS[el.dataset.qk] : null, p = q ? [q[0], 6, q[1]] : GAT[el.dataset.gk], s = p && project(C.VP, p, w, h);
+    if (!s || s[0] < 0 || s[0] > w || s[1] < 80 || s[1] > h - 96) { el.style.visibility = "hidden"; return; }
+    if (!el._w) el._w = el.offsetWidth || 70; const x = clamp(s[0], el._w / 2 + 6, w - el._w / 2 - 6);
+    el.style.visibility = ""; el.style.transform = `translate(${(x - w / 2).toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-50%)`;
+  });
   for (const it of items) {
     const cx = clamp(it.x, it.w / 2 + 6, w - it.w / 2 - 6), at = (st) => [cx - it.w / 2, it.y - st - it.h, cx + it.w / 2, it.y - st];
     let st = 10;
@@ -244,4 +312,7 @@ function hud() {
   const hr = now.getHours(), g = hr < 12 ? "صباح الخير" : "مساء الخير";
   C.root.querySelector(".bc-hello").innerHTML = `<b>${g}${x.name ? `، ${esc(x.name)}` : ""}</b><small>وين تروح اليوم ببابل؟</small>`;
 }
-export function refresh() { if (C) { hud(); labels(); } }
+export function refresh() { if (C) { hud(); labels(); ambNow(); } }
+// 🔊 جو المدينة (نهار/ليل حسب الشمس الحقيقية) — بس والمدينة ظاهرة والصوت شغّال
+function ambNow() { if (!C || !C.on || !FX.isOn()) return FX.amb(null); const night = C.sc && !C.flat ? C.sc.light().night > 0.5 : babDate().night; FX.amb(night ? "night" : "day"); }
+function sndIcon() { const b = C && C.root.querySelector(".bc-snd"); if (!b) return; const on = FX.isOn(); b.innerHTML = on ? IC.snd : IC.mute; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", on ? "أطفي أصوات بابل" : "شغّل أصوات بابل"); }
