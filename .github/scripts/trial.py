@@ -982,7 +982,7 @@ def j_babylon(B, ctx):
         p.click('#bab-city [data-place="tickets"]', "«سوق المرضى»")
         p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-tickets') && (document.querySelector('#bab-bar b') || {}).textContent === 'سوق المرضى' && (document.querySelector('#bab-bar .bb-t em') || {}).textContent === 'sūqu'", 10, "«سوق المرضى» ما فتح طلباتي (أو لوحه بلا sūqu)")
         p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من «سوق المرضى»")
-        for tb, nm in (("lectures", "بيت الألواح"), ("qbank", "المسلّة"), ("info", "بيتك"), ("study", "برج بابل")):
+        for tb, nm in (("lectures", "بيت الألواح"), ("qbank", "المسلّة"), ("info", "بيتك"), ("study", "الزقّورة")):
             p.click(f'[data-tab="{tb}"]'); p.pump(0.6); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
             if p.text("#bab-bar b") != nm: raise TrialError(f"خانة {tb} بـ«بابِلِم» شريطها مو «{nm}»: {p.text('#bab-bar b')!r}")
         p.click('[data-tab="feed"]'); p.wait("document.body.classList.contains('bab-city')", 10, "خانة الرئيسية بـ«بابِلِم» لازم تكون المدينة")

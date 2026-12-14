@@ -63,7 +63,7 @@ export const PLACES = [
   { k: "gate", n: "المنادي", s: "بوابة عشتار · التبليغات", ic: "gate", at: [0, 26, 6], cam: [[46, 44, -118], [0, 11, 4]] },
   { k: "lectures", n: "بيت الألواح", s: "معبد نابو · المحاضرات", ic: "tablet", at: [SITE.nabu[0] < -38 ? SITE.nabu[0] : -38, 16, SITE.nabu[1]] },
   { k: "qbank", n: "المسلّة", s: "بنك الأسئلة", ic: "stele", at: [60, 15, 520] },
-  { k: "study", n: "برج بابل", s: "إيتيمينانكي · الزون", ic: "zig", at: [SITE.zig[0], 100, SITE.zig[1]], cam: [[SITE.zig[0] + 150, 175, SITE.zig[1] - 230], [SITE.zig[0], 40, SITE.zig[1]]] },
+  { k: "study", n: "الزقّورة", s: "برج بابل · الزون", ic: "zig", at: [SITE.zig[0], 100, SITE.zig[1]], cam: [[SITE.zig[0] + 150, 175, SITE.zig[1] - 230], [SITE.zig[0], 40, SITE.zig[1]]] },
   { k: "info", n: "بيتك", s: "دراستي", ic: "house", at: [152, 12, 455] },
   { k: "tickets", n: "سوق المرضى", s: "sūqu · طلباتك للممثلية", ic: "market", at: [-72, 10, 955], cam: [[-12, 58, 880], [-72, 4, 955]] },
   { k: "music", n: "الفرات", s: "الموسيقى والأصوات", ic: "river", at: [RM(120), 6, 120], cam: [[RM(120) + 120, 70, 10], [RM(120), 0, 140]] },
