@@ -574,6 +574,7 @@ function renderTab() {
   setTimeout(updBack, 0);
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me" && !(S.tab === "tickets" && !S.guest)) S.tab = "feed"; // الطلبات: من زر بالرئيسية ودراستي
   const v = $("#view");
+  if (skinNow() === "babylon") babSync(); // 🏛️ نظام بابل: المدينة والأماكن بدل الهيدر والشريط — قبل رسم القسم، حتى اسم المكان يطلع فوراً حتى لو التلفون بطيء
   enter(v);
   if (S.tab === "feed") renderFeed();
   else if (S.tab === "lectures") renderLectures(v);
@@ -584,13 +585,16 @@ function renderTab() {
   else if (S.tab === "admin") renderAdmin(v);
   else renderMe();
   updateBadge();
-  if (skinNow() === "babylon") babSync(); // 🏛️ نظام بابل: المدينة والأماكن بدل الهيدر والشريط
   import("./help.js").then((m) => m.firstTip(S.tab)).catch(() => {}); // (بالمدينة تنخفي، وتطلع لمن تدخل المكان)
 }
 // 🏛️ «بابِلِم» نظام ثاني للمنصة (babshell.js): يتحمّل بس بوضع بابل
+let BABM = null;   // babshell بعد أول تحميل: نناديه على طول (مو بعد ما يخلص رسم القسم)
 function babSync() {
   const p = S.profile || {}, name = (p.officialName || p.name || "").trim().split(/\s+/)[0] || "";
-  import("./babshell.js").then((m) => m.sync({ tab: S.tab, name, full: (p.officialName || p.name || "").trim(), uid: S.user && S.user.uid, staff: !S.guest && canManage(), hx: !S.guest && (p.status === "approved" || isStaff()), guest: !!S.guest })).catch((e) => console.warn("[بابل]", e));
+  const ctx = { tab: S.tab, name, full: (p.officialName || p.name || "").trim(), uid: S.user && S.user.uid, staff: !S.guest && canManage(), hx: !S.guest && (p.status === "approved" || isStaff()), guest: !!S.guest };
+  const run = (m) => { try { const r = m.sync(ctx); if (r && r.catch) r.catch((e) => console.warn("[بابل]", e)); } catch (e) { console.warn("[بابل]", e); } };
+  if (BABM) return run(BABM);   // على طول (نفس اللحظة): اسم المكان بالشريط يتبدّل قبل ما يترسم القسم
+  import("./babshell.js").then((m) => { BABM = m; run(m); }).catch((e) => console.warn("[بابل]", e));
 }
 // حركة دخول للمحتوى الجديد (تنطفي بعد شوية حتى التحديثات الحية ما ترمش)
 export function enter(el) {

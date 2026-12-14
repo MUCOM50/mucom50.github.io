@@ -559,7 +559,7 @@ export async function renderStudyTab(v) {
     exs.push({ x, d, lecs, scoped: !!sc, r: readiness(lecs, done) || { pct: 0, cov: 0, tot: 0, rc: null } });
   }
   exs.sort((a, b) => a.x.at - b.x.at);
-  if (!v.isConnected) return;
+  if (!v.isConnected || !$("#zx-ex", v)) return;   // (محادثة المنصة 14/12) الطالب راح لخانة ثانية وهذا ينتظر: #view نفسه بس محتواه تبدّل
   if (exs.length) $("#zx-ex", v).innerHTML = `<h3 class="sx-h">جاهزيتك للامتحانات</h3><div class="zx-exs">${exs.slice(0, 4).map((e, i) => `<button class="zx-exc" data-ex="${i}" style="--h:${e.d.c.hue}">
       <div class="zx-rg" style="--p:${e.r.pct}"><b>${e.r.pct}<small>%</small></b></div>
       <div class="zx-ei"><b dir="ltr">${esc(e.x.title)}</b><small>${dleft(e.x.at)}${e.r.tot ? ` · غطيت ${e.r.cov}/${e.r.tot}` : ""}${e.r.rc != null ? ` · تذكّرت ${e.r.rc}%` : ""}</small>${e.scoped ? "" : `<em>حسب كل المادة — مادة الامتحان بعدها ما تحددت</em>`}</div></button>`).join("")}</div>
