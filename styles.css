@@ -3858,6 +3858,19 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .now-strip .px-card h3{margin:8px 0 2px;font-size:1.02rem}
 .now-strip .px-c-next{display:none}
 .px-nw{white-space:nowrap}
+/* 🕗 وقت الوجبة من تبليغ الفرع (data/exams.json: batch / t) — نفس ألوان الخانة، بدون لون جديد */
+.px-tl{white-space:normal}
+.px-upd-b{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:10px 14px;border-radius:14px;border:1px solid rgba(201,162,91,.45);background:rgba(201,162,91,.1);color:#F3EFE6;font:inherit;text-align:start;transition:transform .12s}
+.px-upd-b:active{transform:scale(.98)}
+.px-upd-b span{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.px-upd-b b{font-size:.9rem;color:#F0D9A6}
+.px-upd-b small{font-size:.74rem;line-height:1.45;color:rgba(243,239,230,.72)}
+.px-upd-b i{font-style:normal;font-weight:800;color:#C9A25B}
+.px-ts .px-tb{width:96px;font-size:.72rem;line-height:1.45}
+.px-ts .px-tb b{display:block;font-size:.76rem;color:#C9A25B}
+.px-g .px-gt{display:block;margin-top:3px;padding:2px 6px;border-radius:6px;background:#C9A25B;color:#16130C;font-style:normal;font-size:.62rem;font-weight:800;line-height:1.4}
+.px-upd p{margin:0;font-size:.88rem;line-height:1.7}
+.px-upd ul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:6px;font-size:.86rem;line-height:1.65}
 
 /* 🧫 المحطة العملية — محاكي البنچ (js/bench.js، 2026-12-10) */
 .bn{display:flex;flex-direction:column;gap:10px}

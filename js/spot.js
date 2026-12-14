@@ -118,19 +118,23 @@ async function examCtx(id) {
   const mine = L.filter((x) => (sc[ES.examKey(x)] || {}).spot === id);
   if (!mine.length) return null;
   const x = mine.find((e) => !goneOf(e)) || mine[mine.length - 1];
-  const slots = Object.entries(x.ovr || {}).map(([sub, o]) => ({ sub, date: parseD(o.date), s: +o.s, e: +o.e, room: String(o.room || "") }))
+  // b = الوجبة من تبليغ الفرع (x.batch)، t = نص خاص بالكروب (مثل «بعد انتهاء مختبر طب المجتمع»). نفس الوجبة: مختبر الأحياء أول مثل البوستر
+  const slots = Object.entries(x.ovr || {}).map(([sub, o]) => ({ sub, date: parseD(o.date), s: +o.s, e: +o.e, room: String(o.room || ""), b: +o.b || 0, t: String(o.t || "") }))
     .filter((o) => !isNaN(o.date.getTime()) && o.e > o.s)
-    .sort((a, b) => atOf(a.date, a.s) - atOf(b.date, b.s) || isPar(a.room) - isPar(b.room) || a.sub.localeCompare(b.sub));
+    .sort((a, b) => day0(a.date) - day0(b.date) || (a.b && b.b ? a.b - b.b : a.s - b.s) || isPar(a.room) - isPar(b.room) || a.sub.localeCompare(b.sub));
   return { x, sc: sc[ES.examKey(x)] || {}, slots };
 }
-const whenH = (my) => `${DAYS[my.date.getDay()]} <bdi dir="ltr">${dm(my.date)}</bdi> · <bdi class="px-nw" dir="ltr">${hh(my.s)} – ${hh(my.e)}</bdi>`;
+// 🕗 الوقت: وجبة الكروب من تبليغ الفرع (my.t — timetable.js) بدل «8:00 – 10:00» — بالتبليغ وقت البداية بس، فالنهاية ما تنعرض
+const slotH = (my) => (my.t ? `<span class="px-tl">${my.bn ? `${esc(my.bn)} · ` : ""}${esc(my.t)}</span>` : `<bdi class="px-nw" dir="ltr">${hh(my.s)} – ${hh(my.e)}</bdi>`);
+const tsH = (my) => { const t = my.ts || hh(my.s); return /^[\d:]+$/.test(t) ? `<bdi dir="ltr">${t}</bdi>` : esc(t); };
+const whenH = (my) => `${DAYS[my.date.getDay()]} <bdi dir="ltr">${dm(my.date)}</bdi> · ${slotH(my)}`;
 function cdOf(my, now = Date.now()) {
   if (!my) return null;
   const a = atOf(my.date, my.s), b = atOf(my.date, my.e), d = dDiff(a, now);
   if (now >= b) return { t: "✓ خلص امتحانك", c: "done" };
   if (now >= a) return { t: "🔴 امتحانك هسة", c: "now" };
-  if (d <= 0) return { t: `⏳ اليوم <bdi dir="ltr">${hh(my.s)}</bdi>`, c: "hot" };
-  if (d === 1) return { t: `⏳ باچر <bdi dir="ltr">${hh(my.s)}</bdi>`, c: "hot" };
+  if (d <= 0) return { t: `⏳ اليوم ${tsH(my)}`, c: "hot" };
+  if (d === 1) return { t: `⏳ باچر ${tsH(my)}`, c: "hot" };
   return { t: `⏳ باقي ${nDay(d)}`, c: d <= 3 ? "warm" : "" };
 }
 const badgeOf = (my, now = Date.now()) => {
@@ -229,7 +233,7 @@ export async function activeSpots() {
     if (!s || !s.spot || goneOf(x) || out.some((o) => o.id === s.spot)) continue;
     const d = peek(s.spot), r = d ? ready(d, stOf(s.spot)) : null, my = x.my || null;
     out.push({ id: s.spot, title: x.title, at: x.at, x, my, name: `خانة امتحان ${enOf(x.title)} العملي`,
-      sub: [my ? `موعدك ${DAYS[my.date.getDay()]} ${dm(my.date)} · ${hh(my.s)}` : "طرق الدراسة · امتحان تجريبي", r ? `جاهزيتك ${r.pct}%` : ""].filter(Boolean).join(" · ") });
+      sub: [my ? `موعدك ${DAYS[my.date.getDay()]} ${dm(my.date)} · ${my.ts || hh(my.s)}` : "طرق الدراسة · امتحان تجريبي", r ? `جاهزيتك ${r.pct}%` : ""].filter(Boolean).join(" · ") });
   }
   return out;
 }
@@ -244,7 +248,7 @@ export async function hubCard(el) {
   el.innerHTML = `<article class="px-card" id="px-card" tabindex="0" role="button">
     <div class="px-c-top"><span class="px-badge">🧫 ${badgeOf(my)}</span>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
     <h3>الامتحان العملي ${ar ? `<span>${esc(lil(ar))}</span>` : `<bdi dir="ltr">${esc(x.title)}</bdi>`}</h3>
-    <div class="px-c-when">📍 ${my ? `موعدك <b>${whenH(my)}</b>${my.room ? `<small>${esc(my.room)}</small>` : ""}` : `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} <bdi dir="ltr">${dm(x.st)} – ${dm(x.en)}</bdi><small>كل كروب بموعده — شوف التوزيع بالخانة</small>`}</div>
+    <div class="px-c-when">📍 ${my ? `موعدك <b>${whenH(my)}</b>${my.room ? `<small>${esc(my.room)}</small>` : ""}${my.t && x.notice ? `<small>📢 حسب تبليغ الفرع <bdi dir="ltr">${dm(parseD(x.notice.date))}</bdi></small>` : ""}` : `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} <bdi dir="ltr">${dm(x.st)} – ${dm(x.en)}</bdi><small>كل كروب بموعده — شوف التوزيع بالخانة</small>`}</div>
     ${r ? `<div class="px-prog"><div class="px-pbar"><i style="width:${r.pct}%"></i></div><b>جاهزيتك <bdi dir="ltr">${r.pct}%</bdi></b></div>` : ""}
     ${nx ? `<p class="px-c-next">الخطوة الجاية: <b>${esc(nx.t)}</b></p>` : ""}
     <div class="px-c-act"><button class="btn primary" type="button">${rs ? "كمّل الامتحان ←" : r && r.pct ? "كمّل التحضير ←" : "افتح خانة الامتحان ←"}</button></div></article>`;
@@ -369,6 +373,7 @@ function home() {
       <h2>الامتحان العملي${ar ? ` <span>${esc(lil(ar))}</span>` : ""}</h2>
       <p class="px-en" dir="ltr">${esc(enOf(D.title || (EX && EX.x.title) || ""))} Practical · ${esc(labRange())} · 10 Stations</p>
       ${myBox(my, cd, sub)}
+      ${EX && EX.x.notice && !over ? `<button class="px-upd-b" data-go="info:upd"><span><b>📢 تبليغ الفرع <bdi dir="ltr">${dm(parseD(EX.x.notice.date))}</bdi></b><small>الوقت والملاحظات — اقراها قبل امتحانك</small></span><i aria-hidden="true">←</i></button>` : ""}
       <div class="px-rd"><div class="px-ring" style="--p:${r.pct}"><b>${r.pct}<small>%</small></b></div>
         <div><b>جاهزيتك</b><small>عرفت <bdi dir="ltr">${ok}/${sp.length}</bdi> صورة · <bdi dir="ltr">Oral ${oOk}/${D.oral.length}</bdi> · <bdi dir="ltr">Handling ${hOk}/${HI.length}</bdi>${last ? ` · آخر تجريبي <bdi dir="ltr">${last.pct != null ? `${last.pct}%` : `${last.sc}/10`}</bdi>` : ""}</small></div></div>
       ${over ? `<p class="px-over">✓ خلص امتحانك — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button class="px-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(nx.t)}</b></span><i aria-hidden="true">←</i></button>`}
@@ -486,7 +491,7 @@ function planView(back = home) {
     let body = "";
     if (dd.kind === "learn") body = dd.labs.map((l) => planLab(l, y)).join("") + (dd.both ? reviewTasks(D, y, t).map(taskRow).join("") : "");
     else if (dd.kind === "review") body = reviewTasks(D, y, t).map(taskRow).join("");
-    else body = `<p class="px-exn">☀️ لا تبدي شي جديد يوم الامتحان: راجع المهم وأغلاطك بس، واطلع بوقتك.</p>${reviewTasks(D, y, t).filter((q) => q.go !== "mock").map(taskRow).join("")}<p class="px-exw">📍 <bdi dir="ltr">${hh(my.s)} – ${hh(my.e)}</bdi>${my.room ? ` · ${esc(my.room)}` : ""}</p>`;
+    else body = `<p class="px-exn">☀️ لا تبدي شي جديد يوم الامتحان: راجع المهم وأغلاطك بس، واطلع بوقتك.</p>${reviewTasks(D, y, t).filter((q) => q.go !== "mock").map(taskRow).join("")}<p class="px-exw">📍 ${slotH(my)}${my.room ? ` · ${esc(my.room)}` : ""}</p>`;
     return `<section class="px-day ${i === 0 ? "now" : ""} ${dd.kind}"><header><b>${lbl}</b><small>${dn <= 1 ? `${DAYS[new Date(t).getDay()]} ` : ""}<bdi dir="ltr">${dm(new Date(t))}</bdi></small><em>${tag}</em></header>${body}</section>`;
   };
   view(`${bar("🗓️ خطتي لحد الامتحان")}
@@ -507,23 +512,29 @@ const FMT0 = [
   { i: "🔁", t: "تبدي من المحطة اللي توكف عندها وتمشي ويه السهم لحد المحطة اللي قبلها (بديت بـ 4؟ تخلص بـ 3). كل جواب بخانة رقم محطته" },
   { i: "☕", t: "بيها 2–3 محطات استراحة تقريباً" }
 ];
-function distH(L, me) {
+// الأيام اللي بيها وجبات من تبليغ الفرع (o.b ← batch): عنوان الوجبة ووقتها مثل البوستر، والكروب اللي إله نص خاص (o.t) يبين تحت رمزه
+function distH(L, me, BT = {}) {
   const days = new Map();
-  L.forEach((o) => { const k = day0(o.date); if (!days.has(k)) days.set(k, new Map()); const T = days.get(k), kk = `${o.s}|${o.e}`; if (!T.has(kk)) T.set(kk, []); T.get(kk).push(o); });
+  L.forEach((o) => { const k = day0(o.date); if (!days.has(k)) days.set(k, new Map()); const T = days.get(k), kk = o.b && BT[o.b] ? `b${o.b}` : `${o.s}|${o.e}`; if (!T.has(kk)) T.set(kk, []); T.get(kk).push(o); });
+  const head = (o) => { const b = o.b && BT[o.b]; return b ? `<p class="px-tb"><b>${esc(b.n || "")}</b>${b.t ? (/^[\d:]+$/.test(b.t) ? `<bdi dir="ltr">${esc(b.t)}</bdi>` : esc(b.t)) : ""}</p>` : `<p dir="ltr">${hh(o.s)} – ${hh(o.e)}</p>`; };
   return `<div class="px-dist">${[...days.entries()].map(([k, T]) => {
     const d = new Date(k), mine = [...T.values()].flat().some((o) => o.sub === me);
     return `<div class="px-dd ${mine ? "me" : ""}"><div class="px-dh"><b>${DAYS[d.getDay()]}</b><small dir="ltr">${dm(d)}</small></div>
-      ${[...T.values()].map((G) => `<div class="px-ts"><p dir="ltr">${hh(G[0].s)} – ${hh(G[0].e)}</p><div class="px-gs">${G.map((o) => `<span class="px-g ${isPar(o.room) ? "par" : "mic"} ${o.sub === me ? "me" : ""}"><b dir="ltr">${esc(o.sub)}</b><small>${esc(o.room.replace(/^مختبر\s+/, ""))}</small>${o.sub === me ? "<i>انت</i>" : ""}</span>`).join("")}</div></div>`).join("")}</div>`;
+      ${[...T.values()].map((G) => `<div class="px-ts">${head(G[0])}<div class="px-gs">${G.map((o) => `<span class="px-g ${isPar(o.room) ? "par" : "mic"} ${o.sub === me ? "me" : ""}"><b dir="ltr">${esc(o.sub)}</b><small>${esc(o.room.replace(/^مختبر\s+/, ""))}</small>${o.t ? `<em class="px-gt">${esc(o.t)}</em>` : ""}${o.sub === me ? "<i>انت</i>" : ""}</span>`).join("")}</div></div>`).join("")}</div>`;
   }).join("")}</div>`;
 }
+// 📢 تبليغ الفرع عن الامتحان (x.notice بـ data/exams.json): يبين بالخانة بس — مو تبليغ بالمنصة
+const noticeH = (n) => `<section class="px-sec px-upd" id="px-s-upd"><h3>📢 تبليغ الفرع <small><bdi dir="ltr">${dm(parseD(n.date))}</bdi></small></h3>
+  ${n.head ? `<p>${esc(n.head)}</p>` : ""}${(n.items || []).length ? `<ul>${n.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}</section>`;
 function infoView(sec = "", back = home) {
   put((x) => { if (!x.rd) x.rd = Date.now(); });
   const my = EX && EX.x.my, sub = (S.profile && S.profile.subgroup) || "", cd = cdOf(my), sc = (EX && EX.sc) || {};
   const fmt = (Array.isArray(sc.fmt) && sc.fmt.length ? sc.fmt : FMT0).slice(0, 10), rooms = [...new Set(((EX && EX.slots) || []).map((o) => o.room).filter(Boolean))].sort((a, b) => isPar(a) - isPar(b));
   view(`${bar("📋 تفاصيل الامتحان")}
     ${my ? `<section class="px-sec" id="px-s-me"><h3>📍 موعدك</h3><div class="px-myc"><div><strong>${whenH(my)}</strong><span>${my.room ? `${esc(my.room)} · ` : ""}كروب <bdi dir="ltr">${esc(sub)}</bdi></span></div>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
-      <button class="btn sm" id="px-ics">📅 ضيف موعدي لتقويم التلفون</button></section>` : ""}
-    <section class="px-sec" id="px-s-dist"><h3>🗓️ توزيع المجاميع على المختبرات</h3>${EX && EX.slots.length ? `${distH(EX.slots, sub)}<p class="px-leg">${rooms.map((rm) => `<span><i class="${isPar(rm) ? "par" : "mic"}"></i>${esc(rm)}</span>`).join("")}</p>` : `<p class="muted">توزيع المجاميع بعده ما نزل — أول ما ينزل يطلع هنا ويّا موعدك.</p>`}</section>
+      <button class="btn sm" id="px-ics">📅 ضيف موعدي لتقويم التلفون</button>${EX.x.notice ? `<p class="muted small">ضفته للتقويم قبل تبليغ <bdi dir="ltr">${dm(parseD(EX.x.notice.date))}</bdi>؟ احذفه وضيفه من جديد حتى يصير بالوقت الجديد.</p>` : ""}</section>` : ""}
+    ${EX && EX.x.notice ? noticeH(EX.x.notice) : ""}
+    <section class="px-sec" id="px-s-dist"><h3>🗓️ توزيع المجاميع على المختبرات</h3>${EX && EX.slots.length ? `${distH(EX.slots, sub, EX.x.batch || {})}<p class="px-leg">${rooms.map((rm) => `<span><i class="${isPar(rm) ? "par" : "mic"}"></i>${esc(rm)}</span>`).join("")}</p>` : `<p class="muted">توزيع المجاميع بعده ما نزل — أول ما ينزل يطلع هنا ويّا موعدك.</p>`}</section>
     <section class="px-sec" id="px-s-fmt"><h3>📝 شكل الامتحان</h3><ul class="px-fmt">${fmt.map((f) => `<li><span aria-hidden="true">${esc(f.i || "•")}</span><span dir="auto">${esc(f.t || "")}</span></li>`).join("")}</ul></section>
     <section class="px-sec" id="px-s-mat"><h3>📚 المادة <small>${nLab(labsOf(D).length)}</small></h3><div class="px-mat">${labsOf(D).map((l) => `<button data-go="lab:${l}"><b dir="ltr">Lab ${l}</b><span dir="ltr">${esc(D.labs[l] || "")}</span></button>`).join("")}</div>${sc.note ? `<p class="px-note" dir="auto">${esc(sc.note)}</p>` : ""}</section>
     ${hintsBox(true)}`, back);

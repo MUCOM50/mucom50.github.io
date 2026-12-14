@@ -536,6 +536,61 @@ def j_ospe(B, ctx):
     p.wait("document.querySelectorAll('#sheet-root .os-ain').length === 4", 12, "ملاحظات «صحّحلي» ما رجعت ويا الورقة")
     p.errors("خانة العملي")
 
+# 🕗 بيانات امتحان مخترعة بدل data/exams.json (تنحط قبل ما تنفتح الصفحة) — الرحلة ما تعتمد على جدول الفصل الحقيقي
+FETCH_EXAMS_JS = r"""(() => { const X = %s, F = window.fetch; window.fetch = function (u) { const s = typeof u === 'string' ? u : (u && u.url) || '';
+  if (/(^|\/)data\/exams\.json(\?|$)/.test(s)) return Promise.resolve(new Response(JSON.stringify(X), { headers: { 'content-type': 'application/json' } }));
+  return F.apply(this, arguments); }; })();"""
+
+@journey("slots", "🕗 موعد الكروب من تبليغ الفرع: الوجبة ووقتها ونص الكروب الخاص بدل «8:00–10:00» (الرئيسية، الخانة، التوزيع، الخطة، دراستي، المساعد) + تبليغ الفرع بالخانة")
+def j_slots(B, ctx):
+    d = (datetime.now(BG) + timedelta(days=1)).strftime("%Y-%m-%d")   # باچر: الامتحان جاي — الطالب التجريبي كروب A3
+    X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Practical", "start": d, "end": d, "dist": True,
+         "ovr": {"B1": {"date": d, "s": 8, "e": 10, "room": "مختبر الأحياء المجهرية", "b": 1}, "B6": {"date": d, "s": 8, "e": 10, "room": "مختبر الطفيليات", "b": 1},
+                 "A3": {"date": d, "s": 10, "e": 12, "room": "مختبر الأحياء المجهرية", "b": 2, "t": "Trial: بعد انتهاء مختبر ثاني", "ts": "Trial: بعد المختبر"},
+                 "B5": {"date": d, "s": 9, "e": 12, "room": "مختبر الطفيليات", "b": 2}},
+         "batch": {"1": {"n": "Trial الوجبة الأولى", "t": "8:00"}, "2": {"n": "Trial الوجبة الثانية", "t": "Trial: بعد انتهاء الأولى (9:00 تقريباً)", "ts": "9:00 تقريباً"}},
+         "notice": {"date": d, "head": "Trial: تبليغ الفرع عن وقت الامتحان.", "items": ["Trial note one.", "Trial note two."]}}]}
+    p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
+    login(p, "student"); seed(p, "qbank/_spot_tr1", HUB)
+    sc = {"scopes": {f"{d}|Trial Practical": {"spot": "tr1", "secs": [], "note": ""}}}
+    seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
+    old = lambda t: "10:00" in t or "12:00" in t   # الساعة القديمة/النهاية ما تنكتب للطالب
+    mine, two = "Trial: بعد انتهاء مختبر ثاني", "Trial الوجبة الثانية"
+    # 🏠 بطاقة «مهم هسة»
+    p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.wait(f"((document.querySelector('#prcard') || {{}}).innerText || '').includes({json.dumps(mine)})", 15, "بطاقة الخانة بالرئيسية ما بيها وقت الكروب من التبليغ")
+    t = p.text("#prcard") or ""
+    if old(t) or two not in t: raise TrialError("بطاقة الرئيسية: " + t[:160])
+    # 🧫 الخانة: موعدي + «📢 تبليغ الفرع» ← التفاصيل (التبليغ، التوزيع بالوجبات، نص الكروب الخاص)
+    p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1'); return 1; })()")
+    p.wait("document.querySelector('#stn .px-me') && document.querySelector('#stn .px-upd-b')", 15, "الخانة: موعدي أو زر تبليغ الفرع ما طلع")
+    t = p.text("#stn .px-me") or ""
+    if mine not in t or old(t): raise TrialError("موعدي بالخانة: " + t[:160])
+    p.no_scroll("الخانة (وقت الوجبة)"); p.shot("slots_hub")
+    p.click("#stn .px-upd-b", "زر «📢 تبليغ الفرع»")
+    p.wait("document.querySelector('#stn #px-s-upd li') && document.querySelector('#stn .px-tb')", 10, "تبليغ الفرع أو عناوين الوجبات ما طلعت بالتفاصيل")
+    if "Trial note two." not in (p.text("#stn #px-s-upd") or ""): raise TrialError("تبليغ الفرع ناقص: " + (p.text("#stn #px-s-upd") or "")[:160])
+    t = p.text("#stn #px-s-dist") or ""
+    for w in ("Trial الوجبة الأولى", two, mine, "9:00 تقريباً"):
+        if w not in t: raise TrialError(f"التوزيع ما بيه «{w}»: " + t[:200])
+    if old(t): raise TrialError("التوزيع بعده يكتب الساعة القديمة: " + t[:200])
+    p.no_scroll("تفاصيل الامتحان (التبليغ والوجبات)"); p.shot("slots_info"); close_sheet(p)
+    p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1', { to: 'plan' }); return 1; })()")
+    p.wait("document.querySelector('#stn .px-plh')", 10, "خطتي لحد الامتحان ما انفتحت")
+    if mine not in (p.text("#stn .px-plh") or ""): raise TrialError("الخطة: " + (p.text("#stn .px-plh") or "")[:160])
+    close_sheet(p)
+    # 📚 دراستي ← الامتحانات
+    p.click('[data-tab="info"]'); view_ready(p, "دراستي")
+    p.js("(async () => { (await import('/js/info.js')).openSec('exams'); return 1; })()")
+    p.wait("document.querySelector('#sheet-root #exams .ex')", 10, "قائمة الامتحانات ما انفتحت")
+    t = p.text("#sheet-root #exams") or ""
+    if f"{two} · {mine}" not in t or old(t): raise TrialError("قائمة الامتحانات: " + t[:200])
+    p.no_scroll("قائمة الامتحانات"); close_sheet(p)
+    # 🧠 المساعد: وقت الكروب وتبليغ الفرع بسياق الامتحانات
+    t = p.js("(async () => (await import('/js/timetable.js')).examsContext())()") or ""
+    if "Trial note two." not in t or mine not in t: raise TrialError("سياق المساعد: " + t[-200:])
+    p.errors("وقت الوجبة")
+
 @journey("offline", "بدون نت: المنصة تنفتح والدراسة تشتغل")
 def j_offline(B, ctx):
     p = Page(B, ctx); login(p, "student")

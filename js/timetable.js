@@ -175,7 +175,7 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
       if (sl) { const sun = new Date(st.getTime() - st.getDay() * DAY), d = new Date(sun.getTime() + sl.day * DAY); if (d >= st && d <= en) x.my = { date: d, s: sl.s, e: sl.e, lab: LAB_NAME[sl.subj] }; }
       // موعد كروب معيّن من الفرع (معدّل، أو توزيع الكروبات على أيام الامتحان) — يمشي حتى بدون مختبر
       //   e.dist = توزيع الفرع الرسمي (مو تعديل): moved يبقى false حتى ما ينكتب «موعد معدّل»، و room = المختبر اللي يمتحن بيه الكروب
-      const o = (e.ovr || {})[sub]; if (o) x.my = { date: parse(o.date), s: o.s, e: o.e, lab: LAB_NAME[e.lab] || "", room: String(o.room || ""), moved: !e.dist, dist: !!e.dist };
+      const o = (e.ovr || {})[sub]; if (o) x.my = { date: parse(o.date), s: o.s, e: o.e, lab: LAB_NAME[e.lab] || "", room: String(o.room || ""), moved: !e.dist, dist: !!e.dist, ...slotLbl(e, o) };
     }
     // وقت العد التنازلي: موعد الطالب بالمختبر إذا معروف، وإلا بداية يوم الامتحان
     x.at = x.my ? new Date(x.my.date).setHours(Math.floor(x.my.s), Math.round((x.my.s % 1) * 60), 0, 0) : st.getTime();
@@ -184,10 +184,21 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
     return x;
   }).sort((a, b) => a.at - b.at);
 }
-export const fmtExamWhen = (x) => x.my
+// 🕗 وجبة الكروب من تبليغ الفرع (e.batch[o.b]) أو نص خاص بالكروب (o.t): يبين بدل «8:00–10:00».
+//   بالتبليغ وقت البداية بس (الوجبة الثانية «فور انتهاء الأولى — 9:00 تقريباً»)، فالنهاية ما تنعرض:
+//   s = البداية (للعد التنازلي والترتيب)، e = نهاية النافذة (للحالة «هسة/خلص» واختفاء 2 الظهر) — ما تنكتب للطالب.
+//   bn = اسم الوجبة، t = الوقت كنص، ts = نسخة قصيرة للشارات («⏳ باچر 9:00 تقريباً»)
+function slotLbl(e, o) {
+  const b = (e.batch || {})[o.b] || {}, t = String(o.t || b.t || "");
+  return t ? { b: +o.b || 0, bn: String(b.n || ""), t, ts: String(o.ts || b.ts || b.t || "") } : {};
+}
+export const slotTxt = (my) => (my.t ? `${my.bn ? my.bn + " · " : ""}${my.t}` : `${hh(my.s)}–${hh(my.e)}`);
+export const fmtExamWhen = (x) => x.my && x.my.t
+  ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${slotTxt(x.my)}${x.my.room ? ` · ${x.my.room}` : ""}`
+  : x.my
   ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} ${x.my.all ? "· كل الدفعة" : x.my.moved || x.my.dist ? "موعد كروبك" : `بوقت ${x.my.lab} مالتك`}${x.my.room ? ` · ${x.my.room}` : ""}`
   : x.multi ? `${DAYS[x.st.getDay()] && DAYS[x.en.getDay()] ? `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} · ` : ""}${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}${x.all ? " · كل الدفعة" : ""}`;
 export async function examsContext() {
   const L = await examsFor().catch(() => []);
-  return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحان المختبر يصير بوقت مختبر الطالب إذا يطيح ضمن أيامه، وإلا حسب توزيع الفرع — إذا ماكو موعد طالب، يومه مو معروف بعد)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.all ? " | كل الدفعة بيوم واحد" : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : ""}`).join("\n")}` : "";
+  return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحان المختبر يصير بوقت مختبر الطالب إذا يطيح ضمن أيامه، وإلا حسب توزيع الفرع — إذا ماكو موعد طالب، يومه مو معروف بعد)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.all ? " | كل الدفعة بيوم واحد" : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : x.notice ? ` | تبليغ الفرع ${x.notice.date}: ${x.notice.head} ${(x.notice.items || []).join(" ")}` : ""}`).join("\n")}` : "";
 }

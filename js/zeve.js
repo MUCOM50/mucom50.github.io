@@ -34,7 +34,7 @@ const leftTxt = (x, now = Date.now()) => {
   if (!x.my) { const d = Math.round((new Date(atOf(x)).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY); return d <= 0 ? "اليوم" : d === 1 ? "باچر" : `بعد ${pl(d, "يوم")}`; }
   return h < 1 ? `باقي ${pl(Math.max(1, Math.round(h * 60)), "دقيقة")}` : h < 36 ? `باقي ${pl(Math.round(h), "ساعة")}` : `باقي ${pl(Math.floor(h / 24), "يوم")} و${pl(Math.round(h % 24), "ساعة")}`;
 };
-const whenTxt = (x) => { const d = x.my ? new Date(x.my.date) : new Date(x.at); return `${DAYS[d.getDay()]} <bdi dir="ltr">${d.getDate()}/${d.getMonth() + 1}</bdi>${x.my ? ` · ${hh(x.my.s)}` : ""}`; };
+const whenTxt = (x) => { const d = x.my ? new Date(x.my.date) : new Date(x.at); return `${DAYS[d.getDay()]} <bdi dir="ltr">${d.getDate()}/${d.getMonth() + 1}</bdi>${x.my ? ` · ${x.my.ts ? esc(x.my.ts) : hh(x.my.s)}` : ""}`; };   // ts = وقت الوجبة من تبليغ الفرع («9:00 تقريباً»، «بعد مختبر المجتمع») — timetable.js
 
 /* ---------- حالة كل امتحان (بالزون: تنحفظ ويا النسخة الاحتياطية) ---------- */
 function stOf(x) {

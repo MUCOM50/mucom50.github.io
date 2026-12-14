@@ -5,7 +5,7 @@
 - 🤖 مواده تنفحص وحدها بكل نشر (`sitecheck.py` يشغّل `.github/scripts/constitution.py`) — اللي يفشل ما ينشر. قبل الـ push: `python3 .github/scripts/constitution.py --base origin/main`.
 - 🧪 **التجربة (م21، من 12/13):** `sitecheck.py` يشغّل `.github/scripts/trial.py` — Chrome حقيقي بحجم التلفون يمشي رحلات الطالب والممثل (ذكاء اصطناعي وهمي، وأي طلب لبرّا الجهاز مسدود). قبل الـ push: `python3 .github/scripts/trial.py` (أو `--only bank,ospe --shots /tmp/t` للقطات).
   - ميزة جديدة = رحلتها بـ `trial.py` (`@journey`) بنفس الـ commit. ملف JS جديد = سطره بـ `COVER` (رحلة أو `"load"`)، وإلا م21 يفشل.
-  - الرحلات (23، 12/13): tabs، load، bank، ospe، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
+  - الرحلات (24، 12/14): tabs، load، bank، ospe، slots، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
   - محتوى التجربة مخترع («Trial …»): لا أسئلة حقيقية ولا أسماء.
 - 👀 مواده (الخصوصية ويا الذكاء الاصطناعي، المقبولين، القراءات، التلفون، اللغة، الربط، الدقة، الملكية، موافقة حسن) راجعها بنفسك قبل الـ commit.
 - الدستور يعدّله حسن بس. مادة 🤖 جديدة = فحصها بنفس الـ commit. الاستثناء المؤقت بجدول الدستور بموافقة حسن.
