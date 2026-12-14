@@ -12,7 +12,6 @@ import { buildLife, FEST } from "./bablife.js";
 import { helloToday, akitu, sealIcon, skyWhen, progress, tiersOf, zigSVG } from "./babui.js";
 import { PLANETS, CONST, skyCards, planetRaDec } from "./babsky.js";
 import * as FX from "./babfx.js";
-import { skinToggle, bindSkinToggle } from "./skin.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -70,15 +69,15 @@ export const GUIDE = [
 const RM = (B) => (riverE(B) + riverW(B)) / 2;   // نص الفرات
 const cam = (at, dx, dy, dz) => [[at[0] + dx, at[1] + dy, at[2] + dz], [at[0], Math.max(2, at[1] * 0.3), at[2]]];
 export const PLACES = [
-  { k: "gate", n: "المنادي", s: "بوابة عشتار · التبليغات", ic: "gate", at: [0, 26, 6], cam: [[46, 44, -118], [0, 11, 4]] },
-  { k: "lectures", n: "بيت الألواح", s: "معبد نابو · المحاضرات", ic: "tablet", at: [SITE.nabu[0] < -38 ? SITE.nabu[0] : -38, 16, SITE.nabu[1]] },
-  { k: "qbank", n: "المسلّة", s: "بنك الأسئلة", ic: "stele", at: [60, 15, 520] },
-  { k: "study", n: "الزقّورة", s: "برج بابل · الزون", ic: "zig", at: [SITE.zig[0], 100, SITE.zig[1]], cam: [[SITE.zig[0] + 150, 175, SITE.zig[1] - 230], [SITE.zig[0], 40, SITE.zig[1]]] },
-  { k: "info", n: "بيتك", s: "دراستي", ic: "house", at: [152, 12, 455] },
-  { k: "tickets", n: "السوق", s: "sūqu · طلباتك للممثلية", ic: "market", at: [-72, 10, 955], cam: [[-12, 58, 880], [-72, 4, 955]] },
-  { k: "music", n: "الفرات", s: "الموسيقى والأصوات", ic: "river", at: [RM(120), 6, 120], cam: [[RM(120) + 120, 70, 10], [RM(120), 0, 140]] },
-  { k: "hx", n: "بيت الآسو", s: "Hx50 · الهستري", ic: "herb", at: [84, 12, 290], need: "hx" },
-  { k: "admin", n: "القصر الجنوبي", s: "الإدارة", ic: "palace", at: [-168, 24, 64], cam: [[-96, 120, -70], [-168, 8, 86]], need: "staff" },
+  { k: "gate", f: "التبليغات", n: "المنادي", s: "بوابة عشتار · التبليغات", ic: "gate", at: [0, 26, 6], cam: [[46, 44, -118], [0, 11, 4]] },
+  { k: "lectures", f: "المحاضرات", n: "بيت الألواح", s: "معبد نابو · المحاضرات", ic: "tablet", at: [SITE.nabu[0] < -38 ? SITE.nabu[0] : -38, 16, SITE.nabu[1]] },
+  { k: "qbank", f: "بنك الأسئلة", n: "المسلّة", s: "بنك الأسئلة", ic: "stele", at: [60, 15, 520] },
+  { k: "study", f: "الزون", n: "الزقّورة", s: "برج بابل · الزون", ic: "zig", at: [SITE.zig[0], 100, SITE.zig[1]], cam: [[SITE.zig[0] + 150, 175, SITE.zig[1] - 230], [SITE.zig[0], 40, SITE.zig[1]]] },
+  { k: "info", f: "دراستي", n: "بيتك", s: "دراستي", ic: "house", at: [152, 12, 455] },
+  { k: "tickets", f: "طلباتي", n: "السوق", s: "sūqu · طلباتك للممثلية", ic: "market", at: [-72, 10, 955], cam: [[-12, 58, 880], [-72, 4, 955]] },
+  { k: "music", f: "الأصوات", n: "الفرات", s: "الموسيقى والأصوات", ic: "river", at: [RM(120), 6, 120], cam: [[RM(120) + 120, 70, 10], [RM(120), 0, 140]] },
+  { k: "hx", f: "Hx50", n: "بيت الآسو", s: "Hx50 · الهستري", ic: "herb", at: [84, 12, 290], need: "hx" },
+  { k: "admin", f: "الإدارة", n: "القصر الجنوبي", s: "الإدارة", ic: "palace", at: [-168, 24, 64], cam: [[-96, 120, -70], [-168, 8, 86]], need: "staff" },
 ];
 for (const p of PLACES) if (!p.cam) p.cam = cam(p.at, 70, 62, -70);
 const HOME = { t: [-40, 0, 500], d: 1300, yaw: 3, pitch: 48 * Math.PI / 180 };
@@ -140,27 +139,15 @@ async function mount(ctx) {
   root.setAttribute("role", "region"); root.setAttribute("aria-label", "مدينة بابل — اختار مكان");
   root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="bc-vig"></div>
     <div class="bc-sky" hidden><svg class="bcs-l" aria-hidden="true"></svg><div class="bcs-n"></div><p class="bcs-h">اسحب حتى تتلفّت بالسما · دوس على أي اسم</p></div><div class="bc-labels"></div>
-    <div class="bc-top"><div class="bc-date"></div><div class="bc-sk">${skinToggle("in-city")}</div></div>
+    <div class="bc-top"><div class="bc-date"></div></div>
     <div class="bc-tools"><button type="button" class="bc-seal" data-bc="seal" aria-label="ختمك الأسطواني">${sealIcon()}</button><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-skyb" data-bc="sky" aria-pressed="false" aria-label="سما بابل بالليل">${IC.sky}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
     <div class="bc-hw"><div class="bc-hello"></div></div>
     <div class="bc-chips" role="group" aria-label="اليوم ببابل"></div>
     <div class="bc-dock">
-      <button type="button" data-bc="search">${IC.seer}<span>العرّاف</span></button>
-      <button type="button" data-bc="ai">${IC.scribe}<span>الأخ الكبير</span></button>
-      <button type="button" data-bc="ink">${IC.stylus}<span>لوحك</span></button>
-      <button type="button" data-bc="menu">${IC.tablets}<span>الألواح</span></button>
+      <button type="button" data-bc="menu">${IC.tablets}<span>الألواح · دليل المدينة</span></button>
+      <button type="button" class="bc-out" data-bc="exit">${IC.home}<span>رجوع للمنصة</span></button>
     </div><div class="bg-card bc-card" hidden></div>`;
   document.body.appendChild(root);
-  bindSkinToggle(root);
-  // 💡 أول مرة بالمدينة: تلميح تحت زر الأشكال حتى محد يعلك ببابل (مرة وحدة بس)
-  let tipSeen = true; try { tipSeen = localStorage.getItem("mucom50.bab.tip") === "1"; } catch {}
-  if (!tipSeen) {
-    const t = document.createElement("div"); t.className = "bc-tip"; t.setAttribute("role", "status");
-    t.innerHTML = "ترجع للشكل <b>الذهبي</b> أو <b>البنفسجي</b> من هنا";
-    root.appendChild(t); try { localStorage.setItem("mucom50.bab.tip", "1"); } catch {}
-    const off = () => { root.removeEventListener("pointerdown", off, true); t.classList.add("out"); setTimeout(() => t.remove(), 450); };
-    root.addEventListener("pointerdown", off, true); setTimeout(off, 9000);
-  }
   let map0 = false; try { map0 = localStorage.getItem("mucom50.bab.map") === "1"; } catch {}
   const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), d0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 }, map: map0, focus: null, lastCam: null };
   C = S0;
@@ -327,8 +314,8 @@ function loop() {
 function allowed(p) { const x = C.ctx; return !p.need || (p.need === "staff" ? x.staff : p.need === "hx" ? x.hx : true); }
 function labels() {
   const L = C.root.querySelector(".bc-labels"), n = C.ctx.badge ? C.ctx.badge() : 0, B = badges(n);
-  L.innerHTML = PLACES.filter(allowed).map((p) => { const x = B[p.k]; return `<button type="button" class="bc-pl" data-place="${p.k}" aria-label="${esc(p.n)} — ${esc(p.s)}" title="${esc(p.s)}" style="--d:${PLACES.indexOf(p) * 60}ms">
-    <i>${IC[p.ic]}${x ? `<em class="${x[2] || ""}" aria-label="${x[0]} ${x[1]}">${cune(x[0])}<span>${x[0]}</span></em>` : ""}</i><span><b>${esc(p.n)}</b><small>${esc(p.s)}</small></span></button>`; }).join("")
+  L.innerHTML = PLACES.filter(allowed).map((p) => { const x = B[p.k]; return `<button type="button" class="bc-pl" data-place="${p.k}" aria-label="${esc(p.f)} — ${esc(p.n)}" title="${esc(p.n)} · ${esc(p.s)}" style="--d:${PLACES.indexOf(p) * 60}ms">
+    <i>${IC[p.ic]}${x ? `<em class="${x[2] || ""}" aria-label="${x[0]} ${x[1]}">${cune(x[0])}<span>${x[0]}</span></em>` : ""}</i><span><b>${esc(p.f)}</b><small>${esc(p.n)}</small></span></button>`; }).join("")
     + (C.map && !C.flat ? Object.entries(QN).map(([k, nm], i) => `<button type="button" class="bc-q" data-card="q_${k}" data-qk="${k}" style="--d:${i * 40}ms"><b>${esc(nm)}</b></button>`).join("")
       + GATES.map(([k], i) => `<button type="button" class="bc-q g" data-card="${k}" data-gk="${k}" style="--d:${200 + i * 40}ms">${IC.gate}<b>${esc(GN[k])}</b></button>`).join("") : "");
   const mb = C.root.querySelector('[data-bc="map"]'); if (mb) mb.setAttribute("aria-pressed", C.map ? "true" : "false");
@@ -348,7 +335,7 @@ function place() {
   C.root.querySelectorAll(".bc-pl").forEach((el) => {
     const p = PLACES.find((x) => x.k === el.dataset.place), s = project(C.VP, p.at, w, h);
     if (!s || s[0] < -30 || s[0] > w + 30 || s[1] < 60 || s[1] > h - 60) { el.style.visibility = "hidden"; return; }
-    if (!el._w) { el.classList.remove("nm-off", "nm-up"); el._w = el.offsetWidth || 70; el._h = el.offsetHeight || 52; }
+    if (!el._w) { el.classList.remove("nm-off", "nm-up", "nm-l", "nm-r"); el._w = el.offsetWidth || 70; el._h = el.offsetHeight || 52; }
     const k = clamp(1.12 - s[2] / 3600, 0.86, 1.04);
     items.push({ el, x: s[0], y: s[1], z: s[2], k, w: el._w * k, h: el._h * k });
   });
@@ -375,13 +362,16 @@ function place() {
   // ٢) الأسماء: تحت الأيقونة، وإذا تركب على أيقونة/اسم/الواجهة فوكها، وإلا الأيقونة وحدها (الأقرب أولى)
   const obst = put.concat(P.map((o) => o.med));
   for (const { it, cx, M, med } of P) {
-    const nh = it.h - M, nw = it.w, dn = [cx - nw / 2, med[3], cx + nw / 2, med[3] + nh], up = [cx - nw / 2, med[1] - nh, cx + nw / 2, med[1]];
-    const free = (b) => !obst.some((q) => q !== med && ov(b, q, 2)) && !ui(b);
-    const mode = free(dn) ? "dn" : free(up) ? "up" : "off";
-    if (mode !== "off") obst.push(mode === "dn" ? dn : up);
-    it.el.classList.toggle("nm-up", mode === "up"); it.el.classList.toggle("nm-off", mode === "off");
-    it.el.style.visibility = "";
-    it.el.style.transform = `translate(${(cx - w / 2).toFixed(1)}px,${it.y.toFixed(1)}px) translate(-50%,${mode === "up" ? "calc(17px - 100%)" : "-17px"}) scale(${it.k.toFixed(3)})`;
+    const nh = it.h - M, nw = it.w, sh = Math.max(nh, 22 * it.k), cy = it.y;
+    const B = { dn: [cx - nw / 2, med[3], cx + nw / 2, med[3] + nh], up: [cx - nw / 2, med[1] - nh, cx + nw / 2, med[1]],
+      l: [med[0] - 4 - nw, cy - sh / 2, med[0] - 4, cy + sh / 2], r: [med[2] + 4, cy - sh / 2, med[2] + 4 + nw, cy + sh / 2] };   // l/r: الاسم يسار/يمين الأيقونة
+    const free = (b) => b[0] > 2 && b[2] < w - 2 && !obst.some((q) => q !== med && ov(b, q, 2)) && !ui(b);
+    const mode = ["dn", "up", "l", "r"].find((m) => free(B[m])) || "off";
+    if (mode !== "off") obst.push(B[mode]);
+    const el = it.el; el.classList.toggle("nm-up", mode === "up"); el.classList.toggle("nm-l", mode === "l"); el.classList.toggle("nm-r", mode === "r"); el.classList.toggle("nm-off", mode === "off");
+    el.style.visibility = "";
+    const tr = mode === "up" ? "-50%,calc(17px - 100%)" : mode === "l" ? "calc(17px - 100%),-50%" : mode === "r" ? "-17px,-50%" : "-50%,-17px";
+    el.style.transform = `translate(${(cx - w / 2).toFixed(1)}px,${it.y.toFixed(1)}px) translate(${tr}) scale(${it.k.toFixed(3)})`;
   }
 }
 /* ---------- 📅 فوك: التاريخ البابلي، الختم، والتحية ---------- */
@@ -419,7 +409,7 @@ function chips() {
 function reserve() {
   if (!C || !C.root) return; const r0 = C.root.getBoundingClientRect(), out = [];
   const add = (sel, kind, pad = 6) => { const e = C.root.querySelector(sel); if (!e) return; const r = e.getBoundingClientRect(); if (!r.width || !r.height) return; out.push([r.left - r0.left - pad, r.top - r0.top - pad, r.right - r0.left + pad, r.bottom - r0.top + pad, kind]); };
-  add(".bc-top", "top"); add(".bc-hw", "top"); add(".bc-tools", "col"); add(".bc-chips", "bot", 4); add(".bc-dock", "bot", 4);
+  add(".bc-date", "top"); add(".bc-hw", "top"); add(".bc-tools", "col"); add(".bc-chips", "bot", 4); add(".bc-dock", "bot", 4);
   C.res = out;
 }
 // بدون WebGL: شبكة الأماكن تبدي تحت التحية بالضبط

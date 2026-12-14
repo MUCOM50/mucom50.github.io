@@ -590,16 +590,18 @@ def j_slots(B, ctx):
     p.wait("document.querySelector('#stn .px-plh')", 10, "خطتي لحد الامتحان ما انفتحت")
     if mine not in (p.text("#stn .px-plh") or ""): raise TrialError("الخطة: " + (p.text("#stn .px-plh") or "")[:160])
     close_sheet(p)
-    # 🏛️ «بابِلِم»: الامتحان شريط بالمدينة (الشاشة الرئيسية) يفتح الخانة، وزر الأشكال يرجّع للذهبي
+    # 🏛️ «بابِلِم»: مدينة بابل (من زرها بالرئيسية) بيها شريط الامتحان يفتح الخانة، و«رجوع للمنصة» ثم الذهبي
     p.js("(async () => { localStorage.setItem('mucom50.bab.snd', '0'); (await import('/js/skin.js')).setSkin('babylon'); return 1; })()")
-    p.wait("document.querySelector('.bab-gate .bg-skip') || document.body.classList.contains('bab-city')", 10, "«بابِلِم» ما انفتح")
-    if p.js("!!document.querySelector('.bab-gate .bg-skip')"): p.click(".bab-gate .bg-skip", "«تخطّي»")
+    p.wait("document.querySelector('.bab-gate .bg-skip')", 10, "«بابِلِم» ما انفتح (البوابة)")
+    p.click(".bab-gate .bg-skip", "«تخطّي»"); p.wait("!document.querySelector('.bab-gate')", 8, "«تخطّي» ما سكّر البوابة")
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ«بابِلِم»"); p.click(".hello-gate", "«🏛️ ادخل مدينة بابل»")
     p.wait("document.body.classList.contains('bab-city') && document.querySelector('#bab-city .bc-chip.bc-ex')", 20, "شريط الامتحان العملي ما طلع بمدينة بابل")
     t = p.text("#bab-city .bc-chip.bc-ex") or ""
     if "Trial: بعد المختبر" not in t: raise TrialError("شريط الامتحان بالمدينة ما بيه وقت الكروب: " + t[:160])
     p.click("#bab-city .bc-chip.bc-ex", "شريط الامتحان بالمدينة"); p.wait("document.querySelector('#stn .px-me')", 15, "شريط الامتحان بالمدينة ما فتح الخانة")
-    close_sheet(p); p.click('#bab-city .bc-sk [data-skin="gold"]', "«ذهبي» من المدينة")
-    p.wait("!document.getElementById('bab-city') && !document.body.classList.contains('bab-on')", 8, "زر «ذهبي» بالمدينة ما رجّع المنصة")
+    close_sheet(p); p.click('#bab-city [data-bc="exit"]', "«رجوع للمنصة»"); p.wait("!document.body.classList.contains('bab-city')", 8, "«رجوع للمنصة» ما سدّ المدينة")
+    p.click('.hello .sk-tog [data-skin="gold"]', "«ذهبي» من الرئيسية")
+    p.wait("!document.getElementById('bab-city') && !document.body.classList.contains('bab-on')", 8, "زر «ذهبي» بالرئيسية ما رجّع المنصة")
     # 📚 دراستي ← الامتحانات
     p.click('[data-tab="info"]'); view_ready(p, "دراستي")
     p.js("(async () => { (await import('/js/info.js')).openSec('exams'); return 1; })()")
@@ -912,6 +914,8 @@ def j_whatsnew(B, ctx):
     p.js("(async () => { (await import('/js/reader.js')).back && 0; history.back(); return 1; })()"); p.pump(0.8)
     tryit("bab", "document.documentElement.dataset.skin === 'babylon' && document.querySelector('.bab-gate')", "«🏛️ ادخل بابل»")
     p.click(".bab-gate .bg-skip", "«تخطّي»"); p.wait("!document.querySelector('.bab-gate')", 8, "«تخطّي» ما سكّر البوابة")   # (بـ WebGL أو بدونه)
+    tryit("bab2", "document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", "«ادخل المدينة»")   # 🏛️ المدينة من «شنو الجديد» (الشكل بابل والبوابة انشافت اليوم)
+    p.click('#bab-city [data-bc="exit"]', "«رجوع للمنصة»"); p.wait("!document.body.classList.contains('bab-city')", 8, "«رجوع للمنصة» ما سدّ المدينة")
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     # انشافت ← البطاقة ما ترجع
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
@@ -941,7 +945,7 @@ def j_whatsnew(B, ctx):
     if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
 
-@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة، والمنصة تصير مدينة بابل (الأماكن تفتح الأقسام، «المدينة» يرجّع، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
+@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة، المنصة بنظامها المعتاد واسم كل قسم البابلي تحتها (دوسته = معناه بمصادره)، مدينة بابل 3D من زر الرئيسية (الأماكن تفتح الأقسام، «رجوع للمنصة»، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
 def j_babylon(B, ctx):
     for dark in (False, True):
         p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
@@ -956,9 +960,14 @@ def j_babylon(B, ctx):
         # 📷 خامات حقيقية: الهيدر طابوق مزجّج، والبطاقات طين (بالليل بازلت)
         tx = p.js("(() => { const t = getComputedStyle(document.querySelector('.top')).backgroundImage, c = document.querySelector('.card,.qb-card,.lec,.wn-card'); return [t.includes('wall-v2'), c ? getComputedStyle(c).backgroundImage : 'none']; })()")
         if not tx[0]: raise TrialError("الهيدر بـ«بابِلِم» مو طابوق مزجّج (wall-v2)")
-        # 🏙️ نظام ثاني: المدينة بدل الرئيسية — الهيدر والشريط ينشالون، والأماكن تفتح الأقسام، و«المدينة» يرجّع
-        p.wait("document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", 20, "مدينة بابل ما طلعت")
-        if p.js("getComputedStyle(document.querySelector('.shell > .top')).display !== 'none' || getComputedStyle(document.querySelector('.shell > .tabs')).display !== 'none'"): raise TrialError("الهيدر أو شريط الأقسام بعدهم طالعين بوضع بابل")
+        # 🏛️ (14/12) بابل بنظام المنصة المعتاد: الهيدر والشريط والرئيسية يبقون، واسم القسم البابلي صغير تحت اسم المنصة
+        if p.js("getComputedStyle(document.querySelector('.shell > .top')).display === 'none' || getComputedStyle(document.querySelector('.shell > .tabs')).display === 'none' || document.body.classList.contains('bab-city')"): raise TrialError("بوضع بابل لازم الهيدر والشريط والرئيسية يبقون (المدينة بس من زرها)")
+        sub = "((document.querySelector('.shell > .top .top-center small.bab-sub') || {}).textContent || '')"
+        p.wait(f"{sub}.startsWith('المنادي')", 6, "اسم القسم البابلي (المنادي) ما طلع تحت اسم المنصة")
+        p.no_scroll("الرئيسية بـ«بابِلِم»"); p.shot("bab_home_dk" if dark else "bab_home")
+        # 🏛️ زر «ادخل مدينة بابل» بالرئيسية: المدينة فوك المنصة (اختيار الشكل شغّل البوابة اليوم، فتنفتح على طول)
+        p.click(".hello-gate", "«🏛️ ادخل مدينة بابل»")
+        p.wait("document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", 20, "مدينة بابل ما طلعت من زرها")
         p.no_scroll("مدينة بابل"); p.shot("bab_city_dk" if dark else "bab_city")
         # 🔊 أول مرة يسأل عن الأصوات (ما يطلع صوت فجأة)، و«لا» يحفظ الاختيار ويختفي
         p.wait("document.querySelector('#bab-city .bx-ask [data-a]')", 6, "سؤال «أصوات بابل» ما طلع أول مرة")
@@ -980,18 +989,15 @@ def j_babylon(B, ctx):
             p.click('#bab-city .bc-chip.bc-zg', "«🏔️ زقّورتك»")
             p.wait("document.querySelector('#sheet-root.open .bz .bz-all svg') || document.querySelector('#sheet-root.open .bz .bz-body p.muted:not(.small)')", 12, "«زقّورتك» ما انحسبت")
             p.shot("bab_zig"); close_sheet(p)
-        p.click('#bab-city [data-place="lectures"]', "«بيت الألواح»")
-        p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-lectures') && (document.querySelector('#bab-bar b') || {}).textContent === 'بيت الألواح'", 10, "«بيت الألواح» ما فتح المحاضرات")
-        p.no_scroll("بيت الألواح"); p.wait("!document.querySelector('#bab-doors.on')", 4, "باب الأرز علك بعد الدخول")
-        if not dark:   # 🏺 اسم المكان على لوح طين بالأكدي، ودوسته = معناه بمصادره
-            if p.text("#bab-bar .bb-t em") != "é-dub-ba-a": raise TrialError(f"لوح «بيت الألواح» بلا اسمه السومري: {p.text('#bab-bar .bb-t em')!r}")
-            p.click("#bab-bar .bb-t", "لوح «بيت الألواح»"); p.wait("document.querySelector('#sheet-root.open .bab-cs .bg-src a[href^=\"https://\"]')", 6, "دوسة اللوح ما فتحت معنى «é-dub-ba-a» بمصادره"); close_sheet(p)
-        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "زر «المدينة» ما رجّع للمدينة")
-        p.click('#bab-city [data-place="gate"]', "«المنادي»")
-        p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-feed') && (document.querySelector('#bab-bar b') || {}).textContent === 'المنادي'", 10, "«المنادي» ما فتح التبليغات")
-        p.click('#bab-bar [data-bb="menu"]', "«الألواح»"); p.wait("document.querySelector('#sheet-root.open .bm [data-go]')", 6, "«الألواح» ما انفتحت"); close_sheet(p)
-        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من «المنادي»")
-        p.no_scroll("الرئيسية بـ«بابِلِم»"); p.shot("bab_home_dk" if dark else "bab_home")
+        # 📍 المكان بالمدينة يسدّها ويفتح قسمه، واسمه البابلي تحت اسم المنصة (لوح طين: دوسته = معناه بمصادره)
+        p.click('#bab-city [data-place="lectures"]', "«المحاضرات» بالمدينة")
+        p.wait(f"!document.body.classList.contains('bab-city') && document.body.classList.contains('tab-lectures') && {sub}.startsWith('بيت الألواح')", 10, "«المحاضرات» بالمدينة ما فتح القسم (أو اسمه البابلي)")
+        p.no_scroll("المحاضرات بـ«بابِلِم»"); p.wait("!document.querySelector('#bab-doors.on')", 4, "باب الأرز علك بعد الدخول")
+        if not dark:
+            if p.text(".shell > .top .top-center small.bab-sub em") != "é-dub-ba-a": raise TrialError(f"لوح «بيت الألواح» بلا اسمه السومري: {p.text('.shell > .top .top-center small.bab-sub em')!r}")
+            p.click(".shell > .top .top-center small.bab-sub", "لوح «بيت الألواح»"); p.wait("document.querySelector('#sheet-root.open .bab-cs .bg-src a[href^=\"https://\"]')", 6, "دوسة اللوح ما فتحت معنى «é-dub-ba-a» بمصادره"); close_sheet(p)
+        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ«بابِلِم»")
+        p.click(".hello-gate", "«🏛️ ادخل مدينة بابل»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من الرئيسية")
         p.click('#bab-city [data-bc="menu"]', "«الألواح» من المدينة"); p.wait("document.querySelectorAll('#sheet-root.open .bm [data-lm]').length >= 40 && document.querySelector('#sheet-root.open .bm [data-snd]')", 6, "دليل المعالم (40+) أو زر الأصوات ما طلعوا بـ«الألواح»")
         p.wait("document.querySelectorAll('#sheet-root.open .bm .wm .wm-t').length === 8 && document.querySelectorAll('#sheet-root.open .bm .wm .wm-p').length >= 6 && document.querySelector('#sheet-root.open .bm .wm [data-go=\"city\"]') && document.querySelector('#sheet-root.open .bm [data-go=\"progress\"]') && document.querySelector('#sheet-root.open .bm [data-go=\"med\"]')", 6, "خريطة العالم البابلية (8 مثلثات، الأماكن، بابل) أو «زقّورتك» و«طب بابل» ما طلعوا بـ«الألواح»")
         if not dark: p.shot("bab_menu_map")
@@ -1000,22 +1006,23 @@ def j_babylon(B, ctx):
         p.click('#sheet-root.open .bm [data-lm="vaulted"]', "«البناية المقبّبة» بالدليل")
         p.wait("(() => { const c = document.querySelector('#bab-city .bc-card:not([hidden])'); return c && c.textContent.includes('البناية المقبّبة') && c.querySelector('.bg-src a[href^=\"https://\"]'); })()", 8, "دوسة معلم بالدليل ما فتحت بطاقته بمصادرها")
         p.no_scroll("بطاقة معلم"); p.click('#bab-city .bc-card .bg-x', "سد البطاقة"); p.wait("document.querySelector('#bab-city .bc-card').hidden", 3, "البطاقة ما تسكّرت")
-        p.click('#bab-city [data-place="tickets"]', "«السوق»")
-        p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-tickets') && (document.querySelector('#bab-bar b') || {}).textContent === 'السوق' && (document.querySelector('#bab-bar .bb-t em') || {}).textContent === 'sūqu'", 10, "«السوق» ما فتح طلباتي (أو لوحه بلا sūqu)")
-        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من «السوق»")
-        for tb, nm in (("lectures", "بيت الألواح"), ("qbank", "المسلّة"), ("info", "بيتك"), ("study", "الزقّورة")):
-            p.click(f'[data-tab="{tb}"]'); p.pump(0.6); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
-            if p.text("#bab-bar b") != nm: raise TrialError(f"خانة {tb} بـ«بابِلِم» شريطها مو «{nm}»: {p.text('#bab-bar b')!r}")
-        p.click('[data-tab="feed"]'); p.wait("document.body.classList.contains('bab-city')", 10, "خانة الرئيسية بـ«بابِلِم» لازم تكون المدينة")
-        p.click('#bab-city [data-place="gate"]', "«المنادي»"); view_ready(p, "المنادي (التبليغات)")
-        p.click(".hello-gate", "«🏛️ ادخل من بوابة عشتار»"); p.wait("document.querySelector('.bab-gate')", 5, "زر البوابة ما فتحها")
+        p.click('#bab-city [data-place="tickets"]', "«طلباتي» بالمدينة")
+        p.wait(f"!document.body.classList.contains('bab-city') && document.body.classList.contains('tab-tickets') && {sub}.startsWith('السوق') && (document.querySelector('.shell > .top .top-center small.bab-sub em') || {{}}).textContent === 'sūqu'", 10, "«طلباتي» بالمدينة ما فتح طلباتي (أو اسمه «السوق · sūqu»)")
+        for tb, nm in (("lectures", "بيت الألواح"), ("qbank", "المسلّة"), ("info", "بيتك")):
+            p.click(f'[data-tab="{tb}"]'); p.wait(f"{sub}.startsWith({json.dumps(nm)})", 8, f"خانة {tb} بـ«بابِلِم» اسمها البابلي مو «{nm}»"); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
+        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ«بابِلِم»")
+        if p.js("document.body.classList.contains('bab-city')"): raise TrialError("خانة الرئيسية بـ«بابِلِم» لازم تبقى الرئيسية المعتادة (مو المدينة)")
+        # 🚪 «بوابة عشتار» بـ«الألواح» يعيد الدخول، و«رجوع للمنصة» يسدّ المدينة
+        p.click(".hello-gate", "«🏛️ ادخل مدينة بابل»"); p.wait("document.body.classList.contains('bab-city')", 10, "المدينة ما انفتحت من زرها")
+        p.click('#bab-city [data-bc="menu"]', "«الألواح»"); p.wait("document.querySelector('#sheet-root.open .bm [data-tool=\"entry\"]')", 6, "«بوابة عشتار» ما موجودة بـ«الألواح»")
+        p.click('#sheet-root.open .bm [data-tool="entry"]', "«بوابة عشتار»"); p.wait("document.querySelector('.bab-gate')", 6, "«بوابة عشتار» ما فتحت الدخول")
         p.js("(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return 1; })()")
         p.wait("!document.querySelector('.bab-gate')", 6, "Escape ما سكّر البوابة")
-        # 🎨 زر الأشكال بالشاشة الرئيسية (المدينة): الذهبي يرجّع نظام المنصة — وأول مرة يطلع تلميح تحته
-        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city') && document.querySelector('#bab-city .bc-sk .sk-tog [data-skin=\"gold\"]') && document.querySelector('#bab-city .bc-sk .sk-tog [data-skin=\"babylon\"].on')", 10, "زر الأشكال (ذهبي/بنفسجي/بابِلِم) ما طالع بالمدينة")
-        if p.js("localStorage.getItem('mucom50.bab.tip')") != "1": raise TrialError("تلميح «ترجع للذهبي من هنا» ما طلع أول مرة بالمدينة")
-        p.click('#bab-city .bc-sk [data-skin="gold"]', "«ذهبي» من المدينة")
-        p.wait("!document.getElementById('bab-city') && !document.body.classList.contains('bab-on') && getComputedStyle(document.querySelector('.shell > .top')).display !== 'none'", 8, "الرجوع للذهبي ما رجّع نظام المنصة")
+        p.click('#bab-city [data-bc="exit"]', "«رجوع للمنصة»")
+        p.wait("!document.body.classList.contains('bab-city') && getComputedStyle(document.querySelector('.shell > .top')).display !== 'none'", 8, "«رجوع للمنصة» ما سدّ المدينة")
+        # 🎨 الذهبي من زر الأشكال بالرئيسية يرجّع المنصة كلها (بلا الاسم البابلي)
+        p.click('.hello .sk-tog [data-skin="gold"]', "«ذهبي» من الرئيسية")
+        p.wait("!document.getElementById('bab-city') && !document.body.classList.contains('bab-on') && document.documentElement.dataset.skin !== 'babylon' && !document.querySelector('.top-center small.bab-sub') && getComputedStyle(document.querySelector('.shell > .top')).display !== 'none'", 8, "الرجوع للذهبي ما رجّع نظام المنصة")
         p.errors("بابِلِم" + (" (ليلي)" if dark else ""))
     miss = p.js("""(async () => { const { PHOTOS } = await import('/js/babylon.js'); const css = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules].map((r) => r.cssText); } catch { return []; } }).join(' ');
       const ui = [...new Set((css.match(/img\\/bab\\/[\\w.-]+\\.webp/g) || []))], all = ui.concat(Object.values(PHOTOS).map((n) => `img/bab/${n}.webp`), ['img/bab/tablet-v1.webp']);

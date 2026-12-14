@@ -809,7 +809,7 @@ function greeting() {
   const g = h < 5 ? "تصبح على خير" : h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
   const first = esc(String((S.profile && (S.profile.officialName || S.profile.name)) || "").trim().split(/\s+/)[0] || "");
   const day = new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long" });
-  return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}<button type="button" class="hello-gate" data-gate>🏛️ ادخل من بوابة عشتار</button></div>
+  return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}<button type="button" class="hello-gate" data-gate>🏛️ ادخل مدينة بابل</button></div>
     <div class="hello-art" data-art="hero" aria-hidden="true"></div>
     <div class="hello-act"><span class="hello-badge" id="hb" hidden></span><button class="hello-tk" data-gotk aria-label="طلباتي">📨 طلباتي<i class="tk-dot" id="tk-dot" ${(() => { try { return +localStorage.getItem("mucom50.newReplies") > 0 ? "" : "hidden"; } catch { return "hidden"; } })()}></i></button></div></div>`;
 }

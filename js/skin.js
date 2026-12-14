@@ -48,6 +48,13 @@ export function setSkin(v) {
 }
 const today = () => new Date().toLocaleDateString("en-CA");
 export function enterGate(mode = "full") { return import("./babylon.js").then((m) => m.enterGate({ mode })).catch(() => {}); }
+// 🏛️ زر «ادخل مدينة بابل» (الرئيسية): أول مرة باليوم من بوابة عشتار (دخول قصير)، وبعدها للمدينة على طول
+export async function enterCity() {
+  if (skinNow() !== "babylon") return;
+  const sh = import("./babshell.js");
+  if (ls(GATE) !== today()) { ls(GATE, today()); await enterGate("short"); }
+  (await sh).openCity();
+}
 // كل يوم مرة (أول فتحة): دخول قصير من البوابة — بوضع «بابِلِم» بس، وما يطلع لمن مفعّل «تقليل الحركة»
 // 📚 بأيام الامتحانات (امتحان خلال 3 أيام أو هسه) ما يطلع وحده — حتى ما يلهي (الزر يبقى يشتغل)
 export async function maybeGate() {
@@ -67,7 +74,7 @@ export function skinToggle(cls = "") {
 }
 export function bindSkinToggle(root = document) {
   root.querySelectorAll(".sk-tog [data-skin]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setSkin(b.dataset.skin); }));
-  root.querySelectorAll("[data-gate]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); enterGate("full"); }));
+  root.querySelectorAll("[data-gate]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); enterCity(); }));
 }
 
 // الرسومات تنحمل بس بالوضع اللي يحتاجها (الذهبي ما يحمّل ولا بايت زايد)

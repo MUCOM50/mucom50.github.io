@@ -4929,11 +4929,10 @@ html[data-skin=babylon] .sx-hubc{background:linear-gradient(135deg,#22427C,#0B12
 html[data-skin=babylon] .splash{background:radial-gradient(80% 55% at 50% 35%,rgba(48,88,155,.5),rgba(8,16,36,0) 70%),linear-gradient(180deg,rgba(8,16,36,.4),rgba(8,16,36,.8)),var(--tx-wall) center/var(--wall) auto,var(--bb3)}
 html[data-skin=babylon] .splash :is(.sp-name,.sp-sub,.sp-uni){color:var(--bb-w)}
 html[data-skin=babylon] .splash .sp-name b{color:#EFD49A}
-/* ===================== 🏙️ «بابِلِم» نظام ثاني: المدينة بدل الرئيسية، والأقسام أماكن (babshell.js + babcity.js) =====================
-   body.bab-on = نظام بابل شغّال: الهيدر وشريط الأقسام ينشالون. bab-city = بالمدينة (من الجو)، bab-in = داخل مكان (فوكه شريط باسمه). */
+/* ===================== 🏙️ «بابِلِم»: المنصة بنظامها المعتاد، ومدينة بابل 3D فوكها من زر الرئيسية (babshell.js + babcity.js) =====================
+   body.bab-on + bab-city = المدينة مفتوحة (فوك المنصة): الهيدر والشريط ينشالون تحتها لحد «رجوع للمنصة». */
 html[data-skin=babylon] body.bab-on .shell>.top,html[data-skin=babylon] body.bab-on .shell>.tabs{display:none}
 html[data-skin=babylon] body.bab-on .shell{padding-bottom:calc(28px + var(--safe-b))}
-html[data-skin=babylon] body.bab-in .shell{padding-top:calc(66px + var(--safe-t))}
 html[data-skin=babylon] body.bab-city #app{visibility:hidden}
 html[data-skin=babylon] body.bab-city .fab,html[data-skin=babylon] body.bab-city .hlp-pop{display:none}
 /* المدينة */
@@ -4945,11 +4944,15 @@ html[data-skin=babylon] body.bab-city .fab,html[data-skin=babylon] body.bab-city
 /* 📍 أسماء الأماكن = علامات خريطة هادئة (حسن 14/12: «سالفة الأسماء مزعجة»): أيقونة مدوّرة على البناية، والاسم سطر واحد تحتها (أو فوكها) بلا صندوق ولا خيط */
 .bc .bc-pl{position:absolute;left:50%;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;border:0;background:none;box-shadow:none;color:#F6EEDD;font:inherit;white-space:nowrap;transform-origin:50% 17px;cursor:pointer;will-change:transform;transition:opacity .25s;animation:bcIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d);-webkit-tap-highlight-color:transparent}
 .bc .bc-pl.nm-up{flex-direction:column-reverse;transform-origin:50% calc(100% - 17px)}
+/* الاسم يسار الأيقونة (nm-l) أو يمينها (nm-r) — المدينة dir=rtl: row = الأيقونة يمين */
+.bc .bc-pl.nm-l,.bc .bc-pl.nm-r{flex-direction:row;align-items:center;gap:5px}.bc .bc-pl.nm-r{flex-direction:row-reverse}
+.bc .bc-pl.nm-l{transform-origin:calc(100% - 17px) 50%}.bc .bc-pl.nm-r{transform-origin:17px 50%}
+.bc .bc-pl.nm-l>span{align-items:flex-start}.bc .bc-pl.nm-r>span{align-items:flex-end}   /* RTL: الطرف القريب من الأيقونة */
 .bc-pl::after{display:none}
 .bc-pl>span{display:flex;flex-direction:column;align-items:center;gap:0}
-.bc-pl i{position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;padding:8px;border-radius:50%;background:rgba(14,19,33,.74);border:1.5px solid rgba(239,212,154,.62);color:#EFD49A;box-shadow:0 6px 14px -6px rgba(0,0,0,.75);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:transform .15s}.bc-pl i>svg,.bb-t i svg,.bb-menu svg,.bc-dock svg{display:block;width:100%;height:100%}
-.bc-pl b{font-size:.74rem;font-weight:700;line-height:1.25;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.75)}
-.bc-pl small{display:none;font-size:.6rem;color:#BCC5D8;line-height:1.3}.bc-pl.nm-off>span{display:none}
+.bc-pl i{position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;padding:8px;border-radius:50%;background:rgba(14,19,33,.74);border:1.5px solid rgba(239,212,154,.62);color:#EFD49A;box-shadow:0 6px 14px -6px rgba(0,0,0,.75);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:transform .15s}.bc-pl i>svg,.bc-dock svg{display:block;width:100%;height:100%}
+.bc-pl b{font-size:.82rem;font-weight:700;line-height:1.25;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.75)}
+.bc-pl small{display:none;font-size:.62rem;color:#BCC5D8;line-height:1.3}.bc-pl.nm-off>span{display:none}
 .bc-pl:active i{transform:scale(.92)}
 .bc-pl em{position:absolute;top:-7px;left:calc(100% - 11px);display:flex;align-items:center;gap:3px;padding:1px 6px 1px 5px;border-radius:999px;background:linear-gradient(180deg,#C8492E,#8E2A17);color:#FFF4E6;font-style:normal;font-size:.66rem;font-weight:800;line-height:1.4;box-shadow:0 0 0 2px rgba(12,18,34,.8)}
 .bc-pl em svg{height:12px;width:auto}
@@ -4968,8 +4971,8 @@ html[data-skin=babylon] body.bab-city .fab,html[data-skin=babylon] body.bab-city
 .bc-hello{display:flex;flex-direction:column;align-items:flex-start;text-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none}
 .bc-hello b{font-family:var(--font-h);font-size:1.02rem;line-height:1.35}
 .bc-hello small{font-size:.74rem;color:#D9DFEC}
-.bc-dock{position:absolute;bottom:calc(12px + var(--safe-b));inset-inline:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:5px;border-radius:22px;background:rgba(14,19,33,.62);border:1px solid rgba(239,212,154,.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 14px 30px -16px rgba(0,0,0,.8);z-index:2}
-.bc-dock button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;border-radius:17px;font:inherit;font-size:.7rem;font-weight:700;color:#E8DFCB;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
+.bc-dock{position:absolute;bottom:calc(12px + var(--safe-b));inset-inline:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:5px;border-radius:22px;background:rgba(14,19,33,.62);border:1px solid rgba(239,212,154,.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 14px 30px -16px rgba(0,0,0,.8);z-index:2}
+.bc-dock button{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:12px 8px;border-radius:17px;font:inherit;font-size:.8rem;font-weight:700;color:#E8DFCB;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
 .bc-dock button svg{width:21px;height:21px;color:#E9CB8A}.bc-dock button:active{background:rgba(255,255,255,.08)}
 .bc-dock button:active{transform:scale(.97)}
 /* بدون WebGL: المدينة صورة ثابتة والأماكن ألواح */
@@ -4978,26 +4981,6 @@ html[data-skin=babylon] body.bab-city .fab,html[data-skin=babylon] body.bab-city
 .bc.flat .bc-pl{position:relative;left:auto;transform:none!important;visibility:visible!important;min-height:88px;justify-content:center;flex-direction:column;gap:5px;padding:10px 8px;border-radius:14px;background:rgba(14,19,33,.58);border:1px solid rgba(239,212,154,.24);box-shadow:0 8px 18px -12px rgba(0,0,0,.7)}
 .bc.flat .bc-pl>span,.bc.flat .bc-pl.nm-off>span{display:flex;align-items:center}.bc.flat .bc-pl b{text-shadow:none;font-size:.86rem}.bc.flat .bc-pl small{display:block}
 .bc.flat .bc-pl::after{display:none}
-/* شريط المكان (بدل الهيدر): اسم المكان البابلي، وزر يرجّع للمدينة، و«الألواح» */
-.bb{position:fixed;top:0;inset-inline:0;z-index:21;display:flex;align-items:center;gap:10px;padding:calc(8px + var(--safe-t)) 12px 21px;color:#F3E9D3;background:linear-gradient(180deg,rgba(8,16,36,.38),rgba(8,16,36,.18)),var(--tx-wall) center/var(--wall) auto,var(--bb2);box-shadow:0 10px 24px -10px rgba(17,35,74,.6)}
-.bb::after{content:"";position:absolute;inset-inline:0;bottom:0;height:13px;background:var(--tx-ros) center top/auto 10px repeat-x,var(--tx-chk) center bottom/auto 3px repeat-x,var(--bb3)}
-.bb[hidden]{display:none}
-.bb-city{display:flex;align-items:center;gap:6px;flex:none;height:40px;padding:0 12px 0 10px;border-radius:999px;font:inherit;font-size:.8rem;font-weight:800;color:#2A1D08;background:var(--gild);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 12px rgba(0,0,0,.3);cursor:pointer}
-.bb-city svg{width:19px;height:19px}
-/* 🏺 اسم المكان على لوح طين بالجدار المزجّج: الاسم مطبوع بالطين، وتحته اسمه بالأكدي (دوسة = معناه ومصدره) */
-.bb-t{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:5px 12px 6px 9px;border:0;font:inherit;text-align:start;color:#3A2716;cursor:pointer;border-radius:12px 15px 11px 16px/15px 11px 16px 12px;
-  background:url(img/bab/clay-v3.webp) center/512px,linear-gradient(180deg,#F4E9D3,#E5D2AE);background-blend-mode:overlay,normal;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(110,74,36,.2),0 4px 12px rgba(0,0,0,.3)}
-.bb-t:disabled{cursor:default}
-.bb-t i{flex:none;width:24px;height:24px;color:#8A5E1A}
-.bb-t div{min-width:0;display:flex;flex-direction:column}
-.bb-t b{font-family:var(--font-h);font-weight:700;font-size:1.02rem;line-height:1.25;color:#2B2117}
-.bb-t small{font-size:.68rem;color:#6E5B46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bb-t small em{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:.74rem;color:#5A3A18;unicode-bidi:isolate}
-.bb-t:active{transform:translateY(1px)}
-.bb-zig{flex:none;width:44px;height:42px;border-radius:12px;display:grid;place-items:center;padding:4px;color:#EFD49A;background:rgba(8,16,36,.38);border:1px solid rgba(239,212,154,.3);cursor:pointer}
-.bb-zs{display:block;width:34px;height:30px}.bb-zs svg{display:block;width:100%;height:100%}
-.bb-menu{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#EFD49A;background:rgba(8,16,36,.38);border:1px solid rgba(239,212,154,.3);cursor:pointer;padding:9px}
 /* «الألواح» — 🕊️ طين هادئ (14/12): الخريطة فوك أصغر وأنظف، وتحتها صفوف مرتّبة (أيقونة، اسم، وظيفته، سهم) بدل المربعات
    العناوين الصغيرة بخط القراءة، والكوفي للعنوان الكبير بس. بلا إيموجي — أيقونات خط بالذهب (والأدوات باللازورد). */
 .bm h2{font-family:var(--font-h);margin:2px 0 4px;font-size:1.55rem}
@@ -5066,7 +5049,7 @@ html[data-skin=babylon] body.bab-city .fab,html[data-skin=babylon] body.bab-city
 .bm-wmi p{line-height:1.7;margin:6px 0;text-align:start}
 .bm-wmi a{display:block;font-size:.76rem;color:var(--accent);padding:3px 0;word-break:break-word;text-align:start}
 /* 🗺️ أدوات المدينة (يسار تحت الختم): الخريطة، الرجوع لمنظر المدينة، الصوت */
-.bc-tools{position:absolute;top:calc(56px + var(--safe-t));inset-inline-end:12px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
+.bc-tools{position:absolute;top:calc(10px + var(--safe-t));inset-inline-end:12px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
 .bc-tb{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;padding:9px;font:inherit;color:#E9CB8A;background:rgba(14,19,33,.56);border:1px solid rgba(239,212,154,.22);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 18px -10px rgba(0,0,0,.6);cursor:pointer;transition:background .2s,color .2s,transform .15s}
 .bc-tb svg{display:block;width:100%;height:100%}
 .bc-tb[hidden]{display:none}
@@ -5092,9 +5075,6 @@ body.bab-enter #app{animation:babRise .6s cubic-bezier(.2,.8,.2,1) both}
 /* بطاقة البناية: تصعد مثل لوح */
 .bc .bc-card:not([hidden]){animation:bcCard .45s cubic-bezier(.2,.8,.2,1) both}
 @keyframes bcCard{from{opacity:0;transform:translateY(46px) scale(.98)}to{opacity:1;transform:none}}
-/* شريط المكان والألواح: حركة دخول */
-.bb .bb-t{animation:bbIn .45s cubic-bezier(.2,.8,.2,1) both}
-@keyframes bbIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 /* 🔊 الصوت */
 .bc-snd[aria-pressed="true"]{color:#F6E3B0}
 .bx-ask{position:absolute;inset-inline:14px;bottom:calc(136px + var(--safe-b));z-index:7;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:16px;background:rgba(14,19,33,.86);border:1px solid rgba(239,212,154,.3);color:#F3E9D3;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 14px 30px -12px rgba(0,0,0,.8);animation:bcCard .5s .9s cubic-bezier(.2,.8,.2,1) both;transition:opacity .3s,transform .3s}
@@ -5104,7 +5084,7 @@ body.bab-enter #app{animation:babRise .6s cubic-bezier(.2,.8,.2,1) both}
 .bx-ask button[data-a="1"]{background:linear-gradient(180deg,#F1D58E,#C99A3C);color:#2A1D08;border-color:transparent}
 .bx-ask.out{opacity:0!important;transform:translateY(16px)!important}
 .bc.flying .bx-ask,.bc.carded .bx-ask{opacity:0!important;pointer-events:none}
-@media (prefers-reduced-motion:reduce){body.bab-enter #app,.bc .bc-card:not([hidden]),.bb .bb-t,.bx-ask{animation:none!important}}
+@media (prefers-reduced-motion:reduce){body.bab-enter #app,.bc .bc-card:not([hidden]),.bx-ask{animation:none!important}}
 @media (min-width:1024px) and (hover:hover) and (pointer:fine){html[data-skin=babylon] body.bab-on{padding-inline-start:0!important}}
 /* 🖥️ بالحاسبة: القائمة الجانبية جدار مزجّج، والعنوان كوفي ذهبي */
 @media (min-width:1024px) and (hover:hover) and (pointer:fine){
@@ -5195,7 +5175,6 @@ body.bab-enter #app{animation:babRise .6s cubic-bezier(.2,.8,.2,1) both}
 .bg-act:active{transform:translateY(1px)}
 /* 🌌 سما بابل: الأسماء والخطوط فوك السما الحقيقية */
 .bc .bc-sky{position:absolute;inset:0;pointer-events:none;z-index:1}
-.bc-sky[hidden]{display:none}
 .bcs-l{position:absolute;inset:0;width:100%;height:100%}
 .bcs-l line{stroke:rgba(196,214,255,.42);stroke-width:1.1;stroke-linecap:round}
 .bcs-n{position:absolute;inset:0}
@@ -5214,18 +5193,6 @@ body.bab-enter #app{animation:babRise .6s cubic-bezier(.2,.8,.2,1) both}
 
 .bab-cs .bg-x{display:none}
 .bc.focused .bc-hw,.bc.focused .bc-chips{opacity:0;pointer-events:none;transition:opacity .25s}.bc.focused .bc-hw *{pointer-events:none!important}
-/* 🎨 زر الأشكال بالشاشة الرئيسية لـ«بابِلِم» (حسن 14/12: «لازم نخلي أماكن التبديل بين الأوضاع بالشاشة الرئيسية») — نفس زر الرئيسية بالذهبي */
-.bc-sk{flex:none;display:flex}
-.bc-sk .sk-tog{background:rgba(14,19,33,.56);border:1px solid rgba(239,212,154,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 8px 18px -10px rgba(0,0,0,.6)}
-.bc-sk .sk-tog button{color:#D9DFEC}
-.bc-sk .sk-tog button.on{background:var(--gild);color:#2A1D08;box-shadow:none}
-.bc-sk .sk-tog button:not(.on){padding:6px 8px}
-.bc-sk .sk-tog button:not(.on) span{display:none}
-/* 💡 أول مرة: تلميح تحت الزر */
-.bc-tip{position:absolute;top:calc(54px + var(--safe-t));inset-inline-end:10px;z-index:4;max-width:230px;padding:9px 12px;border-radius:12px;background:#F6EEDD;color:#2A1D08;font-size:.8rem;font-weight:600;line-height:1.5;box-shadow:0 10px 24px -8px rgba(0,0,0,.6);animation:bcIn .4s .6s both;transition:opacity .35s;pointer-events:none}
-.bc-tip::before{content:"";position:absolute;top:-5px;inset-inline-end:94px;width:11px;height:11px;background:inherit;transform:rotate(45deg);border-radius:2px}
-.bc-tip b{color:#8A5E1A}
-.bc-tip.out{opacity:0}
 /* 🧫 شريط أقرب امتحان عملي (مثل «مهم هسة») */
 .bc-chip.bc-ex{background:linear-gradient(180deg,rgba(42,77,144,.82),rgba(17,35,74,.82));border-color:rgba(239,212,154,.45)}
 /* ===== 🕊️ «بابِلِم» طين هادئ (14/12): الصفحات والأوراق ===== */
@@ -5236,3 +5203,11 @@ html[data-skin=babylon] .dd-attn button{background-color:var(--card);background-
 html[data-skin=babylon] .dd-attn button.bad{background-color:var(--urgent-soft);border-color:color-mix(in srgb,var(--urgent) 30%,transparent);color:var(--urgent)}
 /* رموز المواد: نفس لون المادة بس ترابي (ممزوج بالحبر) بدل الباستيل */
 html[data-skin=babylon] .sc-ab{background:color-mix(in srgb,var(--c) 9%,transparent);color:color-mix(in srgb,var(--c) 62%,var(--ink))}
+/* 🏛️ (حسن 14/12: «أوضح للطلاب، يستعملوها كل يوم») بابل بنظام المنصة المعتاد؛ المدينة 3D مكان استكشاف */
+.bc-dock .bc-out{color:#2A1D08;background:var(--gild,linear-gradient(180deg,#F8E5AA,#DDA944 50%,#A6731F))}.bc-dock .bc-out svg{color:#2A1D08}
+.bc-dock button span{white-space:nowrap}
+/* العلامة: الاسم الواضح كبير، والبابلي صغير تحته */
+.bc .bc-pl small{display:block;font-size:.62rem;font-weight:600;color:#E3D7BE;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.7)}
+/* 🏺 اسم القسم البابلي تحت اسم المنصة: لوح طين صغير، دوسته = معناه ومصادره */
+html[data-skin=babylon] .top-center small.bab-sub{display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:1px 9px 2px;border-radius:9px;background:rgba(8,16,36,.34);border:1px solid rgba(239,212,154,.3);color:#F1E3BE;cursor:pointer;text-shadow:none}
+html[data-skin=babylon] .top-center small.bab-sub em{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;color:#EFD49A;unicode-bidi:isolate}

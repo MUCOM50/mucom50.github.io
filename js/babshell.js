@@ -1,6 +1,7 @@
-// 🏛️ «بابِلِم» — نظام المنصة بوضع بابل (مو بس شكل): ينشال الهيدر وشريط الأقسام، والرئيسية تصير مدينة بابل 3D،
-//   وكل قسم مكان: تدخله من المدينة وفوكه لوح طين باسمه البابلي واسمه بالأكدي (دوسة = بطاقته بمصادرها)، والأدوات بـ«الألواح».
-//   الأقسام نفسها ما تغيّرت (نفس الكود والبيانات) — هذا الملف بس يربط التنقّل. app.js ينادي sync() ويا كل تبديل قسم.
+// 🏛️ «بابِلِم» — (حسن 14/12: «اريدها أوضح للطلاب، يستعملوها كل يوم») المنصة بنظامها المعتاد (الهيدر، الرئيسية، الشريط) بشكل بابل،
+//   واسم كل قسم البابلي صغير تحت اسم المنصة (لوح طين؛ دوسته = معناه بالأكدي ومصادره). مدينة بابل 3D صارت مكان استكشاف:
+//   تدخلها من زر «🏛️ ادخل مدينة بابل» بالرئيسية، وأي مكان تدوسه يسدّها ويفتح قسمه، و«رجوع للمنصة» يسدّها.
+//   app.js ينادي sync() ويا كل تبديل قسم.
 import * as City from "./babcity.js";
 import { IC, PLACES } from "./babcity.js";
 import { cune } from "./babcal.js";
@@ -18,7 +19,7 @@ const ROOMS = {
   qbank: ["المسلّة", "بنك الأسئلة", "stele"], study: ["الزقّورة", "برج بابل · الزون", "zig"], info: ["بيتك", "دراستي", "house"],
   tickets: ["السوق", "طلباتي للممثلية", "market"], admin: ["القصر الجنوبي", "الإدارة", "palace"], me: ["ختمك", "حسابي وإعداداتك", "house"],
 };
-let inGate = false, CTX = null;
+let CITY_ON = false, CTX = null;
 const on = () => document.documentElement.dataset.skin === "babylon";
 
 /**
@@ -27,37 +28,58 @@ const on = () => document.documentElement.dataset.skin === "babylon";
 export async function sync(ctx) {
   CTX = ctx;
   if (!on() || ctx.guest) return teardown();
-  document.body.classList.add("bab-on");
-  const city = ctx.tab === "feed" && !inGate;
-  document.body.classList.toggle("bab-city", city); document.body.classList.toggle("bab-in", !city);
-  if (city) { bar(null); await City.show({ name: ctx.name, staff: ctx.staff, hx: ctx.hx, uid: ctx.uid, go, badge }); }
-  else { City.hide(); bar(ctx.tab); }
+  head(ctx.tab);
+  if (CITY_ON) await City.show(cityCtx());   // المدينة مفتوحة: تبقى فوك
 }
-// رجعت من مكان للمدينة
-function toCity() {
-  inGate = false;
-  if (CTX && CTX.tab === "feed") sync(CTX); else window.__goTab && window.__goTab("feed");
+const cityCtx = () => ({ name: CTX.name, staff: CTX.staff, hx: CTX.hx, uid: CTX.uid, go, badge });
+/** 🏛️ تفتح مدينة بابل 3D فوك المنصة (من زر الرئيسية) */
+export async function openCity() {
+  if (!on() || !CTX || CTX.guest || CITY_ON) return;
+  CITY_ON = true; document.body.classList.add("bab-on", "bab-city");
+  await City.show(cityCtx());
 }
+/** ترجع للمنصة (وبعدها next إذا اكو: القسم اللي انداس) */
+function closeCity(next) {
+  if (CITY_ON) { CITY_ON = false; City.hide(); document.body.classList.remove("bab-on", "bab-city", "bab-in"); }
+  if (next) next();
+}
+export const cityOpen = () => CITY_ON;
+// 🏺 اسم القسم البابلي صغير تحت اسم المنصة (لوح طين) — دوسته = معنى الكلمة الأكدية ومصادرها
+function head(tab) {
+  const sm = document.querySelector(".shell > .top .top-center small"); if (!sm) return;
+  if (sm.dataset.orig == null) sm.dataset.orig = sm.textContent;
+  const r = ROOMS[tab], t = TERMS[tab];
+  if (!r) { sm.textContent = sm.dataset.orig; sm.classList.remove("bab-sub"); sm.removeAttribute("role"); sm.removeAttribute("tabindex"); delete sm.dataset.card; return; }
+  sm.innerHTML = `${esc(r[0])}${t ? ` · <em dir="ltr">${esc(t[0])}</em>` : ""}`; sm.classList.add("bab-sub");
+  if (t) { sm.dataset.card = t[1]; sm.setAttribute("role", "button"); sm.setAttribute("tabindex", "0"); sm.setAttribute("aria-label", `${r[0]} — ${t[0]}: شنو معناها؟`); }
+  else { delete sm.dataset.card; sm.removeAttribute("role"); sm.removeAttribute("tabindex"); }
+}
+document.addEventListener("click", (e) => {
+  const sm = on() && e.target.closest(".top-center small.bab-sub[data-card]"); if (!sm) return;
+  e.preventDefault(); e.stopPropagation(); cardSheet(sm.dataset.card);
+}, true);
 const click = (sel) => { const el = document.querySelector(sel); if (el) el.click(); return !!el; };
 // الطلعة لمكان أو أداة (أو فعل: "search:كلمة"، "card:مفتاح")
 function go(k) {
   if (k.startsWith("search:")) { const q = k.slice(7); if (window.__search) window.__search(q); else click("#t-search"); return; }
   if (k.startsWith("card:")) return cardSheet(k.slice(5));
   switch (k) {
-    case "gate": inGate = true; if (CTX.tab === "feed") sync(CTX); else window.__goTab("feed"); break;
-    case "lectures": case "qbank": case "info": click(`.tabs [data-tab="${k}"]`) || window.__goTab(k); break;
-    case "tickets": window.__goTab && window.__goTab("tickets"); break;
-    case "study": window.__enterZone ? window.__enterZone() : window.__goTab("study"); break;
-    case "admin": click('.top-admin[data-tab="admin"]') || window.__goTab("admin"); break;
-    case "me": click("#t-me"); break;
+    case "exit": FX.doors(() => closeCity(), { back: true }); break;
+    case "gate": closeCity(() => window.__goTab && window.__goTab("feed")); break;
+    case "lectures": case "qbank": case "info": closeCity(() => click(`.tabs [data-tab="${k}"]`) || window.__goTab(k)); break;
+    case "tickets": closeCity(() => window.__goTab && window.__goTab("tickets")); break;
+    case "study": closeCity(() => (window.__enterZone ? window.__enterZone() : window.__goTab("study"))); break;
+    case "admin": closeCity(() => click('.top-admin[data-tab="admin"]') || window.__goTab("admin")); break;
+    case "me": closeCity(() => click("#t-me")); break;
+    case "entry": import("./skin.js").then((m) => m.enterGate("full")); break;
     case "seal": openSeal({ uid: CTX.uid || CTX.name || "x", name: CTX.full || CTX.name, onMe: () => go("me"), play: () => FX.play("seal") }); break;
     case "progress": FX.play("seal"); openProgress({ go }); break;
     case "med": cardSheet(medToday().k, true); break;
-    case "hx": click("#t-hx"); break;
+    case "hx": closeCity(() => click("#t-hx")); break;
     case "music": click("#t-mu") || import("./ambient.js").then((m) => m.panel()); break;
     case "search": click("#t-search"); break;
     case "ai": click("#t-ai"); break;
-    case "ink": click("#t-ink"); break;
+    case "ink": closeCity(() => click("#t-ink")); break;
     case "menu": menu(); break;
   }
 }
@@ -76,35 +98,15 @@ async function cardSheet(k, med = false) {
   });
 }
 
-/* ---------- 🏷️ شريط المكان (بدل الهيدر): لوح طين باسم المكان واسمه بالأكدي ---------- */
-function bar(tab) {
-  let el = document.getElementById("bab-bar");
-  if (!tab) { if (el) el.hidden = true; return; }
-  if (!el) {
-    el = document.createElement("header"); el.id = "bab-bar"; el.className = "bb"; el.dir = "rtl";
-    el.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-bb]"); if (!b) return; const k = b.dataset.bb;
-      if (k === "city") FX.doors(() => toCity(), { back: true }); else if (k === "menu") menu(); else if (k === "zig") go("progress"); else if (k.startsWith("t:")) cardSheet(k.slice(2));
-    });
-    document.body.appendChild(el);
-  }
-  const [n, s, ic] = ROOMS[tab] || ["بابل", "", "gate"], t = TERMS[tab];
-  el.innerHTML = `<button type="button" class="bb-city" data-bb="city" aria-label="رجوع للمدينة">${IC.gate}<span>المدينة</span></button>
-    <button type="button" class="bb-t" ${t ? `data-bb="t:${t[1]}" aria-label="${esc(n)} — ${esc(t[0])}: شنو معناها؟"` : "disabled"}><i>${IC[ic] || IC.gate}</i><div><b>${esc(n)}</b><small>${t ? `<em dir="ltr">${esc(t[0])}</em> · ` : ""}${esc(s)}</small></div></button>
-    ${tab === "info" ? `<button type="button" class="bb-zig" data-bb="zig" aria-label="زقّورتك — تقدّمك"><span class="bb-zs"></span></button>` : ""}
-    <button type="button" class="bb-menu" data-bb="menu" aria-label="الألواح — كل الأماكن والأدوات">${IC.tablets}</button>`;
-  el.hidden = false;
-  if (tab === "info") progress().then((P) => { const z = el.querySelector(".bb-zs"); if (z) z.innerHTML = zigSVG(P.all, `زقّورتك: ${tiersOf(P.all)} من 7`); }).catch(() => {});
-}
-
 /* ---------- 📜 «الألواح»: خريطة العالم البابلية، وكل الأماكن والأدوات ---------- */
 async function menu() {
   const { openSheet, closeSheet } = await import("./ui.js"), sk = await import("./skin.js");
   const ok = (p) => !p.need || (p.need === "staff" ? CTX.staff : CTX.hx);
   const md = medToday(), nLm = City.GUIDE.reduce((a, [, ks]) => a + ks.length, 0), AC = allCards();
   const tools = [["search", IC.seer, "العرّاف", "البحث"], ["ai", IC.scribe, "الأخ الكبير", "المساعد الذكي"], ["ink", IC.stylus, "لوحك", "دفتري"],
-    ["me", IC.seal, "ختمك", "حسابي"], ["help", IC.book, "الدليل", "التعليمات"], ["yt", IC.play, "يوتيوب", "شرح"], ["g", IC.globe, "كوكل", "بحث"], ["ref", IC.refresh, "تحديث", "آخر نسخة"]];
-  const places = PLACES.filter(ok).map((p) => ({ k: p.k, n: p.n, ic: IC[p.ic] }));
+    ["me", IC.seal, "ختمك", "حسابي"], ["help", IC.book, "الدليل", "التعليمات"], ["yt", IC.play, "يوتيوب", "شرح"], ["g", IC.globe, "كوكل", "بحث"], ["ref", IC.refresh, "تحديث", "آخر نسخة"],
+    ["entry", IC.gate, "بوابة عشتار", "شوف الدخول لبابل"]];   // الثمانية الأولى بالخريطة
+  const places = PLACES.filter(ok).map((p) => ({ k: p.k, n: p.f, ic: IC[p.ic] }));   // الخريطة: الاسم الواضح
   // 🕊️ صفوف هادئة: أيقونة، اسم، وظيفته، وسهم
   const row = (attr, ic, n, sm, cls = "") => `<button type="button" ${attr}${cls ? ` class="${cls}"` : ""}><i aria-hidden="true">${ic}</i><span><b>${n}</b>${sm ? `<small>${sm}</small>` : ""}</span><em class="bm-ch" aria-hidden="true">${IC.chev}</em></button>`;
   FX.play("seal");
@@ -116,7 +118,7 @@ async function menu() {
       <button type="button" class="bm-zig" data-go="progress"><span class="bm-zs"></span><span><b>زقّورتك</b><small>تقدّمك بكل مادة</small></span></button>
       <button type="button" class="bm-med" data-go="med"><i aria-hidden="true">${IC.jar}</i><span><b>طب بابل اليوم</b><small dir="rtl">${esc(md.t)}</small></span></button>
     </div>
-    <h3>أماكن بابل</h3><div class="bm-list">${PLACES.filter(ok).map((p) => row(`data-go="${p.k}"`, IC[p.ic], esc(p.n), esc(p.s))).join("")}${row(`data-go="city"`, IC.map, "المدينة", "من الجو")}</div>
+    <h3>الأقسام</h3><div class="bm-list">${PLACES.filter(ok).map((p) => row(`data-go="${p.k}"`, IC[p.ic], esc(p.f), esc(p.n))).join("")}${row(`data-go="city"`, IC.map, "مدينة بابل", "3D من الجو")}</div>
     <h3>الأدوات</h3><div class="bm-list t">${tools.map(([k, i, n, sm]) => row(`data-tool="${k}"`, i, n, sm)).join("")}</div>
     <h3>معالم بابل <small><span class="bm-cn">${cune(nLm, String(nLm))}</span> ${nLm} · كلها بمصادرها</small></h3><div class="bm-lm">${City.GUIDE.map(([g, ks]) => `<details><summary><b>${esc(g)}</b><span>${ks.length}</span><em class="bm-ch" aria-hidden="true">${IC.chev}</em></summary><div class="bm-lg">${ks.map((k) => { const c = AC[k]; return c ? `<button type="button" data-lm="${k}">${esc(c.t)}</button>` : ""; }).join("")}</div></details>`).join("")}</div>
     <h3>أصوات بابل</h3><button type="button" class="bm-snd" data-snd aria-pressed="${FX.isOn()}"><i aria-hidden="true">${FX.isOn() ? IC.snd : IC.mute}</i><span><b>${FX.isOn() ? "شغّالة" : "مطفية"}</b><small>نهر وطيور وصراصير، وأوتار قيثارة وأبواب أرز بالتنقّل — تتولّد بالتلفون، بلا نت</small></span><em class="bm-sw" aria-hidden="true"></em></button>
@@ -127,11 +129,11 @@ async function menu() {
   progress().then((P) => { const z = body.querySelector(".bm-zs"); if (z) z.innerHTML = zigSVG(P.all, `زقّورتك: ${tiersOf(P.all)} من 7`); }).catch(() => {});
   body.addEventListener("click", (e) => {
     const g = e.target.closest("[data-go]"), t = e.target.closest("[data-tool]"), lm = e.target.closest("[data-lm]");
-    if (lm) { closeSheet(); City.focusOn(lm.dataset.lm); if (!City.isOn()) FX.doors(() => toCity(), { back: true }); return; }
+    if (lm) { closeSheet(); City.focusOn(lm.dataset.lm); if (!City.isOn()) FX.doors(() => openCity(), { back: true }); return; }
     if (e.target.closest("[data-snd]")) { const on = !FX.isOn(); FX.set(on); const b = body.querySelector("[data-snd]"); b.setAttribute("aria-pressed", on); b.querySelector("i").innerHTML = on ? IC.snd : IC.mute; b.querySelector("b").textContent = on ? "شغّالة" : "مطفية"; return; }
     if (g) {
       closeSheet(); const k = g.dataset.go;
-      if (k === "city") FX.doors(() => toCity(), { back: true }); else if (k === "progress" || k === "med") setTimeout(() => go(k), 60); else setTimeout(() => FX.doors(() => go(k)), 60);
+      if (k === "city") { if (!City.isOn()) FX.doors(() => openCity(), { back: true }); } else if (k === "progress" || k === "med") setTimeout(() => go(k), 60); else setTimeout(() => FX.doors(() => go(k)), 60);
     }
     if (t) {
       closeSheet(); const k = t.dataset.tool;
@@ -148,7 +150,9 @@ async function menu() {
 export function teardown() {
   document.body.classList.remove("bab-on", "bab-city", "bab-in");
   const el = document.getElementById("bab-bar"); if (el) el.remove();
-  City.destroy(); inGate = false;
+  const sm = document.querySelector(".shell > .top .top-center small.bab-sub");
+  if (sm) { sm.textContent = sm.dataset.orig || ""; sm.classList.remove("bab-sub"); sm.removeAttribute("role"); sm.removeAttribute("tabindex"); sm.removeAttribute("aria-label"); delete sm.dataset.card; }
+  City.destroy(); CITY_ON = false;
 }
 // تبديل الشكل من أي مكان (حسابي، «الألواح»، صفحة الدخول)
 document.addEventListener("mucom50:skin", (e) => { if (e.detail !== "babylon") teardown(); else if (CTX) sync(CTX); });
