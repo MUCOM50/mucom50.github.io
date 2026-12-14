@@ -158,11 +158,12 @@ export const CITY = {
       "لگوا درج كبير بجهتها الجنوبية، وبوابة ثلاثية جنوب تربطها بإيساگيلا، وبوابة أكبر بالشرق صوب شارع الموكب.",
       "هاي هي اللي أغلب الباحثين يشوفونها الأصل ورا قصة «برج بابل» بالتوراة.",
       "رجّع بناها نبوبولاصّر وابنه نبوخذنصّر الثاني — يعني موجودة بالضبط بهالفترة (القرن السادس ق.م). وبمسلّة من زمن نبوخذنصّر صورتها جنب صورته، ومكتوب يمّها: «إيتيمينانكي، زقّورة بابل».",
+      "الصورة المشهورة لبرج بابل (البرج المدوّر بالأقواس) هي لوحة بروغل الأكبر سنة 1563 — رسمها على شكل الكولوسيوم بروما. يعني خيال فنان أوروبي بعد 2000 سنة؛ البرج الحقيقي زقّورة مربّعة مدرّجة من اللبن، مثل اللي بالمدينة هنا.",
       "الإسكندر أمر جنوده يشيلون أنقاضها حتى يرجع يبنيها، بس مات قبل.",
       "مكانها من بصمتها الحقيقية (OpenStreetMap عبر Pleiades).",
     ],
     now: "باقي منها حفرة مربعة بموقع بابل. لوح إيساگيلا بمتحف اللوفر، و«مسلّة برج بابل» رجعت للمتحف العراقي ببغداد بعد 28 سنة بمجموعة خاصة بأوسلو.",
-    src: [["Wikipedia — Etemenanki (وبرج بابل)", "https://en.wikipedia.org/wiki/Etemenanki"], ["Iraq (Cambridge, 2024) — The Tower of Babylon stele found in Babylon", "https://www.cambridge.org/core/product/A712F186B2FA1965854911081620467B/core-reader"], ["A. R. George — A Stele of Nebuchadnezzar II (2011)", "https://soas-repository.worktribe.com/OutputFile/451921"], ["Livius — Etemenanki", "https://www.livius.org/articles/place/babylon/etemenanki/"], ["Ministère de la Culture — The Esagil tablet", "https://archeologie.culture.gouv.fr/orient-cuneiforme/en/architecture-ziggurat"], ["ORACC — Esagil Tablet", "https://oracc.museum.upenn.edu/btto/Q007970"], ["Pleiades — Etemenanki", "https://pleiades.stoa.org/places/142907963"]],
+    src: [["Wikipedia — Etemenanki (وبرج بابل)", "https://en.wikipedia.org/wiki/Etemenanki"], ["Iraq (Cambridge, 2024) — The Tower of Babylon stele found in Babylon", "https://www.cambridge.org/core/product/A712F186B2FA1965854911081620467B/core-reader"], ["A. R. George — A Stele of Nebuchadnezzar II (2011)", "https://soas-repository.worktribe.com/OutputFile/451921"], ["Wikipedia — The Tower of Babel (Bruegel)", "https://en.wikipedia.org/wiki/The_Tower_of_Babel_(Bruegel)"], ["Kunsthistorisches Museum Wien — The Tower of Babel (1563)", "https://www.khm.at/en/objectdb/detail/323/"], ["Livius — Etemenanki", "https://www.livius.org/articles/place/babylon/etemenanki/"], ["Ministère de la Culture — The Esagil tablet", "https://archeologie.culture.gouv.fr/orient-cuneiforme/en/architecture-ziggurat"], ["ORACC — Esagil Tablet", "https://oracc.museum.upenn.edu/btto/Q007970"], ["Pleiades — Etemenanki", "https://pleiades.stoa.org/places/142907963"]],
   },
   temenos: {
     i: "🧱", t: "حرم إيتيمينانكي", s: "السور الكبير حول الزقّورة",
