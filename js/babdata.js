@@ -385,14 +385,14 @@ export const CITY = {
     src: [["Herodotus, Histories 1.195 (Perseus)", "https://cts.perseids.org/read/greekLit/tlg0016/tlg001/perseus-eng2/1.194.3-1.195.2"], ["ISAW — Cylinder seal: worshipper, spade and stylus, stars and crescent", "https://isaw.nyu.edu/exhibitions/ishtar-gate/objects/cylinder-seal-spade-stylus"], ["The Met — Stamp seal with cultic scene (86.11.35)", "https://www.metmuseum.org/art/collection/search/321655"], ["The Morgan — Porada: worshiper before symbols", "https://www.themorgan.org/print/160141"], ["World History Encyclopedia — Cylinder seal (kunukku)", "https://www.worldhistory.org/cylinder_seal/"]],
   },
   market: {
-    i: "🧺", t: "سوق المرضى — هيرودوت 1.197", s: "طلباتك للممثلية: اسأل، واللي يعرف يجاوبك",
+    i: "🧺", t: "السوق — sūqu", s: "طلباتك للممثلية: اسأل، واللي يعرف يجاوبك",
     p: [
-      "هيرودوت يحچي: البابليين يطلّعون المريض للسوق، واللي مرّ بنفس المرض — أو شاف واحد مرّ بيه — يجي ينصحه شلون طاب.",
-      "ويگول: ما يصير أحد يعبر المريض بدون ما يسأله شبيك.",
-      "بس انتبه: الألواح تكذّب نص الكلام — ببابل چان اكو «آسو» (طبيب) و«آشيبو» (معالج)، فهيرودوت شاف عادة سوق وعمّمها.",
-      "«سوق» نفسها كلمة أكدية: sūqu = شارع — وصلت للعربي عن طريق الآرامية. ومكان السوق ببابل ما معروف بالضبط؛ حطّيناه بشارع الجسر.",
+      "«سوق» نفسها كلمة أكدية: sūqu = شارع — وصلت للعربي عن طريق الآرامية.",
+      "هيرودوت (1.197) يحچي إن البابليين چانوا يجيبون اللي عنده علّة للساحة العامة، وكل واحد يعبر ويعرف علاجها — جرّبه بنفسه أو شافه — يوگف وينصحه؛ وما يصير أحد يعبر بدون ما يسأل شبيك.",
+      "بس انتبه: الألواح تكذّب نص الكلام — ببابل چان اكو «آسو» (طبيب) و«آشيبو» (معالج)، فهيرودوت شاف عادة وعمّمها.",
+      "ومكان السوق ببابل ما معروف بالضبط؛ حطّيناه بشارع الجسر.",
     ],
-    now: "بالمنصة: هنا طلباتك وأسئلتك للممثلية.",
+    now: "بالمنصة: هنا طلباتك وأسئلتك للممثلية — مثل الساحة: تسأل، واللي يعرف يجاوبك.",
     src: [["Herodotus 1.197 (Godley)", "https://fgh.perseids.org/read/greekLit/tlg0016/tlg001/perseus-eng2/1.196.3-1.199.1"], ["World History Encyclopedia — Medicine in Ancient Mesopotamia", "https://www.worldhistory.org/article/687/medicine-in-ancient-mesopotamia/"], ["Würzburg — The experts (āšipu and asû)", "https://phil.uni-wuerzburg.de/cmawro/magic-witchcraft/experts"], ["Wiktionary — سوق (من الأكدية sūqum)", "https://www.wiktionary.com/wiki/%D8%B3%D9%88%D9%82"]],
   },
   akitu: {

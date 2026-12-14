@@ -1000,9 +1000,9 @@ def j_babylon(B, ctx):
         p.click('#sheet-root.open .bm [data-lm="vaulted"]', "«البناية المقبّبة» بالدليل")
         p.wait("(() => { const c = document.querySelector('#bab-city .bc-card:not([hidden])'); return c && c.textContent.includes('البناية المقبّبة') && c.querySelector('.bg-src a[href^=\"https://\"]'); })()", 8, "دوسة معلم بالدليل ما فتحت بطاقته بمصادرها")
         p.no_scroll("بطاقة معلم"); p.click('#bab-city .bc-card .bg-x', "سد البطاقة"); p.wait("document.querySelector('#bab-city .bc-card').hidden", 3, "البطاقة ما تسكّرت")
-        p.click('#bab-city [data-place="tickets"]', "«سوق المرضى»")
-        p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-tickets') && (document.querySelector('#bab-bar b') || {}).textContent === 'سوق المرضى' && (document.querySelector('#bab-bar .bb-t em') || {}).textContent === 'sūqu'", 10, "«سوق المرضى» ما فتح طلباتي (أو لوحه بلا sūqu)")
-        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من «سوق المرضى»")
+        p.click('#bab-city [data-place="tickets"]', "«السوق»")
+        p.wait("document.body.classList.contains('bab-in') && document.body.classList.contains('tab-tickets') && (document.querySelector('#bab-bar b') || {}).textContent === 'السوق' && (document.querySelector('#bab-bar .bb-t em') || {}).textContent === 'sūqu'", 10, "«السوق» ما فتح طلباتي (أو لوحه بلا sūqu)")
+        p.click('#bab-bar [data-bb="city"]', "«المدينة»"); p.wait("document.body.classList.contains('bab-city')", 10, "الرجعة للمدينة من «السوق»")
         for tb, nm in (("lectures", "بيت الألواح"), ("qbank", "المسلّة"), ("info", "بيتك"), ("study", "الزقّورة")):
             p.click(f'[data-tab="{tb}"]'); p.pump(0.6); p.no_scroll(f"خانة {tb} بـ«بابِلِم»")
             if p.text("#bab-bar b") != nm: raise TrialError(f"خانة {tb} بـ«بابِلِم» شريطها مو «{nm}»: {p.text('#bab-bar b')!r}")

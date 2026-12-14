@@ -16,7 +16,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const ROOMS = {
   feed: ["المنادي", "التبليغات", "gate"], lectures: ["بيت الألواح", "المحاضرات", "tablet"],
   qbank: ["المسلّة", "بنك الأسئلة", "stele"], study: ["الزقّورة", "برج بابل · الزون", "zig"], info: ["بيتك", "دراستي", "house"],
-  tickets: ["سوق المرضى", "طلباتي للممثلية", "market"], admin: ["القصر الجنوبي", "الإدارة", "palace"], me: ["ختمك", "حسابي وإعداداتك", "house"],
+  tickets: ["السوق", "طلباتي للممثلية", "market"], admin: ["القصر الجنوبي", "الإدارة", "palace"], me: ["ختمك", "حسابي وإعداداتك", "house"],
 };
 let inGate = false, CTX = null;
 const on = () => document.documentElement.dataset.skin === "babylon";
@@ -121,7 +121,7 @@ async function menu() {
     <h3>معالم بابل <small><span class="bm-cn">${cune(nLm, String(nLm))}</span> ${nLm} · كلها بمصادرها</small></h3><div class="bm-lm">${City.GUIDE.map(([g, ks]) => `<details><summary><b>${esc(g)}</b><span>${ks.length}</span><em class="bm-ch" aria-hidden="true">${IC.chev}</em></summary><div class="bm-lg">${ks.map((k) => { const c = AC[k]; return c ? `<button type="button" data-lm="${k}">${esc(c.t)}</button>` : ""; }).join("")}</div></details>`).join("")}</div>
     <h3>أصوات بابل</h3><button type="button" class="bm-snd" data-snd aria-pressed="${FX.isOn()}"><i aria-hidden="true">${FX.isOn() ? IC.snd : IC.mute}</i><span><b>${FX.isOn() ? "شغّالة" : "مطفية"}</b><small>نهر وطيور وصراصير، وأوتار قيثارة وأبواب أرز بالتنقّل — تتولّد بالتلفون، بلا نت</small></span><em class="bm-sw" aria-hidden="true"></em></button>
     <h3>شكل المنصة</h3><div class="bm-sk">${sk.skinToggle("in-menu")}</div>
-    <p class="bm-n">بابل هنا بمقياسها الحقيقي ومن مصادر (Pleiades، حفريات كولدفاي، لوح إيساگيلا، نص تِنتِر): البوابات الثمانية، القصور، المعابد، الزقّورة (برج بابل)، إيساگيلا، الجسر والأسوار بأماكنها وقياساتها، والأحياء العشرة؛ وبيتك والمسلّة وبيت الآسو وسوق المرضى رمزية. دوس على أي بناية تطير الكاميرا إلها وتطلعلك قصتها ومصادرها، وزر الخريطة يبيّن أسماء الأحياء والبوابات، وزر السما بالليل يبيّن الكواكب والأبراج بأسمائها البابلية.</p>
+    <p class="bm-n">بابل هنا بمقياسها الحقيقي ومن مصادر (Pleiades، حفريات كولدفاي، لوح إيساگيلا، نص تِنتِر): البوابات الثمانية، القصور، المعابد، الزقّورة (برج بابل)، إيساگيلا، الجسر والأسوار بأماكنها وقياساتها، والأحياء العشرة؛ وبيتك والمسلّة وبيت الآسو والسوق رمزية. دوس على أي بناية تطير الكاميرا إلها وتطلعلك قصتها ومصادرها، وزر الخريطة يبيّن أسماء الأحياء والبوابات، وزر السما بالليل يبيّن الكواكب والأبراج بأسمائها البابلية.</p>
   </div>`, "bm-sheet");
   sk.bindSkinToggle(body);
   progress().then((P) => { const z = body.querySelector(".bm-zs"); if (z) z.innerHTML = zigSVG(P.all, `زقّورتك: ${tiersOf(P.all)} من 7`); }).catch(() => {});
