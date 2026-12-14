@@ -46,6 +46,9 @@ export const IC = {
   globe: S('<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6"/><path d="M12 3.2c2.4 2.5 3.6 5.4 3.6 8.8s-1.2 6.3-3.6 8.8c-2.4-2.5-3.6-5.4-3.6-8.8S9.6 5.7 12 3.2z"/>'),
   refresh: S('<path d="M19.3 12.6A7.4 7.4 0 0 1 6.2 16.9"/><path d="M4.7 11.4A7.4 7.4 0 0 1 17.8 7.1"/><path d="M18.2 3.5v3.9h-3.9M5.8 20.5v-3.9h3.9"/>'),
   chev: S('<path d="M14.5 6l-6 6 6 6"/>'),
+  rot: S('<path d="M5.6 15.7A7 7 0 1 1 18.4 15.7"/><path d="M21.6 14.4l-3.2 1.3-.7-3.6"/>'),   // ↻ (و↺ = نفسه بالمراية)
+  recenter: S('<circle cx="12" cy="12" r="6.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>'),
+  plus: S('<path d="M12 5.5v13M5.5 12h13"/>'), minus: S('<path d="M5.5 12h13"/>'),
   star: S('<path d="M12.0 2.4L13.7 7.9L18.8 5.2L16.1 10.3L21.6 12.0L16.1 13.7L18.8 18.8L13.7 16.1L12.0 21.6L10.3 16.1L5.2 18.8L7.9 13.7L2.4 12.0L7.9 10.3L5.2 5.2L10.3 7.9z"/><circle cx="12" cy="12" r="1.6"/>'),
 };
 // 🗺️ طبقة الخريطة: الأحياء العشرة (تِنتِر V) والبوابات الثمانية
@@ -132,7 +135,7 @@ export function hide() { WANT = false; FX.amb(null); if (!C) return; C.on = fals
 export function destroy() {
   WANT = false; if (MOUNTING) DEAD = true;
   if (!C) return; hide(); try { C.sc?.gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {}
-  C.root.remove(); removeEventListener("resize", C.resize); removeEventListener("pointermove", C.pm); removeEventListener("pointerup", C.pu); removeEventListener("pointercancel", C.pu); document.removeEventListener("visibilitychange", C.onVis); document.removeEventListener("mucom50:babsnd", C.onSnd); FX.amb(null); C = null;
+  C.root.remove(); removeEventListener("resize", C.resize); removeEventListener("pointermove", C.pm); removeEventListener("pointerup", C.pu); removeEventListener("pointercancel", C.pu); document.removeEventListener("visibilitychange", C.onVis); document.removeEventListener("mucom50:babsnd", C.onSnd); document.removeEventListener("keydown", C.onKey); document.removeEventListener("keyup", C.onKey); FX.amb(null); C = null;
 }
 async function mount(ctx) {
   const root = document.createElement("div"); root.id = "bab-city"; root.className = "bc"; root.dir = "rtl";
@@ -143,14 +146,22 @@ async function mount(ctx) {
     <div class="bc-tools"><button type="button" class="bc-seal" data-bc="seal" aria-label="ختمك الأسطواني">${sealIcon()}</button><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-skyb" data-bc="sky" aria-pressed="false" aria-label="سما بابل بالليل">${IC.sky}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
     <div class="bc-hw"><div class="bc-hello"></div></div>
     <div class="bc-chips" role="group" aria-label="اليوم ببابل"></div>
+    <div class="bc-nav" role="group" aria-label="التحرك بالمدينة">
+      <div class="bc-zm"><button type="button" data-nav="zi" aria-label="قرّب" title="قرّب">${IC.plus}</button><button type="button" data-nav="zo" aria-label="بعّد" title="بعّد">${IC.minus}</button></div>
+      <div class="bc-pad" dir="ltr">
+        <button type="button" class="bn-r bn-rl" data-nav="rl" aria-label="لف المدينة عكس الساعة" title="لف">${IC.rot}</button><button type="button" class="bn-u" data-nav="up" aria-label="لكدّام" title="لكدّام">${IC.chev}</button><button type="button" class="bn-r" data-nav="rr" aria-label="لف المدينة ويا الساعة" title="لف">${IC.rot}</button>
+        <button type="button" data-nav="lf" aria-label="يسار" title="يسار">${IC.chev}</button><button type="button" class="bn-c" data-nav="home" aria-label="رجّع المنظر الأول" title="المنظر الأول">${IC.recenter}</button><button type="button" class="bn-rt" data-nav="rt" aria-label="يمين" title="يمين">${IC.chev}</button>
+        <i></i><button type="button" class="bn-d" data-nav="dn" aria-label="لورا" title="لورا">${IC.chev}</button><i></i>
+      </div>
+    </div>
     <div class="bc-dock">
       <button type="button" data-bc="menu">${IC.tablets}<span>الألواح · دليل المدينة</span></button>
       <button type="button" class="bc-out" data-bc="exit">${IC.home}<span>رجوع للمنصة</span></button>
     </div><div class="bg-card bc-card" hidden></div>`;
   document.body.appendChild(root);
   let map0 = false; try { map0 = localStorage.getItem("mucom50.bab.map") === "1"; } catch {}
-  const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), d0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 }, map: map0, focus: null, lastCam: null };
-  C = S0;
+  const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), d0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 }, map: map0, focus: null, lastCam: null, nav: null };
+  S0.yaw0 = S0.cam.yaw; C = S0;
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act],[data-bc],[data-place],[data-card]"); if (!b) return; e.preventDefault();
     const S = C || S0, k = b.dataset.bc;
@@ -167,6 +178,20 @@ async function mount(ctx) {
     if (k === "exam") { FX.play("tap"); return import("./spot.js").then((m) => m.openSpot(b.dataset.sp)).catch(() => {}); }   // 🧫 خانة الامتحان العملي
     S.ctx.go(k);
   });
+  // 🕹️ الأسهم: ضغطة = خطوة، والضغط المطوّل يضل يحرّك لحد ما تشيل إصبعك
+  const nav = root.querySelector(".bc-nav");
+  nav.addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-nav]"); if (!b) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add("on"); navStart(b.dataset.nav); });
+  const navUp = (e) => { const b = e.target.closest && e.target.closest("[data-nav]"); if (b) b.classList.remove("on"); navStop(); };
+  nav.addEventListener("pointerup", navUp); nav.addEventListener("pointercancel", navUp); nav.addEventListener("lostpointercapture", navUp);
+  nav.addEventListener("click", (e) => { const b = e.target.closest("[data-nav]"); if (!b) return; e.preventDefault(); e.stopPropagation(); if (e.detail === 0) { navStart(b.dataset.nav); navStop(); } });   // كيبورد أو قارئ شاشة: خطوة
+  nav.addEventListener("contextmenu", (e) => e.preventDefault());
+  // ⌨️ بالحاسبة: الأسهم تحرّك، + و− تقرّب وتبعّد، [ و] تلف، Home = المنظر الأول
+  S0.onKey = (e) => {
+    const k = NAVK[e.key]; if (!k || !C || !C.on || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.querySelector("#sheet-root.open,.bab-gate") || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") || (e.target && e.target.isContentEditable)) return;
+    e.preventDefault(); if (e.type === "keyup") navStop(); else if (!e.repeat) navStart(k);
+  };
+  document.addEventListener("keydown", S0.onKey); document.addEventListener("keyup", S0.onKey);
   // سحب = تلفّت، إصبعين = تقريب/تبعيد ولف، دوسة = بطاقة البناية
   const pts = new Map(); let dn = null, two = null;
   const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, ang = () => { const [a, b] = [...pts.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
@@ -204,13 +229,18 @@ function size() { if (!C || C.flat || !C.q) return; const r = C.root.getBounding
 // وضع المدينة: الهدف بنص الأماكن، والبعد أقل شي يخلي كل الأماكن (ويا تسمياتها) داخل الشاشة
 function homeCam(yaw) {
   const ps = PLACES.filter(allowed), X = ps.map((p) => p.at[0]), Z = ps.map((p) => p.at[2]);
-  const t = [(Math.min(...X) + Math.max(...X)) / 2, 0, (Math.min(...Z) + Math.max(...Z)) / 2];
+  const t0 = [(Math.min(...X) + Math.max(...X)) / 2, 0, (Math.min(...Z) + Math.max(...Z)) / 2];
   const r = C.root.getBoundingClientRect(), w = r.width || 390, h = r.height || 844;
-  for (let d = 560; d <= 1800; d += 40) {
-    const o = { t, d, yaw, pitch: HOME.pitch }, VP = viewProj(orbit(o), w, h, C.sq);
-    if (ps.every((p) => { const s = project(VP, p.at, w, h); return s && s[0] > w * 0.12 && s[0] < w * 0.88 && s[1] > h * 0.25 && s[1] < h * 0.8; })) return o;   // تحت التحية وفوك الشرايط
+  const nv = C.root.querySelector(".bc-nav"), nr = nv && nv.getBoundingClientRect(), m = 26;   // 🕹️ ولا مكان تحت الأسهم
+  const free = (s) => !nr || !nr.width || s[0] < nr.left - r.left - m || s[0] > nr.right - r.left + m || s[1] < nr.top - r.top - m || s[1] > nr.bottom - r.top + m;
+  // أقرب بعد يخلي كل الأماكن تبين؛ وإذا الأسهم مغطية شي، الهدف يتزحزح شوية (لورا = المدينة تصعد، يمين = تروح يسار) بدل ما نبعّد هواي
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const SH = [[0, 0], [-0.05, 0], [0, 0.05], [-0.05, 0.05], [-0.1, 0], [-0.1, 0.05], [0, 0.1], [-0.05, 0.1], [-0.1, 0.1], [-0.15, 0.05], [-0.15, 0.1]];
+  for (let d = 560; d <= 1800; d += 40) for (const [sf, sr] of SH) {
+    const t = [t0[0] + (fx * sf + rx * sr) * d, 0, t0[2] + (fz * sf + rz * sr) * d], o = { t, d, yaw, pitch: HOME.pitch }, VP = viewProj(orbit(o), w, h, C.sq);
+    if (ps.every((p) => { const s = project(VP, p.at, w, h); return s && s[0] > w * 0.12 && s[0] < w * 0.88 && s[1] > h * 0.25 && s[1] < h * 0.8 && free(s); })) return o;   // تحت التحية وفوك الشرايط
   }
-  return { t, d: 1400, yaw, pitch: HOME.pitch };
+  return { t: t0, d: 1400, yaw, pitch: HOME.pitch };
 }
 // 🏛️ دوسة على بناية ← بطاقتها (شعاع من الكاميرا ويا صناديق المعالم)
 function tapAt(x, y) {
@@ -254,7 +284,34 @@ export function focusOn(k) {
   C.focus = k; C.root.classList.add("focused"); closeCard(true); FX.play("whoosh", { d: 0.95 }); flyCam(nc, 0.95);
   setTimeout(() => { if (C && C.focus === k && !(C.flyT && C.flyT.go)) { openCard(k); FX.play("seal"); } }, 420);
 }
-function goHome() { if (!C) return; skyOff(); C.follow = null; C.focus = null; C.root.classList.remove("focused"); closeCard(true); FX.play("whoosh", { d: 1 }); if (C.sc && !C.flat) flyCam(homeCam(C.cam.yaw), 1.0); }
+function goHome(yaw) { if (!C) return; skyOff(); C.follow = null; C.focus = null; C.nav = null; C.root.classList.remove("focused"); closeCard(true); FX.play("whoosh", { d: 1 }); if (C.sc && !C.flat) flyCam(homeCam(yaw == null ? C.cam.yaw : yaw), 1.0); }
+// 🕹️ التحرك بالأسهم: الهدف يمشي على الأرض حسب اتجاه الكاميرا، واللف والتقريب نفس السحب والإصبعين
+//   ضغطة قصيرة = خطوة (حركة ≥ 260ms)، والمطوّلة تضل تتحرك. السرعة نسبة للبعد: نفس الإحساس قريب وبعيد.
+const NAV = { up: [0, 1], dn: [0, -1], lf: [-1, 0], rt: [1, 0] };
+const NAVK = { ArrowUp: "up", ArrowDown: "dn", ArrowLeft: "lf", ArrowRight: "rt", "+": "zi", "=": "zi", "-": "zo", "_": "zo", "[": "rl", "]": "rr", Home: "home" };
+let BOUND = null;
+const bounds = () => BOUND || (BOUND = (() => { const X = [], Z = []; for (const v of Object.values(SITE)) { X.push(v[0]); Z.push(v[1]); } for (const p of PLACES) { X.push(p.at[0]); Z.push(p.at[2]); } return [Math.min(...X) - 350, Math.max(...X) + 350, Math.min(...Z) - 350, Math.max(...Z) + 350]; })());
+function navStart(k) {
+  if (!C || !C.sc || C.flat || C.sky || C.flyT) return;
+  if (k === "home") return goHome(C.yaw0);
+  const now = performance.now();
+  if (!C.follow) C.cam.yaw += Math.sin((now - C.d0) / 9000) * 0.05;   // التمايل يدخل بالزاوية (بلا قفزة)
+  C.follow = null; C.d0 = now; closeCard(true);
+  C.nav = { k, t0: now, last: now, end: Infinity }; loop();
+}
+function navStop() { if (C && C.nav && C.nav.end === Infinity) C.nav.end = Math.max(performance.now(), C.nav.t0 + 260); }
+function navStep(now) {
+  const n = C.nav, c = C.cam, t = Math.min(now, n.end), dt = Math.min(0.12, Math.max(0, (t - n.last) / 1000)); n.last = t; C.d0 = now;
+  if (NAV[n.k]) {
+    const [sx, sf] = NAV[n.k], v = c.d * 0.8 * dt, B = bounds();
+    const dx = (Math.cos(c.yaw) * sx - Math.sin(c.yaw) * sf) * v, dz = (-Math.sin(c.yaw) * sx - Math.cos(c.yaw) * sf) * v;   // يمين الشاشة / لكدّام
+    c.t = [clamp(c.t[0] + dx, B[0], B[1]), c.t[1], clamp(c.t[2] + dz, B[2], B[3])];
+  } else if (n.k === "zi" || n.k === "zo") c.d = clamp(c.d * Math.exp((n.k === "zi" ? -1.1 : 1.1) * dt), 26, 2600);
+  else if (n.k === "rl" || n.k === "rr") c.yaw += (n.k === "rl" ? -0.95 : 0.95) * dt;
+  if (now >= n.end) C.nav = null;
+}
+/** للتجربة: وين الكاميرا هسة */
+export function camState() { return C && C.cam ? { t: C.cam.t.slice(), d: C.cam.d, yaw: C.cam.yaw, fly: !!C.flyT, nav: !!C.nav, flat: !!C.flat, yaw0: C.yaw0 } : null; }
 function toggleMap() { FX.play("tap"); C.map = !C.map; try { localStorage.setItem("mucom50.bab.map", C.map ? "1" : "0"); } catch {} labels(); }
 // طيران بين وضعين للكاميرا الدوّارة (orbit)، ومن مكانها الحالي بالضبط
 function endFly(f, now = performance.now()) { if (!C || C.flyT !== f) return; C.flyT = null; C.root.classList.remove("flying"); if (f.cam) C.cam = f.cam; C.lastCam = f.b; C.d0 = now; setTimeout(() => f.done && f.done(), 30); }
@@ -294,7 +351,7 @@ function camNow(now) {
   if (C.sky) return skyCam();
   if (C.follow === "fest") { const z = festZ(now), o = C.followOff || [0, 0]; if (z != null) C.cam.t = [o[0], 1.6, z + o[1]]; }   // 🎉 الكاميرا تمشي ويا الموكب
   // هدوء: الكاميرا تتمايل شوية حول المدينة (تبدي من صفر بعد كل طيران — بلا قفزة)
-  const drift = C.follow ? 0 : Math.sin((now - C.d0) / 9000) * 0.05;
+  const drift = C.follow || C.nav ? 0 : Math.sin((now - C.d0) / 9000) * 0.05;
   return orbit({ ...C.cam, yaw: C.cam.yaw + drift });
 }
 function loop() {
@@ -304,7 +361,8 @@ function loop() {
     if (!vis()) { C && (C.raf = 0); return; }
     C.raf = requestAnimationFrame(step);
     if (!C.sc) return;
-    if (now - last < (C.flyT ? 15 : 33)) return; last = now;   // 30 إطار بالثانية يكفي للمدينة، والطيران أنعم
+    if (now - last < (C.flyT || C.nav ? 15 : 33)) return; last = now;   // 30 إطار بالثانية يكفي للمدينة، والطيران والأسهم أنعم
+    if (C.nav) navStep(now);
     const cam = camNow(now); C.lastCam = cam;
     C.VP = C.sc.draw(cam, (now - C.t0) / 1000, 0); place(cam); if (C.sky && !C.flyT) skyPlace();
   };
@@ -359,16 +417,24 @@ function place() {
     if (ui(med)) { it.el.style.visibility = "hidden"; continue; }
     P.push({ it, cx, M, med });
   }
-  // ٢) الأسماء: تحت الأيقونة، وإذا تركب على أيقونة/اسم/الواجهة فوكها، وإلا الأيقونة وحدها (الأقرب أولى)
-  const obst = put.concat(P.map((o) => o.med));
-  for (const { it, cx, M, med } of P) {
+  // ٢) الأسماء: تحت الأيقونة، وإذا تركب على أيقونة/اسم/الواجهة فوكها أو يسارها أو يمينها، وإلا الأيقونة وحدها.
+  //    نجرّب ترتيبين (الأقرب أول، والأضيق مكاناً أول) وناخذ اللي يخفي أقل أسماء؛ وكل اسم يفضّل مكانه السابق (بلا رجفة وانت تتحرك)
+  const base = put.concat(P.map((o) => o.med));
+  const cand = P.map(({ it, cx, M, med }) => {
     const nh = it.h - M, nw = it.w, sh = Math.max(nh, 22 * it.k), cy = it.y;
     const B = { dn: [cx - nw / 2, med[3], cx + nw / 2, med[3] + nh], up: [cx - nw / 2, med[1] - nh, cx + nw / 2, med[1]],
       l: [med[0] - 4 - nw, cy - sh / 2, med[0] - 4, cy + sh / 2], r: [med[2] + 4, cy - sh / 2, med[2] + 4 + nw, cy + sh / 2] };   // l/r: الاسم يسار/يمين الأيقونة
-    const free = (b) => b[0] > 2 && b[2] < w - 2 && !obst.some((q) => q !== med && ov(b, q, 2)) && !ui(b);
-    const mode = ["dn", "up", "l", "r"].find((m) => free(B[m])) || "off";
-    if (mode !== "off") obst.push(B[mode]);
-    const el = it.el; el.classList.toggle("nm-up", mode === "up"); el.classList.toggle("nm-l", mode === "l"); el.classList.toggle("nm-r", mode === "r"); el.classList.toggle("nm-off", mode === "off");
+    const ok = (b) => b[0] > 2 && b[2] < w - 2 && !base.some((q) => q !== med && ov(b, q, 2)) && !ui(b);
+    const ms = ["dn", "up", "l", "r"].filter((m) => ok(B[m])), pv = it.el._m;
+    if (pv && ms.includes(pv)) { ms.splice(ms.indexOf(pv), 1); ms.unshift(pv); }
+    return { it, cx, B, ms };
+  });
+  const run = (order) => { const used = [], res = new Map(); let off = 0; for (const c of order) { const m = c.ms.find((x) => !used.some((q) => ov(c.B[x], q, 2))); if (m) used.push(c.B[m]); else off++; res.set(c, m || "off"); } return { res, off }; };
+  let best = run(cand);
+  if (best.off) { const alt = run(cand.slice().sort((a, b) => a.ms.length - b.ms.length)); if (alt.off < best.off) best = alt; }
+  for (const c of cand) {
+    const { it, cx } = c, mode = best.res.get(c), el = it.el; el._m = mode === "off" ? null : mode;
+    el.classList.toggle("nm-up", mode === "up"); el.classList.toggle("nm-l", mode === "l"); el.classList.toggle("nm-r", mode === "r"); el.classList.toggle("nm-off", mode === "off");
     el.style.visibility = "";
     const tr = mode === "up" ? "-50%,calc(17px - 100%)" : mode === "l" ? "calc(17px - 100%),-50%" : mode === "r" ? "-17px,-50%" : "-50%,-17px";
     el.style.transform = `translate(${(cx - w / 2).toFixed(1)}px,${it.y.toFixed(1)}px) translate(${tr}) scale(${it.k.toFixed(3)})`;
@@ -409,7 +475,7 @@ function chips() {
 function reserve() {
   if (!C || !C.root) return; const r0 = C.root.getBoundingClientRect(), out = [];
   const add = (sel, kind, pad = 6) => { const e = C.root.querySelector(sel); if (!e) return; const r = e.getBoundingClientRect(); if (!r.width || !r.height) return; out.push([r.left - r0.left - pad, r.top - r0.top - pad, r.right - r0.left + pad, r.bottom - r0.top + pad, kind]); };
-  add(".bc-date", "top"); add(".bc-hw", "top"); add(".bc-tools", "col"); add(".bc-chips", "bot", 4); add(".bc-dock", "bot", 4);
+  add(".bc-date", "top"); add(".bc-hw", "top"); add(".bc-tools", "col"); add(".bc-chips", "bot", 4); add(".bc-dock", "bot", 4); add(".bc-nav", "nav", 6);
   C.res = out;
 }
 // بدون WebGL: شبكة الأماكن تبدي تحت التحية بالضبط

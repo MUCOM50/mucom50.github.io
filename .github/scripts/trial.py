@@ -945,7 +945,7 @@ def j_whatsnew(B, ctx):
     if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
 
-@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة، المنصة بنظامها المعتاد واسم كل قسم البابلي تحتها (دوسته = معناه بمصادره)، مدينة بابل 3D من زر الرئيسية (الأماكن تفتح الأقسام، «رجوع للمنصة»، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
+@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة، المنصة بنظامها المعتاد واسم كل قسم البابلي تحتها (دوسته = معناه بمصادره)، مدينة بابل 3D من زر الرئيسية (الأماكن تفتح الأقسام، أسهم التحرك والتقريب، «رجوع للمنصة»، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
 def j_babylon(B, ctx):
     for dark in (False, True):
         p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
@@ -972,6 +972,27 @@ def j_babylon(B, ctx):
         # 🔊 أول مرة يسأل عن الأصوات (ما يطلع صوت فجأة)، و«لا» يحفظ الاختيار ويختفي
         p.wait("document.querySelector('#bab-city .bx-ask [data-a]')", 6, "سؤال «أصوات بابل» ما طلع أول مرة")
         p.click('#bab-city .bx-ask [data-a="0"]', "«لا، بعدين»"); p.wait("localStorage.getItem('mucom50.bab.snd') === '0' && !document.querySelector('#bab-city .bx-ask')", 4, "«لا» ما انحفظ أو السؤال ما اختفى")
+        if not dark:
+            # 🕹️ أسهم التحرك (حسن 15/12): بالـ 3D (بـ GitHub بيه WebGL) «قرّب» يقرّب، «لكدّام» يمشي لكدّام، «لف» يلف، والنص يرجّع المنظر الأول؛ بالمسطّح (بلا WebGL) ما تطلع
+            p.js("(async () => { window.__bc = await import('/js/babcity.js'); return 1; })()")
+            if p.js("document.querySelector('#bab-city').classList.contains('flat')"):
+                if p.js("getComputedStyle(document.querySelector('#bab-city .bc-nav')).display") != "none": raise TrialError("أسهم التحرك طالعة بالمدينة المسطّحة (بلا 3D)")
+            else:
+                import math
+                if p.count("#bab-city .bc-nav [data-nav]") != 9: raise TrialError("أزرار التحرك ناقصة (لازم 9: 4 أسهم، لفّتين، قرّب، بعّد، المنظر الأول)")
+                idle = "(() => { const c = window.__bc.camState(); return c && !c.nav && !c.fly; })()"
+                p.wait(idle, 8, "المدينة بعدها تطير"); c0 = p.js("window.__bc.camState()")
+                def act(k, what):
+                    p.click(f'#bab-city .bc-nav [data-nav="{k}"]', what); p.pump(0.1); p.wait(idle, 8, f"{what}: الحركة ما خلصت"); return p.js("window.__bc.camState()")
+                c1 = act("zi", "«قرّب»")
+                if not c1["d"] < c0["d"] * 0.9: raise TrialError(f"«قرّب» ما قرّب: {c0['d']:.0f} ← {c1['d']:.0f}")
+                c2 = act("up", "«لكدّام»"); fw = -(c2["t"][0] - c1["t"][0]) * math.sin(c2["yaw"]) - (c2["t"][2] - c1["t"][2]) * math.cos(c2["yaw"])
+                if not fw > 0.08 * c2["d"]: raise TrialError(f"«لكدّام» ما مشى لكدّام: {fw:.0f} (البعد {c2['d']:.0f})")
+                c3 = act("rl", "«لف عكس الساعة»")
+                if not c3["yaw"] < c2["yaw"] - 0.08: raise TrialError(f"«لف عكس الساعة» ما لف: {c2['yaw']:.3f} ← {c3['yaw']:.3f}")
+                p.shot("bab_nav")
+                c4 = act("home", "«المنظر الأول»")
+                if abs(c4["yaw"] - c4["yaw0"]) > 1e-3 or abs(c4["d"] - c0["d"]) > 80 or math.hypot(c4["t"][0] - c0["t"][0], c4["t"][2] - c0["t"][2]) > 0.12 * c0["d"]: raise TrialError(f"«المنظر الأول» ما رجّع الكاميرا: {c0} ← {c4}")
         if not dark:
             # 👑 التحية الأكدية (من رسائل بابل)، والشرايط: زقّورتك وطب بابل اليوم، وختمك الأسطواني
             hi = p.js("(async () => { const u = await import('/js/babui.js'), e = document.querySelector('#bab-city .bc-hi em'); return [e ? e.textContent : '', u.HELLO.map((x) => x[0])]; })()")
