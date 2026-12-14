@@ -194,6 +194,7 @@ export const SM_BOX = [-760, -2, -230, 560, 105, 1170];
 
 /* ---------- 🏛️ المعالم (للبطاقات واللمس): صناديق تقريبية بالشبكة ---------- */
 export const LANDMARKS = [];
+export const OVENS = [];   // 🔥 [x, z] لكل تنور بحوش (للطيران لبطاقة «التنّور»)
 
 /* =====================================================================================
    🧱 بناء بابل
@@ -202,7 +203,10 @@ export function buildBabylon(photo, opt = {}) {
   const B = builder(); const { box6, vw, hz, box, tri } = B;
   buildCity(photo, B, { city: true });           // شارع الموكب شمال البوابة بجدران الأسود + بوابة عشتار بالتفصيل
   const R = rng(77), lights = [], dec = [], LM = (k, b) => LANDMARKS.push({ k, b });
-  LANDMARKS.length = 0; LM("gate", [-17, 0, -3, 17, 24, 23]); LM("street", [-14, 0, -190, 14, 13, -3]);
+  // 🔥 تنانير بأحواش بعض البيوت (دخانها يطلع بالـGPU — babylon.js SMK). القرعة بهاش المكان، مو بـ R، حتى ما يتغيّر شي ثاني بالمدينة
+  const smoke = [], hs = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const oven = (a0, b0, a1, b1, pr) => { const k = hs(a0, b0); if (k >= pr || a1 - a0 < 3 || b1 - b0 < 3) return; const c = Math.floor(hs(b1, a1) * 4), x = c & 1 ? a1 - 1.1 : a0 + 1.1, z = c & 2 ? b1 - 1.1 : b0 + 1.1; smoke.push(x, 1.1, z); OVENS.push([x, z]); };
+  LANDMARKS.length = 0; OVENS.length = 0; LM("gate", [-17, 0, -3, 17, 24, 23]); LM("street", [-14, 0, -190, 14, 13, -3]);
   const WALL = ["mud", "mud2", "mud3"], ROOF = ["roof", "roof2", "roof3"];
   /* --- أدوات --- */
   // ظل ناعم عند قاعدة البناية (برّه) أو على حواف الحوش (جوّه): يتجمّع ويترسم بطبقة وحدة فوك الأرض
@@ -289,7 +293,7 @@ export function buildBabylon(photo, opt = {}) {
       const a0 = cx - cw / 2, a1 = cx + cw / 2, b0 = cz - cw / 2, b1 = cz + cw / 2, h2 = R() < 0.3 ? h + 2.8 : h; flat = h2 === h;
       box(wm, x0, 0, z0, x1, h2, b0, "nsewt", rm); box(wm, x0, 0, b1, x1, h, z1, "nsewt", rm);
       box(wm, x0, 0, b0, a0, h, b1, "ewt", rm); box(wm, a1, 0, b0, x1, h, b1, "ewt", rm);
-      hz("court", a0, b0, a1, b1, 0.04); decal(a0, b0, a1, b1, Math.min(5, cw * 0.32), true);
+      hz("court", a0, b0, a1, b1, 0.04); decal(a0, b0, a1, b1, Math.min(5, cw * 0.32), true); oven(a0, b0, a1, b1, 0.075);
       if (R() < 0.25) palm(cx + (R() - 0.5) * cw * 0.4, cz + (R() - 0.5) * cw * 0.4, 7 + R() * 4);
     } else {
       box(wm, x0, 0, z0, x1, h, z1, "nsewt", rm);
@@ -318,7 +322,7 @@ export function buildBabylon(photo, opt = {}) {
     if (w > 13 && d > 13 && R() < 0.8) {
       const zc = z0 + d * (0.5 + R() * 0.12), xc = R() < 0.5 ? x0 + w * 0.42 : x1 - w * 0.42, west = xc < (x0 + x1) / 2;
       box(wm, x0, 0, z0, x1, h, zc, "nsewt", rm); box(wm, west ? x0 : xc, 0, zc, west ? xc : x1, h * (R() < 0.3 ? 0.85 : 1), z1, "nsewt", rm);
-      decal(west ? xc : x0, zc, west ? x1 : xc, z1, Math.min(4, Math.min(w, d) * 0.22), true);
+      decal(west ? xc : x0, zc, west ? x1 : xc, z1, Math.min(4, Math.min(w, d) * 0.22), true); oven(west ? xc : x0, zc, west ? x1 : xc, z1, 0.045);
     } else box(wm, x0, 0, z0, x1, h, z1, "nsewt", rm);
     decal(x0, z0, x1, z1, Math.min(4, h * 0.6));
     if (R() < 0.05) lights.push((x0 + x1) / 2, h + 1, (z0 + z1) / 2);
@@ -640,6 +644,7 @@ export function buildBabylon(photo, opt = {}) {
   for (let x = CITY.e + 60; x < CITY.e + 520; x += 14) for (let z = -200; z < 1700; z += 14) { const g = Math.sin(x * 0.011) + Math.sin(z * 0.0083 + 1.7) + Math.sin((x + z) * 0.006); if (g > 1.05 && R() < 0.8) palm(x + R() * 6, z + R() * 6, 9 + R() * 6, 0.5); }
   B.lights = new Float32Array(lights);
   B.dec = new Float32Array(dec);
+  B.smoke = new Float32Array(smoke);
   return B;
 }
 const V3n = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };

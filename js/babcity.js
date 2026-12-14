@@ -5,7 +5,7 @@
 //   • بيت الألواح = معبد نابو شا خاري الحقيقي (ألواح المدرسة)، والزقّورة والقصر والبوابة والفرات حقيقيين؛ المسلّة وبيتك وبيت الآسو رمزية (البطاقات تقول).
 //   • صفر قراءات، والرسم يوكف لمن تدخل مكان أو تطلع من التطبيق.
 import { makeScene, quality, skyAt, viewProj, cardHTML, screenRay } from "./babylon.js";
-import { buildBabylon, EXTRA_TEX, EXTRA_MAT, SM_BOX, NORTH, gridV, LANDMARKS, SITE, riverE, riverW, QUARTERS, GATES } from "./babplan.js";
+import { buildBabylon, EXTRA_TEX, EXTRA_MAT, SM_BOX, NORTH, gridV, LANDMARKS, OVENS, SITE, riverE, riverW, QUARTERS, GATES } from "./babplan.js";
 import { CARDS, CITY as CCARDS } from "./babdata.js";
 import { babDate, cune } from "./babcal.js";
 import { buildLife } from "./bablife.js";
@@ -44,7 +44,7 @@ export const GUIDE = [
   ["القصور", ["palace", "vaulted", "north", "lion", "summer"]],
   ["المعابد", ["zig", "temenos", "esagila", "emah", "nabu", "agade", "ninurta", "ishara"]],
   ["الفرات", ["river", "bridge", "quffa", "palms"]],
-  ["الحياة اليومية", ["people"]],
+  ["الحياة اليومية", ["people", "tannur"]],
   ["الأحياء العشرة", ["q_eridu", "q_kadingirra", "q_shuanna", "q_newcity", "q_kullab", "q_tee", "q_bablug", "q_kumar", "q_tuba", "q_nux"]],
   ["أماكن رمزية بالمنصة", ["home", "asu", "stele"]],
 ];
@@ -105,7 +105,7 @@ export async function show(ctx) {
   C.on = true; C.root.hidden = false; C.root.classList.remove("out");
   hud(); labels(); requestAnimationFrame(() => C && C.root.classList.add("in"));
   const rising = !!C.back;
-  if (C.back) { const from = C.back; C.back = null; fly(from, null, 1.0); }   // راجع من مكان: الكاميرا تطلع للجو
+  if (C.back) { const from = C.back; C.back = null; fly(from, null, 1.0); FX.play("whoosh", { d: 1 }); }   // راجع من مكان: الكاميرا تطلع للجو
   C.root.classList.toggle("focused", !!C.focus);
   loop(); sndIcon(); FX.ask(C.root); ambNow();
   if (PEND && C.sc) { const k = PEND; PEND = null; setTimeout(() => focusOn(k), rising ? 1150 : 250); }
@@ -207,13 +207,21 @@ export function focusOn(k) {
   if (!C.sc || C.flat) return openCard(k);
   let t, d;
   if (k.startsWith("q_")) { const p = QUARTERS[k.slice(2)]; if (!p) return; t = [p[0], 0, p[1]]; d = 620; }
+  else if (k === "tannur") {   // أقرب تنور للي تشوفه هسة، من مسافة يبين بيها الدخان طالع من الحوش
+    const c = C.cam.t || [0, 0, 0]; let o = null, bd = Infinity; for (const v of OVENS) { const dd = (v[0] - c[0]) ** 2 + (v[1] - c[2]) ** 2; if (dd < bd) { bd = dd; o = v; } }
+    if (!o) return openCard(k); t = [o[0], 9, o[1]]; d = 72;
+  }
+  else if (k === "people") { t = [0, 1.4, 330]; d = 24; }   // جوّه شارع الموكب بين الماشين
+  else if (k === "quffa") { const z = 585; t = [riverE(z) - 9, 0.6, z]; d = 12.2; }   // قفّة راسية جنب سور نبونيد، والكاميرا فوك الماي
   else {
     const lk = ALIAS[k] || k, all = LANDMARKS.filter((L) => L.k === lk), L = (PICK[lk] && all.find(PICK[lk])) || all[0];
     if (!L) return openCard(k);
     const b = L.b, sx = b[3] - b[0], sz = b[5] - b[2], sy = b[4] - b[1];
     t = [(b[0] + b[3]) / 2, clamp(sy * 0.3, 0, 22), (b[2] + b[5]) / 2]; d = k === "lion" ? 30 : clamp(Math.max(sx, sz, sy * 1.6) * 2.1 + 60, 70, 1500);
   }
-  const yaw = C.cam.yaw, pitch = clamp(1.0 - d / 3600, 0.62, 0.98), off = d * 0.62 * Math.cos(pitch);
+  // الحياة: [اتجاه، ميلان، إزاحة] — الكاميرا قريبة وواطية، والشي يطلع فوك البطاقة
+  const LOW = { tannur: [null, 0.5, 0.62], people: [0, 0.3, 0.62], quffa: [-1.2, 0.61, 1.0] }[k];
+  const yaw = LOW && LOW[0] != null ? LOW[0] : C.cam.yaw, pitch = LOW ? LOW[1] : clamp(1.0 - d / 3600, 0.62, 0.98), off = d * (LOW ? LOW[2] : 0.62) * Math.cos(pitch);
   const nc = { t: [t[0] + Math.sin(yaw) * off, t[1], t[2] + Math.cos(yaw) * off], d, yaw, pitch };
   C.focus = k; C.root.classList.add("focused"); closeCard(true); FX.play("whoosh", { d: 0.95 }); flyCam(nc, 0.95);
   setTimeout(() => { if (C && C.focus === k) { openCard(k); FX.play("seal"); } }, 420);

@@ -5044,8 +5044,8 @@ body.bab-enter #app{animation:babRise .6s cubic-bezier(.2,.8,.2,1) both}
 .bx-ask div{display:flex;gap:8px;margin-top:6px}
 .bx-ask button{flex:1;padding:9px;border-radius:11px;font:inherit;font-weight:700;font-size:.82rem;border:1px solid rgba(239,212,154,.4);background:transparent;color:#F3E9D3;cursor:pointer}
 .bx-ask button[data-a="1"]{background:linear-gradient(180deg,#F1D58E,#C99A3C);color:#2A1D08;border-color:transparent}
-.bx-ask.out{opacity:0;transform:translateY(16px)}
-.bc.flying .bx-ask,.bc.carded .bx-ask{opacity:0;pointer-events:none}
+.bx-ask.out{opacity:0!important;transform:translateY(16px)!important}
+.bc.flying .bx-ask,.bc.carded .bx-ask{opacity:0!important;pointer-events:none}
 .bm-snd{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:12px;font:inherit;text-align:start;background-color:var(--card);background-image:var(--tx-clay);background-size:var(--tile);background-blend-mode:overlay;border:1px solid var(--line);color:inherit;cursor:pointer}
 .bm-snd i{flex:none;width:26px;height:26px;color:var(--gold)}.bm-snd i svg{display:block;width:100%;height:100%}
 .bm-snd b{font-family:var(--font-h);font-size:.9rem;flex:none}.bm-snd small{font-size:.68rem;color:var(--muted);line-height:1.4}

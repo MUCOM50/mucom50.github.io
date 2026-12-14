@@ -361,6 +361,22 @@ export const CITY = {
     now: "الأختام الأسطوانية البابلية بمتاحف العالم.",
     src: [["Herodotus, Histories 1.195 (Perseus)", "https://cts.perseids.org/read/greekLit/tlg0016/tlg001/perseus-eng2/1.194.3-1.195.2"]],
   },
+  tannur: {
+    i: "🔥", t: "التنّور — دخان البيوت", s: "الدخان الخفيف اللي يطلع من أحواش البيوت",
+    p: [
+      "كلمة «تنّور» نفسها أصلها أكدي: tinūru — وصلتنا عن طريق الآرامية (tannūrā).",
+      "فرن طين أسطواني فتحته من فوك؛ يلزگون العجين على جداره من جوّه ويطلّعوه بعد لحظات — وإله غطاء. شكله وطريقته مثل التنور العراقي (Limet 2002).",
+      "مكان التنور بكل بيت ببابل ما موثّق؛ الدخان هنا تقريب من أحواش بعض بيوت الأحياء.",
+      "والدخان يميل للجنوب الشرقي ويا «الشمال»: الريح الشمالية الغربية الغالبة بالعراق اليوم.",
+    ],
+    now: "خبز التنور بعده الخبز الأشهر بالعراق.",
+    src: [
+      ["Henri Limet, «Pains et fours dans le Proche-Orient ancien», Civilisations 49 (2002)", "https://core.ac.uk/download/224263541.pdf"],
+      ["Wiktionary — tandoor (from Akkadian tinūru)", "https://en.wiktionary.org/wiki/tandoor"],
+      ["Wikipedia — Khubz (tannur bread in Iraq)", "https://en.wikipedia.org/wiki/Khubz"],
+      ["Wikipedia — Shamal (wind)", "https://en.wikipedia.org/wiki/Shamal_(wind)"],
+    ],
+  },
   palms: {
     i: "🌴", t: "النخيل", s: "على ضفاف الفرات وبالبساتين",
     p: [

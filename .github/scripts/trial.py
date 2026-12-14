@@ -981,8 +981,8 @@ def j_babylon(B, ctx):
       const at = (k) => m.GATES.find(([q]) => q === k)[1];
       const west = ['enlil', 'king', 'adad', 'shamash'].filter((k) => !(at(k)[0] < m.riverW(at(k)[2]))), east = ['gate', 'marduk', 'zababa', 'urash'].filter((k) => !(at(k)[0] > m.riverE(at(k)[2])));
       const life = L.buildLife({ tier: 1 });
-      return [Object.keys(m.QUARTERS).length, m.GATES.length, keys.length, bad, west, east, life.length % 17 === 0 && life.length > 17 * 3000]; })()""")
-    if ex2[0] != 10 or ex2[1] != 8 or ex2[2] < 40 or ex2[3] or ex2[4] or ex2[5] or not ex2[6]: raise TrialError(f"معالم بابل الإضافية أو حياتها: {ex2}")
+      return [Object.keys(m.QUARTERS).length, m.GATES.length, keys.length, bad, west, east, life.length % 17 === 0 && life.length > 17 * 3000, keys.includes('tannur') && keys.includes('quffa') && keys.includes('people')]; })()""")
+    if ex2[0] != 10 or ex2[1] != 8 or ex2[2] < 40 or ex2[3] or ex2[4] or ex2[5] or not ex2[6] or not ex2[7]: raise TrialError(f"معالم بابل الإضافية أو حياتها (الحياة اليومية: الناس، القفف، التنّور): {ex2}")
     # 🌙☀️ السماء الحقيقية: بدر 24/12/2026 01:28 ومحاق 9/12 00:51 (UTC)، وشمس ظهر 13/12 ببابل ≈ 34°
     fr = p.js("(async () => { const b = await import('/js/babylon.js'); const s = b.skyAt(Date.parse('2026-12-13T08:50:00Z')); return [b.skyAt(Date.parse('2026-12-24T01:28:00Z')).frac, b.skyAt(Date.parse('2026-12-09T00:51:00Z')).frac, Math.asin(s.sun[1]) * 180 / Math.PI]; })()")
     if not (fr[0] > 0.985 and fr[1] < 0.015 and 33 < fr[2] < 35.5): raise TrialError(f"حساب السماء غلط: {fr}")

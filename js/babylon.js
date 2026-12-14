@@ -361,6 +361,17 @@ void main(){float k=aB.w,f=fract(aB.y+uT*aB.x),s=1.,y=aB.z,far=700.;vec2 A=aA.xy
 const ACT_FS = `precision mediump float;varying vec3 vN;varying vec3 vC;varying vec3 vW;uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uFogC;uniform vec3 uEye;uniform float uFog;uniform float uExp;
 void main(){vec3 n=normalize(vN);float nl=max(dot(n,uL),0.);vec3 c=pow(vC,vec3(2.2))*(uSky*(.62+.38*max(n.y,0.))+uLc*nl);c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;
  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
+// 🔥 دخان التنانير: لطخات ناعمة (مربعات تواجه الكاميرا — بلا حد لحجم النقطة) تطلع من أحواش البيوت، تكبر وتخفّ، وتميل ويا الريح
+//   aP = مكان التنور + طور، aC = زاوية المربع (±1)
+const SMK_VS = `attribute vec4 aP;attribute vec2 aC;uniform mat4 uVP;uniform float uT;uniform vec2 uWd;uniform vec3 uR;uniform vec3 uU;varying float vA;varying float vF;varying vec3 vW;varying vec2 vQ;
+void main(){float sp=.034+fract((aP.x+aP.z)*.37)*.02,f=fract(aP.w+uT*sp);
+ vec3 p=aP.xyz+vec3(uWd.x,0.,uWd.y)*(f*f*22.+f*2.5)+vec3(0.,f*25.,0.)+vec3(sin(uT*.7+aP.w*19.),0.,cos(uT*.6+aP.w*23.))*f*1.7;
+ float S=(1.6+f*8.)*.5;vW=p;vQ=aC;vF=f;vA=smoothstep(0.,.06,f)*(1.-smoothstep(.42,1.,f));
+ gl_Position=uVP*vec4(p+(uR*aC.x+uU*aC.y)*S,1.);}`;
+const SMK_FS = `precision mediump float;varying float vA;varying float vF;varying vec3 vW;varying vec2 vQ;uniform vec3 uSky;uniform vec3 uLc;uniform vec3 uFogC;uniform vec3 uEye;uniform float uFog;uniform float uExp;uniform float uA;
+void main(){float r=dot(vQ,vQ);if(r>1.)discard;float a=exp(-r*3.)*(1.-r)*vA*uA*.72;
+ vec3 b=mix(vec3(.56,.55,.53),vec3(.76,.75,.74),vF),c=pow(b,vec3(2.2))*(vec3(dot(uSky,vec3(.333)))*1.2+uLc*.4*(.6+.2*vQ.y));
+ c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),a);}`;
 function prog(gl, vs, fs, attrs) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
@@ -416,11 +427,13 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
   const load = (n) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `img/bab/${n}.webp`; });
   const imgs = q.photo === false ? {} : Object.fromEntries(await Promise.all(Object.entries(PHOTOS).map(async ([k, n]) => [k, await load(n)])));
   const photo = Object.keys(PHOTOS).every((k) => imgs[k]);
-  MAT = { ...(photo ? { ...MAT0, ...MATP } : MAT0), ...(q.extraMat || {}) };
+  // المواد لكل مشهد بروحه: مشهدين ينبنون سوا (البوابة والمدينة) كانوا يتسابقون على MAT المشترك ← «محاولة ثانية»
+  const M = { ...(photo ? { ...MAT0, ...MATP } : MAT0), ...(q.extraMat || {}) };
   make.push(["tower", () => TX.gateTexture(big)], ...(q.extraTex || []));
   for (const [k, f] of make) { T[k] = upTex(gl, photo && imgs[k] ? imgs[k] : f(), aniso); await tick(); }
   if (photo) T.gatef = upTex(gl, imgs.gatef, aniso);
   T.plinth = T.plain; T.sand = T.plain;
+  MAT = M;   // البناء والأبواب متزامنين (بلا await) فيقرون مواد هذا المشهد بالضبط
   const city = build(photo), bufs = [];
   for (const [m, arr] of Object.entries(city.G)) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); bufs.push({ m, b, n: arr.length / 8 }); }
   const doors = [-1, 1].map((s) => { const a = buildDoor(s), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); return { s, b, n: a.length / 8 }; });
@@ -436,6 +449,12 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
   const skyN = (k) => { if (!q.north) return k; const c = Math.cos(q.north), sn = Math.sin(q.north), R = (v) => [v[0] * c - v[2] * sn, v[1], v[0] * sn + v[2] * c, ...v.slice(3)]; return { ...k, sun: R(k.sun), moon: R(k.moon), stars: k.stars.map(R) }; };
   let sky = skyN(skyAt(q.at || Date.now())), Lt = lighting(sky), skyT = 0;
   let PD = null, decB = null, decN = 0, PA = null, actB = null, actN = 0;
+  let PK = null, smB = null, smN = 0;
+  if (city.smoke && city.smoke.length) { try {
+    const S = city.smoke, K = 14, CN = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]], a = new Float32Array((S.length / 3) * K * 36); let o = 0;
+    for (let i = 0; i < S.length; i += 3) { const j = Math.sin(S[i] * 3.1 + S[i + 2] * 1.7) * 0.5 + 0.5; for (let k = 0; k < K; k++) for (const [cx, cy] of CN) { a[o++] = S[i]; a[o++] = S[i + 1]; a[o++] = S[i + 2]; a[o++] = k / K + j; a[o++] = cx; a[o++] = cy; } }
+    PK = prog(gl, SMK_VS, SMK_FS, ["aP", "aC"]); smB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, smB); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); smN = a.length / 6;
+  } catch (e) { console.warn("[بابل] الدخان", e); PK = null; } }
   if (city.actors && city.actors.length) { try { PA = prog(gl, ACT_VS, ACT_FS, ["aP", "aN", "aC", "aA", "aB"]); actB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, actB); gl.bufferData(gl.ARRAY_BUFFER, city.actors, gl.STATIC_DRAW); actN = city.actors.length / 17; } catch (e) { console.warn("[بابل] الحياة", e); PA = null; } }
   if (city.dec && city.dec.length) { try { PD = prog(gl, DEC_VS, DEC_FS, ["aP", "aN", "aU"]); decB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, decB); gl.bufferData(gl.ARRAY_BUFFER, city.dec, gl.STATIC_DRAW); decN = city.dec.length / 8; } catch (e) { console.warn("[بابل] الظل الناعم", e); PD = null; } }
   // 🌑 خريطة الظل (q.sm = المقاس، q.smBox = المنطقة): تنرسم من جهة الشمس، وتتجدد لمن الشمس تتحرك (~كل دقيقة)
@@ -465,7 +484,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.plain.t);
     const u = SM.P.u; gl.useProgram(SM.P.p); gl.uniformMatrix4fv(u.uLVP, false, SM.VP); gl.uniformMatrix4fv(u.uM, false, I); gl.uniform1i(u.uT, 0);
     for (const B of bufs) {
-      const mt = MAT[B.m]; if (mt.noShadow) continue;
+      const mt = M[B.m]; if (mt.noShadow) continue;
       gl.uniform1f(u.uCut, mt.cut ? 1 : 0); if (mt.cut) gl.bindTexture(gl.TEXTURE_2D, T[B.m].t);
       gl.bindBuffer(gl.ARRAY_BUFFER, B.b); for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
@@ -507,7 +526,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
       gl.uniformMatrix4fv(u.uM, false, M || I);
     };
-    const useMat = (m) => { const t = T[m], mt = MAT[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); gl.uniform1f(u.uSway, mt.sway || 0); gl.uniform1f(u.uWave, mt.wave || 0); gl.uniform3fv(u.uTc, mt.tc || ONE); gl.uniform1f(u.uTwo, mt.two ? 1 : 0); };
+    const useMat = (m) => { const t = T[m], mt = M[m]; gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.uTx, 1 / t.w, 1 / t.h); gl.uniform1f(u.uGl, mt.gloss); gl.uniform1f(u.uRl, mt.relief); gl.uniform1f(u.uTint, mt.tint || 1); gl.uniform1f(u.uCut, mt.cut || 0); gl.uniform1f(u.uSway, mt.sway || 0); gl.uniform1f(u.uWave, mt.wave || 0); gl.uniform3fv(u.uTc, mt.tc || ONE); gl.uniform1f(u.uTwo, mt.two ? 1 : 0); };
     for (const B of bufs) { useMat(B.m); stream(B.b); gl.drawArrays(gl.TRIANGLES, 0, B.n); }
     useMat("cedar");
     for (const d of doors) { stream(d.b, rotY(d.s < 0 ? -doorA : doorA, d.s * DIM.archR, DIM.gateD / 2)); gl.drawArrays(gl.TRIANGLES, 0, d.n); }
@@ -526,6 +545,15 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 68, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 68, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 68, 24); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 68, 36); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 68, 52);
       gl.drawArrays(gl.TRIANGLES, 0, actN); gl.disableVertexAttribArray(3); gl.disableVertexAttribArray(4);
     }
+    if (PK) {   // 🔥 دخان التنانير (شفاف: يكتب لون بس، مو عمق)
+      for (let i = 2; i < 5; i++) gl.disableVertexAttribArray(i);
+      const fw = V.norm([cam.c[0] - cam.e[0], cam.c[1] - cam.e[1], cam.c[2] - cam.e[2]]), rt = Math.hypot(fw[0], fw[2]) < 1e-3 ? [1, 0, 0] : V.norm([-fw[2], 0, fw[0]]), upv = [rt[1] * fw[2] - rt[2] * fw[1], rt[2] * fw[0] - rt[0] * fw[2], rt[0] * fw[1] - rt[1] * fw[0]];
+      gl.useProgram(PK.p); const k = PK.u;
+      gl.bindBuffer(gl.ARRAY_BUFFER, smB); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+      gl.uniformMatrix4fv(k.uVP, false, VP); gl.uniform1f(k.uT, t); gl.uniform2f(k.uWd, q.wind ? q.wind[0] : 0.485, q.wind ? q.wind[1] : 0.875); gl.uniform3fv(k.uR, rt); gl.uniform3fv(k.uU, upv);
+      gl.uniform3fv(k.uSky, Lt.sky); gl.uniform3fv(k.uLc, Lt.Lc); gl.uniform3fv(k.uFogC, Lt.fog); gl.uniform3fv(k.uEye, cam.e); gl.uniform1f(k.uFog, q.fog || 0.0011); gl.uniform1f(k.uExp, exp); gl.uniform1f(k.uA, 1 - Lt.night * 0.6);
+      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLES, 0, smN); gl.disable(gl.BLEND); gl.depthMask(true); gl.disableVertexAttribArray(1);
+    }
     // 🔥 مشاعل بالليل (المدينة): نقاط ضوء دافية تنطفي بالنهار
     if (PL && Lt.night > 0.12) {
       for (let i = 1; i < 3; i++) gl.disableVertexAttribArray(i);
@@ -535,7 +563,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     }
     return VP;
   }
-  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo, tris: Math.round(bufs.reduce((a, b) => a + b.n, 0) / 3), actors: Math.round(actN / 3) };
+  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo, tris: Math.round(bufs.reduce((a, b) => a + b.n, 0) / 3), actors: Math.round(actN / 3), smoke: smN / 6 };
 }
 
 /* =====================================================================================
