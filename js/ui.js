@@ -77,22 +77,27 @@ export function touchScroll(el) {
 }
 
 /* ---------- الورقة المنبثقة ---------- */
+// رقم كل فتحة/سدّة: تنظيف السدّة القديمة (بعد 220ms) ما يمسح ورقة جديدة انفتحت بعدها — بالتلفون البطيء (أو مدينة بابل 3D)
+//   الإطار يتأخر، فالمؤقت چان يسبق requestAnimationFrame ويمسح الورقة الجديدة: تبقى «مفتوحة» فارغة والصفحة مقفولة.
+let SHEET_SEQ = 0;
 export function openSheet(html, cls = "") {
+  SHEET_SEQ++;
   const r = $("#sheet-root");
   r.innerHTML = `<div class="scrim"></div><div class="sheet ${cls}" role="dialog" aria-modal="true"><button class="sheet-x" aria-label="إغلاق">${icon.close}</button><div class="sheet-body">${html}</div></div>`;
   document.body.classList.add("locked"); document.documentElement.classList.add("locked");
   // زر الرجوع بالتلفون يسد الورقة بدل ما يطلع من الموقع
   if (!r.dataset.hist) { try { history.pushState({ sheet: 1 }, ""); r.dataset.hist = "1"; } catch {} }
-  requestAnimationFrame(() => { r.classList.add("open"); dispatchEvent(new Event("navchange")); });
+  requestAnimationFrame(() => { r.classList.add("open"); dispatchEvent(new Event("navchange")); });   // بالإطار الجاي حتى تبين حركة الطلعة
   r.querySelector(".scrim").onclick = () => closeSheet(); r.querySelector(".sheet-x").onclick = () => closeSheet();
   touchScroll(r.querySelector(".sheet"));
   return r.querySelector(".sheet-body");
 }
 export function closeSheet(fromPop = false) {
+  const my = ++SHEET_SEQ;
   const r = $("#sheet-root"); r.classList.remove("open"); document.body.classList.remove("locked"); if (!document.body.classList.contains("study-on")) document.documentElement.classList.remove("locked");
   if (r.dataset.hist) { delete r.dataset.hist; if (!fromPop && history.state && history.state.sheet) try { window.__navHandled = true; history.back(); } catch {} }
   setTimeout(() => dispatchEvent(new Event("navchange")), 0);
-  setTimeout(() => { if (!r.classList.contains("open")) r.innerHTML = ""; }, 220);
+  setTimeout(() => { if (my === SHEET_SEQ && !r.classList.contains("open")) r.innerHTML = ""; }, 220);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !window.__rdOpen && document.querySelector("#sheet-root.open")) closeSheet(); }); // «دفتري» فوق الورقة: Escape يسده هو بس
 addEventListener("popstate", () => { if (window.__rdOpen) return; const r = $("#sheet-root"); if (r && r.classList.contains("open")) { closeSheet(true); window.__navHandled = true; } }); // __rdOpen: قارئ الملزمة فوق الورقة — هو يتعامل ويا الرجوع

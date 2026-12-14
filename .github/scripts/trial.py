@@ -342,6 +342,12 @@ def tabs_round(p, tag, admin=False):
 @journey("tabs", "الدخول وكل الخانات (طالب وممثل، فاتح وليلي)")
 def j_tabs(B, ctx):
     p = Page(B, ctx); login(p, "student"); tabs_round(p, ""); p.errors("خانات الطالب")
+    # 🧾 ورقة تنسد وثانية تنفتح بسرعة والإطارات ثقيلة (تلفون بطيء / مدينة بابل 3D): الثانية لازم تبقى (مو «مفتوحة» فارغة والصفحة مقفولة)
+    p.js("""(async () => { const ui = await import('/js/ui.js'); ui.openSheet('<p>Trial sheet one</p>'); await new Promise((r) => setTimeout(r, 300));
+      let heavy = true; const loop = () => { if (!heavy) return; const t = performance.now(); while (performance.now() - t < 260) {} requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+      ui.closeSheet(); await new Promise((r) => setTimeout(r, 60)); ui.openSheet('<p id="tr-sh2">Trial sheet two</p>'); setTimeout(() => { heavy = false; }, 1200); return 1; })()""")
+    p.pump(1.6); p.wait("document.querySelector('#sheet-root.open #tr-sh2')", 4, "ورقة انفتحت بعد ما انسدّت وحدة: انمسحت وبقت «مفتوحة» فارغة (سباق التنظيف)")
+    close_sheet(p)
     # تنبيه (ما يوكّف النشر): إذا خطوط Google ما تحمّلت (أول فتحة بدون نت، نت ضعيف) — الخانات بالخط الاحتياطي بدون تمرير عرضي؟
     p3 = Page(B, B.new_ctx(), fonts=False); login(p3, "student")
     for t in TABS:
