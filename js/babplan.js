@@ -131,7 +131,11 @@ function roofscapeTex() {
 }
 function fieldTex(N, seed) {   // حقول (قمح، شعير، بور) بأحجام مختلفة، وسواقي
   const c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), r = rng(seed);
-  const cols = ["104,112,66", "118,124,74", "92,102,60", "136,128,90", "146,128,96", "124,132,78", "128,114,84", "110,116,70"];
+  // 🌾 الحقول حسب الموسم الحقيقي (الشعير والحنطة ينزرعون بالخريف): أخضر بالشتا والربيع، أصفر وقت الحصاد، ويابس بالصيف
+  const mo = new Date().getMonth(), cols = mo === 11 || mo <= 2 ? ["84,112,56", "98,124,62", "74,100,50", "112,128,74", "126,120,84", "90,118,58", "110,102,76", "80,108,54"]
+    : mo <= 4 ? ["152,136,80", "164,144,86", "140,128,74", "124,126,78", "158,136,92", "146,132,76", "128,114,84", "116,120,70"]
+    : mo <= 8 ? ["136,122,90", "146,128,96", "124,112,84", "150,136,100", "128,114,84", "140,126,92", "118,108,82", "132,120,88"]
+    : ["104,112,66", "118,124,74", "92,102,60", "136,128,90", "146,128,96", "124,132,78", "128,114,84", "110,116,70"];
   g.fillStyle = "rgb(122,106,80)"; g.fillRect(0, 0, N, N);
   const split = (x, y, w, h, d) => {
     if (d > 0 && (w > N / 9 || h > N / 9) && (d > 3 || r() < 0.7)) {
@@ -157,7 +161,7 @@ function frondTex() {   // سعفة: عرق بالنص وخوص مايل للط�
   for (let x = 3; x < 252; x += 1.7) {
     const env = Math.pow(Math.sin(Math.PI * Math.min(1, x / 240)), 0.55) * 0.92 + 0.08;
     for (const sd of [-1, 1]) {
-      const k = r(), col = k < 0.15 ? "112,106,64" : k < 0.55 ? "56,70,40" : "70,84,46";
+      const k = r(), col = k < 0.15 ? "120,118,72" : k < 0.55 ? "68,88,50" : "86,106,60";
       g.strokeStyle = `rgb(${col})`; g.lineWidth = 1.9; g.beginPath(); g.moveTo(x, 32); g.lineTo(Math.min(255, x + 10 + r() * 6), 32 + sd * 30 * env * (0.85 + r() * 0.15)); g.stroke();
     }
   }
@@ -210,7 +214,7 @@ export const OVENS = [];   // 🔥 [x, z] لكل تنور بحوش (للطيرا
 export function buildBabylon(photo, opt = {}) {
   const B = builder(); const { box6, vw, hz, box, tri } = B;
   buildCity(photo, B, { city: true });           // شارع الموكب شمال البوابة بجدران الأسود + بوابة عشتار بالتفصيل
-  const R = rng(77), lights = [], dec = [], LM = (k, b) => LANDMARKS.push({ k, b });
+  const R = rng(77), R2 = rng(991), lights = [], dec = [], LM = (k, b) => LANDMARKS.push({ k, b });   // R2: النخل الإضافي (ما يحرّك قرعة البيوت)
   // 🔥 تنانير بأحواش بعض البيوت (دخانها يطلع بالـGPU — babylon.js SMK). القرعة بهاش المكان، مو بـ R، حتى ما يتغيّر شي ثاني بالمدينة
   const smoke = [], hs = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
   const oven = (a0, b0, a1, b1, pr) => { const k = hs(a0, b0); if (k >= pr || a1 - a0 < 3 || b1 - b0 < 3) return; const c = Math.floor(hs(b1, a1) * 4), x = c & 1 ? a1 - 1.1 : a0 + 1.1, z = c & 2 ? b1 - 1.1 : b0 + 1.1; smoke.push(x, 1.1, z); OVENS.push([x, z]); };
@@ -271,8 +275,8 @@ export function buildBabylon(photo, opt = {}) {
     }
   };
   /* 🌴 نخلة */
-  const palm = (x, z, h, lod = 1) => {
-    const la = R() * 6.2832, lean = 0.02 + R() * 0.07, tx = x + Math.cos(la) * lean * h, tz = z + Math.sin(la) * lean * h, wb = 0.34, wt = 0.25, vv = h / 1.6;
+  const palm = (x, z, h, lod = 1, rr = R) => {
+    const R = rr, la = R() * 6.2832, lean = 0.02 + R() * 0.07, tx = x + Math.cos(la) * lean * h, tz = z + Math.sin(la) * lean * h, wb = 0.34, wt = 0.25, vv = h / 1.6;
     for (let i = 0; i < 4; i++) {
       const a0 = i * 1.5708 + 0.785, a1 = a0 + 1.5708, am = a0 + 0.785, n = [Math.cos(am), 0, Math.sin(am)];
       const b0 = [x + Math.cos(a0) * wb, -0.1, z + Math.sin(a0) * wb], b1 = [x + Math.cos(a1) * wb, -0.1, z + Math.sin(a1) * wb];
@@ -303,6 +307,7 @@ export function buildBabylon(photo, opt = {}) {
       box(wm, x0, 0, b0, a0, h, b1, "ewt", rm); box(wm, a1, 0, b0, x1, h, b1, "ewt", rm);
       hz("court", a0, b0, a1, b1, 0.04); decal(a0, b0, a1, b1, Math.min(5, cw * 0.32), true); oven(a0, b0, a1, b1, 0.075);
       if (R() < 0.25) palm(cx + (R() - 0.5) * cw * 0.4, cz + (R() - 0.5) * cw * 0.4, 7 + R() * 4);
+      else if (hs(cx + 0.37, cz + 0.11) < 0.2) palm(cx + (hs(cz, cx) - 0.5) * cw * 0.4, cz + (hs(cx, cz + 1) - 0.5) * cw * 0.4, 7.5 + 4 * hs(cz + 2, cx), 1, R2);
     } else {
       box(wm, x0, 0, z0, x1, h, z1, "nsewt", rm);
       if (w > 6 && d > 6 && R() < 0.35) { const sx = x0 + 1 + R() * (w - 4.4), sz = z0 + 1 + R() * (d - 4.4); box(wm, sx, h, sz, sx + 2.4, h + 2.1, sz + 2.4, "nsewt", rm); }
@@ -340,6 +345,7 @@ export function buildBabylon(photo, opt = {}) {
       const zc = z0 + d * (0.5 + R() * 0.12), xc = R() < 0.5 ? x0 + w * 0.42 : x1 - w * 0.42, west = xc < (x0 + x1) / 2;
       box(wm, x0, 0, z0, x1, h, zc, "nsewt", rm); box(wm, west ? x0 : xc, 0, zc, west ? xc : x1, h * (R() < 0.3 ? 0.85 : 1), z1, "nsewt", rm);
       decal(west ? xc : x0, zc, west ? x1 : xc, z1, Math.min(4, Math.min(w, d) * 0.22), true); oven(west ? xc : x0, zc, west ? x1 : xc, z1, 0.045);
+      { const ca = west ? xc : x0, cc = west ? x1 : xc; if (cc - ca > 5 && z1 - zc > 5 && hs(cc + 0.7, zc) < 0.15) palm((ca + cc) / 2 + (hs(zc, cc) - 0.5) * 2, (zc + z1) / 2 + (hs(cc, z1) - 0.5) * 2, 7 + 4 * hs(z1, ca), 0.5, R2); }   // 🌴 نخلة بحوش بعض البيوت
     } else box(wm, x0, 0, z0, x1, h, z1, "nsewt", rm);
     decal(x0, z0, x1, z1, Math.min(4, h * 0.6));
     if (R() < 0.05) lights.push((x0 + x1) / 2, h + 1, (z0 + z1) / 2);
@@ -659,6 +665,14 @@ export function buildBabylon(photo, opt = {}) {
   for (let z = -900; z < 2300; z += 9) { palm(eA(z) + 5 + R() * 5, z + R() * 4, 9 + R() * 6, z < -250 || z > 1700 ? 0.5 : 1); if (R() < 0.6) palm(wA(z) - 6 - R() * 8, z + R() * 4, 8 + R() * 6, z < 0 || z > 1500 ? 0.5 : 1); }
   for (let x = 60; x < 900; x += 14) for (let z = -620; z < -60; z += 14) { const g = Math.sin(x * 0.012 + 2) + Math.sin(z * 0.011); if (g > 0.85 && R() < 0.8) palm(x + R() * 6, z + R() * 6, 9 + R() * 6, 0.5); }
   for (let x = CITY.e + 60; x < CITY.e + 520; x += 14) for (let z = -200; z < 1700; z += 14) { const g = Math.sin(x * 0.011) + Math.sin(z * 0.0083 + 1.7) + Math.sin((x + z) * 0.006); if (g > 1.05 && R() < 0.8) palm(x + R() * 6, z + R() * 6, 9 + R() * 6, 0.5); }
+  // 🌴 (طلب حسن 14/12: «خضرة ونخل أكثر» — هيرودوت 1.193: النخل يغطي السهل) — كلها بـ R2 حتى المدينة نفسها ما تتغيّر
+  { const k = HIQ ? 1 : 0.5, lo = (x, z) => (Math.abs(x) > 1400 || z < -500 || z > 2000 ? 0.5 : 1);
+    for (let x = 60; x < 900; x += 14) for (let z = -620; z < -60; z += 14) { const g = Math.sin(x * 0.012 + 2) + Math.sin(z * 0.011); if (g > 0.5 && g <= 0.85 && R2() < 0.75 * k) palm(x + R2() * 6, z + R2() * 6, 9 + R2() * 6, 0.5, R2); }   // حواف بساتين الشمال
+    for (let x = CITY.e + 60; x < CITY.e + 560; x += 14) for (let z = -200; z < 1750; z += 14) { const g = Math.sin(x * 0.011) + Math.sin(z * 0.0083 + 1.7) + Math.sin((x + z) * 0.006); if (g > 0.6 && g <= 1.05 && R2() < 0.7 * k) palm(x + R2() * 6, z + R2() * 6, 9 + R2() * 6, 0.5, R2); }   // بساتين الشرق
+    for (let z = -700; z < -40; z += 15) for (let u = 0; u < 1; u += 0.045) { const x = wA(z) - 40 - u * 520, g = Math.sin(x * 0.013 + 0.6) + Math.sin(z * 0.012 + 1.1); if (g > 0.35 && R2() < 0.7 * k) palm(x + R2() * 6, z + R2() * 6, 9 + R2() * 6, 0.5, R2); }   // غرب الفرات شمال المدينة
+    for (let z = CITY.s + 70; z < CITY.s + 760; z += 15) for (let x = eA(z) + 30; x < 1450; x += 15) { const g = Math.sin(x * 0.01 + 1.3) + Math.sin(z * 0.012 + 0.4) + Math.sin((x - z) * 0.007); if (g > 0.95 && R2() < 0.75 * k) palm(x + R2() * 6, z + R2() * 6, 9 + R2() * 6, lo(x, z), R2); }   // جنوب السور
+    for (let x = SW + 9; x < 318; x += 10.5) for (const z of [CZ0 - 2.4, CZ1 + 2.4]) if (R2() < 0.85) palm(x + (R2() - 0.5) * 2.4, z + (R2() - 0.5) * 1.2, 8 + R2() * 4, HIQ ? 1 : 0.5, R2);   // ضفاف القناة
+  }
   B.lights = new Float32Array(lights);
   B.dec = new Float32Array(dec);
   B.smoke = new Float32Array(smoke);

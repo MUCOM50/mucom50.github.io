@@ -303,6 +303,7 @@ float smv(){vec3 s=vS.xyz*.5+.5;float e=max(abs(s.x-.5),abs(s.y-.5));if(e>.5||s.
 float shade(vec3 p,vec3 n){if(uSh<.5||uL.y<0.)return 1.;vec3 ro=p+n*.03;vec3 rd=uL+vec3(1e-5);
  for(int i=0;i<12;i++){if(i>=uNB)break;vec3 t0=(uBa[i]-ro)/rd,t1=(uBb[i]-ro)/rd;vec3 a=min(t0,t1),b=max(t0,t1);
  float tn=max(max(a.x,a.y),a.z),tf=min(min(b.x,b.y),b.z);if(tf>max(tn,0.))return 0.;}return 1.;}
+vec3 grd(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));c=clamp(mix(vec3(l),c,1.16),0.,1.);c=mix(c,c*c*(3.-2.*c),.2);return clamp(c*mix(vec3(.975,.99,1.045),vec3(1.035,1.,.95),smoothstep(.2,.8,l)),0.,1.);}   // 🎬 تدريج سينمائي: تشبّع وتباين ناعم، ظل بارد وضوء دافي
 void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);if(uTwo>.5&&dot(N,uCam-vP)<0.)N=-N;
  float h=tx.a,hx=texture2D(uT,vU+vec2(uTx.x,0.)).a,hy=texture2D(uT,vU+vec2(0.,uTx.y)).a;
  vec3 dp1=dFdx(vP),dp2=dFdy(vP);vec2 du1=dFdx(vU),du2=dFdy(vU);vec3 d2=cross(dp2,N),d1=cross(N,dp1);
@@ -326,7 +327,7 @@ void main(){vec4 tx=texture2D(uT,vU);vec3 N=normalize(vN);if(uTwo>.5&&dot(N,uCam
  vec3 amb=mix(uGnd,uSky,.5+.5*n.y);amb=mix(amb,uGnd*1.15,(1.-smoothstep(0.,3.5,vP.y))*.32*step(.01,uWx));float ao=.62+.38*smoothstep(0.,uAOh,vP.y);   // قرب الأرض: ضوء دافي راجع من الجدران المشمّسة
  vec3 col=c*(amb*ao+uLc*nl)+uLc*sp*1.4+env*(.03+.55*fr)*gl;
  float d=length(uCam-vP);col=mix(col,uFogC,1.-exp(-d*uFog));col*=uExp;
- col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);if(uCut>.5&&tx.a<mix(.5,.24,clamp(log2(mip)*.3,0.,1.)))discard;gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.);}`;
+ col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);if(uCut>.5&&tx.a<mix(.5,.24,clamp(log2(mip)*.3,0.,1.)))discard;gl_FragColor=vec4(grd(pow(clamp(col,0.,1.),vec3(1./2.2))),1.);}`;
 const SKY_VS = `attribute vec2 aP;varying vec2 vQ;void main(){vQ=aP;gl_Position=vec4(aP,.9999,1.);}`;
 const SKY_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -335,6 +336,7 @@ precision mediump float;
 #endif
 varying vec2 vQ;uniform mat4 uIVP;uniform vec3 uL;uniform vec3 uZen;uniform vec3 uHor;uniform vec3 uGlow;uniform vec3 uDisk;
 uniform vec3 uMoon;uniform float uMf;uniform float uMa;uniform float uExp;
+vec3 grd(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));c=clamp(mix(vec3(l),c,1.16),0.,1.);c=mix(c,c*c*(3.-2.*c),.2);return clamp(c*mix(vec3(.975,.99,1.045),vec3(1.035,1.,.95),smoothstep(.2,.8,l)),0.,1.);}   // 🎬 تدريج سينمائي: تشبّع وتباين ناعم، ظل بارد وضوء دافي
 void main(){vec4 a=uIVP*vec4(vQ,1.,1.);vec4 b=uIVP*vec4(vQ,-1.,1.);vec3 d=normalize(a.xyz/a.w-b.xyz/b.w);
  vec3 c=mix(uHor,uZen,pow(clamp(d.y,0.,1.),.42));float mu=dot(d,uL);
  c+=uGlow*(pow(max(mu,0.),48.)+.12*pow(max(mu,0.),5.));c+=uDisk*smoothstep(.99955,.9998,mu);
@@ -342,7 +344,7 @@ void main(){vec4 a=uIVP*vec4(vQ,1.,1.);vec4 b=uIVP*vec4(vQ,-1.,1.);vec3 d=normal
   vec2 q=vec2(dot(d-uMoon,r),dot(d-uMoon,u))/.0165;float rr=dot(q,q);
   if(rr<1.){vec3 sp=vec3(q,-sqrt(1.-rr));vec3 ls=normalize(vec3(dot(uL,r),dot(uL,u),dot(uL,uMoon)));float lit=smoothstep(-.05,.08,dot(sp,ls));
    c=mix(c,vec3(.97,.95,.88)*1.7*uMa,lit*smoothstep(1.,.9,rr));c+=vec3(.03,.035,.05)*uMa*(1.-lit)*smoothstep(1.,.9,rr);}}
- c=mix(c,uHor*.6,smoothstep(0.,-.12,d.y));c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
+ c=mix(c,uHor*.6,smoothstep(0.,-.12,d.y));c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(grd(pow(clamp(c,0.,1.),vec3(1./2.2))),1.);}`;
 const ST_VS = `attribute vec4 aS;uniform mat4 uVP;uniform float uK;uniform float uB;varying float vA;void main(){gl_Position=uVP*vec4(aS.xyz*400.,1.);gl_Position.z=gl_Position.w*.99985;
  float m=aS.w;gl_PointSize=uK*clamp(3.6-m*.75,1.,4.2)*(1.+uB*.55);vA=clamp(1.25-m*.3+uB*.3,.15,1.);}`;   // uB: وضع «سما بابل» يكبّر النجوم الخافتة شوية
 const ST_FS = `precision mediump float;varying float vA;uniform float uA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q);gl_FragColor=vec4(vec3(1.,.97,.9),vA*uA*smoothstep(.25,0.,r));}`;
@@ -398,9 +400,10 @@ uniform sampler2D uSM;uniform float uSMk;uniform vec2 uSMt;uniform float uSMb;
 float unpk(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
 float smv(){if(uSMk<.5)return 1.;vec3 s=vS.xyz*.5+.5;if(max(abs(s.x-.5),abs(s.y-.5))>.5||s.z>1.)return 1.;float z=s.z-uSMb,v=0.;vec2 o=uSMt*.85;
  v+=step(z,unpk(texture2D(uSM,s.xy)));v+=step(z,unpk(texture2D(uSM,s.xy+o)));v+=step(z,unpk(texture2D(uSM,s.xy-o)));return v/3.;}
+vec3 grd(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));c=clamp(mix(vec3(l),c,1.16),0.,1.);c=mix(c,c*c*(3.-2.*c),.2);return clamp(c*mix(vec3(.975,.99,1.045),vec3(1.035,1.,.95),smoothstep(.2,.8,l)),0.,1.);}   // 🎬 تدريج سينمائي: تشبّع وتباين ناعم، ظل بارد وضوء دافي
 void main(){vec3 n=normalize(vN);float sh=smv(),nl=max(dot(n,uL),0.)*sh,ao=.55+.45*smoothstep(0.,.6,vH);
  vec3 amb=mix(uGnd,uSky,.5+.5*n.y)*ao;vec3 c=pow(vC,vec3(2.2))*(amb+uLc*nl);c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;
- c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
+ c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(grd(pow(clamp(c,0.,1.),vec3(1./2.2))),1.);}`;
 // 🔥 دخان التنانير: لطخات ناعمة (مربعات تواجه الكاميرا — بلا حد لحجم النقطة) تطلع من أحواش البيوت، تكبر وتخفّ، وتميل ويا الريح
 //   aP = مكان التنور + طور، aC = زاوية المربع (±1)
 const SMK_VS = `attribute vec4 aP;attribute vec2 aC;uniform mat4 uVP;uniform float uT;uniform vec2 uWd;uniform vec3 uR;uniform vec3 uU;varying float vA;varying float vF;varying vec3 vW;varying vec2 vQ;
@@ -409,9 +412,10 @@ void main(){float sp=.034+fract((aP.x+aP.z)*.37)*.02,f=fract(aP.w+uT*sp);
  float S=(1.6+f*8.)*.5;vW=p;vQ=aC;vF=f;vA=smoothstep(0.,.06,f)*(1.-smoothstep(.42,1.,f));
  gl_Position=uVP*vec4(p+(uR*aC.x+uU*aC.y)*S,1.);}`;
 const SMK_FS = `precision mediump float;varying float vA;varying float vF;varying vec3 vW;varying vec2 vQ;uniform vec3 uSky;uniform vec3 uLc;uniform vec3 uFogC;uniform vec3 uEye;uniform float uFog;uniform float uExp;uniform float uA;
+vec3 grd(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));c=clamp(mix(vec3(l),c,1.16),0.,1.);c=mix(c,c*c*(3.-2.*c),.2);return clamp(c*mix(vec3(.975,.99,1.045),vec3(1.035,1.,.95),smoothstep(.2,.8,l)),0.,1.);}   // 🎬 تدريج سينمائي: تشبّع وتباين ناعم، ظل بارد وضوء دافي
 void main(){float r=dot(vQ,vQ);if(r>1.)discard;float a=exp(-r*3.)*(1.-r)*vA*uA*.72;
  vec3 b=mix(vec3(.56,.55,.53),vec3(.76,.75,.74),vF),c=pow(b,vec3(2.2))*(vec3(dot(uSky,vec3(.333)))*1.2+uLc*.4*(.6+.2*vQ.y));
- c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),a);}`;
+ c=mix(c,uFogC,1.-exp(-length(uEye-vW)*uFog));c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(grd(pow(clamp(c,0.,1.),vec3(1./2.2))),a);}`;
 function prog(gl, vs, fs, attrs) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
@@ -437,16 +441,16 @@ function lighting(sky) {
   const night = 1 - clamp((el + 10) / 10, 0, 1), m = sky.moon, mUp = m[1] > 0 ? 1 : 0, mf = sky.frac;
   const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   let L, Lc;
-  if (el > -3) { L = V.norm([s[0], Math.max(s[1], 0.02), s[2]]); Lc = mix([2.62, 2.4, 2.1], [2.4, 1.35, 0.7], gold).map((x) => x * clamp((el + 3) / 6, 0, 1)); }
+  if (el > -3) { L = V.norm([s[0], Math.max(s[1], 0.02), s[2]]); Lc = mix([2.74, 2.43, 2.0], [2.45, 1.38, 0.7], gold).map((x) => x * clamp((el + 3) / 6, 0, 1)); }
   else { L = mUp ? V.norm([m[0], Math.max(m[1], 0.03), m[2]]) : [0.3, 0.8, -0.5]; Lc = [0.16, 0.19, 0.27].map((x) => x * (0.25 + mf * 0.9 * mUp)); }
-  const sky0 = mix([0.05, 0.07, 0.14], [0.47, 0.57, 0.78], day), skyC = mix(sky0, [0.62, 0.5, 0.48], gold * 0.45);
+  const sky0 = mix([0.05, 0.07, 0.14], [0.43, 0.54, 0.79], day), skyC = mix(sky0, [0.62, 0.5, 0.48], gold * 0.45);
   const gnd = mix([0.04, 0.045, 0.06], [0.5, 0.4, 0.28], day);
   return {
     L, Lc, sky: skyC.map((x) => x * 0.95), gnd: gnd.map((x) => x * 0.85), el,
     zen: mix(mix([0.012, 0.018, 0.045], [0.05, 0.13, 0.36], day), [0.12, 0.16, 0.34], gold * 0.4),
-    hor: mix(mix([0.04, 0.05, 0.09], [0.45, 0.52, 0.61], day), [0.95, 0.56, 0.32], gold * 0.85),
+    hor: mix(mix([0.04, 0.05, 0.09], [0.55, 0.59, 0.65], day), [0.95, 0.56, 0.32], gold * 0.85),
     glow: mix([0, 0, 0], [0.9, 0.62, 0.38], clamp((el + 6) / 10, 0, 1)), disk: el > -1 ? [30, 26, 20] : [0, 0, 0],
-    fog: mix(mix([0.05, 0.06, 0.1], [0.47, 0.5, 0.55], day), [0.8, 0.55, 0.38], gold * 0.6), night, starA: clamp((-el - 6) / 8, 0, 1),
+    fog: mix(mix([0.05, 0.06, 0.1], [0.53, 0.55, 0.57], day), [0.74, 0.55, 0.42], gold * 0.5), night, starA: clamp((-el - 6) / 8, 0, 1),
   };
 }
 

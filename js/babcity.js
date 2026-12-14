@@ -79,7 +79,8 @@ function sunYaw() {
   try {
     const k = skyAt(Date.now()), s0 = k.sun[1] > 0.02 ? k.sun : k.moon[1] > 0.05 ? k.moon : null; if (!s0) return Math.PI - 0.3;
     const s = gridV(s0);   // الشمس بمحاور شبكة المدينة
-    const a = Math.atan2(s[0], s[2]), c = [a + Math.PI - 0.75, a + Math.PI + 0.75].map(wrap);
+    // 🎬 الشمس واطية (الصبح الباكر والعصر): الشمس ورا الكاميرا من صفحة، فالواجهات تتوهّج بضوها الدافي بدل ما نباوع عكس الضو
+    const a = Math.atan2(s[0], s[2]), low = s0 === k.sun && s0[1] < 0.3, c = (low ? [a - 0.75, a + 0.75] : [a + Math.PI - 0.75, a + Math.PI + 0.75]).map(wrap);
     return Math.abs(wrap(c[0] - Math.PI)) < Math.abs(wrap(c[1] - Math.PI)) ? c[0] : c[1];
   } catch { return Math.PI - 0.3; }
 }
@@ -183,7 +184,7 @@ async function mount(ctx) {
   S0.onVis = () => { if (vis()) loop(); }; document.addEventListener("visibilitychange", S0.onVis);
   S0.onSnd = () => { sndIcon(); ambNow(); }; document.addEventListener("mucom50:babsnd", S0.onSnd);
   try {
-    const q = await quality(); S0.q = q; S0.sq = { ...q, fog: 0.00016, fovX: 40, near: 2, far: 9000, exp: 0.9, aoH: 3, north: NORTH, decK: 0.55, sm: q.tier >= 1 ? 2048 : 1024, smBox: SM_BOX, extraTex: EXTRA_TEX, extraMat: EXTRA_MAT }; size();
+    const q = await quality(); S0.q = q; S0.sq = { ...q, fog: 0.00013, fovX: 40, near: 2, far: 9000, exp: 0.93, aoH: 3, north: NORTH, decK: 0.55, sm: q.tier >= 1 ? 2048 : 1024, smBox: SM_BOX, extraTex: EXTRA_TEX, extraMat: EXTRA_MAT }; size();
     // محاولة ثانية بعد لحظة: إذا WebGL ما انفتح بأول مرة (مثلاً سياق البوابة بعده ما انسدّ)
     const mk = () => makeScene(S0.cv, S0.sq, (photo) => { const B = buildBabylon(photo, { tier: q.tier }); try { B.actors = buildLife({ tier: q.tier }); } catch (e) { console.warn("[بابل] الحياة", e); } return B; });
     try { S0.sc = await mk(); } catch (e1) { console.warn("[بابل-المدينة] محاولة ثانية", e1); await new Promise((r) => setTimeout(r, 900)); S0.sc = await mk(); }
