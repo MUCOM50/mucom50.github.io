@@ -243,12 +243,15 @@ export function focusOn(k) {
   const yaw = LOW && LOW[0] != null ? LOW[0] : C.cam.yaw, pitch = LOW ? LOW[1] : clamp(1.0 - d / 3600, 0.62, 0.98), off = d * (LOW ? LOW[2] : 0.62) * Math.cos(pitch);
   const nc = { t: [t[0] + Math.sin(yaw) * off, t[1], t[2] + Math.cos(yaw) * off], d, yaw, pitch };
   C.focus = k; C.root.classList.add("focused"); closeCard(true); FX.play("whoosh", { d: 0.95 }); flyCam(nc, 0.95);
-  setTimeout(() => { if (C && C.focus === k) { openCard(k); FX.play("seal"); } }, 420);
+  setTimeout(() => { if (C && C.focus === k && !(C.flyT && C.flyT.go)) { openCard(k); FX.play("seal"); } }, 420);
 }
 function goHome() { if (!C) return; skyOff(); C.follow = null; C.focus = null; C.root.classList.remove("focused"); closeCard(true); FX.play("whoosh", { d: 1 }); if (C.sc && !C.flat) flyCam(homeCam(C.cam.yaw), 1.0); }
 function toggleMap() { FX.play("tap"); C.map = !C.map; try { localStorage.setItem("mucom50.bab.map", C.map ? "1" : "0"); } catch {} labels(); }
 // طيران بين وضعين للكاميرا الدوّارة (orbit)، ومن مكانها الحالي بالضبط
-function flyCam(nc, dur) { const a = C.lastCam || orbit(C.cam), b = orbit(nc); C.flyT = { a, b, cam: nc, t0: performance.now(), dur: dur * 1000, done: null }; C.root.classList.add("flying"); loop(); }
+function endFly(f, now = performance.now()) { if (!C || C.flyT !== f) return; C.flyT = null; C.root.classList.remove("flying"); if (f.cam) C.cam = f.cam; C.lastCam = f.b; C.d0 = now; setTimeout(() => f.done && f.done(), 30); }
+function stopFly() { const f = C && C.flyT; if (!f) return; C.flyT = null; C.root.classList.remove("flying"); if (f.cam) C.cam = f.cam; }   // يقطع الطيران من مكان الكاميرا هسة (بدون done)
+function startFly(f) { C.flyT = f; C.root.classList.add("flying"); loop(); setTimeout(() => endFly(f), f.dur + 900); }   // 🛟 حارس: إذا الرسم ما لحگ، الطيران يخلص وحده والتنقّل ما يعلك
+function flyCam(nc, dur) { const a = C.lastCam || orbit(C.cam), b = orbit(nc); startFly({ a, b, cam: nc, t0: performance.now(), dur: dur * 1000, done: null }); }
 const SKYC = skyCards(), MEDC = Object.fromEntries(MED.map((m) => ["med_" + m.k, m]));
 function openCard(k) {
   if (k === "sky_day") SKYC.sky_day.now = `السما تطلع بعد الغروب — اليوم تبين النجوم تقريباً من الساعة ${skyWhen().txt}.`;
@@ -257,23 +260,26 @@ function openCard(k) {
 }
 function closeCard(quiet) { const el = C && C.root.querySelector(".bc-card"); if (el && !el.hidden) { el.hidden = true; C.root.classList.remove("carded"); if (!quiet) FX.play("close"); } }
 function goPlace(k, S = C) {
-  const p = PLACES.find((x) => x.k === k); if (!p || !S || S.flyT) return;
+  const p = PLACES.find((x) => x.k === k); if (!p || !S) return;
+  if (S.flyT && S.flyT.go) return;   // رايح لمكان هسة: أول دوسة تفوز
   if (S !== C || S.flat || !S.sc) return S.ctx.go(k);   // المشهد بعده ما جهز (أو ماكو WebGL): افتح القسم على طول
+  stopFly();   // ✋ دوسة وكت الطيران (الرجعة للجو، معلم، السما) ما تنبلع: الكاميرا تلف من مكانها هسة للمكان
   closeCard(); skyOff(); C.follow = null; C.back = k; FX.play("tap"); FX.play("whoosh", { d: 1.05 }); fly(null, p, 1.05, () => FX.doors(() => C && C.ctx.go(k)));
+  if (C.flyT) C.flyT.go = k;
 }
 // طيران بين وضع المدينة (من الجو) ومكان
 function fly(from, to, dur, done) {
   const P = (x) => (x ? { e: x.cam[0], c: x.cam[1] } : null);
   const a = from ? P(PLACES.find((x) => x.k === from)) : (C.lastCam || orbit(C.cam)), b = to ? P(to) : orbit(C.cam);
   if (!a || !b) return done && done();
-  C.flyT = { a, b, t0: performance.now(), dur: dur * 1000, done }; C.root.classList.add("flying"); loop();
+  startFly({ a, b, t0: performance.now(), dur: dur * 1000, done });
 }
 function camNow(now) {
   if (C.flyT) {
     const f = C.flyT, k = clamp((now - f.t0) / f.dur, 0, 1), s = ease(k), hop = Math.sin(k * Math.PI) * 60 * (1 - Math.abs(f.a.e[1] - f.b.e[1]) / 400);
     const e = lerp3(f.a.e, f.b.e, s); e[1] += Math.max(0, hop);
     const c = lerp3(f.a.c, f.b.c, s);
-    if (k >= 1) { C.flyT = null; C.root.classList.remove("flying"); if (f.cam) C.cam = f.cam; C.d0 = now; setTimeout(() => f.done && f.done(), 30); }
+    if (k >= 1) endFly(f, now);
     return { e, c };
   }
   if (C.sky) return skyCam();
@@ -411,13 +417,13 @@ function skyEnter(target) {
   const Z = SITE.zig; C.sky = { e: [Z[0] - Math.sin(yaw) * 430, 30, Z[1] - Math.cos(yaw) * 430], yaw, pitch };   // واقف شمال/جنوب برج بابل، والبرج تحت بالصورة
   C.focus = "sky"; C.root.classList.add("focused", "skymode"); closeCard(true); skyBuild(); if (C.sc.starBoost) C.sc.starBoost(1);
   const sb = C.root.querySelector(".bc-skyb"); if (sb) sb.setAttribute("aria-pressed", "true");
-  C.flyT = { a: C.lastCam || orbit(C.cam), b: skyCam(), t0: performance.now(), dur: 1400, done: tg ? () => { openCard(target); FX.play("seal"); } : null }; C.root.classList.add("flying"); FX.play("whoosh", { d: 1.3 }); loop();
+  startFly({ a: C.lastCam || orbit(C.cam), b: skyCam(), t0: performance.now(), dur: 1400, done: tg ? () => { openCard(target); FX.play("seal"); } : null }); FX.play("whoosh", { d: 1.3 });
 }
 // تباوع لشي بالسما (وانت بوضع السما)
 function skyAim(k) {
   const o = C.skyO && C.skyO.find((x) => x.k === k); if (!o || o.v[1] < 0.03) return openCard(k);
   const a = skyCam(); C.sky.yaw = Math.atan2(o.v[0], o.v[2]); C.sky.pitch = clamp(Math.asin(o.v[1]) - 0.3, 0.02, 1.25);   // الشي يطلع فوك البطاقة
-  C.flyT = { a, b: skyCam(), t0: performance.now(), dur: 700, done: () => { openCard(k); FX.play("seal"); } }; closeCard(true); C.root.classList.add("flying"); loop();
+  closeCard(true); startFly({ a, b: skyCam(), t0: performance.now(), dur: 700, done: () => { openCard(k); FX.play("seal"); } });
 }
 function skyOff() {
   if (!C || !C.sky) return; C.sky = null; C.root.classList.remove("skymode"); if (C.sc && C.sc.starBoost) C.sc.starBoost(0);
