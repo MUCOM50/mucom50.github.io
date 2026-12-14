@@ -151,16 +151,18 @@ export const CITY = {
     src: [["Pleiades — Ešasurra", "https://pleiades.stoa.org/places/358880029"]],
   },
   zig: {
-    i: "🏔️", t: "إيتيمينانكي — زقّورة مردوخ", s: "«بيت أساس السما والأرض» · الزون بالمنصة",
+    i: "🏔️", t: "إيتيمينانكي — برج بابل", s: "زقّورة مردوخ: «بيت أساس السما والأرض» · الزون بالمنصة",
     p: [
       "قاعدتها مربعة حوالي 91 م (كولدفاي قاسها 91.48 × 91.66 م)، ولوح إيساگيلا يقول 7 طوابق وارتفاعها الكلي حوالي 91 م — والارتفاع عليه نقاش.",
       "الطوابق هنا حسب لوح إيساگيلا (الطابق السادس ناقص باللوح ومستنتج)، وفوكها معبد.",
       "لگوا درج كبير بجهتها الجنوبية، وبوابة ثلاثية جنوب تربطها بإيساگيلا، وبوابة أكبر بالشرق صوب شارع الموكب.",
+      "هاي هي اللي أغلب الباحثين يشوفونها الأصل ورا قصة «برج بابل» بالتوراة.",
+      "رجّع بناها نبوبولاصّر وابنه نبوخذنصّر الثاني — يعني موجودة بالضبط بهالفترة (القرن السادس ق.م). وبمسلّة من زمن نبوخذنصّر صورتها جنب صورته، ومكتوب يمّها: «إيتيمينانكي، زقّورة بابل».",
       "الإسكندر أمر جنوده يشيلون أنقاضها حتى يرجع يبنيها، بس مات قبل.",
       "مكانها من بصمتها الحقيقية (OpenStreetMap عبر Pleiades).",
     ],
-    now: "باقي منها حفرة مربعة بموقع بابل. لوح إيساگيلا محفوظ بمتحف اللوفر.",
-    src: [["Livius — Etemenanki", "https://www.livius.org/articles/place/babylon/etemenanki/"], ["Ministère de la Culture — The Esagil tablet", "https://archeologie.culture.gouv.fr/orient-cuneiforme/en/architecture-ziggurat"], ["ORACC — Esagil Tablet", "https://oracc.museum.upenn.edu/btto/Q007970"], ["Pleiades — Etemenanki", "https://pleiades.stoa.org/places/142907963"]],
+    now: "باقي منها حفرة مربعة بموقع بابل. لوح إيساگيلا بمتحف اللوفر، و«مسلّة برج بابل» رجعت للمتحف العراقي ببغداد بعد 28 سنة بمجموعة خاصة بأوسلو.",
+    src: [["Wikipedia — Etemenanki (وبرج بابل)", "https://en.wikipedia.org/wiki/Etemenanki"], ["Iraq (Cambridge, 2024) — The Tower of Babylon stele found in Babylon", "https://www.cambridge.org/core/product/A712F186B2FA1965854911081620467B/core-reader"], ["A. R. George — A Stele of Nebuchadnezzar II (2011)", "https://soas-repository.worktribe.com/OutputFile/451921"], ["Livius — Etemenanki", "https://www.livius.org/articles/place/babylon/etemenanki/"], ["Ministère de la Culture — The Esagil tablet", "https://archeologie.culture.gouv.fr/orient-cuneiforme/en/architecture-ziggurat"], ["ORACC — Esagil Tablet", "https://oracc.museum.upenn.edu/btto/Q007970"], ["Pleiades — Etemenanki", "https://pleiades.stoa.org/places/142907963"]],
   },
   temenos: {
     i: "🧱", t: "حرم إيتيمينانكي", s: "السور الكبير حول الزقّورة",
@@ -361,6 +363,60 @@ export const CITY = {
     now: "الأختام الأسطوانية البابلية بمتاحف العالم.",
     src: [["Herodotus, Histories 1.195 (Perseus)", "https://cts.perseids.org/read/greekLit/tlg0016/tlg001/perseus-eng2/1.194.3-1.195.2"]],
   },
+  hello: {
+    i: "👑", t: "تحية رسائل بابل", s: "هيچ كانت تبدي الرسائل للملك",
+    p: [
+      "الرسائل البابلية للملك تبدي بتحية ثابتة: «العافية للملك سيّدي!» (lū šulmu ana šarri bēlīya).",
+      "وبعدها: «نابو ومردوخ يباركون الملك سيّدي!» (Nabû u Marduk ana šarri bēlīya likrubū).",
+      "نابو إله الكتابة والحكمة، ومردوخ إله بابل — وإنت هنا الملك 👑.",
+    ],
+    now: "الرسائل محفوظة ومنشورة كاملة بمشروع ORACC (أرشيف الدولة الآشورية).",
+    src: [["ORACC — SAA 19 134 (رسالة نابو-دامق، بالبابلية)", "https://oracc.museum.upenn.edu/saao/saa19/P393675"], ["ORACC — SAA 10 176", "https://oracc.museum.upenn.edu/saao/saa10/P334126/html"], ["Iraq (Cambridge) — A Letter From Šamaš-šumu-ukīn to Esarhaddon", "https://cambridge.org/core/journals/iraq/article/letter-from-samassumuukin-to-esarhaddon/EE7F5E973C488984E53199AE611C53E6"]],
+  },
+  seal: {
+    i: "🔏", t: "ختمك الأسطواني — kunukku", s: "«كل رجّال عنده ختم» — هيرودوت 1.195",
+    p: [
+      "هيرودوت يگول كل بابلي عنده ختم وعصا. الختم الأسطواني (kunukku) يندحرج على الطين الطري فيطبع صورته — هيچ يوقّعون الألواح ويثبتون هويّتهم.",
+      "أشهر نقش بأختام بابل الحديثة: متعبّد واقف أو راكع، رافع إيديه گدّام رموز الآلهة على منصّة — المسحاة رمز مردوخ، والقلم رمز نابو — وبالسما هلال ونجوم. وبعضها بيه كتابة.",
+      "ختمك يتولّد من حسابك: نفس الرموز الحقيقية بترتيب خاص بيك، واسمك بلوحة الكتابة — محد عنده نفسه.",
+    ],
+    now: "ختم مثله من العقيق (chalcedony): طوله 2.8 سم وقطره 1.3 سم — بمجموعة مورگن بنيويورك.",
+    src: [["Herodotus, Histories 1.195 (Perseus)", "https://cts.perseids.org/read/greekLit/tlg0016/tlg001/perseus-eng2/1.194.3-1.195.2"], ["ISAW — Cylinder seal: worshipper, spade and stylus, stars and crescent", "https://isaw.nyu.edu/exhibitions/ishtar-gate/objects/cylinder-seal-spade-stylus"], ["The Met — Stamp seal with cultic scene (86.11.35)", "https://www.metmuseum.org/art/collection/search/321655"], ["The Morgan — Porada: worshiper before symbols", "https://www.themorgan.org/print/160141"], ["World History Encyclopedia — Cylinder seal (kunukku)", "https://www.worldhistory.org/cylinder_seal/"]],
+  },
+  market: {
+    i: "🧺", t: "سوق المرضى — هيرودوت 1.197", s: "طلباتك للممثلية: اسأل، واللي يعرف يجاوبك",
+    p: [
+      "هيرودوت يحچي: البابليين يطلّعون المريض للسوق، واللي مرّ بنفس المرض — أو شاف واحد مرّ بيه — يجي ينصحه شلون طاب.",
+      "ويگول: ما يصير أحد يعبر المريض بدون ما يسأله شبيك.",
+      "بس انتبه: الألواح تكذّب نص الكلام — ببابل چان اكو «آسو» (طبيب) و«آشيبو» (معالج)، فهيرودوت شاف عادة سوق وعمّمها.",
+      "«سوق» نفسها كلمة أكدية: sūqu = شارع — وصلت للعربي عن طريق الآرامية. ومكان السوق ببابل ما معروف بالضبط؛ حطّيناه بشارع الجسر.",
+    ],
+    now: "بالمنصة: هنا طلباتك وأسئلتك للممثلية.",
+    src: [["Herodotus 1.197 (Godley)", "https://fgh.perseids.org/read/greekLit/tlg0016/tlg001/perseus-eng2/1.196.3-1.199.1"], ["World History Encyclopedia — Medicine in Ancient Mesopotamia", "https://www.worldhistory.org/article/687/medicine-in-ancient-mesopotamia/"], ["Würzburg — The experts (āšipu and asû)", "https://phil.uni-wuerzburg.de/cmawro/magic-witchcraft/experts"], ["Wiktionary — سوق (من الأكدية sūqum)", "https://www.wiktionary.com/wiki/%D8%B3%D9%88%D9%82"]],
+  },
+  akitu: {
+    i: "🎉", t: "أكيتو — رأس السنة البابلية", s: "أول 12 يوم من نيسانو، لمردوخ وابنه نابو",
+    p: [
+      "أكيتو ينحتفل بمكانين: إيساگيلا (معبد مردوخ)، و«بيت رأس السنة» برّه المدينة من جهة الشمال.",
+      "اليوم 4: تنقرا ملحمة الخلق «إينوما إيليش» گدّام تمثال مردوخ.",
+      "اليوم 8: الآلهة تتجمّع بمعبد مردوخ، وبعدين موكب تماثيل مردوخ والآلهة يطلع من بوابة عشتار لبيت أكيتو برّه السور. واليوم 11: يرجعون بموكب نصر.",
+      "سجلّات بابل تگول عن نبوخذنصّر الثاني: «أخذ إيد بيل وابن بيل واحتفل بأكيتو» — بيل = مردوخ، وابنه = نابو.",
+      "بالمنصة: بأيام أكيتو تطلعلك بطاقة بالرئيسية، وباليوم 8 و11 الموكب يمشي بشارع الموكب لحد 2 الظهر. شكل الموكب تقريبي: النصوص تذكر الملك والتماثيل والكهنة، بس شلون انشالت التماثيل بالضبط ما معروف.",
+    ],
+    now: "الآشوريين والسريان بعدهم يحتفلون برأس السنة «أكيتو» بنيسان. والتاريخ بالمنصة من التقويم البابلي المحسوب (ممكن يفرق يوم عن الهلال الحقيقي).",
+    src: [["ASOR — ANE Today: A Babylonian Festival and Ritual Humiliation", "https://www.asor.org/anetoday/2022/09/babylonian-festival-and-ritual-humiliation"], ["Livius — Akitu Festival", "https://www.livius.org/articles/religion/akitu/"], ["Encyclopedia.com — Akitu (Babylonian chronicles)", "https://encyclopedia.com/environment/encyclopedias-almanacs-transcripts-and-maps/akitu"], ["Wikipedia — Akitu", "https://en.wikipedia.org/wiki/Akitu"]],
+  },
+  worldmap: {
+    i: "🗺️", t: "خريطة العالم البابلية", s: "لوح سِپّار — BM 92687",
+    p: [
+      "لوح طين صغير (12.2 × 8.2 سم) من سِپّار، من العصر البابلي الحديث أو الأخميني المبكر — من أقدم خرايط العالم.",
+      "العالم قرص يحوطه «النهر المرّ» (البحر المالح)، والفرات ينزل من الشمال للجنوب، وبابل مستطيل عليه، وتحت «المستنقع» و«المصب».",
+      "الدواير الصغيرة مدن ومناطق (منها آشور ودير)، وبرّه النهر المرّ 8 «ناگو» — مناطق بعيدة على شكل مثلثات — وجنب وحدة منها: «مكان ما تنشاف بيه الشمس».",
+      "بـ«الألواح»: المدينة هي المستطيل، أماكن المنصة دواير مثل المدن، والأدوات الثمانية بالمثلثات الثمانية.",
+    ],
+    now: "بالمتحف البريطاني بلندن (BM 92687).",
+    src: [["British Museum — Map of the world (BM 92687)", "https://www.britishmuseum.org/collection/image/1020721001"], ["British Museum — the eight nagu", "https://www.britishmuseum.org/collection/image/419307001"], ["Wikipedia — Babylonian Map of the World", "https://en.wikipedia.org/wiki/Babylonian_Map_of_the_World"]],
+  },
   tannur: {
     i: "🔥", t: "التنّور — دخان البيوت", s: "الدخان الخفيف اللي يطلع من أحواش البيوت",
     p: [
@@ -454,6 +510,68 @@ export const CITY = {
     src: [["Pleiades — Babylon", "https://pleiades.stoa.org/places/893951"]],
   },
 };
+
+/* ---------- 🏺 أسماء الأماكن بالأكدي والسومري (ألواح الطين بشريط كل مكان) ---------- */
+const WT = (w, u) => ["Wiktionary — " + w, u];
+Object.assign(CITY, {
+  t_feed: {
+    i: "📢", t: "nāgiru — المنادي", s: "اسم «المنادي» بالأكدي",
+    p: ["nāgiru بالأكدي = المنادي (herald): اللي يعلن الأوامر والأخبار للناس بصوت عالي.", "وهنا بالمنصة هو مكان التبليغات — نفس الشغلة 📢."],
+    nowT: "هنا:", now: "المنادي = تبليغات الممثلية، ويمّها بوابة عشتار.",
+    src: [["CAD — The Assyrian Dictionary, N/1 (nāgiru)", "https://isac.uchicago.edu/sites/default/files/uploads/shared/docs/cad_n1.pdf"]],
+  },
+  t_lectures: {
+    i: "📚", t: "é-dub-ba-a — بيت الألواح", s: "المدرسة بالسومري",
+    p: ["é-dub-ba-a (إدوبّا) = مدرسة الكتبة. حرفياً «البيت اللي تنوزّع بيه الألواح».", "بالأكدي إلها اسم ثاني: bīt ṭuppi — «بيت اللوح».", "المدير اسمه «أبو بيت الألواح»، والطلاب يتعلمون الكتابة على ألواح طين بالقلم القصب."],
+    nowT: "هنا:", now: "بيت الألواح = محاضراتك، وبالمدينة هو معبد نابو إله الكتابة.",
+    src: [["Wikipedia — Eduba", "https://en.wikipedia.org/wiki/Eduba"], ["World History Encyclopedia — Mesopotamian Education", "https://www.worldhistory.org/article/2203/mesopotamian-education/"], WT("bītum (bīt ṭuppim = school)", "https://en.wiktionary.com/wiki/b%C4%ABtum")],
+  },
+  t_qbank: {
+    i: "🗿", t: "narû — المسلّة", s: "حجر منقوش ينكتب عليه",
+    p: ["narû بالأكدي = مسلّة: حجر قايم ينكتب عليه.", "قوانين حمورابي نفسها تسمّي الحجر اللي انكتبت عليه narû، والملوك يكتبون عليها أعمالهم.", "وهنا المسلّة بنك الأسئلة: تنقش جوابك وتشوف وين وصلت."],
+    nowT: "هنا:", now: "المسلّة = بنك الأسئلة.",
+    src: [["Ministère de la Culture — Glossaire: Nâru", "https://archeologie.culture.gouv.fr/orient-cuneiforme/en/glossary/naru"], ["SEAL (Hebrew University) — narûm «stele», Hammurabi epilogue", "https://seal.huji.ac.il/indices?page=126"], ["World History Encyclopedia — Mesopotamian Naru Literature", "https://www.worldhistory.org/Mesopotamian_Naru_Literature"]],
+  },
+  t_info: {
+    i: "🏠", t: "bītu — بيت", s: "«بيتك» بالأكدي",
+    p: ["bītu بالأكدي = بيت — نفس كلمتنا، لأن الأكدية والعربية لغات سامية أخوات (من الأصل القديم *bayt).", "وbītu عدهم تعني هم «العائلة»، وbīt ilim «بيت الإله» = المعبد."],
+    nowT: "هنا:", now: "بيتك = دراستي: تقدّمك وموادك.",
+    src: [WT("bītum", "https://en.wiktionary.com/wiki/b%C4%ABtum")],
+  },
+  t_admin: {
+    i: "🏛️", t: "ekallu — القصر", s: "من السومري é-gal «البيت الكبير»",
+    p: ["é-gal بالسومري = «البيت الكبير» = القصر، وصارت بالأكدي ekallu.", "ومنها جت كلمة «هيكل» بالعربي (وheikhal بالعبري).", "بنصوص لگش السومرية، الـ é-gal مركز إدارة المدينة ومكان أرشيفها."],
+    nowT: "هنا:", now: "القصر الجنوبي = إدارة المنصة.",
+    src: [["Wikipedia — É (temple): É.GAL", "https://en.wikipedia.org/wiki/%C3%89_(temple)"], WT("هيكل", "https://www.wiktionary.com/wiki/%D9%87%D9%8A%D9%83%D9%84")],
+  },
+});
+
+/* ---------- 🏺 طب بابل اليومي: كل يوم حالة وصفها الأطباء البابليين، وشنو اسمها اليوم (ويا زر يدوّر عليها بالمنصة) ---------- */
+const S_BR = ["BSHM — ملخص Reynolds & Kinnier Wilson: Neurology and Psychiatry in Babylon (Brain 2014)", "https://bshm.org.uk/?p=1703"];
+const S_CD = ["CDLI — A Tablet on Epilepsy (BM 47753)", "https://cdli.ox.ac.uk/wiki/tablet_on_epilepsy"];
+const S_WJ = ["West J Med 2001 — Epilepsy in Ancient Babylon (من Kinnier Wilson & Reynolds 1990)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1071497/table/tbl3"];
+const S_AR = ["Archaeology — Cuneiform medicine: Sakikku", "https://archaeology.org/issues/may-june-2016/collection/cuneiform-medicine/the-worlds-oldest-writing/"];
+const S_DS = ["Discover — Babylonian Neurology and Psychiatry", "https://www.discovermagazine.com/babylonian-neurology-and-psychiatry-9374"];
+const S_WZ = ["Würzburg — The experts: āšipu and asû", "https://phil.uni-wuerzburg.de/cmawro/magic-witchcraft/experts"];
+const MD = (k, t, en, kw, p, src) => ({ k, i: "🏺", t, s: "طب بابل اليوم — من ألواح التشخيص البابلية", p, nowT: "بلغة اليوم:", now: en, act: ["🔎 دوّر عليها بالمنصة: " + kw, "search:" + kw], src });
+export const MED = [
+  MD("miqtu", "miqtu — «المرض اللي يوگّع»", "Generalized tonic-clonic seizure (epilepsy)", "epilepsy", ["لوح التشخيص البابلي يگول: «إذا وقت النوبة يفقد وعيه ويطلع زبد من حلگه، هذا miqtu».", "miqtu يعني «الوگعة»، وعدهم كلمات ثانية للنوبة: ḫayyatu و ṣibtu.", "بس چانوا يحسبونها روح أو شيطان دخل بالجسم — ما ربطوها بالدماغ."], [S_WJ, S_CD, S_DS]),
+  MD("absence", "مو كل نوبة وگعة", "Absence & focal motor seizures", "seizure", ["الألواح توصف أغلب أنواع النوبات اللي نعرفها اليوم، مو بس الوگعة.", "منها نوبة يغيب بيها المريض شوية بدون ما يوگع (absence)، ونوبة بحركة بجزء من الجسم (focal motor)."], [S_BR, S_CD]),
+  MD("aura", "قبل النوبة وبعدها", "Aura & post-ictal state", "seizure", ["البابليين لاحظوا شي يحسّه المريض قبل النوبة — اليوم نسمّيه aura.", "ولاحظوا حالته بعد ما تخلص النوبة — اليوم post-ictal state."], [S_BR]),
+  MD("trigger", "شنو يقدح النوبة؟", "Seizure triggers: sleep & emotion", "epilepsy", ["سجّلوا إن النوم والانفعال ممكن يجيبون النوبة.", "اليوم نعرف إن قلة النوم والضغط من أشهر محفّزات النوبات."], [S_BR]),
+  MD("status", "نوبات هواية بيوم واحد", "Status epilepticus — emergency", "status epilepticus", ["الألواح تحذّر: إذا تجي النوبات هواية بنفس اليوم ممكن يموت المريض.", "وبمثال: «إذا لاحقه سبع مرات بيوم واحد… راح يموت»."], [S_BR, S_AR]),
+  MD("psych", "ذهان الصرع", "Psychosis of epilepsy (schizophrenia-like)", "psychosis", ["وصفوا بشكل مفصّل ذهان يشبه الشيزوفرينيا يجي ويا الصرع.", "Reynolds يعتبره من أقدم الأوصاف المعروفة للحالة."], [S_BR]),
+  MD("stroke", "نص الجسم يوگف", "Stroke (CVA)", "stroke", ["وصفوا مرض يصيب جهة وحدة: الإيد والرجل والوجه، والحچي، والوعي.", "اليوم هذا stroke — والبابليين يحوّلونه للآسو (الطبيب) مو للمعالج."], [S_BR]),
+  MD("bell", "الوجه وحده مو الجلطة", "Bell's palsy (vs stroke)", "facial", ["فرّقوا بين شلل الوجه اللي ويا الجلطة، وشلل الوجه لوحده.", "الثاني اليوم اسمه Bell's palsy — تفريق دقيق لزمانهم."], [S_BR]),
+  MD("depr", "الحزن اللي يمرّض", "Agitated depression", "depression", ["وصفوا حالة بيها أرق، وما يشتهي الأكل، وضعف، وما يگدر يركّز ولا يتذكّر.", "اليوم نسمّيها agitated depression."], [S_BR]),
+  MD("anx", "الخوف والقلق", "Anxiety & phobias", "anxiety", ["القلق من الحالات اللي وصفوها الأطباء البابليين.", "ولاحظوا الخوف المرضي من أشياء معيّنة — phobias."], [S_BR]),
+  MD("ocd", "الأفكار اللي ترجع", "Obsessive-compulsive disorder", "obsessive", ["وصفوا سلوك وسواسي بمواضيع نفسها اللي نعرفها اليوم: النظافة والتلوّث، الترتيب، العدوان، الجنس، والدين."], [S_BR]),
+  MD("psychopath", "الشخصيات الخطرة", "Psychopathic (antisocial) behaviour", "personality", ["وصفوا أنماط سلوك: الكذّاب، الحرامي، المشاكس، والعنيف لحد القتل.", "اليوم تنحسب على antisocial personality."], [S_BR]),
+  MD("healers", "الآسو والآشيبو", "Two healers: asû & āšipu", "medicine", ["چان اكو معالجين: الآسو (asû) = الطبيب، للأمراض الجسدية مثل الجلطة وشلل الوجه.", "والآشيبو (āšipu) للأمراض اللي يحسبوها من قوى غيبية — مثل الصرع والذهان والكآبة."], [S_BR, S_WZ]),
+  MD("sakikku", "Sakikku — «كل الأمراض»", "The Babylonian Diagnostic Handbook", "diagnosis", ["دليل التشخيص البابلي اسمه Sakikku «كل الأمراض»: 40 لوح بست فصول.", "اللوح 26 أول لوح بفصل الصرع، ونسخته البابلية بالمتحف البريطاني (BM 47753)."], [S_CD, S_AR]),
+];
+/** حالة اليوم (تتبدّل كل يوم بتوقيت بغداد) */
+export const medToday = (t = Date.now()) => { const d = Math.floor((t + 3 * 36e5) / 864e5) - 20801; return MED[((d % MED.length) + MED.length) % MED.length]; };   // 20801 = 14/12/2026 (يبدي من miqtu)
 
 export const CAPTIONS = [
   { at: 1.6, to: 5.6, k: "street", tx: "شارع الموكب — أهم شارع ببابل" },

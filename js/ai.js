@@ -36,7 +36,7 @@ async function buildIndex(force = false) {
 // يطابق كل كلمة لوحدها (عربي/إنكليزي)، ويرتب حسب عدد الكلمات المطابقة
 const tokens = (q) => String(q).toLowerCase().split(/\s+/).map((w) => normName(w).toLowerCase()).filter((w) => w.length > 1);
 const score = (text, ws) => { const t = normName(text).toLowerCase(); return ws.reduce((a, w) => a + (t.includes(w) ? 1 : 0), 0); };
-export async function openSearch(openAnn) {
+export async function openSearch(openAnn, q0 = "") {
   const b = openSheet(`<div class="srch">
     <div class="search big">🔎<input id="sq" type="search" placeholder="ابحث: محاضرة، قسم، سؤال، امتحان، تبليغ…" autocomplete="off"></div>
     <div id="sres"><p class="muted small pad">اكتب كلمة، مثل <b>hemolytic</b> أو <b>امتحان</b> أو <b>Inflammation 3</b>.</p></div>
@@ -45,7 +45,9 @@ export async function openSearch(openAnn) {
   $("#toai", b).onclick = () => openAssistant(inp.value.trim());
   let t;
   inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 180); };
+  if (q0) inp.value = q0;   // بحث جاهز بكلمة (مثلاً من «طب بابل اليومي»)
   await buildIndex();
+  if (q0) run();
   async function run() {
     const q = inp.value.trim(), el = $("#sres", b); if (!el) return;
     if (q.length < 2) { el.innerHTML = ""; return; }

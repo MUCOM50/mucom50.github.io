@@ -476,6 +476,7 @@ function bindShell() {
   if (S.guest) { $("#t-login").onclick = exitGuest; }
   else {
   $("#t-search").onclick = () => openSearch(openAnn);
+  window.__search = (q) => openSearch(openAnn, q);   // بحث بكلمة جاهزة (بابل: «طب بابل اليومي»)
   const ty = $("#t-yt"); if (ty) ty.onclick = () => import("./youtube.js").then((m) => m.openYtSearch());
   const tg = $("#t-g"); if (tg) tg.onclick = openGoogle;
   const tm = $("#t-mu"); if (tm) tm.onclick = () => import("./ambient.js").then((m) => m.panel());
@@ -589,7 +590,7 @@ function renderTab() {
 // 🏛️ «بابِلِم» نظام ثاني للمنصة (babshell.js): يتحمّل بس بوضع بابل
 function babSync() {
   const p = S.profile || {}, name = (p.officialName || p.name || "").trim().split(/\s+/)[0] || "";
-  import("./babshell.js").then((m) => m.sync({ tab: S.tab, name, staff: !S.guest && canManage(), hx: !S.guest && (p.status === "approved" || isStaff()), guest: !!S.guest })).catch((e) => console.warn("[بابل]", e));
+  import("./babshell.js").then((m) => m.sync({ tab: S.tab, name, full: (p.officialName || p.name || "").trim(), uid: S.user && S.user.uid, staff: !S.guest && canManage(), hx: !S.guest && (p.status === "approved" || isStaff()), guest: !!S.guest })).catch((e) => console.warn("[بابل]", e));
 }
 // حركة دخول للمحتوى الجديد (تنطفي بعد شوية حتى التحديثات الحية ما ترمش)
 export function enter(el) {

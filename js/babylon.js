@@ -6,6 +6,7 @@
 //   • ذكي ويا التلفون: يختار الجودة حسب الجهاز والبطارية، وينزّلها وحده إذا الرسم ثقل؛ و«تقليل الحركة» = صورة ثابتة بس.
 import * as TX from "./babtex.js";
 import { CARDS, CAPTIONS, gateArt } from "./babdata.js";
+import { EXTRA_STARS, planetRaDec } from "./babsky.js";
 
 const RAD = Math.PI / 180, LAT = 32.5425, LON = 44.4211;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -52,7 +53,7 @@ function dirOf(ra, dec, lst) {
   const az = rev(Math.atan2(y, xh) / RAD + 180), alt = Math.asin(clamp(zh, -1, 1)) / RAD;
   return [cosd(alt) * sind(az), sind(alt), -cosd(alt) * cosd(az), alt];
 }
-// ⭐ ألمع نجوم سماء بابل (المطلع بالساعات، الميل بالدرجات، القدر) — المرحلة الجاية: أسماؤها البابلية
+// ⭐ ألمع نجوم سماء بابل (المطلع بالساعات، الميل بالدرجات، القدر) — وأسماء أبراجها البابلية بـ babsky.js
 const STARS = [[6.752,-16.72,-1.46],[14.261,19.18,-0.05],[18.616,38.78,0.03],[5.278,46.0,0.08],[5.242,-8.2,0.13],[7.655,5.23,0.34],[5.919,7.41,0.5],[19.846,8.87,0.76],[4.599,16.51,0.86],[16.49,-26.43,0.96],[13.42,-11.16,0.97],[7.755,28.03,1.14],[22.961,-29.62,1.16],[20.69,45.28,1.25],[10.139,11.97,1.35],[6.977,-28.97,1.5],[7.577,31.89,1.58],[17.56,-37.1,1.62],[5.419,6.35,1.64],[5.438,28.61,1.65],[5.604,-1.2,1.69],[5.679,-1.94,1.77],[5.533,-0.3,2.23],[12.9,55.96,1.77],[11.062,61.75,1.79],[3.405,49.86,1.79],[7.14,-26.39,1.83],[13.792,49.31,1.86],[5.992,44.95,1.9],[6.629,16.4,1.92],[2.53,89.26,1.98],[6.378,-17.96,1.98],[9.46,-8.66,1.98],[2.12,23.46,2.0],[0.727,-17.99,2.04],[18.921,-26.3,2.05],[13.399,54.93,2.04],[5.796,-9.67,2.06],[17.582,12.56,2.07],[3.136,40.96,2.12],[11.818,14.57,2.13],[0.14,29.09,2.06],[1.163,35.62,2.05],[14.845,74.16,2.08],[2.065,42.33,2.1],[0.675,56.54,2.24],[0.153,59.15,2.28],[11.031,56.38,2.37],[11.897,53.7,2.44],[12.257,57.03,3.3],[1.911,20.81,2.64],[3.791,24.11,2.87],[3.819,24.05,3.62],[3.748,24.11,3.7],[3.763,24.37,3.87],[3.772,23.95,4.18],[3.754,24.47,4.29],[21.736,9.88,2.38],[23.079,15.21,2.48],[23.063,28.08,2.42],[0.22,15.18,2.83],[20.37,40.26,2.23],[20.77,33.97,2.48],[19.512,27.96,3.08],[15.283,-9.38,2.61],[14.848,-16.04,2.75],[16.006,-22.62,2.29],[17.622,-43.0,1.86],[18.403,-34.39,1.85],[10.333,19.84,2.08],[11.235,20.52,2.56],[5.546,-17.82,2.58],[15.738,6.43,2.63],[13.036,10.96,2.83],[12.694,-1.45,2.74],[15.578,26.72,2.22],[14.75,27.07,2.37],[17.943,51.49,2.23],[21.784,-16.13,2.85],[21.526,-5.57,2.9],[3.038,4.09,2.54]];
 
 export function skyAt(t = Date.now()) {
@@ -61,8 +62,16 @@ export function skyAt(t = Date.now()) {
   const se = eq(S.lon, 0, d), sun = dirOf(se.ra, se.dec, lst);
   const m = moonEl(d, S), me = eq(m.lon, m.lat, d), moon = dirOf(me.ra, me.dec, lst);
   moon[1] -= 0.0166 * Math.cos(Math.asin(clamp(moon[1], -1, 1)));   // اختلاف المنظر (القمر قريب)
-  const stars = STARS.map(([ra, dec, mag]) => { const v = dirOf(ra * 15, dec, lst); return [v[0], v[1], v[2], mag]; }).filter((s) => s[1] > -0.02);
+  const stars = STARS.concat(EXTRA_STARS, PLN5.map(([k, mag]) => { const [ra, dec] = planetRaDec(k, t); return [ra, dec, mag]; }))
+    .map(([ra, dec, mag]) => { const v = dirOf(ra * 15, dec, lst); return [v[0], v[1], v[2], mag]; }).filter((s) => s[1] > -0.02);
   return { sun, moon, frac: m.frac, stars };
+}
+// 🪐 الكواكب الخمسة تنرسم ويا النجوم (ألمع نقاط بالسما) — القدر تقريبي
+const PLN5 = [["venus", -4.2], ["jupiter", -2.3], ["mars", 0.6], ["saturn", 0.7], ["mercury", 0]];
+/** اتجاه نقطة بالسما (المطلع بالساعات، الميل بالدرجات) بالوقت t: [شرق، فوك، جنوب، الارتفاع°] — للتسميات (babcity) */
+export function radecDir(raH, dec, t = Date.now()) {
+  const d = t / 86400000 + 2440587.5 - 2451543.5, S = sunEl(d), ut = ((t / 3600000) % 24 + 24) % 24;
+  return dirOf(raH * 15, dec, rev(S.L + 180 + ut * 15 + LON));
 }
 
 /* =====================================================================================
@@ -334,8 +343,8 @@ void main(){vec4 a=uIVP*vec4(vQ,1.,1.);vec4 b=uIVP*vec4(vQ,-1.,1.);vec3 d=normal
   if(rr<1.){vec3 sp=vec3(q,-sqrt(1.-rr));vec3 ls=normalize(vec3(dot(uL,r),dot(uL,u),dot(uL,uMoon)));float lit=smoothstep(-.05,.08,dot(sp,ls));
    c=mix(c,vec3(.97,.95,.88)*1.7*uMa,lit*smoothstep(1.,.9,rr));c+=vec3(.03,.035,.05)*uMa*(1.-lit)*smoothstep(1.,.9,rr);}}
  c=mix(c,uHor*.6,smoothstep(0.,-.12,d.y));c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
-const ST_VS = `attribute vec4 aS;uniform mat4 uVP;uniform float uK;varying float vA;void main(){gl_Position=uVP*vec4(aS.xyz*400.,1.);gl_Position.z=gl_Position.w*.99985;
- float m=aS.w;gl_PointSize=uK*clamp(3.6-m*.75,1.,4.2);vA=clamp(1.25-m*.3,.15,1.);}`;
+const ST_VS = `attribute vec4 aS;uniform mat4 uVP;uniform float uK;uniform float uB;varying float vA;void main(){gl_Position=uVP*vec4(aS.xyz*400.,1.);gl_Position.z=gl_Position.w*.99985;
+ float m=aS.w;gl_PointSize=uK*clamp(3.6-m*.75,1.,4.2)*(1.+uB*.55);vA=clamp(1.25-m*.3+uB*.3,.15,1.);}`;   // uB: وضع «سما بابل» يكبّر النجوم الخافتة شوية
 const ST_FS = `precision mediump float;varying float vA;uniform float uA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q);gl_FragColor=vec4(vec3(1.,.97,.9),vA*uA*smoothstep(.25,0.,r));}`;
 
 // 🌑 خريطة الظل (ظلال الشمس الحقيقية بالمدينة): العمق من جهة الشمس، مضغوط بـ RGBA
@@ -361,7 +370,7 @@ const PL_FS = `precision mediump float;varying float vF;uniform float uA;void ma
 // كل رأس: مكانه المحلي (x قدّام، y فوك، z يمين)، عموده، لونه، مساره A→B، و(سرعة، طور، ارتفاع، نوع)
 //   النوع: 0 رايح-جاي (ناس وحمير) · 1 نازل ويا الماي ويختفي بالأطراف (قفف) · 2 يدور (طيور، المسار = مركز ونصف قطر)
 const ACT_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec4 aA;attribute vec4 aB;
-uniform mat4 uVP;uniform float uT;uniform vec3 uCam;uniform mat4 uLVP;uniform float uSMo;varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec4 vS;varying float vH;
+uniform mat4 uVP;uniform float uT;uniform vec3 uCam;uniform mat4 uLVP;uniform float uSMo;uniform float uFest;varying vec3 vN;varying vec3 vC;varying vec3 vW;varying vec4 vS;varying float vH;
 vec2 rot(vec2 q,float a){float c=cos(a),s=sin(a);return vec2(q.x*c-q.y*s,q.x*s+q.y*c);}
 void main(){float k=floor(aB.w+.001),pt=floor(fract(aB.w)*16.+.5),f=fract(aB.y+uT*aB.x),s=1.,y=aB.z,far=700.;vec2 A=aA.xy,B=aA.zw,d=B-A,p,fw;vec3 l=aP,nn=aN;
  if(k<.5){float g=1.-abs(1.-2.*f),ph=uT*6.5+aB.y*40.;p=A+d*g;fw=normalize(d)*(f<.5?1.:-1.);y+=abs(sin(ph))*.04;
@@ -369,7 +378,11 @@ void main(){float k=floor(aB.w+.001),pt=floor(fract(aB.w)*16.+.5),f=fract(aB.y+u
   else if(pt>.5&&pt<2.5){float a=sin(ph)*.34*(pt<1.5?1.:-1.);vec2 q=rot(vec2(l.x,l.y-1.31),a);l.xy=vec2(q.x,q.y+1.31);nn.xy=rot(nn.xy,a);}   // الإيدين من الكتف
   else if(pt>2.5){float a=sin(uT*5.2+aB.y*40.)*.3*(pt<3.5?1.:-1.),x0=l.x>0.?.37:-.41;vec2 q=rot(vec2(l.x-x0,l.y-.76),a);l.xy=vec2(q.x+x0,q.y+.76);nn.xy=rot(nn.xy,a);}}   // رجلين الحمار: كل زوج مقاطع سوا
  else if(k<1.5){p=A+d*f;fw=normalize(d);s=smoothstep(0.,.04,f)*(1.-smoothstep(.96,1.,f));float r=sin(uT*1.3+aB.y*20.)*.05;l.y+=l.z*r;far=1700.;}
- else{float a=6.2832*f;p=A+vec2(cos(a),sin(a))*B.x;fw=vec2(-sin(a),cos(a));y+=sin(a*3.+aB.y*9.)*5.;l.y+=abs(l.z)*sin(uT*11.+aB.y*30.)*.55;far=1300.;}
+ else if(k<2.5){float a=6.2832*f;p=A+vec2(cos(a),sin(a))*B.x;fw=vec2(-sin(a),cos(a));y+=sin(a*3.+aB.y*9.)*5.;l.y+=abs(l.z)*sin(uT*11.+aB.y*30.)*.55;far=1300.;}
+ else{if(uFest<.5){gl_Position=vec4(2.,2.,2.,1.);return;}   // 🎉 موكب أكيتو: 1 = طالع لبرّه (اليوم 8)، 2 = راجع (اليوم 11)
+  float g=uFest<1.5?f:1.-f,ph=uT*5.4+aB.y*40.;p=A+d*g;fw=normalize(d)*(uFest<1.5?1.:-1.);s=smoothstep(0.,.012,g)*(1.-smoothstep(.988,1.,g));y+=abs(sin(ph))*.03;far=950.;
+  if(pt>4.5){float w=1.-smoothstep(0.,.95,l.y);l.x+=sin(ph)*.05*w;l.z+=cos(ph)*.012*w;}
+  else if(pt>.5&&pt<2.5){float a=sin(ph)*.28*(pt<1.5?1.:-1.);vec2 q=rot(vec2(l.x,l.y-1.31),a);l.xy=vec2(q.x,q.y+1.31);nn.xy=rot(nn.xy,a);}}
  vH=l.y;vec2 rt=vec2(-fw.y,fw.x);float dd=length(vec3(p.x,y,p.y)-uCam);l*=s*(1.+clamp((dd-80.)/420.,0.,1.)*.8);
  vec3 W=vec3(p.x,y,p.y)+vec3(fw.x,0.,fw.y)*l.x+vec3(0.,l.y,0.)+vec3(rt.x,0.,rt.y)*l.z;
  vN=vec3(fw.x,0.,fw.y)*nn.x+vec3(0.,nn.y,0.)+vec3(rt.x,0.,rt.y)*nn.z;vC=aC;vW=W;vS=uLVP*vec4(W+normalize(vN)*uSMo,1.);
@@ -475,7 +488,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
   // 🧭 المدينة مبنية على شبكة شوارع بابل (مايلة عن الشمال): نلف الشمس والقمر والنجوم بنفس الزاوية حتى الظلال صحيحة
   const skyN = (k) => { if (!q.north) return k; const c = Math.cos(q.north), sn = Math.sin(q.north), R = (v) => [v[0] * c - v[2] * sn, v[1], v[0] * sn + v[2] * c, ...v.slice(3)]; return { ...k, sun: R(k.sun), moon: R(k.moon), stars: k.stars.map(R) }; };
   let sky = skyN(skyAt(q.at || Date.now())), Lt = lighting(sky), skyT = 0;
-  let PD = null, decB = null, decN = 0, PA = null, actB = null, actN = 0;
+  let PD = null, decB = null, decN = 0, PA = null, actB = null, actN = 0, FEST = 0, SKYB = 0;
   let PK = null, smB = null, smN = 0;
   if (city.smoke && city.smoke.length) { try {
     const S = city.smoke, K = 14, CN = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]], a = new Float32Array((S.length / 3) * K * 36); let o = 0;
@@ -536,7 +549,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     if (Lt.starA > 0.01 && q.stars) {
       const arr = new Float32Array(sky.stars.flat()); gl.useProgram(PT.p); gl.bindBuffer(gl.ARRAY_BUFFER, stB); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.uniformMatrix4fv(PT.u.uVP, false, mul(VP, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, cam.e[0], cam.e[1], cam.e[2], 1]));
-      gl.uniform1f(PT.u.uK, Math.max(1.4, w / 300)); gl.uniform1f(PT.u.uA, Lt.starA);
+      gl.uniform1f(PT.u.uK, Math.max(1.4, w / 300)); gl.uniform1f(PT.u.uA, Lt.starA); gl.uniform1f(PT.u.uB, SKYB);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.drawArrays(gl.POINTS, 0, sky.stars.length); gl.disable(gl.BLEND);
     }
     // المدينة
@@ -567,7 +580,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true);
     }
     if (PA) {   // 🚶 الحياة
-      gl.useProgram(PA.p); const a = PA.u; gl.uniformMatrix4fv(a.uVP, false, VP); gl.uniform1f(a.uT, t); gl.uniform3fv(a.uCam, cam.e); gl.uniform3fv(a.uEye, cam.e);
+      gl.useProgram(PA.p); const a = PA.u; gl.uniformMatrix4fv(a.uVP, false, VP); gl.uniform1f(a.uT, t); gl.uniform3fv(a.uCam, cam.e); gl.uniform3fv(a.uEye, cam.e); gl.uniform1f(a.uFest, FEST);
       gl.uniform3fv(a.uL, Lt.L); gl.uniform3fv(a.uLc, Lt.Lc); gl.uniform3fv(a.uSky, Lt.sky); gl.uniform3fv(a.uGnd, Lt.gnd); gl.uniform3fv(a.uFogC, Lt.fog); gl.uniform1f(a.uFog, q.fog || 0.0011); gl.uniform1f(a.uExp, exp);
       gl.uniform1f(a.uSMk, SM ? 1 : 0); gl.uniformMatrix4fv(a.uLVP, false, SM ? SM.VP : I); gl.uniform1f(a.uSMo, SM ? SM.o : 0);   // ظل البنايات على الناس
       if (SM) { gl.uniform2f(a.uSMt, 1 / SM.N, 1 / SM.N); gl.uniform1f(a.uSMb, SM.b); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SM.tex); gl.uniform1i(a.uSM, 1); gl.activeTexture(gl.TEXTURE0); }
@@ -593,7 +606,7 @@ export async function makeScene(cv, q, build = (photo) => buildCity(photo)) {
     }
     return VP;
   }
-  return { gl, draw, sky: () => sky, light: () => Lt, pick: city.pick, photo, tris: Math.round(bufs.reduce((a, b) => a + b.n, 0) / 3), actors: Math.round(actN / 3), smoke: smN / 6 };
+  return { gl, draw, sky: () => sky, light: () => Lt, fest: (v) => { FEST = +v || 0; }, starBoost: (v) => { SKYB = +v || 0; }, pick: city.pick, photo, tris: Math.round(bufs.reduce((a, b) => a + b.n, 0) / 3), actors: Math.round(actN / 3), smoke: smN / 6 };
 }
 
 /* =====================================================================================
@@ -623,7 +636,7 @@ export function cardHTML(k, cards = CARDS) {
   const lines = c.lines ? `<div class="bg-ln" dir="ltr">${c.lines.map(([a, b]) => `<div><code>${esc(a)}</code><span dir="rtl">${esc(b)}</span></div>`).join("")}</div>` : "";
   return `<div class="bg-c-h"><i>${c.i}</i><div><b>${esc(c.t)}</b><small>${esc(c.s)}</small></div><button type="button" class="bg-x" aria-label="سد">✕</button></div>
     <ul>${c.p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${lines}
-    <p class="bg-now"><b>وين هسه؟</b> ${esc(c.now)}</p>
+    <p class="bg-now"><b>${esc(c.nowT || "وين هسه؟")}</b> ${esc(c.now)}</p>${c.act ? `<button type="button" class="bg-act" data-act="${esc(c.act[1])}">${esc(c.act[0])}</button>` : ""}
     <details class="bg-src"><summary>📚 المصادر</summary>${c.src.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</details>`;
 }
 /** شعاع من الكاميرا عبر نقطة بالشاشة (المدينة تستعمله حتى تعرف أي بناية انداست) */

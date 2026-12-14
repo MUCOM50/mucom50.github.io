@@ -4,11 +4,13 @@
 //   • سحب = تلفّت، وإصبعين = تقريب/تبعيد ولف (والعجلة باللابتوب).
 //   • بيت الألواح = معبد نابو شا خاري الحقيقي (ألواح المدرسة)، والزقّورة والقصر والبوابة والفرات حقيقيين؛ المسلّة وبيتك وبيت الآسو رمزية (البطاقات تقول).
 //   • صفر قراءات، والرسم يوكف لمن تدخل مكان أو تطلع من التطبيق.
-import { makeScene, quality, skyAt, viewProj, cardHTML, screenRay } from "./babylon.js";
+import { makeScene, quality, skyAt, viewProj, cardHTML, screenRay, radecDir } from "./babylon.js";
 import { buildBabylon, EXTRA_TEX, EXTRA_MAT, SM_BOX, NORTH, gridV, LANDMARKS, OVENS, SITE, riverE, riverW, QUARTERS, GATES } from "./babplan.js";
-import { CARDS, CITY as CCARDS } from "./babdata.js";
+import { CARDS, CITY as CCARDS, MED, medToday } from "./babdata.js";
 import { babDate, cune } from "./babcal.js";
-import { buildLife } from "./bablife.js";
+import { buildLife, FEST } from "./bablife.js";
+import { helloToday, akitu, sealIcon, skyWhen, progress, tiersOf, zigSVG } from "./babui.js";
+import { PLANETS, CONST, skyCards, planetRaDec } from "./babsky.js";
 import * as FX from "./babfx.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -34,6 +36,8 @@ export const IC = {
   home: S('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>'),
   snd: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
   mute: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+  market: S('<path d="M3.5 10.5L5.5 5h13l2 5.5"/><path d="M3.5 10.5c0 1.5 1.2 2.5 2.8 2.5s2.8-1 2.8-2.5c0 1.5 1.2 2.5 2.9 2.5s2.9-1 2.9-2.5c0 1.5 1.2 2.5 2.8 2.5s2.8-1 2.8-2.5"/><path d="M5.5 13v7.5h13V13"/><path d="M10 20.5v-4.5h4v4.5"/>'),
+  sky: S('<path d="M16.5 3.5a7.5 7.5 0 1 0 4 13.6A8.5 8.5 0 0 1 16.5 3.5z"/><path d="M6 4.5l.7 1.6 1.6.7-1.6.7L6 9.1l-.7-1.6-1.6-.7 1.6-.7z" fill="currentColor" stroke-width=".7"/><circle cx="10.5" cy="13" r=".9" fill="currentColor" stroke="none"/><circle cx="4.5" cy="15.5" r=".8" fill="currentColor" stroke="none"/>'),
 };
 // 🗺️ طبقة الخريطة: الأحياء العشرة (تِنتِر V) والبوابات الثمانية
 const QN = { eridu: "إريدو", shuanna: "شوانّا", kadingirra: "كا-دِنگِرّا", newcity: "المدينة الجديدة", kullab: "كُلّاب", tee: "TE.E", bablug: "باب-لوگال-إرّا", kumar: "كومار", tuba: "توبا", nux: "nu-?-ù" };
@@ -44,7 +48,9 @@ export const GUIDE = [
   ["القصور", ["palace", "vaulted", "north", "lion", "summer"]],
   ["المعابد", ["zig", "temenos", "esagila", "emah", "nabu", "agade", "ninurta", "ishara"]],
   ["الفرات", ["river", "bridge", "quffa", "palms"]],
-  ["الحياة اليومية", ["people", "tannur"]],
+  ["الحياة اليومية", ["people", "tannur", "market", "akitu"]],
+  ["سما بابل (MUL.APIN)", ["sky_jupiter", "sky_venus", "sky_mars", "sky_saturn", "sky_mercury", "sky_sin", "sky_mulmul", "sky_gu4anna", "sky_sipazianna", "sky_mastabba", "sky_urgula", "sky_absin", "sky_zibanna", "sky_girtab", "sky_luhunga", "sky_apin"]],
+  ["كلمات بابل بالمنصة", ["t_feed", "t_lectures", "t_qbank", "t_info", "t_admin", "seal", "hello", "worldmap"]],
   ["الأحياء العشرة", ["q_eridu", "q_kadingirra", "q_shuanna", "q_newcity", "q_kullab", "q_tee", "q_bablug", "q_kumar", "q_tuba", "q_nux"]],
   ["أماكن رمزية بالمنصة", ["home", "asu", "stele"]],
 ];
@@ -57,8 +63,9 @@ export const PLACES = [
   { k: "gate", n: "المنادي", s: "بوابة عشتار · التبليغات", ic: "gate", at: [0, 26, 6], cam: [[46, 44, -118], [0, 11, 4]] },
   { k: "lectures", n: "بيت الألواح", s: "معبد نابو · المحاضرات", ic: "tablet", at: [SITE.nabu[0] < -38 ? SITE.nabu[0] : -38, 16, SITE.nabu[1]] },
   { k: "qbank", n: "المسلّة", s: "بنك الأسئلة", ic: "stele", at: [60, 15, 520] },
-  { k: "study", n: "الزقّورة", s: "إيتيمينانكي · الزون", ic: "zig", at: [SITE.zig[0], 100, SITE.zig[1]], cam: [[SITE.zig[0] + 150, 175, SITE.zig[1] - 230], [SITE.zig[0], 40, SITE.zig[1]]] },
+  { k: "study", n: "برج بابل", s: "إيتيمينانكي · الزون", ic: "zig", at: [SITE.zig[0], 100, SITE.zig[1]], cam: [[SITE.zig[0] + 150, 175, SITE.zig[1] - 230], [SITE.zig[0], 40, SITE.zig[1]]] },
   { k: "info", n: "بيتك", s: "دراستي", ic: "house", at: [152, 12, 455] },
+  { k: "tickets", n: "سوق المرضى", s: "sūqu · طلباتك للممثلية", ic: "market", at: [-72, 10, 955], cam: [[-12, 58, 880], [-72, 4, 955]] },
   { k: "music", n: "الفرات", s: "الموسيقى والأصوات", ic: "river", at: [RM(120), 6, 120], cam: [[RM(120) + 120, 70, 10], [RM(120), 0, 140]] },
   { k: "hx", n: "بيت الآسو", s: "Hx50 · الهستري", ic: "herb", at: [84, 12, 290], need: "hx" },
   { k: "admin", n: "القصر الجنوبي", s: "الإدارة", ic: "palace", at: [-168, 24, 64], cam: [[-96, 120, -70], [-168, 8, 86]], need: "staff" },
@@ -103,7 +110,7 @@ export async function show(ctx) {
   C.ctx = ctx;
   if (!WANT) return hide();   // راح لمكان (أو بدّل الشكل) قبل ما تجهز المدينة: تبقى مخفية
   C.on = true; C.root.hidden = false; C.root.classList.remove("out");
-  hud(); labels(); requestAnimationFrame(() => C && C.root.classList.add("in"));
+  festNow(); hud(); labels(); requestAnimationFrame(() => C && C.root.classList.add("in"));
   const rising = !!C.back;
   if (C.back) { const from = C.back; C.back = null; fly(from, null, 1.0); FX.play("whoosh", { d: 1 }); }   // راجع من مكان: الكاميرا تطلع للجو
   C.root.classList.toggle("focused", !!C.focus);
@@ -120,10 +127,11 @@ export function destroy() {
 async function mount(ctx) {
   const root = document.createElement("div"); root.id = "bab-city"; root.className = "bc"; root.dir = "rtl";
   root.setAttribute("role", "region"); root.setAttribute("aria-label", "مدينة بابل — اختار مكان");
-  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="bc-vig"></div><div class="bc-labels"></div>
-    <div class="bc-top"><div class="bc-date"></div><button type="button" class="bc-seal" data-bc="me" aria-label="ختمك — حسابي"></button></div>
-    <div class="bc-tools"><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
-    <div class="bc-hello"></div>
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="bc-vig"></div>
+    <div class="bc-sky" hidden><svg class="bcs-l" aria-hidden="true"></svg><div class="bcs-n"></div><p class="bcs-h">اسحب حتى تتلفّت بالسما · دوس على أي اسم</p></div><div class="bc-labels"></div>
+    <div class="bc-top"><div class="bc-date"></div><button type="button" class="bc-seal" data-bc="seal" aria-label="ختمك الأسطواني">${sealIcon()}</button></div>
+    <div class="bc-tools"><button type="button" class="bc-tb" data-bc="map" aria-pressed="false" aria-label="خريطة الأحياء والبوابات">${IC.map}</button><button type="button" class="bc-tb bc-skyb" data-bc="sky" aria-pressed="false" aria-label="سما بابل بالليل">${IC.sky}</button><button type="button" class="bc-tb bc-snd" data-bc="snd" aria-label="أصوات بابل">${IC.mute}</button><button type="button" class="bc-tb bc-home" data-bc="home" aria-label="رجوع لمنظر المدينة">${IC.home}</button></div>
+    <div class="bc-hw"><div class="bc-hello"></div><div class="bc-chips"></div></div>
     <div class="bc-dock">
       <button type="button" data-bc="search">${IC.seer}<span>العرّاف</span></button>
       <button type="button" data-bc="ai">${IC.scribe}<span>الأخ الكبير</span></button>
@@ -135,13 +143,18 @@ async function mount(ctx) {
   const S0 = { root, cv: root.querySelector("canvas"), ctx, on: false, raf: 0, cam: { ...HOME, t: HOME.t.slice(), yaw: sunYaw() }, flyT: null, look: null, sc: null, flat: false, t0: performance.now(), d0: performance.now(), q: null, sq: { fovX: 40, near: 2, far: 9000 }, map: map0, focus: null, lastCam: null };
   C = S0;
   root.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-bc],[data-place],[data-card]"); if (!b) return; e.preventDefault();
+    const b = e.target.closest("[data-act],[data-bc],[data-place],[data-card]"); if (!b) return; e.preventDefault();
     const S = C || S0, k = b.dataset.bc;
+    if (b.dataset.act) { closeCard(true); return S.ctx.go(b.dataset.act); }   // زر بالبطاقة (مثلاً: دوّر بالمنصة)
     if (b.dataset.place) return goPlace(b.dataset.place, S);
     if (b.dataset.card) return focusOn(b.dataset.card);
     if (k === "map") return toggleMap();
     if (k === "home") return goHome();
     if (k === "snd") return FX.set(!FX.isOn());
+    if (k === "sky") { FX.play("tap"); return S.sky ? goHome() : skyEnter(); }
+    if (k === "hello" || k === "med") { FX.play("seal"); return openCard(k === "med" ? "med_" + medToday().k : "hello"); }
+    if (k === "akitu") return akituGo();
+    if (k === "zig") return S.ctx.go("progress");
     S.ctx.go(k);
   });
   // سحب = تلفّت، إصبعين = تقريب/تبعيد ولف، دوسة = بطاقة البناية
@@ -149,21 +162,22 @@ async function mount(ctx) {
   const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, ang = () => { const [a, b] = [...pts.values()]; return Math.atan2(b.y - a.y, b.x - a.x); };
   S0.cv.addEventListener("pointerdown", (e) => {
     if (C.flyT) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 2) { dn = null; two = { d: dist(), a: ang(), cd: C.cam.d, yaw: C.cam.yaw }; }
-    else if (pts.size === 1) dn = { x: e.clientX, y: e.clientY, yaw: C.cam.yaw, pitch: C.cam.pitch, t: performance.now(), moved: 0 };
+    if (pts.size === 2) { dn = null; two = C.sky ? null : { d: dist(), a: ang(), cd: C.cam.d, yaw: C.cam.yaw }; }
+    else if (pts.size === 1) dn = { x: e.clientX, y: e.clientY, yaw: C.cam.yaw, pitch: C.cam.pitch, sy: C.sky ? C.sky.yaw : 0, sp: C.sky ? C.sky.pitch : 0, t: performance.now(), moved: 0 };
   });
   S0.pm = (e) => {
     if (!C || !pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (two && pts.size === 2) { C.cam.d = clamp(two.cd * two.d / Math.max(20, dist()), 26, 2600); C.cam.yaw = two.yaw - (ang() - two.a); return; }
     if (!dn) return; dn.moved = Math.max(dn.moved, Math.hypot(e.clientX - dn.x, e.clientY - dn.y));
+    if (C.sky) { C.sky.yaw = dn.sy + (e.clientX - dn.x) * 0.004; C.sky.pitch = clamp(dn.sp + (e.clientY - dn.y) * 0.004, 0.02, 1.35); return; }   // 🌌 تتلفّت بالسما
     C.cam.yaw = dn.yaw - (e.clientX - dn.x) * 0.005; C.cam.pitch = clamp(dn.pitch + (e.clientY - dn.y) * 0.003, 0.3, 1.32);
   };
   S0.pu = (e) => {
     if (!C) return; const tap = dn && dn.moved < 8 && performance.now() - dn.t < 400 && pts.size === 1 && pts.has(e.pointerId);
     pts.delete(e.pointerId); if (pts.size < 2) two = null; if (!pts.size) dn = null;
-    if (tap) tapAt(e.clientX, e.clientY);
+    if (tap && !C.sky) tapAt(e.clientX, e.clientY);
   };
-  S0.cv.addEventListener("wheel", (e) => { e.preventDefault(); C.cam.d = clamp(C.cam.d * Math.exp(e.deltaY * 0.0012), 26, 2600); }, { passive: false });
+  S0.cv.addEventListener("wheel", (e) => { e.preventDefault(); if (C.sky) return; C.cam.d = clamp(C.cam.d * Math.exp(e.deltaY * 0.0012), 26, 2600); }, { passive: false });
   addEventListener("pointermove", S0.pm); addEventListener("pointerup", S0.pu); addEventListener("pointercancel", S0.pu);
   S0.resize = () => size(); addEventListener("resize", S0.resize);
   S0.onVis = () => { if (vis()) loop(); }; document.addEventListener("visibilitychange", S0.onVis);
@@ -205,8 +219,12 @@ const ALIAS = { quffa: "river", palms: "river", people: "street" };   // بطا�
 export function focusOn(k) {
   if (!C || !C.on) { PEND = k; return; }
   if (!C.sc || C.flat) return openCard(k);
+  if (k.startsWith("sky_")) return C.sky && isNight() ? skyAim(k) : skyEnter(k);   // 🌌 الكواكب والأبراج
+  if (k === "akitu" && C.fest) return akituGo();
+  skyOff(); C.follow = null;
   let t, d;
-  if (k.startsWith("q_")) { const p = QUARTERS[k.slice(2)]; if (!p) return; t = [p[0], 0, p[1]]; d = 620; }
+  if (k === "market") { const p = PLACES.find((x) => x.k === "tickets"); t = [p.at[0], 2, p.at[2]]; d = 150; }
+  else if (k.startsWith("q_")) { const p = QUARTERS[k.slice(2)]; if (!p) return; t = [p[0], 0, p[1]]; d = 620; }
   else if (k === "tannur") {   // أقرب تنور للي تشوفه هسة، من مسافة يبين بيها الدخان طالع من الحوش
     const c = C.cam.t || [0, 0, 0]; let o = null, bd = Infinity; for (const v of OVENS) { const dd = (v[0] - c[0]) ** 2 + (v[1] - c[2]) ** 2; if (dd < bd) { bd = dd; o = v; } }
     if (!o) return openCard(k); t = [o[0], 9, o[1]]; d = 72;
@@ -226,19 +244,21 @@ export function focusOn(k) {
   C.focus = k; C.root.classList.add("focused"); closeCard(true); FX.play("whoosh", { d: 0.95 }); flyCam(nc, 0.95);
   setTimeout(() => { if (C && C.focus === k) { openCard(k); FX.play("seal"); } }, 420);
 }
-function goHome() { if (!C) return; C.focus = null; C.root.classList.remove("focused"); closeCard(true); FX.play("whoosh", { d: 1 }); if (C.sc && !C.flat) flyCam(homeCam(C.cam.yaw), 1.0); }
+function goHome() { if (!C) return; skyOff(); C.follow = null; C.focus = null; C.root.classList.remove("focused"); closeCard(true); FX.play("whoosh", { d: 1 }); if (C.sc && !C.flat) flyCam(homeCam(C.cam.yaw), 1.0); }
 function toggleMap() { FX.play("tap"); C.map = !C.map; try { localStorage.setItem("mucom50.bab.map", C.map ? "1" : "0"); } catch {} labels(); }
 // طيران بين وضعين للكاميرا الدوّارة (orbit)، ومن مكانها الحالي بالضبط
 function flyCam(nc, dur) { const a = C.lastCam || orbit(C.cam), b = orbit(nc); C.flyT = { a, b, cam: nc, t0: performance.now(), dur: dur * 1000, done: null }; C.root.classList.add("flying"); loop(); }
+const SKYC = skyCards(), MEDC = Object.fromEntries(MED.map((m) => ["med_" + m.k, m]));
 function openCard(k) {
-  const cards = { ...CCARDS, gate: CARDS.gate, street: CARDS.street }, el = C.root.querySelector(".bc-card"); if (!cards[k] || !el) return;
+  if (k === "sky_day") SKYC.sky_day.now = `السما تطلع بعد الغروب — اليوم تبين النجوم تقريباً من الساعة ${skyWhen().txt}.`;
+  const cards = { ...CCARDS, ...SKYC, ...MEDC, gate: CARDS.gate, street: CARDS.street }, el = C.root.querySelector(".bc-card"); if (!cards[k] || !el) return;
   el.innerHTML = cardHTML(k, cards); el.hidden = false; C.root.classList.add("carded"); el.querySelector(".bg-x").onclick = () => closeCard();
 }
 function closeCard(quiet) { const el = C && C.root.querySelector(".bc-card"); if (el && !el.hidden) { el.hidden = true; C.root.classList.remove("carded"); if (!quiet) FX.play("close"); } }
 function goPlace(k, S = C) {
   const p = PLACES.find((x) => x.k === k); if (!p || !S || S.flyT) return;
   if (S !== C || S.flat || !S.sc) return S.ctx.go(k);   // المشهد بعده ما جهز (أو ماكو WebGL): افتح القسم على طول
-  closeCard(); C.back = k; FX.play("tap"); FX.play("whoosh", { d: 1.05 }); fly(null, p, 1.05, () => FX.doors(() => C && C.ctx.go(k)));
+  closeCard(); skyOff(); C.follow = null; C.back = k; FX.play("tap"); FX.play("whoosh", { d: 1.05 }); fly(null, p, 1.05, () => FX.doors(() => C && C.ctx.go(k)));
 }
 // طيران بين وضع المدينة (من الجو) ومكان
 function fly(from, to, dur, done) {
@@ -255,8 +275,10 @@ function camNow(now) {
     if (k >= 1) { C.flyT = null; C.root.classList.remove("flying"); if (f.cam) C.cam = f.cam; C.d0 = now; setTimeout(() => f.done && f.done(), 30); }
     return { e, c };
   }
+  if (C.sky) return skyCam();
+  if (C.follow === "fest") { const z = festZ(now), o = C.followOff || [0, 0]; if (z != null) C.cam.t = [o[0], 1.6, z + o[1]]; }   // 🎉 الكاميرا تمشي ويا الموكب
   // هدوء: الكاميرا تتمايل شوية حول المدينة (تبدي من صفر بعد كل طيران — بلا قفزة)
-  const drift = Math.sin((now - C.d0) / 9000) * 0.05;
+  const drift = C.follow ? 0 : Math.sin((now - C.d0) / 9000) * 0.05;
   return orbit({ ...C.cam, yaw: C.cam.yaw + drift });
 }
 function loop() {
@@ -268,19 +290,26 @@ function loop() {
     if (!C.sc) return;
     if (now - last < (C.flyT ? 15 : 33)) return; last = now;   // 30 إطار بالثانية يكفي للمدينة، والطيران أنعم
     const cam = camNow(now); C.lastCam = cam;
-    C.VP = C.sc.draw(cam, (now - C.t0) / 1000, 0); place(cam);
+    C.VP = C.sc.draw(cam, (now - C.t0) / 1000, 0); place(cam); if (C.sky && !C.flyT) skyPlace();
   };
   C.raf = requestAnimationFrame(step);
 }
 /* ---------- 🏷️ التسميات (فوك البنايات) ---------- */
 function allowed(p) { const x = C.ctx; return !p.need || (p.need === "staff" ? x.staff : p.need === "hx" ? x.hx : true); }
 function labels() {
-  const L = C.root.querySelector(".bc-labels"), n = C.ctx.badge ? C.ctx.badge() : 0;
-  L.innerHTML = PLACES.filter(allowed).map((p) => `<button type="button" class="bc-pl" data-place="${p.k}" style="--d:${PLACES.indexOf(p) * 60}ms">
-    <i>${IC[p.ic]}</i><span><b>${esc(p.n)}</b><small>${esc(p.s)}</small></span>${p.k === "gate" && n ? `<em aria-label="${n} تبليغ جديد">${cune(n)}<span>${n}</span></em>` : ""}</button>`).join("")
+  const L = C.root.querySelector(".bc-labels"), n = C.ctx.badge ? C.ctx.badge() : 0, B = badges(n);
+  L.innerHTML = PLACES.filter(allowed).map((p) => { const x = B[p.k]; return `<button type="button" class="bc-pl" data-place="${p.k}" style="--d:${PLACES.indexOf(p) * 60}ms">
+    <i>${IC[p.ic]}</i><span><b>${esc(p.n)}</b><small>${esc(p.s)}</small></span>${x ? `<em class="${x[2] || ""}" aria-label="${x[0]} ${x[1]}">${cune(x[0])}<span>${x[0]}</span></em>` : ""}</button>`; }).join("")
     + (C.map && !C.flat ? Object.entries(QN).map(([k, nm], i) => `<button type="button" class="bc-q" data-card="q_${k}" data-qk="${k}" style="--d:${i * 40}ms"><b>${esc(nm)}</b></button>`).join("")
       + GATES.map(([k], i) => `<button type="button" class="bc-q g" data-card="${k}" data-gk="${k}" style="--d:${200 + i * 40}ms">${IC.gate}<b>${esc(GN[k])}</b></button>`).join("") : "");
   const mb = C.root.querySelector('[data-bc="map"]'); if (mb) mb.setAttribute("aria-pressed", C.map ? "true" : "false");
+}
+// 𒐕 الأرقام بالمسماري فوك الأماكن: تبليغات جديدة، ردود جديدة على طلباتك، أسئلة للمراجعة (كلها من التلفون)
+function badges(n) {
+  const o = {}; if (n) o.gate = [n, "تبليغ جديد"];
+  try { const r = +localStorage.getItem("mucom50.newReplies") || 0; if (r) o.tickets = [r, "رد جديد"]; } catch {}
+  try { const q = (JSON.parse(localStorage.getItem("mucom50.qprog") || "{}").q) || {}, w = Object.values(q).filter((x) => x && x.wrong).length; if (w) o.qbank = [w, "سؤال للمراجعة", "n"]; } catch {}
+  return o;
 }
 const GAT = Object.fromEntries(GATES);
 // كل تسمية فوك مكانها بخيط؛ إذا تغطّي وحدة ثانية (الأقرب أولى) تصعد شوية والخيط يطول — وما تطلع برّه الشاشة
@@ -316,11 +345,107 @@ function hud() {
   const dEl = C.root.querySelector(".bc-date");
   dEl.innerHTML = `<b><span class="bc-cn">${cune(b.day, `اليوم ${b.day}`)}</span> ${esc(b.name)}</b><small>${b.day} ${esc(b.name)} · ${WD[now.getDay()]} ${now.toLocaleDateString("ar-IQ-u-nu-latn", { day: "numeric", month: "long" })}${b.night ? " · بعد الغروب" : ""}</small>`;
   dEl.title = `${b.ak} — الشهر يبدي بأول هلال، واليوم البابلي يبدي من الغروب`;
-  C.root.querySelector(".bc-seal").innerHTML = `<b>${esc((x.name || "؟").trim()[0] || "؟")}</b>`;
-  const hr = now.getHours(), g = hr < 12 ? "صباح الخير" : "مساء الخير";
-  C.root.querySelector(".bc-hello").innerHTML = `<b>${g}${x.name ? `، ${esc(x.name)}` : ""}</b><small>وين تروح اليوم ببابل؟</small>`;
+  // 👑 التحية الأكدية (من رسائل بابل للملك — تتبدّل كل يوم)، وتحتها تحيتنا
+  const [ak, ar] = helloToday(), hr = now.getHours(), g = hr < 12 ? "صباح الخير" : "مساء الخير";
+  C.root.querySelector(".bc-hello").innerHTML = `<button type="button" class="bc-hi" data-bc="hello" aria-label="${esc(ar)} — شنو هاي التحية؟"><em dir="ltr">${esc(ak)}</em><b>«${esc(ar)}»</b></button><small>${g}${x.name ? `، ${esc(x.name)}` : ""} — وين تروح اليوم ببابل؟</small>`;
+  chips();
 }
-export function refresh() { if (C) { hud(); labels(); ambNow(); } }
+// 🎉 أكيتو، 🏔️ زقّورتك، 🏺 طب بابل اليوم
+function chips() {
+  const el = C.root.querySelector(".bc-chips"); if (!el) return;
+  const a = akitu(), md = medToday();
+  el.innerHTML = (a ? `<button type="button" class="bc-chip bc-ak" data-bc="akitu">🎉<span><b>${a.fest ? (a.fest === 1 ? "موكب أكيتو طالع هسة" : "موكب أكيتو راجع هسة") : "أكيتو — رأس السنة البابلية"}</b><small>${cune(a.day)} اليوم ${a.day} من 12${a.fest ? " · دوس وشوفه" : ""}</small></span></button>` : "")
+    + `<button type="button" class="bc-chip bc-zg" data-bc="zig" aria-label="زقّورتك — تقدّمك"><span class="bc-zz">${C.zig || ""}</span><span><b>زقّورتك</b><small class="bc-zn">${C.zigN != null ? `${cune(C.zigN)} ${C.zigN} من 7` : "…"}</small></span></button>`
+    + `<button type="button" class="bc-chip bc-md" data-bc="med">🏺<span><b>طب بابل اليوم</b><small dir="auto">${esc(md.t)}</small></span></button>`;
+  if (!C.zigP && (!C.zigAt || Date.now() - C.zigAt > 120000)) {
+    C.zigP = progress().then((P) => { if (!C) return; C.zigAt = Date.now(); C.zig = zigSVG(P.all, `زقّورتك: ${tiersOf(P.all)} من 7`); C.zigN = tiersOf(P.all); const z = C.root.querySelector(".bc-zz"), zn = C.root.querySelector(".bc-zn"); if (z) z.innerHTML = C.zig; if (zn) zn.innerHTML = `${cune(C.zigN)} ${C.zigN} من 7`; })
+      .catch(() => {}).finally(() => { if (C) C.zigP = null; });
+  }
+}
+// 🎉 الموكب: باليوم 8 طالع لبرّه، وباليوم 11 راجع (لحد 2 الظهر)
+function festNow() { const a = akitu(); C.fest = a ? a.fest : 0; if (C.sc && C.sc.fest) C.sc.fest(C.fest); if (!C.fest && C.follow === "fest") C.follow = null; }
+// وين محفّة مردوخ هسه (نفس حساب ACT_VS)
+function festZ(now = performance.now()) {
+  if (!C || !C.fest) return null;
+  const f = (((FEST.ph0 - 9 / FEST.L + FEST.rate * (now - C.t0) / 1000) % 1) + 1) % 1, g = C.fest === 1 ? f : 1 - f;
+  return FEST.A[1] + (FEST.B[1] - FEST.A[1]) * g;
+}
+function akituGo() {
+  if (!C) return;
+  if (!C.fest || !C.sc || C.flat) { FX.play("seal"); return openCard("akitu"); }
+  skyOff(); const z = festZ(); C.focus = "akitu"; C.root.classList.add("focused"); closeCard(true);
+  // الكاميرا بنص شارع الموكب گدّام الموكب (شماله بيوم 8، جنوبه بيوم 11)، على 7 م و26 م بعيد عن محفّة مردوخ،
+  //   وتباوع لتحت بزاوية تخلي الموكب بالثلث الفوكاني (البطاقة ما تغطيه)
+  const yaw = C.fest === 1 ? Math.PI + 0.22 : 0.22, pitch = 0.62, D = 26, H = 7, dh = (H - 1.6) / Math.tan(pitch), d = Math.hypot(dh, H - 1.6), off = D - dh;
+  C.followOff = [Math.sin(yaw) * off, Math.cos(yaw) * off]; C.follow = "fest"; flyCam({ t: [C.followOff[0], 1.6, z + C.followOff[1]], d, yaw, pitch }, 1.1); FX.play("whoosh", { d: 1.1 });
+  setTimeout(() => { if (C && C.focus === "akitu") { openCard("akitu"); FX.play("seal"); } }, 600);
+}
+
+/* ---------- 🌌 سما بابل بالليل: الكواكب والأبراج بأسمائها البابلية وبمواقعها هسه ---------- */
+const isNight = () => !!(C && C.sc && !C.flat && C.sc.light().night > 0.5);
+const skyDir = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+function skyCam() { const d = skyDir(C.sky.yaw, C.sky.pitch), e = C.sky.e; return { e: e.slice(), c: [e[0] + d[0] * 100, e[1] + d[1] * 100, e[2] + d[2] * 100] }; }
+// اتجاهات كل شي بالسما هسه، بمحاور شبكة المدينة (نفس دوران الشمس والنجوم بالمشهد)
+function skyObjs(t = Date.now()) {
+  const g = (ra, dec) => { const v = radecDir(ra, dec, t); return gridV([v[0], v[1], v[2]]); };
+  const out = PLANETS.map((p) => { const [ra, dec] = planetRaDec(p.k, t); return { k: "sky_" + p.k, v: g(ra, dec), w: 2.5, pl: p }; });
+  for (const c of CONST) { const st = c.st.map(([ra, dec]) => g(ra, dec)), m = st.reduce((a, v) => [a[0] + v[0], a[1] + v[1], a[2] + v[2]], [0, 0, 0]), L = Math.hypot(m[0], m[1], m[2]) || 1; out.push({ k: "sky_" + c.k, v: m.map((x) => x / L), st, w: 2, c }); }
+  const mo = C.sc.sky().moon; out.push({ k: "sky_sin", v: [mo[0], mo[1], mo[2]], w: 1.5, moon: true });
+  return out;
+}
+function skyEnter(target) {
+  if (!C || !C.sc || C.flat) return;
+  if (!isNight()) { FX.play("seal"); return openCard(target && SKYC[target] ? target : "sky_day"); }
+  C.follow = null; C.skyO = skyObjs(); C.skyT = Date.now();
+  let yaw = 0, pitch = 0.6; const tg = target && C.skyO.find((o) => o.k === target);
+  if (tg && tg.v[1] > 0.03) { yaw = Math.atan2(tg.v[0], tg.v[2]); pitch = clamp(Math.asin(tg.v[1]) - 0.3, 0.02, 1.2); }   // الشي فوك البطاقة
+  else {   // نختار الجهة اللي بيها أكثر كواكب وأبراج فوك الأفق
+    let bs = -1;
+    for (let i = 0; i < 24; i++) {
+      const y0 = (i / 24) * 6.2832; let sc = 0; const al = [];
+      for (const o of C.skyO) { if (o.v[1] < 0.17 || o.v[1] > 0.93) continue; const dy = Math.abs(wrap(Math.atan2(o.v[0], o.v[2]) - y0)); if (dy < 0.5) { sc += o.w * (1 - dy * 1.2); al.push(Math.asin(o.v[1])); } }   // اللي يبين بالصورة (عرضها ~40°)
+      if (sc > bs) { bs = sc; yaw = y0; al.sort((a, b) => a - b); pitch = al.length ? clamp(al[al.length >> 1] - 0.1, 0.32, 0.6) : 0.5; }   // برج بابل يبين تحت
+    }
+  }
+  const Z = SITE.zig; C.sky = { e: [Z[0] - Math.sin(yaw) * 430, 30, Z[1] - Math.cos(yaw) * 430], yaw, pitch };   // واقف شمال/جنوب برج بابل، والبرج تحت بالصورة
+  C.focus = "sky"; C.root.classList.add("focused", "skymode"); closeCard(true); skyBuild(); if (C.sc.starBoost) C.sc.starBoost(1);
+  const sb = C.root.querySelector(".bc-skyb"); if (sb) sb.setAttribute("aria-pressed", "true");
+  C.flyT = { a: C.lastCam || orbit(C.cam), b: skyCam(), t0: performance.now(), dur: 1400, done: tg ? () => { openCard(target); FX.play("seal"); } : null }; C.root.classList.add("flying"); FX.play("whoosh", { d: 1.3 }); loop();
+}
+// تباوع لشي بالسما (وانت بوضع السما)
+function skyAim(k) {
+  const o = C.skyO && C.skyO.find((x) => x.k === k); if (!o || o.v[1] < 0.03) return openCard(k);
+  const a = skyCam(); C.sky.yaw = Math.atan2(o.v[0], o.v[2]); C.sky.pitch = clamp(Math.asin(o.v[1]) - 0.3, 0.02, 1.25);   // الشي يطلع فوك البطاقة
+  C.flyT = { a, b: skyCam(), t0: performance.now(), dur: 700, done: () => { openCard(k); FX.play("seal"); } }; closeCard(true); C.root.classList.add("flying"); loop();
+}
+function skyOff() {
+  if (!C || !C.sky) return; C.sky = null; C.root.classList.remove("skymode"); if (C.sc && C.sc.starBoost) C.sc.starBoost(0);
+  const L = C.root.querySelector(".bc-sky"); if (L) L.hidden = true; const sb = C.root.querySelector(".bc-skyb"); if (sb) sb.setAttribute("aria-pressed", "false");
+}
+function skyBuild() {
+  const L = C.root.querySelector(".bc-sky"); if (!L) return;
+  L.querySelector(".bcs-n").innerHTML = C.skyO.map((o) => o.pl ? `<button type="button" class="bcs-p" data-card="${o.k}" data-sk="${o.k}"><i>${o.pl.sym}</i><b>${esc(o.pl.ar)}</b><small dir="auto">${esc(o.pl.bab)}</small></button>`
+    : o.c ? `<button type="button" class="bcs-c" data-card="${o.k}" data-sk="${o.k}"><b>${esc(o.c.sh)}</b><small dir="ltr">${esc(o.c.ak)}</small></button>`
+    : `<button type="button" class="bcs-p m" data-card="sky_sin" data-sk="sky_sin"><i>☾</i><b>سين</b><small>القمر</small></button>`).join("");
+  C.skyEl = {}; L.querySelectorAll("[data-sk]").forEach((el) => { C.skyEl[el.dataset.sk] = el; });
+  L.hidden = false;
+}
+function skyPlace() {
+  const L = C.root.querySelector(".bc-sky"); if (!L || L.hidden || !C.VP || !C.lastCam) return;
+  if (Date.now() - C.skyT > 20000) { C.skyO = skyObjs(); C.skyT = Date.now(); }
+  const r = C.root.getBoundingClientRect(), w = r.width, h = r.height, e = C.lastCam.e;
+  const P = (v) => v[1] > 0.01 ? project(C.VP, [e[0] + v[0] * 400, e[1] + v[1] * 400, e[2] + v[2] * 400], w, h) : null;
+  let lines = "";
+  for (const o of C.skyO) {
+    const el = C.skyEl[o.k]; if (!el) continue;
+    const s = o.v[1] > 0.03 ? P(o.v) : null;
+    if (!s || s[0] < -30 || s[0] > w + 30 || s[1] < 60 || s[1] > h - 96) { el.style.visibility = "hidden"; continue; }
+    el.style.visibility = ""; el.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,${o.c ? "-50%" : "9px"})`;
+    if (o.c) for (const [a, b] of o.c.ln) { const pa = P(o.st[a]), pb = P(o.st[b]); if (pa && pb) lines += `<line x1="${pa[0].toFixed(1)}" y1="${pa[1].toFixed(1)}" x2="${pb[0].toFixed(1)}" y2="${pb[1].toFixed(1)}"/>`; }
+  }
+  const svg = L.querySelector(".bcs-l"); svg.setAttribute("viewBox", `0 0 ${w.toFixed(0)} ${h.toFixed(0)}`); svg.innerHTML = lines;
+}
+export function refresh() { if (C) { festNow(); hud(); labels(); ambNow(); } }
 // 🔊 جو المدينة (نهار/ليل حسب الشمس الحقيقية) — بس والمدينة ظاهرة والصوت شغّال
 function ambNow() { if (!C || !C.on || !FX.isOn()) return FX.amb(null); const night = C.sc && !C.flat ? C.sc.light().night > 0.5 : babDate().night; FX.amb(night ? "night" : "day"); }
 function sndIcon() { const b = C && C.root.querySelector(".bc-snd"); if (!b) return; const on = FX.isOn(); b.innerHTML = on ? IC.snd : IC.mute; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", on ? "أطفي أصوات بابل" : "شغّل أصوات بابل"); }

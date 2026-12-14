@@ -74,14 +74,14 @@ const COL = {   // ألوان صبغات طبيعية باهتة (كتان، ص�
 const TURB = [[0.86, 0.84, 0.78], [0.7, 0.62, 0.45], [0.5, 0.3, 0.25], [0.34, 0.37, 0.45]];
 // إنسان (هيرودوت 1.195): ثوب كتان للكعب، وفوكه عباية بيضة، شعر طويل «مغطّى بقبعات»، وعصا راسها منحوت.
 //   أجزاء للحركة (ACT_VS): 5 = الثوب (يتمرجح ويا الخطوة)، 1/2 = الإيد اليسرى/اليمنى (تنهز من الكتف)
-function person(tunic, staff = true, s = 1, cap = TURB[0]) {
+function person(tunic, staff = true, s = 1, cap = TURB[0], tall = false) {
   const T = [], S = (v) => v * s;
   lathe(T, [[0.235, 0.02], [0.222, 0.3], [0.192, 0.68], [0.18, 1.0]].map(([r, y]) => [S(r), S(y)]), 8, tunic, 5, 0, 0, 0.78, 1);
   lathe(T, [[0.18, 0.97], [0.198, 1.12], [0.195, 1.2]].map(([r, y]) => [S(r), S(y)]), 8, tunic, 0, 0, 0, 0.72, 1);
   lathe(T, [[0.206, 1.13], [0.21, 1.22], [0.172, 1.33], [0.075, 1.385], [0, 1.39]].map(([r, y]) => [S(r), S(y)]), 8, COL.white, 0, 0, 0, 0.74, 1);
   ell(T, S(0.012), S(1.505), 0, S(0.086), S(0.108), S(0.08), 7, 4, COL.skin);
   ell(T, S(-0.055), S(1.43), 0, S(0.05), S(0.13), S(0.083), 6, 3, COL.hair);
-  lathe(T, [[0.097, 1.545], [0.1, 1.61], [0.07, 1.668], [0, 1.684]].map(([r, y]) => [S(r), S(y)]), 8, cap, 0, S(0.008), 0, 1.04, 0.98);
+  lathe(T, (tall ? [[0.097, 1.545], [0.104, 1.66], [0.094, 1.79], [0.05, 1.845], [0, 1.85]] : [[0.097, 1.545], [0.1, 1.61], [0.07, 1.668], [0, 1.684]]).map(([r, y]) => [S(r), S(y)]), 8, cap, 0, S(0.008), 0, 1.04, 0.98);
   for (const sd of [-1, 1]) {
     const hold = staff && sd > 0, W = hold ? [0.13, 1.0, 0.272] : [0.045, 0.84, 0.236];
     tube(T, [[0, S(1.31), S(sd * 0.212)], [S(W[0] * 0.5), S((1.31 + W[1]) / 2), S(sd * 0.226)], [S(W[0]), S(W[1]), S(sd * W[2])]], [[S(0.056), S(0.05)], [S(0.05), S(0.046)], [S(0.042), S(0.04)]], 4, tunic, hold ? 0 : sd < 0 ? 1 : 2);
@@ -129,6 +129,16 @@ function quffa(r) {
   }
   return T;
 }
+// 🎉 محفّة تمثال (أكيتو): منصّة على عمودين يشيلوها أربعة، وفوكها التمثال بلبس مذهّب — الشكل تقريبي (البطاقة تقول)
+function litter() {
+  const T = [], gold = [0.78, 0.6, 0.27], wood = [0.36, 0.25, 0.15];
+  for (const z of [-0.62, 0.62]) beam(T, [-1.95, 1.33, z], [1.95, 1.33, z], 0.045, 0.045, wood);
+  boxT(T, -0.82, 1.24, -0.56, 0.82, 1.42, 0.56, wood); boxT(T, -0.86, 1.4, -0.6, 0.86, 1.47, 0.6, gold);
+  T.push(...moved(person(gold, false, 0.8, gold, true), 1, 0, 1.47, 0, 0));
+  return T;
+}
+export const FEST = { A: [0, 932], B: [0, -430], v: 0.8, ph0: 0.45 };
+FEST.L = Math.hypot(FEST.B[0] - FEST.A[0], FEST.B[1] - FEST.A[1]); FEST.rate = FEST.v / FEST.L;
 // طير: جسم صغير وجناحين (يرفرفون بالشيدر)
 function bird() {
   const T = [], c = COL.bird;
@@ -170,6 +180,14 @@ export function buildLife(opt = {}) {
   }
   // قفف راسية جنب سور النهر
   for (const z of [430, 585, 720, 1050, 1210]) { const x = riverE(z) - 9; put(quffa(1.8 + R()), [x, z], [x, z + 0.5], 0, 0.5, -1.05, 1); }
+  // 🎉 موكب أكيتو (kind 3): كهنة بكتان أبيض، الملك، ومحفّتين (مردوخ ونابو) كل وحدة يشيلها أربعة — يطلع بس باليوم 8 و11 (uFest)
+  { const { A, B, L, rate, ph0 } = FEST, mem = (m, dd, x, part) => put(part == null ? m : moved(m, 1, 0, 0, 0, part), [A[0] + x, A[1]], [B[0] + x, B[1]], rate, ph0 - dd / L, 0, 3);
+    const priest = () => person(COL.white, false, 1, COL.white), porter = () => person(COL.linen, false, 0.98, TURB[1]);
+    for (const dd of [0, 2.4]) for (const x of [-0.9, 0.9]) mem(priest(), dd, x);
+    mem(person(COL.red, true, 1.03, [0.62, 0.5, 0.3], true), 5.2, 0);   // الملك
+    for (const c of [9, 14]) { mem(litter(), c, 0, 0); for (const o of [-1.45, 1.45]) for (const x of [-0.62, 0.62]) mem(porter(), c + o, x, 0); }
+    for (const dd of hi ? [18, 20.4, 22.8] : [18]) for (const x of [-0.9, 0.9]) mem(priest(), dd, x);
+  }
   // 🐦 طيور تدور فوك النهر، مرگس، والبساتين
   for (const [cx, cz, r, h] of [[-470, 300, 90, 55], [240, 640, 140, 72], [420, -380, 110, 48]]) for (let i = 0; i < n(7, 3); i++) put(bird(), [cx, cz], [r + (R() - 0.5) * 24, 0], 1 / (38 + R() * 10), i / 7 + R() * 0.05, h + R() * 14, 2);
   return new Float32Array(out);

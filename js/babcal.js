@@ -47,12 +47,13 @@ function nisannu(t) {   // أول هلال بعد الاعتدال، لهالس�
   let y = new Date(t).getUTCFullYear();
   for (;;) { const e = equinox(y); let k = kNear(e) - 1, s; do { s = firstCrescent(newMoon(k)); k++; } while (s < e); if (s <= t) return s; y--; }
 }
-/** التاريخ البابلي هسه: { day (1–30)، m (0–11)، name، ak، iq، start (بداية الشهر)، night (بعد الغروب = اليوم الجاي) } */
+/** التاريخ البابلي هسه: { day (1–30)، m (0–11)، leap (أدّارو الثاني)، name، ak، iq، start (بداية الشهر)، night (بعد الغروب = اليوم الجاي) } */
 export function babDate(t = Date.now()) {
   const { s } = monthStart(t), n0 = nisannu(t);
-  const m = ((Math.round((s - n0) / (29.530588861 * DAY)) % 12) + 12) % 12;
+  // الشهر الـ13 (قبل نيسانو الجاي، اللي لازم يبدي بعد الاعتدال) = «أدّارو الثاني»: الشهر المضاف بسنين الكبس البابلية
+  const raw = Math.round((s - n0) / (29.530588861 * DAY)), leap = raw >= 12, m = leap ? 11 : ((raw % 12) + 12) % 12;
   const day = Math.floor((t - s) / DAY) + 1;
-  return { day, m, name: MONTHS[m][0], ak: MONTHS[m][1], iq: MONTHS[m][2], start: s, night: t > sunset(t) };
+  return { day, m, leap, name: MONTHS[m][0] + (leap ? " الثاني" : ""), ak: MONTHS[m][1] + (leap ? " II" : ""), iq: MONTHS[m][2], start: s, night: t > sunset(t) };
 }
 
 /* ---------- 𒐕 الأرقام المسمارية (ستيني: إسفين عمودي = 1، زاوية = 10) — SVG حتى تطلع بكل تلفون ---------- */
