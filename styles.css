@@ -807,6 +807,7 @@ button.top-code{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .qz{display:flex;flex-direction:column;gap:12px}
 .qz-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem}.qz-top small{color:var(--muted)}
 .qz-top b{font-variant-numeric:tabular-nums;color:var(--urgent,#B4432F)}
+#sheet-root .sheet .qz-top{padding-inline-end:44px;min-height:36px}   /* العدّاد و🧠 ما يتغطون بزر ✕ الورقة */
 .qz-bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden}.qz-bar i{display:block;height:100%;background:var(--notice,#A8803A);transition:width .3s}
 .qz-q{font-size:1.08rem;line-height:1.6;margin:4px 0}
 .qz-opts{display:flex;flex-direction:column;gap:8px}
