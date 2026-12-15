@@ -375,13 +375,14 @@ async function fillResults(p, card) {
     const res = $(".res", card); res.textContent = `${res.textContent ? res.textContent + " · " : ""}${total} صوت`;
   } catch (e) { console.warn(e); }
 }
-function openPollEditor() {
+// d = مسودة (من «🎛️ المتحكم» بمساعد الإدارة): {question, options, target, closesAt} — الكادر يراجعها وينشر بنفسه
+export function openPollEditor(d = {}) {
   const b = openSheet(`<form id="pf" class="form"><h2>استبيان جديد</h2>
-    <label class="field"><span>السؤال</span><input name="q" required maxlength="160"></label>
-    <label class="field"><span>الخيارات <em>(خيار بكل سطر، 2–8)</em></span><textarea name="opts" rows="4" required></textarea></label>
+    <label class="field"><span>السؤال</span><input name="q" required maxlength="160" value="${esc(d.question || "")}"></label>
+    <label class="field"><span>الخيارات <em>(خيار بكل سطر، 2–8)</em></span><textarea name="opts" rows="4" required>${esc((d.options || []).join("\n"))}</textarea></label>
     <div class="two">
-      <label class="field"><span>موجّه إلى</span><select name="target">${TARGETS.map((t) => `<option value="${t}">${targetLabel(t)}</option>`).join("")}</select></label>
-      <label class="field"><span>يسد بتاريخ</span><input type="datetime-local" name="closes" value="${toLocalInput(Date.now() + 3 * DAY, true)}"></label>
+      <label class="field"><span>موجّه إلى</span><select name="target">${TARGETS.map((t) => `<option value="${t}" ${t === (d.target || "all") ? "selected" : ""}>${targetLabel(t)}</option>`).join("")}</select></label>
+      <label class="field"><span>يسد بتاريخ</span><input type="datetime-local" name="closes" value="${toLocalInput(d.closesAt || Date.now() + 3 * DAY, true)}"></label>
     </div>
     <label class="switch"><input type="checkbox" name="show" checked><i></i><span>الطلاب يشوفون النتائج بعد التصويت</span></label>
     <p class="muted small">التصويت سري بالنسبة للطلاب. الكادر يشوف التوزيع حسب الكروب، بدون أسماء.</p>

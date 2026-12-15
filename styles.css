@@ -5593,3 +5593,39 @@ html[data-skin=norvixo] .evb-foot .btn{background:transparent;color:var(--nv-w);
 .nva.flat .nva-card{position:fixed}
 .nva.flat .nva-dock{position:fixed}
 @media (prefers-reduced-motion:reduce){.nva .nva-scr{animation:none}.nva .nva-card{transition:none}}
+
+/* ---------- 🎛️ المتحكم (حسن بس) + شريط التنبيه بالرئيسية — ألوان من المتغيرات بس (كل الأشكال) ---------- */
+.ctl-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);background:var(--exams-soft);border:1px solid var(--line);color:var(--ink)}
+.ctl-note i{font-style:normal;flex:none;line-height:1.6}.ctl-note p{margin:0;font-size:.92rem;line-height:1.65;overflow-wrap:anywhere}
+.ctl{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.ctl-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin-bottom:10px}
+.ctl-top b{font-size:1rem}.ctl-top small{color:var(--muted);font-size:.76rem}
+.ctl-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctl-c{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.ctl-c:first-child{grid-column:1/-1}.ctl-c b{font-size:.9rem}
+.ctl-c small{max-width:100%;color:var(--muted);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl-c:active{transform:scale(.98)}
+.ctl .tiny{margin:8px 0 0}
+.ctl-sh .ctl-h{margin:16px 0 2px;font-size:.8rem;font-weight:600;color:var(--muted)}
+.ctl-sw{align-items:flex-start;border-top:1px solid var(--line);padding:9px 0}
+.ctl-sw span b{display:block;font-size:.9rem}.ctl-sw span small{display:block;color:var(--muted);font-size:.76rem;line-height:1.5}
+.ctl-au{border-top:1px solid var(--line);padding:4px 0 8px}.ctl-au .ctl-sw{border-top:0}
+.ctl-hr{display:flex;align-items:center;gap:8px;margin-inline-start:54px;font-size:.82rem;color:var(--muted)}
+.ctl-hr select{flex:1;max-width:160px}
+.ctl-log{margin:4px 0 0;padding-inline-start:18px;font-size:.8rem;color:var(--ink-2);line-height:1.7}
+.ctl-jobs,.ctl-exl{list-style:none;margin:6px 0 0;padding:0}
+.ctl-jobs li,.ctl-exl li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.ctl-jobs li>div,.ctl-exl li>div{flex:1;min-width:0}
+.ctl-jobs b,.ctl-exl b{display:block;font-size:.88rem;overflow-wrap:anywhere}
+.ctl-jobs small,.ctl-exl small{display:block;color:var(--muted);font-size:.76rem}
+.ctl-exl li.chg small{color:var(--exams)}.ctl-exl li.gone{opacity:.6}
+.ctl-xb{display:flex;gap:4px;flex:none}
+.ctl-xm{display:flex;flex-wrap:wrap;gap:6px;width:100%}.ctl-xm[hidden]{display:none}
+.ctl-xm input{flex:1 1 130px;min-width:0}
+.ctl-add{margin-top:14px}.ctl-add summary{cursor:pointer;font-weight:600;font-size:.88rem;padding:6px 0}
+.ctl-jf{margin-top:6px}
+.ctl-a .ctl-who{font-size:.92rem}.ctl-a .ctl-who small{color:var(--muted);font-weight:400}
+.ctl-a p{margin:2px 0}.ctl-a ul{margin:4px 0;padding-inline-start:18px}
+.ctl-a .ctl-warn{color:var(--urgent);font-size:.84rem}
+.ctl-a .ctl-q{padding:8px 10px;border-radius:10px;background:var(--exams-soft);color:var(--ink)}
+.ctl-a .field{margin:4px 0}

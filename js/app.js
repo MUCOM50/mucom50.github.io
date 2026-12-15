@@ -2,7 +2,7 @@ import { createApi, pressureKind, DEMO, CONFIG, GROUPS, MAIN_GROUPS, CATEGORIES,
 import { initNet, isOff, needNet, orLocal } from "./net.js";
 import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
-import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, expAt, visibleAnn, audienceOf, audit, getUsers, currentStage } from "./state.js";
+import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, expAt, visibleAnn, audienceOf, audit, getUsers, currentStage, isGone } from "./state.js";
 import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
 // كود الإدارة (النشر + لوحة الإدارة) ينزل بس لما يحتاجه الكادر — الطالب ما يحمّله بأول فتحة
 const openCompose = (...a) => import("./compose.js").then((m) => m.openCompose(...a));
@@ -697,11 +697,20 @@ function updateBadge() {
   if (hb && S.annsLoaded) { hb.hidden = false; hb.className = "hello-badge" + (n ? "" : " ok"); hb.textContent = n ? `${n > 99 ? "99+" : n} جديد` : "كلشي مقروء ✓"; }
 }
 
+/* ---------- 🎛️ المتحكم (حسن): شريط تنبيه وإضافات الرئيسية — من config/public (محمّلة من البداية، صفر قراءات) ---------- */
+const ctlOff = (k) => !!(S.pub && S.pub.ctl && Array.isArray(S.pub.ctl.off) && S.pub.ctl.off.includes(k));
+// الشريط يختفي وحده 2 الظهر من يومه (م11)
+function ctlNote() {
+  const n = S.pub && S.pub.ctl && S.pub.ctl.note;
+  if (!n || !n.t || !/^\d{4}-\d{2}-\d{2}$/.test(n.d || "") || isGone(new Date(n.d + "T12:00:00").getTime())) return "";
+  return `<div class="ctl-note" role="status"><i aria-hidden="true">📌</i><p dir="auto">${esc(String(n.t).slice(0, 200))}</p></div>`;
+}
+
 /* ---------- التبليغات ---------- */
 function renderFeed() {
   S.arch = false; S.cat = "all"; S.q = ""; // كل مرة ترجع للرئيسية: التبليغات الحالية بس
   $("#view").innerHTML = `<section class="feed">
-    ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${greeting()}
+    ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${ctlNote()}${greeting()}
     ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div><div class="ns-i" id="newcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
     <div id="annsec">
     <div class="feed-h"><h2 id="fh-t">📣 التبليغات</h2><span class="fh-r"><button class="fh-back" id="fh-back" type="button" hidden>› رجوع</button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث بكل التبليغات">${icon.search}</button></span></div>
@@ -710,10 +719,10 @@ function renderFeed() {
       ${[["all", "الكل"], ...(S.guest ? [] : [["unread", "غير مقروءة"], ["ack", "تحتاج تأكيد"]]), ...Object.entries(CATEGORIES)].map(([k, v]) => `<button class="cat ${S.cat === k ? "on" : ""}" data-cat="${k}">${v}</button>`).join("")}
     </div>
     <div id="list"></div></div>
-    ${S.guest ? "" : `<div id="cont"></div><div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
-    ${funShell()}`}</section>`;
+    ${S.guest ? "" : `<div id="cont"></div>${ctlOff("fun") ? "" : `<div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
+    ${funShell()}`}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
-  else { bindNotifBanner(); renderFun();
+  else { bindNotifBanner(); if (!ctlOff("fun")) renderFun();
     Promise.allSettled([import("./spot.js").then((m) => m.hubCard($("#prcard"))), import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard"))), import("./whatsnew.js").then((m) => m.card($("#newcard")))]).then(nowStrip); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   // البحث يدوّر بكل التبليغات (الحالية والسابقة)
@@ -724,9 +733,9 @@ function renderFeed() {
   bindSkinToggle($("#view")); fillArt($("#view"));
   if (!S.guest && skinNow() === "norvixo") import("./nvx.js").then((m) => m.home($("#view"))).catch(() => {}); // 🎞️ «اللحظة الأولى» و«ملفّك ينكشف»
   renderFeedList();
-  import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
-  if (!S.guest) import("./santa.js").then((m) => m.homeCard($("#view"))).catch(() => {}); // 🎅 Secret Santa (بس وقت الفعالية)
-  { const d = new Date(); if (!S.guest && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1))) import("./fireworks.js").then((m) => m.homeCard($("#view"))).catch(() => {}); } // 🎆 ليلة رأس السنة (31/12 لحد 2 الظهر 1/1)
+  if (!ctlOff("xmas")) import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
+  if (!S.guest && !ctlOff("santa")) import("./santa.js").then((m) => m.homeCard($("#view"))).catch(() => {}); // 🎅 Secret Santa (بس وقت الفعالية)
+  { const d = new Date(); if (!S.guest && !ctlOff("fw") && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1))) import("./fireworks.js").then((m) => m.homeCard($("#view"))).catch(() => {}); } // 🎆 ليلة رأس السنة (31/12 لحد 2 الظهر 1/1)
 }
 // «مهم هسة»: البطاقات المؤقتة (امتحان، سمنار…) بشريط أفقي مدمج حتى التبليغات تطلع بالشاشة الأولى
 addEventListener("nowstrip", () => nowStrip());   // بطاقة تبدّلت (مثلاً «🆕 شنو الجديد» انشافت) ← نعيد ترتيب الشريط

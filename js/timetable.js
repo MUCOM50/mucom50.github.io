@@ -153,11 +153,38 @@ export async function ttContext() {
 
 /* ---------- الامتحانات الفصلية ---------- */
 // امتحانات الأسبوع الكامل تصير بوقت مختبر الطالب: نحسب يومه وساعته من الجدول
-let X = null;
+let X = null, X0 = null, XS = "";
 export async function loadExams() {
-  if (X) return X;
-  try { X = await (await fetch("data/exams.json", { cache: "no-cache" })).json(); } catch { X = null; }
+  if (!X0) { try { X0 = await (await fetch("data/exams.json", { cache: "no-cache" })).json(); } catch { X0 = null; } }
+  if (!X0) return (X = null);
+  // 🎛️ تعديلات «المتحكم» (config/public.exo) فوك الجدول الرسمي — صفر قراءات (config/public محمّلة من البداية)
+  const exo = (S.pub && Array.isArray(S.pub.exo) && S.pub.exo) || [], sig = JSON.stringify(exo);
+  if (!X || sig !== XS) { XS = sig; X = { ...X0, exams: applyExo(X0.exams || [], exo) }; }
   return X;
+}
+// مفتاح ثابت لكل امتحان من الجدول الرسمي (العنوان + يوم البداية الأصلي)
+export const exKey = (e) => `${e.title}~${e.start}`;
+const dPlus = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dDiff = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
+const okDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
+// exo = [{op: "mod"|"off"|"add", k, start?, end?, title?, s?, e?}] بالترتيب (نفس المنطق بـ .github/scripts/auto.py)
+//   mod: يوم جديد (مواعيد الكروبات ovr تنزاح بنفس الفرق) أو عنوان · off: ينلغي · add: امتحان جديد لكل الدفعة بيوم
+export function applyExo(exams, exo) {
+  const L = exams.map((e) => ({ ...e, k: exKey(e) }));
+  for (const o of exo || []) {
+    if (!o || typeof o !== "object") continue;
+    if (o.op === "add") { if (o.title && okDay(o.start)) L.push({ title: String(o.title).slice(0, 80), start: o.start, end: okDay(o.end) && o.end >= o.start ? o.end : o.start, all: true, ...(o.s != null && o.e != null ? { s: +o.s, e: +o.e } : {}), k: String(o.k || ""), ctl: "add" }); continue; }
+    const e = L.find((x) => x.k === o.k); if (!e) continue;
+    if (o.op === "off") { e.off = 1; continue; }
+    if (o.op !== "mod") continue;
+    if (okDay(o.start) && o.start !== e.start) {
+      const n = dDiff(e.start, o.start);
+      if (e.ovr) e.ovr = Object.fromEntries(Object.entries(e.ovr).map(([g, v]) => [g, v && okDay(v.date) ? { ...v, date: dPlus(v.date, n) } : v]));
+      e.end = okDay(o.end) && o.end >= o.start ? o.end : dPlus(e.end, n); e.start = o.start; e.ctl = "mod";
+    } else if (okDay(o.end) && o.end >= e.start && o.end !== e.end) { e.end = o.end; e.ctl = "mod"; }
+    if (o.title) e.title = String(o.title).slice(0, 80);
+  }
+  return L.filter((e) => !e.off);
 }
 export const semWeek = (w) => (w ? w.n + ((T && T.semWeekOffset) || 0) : 0);
 export async function examsFor(sub = S.profile && S.profile.subgroup) {
@@ -193,11 +220,13 @@ function slotLbl(e, o) {
   return t ? { b: +o.b || 0, bn: String(b.n || ""), t, ts: String(o.ts || b.ts || b.t || "") } : {};
 }
 export const slotTxt = (my) => (my.t ? `${my.bn ? my.bn + " · " : ""}${my.t}` : `${hh(my.s)}–${hh(my.e)}`);
-export const fmtExamWhen = (x) => x.my && x.my.t
+const fmtBase = (x) => x.my && x.my.t
   ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${slotTxt(x.my)}${x.my.room ? ` · ${x.my.room}` : ""}`
   : x.my
   ? `${DAYS[x.my.date.getDay()]} ${fmt(x.my.date)} · ${hh(x.my.s)}–${hh(x.my.e)} ${x.my.all ? "· كل الدفعة" : x.my.moved || x.my.dist ? "موعد كروبك" : `بوقت ${x.my.lab} مالتك`}${x.my.room ? ` · ${x.my.room}` : ""}`
   : x.multi ? `${DAYS[x.st.getDay()] && DAYS[x.en.getDay()] ? `${DAYS[x.st.getDay()]}–${DAYS[x.en.getDay()]} · ` : ""}${fmt(x.st)} – ${fmt(x.en)}` : `${DAYS[x.st.getDay()] || ""} ${fmt(x.st)}${x.all ? " · كل الدفعة" : ""}`;
+// 🔁 موعد تغيّر من «المتحكم» يطلع جنب الموعد بكل مكان
+export const fmtExamWhen = (x) => fmtBase(x) + (x.ctl === "mod" ? " · 🔁 موعد جديد" : "");
 export async function examsContext() {
   const L = await examsFor().catch(() => []);
   return L.length ? `[جدول الامتحانات الفصلية (موحّد لـ A وB؛ امتحان المختبر يصير بوقت مختبر الطالب إذا يطيح ضمن أيامه، وإلا حسب توزيع الفرع — إذا ماكو موعد طالب، يومه مو معروف بعد)]\n${L.map((x) => `Week ${x.week} | ${x.title} | ${x.start}${x.multi ? " → " + x.end : ""}${x.all ? " | كل الدفعة بيوم واحد" : ""}${x.my ? " | موعد الطالب: " + fmtExamWhen(x) : ""}${x.endAt < Date.now() ? " | خلص" : x.notice ? ` | تبليغ الفرع ${x.notice.date}: ${x.notice.head} ${(x.notice.items || []).join(" ")}` : ""}`).join("\n")}` : "";

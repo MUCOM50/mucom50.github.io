@@ -29,7 +29,7 @@ COVER = {
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
-    "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "load", "js/lecai.js": "load",
+    "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
     "js/grades.js": "load", "js/pdfgrades.js": "load", "js/absence.js": "load", "js/timetable.js": "load", "js/seminars.js": "load", "js/tgimport.js": "load",
     "js/studio.js": "tabs", "js/study.js": "load", "js/studylab.js": "load", "js/studymode.js": "load", "js/zgame.js": "load", "js/zonecore.js": "load",
@@ -184,6 +184,13 @@ class Browser:
 ELI_TXT = "💡 الفكرة: هذا شرح تجربة بالعراقي عن الـ Trial item حتى نتأكد إن الشرح يوصل ويبين.\n🍎 تخيّل: مثل استكان الچاي.\n🧠 حتى تنطبع: «تجربة»."
 def sse(t): return "data: " + json.dumps({"candidates": [{"content": {"parts": [{"text": t}]}, "finishReason": "STOP"}]}, ensure_ascii=False) + "\r\n\r\n"
 def jres(t): return json.dumps({"candidates": [{"content": {"parts": [{"text": t}]}, "finishReason": "STOP"}]}, ensure_ascii=False)
+def _strs(o):   # كل النصوص داخل JSON (حتى نفحص طلب الذكاء الاصطناعي كنص عادي)
+    if isinstance(o, str): yield o
+    elif isinstance(o, dict):
+        for v in o.values(): yield from _strs(v)
+    elif isinstance(o, list):
+        for v in o: yield from _strs(v)
+
 def fake_ai(rq):
     url, body = rq.get("url", ""), rq.get("postData") or ""
     if rq.get("method") == "GET": return 200, "application/json", json.dumps({"models": [{"name": "models/gemini-flash-latest"}]})
@@ -196,7 +203,18 @@ def fake_ai(rq):
     if "flashcards" in body and "Extracted text" in txt:   # 🃏 بطاقات من الملزمة
         t = json.dumps([{"q": f"Trial card question {i}?", "a": f"Trial card answer {i}."} for i in (1, 2, 3)])
         return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
-    if "grade these items" in txt:   # 🤖 صحّحلي: كل جواب ← درجة وسطر
+    if "CTL-v1" in body:   # 🎛️ المتحكم: أوامر مخترعة — الأسماء توصل @P بس، والـ id والـ k من لقطة الحالة
+        try: plain = "\n".join(_strs(json.loads(body)))
+        except Exception: plain = body
+        ps = re.findall(r"@P\d+", txt); ann = re.search(r'"announcements":\[\{"id":"([^"]+)"', plain); ek = re.search(r'"k":"([^"]+~\d{4}-\d{2}-\d{2})"', plain)
+        d = lambda n: (datetime.now(BG) + timedelta(days=n)).strftime("%Y-%m-%d")
+        acts = ([{"type": "perm", "p": ps[-1], "on": True}, {"type": "role", "p": ps[-1], "role": "leader", "group": "A1"}] if ps else []) + [
+            {"type": "switch", "k": "league", "on": True}, {"type": "note", "text": "Trial: تنبيه من المتحكم", "until": d(1)},
+            {"type": "job", "at": d(2) + "T08:00", "k": "reg", "on": False}, {"type": "auto", "k": "sum", "on": True, "h": 21},
+            *([{"type": "pin", "id": ann.group(1), "on": True}] if ann else []), *([{"type": "exam", "op": "move", "k": ek.group(1), "start": d(4)}] if ek else []),
+            {"type": "role", "p": "@P99", "role": "admin"}]
+        t = json.dumps({"reply": f"Trial: تمام — {ps[-1] if ps else 'ماكو اسم'} جاهز، دوس على كل كارت.", "actions": acts}, ensure_ascii=False)
+    elif "grade these items" in txt:   # 🤖 صحّحلي: كل جواب ← درجة وسطر
         out = {}
         for i in re.findall(r'"id":\s*"(\d+:\d+)"', txt):
             out[i] = {"m": 1, "why": "صح — Trial answer بالضبط."} if i.endswith(":0") else {"m": 0.5, "why": "ناقص: ذكرت نص الـ Trial use بس."}
@@ -214,7 +232,7 @@ def bg_at(h, m, s=0):   # ساعة بغداد من اليوم ← ملّي ثا�
 
 class Page:
     def __init__(self, B, ctx, dark=False, fonts=True):
-        self.B, self.errs, self.ai_calls, self.fonts = B, [], [], fonts
+        self.B, self.errs, self.ai_calls, self.ai_posts, self.fonts = B, [], [], [], fonts
         self.tid = B.cdp.call("Target.createTarget", {"url": "about:blank", "browserContextId": ctx})["targetId"]
         self.sid = B.cdp.call("Target.attachToTarget", {"targetId": self.tid, "flatten": True})["sessionId"]
         B.pages[self.sid] = self
@@ -224,7 +242,7 @@ class Page:
                      ("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}]}),
                      ("Fetch.enable", {"patterns": [{"urlPattern": "https://*", "requestStage": "Request"}]})]:
             B.cdp.call(m, p, self.sid)
-    def ai(self, rq): self.ai_calls.append(rq.get("url", "")); return fake_ai(rq)
+    def ai(self, rq): self.ai_calls.append(rq.get("url", "")); self.ai_posts.append(rq.get("postData") or ""); return fake_ai(rq)
     def clock(self, at_ms):   # ⏰ ساعة وهمية للصفحة (Date.now و new Date) — تتحرك بدون إعادة تحميل، والصفحة تبقى بنفس بياناتها
         off = int(at_ms - time.time() * 1000)
         if not getattr(self, "_clk", False):
@@ -961,6 +979,9 @@ def j_whatsnew(B, ctx):
     p2 = Page(B, B.new_ctx()); login(p2, "rep"); p2.clock(day)
     p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelectorAll('#sheet-root .wn-i.st').length >= 2", 8, "أدوات الكادر ما طلعت للممثل")
     p2.click('#sheet-root [data-go="s-rev"]', "«📋 المراجعة»"); p2.wait("document.querySelector('#sheet-root.open #rv')", 10, "«المراجعة» ما انفتحت من «شنو الجديد»")
+    close_sheet(p2); p2.pump(0.3)   # 🎛️ المتحكم (حسن بس) ← يفتح الإدارة على «مساعد الإدارة»
+    p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelector('#sheet-root.open [data-go=\"s-ctl\"]')", 8, "«🎛️ المتحكم» ما طلع لحسن بـ«شنو الجديد»")
+    p2.click('#sheet-root.open [data-go="s-ctl"]', "«افتح المتحكم»"); p2.wait("document.querySelectorAll('#view .ctl .ctl-c').length === 5", 15, "«افتح المتحكم» ما فتح المتحكم")
     # 📣 مسودة تبليغ بالأدوات الجديدة (ما تنتشر — الممثل يراجعها)
     close_sheet(p2); p2.pump(0.3)
     p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelector('#sheet-root.open #wn-ann')", 8, "زر «📣 سوّيها تبليغ» ما طلع للممثل")
@@ -1404,6 +1425,157 @@ def j_admin(B, ctx):
     p.click('[data-sec="law"]', "قسم الدستور")
     p.wait(f"document.querySelectorAll('#view .law-a, #view .law article, #view [data-art]').length >= {arts}", 20, f"صفحة الدستور ما بيها {arts} مادة")
     p.no_scroll("الدستور"); p.shot("admin_law"); p.errors("الإدارة")
+
+@journey("ctl", "🎛️ «المتحكم» (حسن بس): المفاتيح تخفي بطاقات الرئيسية، شريط تنبيه يختفي 2 الظهر، الأتمتة، أمر مجدول، تعديل امتحان ويرجع، وأمر بالكلام — الأسماء توصل @P بس، كل كارت بدوسة، والمساعد ما يشوفه")
+def j_ctl(B, ctx):
+    t0 = datetime.now(BG); d = lambda n: (t0 + timedelta(days=n)).strftime("%Y-%m-%d")
+    X = {"title": "Trial exams", "note": "", "exams": [
+        {"week": 1, "title": "Trial Exam A", "start": d(5), "end": d(5), "all": True},
+        {"week": 1, "title": "Trial Lab B", "start": d(6), "end": d(8), "lab": "امراض", "ovr": {"A3": {"date": d(7), "s": 8, "e": 10}}}]}
+    p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
+    login(p, "rep")
+    p.js("(async () => { window.__S = (await import('/js/state.js')).S; return 1; })()")
+    P = "(window.__S.pub || {})"
+    def ops():
+        p.click('[data-tab="admin"]', "الإدارة"); view_ready(p, "الإدارة")
+        p.click('[data-sec="ops"]', "«🤖 مساعد الإدارة»"); p.wait("document.querySelector('#view .ops')", 10, "«مساعد الإدارة» ما انفتح")
+    def chips():
+        ops(); p.wait("document.querySelectorAll('#view .ctl .ctl-c').length === 5", 15, "«🎛️ المتحكم» ما طلع لحسن")
+    def feed():
+        p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    def sheet(k, cond, what):
+        p.click(f'#view [data-ctl="{k}"]', what); p.wait(f"document.querySelector('#sheet-root.open') && ({cond})", 10, f"ورقة {what} ما انفتحت")
+    chips(); p.no_scroll("المتحكم"); p.shot("ctl_panel")
+
+    # ⚡ المفاتيح: «استراحة قصيرة» تنطفي ← تختفي من الرئيسية، والدوري يتطفّى
+    sheet("sw", "document.querySelectorAll('#sheet-root [data-sw]').length === 10", "«⚡ المفاتيح»")
+    p.no_scroll("ورقة المفاتيح"); p.shot("ctl_switches")
+    p.click('#sheet-root [data-sw="fun"]', "مفتاح «استراحة قصيرة»"); p.wait(f"({P}.ctl || {{}}).off && {P}.ctl.off.includes('fun')", 8, "«استراحة قصيرة» ما انطفت")
+    p.click('#sheet-root [data-sw="league"]', "مفتاح الدوري"); p.wait(f"({P}.emg || {{}}).league === true", 8, "الدوري ما انطفى")
+    p.js("(() => { document.querySelector('#sheet-root [data-sw=\"league\"]').closest('label').scrollIntoView({ block: 'center' }); return 1; })()"); p.pump(0.3); p.shot("ctl_switches_off")
+    close_sheet(p)
+    if "مطفي" not in (p.text('#view [data-ctl="sw"] small') or ""): raise TrialError("حالة المفاتيح ما تحدّثت بالمتحكم")
+
+    # 📌 شريط تنبيه ← يطلع بالرئيسية، ويختفي 2 الظهر من آخر يوم (م11)
+    sheet("note", "document.querySelector('#sheet-root #ctl-nf')", "«📌 شريط تنبيه»")
+    nd = p.js("document.querySelector('#sheet-root #ctl-nf [name=d]').value")
+    p.js("(() => { document.querySelector('#sheet-root #ctl-nf [name=t]').value = 'Trial: صيانة قصيرة الليلة'; return 1; })()")
+    p.click('#sheet-root #ctl-nf [type=submit]', "حفظ الشريط"); p.wait(f"(({P}.ctl || {{}}).note || {{}}).t === 'Trial: صيانة قصيرة الليلة' && {P}.ctl.off.includes('fun')", 8, "الشريط ما انحفظ (أو مسح المفاتيح)")
+    feed(); p.wait("(document.querySelector('#view .ctl-note') || {}).innerText && document.querySelector('#view .ctl-note').innerText.includes('صيانة قصيرة')", 8, "الشريط ما طلع بالرئيسية")
+    if p.count("#view .fun-sep"): raise TrialError("«استراحة قصيرة» بقت بالرئيسية بعد ما انطفت")
+    p.no_scroll("الرئيسية ويا الشريط"); p.shot("ctl_note_home")
+    y, m, dd = map(int, nd.split("-"))
+    p.clock(int(datetime(y, m, dd, 13, 55, tzinfo=BG).timestamp() * 1000)); feed()
+    if not p.count("#view .ctl-note"): raise TrialError("شريط التنبيه اختفى قبل 2 الظهر من آخر يوم")
+    p.clock(int(datetime(y, m, dd, 14, 5, tzinfo=BG).timestamp() * 1000)); feed()
+    if p.count("#view .ctl-note"): raise TrialError("شريط التنبيه بقى بعد 2 الظهر من آخر يوم")
+    p.clock(time.time() * 1000)
+
+    # ⚡ «استراحة قصيرة» ترجع
+    chips(); sheet("sw", "document.querySelectorAll('#sheet-root [data-sw]').length === 10", "«⚡ المفاتيح»")
+    p.click('#sheet-root [data-sw="fun"]'); p.wait(f"!{P}.ctl.off.includes('fun')", 8, "«استراحة قصيرة» ما اشتغلت"); close_sheet(p)
+    feed(); p.wait("document.querySelector('#view .fun-sep')", 8, "«استراحة قصيرة» ما رجعت للرئيسية")
+
+    # 🤖 الأتمتة: تذكير الامتحانات يشتغل الساعة 7 المسا، والملخص يبقى مطفي
+    chips(); sheet("auto", "document.querySelectorAll('#sheet-root [data-au]').length === 2", "«🤖 الأتمتة»")
+    p.click('#sheet-root [data-au="exam"]', "تشغيل تذكير الامتحانات"); p.wait(f"(({P}.auto || {{}}).exam || {{}}).on === true", 8, "تذكير الامتحانات ما اشتغل")
+    p.wait("!document.querySelector('#sheet-root [data-auh=exam]').disabled", 6)
+    p.js("(() => { const s = document.querySelector('#sheet-root [data-auh=exam]'); s.value = '19'; s.dispatchEvent(new Event('change')); return 1; })()")
+    p.wait(f"{P}.auto.exam.h === 19 && {P}.auto.exam.on === true && {P}.auto.sum.on === false && {P}.auto.sum.h === 21", 8, "ساعة التذكير ما انحفظت (أو الثانية تغيّرت)")
+    p.no_scroll("ورقة الأتمتة"); close_sheet(p)
+
+    # ⏰ أمر مجدول: ينحفظ ويطلع بالقائمة وينلغي
+    sheet("jobs", "document.querySelector('#sheet-root #ctl-jf')", "«⏰ المجدول»")
+    p.js(f"(() => {{ const f = document.querySelector('#sheet-root #ctl-jf'); f.k.value = 'reg'; f.on.value = '0'; f.at.value = '{d(2)}T08:00'; return 1; }})()")
+    p.click('#sheet-root #ctl-jf [type=submit]', "جدوِل"); p.wait(f"({P}.jobs || []).length === 1 && {P}.jobs[0].k === 'reg' && {P}.jobs[0].on === false", 8, "الأمر المجدول ما انحفظ")
+    p.wait("document.querySelectorAll('#sheet-root #ctl-jl [data-jx]').length === 1", 6, "الأمر المجدول ما طلع بالقائمة")
+    p.no_scroll("ورقة المجدول")
+    p.click('#sheet-root #ctl-jl [data-jx]', "إلغاء الأمر"); p.wait(f"({P}.jobs || []).length === 0", 8, "الأمر ما انلغى"); close_sheet(p)
+
+    # 📅 الامتحانات: موعد جديد (مواعيد الكروبات تنزاح ويا «🔁 موعد جديد») ← رجوع، إلغاء ← رجوع، امتحان جديد ← يختفي
+    exw = "(async () => { const T = await import('/js/timetable.js'); const L = await T.examsFor('A3'); const x = L.find((e) => e.title === %s); if (!x) return null; const D = x.my ? x.my.date : null; return { s: x.start, e: x.end, my: D ? D.getFullYear() + '-' + String(D.getMonth() + 1).padStart(2, '0') + '-' + String(D.getDate()).padStart(2, '0') : '', w: T.fmtExamWhen(x) }; })()"
+    sheet("exams", "document.querySelectorAll('#sheet-root #ctl-exl [data-x]').length === 2", "«📅 الامتحانات»")
+    p.no_scroll("ورقة الامتحانات"); p.shot("ctl_exams")
+    p.click('#sheet-root [data-x="1"] [data-xm]', "📅 غيّر موعد Trial Lab B")
+    p.js(f"(() => {{ const f = document.querySelector('#sheet-root [data-x=\"1\"] .ctl-xm'); f.start.value = '{d(8)}'; f.end.value = ''; return 1; }})()")
+    p.click('#sheet-root [data-x="1"] .ctl-xm [type=submit]', "حفظ الموعد"); p.wait(f"({P}.exo || []).length === 1 && {P}.exo[0].op === 'mod'", 8, "تعديل الامتحان ما انحفظ")
+    r = p.js(exw % "'Trial Lab B'")
+    if not r or r["s"] != d(8) or r["e"] != d(10) or r["my"] != d(9) or "🔁" not in r["w"]: raise TrialError(f"الموعد الجديد ما مشى صح (البداية/النهاية/موعد الكروب/🔁): {r}")
+    p.wait("document.querySelector('#sheet-root #ctl-exl li.chg [data-xr]')", 8, "زر «↩ رجّع الأصل» ما طلع")
+    p.click('#sheet-root #ctl-exl li.chg [data-xr]', "↩ رجّع الأصل"); p.wait(f"({P}.exo || []).length === 0", 8, "الامتحان ما رجع للجدول الرسمي")
+    r = p.js(exw % "'Trial Lab B'")
+    if not r or r["s"] != d(6) or r["my"] != d(7) or "🔁" in r["w"]: raise TrialError(f"الرجوع للجدول الرسمي ما رجّع الموعد: {r}")
+    p.wait("document.querySelector('#sheet-root [data-x=\"0\"] [data-xo]')", 8, "زر «✖ ألغي» ما طلع")
+    p.js("(() => { const b = document.querySelector('#sheet-root [data-x=\"0\"] [data-xo]'); b.click(); b.click(); return 1; })()")
+    p.wait(f"({P}.exo || []).length === 1 && {P}.exo[0].op === 'off'", 8, "إلغاء الامتحان (دوستين) ما انحفظ")
+    if p.js(exw % "'Trial Exam A'"): raise TrialError("الامتحان الملغي بقى بالجدول")
+    p.wait("document.querySelector('#sheet-root #ctl-exl li.gone [data-xk]')", 8, "الامتحان الملغي ما طلع بالقائمة ويا «↩»")
+    p.click('#sheet-root #ctl-exl li.gone [data-xk]', "↩ رجّع الملغي"); p.wait(f"({P}.exo || []).length === 0", 8, "الامتحان الملغي ما رجع")
+    p.js(f"(() => {{ const a = document.querySelector('#sheet-root .ctl-add'); a.open = true; const f = a.querySelector('#ctl-xa'); f.title.value = 'Trial Added'; f.start.value = '{d(3)}'; return 1; }})()")
+    p.click('#sheet-root #ctl-xa [type=submit]', "أضف امتحان"); p.wait(f"({P}.exo || []).length === 1 && {P}.exo[0].op === 'add'", 8, "الامتحان الجديد ما انحفظ")
+    if not p.js(exw % "'Trial Added'"): raise TrialError("الامتحان الجديد ما طلع بالجدول")
+    p.wait("[...document.querySelectorAll('#sheet-root #ctl-exl li.chg')].some((x) => x.innerText.includes('Trial Added'))", 8, "الامتحان الجديد ما طلع بالقائمة")
+    p.js("(() => { [...document.querySelectorAll('#sheet-root #ctl-exl li.chg')].find((x) => x.innerText.includes('Trial Added')).querySelector('[data-xr]').click(); return 1; })()")
+    p.wait(f"({P}.exo || []).length === 0", 8, "الامتحان المضاف ما انشال"); close_sheet(p)
+
+    # 🗣️ أمر بالكلام: الاسم يتبدّل برمز @P بالتلفون، والرد يرجّع الاسم، وكل كارت بدوسة (م3)
+    p.js("(() => { const f = document.querySelector('#view #ops-f'); f.q.value = 'خلي زينب علي مشرفة وقائدة على A1، شغّل الدوري، وحط شريط تنبيه'; return 1; })()")
+    c0 = len(p.ai_posts); p.click('#view #ops-f [type=submit]', "إرسال الأمر")
+    p.wait("document.querySelectorAll('#view .oact.ctl-a').length >= 8", 25, "كارتات المتحكم ما طلعت")
+    posts = p.ai_posts[c0:]
+    if not posts: raise TrialError("الأمر ما وصل الذكاء الاصطناعي")
+    names = p.js("(async () => (await import('/js/state.js')).S.users.map((u) => u.name))()") or []
+    for body in posts:
+        try: plain = "\n".join(_strs(json.loads(body)))
+        except Exception: plain = body
+        for nm in names:
+            two = " ".join(nm.split()[:2])
+            if two and two in plain: raise TrialError(f"اسم وصل الذكاء الاصطناعي: {two}")
+        if not re.search(r"@P\d+", plain): raise TrialError("الاسم ما تبدّل برمز @P قبل ما ينرسل")
+    if "زينب علي حسين" not in (p.text("#view .om.ai .md") or ""): raise TrialError("رد المساعد ما رجّع الاسم بالتلفون")
+    if not p.js("[...document.querySelectorAll('#view .oact.ctl-a')].some((c) => c.innerText.includes('ما عرفت منو') && !c.querySelector('[data-go]'))"): raise TrialError("أمر لشخص مو معروف طلع بزر تنفيذ")
+    p.no_scroll("كارتات المتحكم"); p.shot("ctl_cards")
+    n_ok = [0]
+    def tap(head, what, cond, msg):   # الكارت يرجع يترسم إذا الصفحة انرسمت من جديد (كل كتابة بالتجريبي) — ننطره شوية
+        find = f"[...document.querySelectorAll('#view .oact.ctl-a')].find((x) => x.querySelector('[data-go]') && (x.querySelector('b') || {{}}).textContent.includes({json.dumps(head)}))"
+        try: p.wait(find, 8)
+        except TrialError: raise TrialError(f"كارت {what} ما طلع — الكارتات: " + " | ".join(p.js("[...document.querySelectorAll('#view .oact')].map((c) => (c.querySelector('b') || c).textContent.replace(/\\s+/g, ' ').slice(0, 40))") or []))
+        if not p.js(f"(() => {{ const c = {find}; if (!c) return false; c.querySelector('[data-go]').click(); return true; }})()"): raise TrialError(f"كارت {what} اختفى قبل الدوسة")
+        n_ok[0] += 1; p.wait(f"document.querySelectorAll('#view .oact.ctl-a p.ok').length >= {n_ok[0]}", 10, f"كارت {what} ما تنفذ")
+        if cond and not p.js(cond): raise TrialError(msg)
+    U2 = "(async () => { const u = await (await import('/js/state.js')).S.api.get('users/u2'); return u ? { r: u.role, l: u.leaderOf, p: u.perms || [] } : null; })()"
+    tap("صلاحية مشرف", "«🎓 صلاحية مشرف»", None, ""); u2 = p.js(U2)
+    if not u2 or "academic" not in u2["p"]: raise TrialError(f"الصلاحية ما انحفظت بالحساب: {u2}")
+    tap("تغيير دور", "«👤 تغيير دور»", None, ""); u2 = p.js(U2)
+    if not u2 or u2["r"] != "leader" or u2["l"] != "A1": raise TrialError(f"الدور ما انحفظ بالحساب: {u2}")
+    tap("الدوري", "«⚡ الدوري»", f"{P}.emg.league === false", "الدوري ما رجع يشتغل من الكارت")
+    tap("شريط تنبيه للكل", "«📌 شريط تنبيه»", f"{P}.ctl.note && {P}.ctl.note.t === 'Trial: تنبيه من المتحكم'", "شريط الكارت ما انحفظ")
+    tap("أمر مجدول", "«⏰ أمر مجدول»", f"({P}.jobs || []).length === 1 && {P}.jobs[0].k === 'reg'", "الأمر المجدول من الكارت ما انحفظ")
+    tap("ملخصك اليومي", "«🤖 ملخصك اليومي»", f"{P}.auto.sum.on === true && {P}.auto.exam.on === true && {P}.auto.exam.h === 19", "الأتمتة من الكارت ما انحفظت (أو غيّرت الثانية)")
+    if p.js("[...document.querySelectorAll('#view .oact.ctl-a b')].some((b) => b.textContent.includes('تثبيت تبليغ'))"):
+        tap("تثبيت تبليغ", "«📌 تثبيت تبليغ»", None, "")
+    tap("موعد جديد لامتحان", "«📅 موعد جديد»", f"({P}.exo || []).length === 1 && {P}.exo[0].op === 'mod' && {P}.exo[0].start === '{d(4)}'", "موعد الامتحان من الكارت ما انحفظ")
+    feed(); p.wait("(document.querySelector('#view .ctl-note') || {}).innerText && document.querySelector('#view .ctl-note').innerText.includes('تنبيه من المتحكم')", 8, "شريط الكارت ما طلع بالرئيسية")
+    p.errors("المتحكم (حسن)")
+
+    # 👤 المساعد: ما يشوف المتحكم ولا «شنو الجديد» مالته
+    for _ in range(4):
+        if "مساعد" in (p.text("#demo-role") or ""): break
+        p.click("#demo-role"); p.pump(0.4)
+    if "مساعد" not in (p.text("#demo-role") or ""): raise TrialError("ما كدرت أبدّل الدور لمساعد")
+    ops(); p.pump(0.6)
+    if p.count("#view .ctl"): raise TrialError("«المتحكم» طلع للمساعد — لازم لحسن بس")
+    if p.js("(async () => (await (await import('/js/whatsnew.js')).current()).some((x) => x.id === 's-ctl'))()"): raise TrialError("«🎛️ المتحكم» طلع للمساعد بـ«شنو الجديد»")
+    p.errors("المتحكم (المساعد)")
+    # 🌙 الليلي: اللوحة والأوراق مقروءة وبدون تمرير عرضي
+    q = Page(B, B.new_ctx(), dark=True); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, q.sid); login(q, "rep")
+    q.click('[data-tab="admin"]', "الإدارة"); view_ready(q, "الإدارة"); q.click('[data-sec="ops"]', "«🤖 مساعد الإدارة»")
+    q.wait("document.querySelectorAll('#view .ctl .ctl-c').length === 5", 15, "«🎛️ المتحكم» ما طلع بالليلي")
+    q.no_scroll("المتحكم (ليلي)"); q.shot("ctl_panel_dark")
+    for k, cond in (("sw", "document.querySelectorAll('#sheet-root [data-sw]').length === 10"), ("auto", "document.querySelectorAll('#sheet-root [data-au]').length === 2"), ("exams", "document.querySelector('#sheet-root #ctl-exl')")):
+        q.click(f'#view [data-ctl="{k}"]'); q.wait(f"document.querySelector('#sheet-root.open') && ({cond})", 10, f"ورقة {k} ما انفتحت بالليلي")
+        q.no_scroll(f"ورقة {k} (ليلي)"); q.shot(f"ctl_{k}_dark"); close_sheet(q)
+    q.errors("المتحكم (ليلي)")
 
 # ---------------- التشغيل ----------------
 def main():

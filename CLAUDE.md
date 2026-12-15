@@ -5,7 +5,7 @@
 - 🤖 مواده تنفحص وحدها بكل نشر (`sitecheck.py` يشغّل `.github/scripts/constitution.py`) — اللي يفشل ما ينشر. قبل الـ push: `python3 .github/scripts/constitution.py --base origin/main`.
 - 🧪 **التجربة (م21، من 12/13):** `sitecheck.py` يشغّل `.github/scripts/trial.py` — Chrome حقيقي بحجم التلفون يمشي رحلات الطالب والممثل (ذكاء اصطناعي وهمي، وأي طلب لبرّا الجهاز مسدود). قبل الـ push: `python3 .github/scripts/trial.py` (أو `--only bank,ospe --shots /tmp/t` للقطات).
   - ميزة جديدة = رحلتها بـ `trial.py` (`@journey`) بنفس الـ commit. ملف JS جديد = سطره بـ `COVER` (رحلة أو `"load"`)، وإلا م21 يفشل.
-  - الرحلات (25، 12/15): tabs، load، bank، ospe، slots، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon، norvixo. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
+  - الرحلات (26، 12/15): tabs، load، bank، ospe، slots، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon، norvixo، ctl. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
   - محتوى التجربة مخترع («Trial …»): لا أسئلة حقيقية ولا أسماء.
 - 👀 مواده (الخصوصية ويا الذكاء الاصطناعي، المقبولين، القراءات، التلفون، اللغة، الربط، الدقة، الملكية، موافقة حسن) راجعها بنفسك قبل الـ commit.
 - الدستور يعدّله حسن بس. مادة 🤖 جديدة = فحصها بنفس الـ commit. الاستثناء المؤقت بجدول الدستور بموافقة حسن.
@@ -17,7 +17,8 @@
 ## المحادثات المربوطة (منو يملك شنو)
 - **«منصة MUCOM 50»** (المحادثة الأصلية):
   - قواعد Firestore ونشرها، والأمان.
-  - GitHub Actions: health، push (FCM)، النسخ الاحتياطية، isle، qimport، build_static، rules-*.
+  - GitHub Actions: health، push (FCM)، النسخ الاحتياطية، isle، qimport، build_static، rules-*، auto (أتمتة «المتحكم»).
+  - «🎛️ المتحكم» (`js/ctl.js` + «🤖 مساعد الإدارة» `js/opsai.js` + `.github/scripts/auto.py`).
   - بنك الأسئلة (المحتوى والاستيراد).
   - جزيرة الكنز (`js/zisland.js` + `.github/scripts/isle.py`).
   - الإدارة والتبليغات.
@@ -53,6 +54,13 @@
   - ولا اسم ولا درجة ينرسل للذكاء الاصطناعي. بـ«دفتري» أداة 🧒 (اسحب على جزء من الملزمة).
   - 🔎 «ليش؟» (من 12/13): أي سؤال من البنك ينكشف جوابه بمكان جديد يحمل `<div class="qz-ox" data-ox="<حزمة>|<سؤال>" data-pick data-a data-opts>` ويا `fillOx(root)` من `eli.js`، و`QE(q, حزمة)` من `qbank.js` على السؤال (🧒 فوري من الجاهز). الشرح يتجهّز بالليل (`aiprep.py` ← `qbank/_eli_qb.<حزمة>`)، ونسخة كل مجموعة بـ `config/public.eliq`. وتحته «🔁 جرّبها بسؤال ثاني» من `qbank/_eli_alt.<حزمة>` (نفس الـ `fillOx`، ما يحتاج شي زايد).
 - **🆕 «شنو الجديد» (من 12/13، `js/whatsnew.js`):** أي أداة جديدة للطلاب (أو للكادر) = سطر بـ `NEW` بنفس الـ commit: `{id, at: "YYYY-MM-DD", i, t, d, b, go}` (و`when` إذا تطلع بوقت معيّن، و`staff: true` للكادر). تطلع ببطاقة بشريط «مهم هسة» بالرئيسية لحد ما الطالب يشوفها، وتختفي وحدها بعد 14 يوم (2 الظهر). صفر قراءات. رحلة `whatsnew` بـ `trial.py` تفحص كل زر.
+- **🎛️ «المتحكم» (من 12/15، لحسن بس — `isOwner()` = ممثل + كود V1):** حسن يتحكم بالمنصة من داخلها (الإدارة ← «🤖 مساعد الإدارة»)، وكل أمر بالكلام يطلع كارت وما يتنفذ إلا بدوسته، وينكتب بسجل العمليات.
+  - كله بـ `config/public` (الكادر يكتبه بالقواعد الحالية، وصفر قراءات للطلاب): `emg` (مفاتيح الطوارئ) · `ctl = {note: {t, d, at} | null, off: [...]}` (ينكتب كامل دايماً — الدمج ما يمسح) · `auto = {exam: {on, h}, sum: {on, h}}` · `jobs` (أوامر مجدولة) · `exo` (تعديلات جدول الامتحانات) · `autoRun` (يكتبه `auto.py` بس).
+  - مفتاح جديد = سطر بـ `SW` (`ctl.js`) وبـ `EMG`/`OFF` (`auto.py`). بطاقة «إضافية» جديدة بالرئيسية = `ctlOff("اسمها")` بـ `app.js` + سطرها بـ `SW`.
+  - `exo` ينطبق بـ `applyExo` (`timetable.js` ← كل مكان يقرا `examsFor`) وبنفس المنطق بـ `apply_exo` (`auto.py`) — **أي تعديل بوحدة لازم بالثانية** (التطابق انفحص على `data/exams.json`). الجدول الرسمي يبقى `data/exams.json`، والمعدّل يطلع «🔁 موعد جديد» بـ `fmtExamWhen`.
+  - `auto.yml` كل نص ساعة: قراءة وحدة (`config/public`)، تذكير الامتحانات (t_all، وكروب موعده الخاص t_<كروب>) مساء اليوم اللي قبله، ملخص حسن (count ← t_ops)، والأوامر المجدولة. السجل العام بلا أسماء ولا أرقام.
+  - 🔒 م3: أي اسم (ثنائي أو أكثر) أو كود حساب بكلام الكادر أو بالطلبات والتبليغات يتبدّل بـ `@P1` بالتلفون (`ctl.redact`)، ويرجع اسم بالتلفون بس (`ctl.unredact`). أي ميزة ذكاء اصطناعي جديدة للكادر تمرر النص من `redact`.
+  - ما يغيّر كود ولا تصميم ولا قواعد Firebase — هذني تبقى بـ commit. والموافقة اليدوية على التسجيل (`requireApproval`) ما بيه (م6).
 - **🧠 الذكاء الاصطناعي يتحمل الضغط (من 12/12):** كل طلب يمر من `ai.js` (`geminiRaw`) أو `aiproviders.callChain` — لا `fetch` مباشر لمزوّد.
   - الطابور: طلبين بالكثير من كل تلفون، والضغط (429/مشغول/مهلة) ما يصير خطأ: ينتظر الوقت اللي Google تقوله ويعيد (لحد ~75 ث). مرّر `onWait` حتى الواجهة تبين «⏳ دورك…»، و`maxWait` للشغل الخلفي.
   - المحتوى الثابت (محطات، أسئلة خانة امتحان) يتولّد شرحه بالليل مرة وحدة للدفعة (`.github/scripts/aiprep.py` ← `qbank/_eli_<id>` + `data-eli-id`) بدل ما كل طالب يولّده.
