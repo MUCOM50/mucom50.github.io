@@ -29,7 +29,7 @@ COVER = {
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
-    "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/lecai.js": "load",
+    "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
     "js/grades.js": "load", "js/pdfgrades.js": "load", "js/absence.js": "load", "js/timetable.js": "load", "js/seminars.js": "load", "js/tgimport.js": "load",
     "js/studio.js": "tabs", "js/study.js": "load", "js/studylab.js": "load", "js/studymode.js": "load", "js/zgame.js": "load", "js/zonecore.js": "load",
@@ -1430,7 +1430,7 @@ def j_admin(B, ctx):
 def j_ctl(B, ctx):
     t0 = datetime.now(BG); d = lambda n: (t0 + timedelta(days=n)).strftime("%Y-%m-%d")
     X = {"title": "Trial exams", "note": "", "exams": [
-        {"week": 1, "title": "Trial Exam A", "start": d(5), "end": d(5), "all": True},
+        {"week": 1, "title": "Trial Exam A", "start": d(5), "end": d(5), "all": True, "s": 9, "e": 14, "t": "Trial: 9:00 الصبح (مبدئي) · كل الدفعة", "ts": "Trial 9:00"},
         {"week": 1, "title": "Trial Lab B", "start": d(6), "end": d(8), "lab": "امراض", "ovr": {"A3": {"date": d(7), "s": 8, "e": 10}}}]}
     p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
     login(p, "rep")
@@ -1494,6 +1494,8 @@ def j_ctl(B, ctx):
 
     # 📅 الامتحانات: موعد جديد (مواعيد الكروبات تنزاح ويا «🔁 موعد جديد») ← رجوع، إلغاء ← رجوع، امتحان جديد ← يختفي
     exw = "(async () => { const T = await import('/js/timetable.js'); const L = await T.examsFor('A3'); const x = L.find((e) => e.title === %s); if (!x) return null; const D = x.my ? x.my.date : null; return { s: x.start, e: x.end, my: D ? D.getFullYear() + '-' + String(D.getMonth() + 1).padStart(2, '0') + '-' + String(D.getDate()).padStart(2, '0') : '', w: T.fmtExamWhen(x) }; })()"
+    r = p.js(exw % "'Trial Exam A'")   # امتحان لكل الدفعة بوقت كنص (e.t) بدل «9:00–2:00»
+    if not r or "Trial: 9:00 الصبح (مبدئي)" not in r["w"] or "–" in r["w"]: raise TrialError(f"وقت الامتحان كنص ما طلع: {r}")
     sheet("exams", "document.querySelectorAll('#sheet-root #ctl-exl [data-x]').length === 2", "«📅 الامتحانات»")
     p.no_scroll("ورقة الامتحانات"); p.shot("ctl_exams")
     p.click('#sheet-root [data-x="1"] [data-xm]', "📅 غيّر موعد Trial Lab B")
@@ -1538,9 +1540,12 @@ def j_ctl(B, ctx):
     n_ok = [0]
     def tap(head, what, cond, msg):   # الكارت يرجع يترسم إذا الصفحة انرسمت من جديد (كل كتابة بالتجريبي) — ننطره شوية
         find = f"[...document.querySelectorAll('#view .oact.ctl-a')].find((x) => x.querySelector('[data-go]') && (x.querySelector('b') || {{}}).textContent.includes({json.dumps(head)}))"
-        try: p.wait(find, 8)
-        except TrialError: raise TrialError(f"كارت {what} ما طلع — الكارتات: " + " | ".join(p.js("[...document.querySelectorAll('#view .oact')].map((c) => (c.querySelector('b') || c).textContent.replace(/\\s+/g, ' ').slice(0, 40))") or []))
-        if not p.js(f"(() => {{ const c = {find}; if (!c) return false; c.querySelector('[data-go]').click(); return true; }})()"): raise TrialError(f"كارت {what} اختفى قبل الدوسة")
+        for _ in range(4):   # إعادة الرسم (كل كتابة بالتجريبي) ممكن تصير بين اللگية والدوسة — نعيد
+            try: p.wait(find, 8)
+            except TrialError: raise TrialError(f"كارت {what} ما طلع — الكارتات: " + " | ".join(p.js("[...document.querySelectorAll('#view .oact')].map((c) => (c.querySelector('b') || c).textContent.replace(/\\s+/g, ' ').slice(0, 40))") or []))
+            if p.js(f"(() => {{ const c = {find}; if (!c) return false; c.querySelector('[data-go]').click(); return true; }})()"): break
+            p.pump(0.3)
+        else: raise TrialError(f"كارت {what} يختفي كل مرة قبل الدوسة")
         n_ok[0] += 1; p.wait(f"document.querySelectorAll('#view .oact.ctl-a p.ok').length >= {n_ok[0]}", 10, f"كارت {what} ما تنفذ")
         if cond and not p.js(cond): raise TrialError(msg)
     U2 = "(async () => { const u = await (await import('/js/state.js')).S.api.get('users/u2'); return u ? { r: u.role, l: u.leaderOf, p: u.perms || [] } : null; })()"
@@ -1576,6 +1581,101 @@ def j_ctl(B, ctx):
         q.click(f'#view [data-ctl="{k}"]'); q.wait(f"document.querySelector('#sheet-root.open') && ({cond})", 10, f"ورقة {k} ما انفتحت بالليلي")
         q.no_scroll(f"ورقة {k} (ليلي)"); q.shot(f"ctl_{k}_dark"); close_sheet(q)
     q.errors("المتحكم (ليلي)")
+
+# 🔬 تمرين الأمراض العملي — محتوى مخترع (7 مواضيع × حالتين)
+PX_T = [("cell", 1), ("infl", 1), ("hemo", 1), ("gen", 1), ("neo", 1), ("rbc", 0), ("wbc", 0)]
+PX_TRIAL = {"id": "tr1", "title": "Trial practical", "topics": [{"k": k, "n": f"Trial {k}", "h": h, "re": f"trial {k}"} for k, h in PX_T],
+            "items": [{"id": f"{k[0]}{n}", "t": k, "n": f"Trial {k} lesion {n}", **({"s": 1} if n == 1 else {}), "i": f"Trial image of {k} {n}.", "g": "Trial gross answer: pale firm surface.",
+                       "m": "Trial microscopic answer: round blue nuclei.", "c": "Trial cause answer: unknown agent.", "q": [["Tests", "Trial extra question?", "Trial extra answer.", 1]]} for k, _ in PX_T for n in (1, 2)]}
+
+@journey("px", "🔬 تمرين الأمراض العملي: بطاقة «مهم هسة» ← الـ Commons ← تمرين (اكشف وقيّم ← دفتر أغلاطي) ← 🏛️ قاعة الامتحان (12 سؤال على الداتا شو: 8 Histo + 4 Hemato، تتبدّل وحدها، طلعة ورجعة، تسليم) ويا «🤖 صحّحلي» و«على راحتي» والنسخة البسيطة ← من «مادة الامتحان»، والبطاقة تختفي 2 الظهر")
+def j_px(B, ctx):
+    t0 = datetime.now(BG); d3 = (t0 + timedelta(days=3)).strftime("%Y-%m-%d")
+    X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Path Practical", "start": d3, "end": d3, "all": True, "s": 9, "e": 14, "t": "Trial: 9:00 (مبدئي)", "ts": "Trial 9:00"}]}
+    p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
+    login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL)
+    sc = {"scopes": {f"{d3}|Trial Path Practical": {"secs": [], "note": "", "px": "tr1"}}}
+    seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
+    p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.wait("document.querySelector('#pxcard .pxhc')", 12, "بطاقة «🔬 الأمراض العملي» ما طلعت بالرئيسية")
+    p.js("(() => { document.getElementById('pxcard').scrollIntoView({ block: 'center' }); return 1; })()"); p.pump(0.3); p.no_scroll("بطاقة الأمراض"); p.shot("px_card")
+    # ⭐ الـ Commons: الشائع بس، وبعدين الكل، وكل حقل بيه 🧒
+    p.click('#pxcard [data-v="com"]', "«⭐ Commons» من البطاقة"); p.wait("document.querySelectorAll('#sheet-root.open .pxc .pxi').length === 7", 10, "الـ Commons ما طلعت (7 شائعة)")
+    p.click('#sheet-root [data-all]', "«كل الحالات»"); p.wait("document.querySelectorAll('#sheet-root .pxc .pxi').length === 14", 6, "«كل الحالات» ما طلّعت الـ 14")
+    p.js("(() => { document.querySelector('#sheet-root .pxi').open = true; return 1; })()"); p.pump(0.3)
+    if p.count("#sheet-root .pxi[open] [data-eli]") < 3: raise TrialError("حقول الحالة بالـ Commons بدون 🧒")
+    p.no_scroll("الـ Commons"); p.shot("px_commons")
+    # ✍️ التمرين: اكشف ← ❌ ← يروح لدفتر الأغلاط
+    p.click('#sheet-root [data-back]', "رجوع للخانة"); p.wait("document.querySelector('#sheet-root.open .pxh-g')", 8, "الرجوع ما فتح الخانة")
+    p.no_scroll("خانة الأمراض"); p.shot("px_hub")
+    p.click('#sheet-root [data-v="drill"]', "«✍️ تمرين»"); p.wait("document.querySelector('#sheet-root .pxd .pxq')", 8, "التمرين ما طلع")
+    p.click('#sheet-root [data-rev]', "«اكشف الجواب»"); p.wait("!document.querySelector('#sheet-root .pxq-a').hidden && !document.querySelector('#sheet-root .pxq-a [data-eli-wait]')", 6, "الجواب ما انكشف")
+    p.no_scroll("التمرين"); p.shot("px_drill")
+    p.click('#sheet-root [data-g="0"]', "«❌ ما عرفته»"); p.wait("document.querySelector('#sheet-root .pxd-s').textContent.includes('0 من 1')", 6, "التقييم ما انحسب")
+    if not p.js("(async () => (await import('/js/mistakes.js')).list().some((x) => x.src === 'px' && x.tag))()"): raise TrialError("الغلط ما راح لدفتر الأغلاط (ويا الموضوع)")
+    # 📕 اللي ما عرفتها
+    p.click('#sheet-root [data-back]'); p.wait("document.querySelector('#sheet-root [data-v=\"weak\"]:not([disabled])')", 8, "«📕 اللي ما عرفتها» ما اشتغل بعد الغلط")
+    p.click('#sheet-root [data-v="weak"]'); p.wait("document.querySelector('#sheet-root .pxd .pxq')", 8, "«اللي ما عرفتها» ما طلّع السؤال")
+    # 🏛️ الامتحان التجريبي = «قاعة الامتحان»: الأسئلة على الداتا شو (3D، أو مسطّحة بدون WebGL) والجواب بورقة الإجابة
+    HS = "(async () => (await import('/js/pxhall.js')).state())()"
+    p.click('#sheet-root [data-back]'); p.wait("document.querySelector('#sheet-root .pxh-g')", 8)
+    p.click('#sheet-root [data-v="mock"]', "«⏱️ امتحان تجريبي»")
+    p.wait("document.querySelector('.pxhall .pxh-scr .sl-0') && document.querySelector('.pxhall [data-go]')", 12, "قاعة الامتحان ما انفتحت (شريحة العنوان + «ابدأ»)")
+    st = p.js(HS)
+    if [st["kinds"].count("H"), st["kinds"].count("B")] != [8, 4]: raise TrialError(f"أسئلة القاعة مو 8 Histo + 4 Hemato: {st['kinds']}")
+    # 3D (بـ GitHub بيه WebGL): الشريحة مركّبة على شاشة العرض بالمنظور؛ بدونه: القاعة المسطّحة
+    p.wait("document.querySelector('.pxhall.flat') || /matrix3d/.test(document.querySelector('.pxhall .pxh-scr').style.transform)", 12, "القاعة 3D بس الشريحة مو مركّبة على شاشة العرض (matrix3d)")
+    p.pump(0.6); p.no_scroll("قاعة الامتحان"); p.shot("px_hall_intro")
+    # 📄 النسخة البسيطة (بدون قاعة): نفس الامتحان كورقة، والوقت يبدي
+    p.click('.pxhall [data-list]', "«📄 النسخة البسيطة»"); p.wait("!document.querySelector('.pxhall') && document.querySelectorAll('#sheet-root .pxm-q').length === 12", 8, "«النسخة البسيطة» ما فتحت الورقة (12 سؤال)")
+    hh = p.js("(() => { const L = [...document.querySelectorAll('#sheet-root .pxm-q .pxq-h small')].map((x) => x.textContent); return [L.filter((t) => t.includes('Histo')).length, L.filter((t) => t.includes('Hemato')).length]; })()")
+    if hh != [8, 4]: raise TrialError(f"توزيع الامتحان التجريبي مو 8 Histo + 4 Hemato: {hh}")
+    if not p.text("#sheet-root .pxm-t"): raise TrialError("عدّاد نص الساعة ما طلع بالورقة")
+    # 🔁 يرجع للقاعة بنفس الامتحان (بدأ = بدون مقدمة، على السؤال الحالي)
+    p.click('#sheet-root [data-back]'); p.wait("document.querySelector('#sheet-root .pxh-g')", 8)
+    p.click('#sheet-root [data-v="mock"]'); p.wait("(document.querySelector('.pxhall .sl-h b') || {}).textContent === 'Q1' && document.querySelectorAll('.pxhall .pxh-q').length === 12", 10, "القاعة ما رجعت على Q1 بعد ما بدأ الامتحان")
+    if p.js("document.querySelector('.pxhall .pxh-q[data-i=\"1\"] textarea').disabled") is not True: raise TrialError("«مثل الحقيقي»: السؤال الجاي لازم مقفول لحد ما يطلع على الشاشة")
+    if not p.text(".pxhall .pxh-tt") or "1/12" not in (p.text(".pxhall .pxh-st") or ""): raise TrialError("عدّاد القاعة (الكلي + الشريحة) ما طلع")
+    p.js("(() => { document.querySelectorAll('.pxhall .pxh-q[data-i=\"0\"] textarea').forEach((t) => { t.value = 'Trial student answer'; t.dispatchEvent(new Event('input')); }); return 1; })()")
+    p.pump(0.4); p.no_scroll("قاعة الامتحان (Q1)"); p.shot("px_hall_q1")
+    p.click('.pxhall .pxh-rd', "«🔍 كبّر»"); p.wait("document.querySelector('.pxhall.read') && getComputedStyle(document.querySelector('.pxhall .pxh-scr')).visibility === 'visible'", 6, "«🔍 كبّر» ما كبّر الشريحة")
+    p.pump(0.3); p.shot("px_hall_read"); p.click('.pxhall .pxh-rd'); p.wait("!document.querySelector('.pxhall.read')", 6, "التكبير ما رجع")
+    # ⏰ بعد دقيقتين ونص الشريحة تتبدّل وحدها (ساعة وهمية)، والسؤال الثاني ينفتح بالورقة
+    T0 = int(time.time() * 1000); p.clock(T0 + 152000)
+    p.wait("(document.querySelector('.pxhall .sl-h b') || {}).textContent === 'Q2' && !document.querySelector('.pxhall .pxh-q[data-i=\"1\"] textarea').disabled", 8, "الشريحة ما تبدّلت وحدها بعد دقيقتين ونص")
+    # ✕ (دوستين) يطلّع، والرجعة على نفس السؤال ويا الجواب المكتوب
+    p.click('.pxhall .pxh-x'); p.click('.pxhall .pxh-x', "✕ (الدوسة الثانية)"); p.wait("!document.querySelector('.pxhall') && document.querySelector('#sheet-root.open .pxh-g')", 8, "✕ ما طلّع من القاعة للخانة")
+    p.click('#sheet-root [data-v="mock"]'); p.wait("(document.querySelector('.pxhall .sl-h b') || {}).textContent === 'Q2'", 10, "الرجعة للقاعة ما كملت من نفس السؤال")
+    if p.js("document.querySelector('.pxhall .pxh-q[data-i=\"0\"] textarea').value") != "Trial student answer": raise TrialError("جواب الورقة ضاع بعد الطلعة والرجعة")
+    # سلّم الورقة (دوستين) ← الأجوبة النموذجية ← «🤖 صحّحلي»
+    p.click('.pxhall .pxh-end'); p.click('.pxhall .pxh-end', "«سلّم الورقة» (الدوسة الثانية)")
+    p.wait("!document.querySelector('.pxhall') && document.querySelectorAll('#sheet-root .pxm-s .pxq-a').length === document.querySelectorAll('#sheet-root .pxm-s').length && document.querySelectorAll('#sheet-root .pxm-s').length > 12", 10, "الأجوبة النموذجية ما طلعت بعد التسليم من القاعة")
+    c0 = len(p.ai_calls); p.click('#sheet-root [data-ai]', "«🤖 صحّحلي»")
+    p.wait("[...document.querySelectorAll('#sheet-root .pxm-why')].some((x) => x.textContent.includes('Trial'))", 25, "«🤖 صحّحلي» ما رجّع تصحيح")
+    if len(p.ai_calls) - c0 != 1: raise TrialError(f"«صحّحلي» صرف {len(p.ai_calls) - c0} طلب (المفروض 1)")
+    if "/" not in (p.text("#sheet-root .pxm-sc b") or ""): raise TrialError("الدرجة ما طلعت")
+    p.shot("px_result")
+    # 🔁 امتحان جديد ← «🧘 على راحتي»: تتنقل بنفسك، وبنهاية نص الساعة تنسلم وحدها
+    p.click('#sheet-root [data-again]', "«🔁 امتحان جديد»"); p.wait("document.querySelector('.pxhall [data-go]')", 10, "«امتحان جديد» ما فتح القاعة من جديد")
+    p.js("(() => { document.querySelector('.pxhall input[name=pxm][value=free]').checked = true; return 1; })()"); p.click('.pxhall [data-go]', "«ابدأ» (على راحتي)")
+    p.wait("(document.querySelector('.pxhall .sl-h b') || {}).textContent === 'Q1' && !document.querySelector('.pxhall .pxh-nav').hidden", 8, "«على راحتي»: أسهم التنقل ما طلعت")
+    if p.count(".pxhall .pxh-q textarea:disabled"): raise TrialError("«على راحتي»: كل الأسئلة لازم مفتوحة")
+    p.click('.pxhall [data-nav="1"]'); p.wait("document.querySelector('.pxhall .sl-h b').textContent === 'Q2'", 6, "سهم «التالي» ما بدّل الشريحة")
+    p.click('.pxhall [data-nav="-1"]'); p.wait("document.querySelector('.pxhall .sl-h b').textContent === 'Q1'", 6, "سهم «السابق» ما رجّع الشريحة")
+    p.clock(T0 + 152000 + 31 * 60000)
+    p.wait("!document.querySelector('.pxhall') && document.querySelector('#sheet-root .pxm-s .pxq-a')", 10, "نص الساعة خلصت والورقة ما انسلمت وحدها")
+    p.errors("قاعة الامتحان"); close_sheet(p)
+    # 📚 من «مادة الامتحان»: زر التمرين يطلع حتى لو المحاضرات بعدها ما تحددت
+    p.js("(async () => { const T = await import('/js/timetable.js'); const x = (await T.examsFor()).find((e) => e.title === 'Trial Path Practical'); (await import('/js/examscope.js')).openExamScope(x, T.fmtExamWhen); return 1; })()")
+    p.wait("document.querySelector('#sheet-root.open #es-px')", 10, "زر «🔬 تمرين الامتحان العملي» ما طلع بمادة الامتحان")
+    p.click('#sheet-root #es-px'); p.wait("document.querySelector('#sheet-root.open .pxh-g')", 8, "زر مادة الامتحان ما فتح التمرين"); close_sheet(p)
+    # ⏰ 2 الظهر من يوم الامتحان: البطاقة تختفي
+    y, m, dd = map(int, d3.split("-"))
+    p.clock(int(datetime(y, m, dd, 13, 55, tzinfo=BG).timestamp() * 1000)); p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.wait("document.querySelector('#pxcard .pxhc')", 10, "بطاقة الأمراض اختفت قبل 2 الظهر من يوم الامتحان")
+    p.clock(int(datetime(y, m, dd, 14, 5, tzinfo=BG).timestamp() * 1000)); p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(1)
+    if p.count("#pxcard .pxhc"): raise TrialError("بطاقة الأمراض بقت بعد 2 الظهر من يوم الامتحان")
+    p.errors("تمرين الأمراض العملي")
 
 # ---------------- التشغيل ----------------
 def main():

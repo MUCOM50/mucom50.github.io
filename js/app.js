@@ -711,7 +711,7 @@ function renderFeed() {
   S.arch = false; S.cat = "all"; S.q = ""; // كل مرة ترجع للرئيسية: التبليغات الحالية بس
   $("#view").innerHTML = `<section class="feed">
     ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${ctlNote()}${greeting()}
-    ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div><div class="ns-i" id="newcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
+    ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="pxcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div><div class="ns-i" id="newcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
     <div id="annsec">
     <div class="feed-h"><h2 id="fh-t">📣 التبليغات</h2><span class="fh-r"><button class="fh-back" id="fh-back" type="button" hidden>› رجوع</button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث بكل التبليغات">${icon.search}</button></span></div>
     <div class="search" id="fsearch" hidden>${icon.search}<input id="q" type="search" placeholder="ابحث بكل التبليغات"></div>
@@ -723,7 +723,7 @@ function renderFeed() {
     ${funShell()}`}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
   else { bindNotifBanner(); if (!ctlOff("fun")) renderFun();
-    Promise.allSettled([import("./spot.js").then((m) => m.hubCard($("#prcard"))), import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard"))), import("./whatsnew.js").then((m) => m.card($("#newcard")))]).then(nowStrip); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
+    Promise.allSettled([import("./spot.js").then((m) => m.hubCard($("#prcard"))), import("./pathx.js").then((m) => m.homeCard($("#pxcard"))), import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard"))), import("./whatsnew.js").then((m) => m.card($("#newcard")))]).then(nowStrip); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   // البحث يدوّر بكل التبليغات (الحالية والسابقة)
   $("#fh-q").onclick = () => { const f = $("#fsearch"); f.hidden = !f.hidden; if (!f.hidden) { S.arch = true; renderFeedList(); $("#q").focus(); } else if (S.q) { S.q = ""; $("#q").value = ""; renderFeedList(); } };

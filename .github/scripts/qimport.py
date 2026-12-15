@@ -177,6 +177,28 @@ if SP:
         db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "spot_set", "target": sid_,
                                     "detail": f"محاكي المحطات: {len(L1)} Spot · {len(L2)} Oral · {len(L3)} Handling", "at": firestore.SERVER_TIMESTAMP})
         print("🧫 محاكي المحطات:", len(L1), "Spot ·", len(L2), "Oral ·", len(L3), "Handling ·", len(L4), "فيديو ·", len(HN), "مختبر بيه طبيعة أسئلة ·", len(FO), "بيه «أهم شي» ·", (f"🧫 بنچ {len(doc['bench']['tasks'])} مهام ·" if doc.get("bench") else ""), "الحجم", size // 1024, "KB")
+# 🔬 تمرين الأمراض العملي (طلب حسن 2026-12-15): qbank/_px_<id> = {id, title, topics, items} — نفس شكل js/pathx.js
+#   المحتوى من الملازم العملية بس. config/public.pxv = رقم نسخته (التلفون يحتفظ بيه لحد ما يتغيّر). السجل العام أعداد بس.
+PX = P.get("px")
+if PX:
+    import re as _re
+    pid, T, IT = str(PX.get("id") or ""), PX.get("topics") or [], PX.get("items") or []
+    okT = lambda t: isinstance(t, dict) and _re.match(r"^[a-z]{2,8}$", str(t.get("k") or "")) and isinstance(t.get("n"), str) and 0 < len(t["n"]) <= 60 and t.get("h") in (0, 1) and len(str(t.get("re") or "")) <= 80
+    okQ = lambda q: isinstance(q, list) and 3 <= len(q) <= 4 and all(isinstance(z, str) and 0 < len(z) <= 1500 for z in q[:3])
+    okI = lambda x: isinstance(x, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(x.get("id") or "")) and isinstance(x.get("n"), str) and 0 < len(x["n"]) <= 120 \
+        and all(isinstance(x.get(k, ""), str) and len(x.get(k, "")) <= 1500 for k in ("i", "g", "m", "c", "x")) and all(okQ(q) for q in x.get("q") or [])
+    if not _re.match(r"^[a-z0-9]{2,12}$", pid) or not T or not IT or not all(okT(t) for t in T) or not all(okI(x) for x in IT) \
+            or len({x["id"] for x in IT}) != len(IT) or {x.get("t") for x in IT} - {t["k"] for t in T}:
+        print("🔬 ملف تمرين الأمراض مو سليم — ما انكتب شي")
+    else:
+        doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "topics": T, "items": IT}
+        if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
+        else:
+            db.document(f"qbank/_px_{pid}").set({**doc, "updatedAt": firestore.SERVER_TIMESTAMP})
+            db.document("config/public").set({"pxv": v}, merge=True)
+            db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_set", "target": pid,
+                                        "detail": f"تمرين الأمراض العملي: {len(IT)} حالة · {len(T)} موضوع", "at": firestore.SERVER_TIMESTAMP})
+            print("🔬 تمرين الأمراض العملي:", len(IT), "حالة ·", len(T), "موضوع")
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
 #   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)
@@ -213,7 +235,8 @@ if SC:
         # ids الحالية تنكتب ويّا القاعدة دائماً: التلفونات اللي على نسخة قديمة تقراها (الجديدة تمشي بالقاعدة)
         sd = {"s": sid, "k": kind, "c": sec, "ids": inc, **({"xn": sorted(skipN)} if auto and skipN else {}), **({"xre": str(op["skip_re"])[:80]} if auto and op.get("skip_re") else {})}
         scopes[key] = {"secs": [sd], "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}),
-                       **({"spot": str(op["spot"])} if re.match(r"^[a-z0-9]{2,12}$", str(op.get("spot") or "")) else {}), "by": "الممثلية"}
+                       **({"spot": str(op["spot"])} if re.match(r"^[a-z0-9]{2,12}$", str(op.get("spot") or "")) else {}),
+                       **({"px": str(op["px"])} if re.match(r"^[a-z0-9]{2,12}$", str(op.get("px") or "")) else {}), "by": "الممثلية"}
         for k in op.get("drop") or []:
             if k != key: scopes.pop(k, None)
         did.append((key, len(inc), auto))

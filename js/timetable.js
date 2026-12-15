@@ -194,7 +194,8 @@ export async function examsFor(sub = S.profile && S.profile.subgroup) {
     const st = parse(e.start), en = parse(e.end), x = { ...e, st, en, multi: e.start !== e.end };
     // e.all = كل الدفعة تمتحن بيوم واحد (مو كل كروب بيوم مختبره — حسن 2026-12-11: الأمراض العملي 21/12).
     //   الساعة اختيارية (e.s/e.e)؛ بدونها يبين اليوم بس، وينتهي 2 الظهر.
-    if (e.all) { if (e.s != null && e.e != null) x.my = { date: st, s: e.s, e: e.e, lab: LAB_NAME[e.lab] || "", all: true }; }
+    //   e.t (اختياري): الوقت كنص بدل «9:00–2:00» — مثلاً «9:00 الصبح (مبدئي) · كل الدفعة بالمجاميع» (الأمراض العملي 21/12، حسن 15/12)
+    if (e.all) { if (e.s != null && e.e != null) x.my = { date: st, s: e.s, e: e.e, lab: LAB_NAME[e.lab] || "", all: true, ...slotLbl(e, e) }; }
     else if (T && sub) {
       // امتحان بوقت المختبر: يوم الطالب وساعته من الجدول — بس إذا يطيح ضمن أيام الامتحان.
       //   (امتحان «الاثنين–الأربعاء» ومختبرك الأحد أو الخميس = ما نخمّن؛ يبين المدى لحد ما ينكتب موعد كروبك بـ ovr)

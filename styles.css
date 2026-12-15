@@ -5629,3 +5629,121 @@ html[data-skin=norvixo] .evb-foot .btn{background:transparent;color:var(--nv-w);
 .ctl-a .ctl-warn{color:var(--urgent);font-size:.84rem}
 .ctl-a .ctl-q{padding:8px 10px;border-radius:10px;background:var(--exams-soft);color:var(--ink)}
 .ctl-a .field{margin:4px 0}
+
+/* ---------- 🔬 الأمراض العملي (js/pathx.js) — ألوان من المتغيرات بس (كل الأشكال) ---------- */
+.pxh h2,.pxc h2,.pxd h2,.pxm h2{margin:2px 0 6px}
+.pxh-sub{margin:0 0 12px;color:var(--ink-2);font-size:.9rem}.pxh-sub small{color:var(--muted)}
+.pxh-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pxh-g button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.pxh-g button i{font-style:normal;font-size:1.25rem}.pxh-g button b{font-size:.92rem}.pxh-g button small{color:var(--muted);font-size:.76rem;line-height:1.45}
+.pxh-g button:disabled{opacity:.55;cursor:default}.pxh-g button:not(:disabled):active{transform:scale(.98)}
+.pxh-how{margin:14px 0 8px;padding:12px 14px;border-radius:14px;background:var(--paper);border:1px solid var(--line)}
+.pxh-how h3{margin:0 0 6px;font-size:.92rem}.pxh-how ul{list-style:none;margin:0 0 8px;padding:0}
+.pxh-how li{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--line);font-size:.86rem}.pxh-how li:last-child{border-bottom:0}
+.pxh-how li b{flex:none;min-width:84px;color:var(--accent)}.pxh-how p{margin:6px 0 0;font-size:.86rem;line-height:1.6}
+.pxc-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pxc-h h2{flex:1;min-width:0}
+.pxc-t{margin:6px 0 4px}.pxc-s{margin:2px 0 8px}
+.pxi{border:1px solid var(--line);border-radius:14px;background:var(--card);margin:0 0 8px;overflow:hidden}
+.pxi summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:11px 12px;cursor:pointer;list-style:none}
+.pxi summary::-webkit-details-marker{display:none}
+.pxi summary b{font-size:.9rem;text-align:start}.pxi summary i{font-style:normal}.pxi summary small{width:100%;color:var(--muted);font-size:.74rem}
+.pxi[open] summary{border-bottom:1px solid var(--line)}
+.pxi>*:not(summary){margin-inline:12px}.pxi .row-actions{margin-bottom:10px}
+.pxi-i,.pxq-c{margin:10px 0 6px;padding:8px 10px;border-radius:10px;background:var(--paper);font-size:.86rem;line-height:1.55;text-align:left;overflow-wrap:anywhere}
+.pxi-i span{display:block;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.04em}
+.pxi-f{margin:8px 0}.pxi-f>span{display:block;color:var(--accent);font-size:.74rem;font-weight:600}
+.pxi-f p{margin:2px 0 0;font-size:.88rem;line-height:1.6;text-align:left;overflow-wrap:anywhere}
+.pxq-o{margin:6px 0;color:var(--exams);font-size:.8rem}
+.pxd-s{min-height:1.2em;margin:4px 0 8px;color:var(--muted);font-size:.82rem}
+.pxq-h{display:flex;align-items:center;gap:8px;margin:0 0 6px}.pxq-h small{color:var(--muted);font-size:.76rem}
+.pxv{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:.76rem;font-weight:700}
+.pxq-q{margin:6px 0 8px;font-size:.95rem;line-height:1.6;text-align:left;overflow-wrap:anywhere}.pxq-q b{color:var(--accent)}
+.pxq-w{width:100%;margin:0 0 8px}
+.pxq-a{margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.pxq-a>span{display:block;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.04em}
+.pxq-a p{margin:3px 0 0;font-size:.9rem;line-height:1.6;text-align:left;overflow-wrap:anywhere}
+.pxq-g{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.pxq-g .btn.on{outline:2px solid var(--accent);outline-offset:1px}
+.pxq-f{justify-content:space-between;margin-top:8px}
+.pxm-t{font-variant-numeric:tabular-nums;font-size:1rem;padding:3px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}.pxm-t.low{background:var(--urgent-soft);color:var(--urgent)}
+.pxm-l{list-style:none;margin:10px 0;padding:0}
+.pxm-q{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.pxm-s{margin:6px 0 4px}.pxm-s textarea{width:100%}
+.pxm-why{flex-basis:100%;color:var(--ink-2);font-size:.8rem;line-height:1.5}
+.pxm-r{margin:10px 0 4px}.pxm-sc{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}.pxm-sc b{font-size:1.4rem}.pxm-sc small{color:var(--muted)}
+.pxhc{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);box-sizing:border-box}
+.pxhc-t b{display:block;font-size:.95rem}.pxhc-t small{color:var(--muted);font-size:.78rem}
+.pxhc-b{display:flex;gap:6px;flex-wrap:wrap}
+.pxhc-b button{flex:1 1 0;min-width:0;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit;font-size:.8rem;cursor:pointer;white-space:nowrap}
+
+/* ---------- 🏛️ قاعة الامتحان (js/pxhall.js) — قاعة مظلمة وشاشة عرض (نفسها بكل الأشكال)؛ ورقة الإجابة بمتغيرات الشكل ---------- */
+body.pxhall-on{overflow:hidden}
+.pxhall{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:#0b0b0d;color:#f1efe9;transition:opacity .25s}
+html[data-skin=norvixo] .pxhall,html[data-skin=babylon] .pxhall{background:#0b0b0d;color:#f1efe9}
+.pxhall.out{opacity:0;pointer-events:none}
+.pxhall .pxh-stage{position:relative;flex:1 1 auto;min-height:44vh;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,#2a2b30 0%,#121215 55%,#0b0b0d 100%)}
+html[data-skin=norvixo] .pxhall .pxh-stage,html[data-skin=babylon] .pxhall .pxh-stage{background:radial-gradient(120% 90% at 50% 30%,#2a2b30 0%,#121215 55%,#0b0b0d 100%)}
+.pxhall.flat .pxh-stage::before{content:"";position:absolute;left:50%;top:-8%;width:150%;height:80%;transform:translateX(-50%);background:radial-gradient(50% 60% at 50% 0%,rgba(205,220,255,.10),transparent 70%);pointer-events:none}
+.pxhall.flat .pxh-stage::after{content:"";position:absolute;left:-4%;right:-4%;bottom:0;height:24%;background:radial-gradient(18px 13px at 50% 100%,#1c2232 92%,transparent 100%) 0 0/46px 30px repeat-x,radial-gradient(22px 15px at 50% 100%,#161b28 92%,transparent 100%) 20px 34px/54px 36px repeat-x,linear-gradient(transparent 0 44%,#0d0f15 44%);opacity:.95;pointer-events:none}
+html[data-skin=norvixo] .pxhall.flat .pxh-stage::after,html[data-skin=babylon] .pxhall.flat .pxh-stage::after{opacity:.95}
+.pxhall .pxh-cv{position:absolute;inset:0;width:100%;height:100%;z-index:1;touch-action:none}
+.pxhall.flat .pxh-cv{display:none}
+.pxhall .pxh-scr{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;z-index:0;background:#fbfbf8;color:#16171a;overflow:hidden;visibility:hidden}
+html[data-skin=norvixo] .pxhall .pxh-scr,html[data-skin=babylon] .pxhall .pxh-scr{background:#fbfbf8;color:#16171a}
+.pxhall:not(.flat):not(.read) .pxh-scr::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 120% at 50% 40%,rgba(255,255,255,0) 58%,rgba(30,34,48,.14) 100%)}
+.pxhall:not(.flat):not(.read) .pxh-scr .sl{color:#23252b}
+.pxhall.flat .pxh-scr{z-index:2;box-shadow:0 0 0 7px #050506,0 18px 60px rgba(180,200,255,.16);cursor:zoom-in}
+.pxhall.read .pxh-scr{z-index:3;box-shadow:0 0 0 6px #050506,0 0 0 100vmax rgba(5,5,7,.78);cursor:zoom-out}
+.pxhall .pxh-stage.blink .pxh-scr{animation:pxhBlink .32s ease-out}
+@keyframes pxhBlink{0%{filter:brightness(.15)}100%{filter:none}}
+.pxhall .sl{height:100%;box-sizing:border-box;padding:22px 30px 26px;font-family:Arial,"Helvetica Neue",Roboto,sans-serif;font-size:27px;line-height:1.32;text-align:left;position:relative;display:flex;flex-direction:column;gap:12px}
+.pxhall .sl-h{display:flex;align-items:baseline;gap:14px;border-bottom:3px solid #8a1c2b;padding-bottom:6px}
+html[data-skin=norvixo] .pxhall .sl-h,html[data-skin=babylon] .pxhall .sl-h{border-bottom-color:#8a1c2b}
+.pxhall .sl-h b{font-size:1.5em;color:#8a1c2b}.pxhall .sl-h span{font-size:.7em;color:#555;letter-spacing:.06em;text-transform:uppercase}
+html[data-skin=norvixo] .pxhall .sl-h b,html[data-skin=babylon] .pxhall .sl-h b{color:#8a1c2b}
+.pxhall .sl-ctx{background:#eef0f3;border-left:5px solid #2b4c9a;padding:8px 12px;border-radius:4px}
+html[data-skin=norvixo] .pxhall .sl-ctx,html[data-skin=babylon] .pxhall .sl-ctx{background:#eef0f3;border-left-color:#2b4c9a}
+.pxhall .sl-ctx i{display:block;font-style:normal;font-size:.6em;letter-spacing:.08em;text-transform:uppercase;color:#2b4c9a;font-weight:700}
+.pxhall .sl-ctx p{margin:2px 0 0}
+.pxhall .sl-img{max-height:58%;max-width:100%;object-fit:contain;align-self:center}
+.pxhall .sl-q{margin:0;padding-left:1.3em}.pxhall .sl-q li{margin:0 0 4px}
+.pxhall .sl-n{position:absolute;right:16px;bottom:8px;font-size:.55em;color:#888}
+.pxhall .sl-0{justify-content:center;align-items:center;text-align:center;background:linear-gradient(160deg,#fbfbf8 60%,#efe9e0)}
+html[data-skin=norvixo] .pxhall .sl-0,html[data-skin=babylon] .pxhall .sl-0{background:linear-gradient(160deg,#fbfbf8 60%,#efe9e0)}
+.pxhall .sl-0 h1{margin:0;font-size:1.8em;color:#8a1c2b}.pxhall .sl-k{margin:0;font-size:.55em;letter-spacing:.18em;color:#666}.pxhall .sl-s{margin:0;font-size:.75em;color:#444}
+.pxhall .pxh-hud{position:absolute;top:0;left:0;right:0;z-index:4;display:flex;align-items:center;gap:6px;padding:calc(var(--safe-t) + 8px) 10px 8px;background:linear-gradient(rgba(5,5,7,.75),rgba(5,5,7,0));pointer-events:none}
+.pxhall .pxh-hud>*{pointer-events:auto}
+.pxhall .pxh-hud button{flex:none;min-width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(20,20,24,.6);color:#f1efe9;font:inherit;font-size:.95rem;cursor:pointer;padding:0 8px}
+html[data-skin=norvixo] .pxhall .pxh-hud button,html[data-skin=babylon] .pxhall .pxh-hud button{background:rgba(20,20,24,.6);color:#f1efe9;border-color:rgba(255,255,255,.18)}
+.pxhall .pxh-hud .on{background:rgba(255,255,255,.2)}
+.pxhall .pxh-tt,.pxhall .pxh-st{font-variant-numeric:tabular-nums;font-size:.86rem;padding:4px 10px;border-radius:99px;background:rgba(20,20,24,.6);white-space:nowrap}
+.pxhall .pxh-tt:empty,.pxhall .pxh-st:empty{display:none}
+.pxhall .pxh-tt{margin-inline-start:auto}.pxhall .pxh-hud .low{background:rgba(180,35,24,.78)}
+.pxhall .pxh-nav{position:absolute;bottom:10px;left:0;right:0;z-index:4;display:flex;justify-content:space-between;padding:0 10px;pointer-events:none}
+.pxhall .pxh-nav[hidden]{display:none}
+.pxhall .pxh-nav button{pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(20,20,24,.65);color:#fff;font-size:1.4rem;cursor:pointer}
+.pxhall .pxh-sheet{position:relative;z-index:5;flex:0 0 auto;max-height:47vh;display:flex;flex-direction:column;background:var(--card);color:var(--ink);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.35);padding:10px 14px calc(var(--safe-b) + 10px);transition:max-height .25s}
+.pxhall.min .pxh-sheet{max-height:118px}
+.pxhall .pxh-sheet header{display:flex;align-items:center;gap:8px;margin-bottom:6px}.pxhall .pxh-sheet header small{flex:1;color:var(--muted);font-size:.74rem;text-align:start}
+.pxhall .pxh-min{border:0;background:none;color:var(--muted);font-size:1.1rem;cursor:pointer;padding:4px 8px}.pxhall.min .pxh-min{transform:rotate(180deg)}
+.pxhall .pxh-ans{overflow:auto;flex:1 1 auto;min-height:0;padding-bottom:6px;overscroll-behavior:contain;scrollbar-width:thin}
+.pxhall .pxh-q{display:grid;grid-template-columns:36px 1fr;gap:4px 8px;align-items:start;padding:7px 0;border-bottom:1px dashed var(--line)}
+.pxhall .pxh-q>b{grid-row:span 3;color:var(--muted);font-size:.85rem;padding-top:6px}
+.pxhall .pxh-q.now>b{color:var(--accent)}.pxhall .pxh-q.off{opacity:.38}
+.pxhall .pxh-q label{display:flex;gap:6px;align-items:flex-end}.pxhall .pxh-q label>span:first-child{padding-bottom:10px;font-size:.82rem;color:var(--muted)}
+.pxhall .pxh-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pxhall .pxh-sq{display:block;text-align:left;font-size:.74rem;line-height:1.35;color:var(--muted);padding:0 6px}.pxhall .pxh-sq:empty{display:none}
+.pxhall .pxh-q.now .pxh-sq{color:var(--ink-2)}
+.pxhall .pxh-q textarea{width:100%;min-height:38px;resize:none;font:inherit;font-size:.9rem;line-height:1.45;padding:8px 10px;overflow-y:hidden}
+.pxhall .pxh-in p{margin:4px 0 10px;font-size:.9rem;color:var(--ink-2)}
+.pxhall .pxh-m{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:12px;margin:0 0 8px;cursor:pointer}
+.pxhall .pxh-m b{display:block;font-size:.9rem}.pxhall .pxh-m small{color:var(--muted);font-size:.78rem}
+.pxhall .pxh-end{margin-top:6px}.pxhall .pxh-end[hidden]{display:none}
+/* بالعرض (تلفون مايل، آيباد، لابتوب): الشاشة جنب ورقة الإجابة */
+@media (min-aspect-ratio:5/4) and (min-height:300px){
+  .pxhall{flex-direction:row}
+  .pxhall .pxh-stage{min-height:0}
+  .pxhall .pxh-sheet{max-height:none;height:100%;width:min(380px,40vw);box-sizing:border-box;border-radius:0;box-shadow:0 0 30px rgba(0,0,0,.35);padding-top:calc(var(--safe-t) + 10px)}
+  .pxhall .pxh-min{display:none}
+}
+@media (prefers-reduced-motion:reduce){.pxhall .pxh-stage.blink .pxh-scr{animation:none}}
+body.pxhall-on #toast{z-index:80}

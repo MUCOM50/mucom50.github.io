@@ -71,7 +71,7 @@ def exam_msgs(exams, today):
     if first:
         def line(e):
             if e.get("end", tm) != tm: return f"{e['title']} — يبدي باچر ولحد {dm(e['end'])}، كل كروب بيومه (شوف «دراستي»)"
-            return f"{e['title']} — كل الدفعة" if e.get("all") else f"{e['title']} — شوف موعد كروبك بـ«دراستي»"
+            return f"{e['title']} — كل الدفعة{(' · ' + e['ts']) if e.get('ts') else ''}" if e.get("all") else f"{e['title']} — شوف موعد كروبك بـ«دراستي»"
         title = f"⏰ باچر امتحان {first[0]['title']}" if len(first) == 1 else f"⏰ باچر عدكم {len(first)} امتحانات"
         body = " · ".join(line(e) for e in first)[:220] + " — موفقين 🤍"
         out.append(("t_all", title, body, "exam-" + tm))

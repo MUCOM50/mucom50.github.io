@@ -5,7 +5,7 @@
 - 🤖 مواده تنفحص وحدها بكل نشر (`sitecheck.py` يشغّل `.github/scripts/constitution.py`) — اللي يفشل ما ينشر. قبل الـ push: `python3 .github/scripts/constitution.py --base origin/main`.
 - 🧪 **التجربة (م21، من 12/13):** `sitecheck.py` يشغّل `.github/scripts/trial.py` — Chrome حقيقي بحجم التلفون يمشي رحلات الطالب والممثل (ذكاء اصطناعي وهمي، وأي طلب لبرّا الجهاز مسدود). قبل الـ push: `python3 .github/scripts/trial.py` (أو `--only bank,ospe --shots /tmp/t` للقطات).
   - ميزة جديدة = رحلتها بـ `trial.py` (`@journey`) بنفس الـ commit. ملف JS جديد = سطره بـ `COVER` (رحلة أو `"load"`)، وإلا م21 يفشل.
-  - الرحلات (26، 12/15): tabs، load، bank، ospe، slots، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon، norvixo، ctl. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
+  - الرحلات (27، 12/15): tabs، load، bank، ospe، slots، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon، norvixo، ctl، px. أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
   - محتوى التجربة مخترع («Trial …»): لا أسئلة حقيقية ولا أسماء.
 - 👀 مواده (الخصوصية ويا الذكاء الاصطناعي، المقبولين، القراءات، التلفون، اللغة، الربط، الدقة، الملكية، موافقة حسن) راجعها بنفسك قبل الـ commit.
 - الدستور يعدّله حسن بس. مادة 🤖 جديدة = فحصها بنفس الـ commit. الاستثناء المؤقت بجدول الدستور بموافقة حسن.
@@ -20,6 +20,7 @@
   - GitHub Actions: health، push (FCM)، النسخ الاحتياطية، isle، qimport، build_static، rules-*، auto (أتمتة «المتحكم»).
   - «🎛️ المتحكم» (`js/ctl.js` + «🤖 مساعد الإدارة» `js/opsai.js` + `.github/scripts/auto.py`).
   - بنك الأسئلة (المحتوى والاستيراد).
+  - 🔬 تمرين الأمراض العملي `js/pathx.js` (محتواه `qbank/_px_<id>` بالاستيراد المشفّر `px`، ورقمه `config/public.pxv`؛ يطلع من «مادة الامتحان» `scope.px` وبطاقة «مهم هسة» `#pxcard`)، وامتحانه التجريبي بـ🏛️ «قاعة الامتحان» `js/pxhall.js` (قاعة 3D والسؤال على الداتا شو؛ `open({slides, run, save, onEnd, onList})` — تنفع لأي امتحان عملي بشرائح، وبيها `img` للصور).
   - جزيرة الكنز (`js/zisland.js` + `.github/scripts/isle.py`).
   - الإدارة والتبليغات.
   - «دفتري» (الكتابة على الملازم والدفاتر + «مكتبتي»): `js/reader.js`، `inklib.js`، `inkdb.js`، `inkgeo.js`، `inkpdf.js`، `write.js`، `ink.css`، وصفحة `/write/` المستقلة. كلها بالتلفون (IndexedDB `mucom50-reader`)، ولا شي على Firebase.

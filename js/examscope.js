@@ -42,7 +42,9 @@ export async function openExamScope(x, fmtWhen) {
   const b = openSheet(`<div class="es"><div class="skel"></div></div>`, "full");
   const st = await scopeStatus(x);
   const box = $(".es", b);
-  const head = `<p class="muted small">مادة الامتحان · Week ${x.week}</p><h2 dir="ltr" style="text-align:start">${esc(x.title)}</h2><p class="muted">${esc(fmtWhen(x))}</p>`;
+  const px = ((await getScopes().catch(() => ({})))[examKey(x)] || {}).px; // 🔬 تمرين الأمراض العملي (js/pathx.js) — يطلع حتى لو بعده ما تحددت المحاضرات
+  const pxBtn = px ? `<button class="es-spot" id="es-px"><i>🔬</i><span><b>تمرين الامتحان العملي</b><small>الـ Commons · Short essay · امتحان تجريبي 12 سؤال</small></span><em>‹</em></button>` : "";
+  const head = `<p class="muted small">مادة الامتحان · Week ${x.week}</p><h2 dir="ltr" style="text-align:start">${esc(x.title)}</h2><p class="muted">${esc(fmtWhen(x))}</p>${pxBtn}`;
   if (!st) {
     box.innerHTML = `${head}<div class="attn-ok">الكادر بعده ما حدد مادة هالامتحان.</div>${isStaff() ? `<button class="btn primary block mt" id="es-edit">✏️ حدد مادة الامتحان</button>` : ""}`;
   } else {
@@ -66,6 +68,7 @@ export async function openExamScope(x, fmtWhen) {
     $$("[data-l]", box).forEach((li) => (li.onclick = async () => (await import("./lectures.js")).openLectureById(li.dataset.l)));
   }
   const ed = $("#es-edit", box); if (ed) ed.onclick = () => editScope(x, fmtWhen);
+  const pb = $("#es-px", box); if (pb) pb.onclick = async () => (await import("./pathx.js")).open(px);
 }
 
 /* ---------- الكادر: تحديد الأقسام الداخلة بالامتحان ---------- */
@@ -111,7 +114,7 @@ async function editScope(x, fmtWhen) {
       return { s, k, c: c.join("|"), ...(r ? { ...(r.xn ? { xn: r.xn } : {}), ...(r.xre ? { xre: r.xre } : {}) } : {}), ...(only[p] ? { ids: [...only[p]] } : {}) }; });
     try {
       const all = await getScopes();
-      all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), ...(Array.isArray(cur.fmt) && cur.fmt.length ? { fmt: cur.fmt } : {}), ...(cur.spot ? { spot: cur.spot } : {}), by: S.profile.name }; // شكل الامتحان والمحاكي (من الاستيراد) يبقون
+      all[examKey(x)] = { secs, note: $("#esn", b).value.trim(), ...(Array.isArray(cur.fmt) && cur.fmt.length ? { fmt: cur.fmt } : {}), ...(cur.spot ? { spot: cur.spot } : {}), ...(cur.px ? { px: cur.px } : {}), by: S.profile.name }; // شكل الامتحان والمحاكي (من الاستيراد) يبقون
       await S.api.set("site/examScope", { scopes: all, updatedAt: NOW });
       audit("exam_scope", examKey(x), `${pl(secs.length, "قسم")}`); toast("انحفظت مادة الامتحان ✓"); closeSheet();
       setTimeout(() => openExamScope(x, fmtWhen), 300);
