@@ -1072,7 +1072,11 @@ def j_norvixo(B, ctx):
     p.wait("document.querySelector('.nvx-intro .ni-skip')", 8, "مقدمة NORVIXO ما طلعت"); p.click(".nvx-intro .ni-skip", "«تخطّي»"); p.wait("!document.querySelector('.nvx-intro')", 6, "المقدمة ما انسدت")
     if not p.js("(async () => { const F = await import('/js/nvxfile.js'); return (await F.weekData(F.lastWeek())).any; })()"): raise TrialError("بيانات التجربة: وقت الأسبوع اللي فات ما انحفظ بالزون")
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية (الجمعة)")
-    p.wait("document.querySelector('.nvx-home .nvw .nvw-seal') && /SEALED/.test(document.querySelector('.nvx-home .nvw').textContent)", 20, "ظرف الأسبوع ما وصل يوم الجمعة")
+    p.wait("document.querySelector('.nvx-home .nvb .nvb-go')", 25, "«ملف اليوم» ما خلص يوم الجمعة (الرئيسية بـ NORVIXO)")
+    try: p.wait("document.querySelector('.nvx-home .nvw .nvw-seal') && /SEALED/.test(document.querySelector('.nvx-home .nvw').textContent)", 20, "ظرف الأسبوع ما وصل يوم الجمعة")
+    except TrialError:
+        dg = p.js("(async () => { const F = await import('/js/nvxfile.js'), ws = F.lastWeek(), d = await F.weekData(ws); return { any: d.any, secs: d.secs, opened: F.weekOpened(ws), skin: document.documentElement.dataset.skin, homes: document.querySelectorAll('.nvx-home').length, kids: [...document.querySelectorAll('.nvx-home > *')].map((x) => x.className).join(',') }; })()")
+        raise TrialError(f"ظرف الأسبوع ما وصل يوم الجمعة — {dg}")
     p.click(".nvx-home .nvw", "ظرف الأسبوع"); p.wait("document.querySelectorAll('#sheet-root.open .nvw-strip span').length === 7 && document.querySelectorAll('#sheet-root.open .nvw-g div').length === 4 && /1س 45د/.test(document.querySelector('#sheet-root.open .nvw-g').textContent)", 8, "ملف الأسبوع ناقص (7 أيام، 4 أرقام، 1س 45د)")
     p.no_scroll("ملف الأسبوع"); p.shot("nvx_week"); close_sheet(p)
     p.click('[data-tab="qbank"]'); view_ready(p, "البنك"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
