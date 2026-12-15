@@ -15,7 +15,7 @@ const dm = (t) => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.g
 const mins = (secs) => Math.round((secs || 0) / 60);
 const hm = (secs) => { const m = mins(secs); return m >= 60 ? `${Math.floor(m / 60)}س${m % 60 ? ` ${m % 60}د` : ""}` : `${m}د`; };
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
-const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"], DSH = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 const LSg = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
 const LSs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const tab = (t) => { const b = document.querySelector(`.tabs [data-tab="${t}"]`); if (b) b.click(); else if (window.__goTab) window.__goTab(t); };
@@ -104,7 +104,7 @@ export async function weekData(ws) {
   const [z, qb, lec] = await Promise.all([zone().catch(() => null), import("./qbank.js").then((m) => m.dayStats()).catch(() => ({ days: {}, okd: {}, okSince: 0 })), lecBrief()]);
   const days = Array.from({ length: 7 }, (_, i) => {
     const t = ws + i * DAY + DAY / 2, k = new Date(t).toDateString();
-    return { t, d: DAYS[new Date(t + BG).getUTCDay()], secs: z ? z.daySecs(t) : 0, q: +(qb.days || {})[k] || 0, ok: +(qb.okd || {})[k] || 0 };
+    return { t, d: DAYS[new Date(t + BG).getUTCDay()], ds: DSH[new Date(t + BG).getUTCDay()], secs: z ? z.daySecs(t) : 0, q: +(qb.days || {})[k] || 0, ok: +(qb.okd || {})[k] || 0 };
   });
   const secs = days.reduce((a, x) => a + x.secs, 0), q = days.reduce((a, x) => a + x.q, 0), ok = days.reduce((a, x) => a + x.ok, 0);
   const acc = qb.okSince && qb.okSince <= ws && q ? Math.round((ok / q) * 100) : null;
@@ -135,7 +135,7 @@ export async function openWeek(ws = lastWeek()) {
   const max = Math.max(1, ...d.days.map((x) => x.secs));
   el.innerHTML = `<div class="nvx-k" dir="ltr"><span>WEEK ${d.no} · ${dm(ws)}–${dm(ws + 6 * DAY)}</span><b>FILE OPENED</b></div>
     <h2>ملف الأسبوع</h2>
-    <div class="nvw-strip" dir="rtl" aria-label="الأيام">${d.days.map((x) => `<span class="${x.secs >= 20 * 60 ? "lit" : x.secs ? "dim" : ""}" title="${esc(x.d)}: ${hm(x.secs)}"><i style="height:${Math.round((x.secs / max) * 100)}%"></i><b>${esc(x.d.slice(0, 2))}</b></span>`).join("")}</div>
+    <div class="nvw-strip" dir="rtl" aria-label="الأيام">${d.days.map((x) => `<span class="${x.secs >= 20 * 60 ? "lit" : x.secs ? "dim" : ""}" title="${esc(x.d)}: ${hm(x.secs)}"><i style="height:${Math.round((x.secs / max) * 100)}%"></i><b>${esc(x.ds)}</b></span>`).join("")}</div>
     <div class="nvw-g">
       <div><b>${hm(d.secs)}</b><small>وقت الدراسة</small></div>
       <div><b>${d.q}</b><small>سؤال حليته</small></div>

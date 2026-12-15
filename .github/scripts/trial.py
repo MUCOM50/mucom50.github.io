@@ -1069,7 +1069,7 @@ def j_norvixo(B, ctx):
     p.js("""(async () => { const F = await import('/js/nvxfile.js'), Z = await import('/js/zonecore.js'); const ws = F.lastWeek();
         Z.addTime(2700, 'trial', ws + 864e5 + 5 * 36e5); Z.addTime(3600, 'trial', ws + 3 * 864e5 + 5 * 36e5); Z.save();
         localStorage.setItem('mucom50.nvx.intro', new Date().toLocaleDateString('en-CA')); localStorage.setItem('mucom50.nvx.snd', '0'); (await import('/js/skin.js')).setSkin('norvixo'); return 1; })()""")
-    if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")
+    p.wait("document.querySelector('.nvx-intro .ni-skip')", 8, "مقدمة NORVIXO ما طلعت"); p.click(".nvx-intro .ni-skip", "«تخطّي»"); p.wait("!document.querySelector('.nvx-intro')", 6, "المقدمة ما انسدت")
     if not p.js("(async () => { const F = await import('/js/nvxfile.js'); return (await F.weekData(F.lastWeek())).any; })()"): raise TrialError("بيانات التجربة: وقت الأسبوع اللي فات ما انحفظ بالزون")
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية (الجمعة)")
     p.wait("document.querySelector('.nvx-home .nvw .nvw-seal') && /SEALED/.test(document.querySelector('.nvx-home .nvw').textContent)", 20, "ظرف الأسبوع ما وصل يوم الجمعة")

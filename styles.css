@@ -5499,7 +5499,7 @@ html[data-skin=norvixo] .qz-end.reel .ring,html[data-skin=norvixo] .qz-end.reel>
 .nvw-strip span{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:78px;border-radius:3px;background:#1C1C20;overflow:hidden}
 .nvw-strip i{display:block;background:#F2F1EE;opacity:.18}
 .nvw-strip span.dim i{opacity:.4}.nvw-strip span.lit i{opacity:.9}
-.nvw-strip b{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:.6rem;color:#C8C7C3;mix-blend-mode:difference}
+.nvw-strip b{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:.55rem;color:#C8C7C3;mix-blend-mode:difference;white-space:nowrap;overflow:hidden}
 .nvw-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
 .nvw-g div{padding:12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--nv-l)}
 .nvw-g b{display:block;font-size:1.5rem;font-weight:300;line-height:1.2;color:var(--nv-w)}
