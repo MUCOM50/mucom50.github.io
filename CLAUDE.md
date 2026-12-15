@@ -20,7 +20,7 @@
   - GitHub Actions: health، push (FCM)، النسخ الاحتياطية، isle، qimport، build_static، rules-*، auto (أتمتة «المتحكم»).
   - «🎛️ المتحكم» (`js/ctl.js` + «🤖 مساعد الإدارة» `js/opsai.js` + `.github/scripts/auto.py`).
   - بنك الأسئلة (المحتوى والاستيراد).
-  - 🔬 تمرين الأمراض العملي `js/pathx.js` (محتواه `qbank/_px_<id>` بالاستيراد المشفّر `px`، ورقمه `config/public.pxv`؛ يطلع من «مادة الامتحان» `scope.px` وبطاقة «مهم هسة» `#pxcard`)، وامتحانه التجريبي بـ🏛️ «قاعة الامتحان» `js/pxhall.js` (قاعة 3D والسؤال على الداتا شو؛ `open({slides, run, save, onEnd, onList})` — تنفع لأي امتحان عملي بشرائح، وبيها `img` للصور).
+  - 🔬 خانة امتحان الأمراض العملي `js/pathx.js` (مثل خانة المايكرو `spot.js` وبنفس أصناف `px-*`/`stn-*` + `pk-*`: اقرأ المختبر، Spot بمراجعة متباعدة، Short essay، بطاقات، قارن وميّز، الخطة، الجاهزية — كلها بالتلفون؛ مكانها بالرئيسية والزون («اليوم» `#zx-px` وغرفة «المختبر») و«مادة الامتحان»؛ محتواه `qbank/_px_<id>` بالاستيراد المشفّر `px`، ورقمه `config/public.pxv`؛ يطلع من «مادة الامتحان» `scope.px` وبطاقة «مهم هسة» `#pxcard`)، وامتحانه التجريبي بـ🏛️ «قاعة الامتحان» `js/pxhall.js` (قاعة 3D والسؤال على الداتا شو؛ `open({slides, run, save, onEnd, onList})` — تنفع لأي امتحان عملي بشرائح، وبيها `img` للصور).
   - جزيرة الكنز (`js/zisland.js` + `.github/scripts/isle.py`).
   - الإدارة والتبليغات.
   - «دفتري» (الكتابة على الملازم والدفاتر + «مكتبتي»): `js/reader.js`، `inklib.js`، `inkdb.js`، `inkgeo.js`، `inkpdf.js`، `write.js`، `ink.css`، وصفحة `/write/` المستقلة. كلها بالتلفون (IndexedDB `mucom50-reader`)، ولا شي على Firebase.

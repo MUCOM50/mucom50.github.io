@@ -284,7 +284,7 @@ function show(i) {
   } else {
     const s = H.slides[i];
     scr.innerHTML = `<div class="sl"><div class="sl-h"><b>Q${s.n}</b><span>${esc(s.histo ? "Histopathology" : "Haematology")}</span></div>
-      ${s.img ? `<img class="sl-img" src="${esc(s.img)}" alt="">` : s.ctx ? `<div class="sl-ctx"><i>${s.histo ? "Image" : "Case"}</i><p>${esc(s.ctx)}</p></div>` : ""}
+      ${s.img && s.ctx ? `<div class="sl-both"><img class="sl-img" src="${esc(s.img)}" alt=""><div class="sl-ctx"><i>Case</i><p>${esc(s.ctx)}</p></div></div>` : s.img ? `<img class="sl-img" src="${esc(s.img)}" alt="">` : s.ctx ? `<div class="sl-ctx"><i>${s.histo ? "Image" : "Case"}</i><p>${esc(s.ctx)}</p></div>` : ""}
       <ol class="sl-q" type="a">${s.subs.map((x) => `<li>${esc(x.q)}</li>`).join("")}</ol><span class="sl-n">${s.n} / ${H.slides.length}</span></div>`;
     fit(scr);
     if (prev !== i) { if (prev >= -1 && r.at) click(); flash(); }

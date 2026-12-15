@@ -95,6 +95,8 @@ export async function panel() {
         const SP = await import("./spot.js"), A = await SP.activeSpots().catch(() => []);
         if (A.length) res.eli = await (await import("./eli.js")).prefetch(A.map((x) => x.id));
       } catch {}
+      // 2أأ) 🔬 خانة امتحان الأمراض العملي (المحتوى كله بقراءة وحدة — بعدها كلها بالتلفون)
+      try { const PX = await import("./pathx.js"), a = await PX.activeExam().catch(() => null); if (a) { step("🔬 خانة امتحان الأمراض العملي", .4); await PX.load(a.px); } } catch {}
       // 2ب) «🔎 ليش؟» و🧒 الجاهز لأسئلة البنك (قراءة وحدة لكل حزمة، وبس اللي تغيّر من آخر مرة)
       try {
         const ids = q.ids || [];

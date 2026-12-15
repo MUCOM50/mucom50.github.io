@@ -532,14 +532,15 @@ export async function renderStudyTab(v) {
     if (k === "coach") return ZCTX ? import("./zcoach.js").then((m) => m.coachRoom(ZCTX)) : toast("لحظة — دا يجهّز بياناتك");
     if (k === "lab") {
       // 🧫 + محاكي محطات العملي (محادثة المنصة — js/spot.js) إذا امتحان جاي مادته بيها محاكي
-      const [hub, LB, sps] = await Promise.all([hubP, import("./zlab.js"), import("./spot.js").then((m) => m.activeSpots()).catch(() => [])]);
-      if (!hub && !sps.length) return LB.detective();
+      const [hub, LB, sps, pxa] = await Promise.all([hubP, import("./zlab.js"), import("./spot.js").then((m) => m.activeSpots()).catch(() => []), import("./pathx.js").then((m) => m.activeExam()).catch(() => null)]);   // + 🔬 خانة امتحان الأمراض العملي (محادثة المنصة — js/pathx.js)
+      if (!hub && !sps.length && !pxa) return LB.detective();
       const { openSheet, closeSheet } = await import("./ui.js");
       const s = openSheet(`<div class="form zx-room"><p class="zx-mk">${zi("lab", 16)} <span>المختبر</span></p><h2>شنو تريد؟</h2>
         ${sps.map((x, i) => `<button class="zx-ro hot" data-l="sp${i}"><b>🧫 ${x.name ? esc(x.name) : `محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi>`}</b><small>${esc(x.sub || "صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling")}</small></button>`).join("")}
+        ${pxa ? `<button class="zx-ro hot" data-l="px"><b>🔬 خانة امتحان الأمراض العملي</b><small>شرح الملازم السبعة · Spot · Short essay · بطاقات · امتحان تجريبي بقاعة 3D</small></button>` : ""}
         <button class="zx-ro" data-l="det"><b>محقق السلايدات</b><small>سلايد حقيقي — حدد الطفيلي والطور واوصف الـ features</small></button>
         ${hub ? `<button class="zx-ro" data-l="hub"><b>${esc(hub.title)}</b><small>المايكروسكوب الحي، التوأم المخادع، دورات الحياة، الأسئلة</small></button>` : ""}</div>`);
-      $$("[data-l]", s).forEach((x) => (x.onclick = () => { const l = x.dataset.l; closeSheet(); setTimeout(() => (l === "det" ? LB.detective() : l === "hub" ? import("./examhub.js").then((m) => m.openHub("info")) : import("./spot.js").then((m) => m.openSpot(sps[+l.slice(2)].id))), 220); }));
+      $$("[data-l]", s).forEach((x) => (x.onclick = () => { const l = x.dataset.l; closeSheet(); setTimeout(() => (l === "px" ? import("./pathx.js").then((m) => m.open(pxa.px)) : l === "det" ? LB.detective() : l === "hub" ? import("./examhub.js").then((m) => m.openHub("info")) : import("./spot.js").then((m) => m.openSpot(sps[+l.slice(2)].id))), 220); }));
       return;
     }
   }));
@@ -568,6 +569,10 @@ export async function renderStudyTab(v) {
   import("./spot.js").then(async (SPm) => { const sp = await SPm.activeSpots(), el = $("#zx-spot", v); if (!sp.length || !el || !v.isConnected) return;
     el.innerHTML = sp.map((x, i) => `<button class="zx-spot" data-sp="${i}"><span>🧫</span><div><b>${x.name ? esc(x.name) : `محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi>`}</b><small>${esc(x.sub || "صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling")}</small></div><i>←</i></button>`).join("");
     $$("[data-sp]", el).forEach((b) => (b.onclick = () => SPm.openSpot(sp[+b.dataset.sp].id))); }).catch(() => {});
+  // 🔬 خانة امتحان الأمراض العملي (محادثة المنصة — js/pathx.js): بطاقة بـ«اليوم» لحد ما يخلص الامتحان (مكانها جنب #zx-spot حتى ما ينمسح)
+  import("./pathx.js").then(async (PXm) => { const a = await PXm.activeExam(), el = $("#zx-spot", v); if (!a || !el || !v.isConnected || $("#zx-px", v)) return;
+    el.insertAdjacentHTML("afterend", `<div id="zx-px"><button class="zx-spot" id="zx-pxb"><span>🔬</span><div><b>خانة امتحان الأمراض العملي</b><small>شرح الملازم السبعة · Spot · Short essay · بطاقات · امتحان تجريبي بقاعة 3D</small></div><i>←</i></button></div>`);
+    $("#zx-pxb", v).onclick = () => PXm.open(a.px); }).catch(() => {});
   // تشريح الامتحان: امتحان خلص قريب وبعد ما انشرح
   import("./zlab.js").then((LB) => { const pa = LB.pendingAutopsy(L)[0], el = $("#zx-ex", v); if (!pa || !el) return;
     el.insertAdjacentHTML("afterbegin", `<button class="zx-aut" id="zx-aut">${zi("exam", 20)}<div><b>شلون چان ${esc(pa.x.title)}؟</b><small>اكتب شنو إجا — المدرّب يقارنه بتحضيرك ويجهّزك للفاينل</small></div><i>←</i></button>`);

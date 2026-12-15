@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "pxk", at: "2026-12-15", i: "🔬", t: "خانة امتحان الأمراض العملي",
+    d: "خانة امتحان كاملة مثل خانة المايكرو وأكثر: شرح الملازم السبعة بالتفصيل وبصورها (Gross، Microscopic، السبب، ليش؟، الفخ)، Spot على صور الملازم، Short essay، بطاقات، جداول «قارن وميّز»، خطة لحد الامتحان، وامتحان تجريبي بقاعة 3D على الداتا شو.",
+    b: "افتح الخانة", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1"); } },
   { id: "nvx2", at: "2026-12-15", i: "🗄️", t: "NORVIXO: أضوى، وملفاتك صارت بالأرشيف",
     d: "صار أفتح (رمادي فحمي بدل الأسود)، واسم كل قسم ينكتب بآلة كاتبة ويّا شريط فلم. بالرئيسية «ملف اليوم» (امتحانك الجاي، الجديد، أغلاطك، ووقتك)، وكل جمعة ظرف مختوم بأسبوعك. وبالأرشيف شاشة عرض وآلة كاتبة ومكبّرة، وكل درج يطلّع كارت بملخص قسمه، ودرج «إنجازاتك» بالمحاضرات المختومة RECOVERED.",
     b: "ادخل الأرشيف", go: async () => { const s = await import("./skin.js"); if (s.skinNow() !== "norvixo") { s.setSkin("norvixo"); await s.nvxIntro("full"); } await s.enterArchive(); } },
@@ -61,9 +64,6 @@ export const NEW = [
     b: "جهّز", go: async () => (await import("./offline.js")).panel() },
   { id: "flag", at: "2026-12-13", i: "👎", t: "شرح غلط؟ بلّغ",
     d: "جنب أي شرح جاهز للدفعة زر «👎 غلط؟». إذا يخالف الملزمة اكتب ليش، ويوصل للكادر يصلّحه للكل." },
-  { id: "px", at: "2026-12-15", i: "🔬", t: "تمرين الأمراض العملي",
-    d: "الـ Commons من الملازم العملية السبعة، تمرين Short essay بنفس أفعال الدكتورة (Identify، Gross، Microscopic، Describe، Cause وغيرها)، وامتحان تجريبي بقاعة 3D: 12 سؤال (8 Histo + 4 Hemato) على الداتا شو بنص ساعة.",
-    b: "افتح التمرين", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1"); } },
   // للكادر بس
   { id: "s-ctl", at: "2026-12-15", staff: true, i: "🎛️", t: "المتحكم — تتحكم بالمنصة من داخلها",
     d: "بالإدارة ← «🤖 مساعد الإدارة»: مفاتيح تشغيل وإطفاء، شريط تنبيه للكل، أتمتة تشتغل وحدها (تذكير الامتحانات وملخصك اليومي)، أوامر مجدولة، وتعديل جدول الامتحانات. أو اكتبله أمرك بكلامك: كل أمر يطلع كارت وما يتنفذ إلا بدوستك.",

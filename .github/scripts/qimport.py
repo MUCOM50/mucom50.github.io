@@ -183,15 +183,27 @@ PX = P.get("px")
 if PX:
     import re as _re
     pid, T, IT = str(PX.get("id") or ""), PX.get("topics") or [], PX.get("items") or []
-    okT = lambda t: isinstance(t, dict) and _re.match(r"^[a-z]{2,8}$", str(t.get("k") or "")) and isinstance(t.get("n"), str) and 0 < len(t["n"]) <= 60 and t.get("h") in (0, 1) and len(str(t.get("re") or "")) <= 80
+    # صفحة المختبر (خانة الامتحان 15/12): lab · hand · ov · fl[] · ki[[مصطلح، معنى]] · sec[[عنوان، ids]] · tb[{t, c[], r[[]]}] · lk[[id، id]] — كلها اختيارية
+    _s = lambda v, n: isinstance(v, str) and len(v) <= n
+    _ids = lambda L: isinstance(L, list) and len(L) <= 60 and all(isinstance(i, str) and _re.match(r"^[a-z0-9]{1,8}$", i) for i in L)
+    okTb = lambda b: isinstance(b, dict) and _s(b.get("t"), 120) and isinstance(b.get("c"), list) and 1 <= len(b["c"]) <= 5 and all(_s(c, 80) for c in b["c"]) \
+        and isinstance(b.get("r"), list) and 1 <= len(b["r"]) <= 12 and all(isinstance(r, list) and len(r) == len(b["c"]) and all(_s(c, 400) for c in r) for r in b["r"])
+    okT = lambda t: isinstance(t, dict) and _re.match(r"^[a-z]{2,8}$", str(t.get("k") or "")) and isinstance(t.get("n"), str) and 0 < len(t["n"]) <= 60 and t.get("h") in (0, 1) and len(str(t.get("re") or "")) <= 80 \
+        and (t.get("lab") is None or (isinstance(t["lab"], int) and 0 < t["lab"] <= 20)) and _s(t.get("hand", ""), 120) and _s(t.get("ov", ""), 1500) \
+        and isinstance(t.get("fl", []), list) and len(t.get("fl", [])) <= 8 and all(_s(x, 300) for x in t.get("fl", [])) \
+        and isinstance(t.get("ki", []), list) and len(t.get("ki", [])) <= 12 and all(isinstance(x, list) and len(x) == 2 and _s(x[0], 80) and _s(x[1], 600) for x in t.get("ki", [])) \
+        and isinstance(t.get("sec", []), list) and len(t.get("sec", [])) <= 10 and all(isinstance(x, list) and len(x) == 2 and _s(x[0], 80) and _ids(x[1]) for x in t.get("sec", [])) \
+        and isinstance(t.get("tb", []), list) and len(t.get("tb", [])) <= 8 and all(okTb(b) for b in t.get("tb", [])) \
+        and isinstance(t.get("lk", []), list) and len(t.get("lk", [])) <= 12 and all(_ids(x) and len(x) == 2 for x in t.get("lk", []))
     okQ = lambda q: isinstance(q, list) and 3 <= len(q) <= 4 and all(isinstance(z, str) and 0 < len(z) <= 1500 for z in q[:3])
     okI = lambda x: isinstance(x, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(x.get("id") or "")) and isinstance(x.get("n"), str) and 0 < len(x["n"]) <= 120 \
-        and all(isinstance(x.get(k, ""), str) and len(x.get(k, "")) <= 1500 for k in ("i", "g", "m", "c", "x")) and all(okQ(q) for q in x.get("q") or [])
+        and all(isinstance(x.get(k, ""), str) and len(x.get(k, "")) <= 1500 for k in ("i", "g", "m", "c", "x", "p", "tr", "fx")) and all(okQ(q) for q in x.get("q") or []) \
+        and (not x.get("img") or _re.match(r"^data/[a-z0-9]{2,12}/[\w.-]{1,40}\.(?:webp|jpe?g|png)$", str(x["img"]))) and all(x.get(k) is None or (isinstance(x[k], int) and 0 < x[k] < 10000) for k in ("w", "h"))
     if not _re.match(r"^[a-z0-9]{2,12}$", pid) or not T or not IT or not all(okT(t) for t in T) or not all(okI(x) for x in IT) \
             or len({x["id"] for x in IT}) != len(IT) or {x.get("t") for x in IT} - {t["k"] for t in T}:
         print("🔬 ملف تمرين الأمراض مو سليم — ما انكتب شي")
     else:
-        doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "topics": T, "items": IT}
+        doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT}
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             db.document(f"qbank/_px_{pid}").set({**doc, "updatedAt": firestore.SERVER_TIMESTAMP})
