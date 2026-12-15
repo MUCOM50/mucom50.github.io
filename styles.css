@@ -5560,12 +5560,12 @@ html[data-skin=norvixo] .evb-foot .btn{background:transparent;color:var(--nv-w);
 /* 🗄️ قاعة الأرشيف: شاشة العرض، أغراض الطاولة، كارت الدرج */
 .nva .nva-objs{position:absolute;inset:0;pointer-events:none}
 .nva-objs>button{pointer-events:auto}
-.nva .nva-scr{position:absolute;left:0;top:0;z-index:-1;width:320px;height:172px;transform-origin:0 0;visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:16px 34px 38px;border:0;border-radius:0;background:radial-gradient(120% 110% at 50% 38%,#F4F0E7,#D8D1C3);color:#1B1A18;font:inherit;text-align:center;cursor:pointer;overflow:hidden;backface-visibility:hidden;animation:nvaFlick 2.6s steps(2) infinite}
+.nva .nva-scr{position:absolute;left:0;top:0;z-index:-1;width:320px;height:172px;transform-origin:0 0;visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:14px 30px 26px;border:0;border-radius:0;background:radial-gradient(120% 110% at 50% 38%,#F4F0E7,#D8D1C3);color:#1B1A18;font:inherit;text-align:center;cursor:pointer;overflow:hidden;backface-visibility:hidden;animation:nvaFlick 2.6s steps(2) infinite}
 .nva-scr::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(100% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.22)),var(--nvx-grain,none);background-size:auto,120px 120px;opacity:.55;mix-blend-mode:multiply}
-.nva-scr .ns-k{font-family:var(--font-m,ui-monospace,monospace);font-size:9px;letter-spacing:.22em;color:#8E1019}
-.nva-scr .ns-y{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-weight:300;font-size:42px;line-height:1;letter-spacing:-.02em}
-.nva-scr b{max-width:100%;font-size:15px;font-weight:700;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.nva-scr small{font-size:10px;color:#5E5A52}
+.nva-scr .ns-k{max-width:100%;font-family:var(--font-m,ui-monospace,monospace);font-size:9px;letter-spacing:.2em;color:#8E1019;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.nva-scr .ns-y{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-weight:300;font-size:38px;line-height:1.05;letter-spacing:-.02em;flex:none}
+.nva-scr b{max-width:100%;font-size:14px;font-weight:700;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none}
+.nva-scr small{font-size:10px;color:#5E5A52;flex:none}
 @keyframes nvaFlick{50%{opacity:.965}}
 .nva .nva-obj{position:absolute;left:0;top:0;visibility:hidden;display:flex;flex-direction:column;align-items:center;gap:2px;max-width:112px;padding:6px 10px;border-radius:10px;background:rgba(22,22,24,.62);border:1px solid rgba(242,241,238,.24);color:#F2F1EE;font:inherit;cursor:pointer}
 .nva-obj span{font-family:var(--font-m,ui-monospace,monospace);font-size:.46rem;letter-spacing:.2em;color:#B4B3AE;white-space:nowrap}

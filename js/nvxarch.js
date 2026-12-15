@@ -263,7 +263,7 @@ export async function open(opts = {}) {
     <button type="button" class="nva-snd" data-a="snd" aria-label="صوت الأرشيف" title="صوت الأرشيف"></button>
     <div class="nva-lbls">${items.map((it, i) => `<button type="button" class="nva-d${it.red ? " red" : ""}" data-k="${it.k}" data-i="${i}" aria-label="${esc(it.ar)} — ${esc(it.t[0])}"><b>${esc(it.ar)}</b><small dir="ltr">${esc(it.t[1])}</small></button>`).join("")}</div>
     <div class="nva-objs">
-      <button type="button" class="nva-scr" data-a="moment" aria-label="شاشة العرض — اللحظة الأولى لليوم: ${esc(m.t || "")}"><span class="ns-k" dir="ltr">FRAGMENT · TODAY · ${esc(m.sub || "")}</span><span class="ns-y" dir="ltr">${esc(m.y || "")}</span><b>${esc(m.t || "")}</b><small>دوس حتى تشوف اللحظة</small></button>
+      <button type="button" class="nva-scr" data-a="moment" aria-label="شاشة العرض — اللحظة الأولى لليوم: ${esc(m.t || "")}"><span class="ns-k" dir="ltr">TODAY · ${esc(m.sub || "")}</span><span class="ns-y" dir="ltr">${esc(m.y || "")}</span><b>${esc(m.t || "")}</b><small>دوس حتى تشوف اللحظة</small></button>
       <button type="button" class="nva-obj" data-a="brief" data-o="brief" aria-label="الآلة الكاتبة — ملف اليوم"><span dir="ltr">TODAY'S BRIEF</span><b>ملف اليوم</b></button>
       <button type="button" class="nva-env" data-a="week" aria-label="الظرف المختوم — ملف الأسبوع"><span dir="ltr">WEEK ${esc(wkNo)} · ${sealed ? "SEALED" : "FILE"}</span><b>ملف الأسبوع</b></button>
       <button type="button" class="nva-obj" data-a="board" data-o="board" aria-label="المكبّرة — لوحة الأدلة"><span dir="ltr">EVIDENCE</span><b>لوحة الأدلة</b></button>
