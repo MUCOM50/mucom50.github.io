@@ -5700,8 +5700,8 @@ html[data-skin=norvixo] .evb-foot .btn{background:transparent;color:var(--nv-w);
 .pk-rc dt{color:var(--muted);font-weight:700;max-width:9.5em}
 .pk-rc dd{margin:0;overflow-wrap:anywhere}
 /* أزرار «شوف الجواب» والتقييم دايماً تحت الإبهام (حتى لو الجواب طويل) */
-.pxk #pk-act,.pxk .pxq-g{position:sticky;bottom:0;z-index:3;background:var(--card);padding:10px 0 12px;box-shadow:0 -12px 12px -12px color-mix(in srgb,var(--ink) 28%,transparent)}
-.pxk .pxq-g{margin:6px 0 0}
+.pxk #pk-act,.pxk .pxd .pxq-g{position:sticky;bottom:0;z-index:3;background:var(--card);padding:10px 0 12px;box-shadow:0 -12px 12px -12px color-mix(in srgb,var(--ink) 28%,transparent)}
+.pxk .pxd .pxq-g{margin:6px 0 0}
 /* «اقرأ المختبر»: شريط القفز للأقسام */
 .pxk .pk-jump{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px -2px 10px;padding:2px;scroll-snap-type:x proximity}
 .pxk .pk-jump::-webkit-scrollbar{display:none}
@@ -5831,3 +5831,268 @@ html[data-skin=norvixo] .pxhall .pxh-hud button,html[data-skin=babylon] .pxhall 
 }
 @media (prefers-reduced-motion:reduce){.pxhall .pxh-stage.blink .pxh-scr{animation:none}}
 body.pxhall-on #toast{z-index:80}
+
+/* ═══════ 📰 خانة الأمراض العملي = تطبيق كامل الشاشة بتصميم تحريري (حسن 16/12: «فدشي جديد كليا… فقط التصميم… اريد تملأ الشاشة») ═══════
+   كلشي تحت .pxapp (خانة المايكرو spot.js وباقي المنصة ما يتأثرون). الألوان كلها من متغيرات الشكل: ذهبي (--gold) · NORVIXO (--notice) · بابل (--accent). */
+body.pxapp-on{overflow:hidden}
+body.pxapp-on #sheet-root .scrim{z-index:46}body.pxapp-on #sheet-root .sheet{z-index:47}   /* نادراً (محاضرة بلا PDF): الورقة فوك الخانة مو تحتها */
+.pxapp{--pa-acc:var(--gold,var(--accent));--pa-serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;--pa-px:20px;--pa-tabh:62px;
+  position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font-family:var(--font);
+  opacity:0;transform:translateY(14px);transition:opacity .24s ease,transform .32s cubic-bezier(.2,.75,.2,1)}
+.pxapp.on{opacity:1;transform:none}
+html[data-skin=norvixo] .pxapp{--pa-acc:var(--notice,#C1121F)}
+html[data-skin=babylon] .pxapp{--pa-acc:var(--accent)}
+@media (min-width:760px){.pxapp{--pa-px:max(28px,calc((100vw - 720px) / 2))}}
+.pxapp #pxk{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;gap:14px;padding:0 var(--pa-px) calc(var(--pa-tabh) + 34px + var(--safe-b))}
+.pxapp.focus #pxk{padding-bottom:calc(18px + var(--safe-b))}
+.pxapp #pxk>*{flex:none}
+@keyframes paIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.pxapp #pxk.pa-in>:not(.stn-bar){animation:paIn .34s cubic-bezier(.2,.75,.2,1) both}
+.pxapp #pxk.pa-in>:nth-child(3){animation-delay:.03s}.pxapp #pxk.pa-in>:nth-child(4){animation-delay:.06s}.pxapp #pxk.pa-in>:nth-child(n+5){animation-delay:.09s}
+@media (prefers-reduced-motion:reduce){.pxapp,.pxapp #pxk.pa-in>*{animation:none!important;transition:none!important}}
+
+/* الشريط فوك (لاصق): رجوع ‹ · العنوان · العدّاد — وبالتبويب: الاسم + ✕ */
+.pxapp .stn-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;margin:0 calc(-1 * var(--pa-px));padding:calc(9px + var(--safe-t)) var(--pa-px) 9px;min-height:0;
+  background:var(--paper);border-bottom:1px solid transparent;transition:border-color .2s}
+.pxapp.scrolled .stn-bar{border-bottom-color:var(--line)}
+.pxapp .stn-bar>span{flex:1;min-width:0;font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pxapp .stn-bar>b{font-family:var(--pa-serif);font-weight:500;font-size:1.05rem;color:var(--muted);font-variant-numeric:lining-nums tabular-nums;direction:ltr}
+.pxapp .stn-back,.pxapp .pa-x{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:0;cursor:pointer}
+.pxapp .stn-back svg,.pxapp .pa-x svg{width:20px;height:20px}
+.pxapp .stn-back:active,.pxapp .pa-x:active{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pxapp .pa-brand{flex:1;display:flex;flex-direction:column;gap:2px;line-height:1.15}
+.pxapp .pa-brand b{font-family:var(--pa-serif);font-weight:600;font-size:.72rem;letter-spacing:.26em;color:var(--ink);text-align:right}
+.pxapp .pa-brand small{font-size:.74rem;font-weight:700;color:var(--muted)}
+
+/* التبويبات تحت */
+.pxapp .pa-tabs{position:absolute;inset-inline:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);padding:5px max(10px,calc(var(--pa-px) - 10px)) calc(5px + var(--safe-b));
+  background:var(--paper);border-top:1px solid var(--line);transition:transform .28s cubic-bezier(.2,.75,.2,1)}
+.pxapp.focus .pa-tabs{transform:translateY(110%);pointer-events:none}
+.pxapp .pa-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 5px;border:0;background:none;color:var(--muted);font:inherit;font-size:.68rem;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pxapp .pa-tabs svg{width:23px;height:23px}
+.pxapp .pa-tabs button.on{color:var(--ink)}
+.pxapp .pa-tabs button.on::before{content:"";position:absolute;top:-6px;width:22px;height:2px;border-radius:2px;background:var(--pa-acc)}
+
+/* الترويسة */
+.pxapp .pa-mast{padding:8px 0 22px;border-bottom:1px solid var(--line)}
+.pxapp .pa-kick{margin:0 0 10px;font-size:.66rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--pa-acc);text-align:right}
+.pxapp .pa-mast h1{margin:0;font-size:2.35rem;line-height:1.1;font-weight:800;letter-spacing:-.015em}
+.pxapp .pa-mast h1 em{display:block;font-style:normal;color:var(--pa-acc)}
+.pxapp .pa-mast.sm h1{font-size:2.05rem}
+.pxapp .pa-lede{margin:10px 0 0;color:var(--muted);font-size:.9rem;line-height:1.7}
+.pxapp .pa-lede.sm{margin:2px 0 6px;font-size:.84rem}
+.pxapp .pa-when{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.pxapp .pa-when>div:first-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pxapp .pa-when b{font-size:.98rem;font-weight:700;line-height:1.55}
+.pxapp .pa-when small{color:var(--muted);font-size:.78rem;line-height:1.5}
+.pxapp .pa-cd{flex:none;display:flex;flex-direction:column;align-items:center;line-height:1;padding-bottom:2px}
+.pxapp .pa-cd b{font-family:var(--pa-serif);font-weight:400;font-size:3.1rem;letter-spacing:-.03em;color:var(--ink)}
+.pxapp .pa-cd small{margin-top:5px;font-size:.68rem;font-weight:700;color:var(--muted)}
+.pxapp .pa-cd.warm b{color:var(--pa-acc)}
+.pxapp .pa-cd.now b,.pxapp .pa-cd.done b{font-family:var(--font);font-weight:800;font-size:1.7rem;color:var(--pa-acc)}
+
+/* الجاهزية: رقم كبير + خط رفيع + ثلاث أرقام */
+.pxapp .pa-rh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pxapp .pa-rh>span{font-weight:800;font-size:.92rem}
+.pxapp .pa-pct{font-family:var(--pa-serif);font-weight:400;font-size:2.7rem;line-height:1;letter-spacing:-.03em}
+.pxapp .pa-pct small{font-size:.42em;margin-inline-start:3px;color:var(--muted)}
+.pxapp .pa-bar{display:block;height:2px;margin:12px 0 14px;background:var(--line);overflow:hidden}
+.pxapp .pa-bar u{display:block;height:100%;background:var(--pa-acc);text-decoration:none;transition:width .6s cubic-bezier(.2,.75,.2,1)}
+.pxapp .pa-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.pxapp .pa-figs>div{display:flex;flex-direction:column;gap:3px;padding:0 12px;border-inline-start:1px solid var(--line)}
+.pxapp .pa-figs>div:first-child{border:0;padding-inline-start:0}
+.pxapp .pa-figs b{font-family:var(--pa-serif);font-weight:400;font-size:1.45rem;line-height:1.1;direction:ltr;text-align:right;font-variant-numeric:lining-nums}
+.pxapp .pa-figs b small{font-size:.58em;color:var(--muted)}
+.pxapp .pa-figs span{font-size:.72rem;font-weight:700;color:var(--muted)}
+
+/* الخطوة الجاية (كتلة حبر) */
+.pxapp .pa-next{display:flex;align-items:center;gap:14px;width:100%;padding:18px 20px;border:0;border-radius:16px;background:var(--ink);color:var(--paper);font:inherit;text-align:start;cursor:pointer}
+.pxapp .pa-next>span{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.pxapp .pa-next small{font-size:.68rem;font-weight:700;letter-spacing:.04em;opacity:.62}
+.pxapp .pa-next b{font-size:1.03rem;font-weight:700;line-height:1.5}
+.pxapp .pa-next>i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid color-mix(in srgb,var(--paper) 32%,transparent)}
+.pxapp .pa-next svg{width:18px;height:18px}
+.pxapp .pa-over{margin:0;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:700;text-align:center}
+
+/* الأقسام: عنوان صغير فوك خط حبر (مثل المجلات) */
+.pxapp .pa-sec{display:flex;flex-direction:column}
+.pxapp .pa-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:10px 0 0;padding-bottom:9px;border-bottom:1px solid var(--ink);font-size:.82rem;font-weight:800;letter-spacing:.01em}
+.pxapp .pa-h small{font-weight:600;color:var(--muted);font-size:.74rem}
+.pxapp .pa-more{display:inline-flex;align-items:center;gap:2px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:.74rem;font-weight:700;cursor:pointer}
+.pxapp .pa-more svg{width:14px;height:14px}
+.pxapp .pa-link{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin-top:12px;padding:0 0 2px;border:0;border-bottom:1px solid var(--pa-acc);background:none;color:var(--ink);font:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
+.pxapp .pa-link svg{width:14px;height:14px}
+
+/* صفوف القوائم: أيقونة خطية · عنوان · وصف · سهم — بخط رفيع بيناتها */
+.pxapp .pa-list{display:flex;flex-direction:column;gap:0}
+.pxapp .pa-row{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:15px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pxapp .pa-row:active{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pxapp .pa-row>i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);color:var(--ink);font-style:normal;font-size:1.1rem}
+.pxapp .pa-row>i svg{width:19px;height:19px}
+.pxapp .pa-row>span{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.pxapp .pa-row b{font-size:.97rem;font-weight:700;line-height:1.4}
+.pxapp .pa-row small{font-size:.78rem;line-height:1.55;color:var(--muted)}
+.pxapp .pa-row>em{flex:none;display:grid;place-items:center;min-width:16px;font-style:normal;font-weight:800;color:var(--muted)}
+.pxapp .pa-row>em svg{width:16px;height:16px}
+.pxapp .pa-row.hot>i,.pxapp .pa-row.pa-hot>i{border-color:var(--pa-acc);color:var(--pa-acc);background:color-mix(in srgb,var(--pa-acc) 7%,transparent)}
+.pxapp .pa-row:disabled{opacity:.45;cursor:default}
+.pxapp .px-sts{gap:0}
+
+/* فهرس المختبرات 01–07 */
+.pxapp .pa-index{display:flex;flex-direction:column;border-top:1px solid var(--ink)}
+.pxapp .pa-lab,.pxapp .pa-tl{display:flex;align-items:center;gap:14px;width:100%;padding:16px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pxapp .pa-lab:active,.pxapp .pa-tl:active{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pxapp .pa-no{flex:none;min-width:1.35em;margin:0;font-family:var(--pa-serif);font-weight:400;font-size:2.1rem;line-height:.95;letter-spacing:-.03em;color:var(--muted);font-variant-numeric:lining-nums;text-align:right}
+.pxapp .pa-lab.ok .pa-no,.pxapp .pa-tl.ok .pa-no{color:var(--pa-acc)}
+.pxapp .pa-lt{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.pxapp .pa-lt b{font-size:1rem;font-weight:700;line-height:1.35;text-align:right}
+.pxapp .pa-lt small{font-size:.76rem;line-height:1.5;color:var(--muted)}
+.pxapp .pa-lt .pa-bar{margin:7px 0 0}
+.pxapp .pa-lab>em,.pxapp .pa-tl>em{flex:none;min-width:2.6em;font-style:normal;font-family:var(--pa-serif);font-size:1rem;color:var(--muted);text-align:left}
+.pxapp .pa-tl>em{min-width:16px;display:grid;place-items:center}.pxapp .pa-tl>em svg{width:16px;height:16px}
+.pxapp .pa-tl .pa-no{font-size:1.6rem}
+.pxapp .pa-lab.ok>em{color:var(--pa-acc)}
+
+/* شريط المختبرات بالرئيسية: سبع أعمدة رفيعة */
+.pxapp .pa-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding-top:12px}
+.pxapp .pa-strip button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:2px 0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pxapp .pa-strip b{font-family:var(--pa-serif);font-weight:400;font-size:1.08rem;line-height:1;color:var(--muted)}
+.pxapp .pa-strip i{position:relative;display:block;width:100%;height:58px;border-radius:3px;background:color-mix(in srgb,var(--ink) 6%,transparent);overflow:hidden}
+.pxapp .pa-strip u{position:absolute;inset-inline:0;bottom:0;display:block;background:var(--pa-acc);text-decoration:none;transition:height .6s cubic-bezier(.2,.75,.2,1)}
+.pxapp .pa-strip small{font-family:var(--pa-serif);font-size:.7rem;color:var(--muted)}
+.pxapp .pa-strip .ok b{color:var(--pa-acc)}
+.pxapp .pa-foot{margin:4px 0 0;font-size:.72rem;line-height:1.8;color:var(--muted)}
+
+/* المميّز (Spot) ونداء الامتحان التجريبي */
+.pxapp .pa-feat,.pxapp .pa-cta{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;padding:20px;border-radius:18px;font:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pxapp .pa-feat{border:1px solid var(--ink);background:none;color:var(--ink)}
+.pxapp .pa-feat .pa-kick,.pxapp .pa-cta .pa-kick{margin:0 0 2px}
+.pxapp .pa-feat b,.pxapp .pa-cta b{font-size:1.38rem;font-weight:800;line-height:1.3}
+.pxapp .pa-feat small,.pxapp .pa-cta small{font-size:.8rem;line-height:1.6;color:var(--muted)}
+.pxapp .pa-feat .pa-bar{margin:12px 0 0}
+.pxapp .pa-feat em{position:absolute;top:17px;left:20px;font-style:normal;font-family:var(--pa-serif);font-size:1.25rem;color:var(--muted);direction:ltr}
+.pxapp .pa-cta{border:0;background:var(--ink);color:var(--paper);padding:22px 20px 20px}
+.pxapp .pa-cta small{color:color-mix(in srgb,var(--paper) 72%,transparent)}
+.pxapp .pa-cta .pa-kick{color:color-mix(in srgb,var(--pa-acc) 75%,var(--paper))}
+.pxapp .pa-cta>i{position:absolute;top:18px;left:18px;color:color-mix(in srgb,var(--paper) 78%,transparent)}
+.pxapp .pa-cta>i svg{width:30px;height:30px}
+.pxapp .pa-res{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.pxapp .pa-res li{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.pxapp .pa-res b{font-family:var(--pa-serif);font-weight:400;font-size:1.35rem}.pxapp .pa-res b small{font-size:.62em;color:var(--muted)}
+.pxapp .pa-load{display:flex;flex-direction:column;gap:12px;padding-top:16px}
+
+/* صفحة المختبر */
+.pxapp .pa-labh{display:flex;flex-direction:column;gap:9px;padding:2px 0 20px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.pxapp .pa-labh .pa-no{font-size:4.6rem;line-height:.85;color:var(--pa-acc)}
+.pxapp .pa-labh h2{margin:0;font-size:1.65rem;line-height:1.2;font-weight:800;text-align:right}
+.pxapp .pa-labh .pk-hand{font-size:.8rem;color:var(--muted);text-align:right}
+.pxapp .pa-labh .pa-figs{margin-top:8px}
+.pxapp .pa-labh .pa-bar{margin:12px 0 0}
+.pxapp .pa-pn{display:flex;justify-content:space-between;align-items:center;padding-top:6px}
+.pxapp .pa-pn .pa-link{margin-top:0}
+
+/* ── الصفحات الداخلية بنفس اللغة: بلا صناديق، خطوط رفيعة، وخط serif للإنگليزي الطويل ── */
+.pxapp .pk-ov{margin:0;padding:0;border:0;border-radius:0;background:none;font-family:var(--pa-serif);font-size:1.06rem;line-height:1.75;color:var(--ink)}
+.pxapp .px-lrnh{gap:10px;padding:2px 0 14px;border-bottom:1px solid var(--line)}
+.pxapp .px-lrnh h2{font-size:1.55rem;font-weight:800;line-height:1.25}
+.pxapp .px-lrn{gap:0}
+.pxapp .pk-big{gap:12px;padding:18px 0 22px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.pxapp .pk-big h3{font-size:.82rem;font-weight:800;color:var(--pa-acc)}
+.pxapp .pk-big>p{font-family:var(--pa-serif);font-size:1.12rem;line-height:1.7}
+.pxapp .pk-fl li{padding:10px 0 10px 40px;border:0;border-radius:0;background:none;border-bottom:1px solid var(--line);font-size:.9rem}
+.pxapp .pk-fl li+li{margin-top:0}.pxapp .pk-fl li+li::after{display:none}
+.pxapp .pk-fl li::before{left:0;top:7px;width:auto;height:auto;border-radius:0;background:none;color:var(--pa-acc);font-family:var(--pa-serif);font-size:1.4rem;font-weight:400;line-height:1}
+.pxapp .pk-ki{gap:0}
+.pxapp .pk-ki div{padding:10px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.pxapp .pk-ki dt{color:var(--ink);font-size:.88rem}.pxapp .pk-ki dd{color:var(--ink-2);font-size:.86rem}
+.pxapp .px-li{gap:10px;padding:22px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+.pxapp .px-h{margin:22px 0 0;padding-bottom:9px;border-bottom:1px solid var(--ink);font-size:.86rem;font-weight:800}
+.pxapp .stn-kind{font-size:.7rem;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.pxapp .stn-tag{border-radius:3px;padding:1px 7px;font-size:.66rem;letter-spacing:.02em}
+.pxapp .stn-tag.imp{background:color-mix(in srgb,var(--pa-acc) 14%,transparent);color:var(--pa-acc)}
+.pxapp .pk-n{font-size:1.22rem;font-weight:800;line-height:1.3;text-align:left}
+.pxapp .pk-n.big{font-size:1.55rem;padding:6px 0 0}
+.pxapp .stn-fig{border-radius:10px;border:1px solid var(--line)}
+.pxapp .pk-f{gap:3px}
+.pxapp .pk-f>span{color:var(--muted);font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.pxapp .pk-f p{font-size:.92rem;line-height:1.72}
+.pxapp .pk-f.tr{padding:2px 0 2px 14px;border-radius:0;background:none;border-left:2px solid var(--pa-acc)}
+.pxapp .pk-f.tr>span{color:var(--pa-acc)}
+.pxapp .pk-img{border-radius:8px;border-style:solid;background:none}
+.pxapp .pk-img.big{background:none;font-size:.98rem}
+.pxapp .pk-ia{gap:8px;margin-top:6px}
+.pxapp .btn{border-radius:999px}
+.pxapp .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pxapp .pk-u.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pxapp .pk-jump{margin:0;padding:2px 0 4px}
+.pxapp .pk-anc,.pxapp .pk-sec,.pxapp .pk-it,.pxapp .px-h,.pxapp .px-sec{scroll-margin-top:calc(72px + var(--safe-t))}   /* القفزة توكف العنوان تحت الشريط اللاصق مو وراه */
+.pxapp .pk-jump button{border-radius:999px;background:none;font-weight:700}
+.pxapp .px-lrnf{padding-top:16px}
+.pxapp .px-ok{color:var(--pa-acc)}
+.pxapp .pk-tbo{gap:8px;padding:18px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.pxapp .pk-tbt{font-size:.92rem}
+.pxapp .pk-tb thead th{background:none;border-bottom:1.5px solid var(--ink)}
+.pxapp .pk-tb tbody th{background:color-mix(in srgb,var(--pa-acc) 7%,var(--paper))}
+.pxapp .pk-tb th,.pxapp .pk-tb td{border-color:var(--line)}
+.pxapp .pk-rc{padding:12px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.pxapp .pk-rc>b{font-size:.98rem;margin-bottom:6px}
+.pxapp .pk-sec{gap:8px;padding:18px 0;border:0;border-top:1px solid var(--ink);border-radius:0;background:none}
+.pxapp .pk-sec h3{font-size:1.02rem;font-weight:800}
+.pxapp .pk-ex{border-radius:0;background:none;border-left:2px solid var(--pa-acc);padding:4px 0 4px 12px;font-family:var(--pa-serif);font-size:.95rem!important}
+.pxapp .pk-how li b{color:var(--pa-acc)}
+.pxapp .chip{border-radius:999px;background:none;font-size:.84rem}
+.pxapp .chip.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+
+/* الجلسات (Spot · بطاقات · «هاي لو هاي؟» · Short essay) */
+.pxapp .stn-line{height:2px;border-radius:0;margin:-6px 0 0}.pxapp .stn-line i{background:var(--pa-acc)}
+.pxapp .pk-sp{padding:8px 0 0;border:0}
+.pxapp .pk-sp .stn-fig{max-height:52vh}.pxapp .pk-sp .stn-fig img{max-height:52vh}
+.pxapp .stn-q{font-family:var(--pa-serif);font-weight:400;font-size:1.45rem;line-height:1.35}
+.pxapp .stn-a{margin-top:10px;padding:0;border-radius:0;background:none;color:var(--pa-acc);font-family:var(--pa-serif);font-weight:400;font-size:1.65rem;line-height:1.25;text-align:left}
+.pxapp #pk-act,.pxapp .pxd .pxq-g{background:var(--paper);margin-inline:calc(-1 * var(--pa-px));padding-inline:var(--pa-px)}   /* عرض الشاشة كله: ما يطلع شي من جنبه */
+/* اللاصق تحت ينزل لآخر الشاشة (Chrome يطرح حشوة المُمرِّر من مكان اللصق، فبدونها يطلع النص من تحته بشريط 18px) */
+.pxapp.focus #pk-act,.pxapp.focus .pxd .pxq-g{bottom:calc(-18px - var(--safe-b));padding-bottom:calc(12px + 18px + var(--safe-b))}
+.pxapp .stn-grade .btn{padding-block:13px;font-weight:800}
+.pxapp .stn-ok{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pxapp .stn-no{background:none;border:1px solid var(--line);color:var(--ink)}
+.pxapp .stn-end{padding:26px 0 8px}
+.pxapp .stn-big{font-family:var(--pa-serif);font-weight:400;font-size:4.2rem;letter-spacing:-.03em;line-height:1}
+.pxapp .pk-miss span{border-radius:3px;border-color:var(--line)}
+.pxapp .pk-opt{border-radius:12px;background:none;font-size:1.02rem;padding:15px 16px}
+.pxapp .pk-opt.ok{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pxapp .pk-opt.no{background:none;border-color:var(--urgent);color:var(--urgent);text-decoration:line-through}
+.pxapp .pk-lk .pk-f{padding:10px 0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.pxapp .pk-lk .pk-f.ok{border-left:2px solid var(--pa-acc);padding-left:12px}
+.pxapp .pxq-h{margin:4px 0 8px}
+.pxapp .pxv{border-radius:3px;background:none;padding:0;color:var(--pa-acc);font-size:.68rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.pxapp .pxq-q{font-family:var(--pa-serif);font-size:1.25rem;line-height:1.45}
+.pxapp .pxq-c{border-radius:8px;background:none;border:1px solid var(--line)}
+.pxapp .pxq-a{border-radius:0;border:0;border-top:1px solid var(--ink);background:none;padding:12px 0 0}
+.pxapp .pxq-a p{font-size:.98rem;line-height:1.7}
+.pxapp .pxq-tr{border-radius:0;background:none;border-left:2px solid var(--pa-acc);padding:2px 0 2px 12px}
+.pxapp .pk-tm{font-family:var(--pa-serif);font-size:1.15rem}
+
+/* الخطة */
+.pxapp .px-plh{padding:0 0 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink)}
+.pxapp .px-plh b{color:var(--pa-acc)}.pxapp .px-plh small{color:var(--muted)}
+.pxapp .px-day{gap:4px;padding:14px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+.pxapp .px-day.now{border-bottom-color:var(--ink);box-shadow:none}
+.pxapp .px-day.now header b{color:var(--pa-acc)}
+.pxapp .px-day.exam{background:none}
+.pxapp .px-day header em{border-radius:3px;background:none;border:1px solid var(--line)}
+.pxapp .px-pl{padding:10px 0;border:0;border-radius:0;background:none}
+.pxapp .px-pl small i{border-radius:3px;background:none}
+.pxapp .px-pl small i.y{background:none;border-color:var(--pa-acc);color:var(--pa-acc)}
+.pxapp .px-pl.ok .px-ln{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+/* تدقيق التحريري: بلا خطوط مكررة، عناوين الحقول، أسماء «هاي لو هاي؟» كما هي (β تبقى β)، أرقام الخطة */
+.pxapp .pa-mast.sm{border-bottom:0;padding-bottom:4px}
+.pxapp .pa-labh{border-bottom:0;padding-bottom:6px}
+.pxapp .pk-f>span{text-align:left;letter-spacing:0;text-transform:none;font-size:.74rem}
+.pxapp .pk-f>span[dir=ltr]{letter-spacing:.14em;text-transform:uppercase;font-size:.66rem}
+.pxapp .pk-lk .pk-f>span{text-transform:none;letter-spacing:0;font-size:.92rem;font-weight:800;color:var(--ink)}
+.pxapp .pk-lk .pk-f.ok>span{color:var(--pa-acc)}
+.pxapp .px-pl .px-ln{width:auto;height:auto;min-width:1.5em;border:0;border-radius:0;background:none;font-family:var(--pa-serif);font-size:1.45rem;font-weight:400;line-height:1;color:var(--muted)}
+.pxapp .px-pl.ok .px-ln{background:none;border:0;color:var(--pa-acc)}
+.pxapp .px-pl em svg{width:16px;height:16px}
+.pa-wp{display:inline-block}
+.pxapp .pa-when .pa-wp{display:block}.pxapp .pa-when .pa-sep{display:none}   /* بالعنوان: اليوم · الساعة · المجموعة كل وحدة بسطر */
