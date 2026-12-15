@@ -94,7 +94,10 @@ function gradeItem(D, it, ok, kind = "sp") {
   put(D.id, (y) => { const o = y[kind][it.id] || { n: 0 }; y[kind][it.id] = { g: ok ? 1 : 0, at: Date.now(), n: (o.n || 0) + 1 }; });
   const mid = `px${kind}:${D.id}:${it.id}`;
   if (ok) MB.right(mid);
-  else MB.add({ id: mid, src: "px", sk: SKM, tag: tagOf(D, it), q: kind === "sp" ? `Identify: ${it.i || "(image)"}` : `${it.n} — Gross · Microscopic · Cause?`, a: kind === "sp" ? it.n : [it.g, it.m, it.c].filter(Boolean).join(" · ").slice(0, 600), x: it.tr || "" });
+  else {
+    const sp = kind === "sp", im = sp && hasImg(it);
+    MB.add({ id: mid, src: "px", sk: SKM, tag: tagOf(D, it), q: sp ? (im && picQ(D, it) || !it.i ? askOf(it) : `${it.i.trim()}${/[.!?)]$/.test(it.i.trim()) ? "" : "."} ${askOf(it)}`) : `${it.n} — Gross · Microscopic · Cause?`, a: sp ? it.n : [it.g, it.m, it.c].filter(Boolean).join(" · ").slice(0, 600), x: it.tr || "", ...(im ? { img: it.img } : {}) });
+  }
 }
 const weakOf = (D) => { const P = prog(D.id); return Object.keys(P).filter((k) => P[k].g < 1); };
 
@@ -260,17 +263,24 @@ function home() {
     </header>
     ${run && run.at && !run.done ? `<div class="px-res"><button class="px-rs" data-go="mock"><i aria-hidden="true">▶️</i><span><b>كمّل امتحانك التجريبي</b><small>🏛️ بالقاعة · وقته يمشي من بديت</small></span></button></div>` : ""}
     <div class="px-qk"><button data-go="info:fmt"><i aria-hidden="true">📝</i>شكل الامتحان</button><button data-go="info:how"><i aria-hidden="true">✍️</i>شلون تجاوب</button><button data-go="hand"><i aria-hidden="true">📄</i>الملازم</button><button data-go="find"><i aria-hidden="true">🔎</i>دوّر</button></div>
-    <h3 class="px-h">شلون تدرس؟ <small>كل الطرق على نفس الملازم السبعة — اختار اللي يناسبك</small></h3>
+    <h3 class="px-h">شلون تدرس؟ <small>كلها على نفس الملازم السبعة — امشي بالترتيب لو اختار اللي يناسبك</small></h3>
+    ${td ? `<div class="px-ways pk-ways">${WAY("plan", "🗓️", "خطتي لحد الامتحان", esc(teaser), "wide plan")}</div>` : ""}
+    <p class="pk-wh"><b>1</b>افهم</p>
     <div class="px-ways pk-ways">
-      ${td ? WAY("plan", "🗓️", "خطتي لحد الامتحان", esc(teaser), "wide plan") : ""}
-      ${WAY("labs", "📖", "ادرس مختبر مختبر", "شرح كل ملزمة بالتفصيل ← اختبر نفسك")}
+      ${WAY("labs", "📖", "ادرس مختبر مختبر", "شرح كل ملزمة بالتفصيل، بترتيبها", "wide")}
+      ${WAY("imp", "⭐", "المهم بس", `${pl(nC, "حالة")} شائعة (Commons)`)}
+      ${WAY("cmp", "⚖️", "قارن وميّز", `${pl(nT, "جدول")} · «هاي لو هاي؟»`)}
+    </div>
+    <p class="pk-wh"><b>2</b>اختبر نفسك</p>
+    <div class="px-ways pk-ways">
       ${WAY("spot", "🔬", "Spot", `${pl(nS, "صورة/حالة")} · عرفت ${kS}`)}
       ${WAY("essay", "✍️", "Short essay", `${pl(nQ, "سؤال")} بأفعال الامتحان`)}
       ${WAY("cards", "🃏", "بطاقات سريعة", `${pl(nI, "بطاقة")} · استرجاع نشط`)}
-      ${WAY("cmp", "⚖️", "قارن وميّز", `${pl(nT, "جدول")} · «هاي لو هاي؟»`)}
-      ${WAY("imp", "⭐", "المهم بس", `${pl(nC, "حالة")} شائعة (Commons)`)}
       ${WAY("quick", "⚡", "جولة سريعة", "10 صور بخمس دقايق")}
-      ${wrong ? WAY("wrong", "🔁", "اللي ما عرفتها", `${pl(wrong, "سؤال")} ترجعلها`, "hot") : WAY("book", "📕", "دفتر أغلاطي", mc.due ? `${pl(mc.due, "غلطة")} مستحقة` : "مراجعة متباعدة لأغلاطك")}
+    </div>
+    <p class="pk-wh"><b>3</b>راجع وامتحن</p>
+    <div class="px-ways pk-ways">
+      ${wrong ? WAY("wrong", "🔁", "اللي ما عرفتها", `${pl(wrong, "سؤال")} ترجعلها`, "wide hot") : WAY("book", "📕", "دفتر أغلاطي", mc.due ? `${pl(mc.due, "غلطة")} مستحقة` : "مراجعة متباعدة لأغلاطك", "wide")}
       ${WAY("mock", "🏛️", "امتحان تجريبي بالقاعة 3D", `كأنك بالقاعة والسؤال على الداتا شو: 12 سؤال (8 Histo + 4 Hemato) بنص ساعة${last ? ` · آخر نتيجة ${last.sc}/${last.tot}` : ""}`, "wide mock")}
     </div>
     <h3 class="px-h" id="pk-labs">المختبرات <small>${D.topics.length} — اضغط أي واحد</small></h3>
@@ -319,12 +329,14 @@ function bindFig(el) {
     im.onerror = () => { f.classList.add("bad"); f.innerHTML = `<p class="muted small">ما تحمّلت الصورة — تأكد من النت</p>`; }; });
 }
 const hasImg = (it) => !!(it.img && imgOk(it.img));
-const picQ = (D0, it) => hasImg(it) && isHisto(D0, it);   // Histo بصورة: الصورة هي السؤال (مثل الداتا شو)، والوصف بالكلام يكشف الجواب
+// بصورة: الصورة هي السؤال (مثل الداتا شو)، ووصفها بالكلام يكشف الجواب — إلا حالة الهيماتو (cs: عمر/أعراض/CBC) تبقى ويا الصورة
+const picQ = (D0, it) => hasImg(it) && (isHisto(D0, it) || !it.cs);
 const descBox = (it, big = false, quiz = false) => {
-  const hid = quiz && picQ(D, it), lab = hasImg(it) && isHisto(D, it) ? "📝 وصف الصورة" : isHisto(D, it) ? (it.t === "gen" ? "👤 Patient / karyotype" : "📷 Image") : "🩸 Case";
+  const pq = picQ(D, it), hid = pq && (quiz || it.g || it.m);   // بالقراية: الوصف يتكرر ويا Gross/Microscopic فما يطلع
+  const lab = pq ? "📝 وصف الصورة" : isHisto(D, it) ? (it.t === "gen" ? "👤 Patient / karyotype" : "📷 Image") : "🩸 Case";
   return (hasImg(it) ? fig(it) : "") + (it.i && !hid ? `<p class="pk-img ${big ? "big" : ""}" dir="ltr"><span>${lab}</span>${esc(it.i)}</p>` : "");
 };
-const descLater = (it) => (picQ(D, it) && it.i ? `<p class="pk-img later" dir="ltr"><span>📝 وصف الصورة</span>${esc(it.i)}</p>` : "");
+const descLater = (it) => (picQ(D, it) && it.i && !it.g && !it.m ? `<p class="pk-img later" dir="ltr"><span>📝 وصف الصورة</span>${esc(it.i)}</p>` : "");
 function itemCard(it, n, u) {
   return `<article class="px-li pk-it" data-id="${esc(it.id)}" data-eli${hasImg(it) ? " data-eli-img" : ""} data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
     <p class="stn-kind">${n} · ${esc(topicOf(D, it).n)}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p>
@@ -338,8 +350,8 @@ function itemCard(it, n, u) {
 function bindU(el) {
   $$("[data-u]", el).forEach((b) => (b.onclick = () => { const id = b.dataset.u, on = !b.classList.contains("on"); put(D.id, (y) => { if (on) y.u[id] = Date.now(); else delete y.u[id]; }); b.classList.toggle("on", on); b.textContent = on ? "✓ فهمتها" : "فهمتها؟"; }));
 }
-const tableHTML = (tb) => `<div class="pk-tbo" data-eli data-eli-text="${esc(`${tb.t}\n${[tb.c.join(" | "), ...tb.r.map((r) => r.join(" | "))].join("\n")}`.slice(0, 1800))}" data-eli-ctx="${esc(CTX)}"><h4 class="pk-tbt" dir="ltr">${esc(tb.t)}</h4><div class="pk-tbw" dir="ltr"><table class="pk-tb" dir="ltr" aria-label="${esc(tb.t)}">
-  <thead><tr>${tb.c.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${tb.r.map((r) => `<tr>${r.map((v, j) => (j ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`)).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+const tableHTML = (tb) => `<div class="pk-tbo ${tb.c.length >= 4 ? "wide" : ""}" data-eli data-eli-text="${esc(`${tb.t}\n${[tb.c.join(" | "), ...tb.r.map((r) => r.join(" | "))].join("\n")}`.slice(0, 1800))}" data-eli-ctx="${esc(CTX)}"><h4 class="pk-tbt" dir="ltr">${esc(tb.t)}</h4><div class="pk-tbw" dir="ltr"><table class="pk-tb" dir="ltr" aria-label="${esc(tb.t)}">
+  <thead><tr>${tb.c.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${tb.r.map((r) => `<tr>${r.map((v, j) => (j ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>${tb.c.length >= 4 ? `<div class="pk-rw" dir="ltr">${tb.r.map((r) => `<div class="pk-rc"><b>${esc(r[0])}</b><dl>${tb.c.slice(1).map((h, j) => (r[j + 1] && r[j + 1] !== "—" ? `<dt>${esc(h)}</dt><dd>${esc(r[j + 1])}</dd>` : "")).join("")}</dl></div>`).join("")}</div>` : ""}</div>`;
 function bigIdea(t) {
   if (!t.ov && !(t.fl || []).length && !(t.ki || []).length) return "";
   return `<section class="pk-big" data-eli data-eli-text="${esc([t.ov, ...(t.fl || []), ...(t.ki || []).map(([a, b]) => `${a}: ${b}`)].filter(Boolean).join("\n").slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${t.n}`)}">
@@ -380,24 +392,33 @@ function learn(k, back = () => labPage(k)) {
   view(`${bar(`📖 Lab ${t.lab || ""}`)}
     <div class="px-lrnh"><h2 dir="ltr">${esc(t.n)}</h2>
       <label class="switch"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأجوبة — اضغط الجواب حتى يبين</span></label></div>
+    ${jumpBar(t, secs)}
     <div class="px-lrn" id="pk-lrn">
       ${bigIdea(t)}
-      ${secs.map(([h, ids]) => { const I = ids.map((id) => byId(D, id)).filter(Boolean); if (!I.length) return "";
-        return `${h ? `<h3 class="px-h">${esc(h)} <small>${I.length}</small></h3>` : ""}${I.map((it) => itemCard(it, ++n, !!x.u[it.id])).join("")}`; }).join("")}
-      ${(t.tb || []).length ? `<h3 class="px-h">⚖️ جداول المقارنة <small>${t.tb.length}</small></h3>${t.tb.map(tableHTML).join("")}` : ""}
+      ${secs.map(([h, ids], j) => { const I = ids.map((id) => byId(D, id)).filter(Boolean); if (!I.length) return "";
+        return `${h ? `<h3 class="px-h pk-anc" id="pk-s${j}">${esc(h)} <small>${I.length}</small></h3>` : ""}${I.map((it) => itemCard(it, ++n, !!x.u[it.id])).join("")}`; }).join("")}
+      ${(t.tb || []).length ? `<h3 class="px-h pk-anc" id="pk-stb">⚖️ جداول المقارنة <small>${t.tb.length}</small></h3>${t.tb.map(tableHTML).join("")}` : ""}
     </div>
     <div class="px-lrnf" id="pk-lrnf"></div>`, back);
-  bindFig(R); bindU(R); bindGo($("#pk-lrn", R), () => learn(k, back));
+  bindFig(R); bindU(R); bindGo($("#pk-lrn", R), () => learn(k, back)); bindJump(R);
   $("#pk-hd", R).onchange = (e) => $("#pk-lrn", R).classList.toggle("px-hide", e.target.checked);
   const foot = () => {
     const f = $("#pk-lrnf", R), rv = !!(st(D.id).rv || {})[k]; if (!f) return;
-    f.innerHTML = rv ? `<p class="px-ok">✓ قريت Lab ${t.lab || ""} — هسه اختبر نفسك</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">🔬 اختبرني بصوره</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">📖 Lab ${labNo(D, nxt)} ←</button>` : ""}</div>`
+    f.innerHTML = rv ? `<p class="px-ok">✓ قريت Lab ${t.lab || ""} — هسة اختبر نفسك</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">🔬 اختبرني بصوره</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">📖 Lab ${labNo(D, nxt)} ←</button>` : ""}</div>`
       : `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة Lab ${t.lab || ""}</button>`;
     bindGo(f, () => labPage(k));
     const b = $("#pk-rv", f); if (b) b.onclick = () => { put(D.id, (y) => { y.rv = { ...(y.rv || {}), [k]: Date.now() }; }); foot(); };
   };
   foot();
 }
+
+// شريط القفز: الأقسام (بأسمائها بالملزمة) + الجداول — يطلع إذا اكو أكثر من مكان واحد
+function jumpBar(t, secs) {
+  const S = secs.map(([h, ids], j) => [h, j, ids.length]).filter(([h, , n]) => h && n), tb = (t.tb || []).length;
+  if (S.length + (tb ? 1 : 0) < 2) return "";
+  return `<nav class="pk-jump" aria-label="أقسام المختبر">${S.map(([h, j]) => `<button type="button" data-j="pk-s${j}" dir="ltr">${esc(h)}</button>`).join("")}${tb ? `<button type="button" data-j="pk-stb">⚖️ الجداول</button>` : ""}</nav>`;
+}
+function bindJump(el) { $$("[data-j]", el).forEach((b) => (b.onclick = () => { const a = $("#" + b.dataset.j, el); if (a) a.scrollIntoView({ block: "start", behavior: "smooth" }); })); }
 
 /* ---------- ⭐ المهم بس (Commons) ---------- */
 function impView(k = "", back = home) {
@@ -428,21 +449,25 @@ function ansHTML(it, full = false) {
   return `<div class="pk-ans" data-eli data-eli-wait data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
     <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}"><span>${l}</span><p dir="ltr">${esc(it[f])}</p></div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}</div>`;
 }
-function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0 } = {}) {
+const ROUND = 20;
+function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = null, rn = 1 } = {}) {
   if (!list.length) { toast("ماكو شي هنا"); return back(); }
-  const L = limit ? list.slice(0, limit) : list.slice(), again = new Set();
-  let i = 0, right = 0, seen = 0; const t0 = Date.now();
+  const A = all || list, big = !limit && A.length > ROUND + 5;   // قائمة طويلة = جولات
+  const L = limit ? list.slice(0, limit) : big ? list.slice(0, ROUND) : list.slice(), rest = big ? list.slice(ROUND) : [], again = new Set(), miss = [], first = new Map();
+  let i = 0, right = 0, seen = 0; const t0 = Date.now(), W = kind === "fc" ? "بطاقة" : "صورة";
   const end = () => {
-    view(`${bar(title)}<div class="stn-end"><p class="stn-big">${right}/${seen}</p><p>عرفت ${pl(right, kind === "fc" ? "بطاقة" : "صورة")} من ${seen}</p>
-      <div class="stn-row"><button class="btn primary" id="pk-again">مرة ثانية</button><button class="btn" id="pk-out">رجوع</button></div></div>`, back);
-    const U = [...new Map(L.map((it) => [it.id, it])).values()];
-    $("#pk-again", R).onclick = () => spotRun(srsSort(U, st(D.id)[kind] || {}), title, back, { kind, limit, secs });
+    view(`${bar(big ? `${title} · جولة ${rn}` : title)}<div class="stn-end"><p class="stn-big">${right}/${seen}</p><p>عرفت ${pl(right, W)} من ${seen}${big ? " بهالجولة" : ""}</p>
+      ${miss.length ? `<div class="pk-miss"><small>راجعها (رجعتلك بنفس الجولة ونزلت بدفتر أغلاطك):</small>${miss.map((n) => `<span dir="ltr">${esc(n)}</span>`).join("")}</div>` : ""}
+      ${big && rest.length ? `<p class="muted small">باقي ${pl(rest.length, W)} — كمّل هسة لو بعدين، تقدّمك محفوظ</p>` : big ? `<p class="muted small">✓ خلصت كل الجولات</p>` : ""}
+      <div class="stn-row">${big && rest.length ? `<button class="btn primary" id="pk-nxr">▶ الجولة ${rn + 1}</button>` : `<button class="btn primary" id="pk-again">مرة ثانية</button>`}<button class="btn" id="pk-out">رجوع</button></div></div>`, back);
+    const nx = $("#pk-nxr", R); if (nx) nx.onclick = () => spotRun(rest, title, back, { kind, all: A, rn: rn + 1 });
+    const ag = $("#pk-again", R); if (ag) ag.onclick = () => { const U = [...new Map((big ? A : L).map((it) => [it.id, it])).values()]; spotRun(srsSort(U, st(D.id)[kind] || {}), title, back, { kind, limit, secs }); };
     $("#pk-out", R).onclick = () => back();
   };
   const show = () => {
     if (i >= L.length) return end();
     const it = L[i], left = secs ? Math.max(0, secs - Math.round((Date.now() - t0) / 1000)) : 0;
-    view(`${bar(title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
+    view(`${bar(big ? `${title} · جولة ${rn}` : title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
       ${secs ? `<p class="pk-tm" aria-live="off">⏱️ <b dir="ltr">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b></p>` : ""}
       <article class="px-li pk-sp">${kind === "fc" ? `<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p><h4 class="pk-n big" dir="ltr">${esc(it.n)}</h4><p class="muted small">تذكّر قبل ما تقلب: شكلها بالعين، تحت المجهر، السبب، والفخ.</p>`
         : `${descBox(it, true, true)}<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p><p class="stn-q" dir="ltr">${esc(askOf(it))}</p>`}
@@ -457,8 +482,9 @@ function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0 } = {}) {
       $$(".stn-in", R).forEach((t) => (t.readOnly = true));
       $("#pk-act", R).innerHTML = `<div class="stn-grade"><button class="btn stn-ok" data-g="1">✓ عرفتها</button><button class="btn stn-no" data-g="0">✗ ما عرفتها</button></div>`;
       $$("[data-g]", R).forEach((b) => (b.onclick = () => {
-        const ok = b.dataset.g === "1"; gradeItem(D, it, ok, kind); seen++; if (ok) right++;
-        else if (!again.has(it.id) && !limit) { again.add(it.id); L.splice(Math.min(L.length, i + 4), 0, it); }   // ترجعلك بعد 3
+        const ok = b.dataset.g === "1"; gradeItem(D, it, ok, kind);
+        if (!first.has(it.id)) { first.set(it.id, ok); seen++; if (ok) right++; else miss.push(it.n); }   // النتيجة من أول مرة
+        if (!ok && !again.has(it.id) && !limit) { again.add(it.id); L.splice(Math.min(L.length, i + 4), 0, it); }   // ترجعلك بعد 3 (بنفس الجولة)
         i++; show();
       }));
     };
@@ -476,9 +502,9 @@ function quick(back = home) {
 function cmpView(k = "", back = home) {
   const T = k ? [tOf(D, k)] : D.topics, nL = T.reduce((a, t) => a + (t.lk || []).length, 0), here = () => cmpView(k, back);
   view(`${bar(k ? `⚖️ قارن · Lab ${labNo(D, k)}` : "⚖️ قارن وميّز")}
-    <p class="muted small">جداول من الملازم نفسها — الفرق بين الأشياء اللي تتشابه بالامتحان. اسحب الجدول يمين ويسار إذا عريض.</p>
+    <p class="muted small">جداول من الملازم نفسها — الفرق بين الأشياء اللي تتشابه بالامتحان.</p>
     <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}">Lab ${t.lab || ""}</button>`).join("")}</div>
-    ${nL ? `<button class="px-st hot" data-go="lk:${esc(k)}"><i aria-hidden="true">🎯</i><span><b>هاي لو هاي؟</b><small>${pl(nL, "زوج")} من الأشياء المتشابهة — تشوف الوصف وتختار</small></span><em>←</em></button>` : ""}
+    ${nL ? `<button class="px-st hot" data-go="lk:${esc(k)}"><i aria-hidden="true">🎯</i><span><b>هاي لو هاي؟</b><small>${pl(nL, "زوج")} من الأشياء المتشابهة — تشوف الصورة أو الحالة وتختار، وبعدها يبين الفرق</small></span><em>←</em></button>` : ""}
     <div class="px-lrn">${T.map((t) => ((t.tb || []).length ? `${k ? "" : `<h3 class="px-h" dir="ltr">Lab ${t.lab || ""} · ${esc(t.n)}</h3>`}${t.tb.map(tableHTML).join("")}` : "")).join("")}</div>`, back);
   bindGo(R, here);
   $$("[data-k]", R).forEach((b) => (b.onclick = () => cmpView(b.dataset.k, back)));
@@ -580,7 +606,7 @@ const HOW = [["Identify", "شنو هذا؟ اسم الآفة أو الحالة (
 function infoView(sec = "fmt", back = home) {
   const ex = EX && EX.x, sc = (EX && EX.sc) || {}, fmt = Array.isArray(sc.fmt) ? sc.fmt : [];
   view(`${bar("📋 تفاصيل الامتحان")}
-    ${ex ? `<section class="pk-sec"><h3>📅 الموعد</h3><p>${whenTxt(ex)}</p><p class="muted small">بالقاعات · كل الدفعة بالمجاميع — المكان والتفاصيل الرسمية بتبليغ الفرع</p></section>` : ""}
+    ${ex ? `<section class="pk-sec"><h3>📅 الموعد</h3><p>${whenTxt(ex)}</p><p class="muted small">بالقاعات — المكان والتفاصيل الرسمية بتبليغ الفرع</p></section>` : ""}
     <section class="pk-sec" id="pk-fmt"><h3>📝 شكل الامتحان</h3>${fmt.length ? `<ul class="pk-fmt">${fmt.map((l) => `<li><i aria-hidden="true">${esc(l.i || "•")}</i><span>${esc(l.t || "")}</span></li>`).join("")}</ul>` : `<p class="muted">بعده ما نزل.</p>`}${sc.note ? `<p class="muted small">${esc(sc.note)}</p>` : ""}</section>
     <section class="pk-sec" id="pk-how"><h3>✍️ شلون تجاوب Short essay</h3><ul class="pk-how">${HOW.map(([v, t, e]) => `<li><b dir="ltr">${v}</b><span>${t}${e ? `<small class="pk-hx" dir="ltr">${esc(e)}</small>` : ""}</span></li>`).join("")}</ul>
       <p>الجواب قصير ومركّز: <b>الاسم + 2–4 علامات مميزة + السبب</b>. 12 سؤال بنص ساعة ≈ دقيقتين ونص للسؤال.</p>
@@ -666,7 +692,7 @@ async function mock(D0) {
   save();
   const slides = run.Q.map((x, i) => {
     const it = byId(D0, x.it) || {}, subs = x.sub.map((id) => QQ[id]).filter(Boolean);
-    return { n: i + 1, histo: isHisto(D0, it), ctx: picQ(D0, it) ? "" : (subs.find((q) => q.ctx) || {}).ctx || it.i || "", img: hasImg(it) ? it.img : "",
+    return { n: i + 1, histo: isHisto(D0, it), ctx: picQ(D0, it) ? "" : (subs.find((q) => q.ctx) || {}).ctx || it.i || "", img: hasImg(it) ? it.img : "", iw: it.w || 0, ih: it.h || 0,
       subs: subs.map((q, j) => ({ k: `${i}:${j}`, l: String.fromCharCode(97 + j), q: x.anon && q.qa ? q.qa : q.q })) };
   });
   try { (await import("./pxhall.js")).open({ title: D0.title || "Pathology practical", slides, run, save, onEnd: () => paper(D0, run), onList: () => paper(D0, run) }); }

@@ -1588,7 +1588,8 @@ PX_TRIAL = {"id": "tr1", "title": "Trial practical", "v": 2,
             "topics": [{"k": k, "n": f"Trial {k}", "h": h, "re": f"trial {k}", "lab": n + 1, "hand": f"Trial handout {k}", "ov": f"Trial overview of {k}.",
                         "fl": ["Trial step one", "Trial step two"], "ki": [["Trial term", "Trial meaning of the term."]],
                         "sec": [["Trial section", [f"{k[0]}1", f"{k[0]}2"]]], "lk": [[f"{k[0]}1", f"{k[0]}2"]],
-                        "tb": [{"t": f"Trial table {k}", "c": ["Feature", "Trial A", "Trial B"], "r": [["Trial row", "Trial value one", "Trial value two"]]}]} for n, (k, h) in enumerate(PX_T)],
+                        "tb": [{"t": f"Trial table {k}", "c": ["Feature", "Trial A", "Trial B"], "r": [["Trial row", "Trial value one", "Trial value two"]]},
+                               {"t": f"Trial wide table {k}", "c": ["Trial type", "Trial A", "Trial B", "Trial C"], "r": [["Trial row one", "Trial a", "Trial b", "Trial c"], ["Trial row two", "Trial d", "—", "Trial f"]]}]} for n, (k, h) in enumerate(PX_T)],
             # الحالة 1 بكل مختبر بيها صورة (صورة حقيقية من المستودع — الكلام كله مخترع): Histo = الصورة هي السؤال، والوصف بعد الجواب
             "items": [{"id": f"{k[0]}{n}", "t": k, "n": f"Trial {k} lesion {n}", **({"s": 1, "img": "data/path1/s001.webp", "w": 506, "h": 271} if n == 1 else {}), "i": f"Trial image of {k} {n}.", "g": "Trial gross answer: pale firm surface.",
                        "m": "Trial microscopic answer: round blue nuclei.", "c": "Trial cause answer: unknown agent.", "p": "Trial why answer.", "tr": f"Trial trap {k} {n}.",
@@ -1618,6 +1619,11 @@ def j_px(B, ctx):
     if not p.count("#pxk .px-next"): raise TrialError("«الخطوة الجاية» ما طلعت")
     p.no_scroll("خانة الأمراض"); p.shot("px_hub")
     H = "(() => document.querySelector('#pxk'))()"
+    LEAK = "[...document.querySelectorAll('#pxk [hidden], .pxhall [hidden]')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className || e.id || e.tagName).join(', ')"
+    def no_leak(where):
+        v = p.js(LEAK)
+        if v: raise TrialError(f"{where}: شي مخفي طالع على الشاشة ({v}) — يكشف الجواب قبل وقته")
+    no_leak("الخانة")
     def go(g, cond, what):
         p.click(f'#pxk [data-go="{g}"]', what); p.wait(cond, 8, what + " ما انفتحت")
     # 🧪 المختبر ← 📖 اقرأ المختبر
@@ -1628,9 +1634,17 @@ def j_px(B, ctx):
     p.click('#pxk [data-u="c1"]', "«فهمتها؟»"); p.wait("document.querySelector('#pxk [data-u=\"c1\"]').classList.contains('on')", 4, "«فهمتها» ما انحفظت")
     p.js("(() => { const c = document.querySelector('#pk-hd'); c.checked = true; c.dispatchEvent(new Event('change')); return 1; })()")
     p.wait("document.querySelector('#pk-lrn.px-hide')", 4, "«خبّي الأجوبة» ما اشتغل")
-    if not p.js("(() => { const c = document.querySelector('#pxk .pk-it[data-id=\"c1\"]'); return !!(c && c.querySelector('figure.stn-fig img') && c.hasAttribute('data-eli-img') && /وصف الصورة/.test(c.querySelector('.pk-img span').textContent)); })()"):
-        raise TrialError("«اقرأ المختبر»: صورة الحالة ما طلعت (أو وصفها/🧒 ما مربوط بيها)")
-    p.no_scroll("اقرأ المختبر"); p.shot("px_learn")
+    # 📷 بالقراية: الصورة + 🧒 مربوط بيها، والوصف بالكلام ما يتكرر (الحالة بيها Gross/Microscopic)
+    if not p.js("(() => { const c = document.querySelector('#pxk .pk-it[data-id=\"c1\"]'); return !!(c && c.querySelector('figure.stn-fig img') && c.hasAttribute('data-eli-img') && !c.querySelector('.pk-img')); })()"):
+        raise TrialError("«اقرأ المختبر»: صورة الحالة ما طلعت (أو 🧒 ما مربوط بيها، أو وصفها يتكرر)")
+    # الجدول العريض بالتلفون = بطاقة لكل صف (والخانة الفاضية «—» ما تطلع)
+    WIDE = "(() => { const w = document.querySelector('#pxk .pk-tbo.wide'); if (!w) return 'none'; const r = w.querySelector('.pk-rw'), t = w.querySelector('.pk-tbw'); return getComputedStyle(r).display !== 'none' && getComputedStyle(t).display === 'none' && r.querySelectorAll('.pk-rc').length === 2 && !r.textContent.includes('—') ? 'ok' : 'bad'; })()"
+    if p.js(WIDE) != "ok": raise TrialError("الجدول العريض (4 أعمدة) ما طلع بطاقات بالتلفون")
+    # 🧭 شريط القفز: الأقسام + الجداول
+    if p.count("#pxk .pk-jump [data-j]") < 2: raise TrialError("«اقرأ المختبر»: شريط القفز للأقسام ما طلع")
+    p.click('#pxk .pk-jump [data-j="pk-stb"]', "«⚖️ الجداول»")
+    p.wait("(() => { const r = document.querySelector('#pk-stb').getBoundingClientRect(); return r.top >= -4 && r.bottom <= innerHeight; })()", 4, "شريط القفز ما وداني للجداول")
+    no_leak("اقرأ المختبر"); p.no_scroll("اقرأ المختبر"); p.shot("px_learn")
     p.click('#pk-rv', "«✓ خلصت قراءة»"); p.wait("document.querySelector('#pk-lrnf .px-ok')", 4, "«خلصت قراءة» ما انحفظت")
     # 🔬 Spot: الغلط يرجع بنفس الجلسة
     p.click('#pk-lrnf [data-go="spot:cell"]', "«اختبرني بصوره»"); p.wait("document.querySelector('#pxk .pk-sp') && document.querySelector('#pk-show')", 6, "Spot ما انفتح")
@@ -1643,14 +1657,14 @@ def j_px(B, ctx):
         if st_ == "leak": raise TrialError("Spot: وصف الصورة طالع قبل الجواب (يكشفه)")
         if st_ == "ok":
             seen_pic = True; p.click('#pk-show', "«شوف الجواب»"); p.wait("!document.querySelector('#pk-a').hidden", 4, "جواب Spot ما انكشف")
-            if not p.count("#pk-a .pk-img.later"): raise TrialError("Spot: «وصف الصورة» ما طلع ويا الجواب")
+            if not p.count("#pk-a .stn-a"): raise TrialError("Spot: الجواب ما طلع تحت الصورة")
             break
         p.click('#pxk #pk-skip', "«التالي»"); p.pump(0.3)
         if not p.count("#pk-show"): break
     if not seen_pic: raise TrialError("Spot: الحالة اللي بيها صورة ما طلعت")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pk-big') || document.querySelector('#pxk .px-lh')", 6)
     p.click('#pk-lrnf [data-go="spot:cell"]', "«اختبرني بصوره»") if p.count('#pk-lrnf [data-go="spot:cell"]') else go("spot:cell", "document.querySelector('#pxk .pk-sp')", "Spot")
-    p.wait("document.querySelector('#pxk .pk-sp') && document.querySelector('#pk-show')", 6, "Spot ما انفتح (مرة ثانية)")
+    p.wait("document.querySelector('#pxk .pk-sp') && document.querySelector('#pk-show')", 6, "Spot ما انفتح (مرة ثانية)"); no_leak("Spot قبل «شوف الجواب»")
     n0 = int(p.js("document.querySelector('#pxk .stn-bar b').textContent.split('/')[1]"))
     p.click('#pk-show', "«شوف الجواب»"); p.wait("!document.querySelector('#pk-a').hidden && !document.querySelector('#pk-a [data-eli-wait]')", 4, "جواب Spot ما انكشف")
     p.no_scroll("Spot"); p.shot("px_spot")
@@ -1664,14 +1678,14 @@ def j_px(B, ctx):
     if not p.js("(async () => (await import('/js/mistakes.js')).list().some((x) => x.src === 'px' && /Lab 1/.test(x.tag || '')))()"): raise TrialError("غلط Spot ما راح لدفتر الأغلاط (ويا المختبر)")
     p.click('#pk-out'); p.wait("document.querySelector('#pxk .px-lh')", 6, "الرجوع من Spot ما رجّع للمختبر")
     # 🃏 البطاقات
-    go("cards:cell", "document.querySelector('#pxk .pk-sp .pk-n.big')", "البطاقات")
+    go("cards:cell", "document.querySelector('#pxk .pk-sp .pk-n.big')", "البطاقات"); no_leak("البطاقة قبل ما تنقلب")
     p.click('#pk-show', "«اقلب البطاقة»"); p.wait("!document.querySelector('#pk-a').hidden", 4, "البطاقة ما انقلبت"); p.shot("px_cards")
     p.click('#pxk [data-g="1"]'); p.pump(0.2)
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .px-lh')", 6)
     # ⚖️ قارن وميّز ← 🎯 هاي لو هاي؟
     go("cmp:cell", "document.querySelectorAll('#pxk .pk-tb').length >= 1", "«قارن وميّز»")
     p.no_scroll("قارن وميّز"); p.shot("px_cmp")
-    go("lk:cell", "document.querySelectorAll('#pxk .pk-opt').length === 2", "«هاي لو هاي؟»")
+    go("lk:cell", "document.querySelectorAll('#pxk .pk-opt').length === 2", "«هاي لو هاي؟»"); no_leak("«هاي لو هاي؟» قبل الاختيار")
     p.click('#pxk .pk-opt'); p.wait("document.querySelector('#pxk .pk-opt.ok') && !document.querySelector('#pk-a').hidden", 4, "«هاي لو هاي؟» ما بيّن الجواب")
     p.shot("px_lk")
     # ⭐ المهم بس + ⚡ جولة سريعة + 🗓️ الخطة + 📋 التفاصيل (من الخانة)
@@ -1698,7 +1712,7 @@ def j_px(B, ctx):
     p.js("(() => { const i = document.querySelector('#pk-q'); i.value = ''; i.dispatchEvent(new Event('input')); return 1; })()"); p.pump(0.3)
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .px-hero')", 6)
     # ✍️ Short essay: اكشف ← ❌ ← دفتر أغلاطي
-    go("essay", "document.querySelector('#pxk .pxd .pxq')", "«Short essay»")
+    go("essay", "document.querySelector('#pxk .pxd .pxq')", "«Short essay»"); no_leak("Short essay قبل «اكشف الجواب»")
     p.click('#pxk [data-rev]', "«اكشف الجواب»"); p.wait("!document.querySelector('#pxk .pxq-a').hidden && !document.querySelector('#pxk .pxq-a [data-eli-wait]')", 6, "الجواب ما انكشف")
     p.no_scroll("Short essay"); p.shot("px_drill")
     p.click('#pxk [data-g="0"]', "«❌ ما عرفته»"); p.wait("document.querySelector('#pxk .pxd-s').textContent.includes('0 من 1')", 6, "التقييم ما انحسب")
@@ -1759,6 +1773,21 @@ def j_px(B, ctx):
     p.clock(T0 + 152000 + 31 * 60000)
     p.wait("!document.querySelector('.pxhall') && document.querySelector('#sheet-root .pxm-s .pxq-a')", 10, "نص الساعة خلصت والورقة ما انسلمت وحدها")
     p.errors("قاعة الامتحان"); close_sheet(p)
+    # 🔬 القائمة الطويلة بجولات (20 بالجولة): العدّاد من 20، النتيجة من أول مرة، «راجعها» + «▶ الجولة 2»
+    TR2 = {"id": "tr2", "title": "Trial rounds", "v": 1, "topics": [{"k": "cell", "n": "Trial cell", "h": 1, "re": "trial", "lab": 1}],
+           "items": [{"id": f"z{n}", "t": "cell", "n": f"Trial round lesion {n}", "i": f"Trial round image {n}.", "g": "Trial gross.", "m": "Trial micro."} for n in range(30)]}
+    seed(p, "qbank/_px_tr2", TR2)
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr2', 'spot'); return 1; })()")
+    p.wait("document.querySelector('#pxk .pk-sp') && /جولة 1/.test(document.querySelector('#pxk .stn-bar span').textContent) && document.querySelector('#pxk .stn-bar b').textContent === '1/20'", 10, "Spot الطويل ما انقسم جولات (جولة 1 · 1/20)")
+    no_leak("Spot بجولات")
+    for k in range(40):
+        if p.count("#pxk .stn-big"): break
+        p.click('#pk-show'); p.click(f'#pxk [data-g="{0 if k == 0 else 1}"]'); p.pump(0.1)
+    p.wait("document.querySelector('#pxk .stn-big') && document.querySelector('#pk-nxr') && document.querySelectorAll('#pxk .pk-miss span').length === 1", 6, "آخر الجولة: «راجعها» أو «▶ الجولة 2» ما طلعت")
+    if p.text("#pxk .stn-big") != "19/20": raise TrialError(f"نتيجة الجولة لازم من أول مرة (19/20): {p.text('#pxk .stn-big')}")
+    p.no_scroll("آخر الجولة"); p.shot("px_round_end")
+    p.click('#pk-nxr', "«▶ الجولة 2»"); p.wait("/جولة 2/.test(document.querySelector('#pxk .stn-bar span').textContent) && document.querySelector('#pxk .stn-bar b').textContent === '1/10'", 6, "الجولة 2 ما بدت بالباقي (10)")
+    p.errors("Spot بجولات"); close_sheet(p)
     # 📚 من «مادة الامتحان»: زر التمرين يطلع حتى لو المحاضرات بعدها ما تحددت
     p.js("(async () => { const T = await import('/js/timetable.js'); const x = (await T.examsFor()).find((e) => e.title === 'Trial Path Practical'); (await import('/js/examscope.js')).openExamScope(x, T.fmtExamWhen); return 1; })()")
     p.wait("document.querySelector('#sheet-root.open #es-px')", 10, "زر «🔬 تمرين الامتحان العملي» ما طلع بمادة الامتحان")

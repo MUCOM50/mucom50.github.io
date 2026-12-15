@@ -284,7 +284,7 @@ function show(i) {
   } else {
     const s = H.slides[i];
     scr.innerHTML = `<div class="sl"><div class="sl-h"><b>Q${s.n}</b><span>${esc(s.histo ? "Histopathology" : "Haematology")}</span></div>
-      ${s.img && s.ctx ? `<div class="sl-both"><img class="sl-img" src="${esc(s.img)}" alt=""><div class="sl-ctx"><i>Case</i><p>${esc(s.ctx)}</p></div></div>` : s.img ? `<img class="sl-img" src="${esc(s.img)}" alt="">` : s.ctx ? `<div class="sl-ctx"><i>${s.histo ? "Image" : "Case"}</i><p>${esc(s.ctx)}</p></div>` : ""}
+      ${s.img && s.ctx ? `<div class="sl-both"><img class="sl-img" src="${esc(s.img)}" alt=""${wh(s)}><div class="sl-ctx"><i>Case</i><p>${esc(s.ctx)}</p></div></div>` : s.img ? `<img class="sl-img" src="${esc(s.img)}" alt=""${wh(s)}>` : s.ctx ? `<div class="sl-ctx"><i>${s.histo ? "Image" : "Case"}</i><p>${esc(s.ctx)}</p></div>` : ""}
       <ol class="sl-q" type="a">${s.subs.map((x) => `<li>${esc(x.q)}</li>`).join("")}</ol><span class="sl-n">${s.n} / ${H.slides.length}</span></div>`;
     fit(scr);
     if (prev !== i) { if (prev >= -1 && r.at) click(); flash(); }
@@ -292,6 +292,8 @@ function show(i) {
   }
   place(); loop();
 }
+// مقاس الصورة الأصلي: المتصفح يحجز مكانها قبل ما تنزل، فـ fit() يقيس صح من أول مرة
+const wh = (s) => (s.iw > 0 && s.ih > 0 ? ` width="${Math.round(s.iw)}" height="${Math.round(s.ih)}"` : "");
 // الشريحة: إذا النص طويل يصغر لحد ما يركب (مثل PowerPoint)
 function fit(scr) { const sl = scr.querySelector(".sl"); if (!sl) return; let f = 27; sl.style.fontSize = f + "px"; const hh = scr.clientHeight || SCH; while (sl.scrollHeight > hh + 2 && f > 13) { f -= 1; sl.style.fontSize = f + "px"; } }
 function flash() { const st = H.root.querySelector(".pxh-stage"); st.classList.remove("blink"); void st.offsetWidth; st.classList.add("blink"); }
