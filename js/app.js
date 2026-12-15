@@ -486,7 +486,7 @@ function bindShell() {
   const gl = $("#t-ai .gem-logo"); if (gl) { let k = 0; const fb = () => { if (!gl.isConnected) return; if (++k < GEMINI_LOGOS.length) gl.src = GEMINI_LOGOS[k]; else gl.outerHTML = icon.spark; }; gl.onerror = fb; if (gl.complete && !gl.naturalWidth) fb(); }
   }
   import("./focus.js").then((m) => m.initFocus()).catch(() => {});
-  if (!window.__babL) { window.__babL = 1; document.addEventListener("mucom50:skin", (e) => { if (e.detail === "babylon" && $(".shell")) babSync(); }); } // 🏛️ تحوّل لبابل وانت بأي قسم
+  if (!window.__babL) { window.__babL = 1; document.addEventListener("mucom50:skin", (e) => { if (e.detail === "babylon" && $(".shell")) babSync(); if (e.detail === "norvixo" && $(".shell")) nvxSync(); }); } // 🏛️🎞️ تحوّل لبابل أو NORVIXO وانت بأي قسم
   if (!window.__amb) { window.__amb = 1; import("./ambient.js").then((m) => m.initAmbient()).catch(() => {}); } // 🎶 موسيقى المنصة
   setTimeout(() => registerPush(), 4000);
   // الأرقام بالإحصائيات تعدّ لفوق من تطلع
@@ -574,6 +574,7 @@ function renderTab() {
   setTimeout(updBack, 0);
   if (!TABS().some((t) => t[0] === S.tab) && S.tab !== "me" && !(S.tab === "tickets" && !S.guest)) S.tab = "feed"; // الطلبات: من زر بالرئيسية ودراستي
   const v = $("#view");
+  if (skinNow() === "norvixo") nvxSync(); // 🎞️ NORVIXO: اسم القسم الأرشيفي تحت اسم المنصة + قطع من الأسود
   if (skinNow() === "babylon") babSync(); // 🏛️ نظام بابل: المدينة والأماكن بدل الهيدر والشريط — قبل رسم القسم، حتى اسم المكان يطلع فوراً حتى لو التلفون بطيء
   enter(v);
   if (S.tab === "feed") renderFeed();
@@ -595,6 +596,14 @@ function babSync() {
   const run = (m) => { try { const r = m.sync(ctx); if (r && r.catch) r.catch((e) => console.warn("[بابل]", e)); } catch (e) { console.warn("[بابل]", e); } };
   if (BABM) return run(BABM);   // على طول (نفس اللحظة): اسم المكان بالشريط يتبدّل قبل ما يترسم القسم
   import("./babshell.js").then((m) => { BABM = m; run(m); }).catch((e) => console.warn("[بابل]", e));
+}
+// 🎞️ «NORVIXO» (nvx.js): يتحمّل بس بهالوضع
+let NVXM = null;
+function nvxSync() {
+  const ctx = { tab: S.tab, guest: !!S.guest, staff: !S.guest && canManage(), hx: !S.guest && ((S.profile || {}).status === "approved" || isStaff()) };
+  const run = (m) => { try { m.sync(ctx); } catch (e) { console.warn("[NORVIXO]", e); } };
+  if (NVXM) return run(NVXM);
+  import("./nvx.js").then((m) => { NVXM = m; run(m); }).catch((e) => console.warn("[NORVIXO]", e));
 }
 // حركة دخول للمحتوى الجديد (تنطفي بعد شوية حتى التحديثات الحية ما ترمش)
 export function enter(el) {
@@ -713,6 +722,7 @@ function renderFeed() {
   $$("[data-cat]").forEach((b) => (b.onclick = () => { S.cat = b.dataset.cat; $$("[data-cat]").forEach((x) => x.classList.toggle("on", x === b)); renderFeedList(); }));
   if (!S.guest) contRow();
   bindSkinToggle($("#view")); fillArt($("#view"));
+  if (!S.guest && skinNow() === "norvixo") import("./nvx.js").then((m) => m.home($("#view"))).catch(() => {}); // 🎞️ «اللحظة الأولى» و«ملفّك ينكشف»
   renderFeedList();
   import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
   if (!S.guest) import("./santa.js").then((m) => m.homeCard($("#view"))).catch(() => {}); // 🎅 Secret Santa (بس وقت الفعالية)
@@ -809,7 +819,7 @@ function greeting() {
   const g = h < 5 ? "تصبح على خير" : h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
   const first = esc(String((S.profile && (S.profile.officialName || S.profile.name)) || "").trim().split(/\s+/)[0] || "");
   const day = new Date().toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long" });
-  return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}<button type="button" class="hello-gate" data-gate>🏛️ ادخل مدينة بابل</button></div>
+  return `<div class="hello"><div class="hello-tx"><p class="hello-day">${esc(day)}</p><h2>${g}${first ? `، <span class="hn">${first} <span class="wave">👋</span></span>` : ` <span class="wave">👋</span>`}</h2>${skinToggle("in-hello")}<button type="button" class="hello-gate" data-gate>🏛️ ادخل مدينة بابل</button><button type="button" class="hello-nvx" data-nvx>ادخل الأرشيف</button></div>
     <div class="hello-art" data-art="hero" aria-hidden="true"></div>
     <div class="hello-act"><span class="hello-badge" id="hb" hidden></span><button class="hello-tk" data-gotk aria-label="طلباتي">📨 طلباتي<i class="tk-dot" id="tk-dot" ${(() => { try { return +localStorage.getItem("mucom50.newReplies") > 0 ? "" : "hidden"; } catch { return "hidden"; } })()}></i></button></div></div>`;
 }
@@ -1093,7 +1103,7 @@ function renderMe() {
       ${!standalone ? `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="warn">مو مضاف للشاشة الرئيسية</small></span><button class="btn sm primary" id="install">إضافة</button></div>` : `<div class="me-row"><i>📲</i><span><strong>التطبيق</strong><small class="ok">مضاف للشاشة الرئيسية ✓</small></span></div>`}
       ${apkRow()}
       <div class="me-row"><i>✏️</i><span><strong>بياناتي</strong><small>${p.status === "pending" ? "تكدر تعدّلها قبل القبول" : "لتعديل الاسم أو الكروب قدّم طلب"}</small></span>${p.status === "pending" ? `<button class="btn sm" id="edit">تعديل</button>` : `<button class="btn sm ghost" id="req">طلب تعديل</button>`}</div>
-      <div class="me-row me-skin"><i>🎨</i><span><strong>شكل المنصة</strong><small>ذهبي (الأصلي) أو بنفسجي أو بابِلِم — يتغيّر فوراً</small></span>${skinToggle("in-me")}</div>
+      <div class="me-row me-skin"><i>🎨</i><span><strong>شكل المنصة</strong><small>ذهبي (الأصلي) أو NORVIXO أو بابِلِم — يتغيّر فوراً</small></span>${skinToggle("in-me")}</div>
       <div class="me-row"><i>📴</i><span><strong>الدراسة بدون نت</strong><small id="off-st">جهّز بنك الأسئلة والمحاضرات وصور العملي مرة وحدة</small></span><button class="btn sm primary" id="off-go">📥 جهّز</button></div>
       <div class="me-row"><i>🔄</i><span><strong>تحديث المنصة</strong><small>إذا شي ما يطلع صح</small></span><button class="btn sm ghost" id="hard">تحديث</button></div>
     </div>

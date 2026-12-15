@@ -1,12 +1,13 @@
-// 💜🏛️ شكل المنصة: «ذهبي» (الأصلي) أو «بنفسجي» (رسومات مسطّحة) أو «بابِلِم» (بابل: لازورد مزجّج، وبوابة عشتار 3D بالدخول)
+// 🎞️🏛️ شكل المنصة: «ذهبي» (الأصلي) أو «NORVIXO» (أسود وأبيض وأحمر قليل: مقدمة سينمائية وأرشيف 3D — nvx*.js) أو «بابِلِم» (بابل: لازورد مزجّج، وبوابة عشتار 3D بالدخول)
+// («البنفسجي» انشال 15/12 بطلب حسن — اللي چان مختاره ينتقل لـ NORVIXO: frame.js وsetSkin)
 // الاختيار ينحفظ بالتلفون بس (localStorage) — صفر قراءة/كتابة بالسيرفر. frame.js يطبّقه قبل ما الصفحة تنرسم حتى ما ترمش.
-const K = "mucom50.skin", SEEN = "mucom50.skin.seen", SEEN_B = "mucom50.skin.seenB", GATE = "mucom50.bab.gate";
+const K = "mucom50.skin", SEEN = "mucom50.skin.seen", SEEN_N = "mucom50.skin.seenN", GATE = "mucom50.bab.gate", NGATE = "mucom50.nvx.intro";
 const FONTS = {
-  plum: "https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap",
+  norvixo: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap",
   babylon: "https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&display=swap",
 };
-const THEME = { plum: ["#3F0E40", "#1C0B1F"], babylon: ["#173575", "#0A1330"] };
-export const skinNow = () => { const v = document.documentElement.getAttribute("data-skin"); return v === "plum" || v === "babylon" ? v : "gold"; };
+const THEME = { norvixo: ["#0A0A0B", "#0A0A0B"], babylon: ["#173575", "#0A1330"] };
+export const skinNow = () => { const v = document.documentElement.getAttribute("data-skin"); return v === "norvixo" || v === "babylon" ? v : "gold"; };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 
 function font() {
@@ -25,13 +26,14 @@ function meta() {
 function sync() {
   const v = skinNow();
   document.querySelectorAll(".sk-tog [data-skin]").forEach((b) => { const on = b.dataset.skin === v; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
-  if (ls(SEEN_B)) document.querySelectorAll(".sk-new").forEach((x) => x.remove());
+  if (ls(SEEN_N)) document.querySelectorAll(".sk-new").forEach((x) => x.remove());
 }
 export function initSkin() { font(); meta(); }
 
 export function setSkin(v) {
-  if (v !== "plum" && v !== "babylon") v = "gold";
-  ls(SEEN, "1"); if (v === "babylon") ls(SEEN_B, "1");
+  if (v === "plum") v = "norvixo";   // البنفسجي انشال (15/12)
+  if (v !== "norvixo" && v !== "babylon") v = "gold";
+  ls(SEEN, "1"); if (v === "norvixo") ls(SEEN_N, "1");
   if (v === skinNow()) return sync();
   const apply = () => {
     const d = document.documentElement;
@@ -45,6 +47,16 @@ export function setSkin(v) {
   else apply();
   // 🏛️ أول ما يختار «بابِلِم»: يدخل بابل من شارع الموكب وبوابة عشتار (مرة كاملة)
   if (v === "babylon") { ls(GATE, today()); enterGate("full"); }
+  // 🎞️ أول ما يختار NORVIXO: المقدمة السينمائية كاملة (وتسأله عن الصوت)
+  if (v === "norvixo") { ls(NGATE, today()); nvxIntro("full"); }
+}
+export function nvxIntro(mode = "full") { return import("./nvx.js").then((m) => m.intro(mode)).catch(() => {}); }
+// 🗄️ زر «ادخل الأرشيف» (الرئيسية): أول مرة باليوم المقدمة القصيرة، وبعدها الأرشيف على طول
+export async function enterArchive() {
+  if (skinNow() !== "norvixo") return;
+  const m = import("./nvx.js");
+  if (ls(NGATE) !== today()) { ls(NGATE, today()); await nvxIntro("short"); }
+  (await m).openArchive();
 }
 const today = () => new Date().toLocaleDateString("en-CA");
 export function enterGate(mode = "full") { return import("./babylon.js").then((m) => m.enterGate({ mode })).catch(() => {}); }
@@ -58,23 +70,25 @@ export async function enterCity() {
 // كل يوم مرة (أول فتحة): دخول قصير من البوابة — بوضع «بابِلِم» بس، وما يطلع لمن مفعّل «تقليل الحركة»
 // 📚 بأيام الامتحانات (امتحان خلال 3 أيام أو هسه) ما يطلع وحده — حتى ما يلهي (الزر يبقى يشتغل)
 export async function maybeGate() {
-  if (skinNow() !== "babylon" || ls(GATE) === today()) return;
+  const sk = skinNow(), G = sk === "babylon" ? GATE : sk === "norvixo" ? NGATE : null;   // 🎞️ NORVIXO: نفس القاعدة (مقدمة قصيرة مرة باليوم)
+  if (!G || ls(G) === today()) return;
   try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch {}
   try { const L = await (await import("./timetable.js")).examsFor(), now = Date.now(); if (L.some((x) => x.endAt > now && x.at - now < 3 * 864e5)) return; } catch {}
-  if (skinNow() !== "babylon" || ls(GATE) === today()) return;
-  ls(GATE, today()); enterGate("short");
+  if (skinNow() !== sk || ls(G) === today()) return;
+  ls(G, today()); if (sk === "babylon") enterGate("short"); else nvxIntro("short");
 }
 
 // زر التبديل — نفس الشكل بالرئيسية وحسابي وصفحة الدخول
 export function skinToggle(cls = "") {
-  const v = skinNow(), fresh = !ls(SEEN_B);
+  const v = skinNow(), fresh = !ls(SEEN_N);
   const b = (k, sw, tx, extra = "") => `<button type="button" role="radio" aria-checked="${v === k}" aria-label="${tx}" title="${tx}" data-skin="${k}" class="${v === k ? "on" : ""}"><i class="sw ${sw}"></i><span>${tx}</span>${extra}</button>`;
   return `<div class="sk-tog ${cls}" role="radiogroup" aria-label="شكل المنصة">`
-    + b("gold", "g", "ذهبي") + b("plum", "p", "بنفسجي") + b("babylon", "b", "بابِلِم", fresh ? `<b class="sk-new">جديد</b>` : "") + `</div>`;
+    + b("gold", "g", "ذهبي") + b("norvixo", "n", "NORVIXO", fresh ? `<b class="sk-new">جديد</b>` : "") + b("babylon", "b", "بابِلِم") + `</div>`;
 }
 export function bindSkinToggle(root = document) {
   root.querySelectorAll(".sk-tog [data-skin]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setSkin(b.dataset.skin); }));
   root.querySelectorAll("[data-gate]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); enterCity(); }));
+  root.querySelectorAll("[data-nvx]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); enterArchive(); }));
 }
 
 // الرسومات تنحمل بس بالوضع اللي يحتاجها (الذهبي ما يحمّل ولا بايت زايد)
@@ -94,6 +108,6 @@ export async function fillArt(root = document) {
     });
     return;
   }
-  const m = await import("./skinart.js").catch(() => null); if (!m) return;
+  const m = await import("./skinart.js").catch(() => null); if (!m) return;   // 🎞️ NORVIXO: علامة N وأرشيف فاضي
   els.forEach((el) => { const k = el.dataset.art; el.innerHTML = k === "landing" ? m.landingArt() : k === "spot" ? m.spotArt() : m.heroArt(); el.dataset.done = v; });
 }

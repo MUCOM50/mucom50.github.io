@@ -7,14 +7,16 @@
   document.documentElement.style.setProperty("display", "none", "important");
   try { window.top.location = window.location.href; } catch (e) {}
 })();
-// 💜🏛️ شكل المنصة («ذهبي» الأصلي أو «بنفسجي» أو «بابِلِم»): نطبّقه هنا قبل ما الصفحة تنرسم حتى ما ترمش — بالمنصة الرئيسية بس
+// 🎞️🏛️ شكل المنصة («ذهبي» الأصلي أو «NORVIXO» أو «بابِلِم»): نطبّقه هنا قبل ما الصفحة تنرسم حتى ما ترمش — بالمنصة الرئيسية بس
+// («البنفسجي» انشال 15/12 بطلب حسن: اللي چان مختاره ينتقل لـ NORVIXO)
 (function () {
   try {
     var v = localStorage.getItem("mucom50.skin");
-    if (!/^\/(index\.html)?$/.test(location.pathname) || (v !== "plum" && v !== "babylon")) return;
+    if (v === "plum") { v = "norvixo"; localStorage.setItem("mucom50.skin", v); }
+    if (!/^\/(index\.html)?$/.test(location.pathname) || (v !== "norvixo" && v !== "babylon")) return;
     document.documentElement.setAttribute("data-skin", v);
     var l = document.createElement("link"); l.rel = "stylesheet"; l.id = "f-skin";
-    l.href = v === "plum" ? "https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap"
+    l.href = v === "norvixo" ? "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
       : "https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&display=swap";
     document.head.appendChild(l);
   } catch (e) {}

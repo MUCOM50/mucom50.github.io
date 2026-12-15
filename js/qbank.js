@@ -283,6 +283,11 @@ export const shuffle = (a) => { const x = a.slice(); for (let i = x.length - 1; 
 
 /* ---------- مشغّل الاختبار ---------- */
 // practice: يبين الجواب بعد كل سؤال. exam: بدون تصحيح لحد النهاية، ويه وقت
+// 🧠 «استرجع قبل لا تشوف» (15/12، من NORVIXO للمنصة كلها): بالتدريب الخيارات مغطّاة لحد ما تجاوب براسك وتكشفها — زر 🧠 يطفيها/يشغّلها.
+//    الأصل: مطفية، وبوضع NORVIXO شغّالة (لحد ما الطالب يختار بنفسه). بالامتحان التجريبي (بوقت) ما تشتغل.
+const RECALL = "mucom50.recall";
+export const recallOn = () => { let v = null; try { v = localStorage.getItem(RECALL); } catch {} return v == null ? document.documentElement.getAttribute("data-skin") === "norvixo" : v === "1"; };
+const setRecall = (on) => { try { localStorage.setItem(RECALL, on ? "1" : "0"); } catch {} };
 export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDone = null, track = true }) {
   if (needMember()) return;
   if (!list.length) return toast("ماكو أسئلة", "err");
@@ -295,6 +300,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     if (!document.querySelector("#sheet-root.open") || !b.querySelector(".qz-opts, #qz-fin, #qz-next")) return;
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable], .eli-fbox"))) return;
     const k = String(e.key || "").toLowerCase(), j = "abcde".includes(k) && k ? "abcde".indexOf(k) : "12345".includes(k) && k ? "12345".indexOf(k) : -1;
+    { const rv = b.querySelector("#qz-rev1"); if (rv && (k === "enter" || k === " ")) { e.preventDefault(); rv.click(); return; } }   // 🧠 مغطّاة: Enter يكشف
     if (j >= 0) { const o = b.querySelectorAll(".qz-opts [data-o]")[j]; if (o && !o.disabled) { e.preventDefault(); o.click(); } return; }
     if ((k === "enter" && !(e.target.closest && e.target.closest("button, a"))) || k === "arrowleft") { const n = b.querySelector("#qz-next:not([disabled]), #qz-fin:not([disabled])"); if (n) { e.preventDefault(); n.click(); } return; }
     if (k === "arrowright") { const pv = b.querySelector("#qz-prev:not([disabled])"); if (pv) { e.preventDefault(); pv.click(); } }
@@ -316,16 +322,16 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     const ag = $("#qz-again", b); if (ag) ag.onclick = () => quiz(items.filter((x) => x.pick !== x.q.a).map((x) => x.q), { title, bid, practice: true, track });
   };
   const draw = () => {
-    const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered;
-    $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small><span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
+    const it = items[i], q = it.q, answered = it.pick !== null, show = practice && answered, cover = practice && !answered && !it.rev && recallOn();
+    $(".qz", b).innerHTML = `<div class="qz-top"><small dir="auto">${esc(title)}</small>${practice ? `<button type="button" class="qz-rc${recallOn() ? " on" : ""}" id="qz-rc" aria-pressed="${recallOn()}" title="استرجع قبل لا تشوف: الخيارات مغطّاة لحد ما تجاوب براسك" aria-label="استرجع قبل لا تشوف">🧠</button>` : ""}<span>${i + 1} / ${items.length}</span>${end ? `<b id="qz-t"></b>` : ""}</div>
       <div class="bar qz-bar"><i style="width:${((i + (answered ? 1 : 0)) / items.length) * 100}%"></i></div>
       ${q.lecTitle || q.paper || q.rep || q.lv || q.alt || (q.src === "student" && q.by) ? `<p class="muted small qz-src" dir="auto">${q.alt ? `<span class="lv-tag alt">🔁 صياغة ثانية · ذكاء اصطناعي</span> ` : ""}${esc(q.lecTitle || q.sec || "")}${LVN[q.lv] ? ` <span class="lv-tag l${q.lv}">${LVN[q.lv]}</span>` : ""}${q.paper ? ` <span class="pp-tag">📜 ${esc(q.paper)}</span>` : q.src === "past" && q.lecTitle ? " · من امتحان سابق" : ""}${+q.rep > 0 ? ` <span class="rep-tag">🔁 تكرر ×${(+q.rep | 0) + 1}</span>` : ""}${q.src === "student" && q.by ? ` <span class="by-tag">✍️ ${esc(String(q.by).trim().split(/\s+/).slice(0, 2).join(" "))}</span>` : ""}</p>` : ""}
       ${q.img ? `<div class="qz-img" data-qimg="${esc(q.img)}"><div class="skel"></div></div>` : ""}
       <h3 class="qz-q" dir="auto">${esc(q.q)}</h3>
-      <div class="qz-opts">${it.order.map((oi, k) => {
+      <div class="qz-opts${cover ? " qz-cov" : ""}">${it.order.map((oi, k) => {
         const cls = show ? (oi === q.a ? "ok" : oi === it.pick ? "bad" : "") : oi === it.pick ? "sel" : "";
-        return `<button class="qz-o ${cls}" data-o="${oi}" ${show ? "disabled" : ""}><i>${L[k]}</i><span dir="auto">${esc(q.o[oi])}</span></button>`;
-      }).join("")}</div>
+        return `<button class="qz-o ${cls}" data-o="${oi}" ${show || cover ? "disabled" : ""}${cover ? ` tabindex="-1" aria-hidden="true"` : ""}><i>${L[k]}</i><span dir="auto">${esc(q.o[oi])}</span></button>`;
+      }).join("")}${cover ? `<div class="qz-cover"><p>🧠 جاوب براسك أول — شنو الجواب؟</p><button type="button" class="btn primary" id="qz-rev1">جاوبت براسي — اكشف الخيارات</button></div>` : ""}</div>
       ${show && q.x ? `<div class="qz-x" dir="auto"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
       ${show ? `<div class="qz-ox" data-ox="${esc((q.b || bid) + "|" + q.id)}" data-pick="${it.pick == null ? -1 : it.pick}" data-a="${q.a}" data-opts="${esc(JSON.stringify(q.o || []))}"></div>` : ""}
       <div class="qz-nav"><button class="btn" id="qz-prev" ${i ? "" : "disabled"}>→ السابق</button>
@@ -334,6 +340,8 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     if (q.img) import("./slides.js").then((m) => m.hydrateQImgs(b));
     if (show) import("./eli.js").then((m) => m.fillOx(b)).catch(() => {});   // 🔎 «ليش؟» من الجاهز للدفعة
     $$("[data-o]", b).forEach((x) => (x.onclick = () => { it.pick = +x.dataset.o; draw(); }));
+    { const rv = $("#qz-rev1", b); if (rv) rv.onclick = () => { it.rev = true; draw(); }; }
+    { const rc = $("#qz-rc", b); if (rc) rc.onclick = () => { const v = !recallOn(); setRecall(v); if (!v) it.rev = true; draw(); toast(v ? "🧠 استرجع قبل لا تشوف: شغّالة" : "الخيارات تبين على طول"); }; }
     $("#qz-prev", b).onclick = () => { i--; draw(); };
     const n = $("#qz-next", b); if (n) n.onclick = () => { i++; draw(); };
     const f = $("#qz-fin", b); if (f) f.onclick = () => { if (!practice && items.some((x) => x.pick === null) && f.dataset.c !== "1") { f.dataset.c = "1"; f.textContent = "بعدك ما جاوبت على كلشي — اضغط للتأكيد"; return; } finish(); };

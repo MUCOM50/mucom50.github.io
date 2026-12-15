@@ -25,7 +25,7 @@ W, H = 390, 844
 # ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
-    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
@@ -917,6 +917,11 @@ def j_whatsnew(B, ctx):
     tryit("bab2", "document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", "«ادخل المدينة»")   # 🏛️ المدينة من «شنو الجديد» (الشكل بابل والبوابة انشافت اليوم)
     p.click('#bab-city [data-bc="exit"]', "«رجوع للمنصة»"); p.wait("!document.body.classList.contains('bab-city')", 8, "«رجوع للمنصة» ما سدّ المدينة")
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
+    tryit("nvx", "document.documentElement.dataset.skin === 'norvixo' && document.querySelector('.nvx-intro')", "«🎞️ جرّب NORVIXO»")
+    if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")
+    p.wait("!document.querySelector('.nvx-intro')", 8, "مقدمة NORVIXO ما انسدت")
+    p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
+    tryit("rcl", "localStorage.getItem('mucom50.recall') === '1' && document.querySelector('[data-tab=\"qbank\"].on') && !document.querySelector('#sheet-root.open')", "«🧠 شغّلها وافتح البنك»")
     # انشافت ← البطاقة ما ترجع
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
     if p.count("#newcard .wn-card"): raise TrialError("بطاقة «شنو الجديد» رجعت بعد ما الطالب شاف الورقة")
@@ -944,6 +949,73 @@ def j_whatsnew(B, ctx):
     p2.wait("(document.querySelector('#sheet-root.open #cmp input[name=title]') || {}).value === '🆕 أدوات جديدة بالمنصة' && document.querySelector('#sheet-root #cmp textarea[name=body]').value.includes('«ليش؟» لكل خيار')", 10, "مسودة التبليغ ما انفتحت بالأدوات الجديدة")
     if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
+
+@journey("norvixo", "🎞️ «NORVIXO» (بدل البنفسجي): المقدمة السينمائية (الحلقة وN، وسؤال الصوت)، اسم كل قسم الأرشيفي تحت اسم المنصة، «اللحظة الأولى» بمصادرها و«ملفّك ينكشف»، «استرجع قبل لا تشوف» بالبنك، قاعة الأرشيف 3D (الأدراج تفتح الأقسام)، الرجوع للذهبي، واللي چان على البنفسجي ينتقل لـ NORVIXO")
+def j_norvixo(B, ctx):
+    for dark in (False, True):
+        p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
+        if p.count('.hello .sk-tog [data-skin="norvixo"]') != 1 or p.count('.hello .sk-tog [data-skin="plum"]'): raise TrialError("زر الأشكال لازم بيه NORVIXO بدل البنفسجي")
+        p.click('.hello .sk-tog [data-skin="norvixo"]', "«NORVIXO»")
+        p.wait("document.documentElement.dataset.skin === 'norvixo' && localStorage.getItem('mucom50.skin') === 'norvixo'", 5, "وضع NORVIXO ما تطبّق")
+        # 🎬 المقدمة الكاملة: أول مرة تسأل عن الصوت، وبعدين الحلقة وN والكلمات
+        p.wait("document.querySelector('.nvx-intro .ni-ask [data-a]')", 6, "المقدمة ما طلعت (أو ما سألت عن الصوت أول مرة)")
+        p.shot("nvx_intro_dk" if dark else "nvx_intro"); p.no_scroll("مقدمة NORVIXO")
+        p.click('.nvx-intro .ni-ask [data-a="0"]', "«بصمت»")
+        p.wait("localStorage.getItem('mucom50.nvx.snd') === '0' && document.querySelector('.nvx-intro.go, .nvx-intro.still')", 6, "«بصمت» ما انحفظ أو المقدمة ما بدت")
+        if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")   # (تقليل الحركة: تسد وحدها)
+        p.wait("!document.querySelector('.nvx-intro') && !document.body.classList.contains('nvx-intro-on')", 6, "«تخطّي» ما سكّر المقدمة")
+        # 🗂️ نفس المنصة، واسم القسم الأرشيفي تحت اسمها
+        sub = "((document.querySelector('.shell > .top .top-center small.nvx-sub') || {}).textContent || '')"
+        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ NORVIXO")
+        p.wait(f"{sub}.startsWith('السجل') && getComputedStyle(document.querySelector('.shell > .tabs')).display !== 'none'", 6, "اسم «السجل · LOG» ما طلع تحت اسم المنصة")
+        # 📜 «اللحظة الأولى» بعد التحية، بمصادرها، والتالية وكل اللحظات
+        p.wait("(document.querySelector('.hello') || {}).nextElementSibling && document.querySelector('.hello').nextElementSibling.classList.contains('nvx-home') && document.querySelector('.nvx-home .nvx-frag')", 8, "«اللحظة الأولى» ما طلعت بعد التحية")
+        p.wait("document.querySelector('.nvx-docs .nvx-doc, .nvx-docs .nvx-empty')", 8, "«ملفّك ينكشف» ما انملى")
+        p.no_scroll("الرئيسية بـ NORVIXO"); p.shot("nvx_home_dk" if dark else "nvx_home")
+        if not dark:
+            p.click(".nvx-home .nvx-frag", "«اللحظة الأولى»")
+            p.wait("document.querySelectorAll('#sheet-root.open .nvx-sh .nvx-src a[href^=\"https://\"]').length >= 1 && document.querySelectorAll('#sheet-root.open .nvx-sh .nvx-tag').length >= 2", 6, "ورقة اللحظة بلا مصادر أو بلا «موثّق/متخيَّل»")
+            t1 = p.text("#sheet-root.open .nvx-sh h2"); p.shot("nvx_moment")
+            p.click("#sheet-root.open .nvx-nav [data-mv]:last-child", "«التالية»"); p.wait(f"(document.querySelector('#sheet-root.open .nvx-sh h2') || {{}}).textContent && document.querySelector('#sheet-root.open .nvx-sh h2').textContent !== {json.dumps(t1)}", 6, "«التالية» ما فتحت لحظة ثانية")
+            p.click("#sheet-root.open .nvx-nav [data-all]", "«كل اللحظات»"); p.wait("document.querySelectorAll('#sheet-root.open .nvx-idx [data-m]').length >= 12", 6, "«كل اللحظات» ما بيها اللحظات")
+            close_sheet(p)
+            for tb, nm in (("lectures", "الشذرات"), ("qbank", "الاسترجاع"), ("info", "ملفّك")):
+                p.click(f'[data-tab="{tb}"]'); p.wait(f"{sub}.startsWith({json.dumps(nm)})", 8, f"خانة {tb} بـ NORVIXO اسمها الأرشيفي مو «{nm}»"); p.no_scroll(f"خانة {tb} بـ NORVIXO")
+            # 🧠 «استرجع قبل لا تشوف»: بالتدريب الخيارات مغطّاة لحد ما يكشفها، وزر 🧠 يطفيها
+            p.js("(async () => { (await import('/js/qbank.js')).quiz([{ id: 'trial-nv1', q: 'Trial: recall first?', o: ['Trial A', 'Trial B', 'Trial C', 'Trial D'], a: 1, x: 'Trial explanation' }], { title: 'Trial', bid: 'trial', practice: true, track: false }); return 1; })()")
+            p.wait("document.querySelector('#sheet-root.open .qz-opts.qz-cov #qz-rev1') && [...document.querySelectorAll('#sheet-root.open .qz-o')].every((b) => b.disabled)", 6, "بـ NORVIXO الخيارات لازم تكون مغطّاة أول")
+            p.shot("nvx_recall")
+            p.click("#sheet-root.open #qz-rev1", "«اكشف الخيارات»"); p.wait("!document.querySelector('#sheet-root.open .qz-cov') && [...document.querySelectorAll('#sheet-root.open .qz-o')].every((b) => !b.disabled)", 5, "«اكشف الخيارات» ما كشفها")
+            p.click('#sheet-root.open .qz-o[data-o="1"]', "الخيار الصح"); p.wait("document.querySelector('#sheet-root.open .qz-o.ok')", 5, "الجواب ما انكشف بعد الاختيار")
+            p.click("#sheet-root.open #qz-rc", "🧠"); p.wait("localStorage.getItem('mucom50.recall') === '0'", 4, "زر 🧠 ما طفى «استرجع قبل لا تشوف»")
+            close_sheet(p)
+        # 🗄️ قاعة الأرشيف: الأدراج (بالـ 3D بـ GitHub، وبدونه أزرار) تفتح الأقسام
+        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ NORVIXO")
+        p.click(".hello-nvx", "«ادخل الأرشيف»")
+        p.wait("document.querySelector('.nva.in') && document.querySelectorAll('.nva .nva-d[data-k]').length >= 8", 15, "قاعة الأرشيف ما انفتحت (أو أدراجها ناقصة)")
+        st = p.js("(async () => (await import('/js/nvxarch.js')).state())()") or {}
+        if not st.get("flat"):
+            p.wait("[...document.querySelectorAll('.nva .nva-d')].every((b) => getComputedStyle(b).visibility === 'visible')", 8, "أسماء الأدراج ما طلعت فوك البطاقات (3D)")
+        p.wait("document.querySelector('.nva .nva-ask:not([hidden]), .nva .nva-snd')", 4, "زر/سؤال صوت الأرشيف ما موجود")
+        if p.js("[...document.querySelectorAll('.hlp-pop, .fab')].some((e) => e.offsetParent !== null || getComputedStyle(e).display !== 'none' && e.getClientRects().length)"): raise TrialError("نافذة تعليمات (أو زر) طالعة فوك قاعة الأرشيف")
+        p.no_scroll("قاعة الأرشيف"); p.shot("nvx_archive_dk" if dark else "nvx_archive")
+        p.click('.nva [data-k="moments"]', "درج «اللحظات الأولى»"); p.wait("document.querySelectorAll('#sheet-root.open .nvx-idx [data-m]').length >= 12", 8, "درج «اللحظات الأولى» ما فتح الفهرس")
+        close_sheet(p); p.wait("document.querySelector('.nva.in')", 4, "الأرشيف انسد ويا الفهرس")
+        p.click('.nva [data-k="qbank"]', "درج «بنك الأسئلة»")
+        p.wait(f"!document.querySelector('.nva') && document.body.classList.contains('tab-qbank') && {sub}.startsWith('الاسترجاع')", 10, "درج «بنك الأسئلة» ما فتح البنك")
+        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ NORVIXO")
+        p.click(".hello-nvx", "«ادخل الأرشيف»"); p.wait("document.querySelector('.nva.in')", 10, "الأرشيف ما رجع ينفتح")
+        p.click('.nva [data-a="exit"]', "«رجوع للمنصة»"); p.wait("!document.querySelector('.nva') && !document.body.classList.contains('nva-on')", 6, "«رجوع للمنصة» ما سد الأرشيف")
+        # 🎨 الذهبي يرجّع كلشي
+        p.click('.hello .sk-tog [data-skin="gold"]', "«ذهبي»")
+        p.wait("!document.documentElement.dataset.skin && !document.querySelector('.nvx-home') && !document.querySelector('.top-center small.nvx-sub')", 6, "الرجوع للذهبي ما شال NORVIXO")
+        p.errors("NORVIXO (غامق)" if dark else "NORVIXO")
+    # 💜→🎞️ اللي چان مختار البنفسجي: ينتقل لـ NORVIXO قبل ما الصفحة تنرسم
+    p = Page(B, B.new_ctx()); login(p, "student")
+    p.js("(() => { localStorage.setItem('mucom50.skin', 'plum'); localStorage.setItem('mucom50.nvx.intro', new Date().toLocaleDateString('en-CA')); return 1; })()")
+    p.js("(() => { location.reload(); return 1; })()"); p.pump(1.0)
+    p.wait("document.documentElement.dataset.skin === 'norvixo' && localStorage.getItem('mucom50.skin') === 'norvixo'", 15, "اللي چان على البنفسجي ما انتقل لـ NORVIXO")
+    p.errors("النقل من البنفسجي")
 
 @journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة، المنصة بنظامها المعتاد واسم كل قسم البابلي تحتها (دوسته = معناه بمصادره)، مدينة بابل 3D من زر الرئيسية (الأماكن تفتح الأقسام، أسهم التحرك والتقريب، «رجوع للمنصة»، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
 def j_babylon(B, ctx):
