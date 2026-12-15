@@ -4,7 +4,7 @@
 //   • المقدمة: الحلقة تنرسم، N تطلع، والكلمات الثلاث — كاملة أول مرة، وقصيرة مرة باليوم (بس مو بأيام الامتحانات — skin.js).
 //   • الرئيسية: «اللحظة الأولى» (قصص الطب الحقيقية بمصادرها — nvxdata.js) و«ملفّك ينكشف» (تقدّمك، من التلفون بس).
 //   • صفر قراءات من السيرفر، وكله يشتغل بدون نت. «تقليل الحركة» = بلا حركة.
-import { TERMS, MOMENTS, momentToday, momentById } from "./nvxdata.js";
+import { TERMS, MOMENTS, REELS, momentToday, momentById } from "./nvxdata.js";
 import * as FX from "./nvxfx.js";
 
 const on = () => document.documentElement.getAttribute("data-skin") === "norvixo";
@@ -18,20 +18,37 @@ let CTX = null, LAST = null;
 export function sync(ctx) {
   CTX = ctx;
   if (!on() || ctx.guest) return teardown();
-  grain(); head(ctx.tab);
-  if (LAST !== null && LAST !== ctx.tab) cut();
+  grain(); head(ctx.tab, LAST !== null && LAST !== ctx.tab);
+  if (LAST !== null && LAST !== ctx.tab) cut(ctx.tab);
   LAST = ctx.tab;
 }
-function head(tab) {
+// اسم القسم الأرشيفي تحت اسم المنصة — ينكتب بآلة كاتبة (بلا صوت) كل ما يتبدّل القسم
+let TW = 0;
+function head(tab, type = false) {
   const sm = document.querySelector(".shell > .top .top-center small"); if (!sm) return;
   if (sm.dataset.orig == null) sm.dataset.orig = sm.textContent;
-  const t = TERMS[tab];
-  if (!t) { sm.textContent = sm.dataset.orig; sm.classList.remove("nvx-sub"); return; }
-  sm.innerHTML = `${esc(t[0])} · <em dir="ltr">${esc(t[1])}</em>`; sm.classList.add("nvx-sub");
+  const t = TERMS[tab]; clearInterval(TW);
+  if (!t) { sm.textContent = sm.dataset.orig; sm.classList.remove("nvx-sub", "typing"); return; }
+  const full = `${esc(t[0])} · <em dir="ltr">${esc(t[1])}</em>`; sm.classList.add("nvx-sub"); sm.setAttribute("aria-label", `${t[0]} · ${t[1]}`);
+  if (!type || calm()) { sm.innerHTML = full; sm.classList.remove("typing"); return; }
+  const ar = [...t[0]], en = [...t[1]], n = ar.length + 3 + en.length; let k = 0;
+  sm.classList.add("typing"); sm.innerHTML = `<i class="nvx-caret"></i>`;
+  TW = setInterval(() => {
+    k++;
+    const a = ar.slice(0, Math.min(k, ar.length)).join(""), e = k > ar.length + 3 ? en.slice(0, k - ar.length - 3).join("") : "";
+    sm.innerHTML = `${esc(a)}${k > ar.length + 1 ? " ·" : ""}${k > ar.length + 2 ? " " : ""}${e ? `<em dir="ltr">${esc(e)}</em>` : ""}<i class="nvx-caret"></i>`;
+    if (k >= n) { clearInterval(TW); setTimeout(() => { if (sm.classList.contains("typing")) { sm.innerHTML = full; sm.classList.remove("typing"); } }, 520); }
+  }, Math.max(16, Math.min(34, 520 / n)));
 }
-function cut() {
+// شريط الفلم بين الأقسام: أشرطة سود تنسد وتنفتح، وفوكها رقم البكرة واللقطة
+let FR = Math.floor(Math.random() * 900) + 100;
+function cut(tab) {
   if (calm()) return;
-  let c = document.getElementById("nvx-cut"); if (!c) { c = document.createElement("div"); c.id = "nvx-cut"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c); }
+  let c = document.getElementById("nvx-cut");
+  if (!c) { c = document.createElement("div"); c.id = "nvx-cut"; c.setAttribute("aria-hidden", "true"); c.innerHTML = `<i class="t"><span dir="ltr"></span></i><i class="b"><span dir="ltr"></span></i>`; document.body.appendChild(c); }
+  const t = TERMS[tab] || ["", ""], r = Math.max(1, REELS.indexOf(tab) + 1); FR = (FR + 24 + Math.floor(Math.random() * 72)) % 10000;
+  c.querySelector(".t span").textContent = `REEL ${String(r).padStart(2, "0")} · ${t[1] || "MUCOM 50"}`;
+  c.querySelector(".b span").textContent = `FR ${String(FR).padStart(4, "0")} · ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
   c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
 }
 // حبيبات الفلم: مربع ضجّة صغير يتولّد مرة وحدة (بلا ملف)
@@ -44,11 +61,15 @@ function grain() {
   } catch {}
 }
 function teardown() {
-  const sm = document.querySelector(".shell > .top .top-center small.nvx-sub");
-  if (sm) { sm.textContent = sm.dataset.orig || sm.textContent; sm.classList.remove("nvx-sub"); }
+  clearInterval(TW); const sm = document.querySelector(".shell > .top .top-center small.nvx-sub");
+  if (sm) { sm.textContent = sm.dataset.orig || sm.textContent; sm.classList.remove("nvx-sub", "typing"); sm.removeAttribute("aria-label"); }
+  document.querySelectorAll(".nvx-stamp").forEach((x) => x.remove());
   document.getElementById("nvx-cut")?.remove(); document.querySelectorAll(".nvx-home").forEach((x) => x.remove());
   LAST = null;
 }
+// 🔴 ختم RECOVERED: لما تخلص محاضرة («خلصتها» — state.setDone) أو تكمّل اختبار (qbank)
+addEventListener("mucom:done", (e) => { if (on() && e.detail && e.detail.on) import("./nvxfile.js").then((m) => m.stamp("RECOVERED", "FILE CLOSED · MUCOM 50")).catch(() => {}); });
+addEventListener("mucom:quizdone", (e) => { const d = e.detail || {}; if (on() && d.n) setTimeout(() => import("./nvxfile.js").then((m) => m.stamp(d.pct >= 60 ? "RECOVERED" : "RE-EXAMINE", `${d.ok} / ${d.n} · ${d.pct}%`)).catch(() => {}), 180); });
 document.addEventListener("mucom50:skin", (e) => { if (e.detail !== "norvixo") { teardown(); import("./nvxarch.js").then((m) => m.close(true)).catch(() => {}); } else if (CTX) sync(CTX); });
 
 /* ---------- 🏠 الرئيسية: «اللحظة الأولى» و«ملفّك ينكشف» ---------- */
@@ -72,6 +93,8 @@ export async function home(view) {
   for (const ms of [350, 1200, 2600]) setTimeout(() => { if (sec.isConnected && hello.isConnected && sec.previousElementSibling !== hello) hello.after(sec); }, ms);
   sec.querySelector(".nvx-frag").onclick = () => openMoment(m.id);
   fileDocs(sec.querySelector(".nvx-docs")).catch(() => {});
+  // 📋 ملف اليوم، و✉️ ظرف الأسبوع (الجمعة لحد ما ينفتح)
+  import("./nvxfile.js").then((F) => Promise.all([F.briefCard(sec), F.weekCard(sec)])).catch((e) => console.warn("[NORVIXO] ملف اليوم:", e && e.message));
 }
 // «ملفّك ينكشف»: كل مادة وثيقة مشطوبة؛ كل ما تخلص محاضرات وتحل أسئلة تنكشف سطور (نفس حساب «زقّورتك» — من التلفون بس)
 const ROWS = [100, 84, 92, 68, 88, 60];

@@ -25,7 +25,7 @@ W, H = 390, 844
 # ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
-    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
@@ -422,6 +422,13 @@ def j_bank(B, ctx):
     p.wait("document.querySelector('#sheet-root .qz .lv-tag.alt') && !document.querySelector('#sheet-root #qz-rep')", 10, "أخطائي بالصياغة الثانية ما انفتح صح")
     p.click('#sheet-root .qz [data-o="1"]'); p.wait("document.querySelector('#sheet-root .qz-x')", 8, "جواب أخطائي بالصياغة الثانية ما انكشف")
     p.no_scroll("أخطائي بصياغة ثانية"); close_sheet(p)
+    # 🧵 لوحة الأدلة (evidence.js — بكل الأشكال): الغلطة مربوطة بمحاضرتها بخيط، و«راجع هالملف» اختبار عليها بس
+    p.js("(async () => { (await import('/js/evidence.js')).open(); return 1; })()")
+    p.wait("document.querySelector('#sheet-root.open .evb .evb-file') && document.querySelector('#sheet-root.open .evb-str path')", 10, "«🧵 لوحة الأدلة» ما ربطت الغلطة بمحاضرتها (أو الخيط ما انرسم)")
+    p.click("#sheet-root.open .evb-file", "ملف بلوحة الأدلة"); p.wait("document.querySelector('#sheet-root.open .evb-open:not([hidden]) [data-rv]')", 6, "ملف اللوحة ما انفتح أو ما بيه «راجع هالملف»")
+    p.no_scroll("لوحة الأدلة"); p.shot("bank_evidence")
+    p.click("#sheet-root.open [data-rv]", "«راجع هالملف»"); p.wait("document.querySelector('#sheet-root.open .qz [data-o]')", 8, "«راجع هالملف» ما فتح اختبار على الغلطة")
+    close_sheet(p)
     # ⌨️ لوحة المفاتيح (لابتوب): «B» يختار الخيار الثاني، و Enter يمشي للتالي
     p.js(f"(async () => {{ (await import('/js/qbank.js')).quiz({json.dumps(QS)}, {{ title: 'Trial keys', bid: '{BID}', practice: true, track: false }}); return 1; }})()")
     p.wait("document.querySelector('#sheet-root.open .qz [data-o]')", 10, "اختبار المفاتيح ما انفتح"); p.pump(0.3)
@@ -883,6 +890,12 @@ def j_clock(B, ctx):
     got = [ak(d8), ak(d8 + (3 * 60 + 55) * 6e4), ak(d8 + (4 * 60 + 5) * 6e4), ak(d12 + (3 * 60 + 55) * 6e4), ak(d12 + (4 * 60 + 5) * 6e4)]
     if not (d8 and d12) or got != [[8, 1], [8, 1], [8, 0], [12, 0], None]:
         raise TrialError(f"أكيتو والساعة 2: [يوم 8 الصبح، 1:55، 2:05، يوم 12 1:55، 2:05] = {got} (المفروض [[8,1],[8,1],[8,0],[12,0],None])")
+    # 🎞️ «ملف اليوم» (NORVIXO): امتحان اليوم يبين لحد 2 الظهر (endAt من timetable)، وبعدها الجاي
+    ex = f"[{{ title: 'Trial exam today', at: {bg_at(9, 0)}, endAt: {bg_at(14, 0)} }}, {{ title: 'Trial exam later', at: {bg_at(9, 0) + 3 * 86400000}, endAt: {bg_at(14, 0) + 3 * 86400000} }}]"
+    def brief(at):
+        p.clock(at); return p.js(f"(async () => {{ const d = await (await import('/js/nvxfile.js')).briefData({{ exams: {ex} }}); return d.exam ? d.exam.title : null; }})()")
+    got = [brief(bg_at(13, 55)), brief(bg_at(14, 5))]
+    if got != ["Trial exam today", "Trial exam later"]: raise TrialError(f"«ملف اليوم» والساعة 2: [1:55، 2:05] = {got} (المفروض امتحان اليوم ثم الجاي)")
     p.errors("2 الظهر")
 
 @journey("whatsnew", "🆕 «شنو الجديد»: البطاقة بالرئيسية ← الورقة ← كل زر يفتح أداته، وتختفي لمن تنشاف أو بعد 14 يوم")
@@ -922,6 +935,12 @@ def j_whatsnew(B, ctx):
     p.wait("!document.querySelector('.nvx-intro')", 8, "مقدمة NORVIXO ما انسدت")
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     tryit("rcl", "localStorage.getItem('mucom50.recall') === '1' && document.querySelector('[data-tab=\"qbank\"].on') && !document.querySelector('#sheet-root.open')", "«🧠 شغّلها وافتح البنك»")
+    tryit("evb", "document.querySelector('#sheet-root.open .evb .evb-h')", "«🧵 افتح لوحة الأدلة»"); close_sheet(p)
+    tryit("nvx2", "document.documentElement.dataset.skin === 'norvixo' && (document.querySelector('.nvx-intro') || document.querySelector('.nva'))", "«🗄️ ادخل الأرشيف»")
+    if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")
+    p.wait("!document.querySelector('.nvx-intro') && document.querySelector('.nva.in')", 12, "«ادخل الأرشيف» ما فتح قاعة الأرشيف")
+    p.click('.nva [data-a="exit"]', "«رجوع للمنصة»"); p.wait("!document.querySelector('.nva')", 6, "الأرشيف ما انسد")
+    p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     # انشافت ← البطاقة ما ترجع
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
     if p.count("#newcard .wn-card"): raise TrialError("بطاقة «شنو الجديد» رجعت بعد ما الطالب شاف الورقة")
@@ -950,7 +969,7 @@ def j_whatsnew(B, ctx):
     if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
 
-@journey("norvixo", "🎞️ «NORVIXO» (بدل البنفسجي): المقدمة السينمائية (الحلقة وN، وسؤال الصوت)، اسم كل قسم الأرشيفي تحت اسم المنصة، «اللحظة الأولى» بمصادرها و«ملفّك ينكشف»، «استرجع قبل لا تشوف» بالبنك، قاعة الأرشيف 3D (الأدراج تفتح الأقسام)، الرجوع للذهبي، واللي چان على البنفسجي ينتقل لـ NORVIXO")
+@journey("norvixo", "🎞️ «NORVIXO»: المقدمة (الحلقة وN، وسؤال الصوت)، اسم القسم الأرشيفي ينكتب بآلة كاتبة وشريط فلم بين الأقسام، «اللحظة الأولى» بمصادرها، «ملف اليوم»، «ملفّك ينكشف»، رقم أرشيف المحاضرة وختم RECOVERED، «استرجع قبل لا تشوف» و«نهاية البكرة»، قاعة الأرشيف 3D (شاشة العرض، كارت الدرج، إنجازاتك، ملف اليوم/الأسبوع ولوحة الأدلة من الطاولة)، ظرف الأسبوع يوم الجمعة، الرجوع للذهبي، والنقل من البنفسجي")
 def j_norvixo(B, ctx):
     for dark in (False, True):
         p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
@@ -971,6 +990,7 @@ def j_norvixo(B, ctx):
         # 📜 «اللحظة الأولى» بعد التحية، بمصادرها، والتالية وكل اللحظات
         p.wait("(document.querySelector('.hello') || {}).nextElementSibling && document.querySelector('.hello').nextElementSibling.classList.contains('nvx-home') && document.querySelector('.nvx-home .nvx-frag')", 8, "«اللحظة الأولى» ما طلعت بعد التحية")
         p.wait("document.querySelector('.nvx-docs .nvx-doc, .nvx-docs .nvx-empty')", 8, "«ملفّك ينكشف» ما انملى")
+        p.wait("document.querySelectorAll('.nvx-home .nvb .nvb-l li').length === 4 && document.querySelector('.nvx-home .nvb .nvb-go') && (document.querySelector('.nvx-frag') || {}).nextElementSibling === document.querySelector('.nvb')", 10, "«ملف اليوم» ما طلع بعد «اللحظة الأولى» (4 سطور وزر «ابدي»)")
         p.no_scroll("الرئيسية بـ NORVIXO"); p.shot("nvx_home_dk" if dark else "nvx_home")
         if not dark:
             p.click(".nvx-home .nvx-frag", "«اللحظة الأولى»")
@@ -979,8 +999,18 @@ def j_norvixo(B, ctx):
             p.click("#sheet-root.open .nvx-nav [data-mv]:last-child", "«التالية»"); p.wait(f"(document.querySelector('#sheet-root.open .nvx-sh h2') || {{}}).textContent && document.querySelector('#sheet-root.open .nvx-sh h2').textContent !== {json.dumps(t1)}", 6, "«التالية» ما فتحت لحظة ثانية")
             p.click("#sheet-root.open .nvx-nav [data-all]", "«كل اللحظات»"); p.wait("document.querySelectorAll('#sheet-root.open .nvx-idx [data-m]').length >= 12", 6, "«كل اللحظات» ما بيها اللحظات")
             close_sheet(p)
+            p.click(".nvx-home .nvb-more", "«ملف اليوم» كامل"); p.wait("document.querySelectorAll('#sheet-root.open .nvb-sh .nvb-l li').length === 4 && document.querySelectorAll('#sheet-root.open .nvb-x [data-x]').length === 3", 8, "ورقة «ملف اليوم» ناقصة"); close_sheet(p)
             for tb, nm in (("lectures", "الشذرات"), ("qbank", "الاسترجاع"), ("info", "ملفّك")):
-                p.click(f'[data-tab="{tb}"]'); p.wait(f"{sub}.startsWith({json.dumps(nm)})", 8, f"خانة {tb} بـ NORVIXO اسمها الأرشيفي مو «{nm}»"); p.no_scroll(f"خانة {tb} بـ NORVIXO")
+                p.click(f'[data-tab="{tb}"]')
+                if tb == "lectures": p.wait("document.querySelector('#nvx-cut.on') && /^REEL 02 · FRAGMENTS/.test(document.querySelector('#nvx-cut .t span').textContent) && /^FR \\d{4}/.test(document.querySelector('#nvx-cut .b span').textContent)", 3, "شريط الفلم (REEL · FR) ما طلع بين الأقسام")
+                p.wait(f"{sub}.startsWith({json.dumps(nm)}) && !document.querySelector('.top-center small.nvx-sub.typing')", 8, f"خانة {tb} بـ NORVIXO اسمها الأرشيفي مو «{nm}» (أو الآلة الكاتبة ما خلصت)"); p.no_scroll(f"خانة {tb} بـ NORVIXO")
+            # 🗂️ رقم الأرشيف على صف المحاضرة، و«خلصتها» = ختم RECOVERED
+            p.click('[data-tab="lectures"]'); view_ready(p, "المحاضرات")
+            p.js("(async () => { const L = await import('/js/lectures.js'), st = await import('/js/state.js'); const s = (await st.getSubjects()).filter((x) => x.stage === st.currentStage())[0]; await st.getLecturesOf(s.id); L.setSubject(s.id); await L.renderLectures(document.getElementById('view')); return 1; })()")
+            p.wait("document.querySelector('#view .lk-row .lk-tx[data-arc]') && /^[A-Z؀-ۿ]{1,4}-L?[0-9·]/.test(document.querySelector('#view .lk-row .lk-tx[data-arc]').dataset.arc) && getComputedStyle(document.querySelector('#view .lk-row .lk-tx[data-arc]'), '::before').content.length > 4", 10, "رقم الأرشيف (مثل PAT-07) ما طلع على صف المحاضرة")
+            p.js("(() => { document.querySelectorAll('#view .lk-row.done [data-done]').forEach((b) => b.click()); return 1; })()"); p.pump(0.6)
+            p.click("#view .lk-row:not(.done) [data-done]", "«خلصتها»"); p.wait("document.querySelector('.nvx-stamp .ns-in b') && document.querySelector('.nvx-stamp .ns-in b').textContent === 'RECOVERED'", 4, "ختم RECOVERED ما طلع لما خلصت محاضرة")
+            p.shot("nvx_stamp"); p.wait("!document.querySelector('.nvx-stamp')", 4, "الختم ما راح وحده")
             # 🧠 «استرجع قبل لا تشوف»: بالتدريب الخيارات مغطّاة لحد ما يكشفها، وزر 🧠 يطفيها
             p.js("(async () => { (await import('/js/qbank.js')).quiz([{ id: 'trial-nv1', q: 'Trial: recall first?', o: ['Trial A', 'Trial B', 'Trial C', 'Trial D'], a: 1, x: 'Trial explanation' }], { title: 'Trial', bid: 'trial', practice: true, track: false }); return 1; })()")
             p.wait("document.querySelector('#sheet-root.open .qz-opts.qz-cov #qz-rev1') && [...document.querySelectorAll('#sheet-root.open .qz-o')].every((b) => b.disabled)", 6, "بـ NORVIXO الخيارات لازم تكون مغطّاة أول")
@@ -988,21 +1018,44 @@ def j_norvixo(B, ctx):
             p.click("#sheet-root.open #qz-rev1", "«اكشف الخيارات»"); p.wait("!document.querySelector('#sheet-root.open .qz-cov') && [...document.querySelectorAll('#sheet-root.open .qz-o')].every((b) => !b.disabled)", 5, "«اكشف الخيارات» ما كشفها")
             p.click('#sheet-root.open .qz-o[data-o="1"]', "الخيار الصح"); p.wait("document.querySelector('#sheet-root.open .qz-o.ok')", 5, "الجواب ما انكشف بعد الاختيار")
             p.click("#sheet-root.open #qz-rc", "🧠"); p.wait("localStorage.getItem('mucom50.recall') === '0'", 4, "زر 🧠 ما طفى «استرجع قبل لا تشوف»")
+            # 🎞️ نهاية البكرة: النتيجة والوقت والختم
+            p.click("#sheet-root.open #qz-fin", "«إنهاء»"); p.wait("document.querySelector('#sheet-root.open .qz-end.reel .qz-reel .qr-big b') && document.querySelector('#sheet-root.open .qz-reel .qr-meta .ok') && document.querySelector('.nvx-stamp')", 6, "«نهاية البكرة» (أو الختم) ما طلعت بعد الاختبار")
+            p.no_scroll("نهاية البكرة"); p.shot("nvx_reel")
             close_sheet(p)
         # 🗄️ قاعة الأرشيف: الأدراج (بالـ 3D بـ GitHub، وبدونه أزرار) تفتح الأقسام
         p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ NORVIXO")
         p.click(".hello-nvx", "«ادخل الأرشيف»")
-        p.wait("document.querySelector('.nva.in') && document.querySelectorAll('.nva .nva-d[data-k]').length >= 8", 15, "قاعة الأرشيف ما انفتحت (أو أدراجها ناقصة)")
+        p.wait("document.querySelector('.nva.in') && document.querySelectorAll('.nva .nva-d[data-k]').length >= 8 && document.querySelector('.nva .nva-d.red[data-k=\"rec\"]') && !document.querySelector('.nva [data-k=\"moments\"]')", 15, "قاعة الأرشيف ما انفتحت (أو أدراجها ناقصة، أو درج «إنجازاتك» ماكو)")
         st = p.js("(async () => (await import('/js/nvxarch.js')).state())()") or {}
         if not st.get("flat"):
-            p.wait("[...document.querySelectorAll('.nva .nva-d')].every((b) => getComputedStyle(b).visibility === 'visible')", 8, "أسماء الأدراج ما طلعت فوك البطاقات (3D)")
+            p.wait("[...document.querySelectorAll('.nva .nva-d, .nva .nva-obj, .nva .nva-env')].every((b) => getComputedStyle(b).visibility === 'visible')", 8, "أسماء الأدراج والأغراض ما طلعت (3D)")
+            p.wait("getComputedStyle(document.querySelector('.nva .nva-scr')).visibility === 'visible' && /matrix3d/.test(document.querySelector('.nva .nva-scr').style.transform)", 8, "شاشة العرض ما انعرضت عليها لحظة اليوم (3D)")
         p.wait("document.querySelector('.nva .nva-ask:not([hidden]), .nva .nva-snd')", 4, "زر/سؤال صوت الأرشيف ما موجود")
         if p.js("[...document.querySelectorAll('.hlp-pop, .fab')].some((e) => e.offsetParent !== null || getComputedStyle(e).display !== 'none' && e.getClientRects().length)"): raise TrialError("نافذة تعليمات (أو زر) طالعة فوك قاعة الأرشيف")
         p.no_scroll("قاعة الأرشيف"); p.shot("nvx_archive_dk" if dark else "nvx_archive")
-        p.click('.nva [data-k="moments"]', "درج «اللحظات الأولى»"); p.wait("document.querySelectorAll('#sheet-root.open .nvx-idx [data-m]').length >= 12", 8, "درج «اللحظات الأولى» ما فتح الفهرس")
-        close_sheet(p); p.wait("document.querySelector('.nva.in')", 4, "الأرشيف انسد ويا الفهرس")
+        # 🎬 شاشة العرض = لحظة اليوم (بالـ 3D هي ورا الرسم: الدوسة على الرسم فوكها)
+        if st.get("flat"): p.click(".nva .nva-scr", "شاشة العرض")
+        else: p.js("(() => { const r = document.querySelector('.nva .nva-scr').getBoundingClientRect(), cv = document.querySelector('.nva .nva-cv'); cv.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.35 })); return 1; })()")
+        p.wait("document.querySelector('#sheet-root.open .nvx-sh .nvx-src a') && document.querySelector('#sheet-root.open [data-all]')", 8, "شاشة العرض ما فتحت لحظة اليوم")
+        p.click("#sheet-root.open [data-all]", "«كل اللحظات»"); p.wait("document.querySelectorAll('#sheet-root.open .nvx-idx [data-m]').length >= 12", 6, "«كل اللحظات» ما بيها اللحظات")
+        close_sheet(p); p.wait("document.querySelector('.nva.in')", 4, "الأرشيف انسد ويا اللحظة")
+        # 🗂️ الطاولة: الآلة الكاتبة = ملف اليوم، الظرف = ملف الأسبوع، المكبّرة = لوحة الأدلة
+        for sel, want, nm in (('.nva [data-a="brief"]', ".nvb-sh .nvb-l li", "ملف اليوم"), ('.nva [data-a="week"]', ".nvw-sh .nvw-strip span", "ملف الأسبوع"), ('.nva [data-a="board"]', ".evb .evb-h", "لوحة الأدلة")):
+            p.click(sel, nm); p.wait(f"document.querySelector('#sheet-root.open {want}')", 8, f"«{nm}» ما انفتح من الطاولة"); close_sheet(p)
+        # كارت الدرج: يطلع بملخص القسم ← «رجّع الدرج» / «افتح»
         p.click('.nva [data-k="qbank"]', "درج «بنك الأسئلة»")
-        p.wait(f"!document.querySelector('.nva') && document.body.classList.contains('tab-qbank') && {sub}.startsWith('الاسترجاع')", 10, "درج «بنك الأسئلة» ما فتح البنك")
+        p.wait("document.querySelector('.nva .nva-card.up h3') && !document.querySelector('.nva .nva-card .nc-wait') && document.querySelectorAll('.nva .nva-card .nc-l li').length >= 1", 8, "كارت درج «بنك الأسئلة» ما طلع بملخصه")
+        p.no_scroll("كارت الدرج"); p.shot("nvx_card_dk" if dark else "nvx_card")
+        p.click('.nva [data-c="back"]', "«رجّع الدرج»"); p.wait("document.querySelector('.nva.in .nva-card[hidden]')", 6, "«رجّع الدرج» ما سد الكارت (أو الأرشيف انسد)")
+        p.pump(0.5)
+        p.click('.nva [data-k="rec"]', "درج «إنجازاتك»"); p.wait("document.querySelector('.nva .nva-card.up.red [data-c=\"go\"]')", 8, "كارت «إنجازاتك» ما طلع")
+        p.click('.nva [data-c="go"]', "«افتح إنجازاتك»"); p.wait("document.querySelector('#sheet-root.open .nvr-sh h2') && document.querySelector('.nva.in')", 8, "«إنجازاتك» ما انفتحت (أو الأرشيف انسد)")
+        if not p.js("!!document.querySelector('#sheet-root.open .nvr-f em, #sheet-root.open .nvr-sh .nvx-empty')"): raise TrialError("«إنجازاتك»: لا ملفات مختومة ولا رسالة فارغة")
+        close_sheet(p)
+        p.wait("(() => { const b = document.querySelector('.nva [data-k=\"qbank\"]'); return b && !document.querySelector('.nva .nva-card.up'); })()", 6, "الكارت بقى مفتوح")
+        p.pump(0.6); p.click('.nva [data-k="qbank"]', "درج «بنك الأسئلة»"); p.wait("document.querySelector('.nva .nva-card.up [data-c=\"go\"]')", 8, "كارت «بنك الأسئلة» ما رجع يطلع")
+        p.click('.nva [data-c="go"]', "«افتح بنك الأسئلة»")
+        p.wait(f"!document.querySelector('.nva') && document.body.classList.contains('tab-qbank') && {sub}.startsWith('الاسترجاع')", 10, "«افتح» بكارت «بنك الأسئلة» ما فتح البنك")
         p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية بـ NORVIXO")
         p.click(".hello-nvx", "«ادخل الأرشيف»"); p.wait("document.querySelector('.nva.in')", 10, "الأرشيف ما رجع ينفتح")
         p.click('.nva [data-a="exit"]', "«رجوع للمنصة»"); p.wait("!document.querySelector('.nva') && !document.body.classList.contains('nva-on')", 6, "«رجوع للمنصة» ما سد الأرشيف")
@@ -1010,6 +1063,22 @@ def j_norvixo(B, ctx):
         p.click('.hello .sk-tog [data-skin="gold"]', "«ذهبي»")
         p.wait("!document.documentElement.dataset.skin && !document.querySelector('.nvx-home') && !document.querySelector('.top-center small.nvx-sub')", 6, "الرجوع للذهبي ما شال NORVIXO")
         p.errors("NORVIXO (غامق)" if dark else "NORVIXO")
+    # ✉️ ظرف الأسبوع: يوم الجمعة يوصل مختوم للأسبوع اللي فات (إذا بيه دراسة) — ينفتح وما يرجع
+    fri = datetime.now(BG); fri = (fri + timedelta(days=(4 - fri.weekday()) % 7 or 7)).replace(hour=10, minute=0, second=0, microsecond=0)
+    p = Page(B, B.new_ctx()); p.clock(int(fri.timestamp() * 1000)); login(p, "student")
+    p.js("""(async () => { const F = await import('/js/nvxfile.js'), Z = await import('/js/zonecore.js'); const ws = F.lastWeek();
+        Z.addTime(2700, 'trial', ws + 864e5 + 5 * 36e5); Z.addTime(3600, 'trial', ws + 3 * 864e5 + 5 * 36e5); Z.save();
+        localStorage.setItem('mucom50.nvx.intro', new Date().toLocaleDateString('en-CA')); localStorage.setItem('mucom50.nvx.snd', '0'); (await import('/js/skin.js')).setSkin('norvixo'); return 1; })()""")
+    if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")
+    if not p.js("(async () => { const F = await import('/js/nvxfile.js'); return (await F.weekData(F.lastWeek())).any; })()"): raise TrialError("بيانات التجربة: وقت الأسبوع اللي فات ما انحفظ بالزون")
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية (الجمعة)")
+    p.wait("document.querySelector('.nvx-home .nvw .nvw-seal') && /SEALED/.test(document.querySelector('.nvx-home .nvw').textContent)", 20, "ظرف الأسبوع ما وصل يوم الجمعة")
+    p.click(".nvx-home .nvw", "ظرف الأسبوع"); p.wait("document.querySelectorAll('#sheet-root.open .nvw-strip span').length === 7 && document.querySelectorAll('#sheet-root.open .nvw-g div').length === 4 && /1س 45د/.test(document.querySelector('#sheet-root.open .nvw-g').textContent)", 8, "ملف الأسبوع ناقص (7 أيام، 4 أرقام، 1س 45د)")
+    p.no_scroll("ملف الأسبوع"); p.shot("nvx_week"); close_sheet(p)
+    p.click('[data-tab="qbank"]'); view_ready(p, "البنك"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.pump(1.5)
+    if p.count(".nvx-home .nvw"): raise TrialError("ظرف الأسبوع رجع بعد ما انفتح")
+    p.errors("ظرف الأسبوع")
     # 💜→🎞️ اللي چان مختار البنفسجي: ينتقل لـ NORVIXO قبل ما الصفحة تنرسم
     p = Page(B, B.new_ctx()); login(p, "student")
     p.js("(() => { localStorage.setItem('mucom50.skin', 'plum'); localStorage.setItem('mucom50.nvx.intro', new Date().toLocaleDateString('en-CA')); return 1; })()")

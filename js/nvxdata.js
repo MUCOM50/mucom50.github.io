@@ -14,7 +14,10 @@ export const TERMS = {
   admin: ["الخزانة", "VAULT"],
   hx: ["ملف الحالة", "CASE FILE"],
   music: ["صوت الغرفة", "ROOM TONE"],
+  rec: ["المختوم", "RECOVERED"],      // درج «إنجازاتك» بقاعة الأرشيف: كل محاضرة خلصتها مختومة
 };
+// ترتيب «البكرات» (رقم REEL بشريط الفلم بين الأقسام)
+export const REELS = ["feed", "lectures", "qbank", "study", "info", "tickets", "hx", "music", "me", "admin"];
 
 /**
  * «اللحظة الأولى»: { id, y (السنة/الزمن), sub (المادة)، where، t (العنوان)، doc (الموثّق)، im (المتخيَّل)، rev (شنو تدرس منها هسّه)، src: [[عنوان، رابط]] }

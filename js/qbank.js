@@ -73,11 +73,16 @@ export const wrongCount = () => Object.values(prog().q).filter((x) => x.wrong).l
 const prog = () => LS("mucom50.qprog") || { q: {}, days: {} };
 function record(qid, bid, ok) {
   const p = prog(), x = p.q[qid] || { n: 0, ok: 0, wrong: false, b: bid };
+  if (!p.okSince) p.okSince = Date.now();   // 🎞️ من وكت نحسب الصح باليوم (قبلها «ملف الأسبوع» ما يعرض نسبة)
   x.n++; if (ok) x.ok++; x.wrong = !ok; x.b = bid; x.t = Date.now(); p.q[qid] = x;
   const d = new Date().toDateString(); p.days[d] = (p.days[d] || 0) + 1;
+  if (ok) { p.okd = p.okd || {}; p.okd[d] = (p.okd[d] || 0) + 1; const ko = Object.keys(p.okd); if (ko.length > 60) delete p.okd[ko[0]]; }   // 🎞️ «ملف الأسبوع»: نسبة الصح
   const keys = Object.keys(p.days); if (keys.length > 60) delete p.days[keys[0]];
   LS("mucom50.qprog", p);
 }
+// لـ «لوحة الأدلة» (evidence.js): مراجعة غلطة من البنك تنحسب بالتقدّم مثل أي جواب
+export const recordAnswer = (qid, bid, ok) => record(qid, bid, ok);
+export const dayStats = () => { const p = prog(); return { days: p.days || {}, okd: p.okd || {}, okSince: p.okSince || 0 }; };
 // 📕 دفتر أغلاطي: السؤال كامل (بخياراته وشرحه) ينحفظ وقت الغلط، فالمراجعة ما تحتاج تقرا الحزمة مرة ثانية
 const mQ = (q, b) => ({ id: "qb:" + q.id, src: "qb", bid: String(b || ""), sid: String(b || "").split("__")[0], tag: q.lecTitle || q.sec || "", q: q.q, o: q.o, ai: q.a, x: [q.x || "", q.img ? "📷 السؤال بيه صورة — تشوفها ببنك الأسئلة" : ""].filter(Boolean).join("\n") });
 // النقل مرة وحدة: الأسئلة الغلط اللي حزمتها بعدها محفوظة بالتلفون (صفر قراءات)
@@ -184,6 +189,7 @@ function drawHome(v, cur, idx) {
       <button class="qb-card daily" id="q-daily"><i>🔥</i><strong>تحدي اليوم</strong><small>5 أسئلة جديدة كل يوم${streak >= 2 ? ` · ${streak} أيام ورا بعض` : ""}</small></button>
       <button class="qb-card" id="q-mock"><i>⏱️</i><strong>امتحان تجريبي</strong><small>اختار المواضيع والوقت، والنتيجة بالآخر</small></button>
       <button class="qb-card" id="q-wrong" ${wrong ? "" : "disabled"}><i>🎯</i><strong>أخطائي</strong><small>${wrong ? `${pl(wrong, "سؤال")} غلطت بيه — عيدهن` : "ماكو أخطاء بعد"}</small></button>
+      <button class="qb-card evb" id="q-ev"><i>🧵</i><strong>لوحة الأدلة</strong><small>أخطائك مربوطة بمحاضراتها — شوف وين ضعفك</small></button>
       <button class="qb-card arch" id="q-arch"><i>📜</i><strong>أرشيف الامتحانات</strong><small>${Object.keys(idx.papers || {}).length ? `${pl(Object.keys(idx.papers).length, "امتحان")} · سنوات سابقة، كوزات، فصلي` : "سنوات سابقة، كوزات، فصلي، تقييم"}</small></button>
       <div class="qb-card stat"><i>📊</i><strong>${today} اليوم</strong><small>${pl(Object.keys(p.q).length, "سؤال")} حليته بالمجموع</small></div>
     </div>
@@ -207,6 +213,7 @@ function drawHome(v, cur, idx) {
   $("#q-mock", v).onclick = () => needMember() || mockSetup(cur, idx);
   $("#q-arch", v).onclick = () => import("./papers.js").then((m) => m.openArchiveAll(cur, idx, (s) => goQ({ subj: s, kind: null })));
   const w = $("#q-wrong", v); if (w) w.onclick = () => reviewWrong();
+  const ev = $("#q-ev", v); if (ev) ev.onclick = () => import("./evidence.js").then((m) => m.open());
   const r = $("#q-review", v); if (r) r.onclick = () => openReview();
   const cv = $("#q-cov", v); if (cv) cv.onclick = () => openCoverage();
   $("#q-contrib", v).onclick = () => needMember() || import("./contrib.js").then((m) => m.openContribute());
@@ -283,6 +290,8 @@ export const shuffle = (a) => { const x = a.slice(); for (let i = x.length - 1; 
 
 /* ---------- مشغّل الاختبار ---------- */
 // practice: يبين الجواب بعد كل سؤال. exam: بدون تصحيح لحد النهاية، ويه وقت
+// 🎞️ رقم «البكرة» = كم اختبار خلصت اليوم (بالتلفون)
+function reelNo() { const d = new Date().toDateString(); let r = LS("mucom50.nvx.reel") || {}; r = r.d === d ? { d, n: (r.n || 0) + 1 } : { d, n: 1 }; LS("mucom50.nvx.reel", r); return r.n; }
 // 🧠 «استرجع قبل لا تشوف» (15/12، من NORVIXO للمنصة كلها): بالتدريب الخيارات مغطّاة لحد ما تجاوب براسك وتكشفها — زر 🧠 يطفيها/يشغّلها.
 //    الأصل: مطفية، وبوضع NORVIXO شغّالة (لحد ما الطالب يختار بنفسه). بالامتحان التجريبي (بوقت) ما تشتغل.
 const RECALL = "mucom50.recall";
@@ -312,13 +321,20 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     const ok = items.filter((x) => x.pick === x.q.a).length;
     if (track) items.forEach((x) => x.pick !== null && record(x.q.id, x.q.b || bid, x.pick === x.q.a));
     if (track) items.forEach((x) => { if (x.pick === null) return; if (x.pick === x.q.a) MB.right("qb:" + x.q.id); else MB.add(mQ(x.q, x.q.b || bid)); });
-    const pct = Math.round((ok / items.length) * 100);
+    const pct = Math.round((ok / items.length) * 100), secs = Math.round((Date.now() - t0) / 1000);
     try { onDone && onDone({ ok, n: items.length, pct, items }); } catch (e) { console.error(e); }
-    $(".qz", b).innerHTML = `<div class="qz-end"><div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
+    const nvx = document.documentElement.getAttribute("data-skin") === "norvixo", rn = nvx ? reelNo() : 0;
+    const back = [...new Set(items.filter((x) => x.pick !== x.q.a).map((x) => String(x.q.lecTitle || x.q.sec || "").trim()).filter(Boolean))].slice(0, 3);
+    $(".qz", b).innerHTML = `<div class="qz-end${nvx ? " reel" : ""}">${nvx ? `<div class="qz-reel" dir="ltr" data-noeli>
+        <div class="qr-top"><span>END OF REEL</span><span>REEL ${String(rn).padStart(2, "0")} · ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }).replace("/", ".")}</span></div>
+        <div class="qr-big"><b>${ok}</b><i>/</i><span>${items.length}</span></div>
+        <div class="qr-meta"><span>TIME ${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}</span><span>ACC ${pct}%</span><span class="${pct >= 60 ? "ok" : "re"}">${pct >= 60 ? "RECOVERED" : "RE-EXAMINE"}</span></div>
+      </div>${back.length ? `<div class="qr-back" data-noeli><b>ترجعله:</b>${back.map((t) => `<span dir="auto">${esc(t)}</span>`).join("")}</div>` : ""}` : ""}<div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
       <h2>${pct >= 85 ? "ممتاز! 🔥" : pct >= 60 ? "زين 👏 كمّل" : "راجع الموضوع وعيد 💪"}</h2>
       <p class="muted">${ok} صح من ${items.length}${items.some((x) => x.pick === null) ? ` · ${items.filter((x) => x.pick === null).length} بدون جواب` : ""} · ${Math.round((Date.now() - t0) / 60000)} دقيقة</p>
       <div class="row-actions"><button class="btn primary" id="qz-rev">مراجعة الأجوبة</button>${items.some((x) => x.pick !== x.q.a) ? `<button class="btn" id="qz-again">عيد الغلط بس</button>` : ""}</div></div>`;
     $("#qz-rev", b).onclick = () => review(items, title, bid);
+    try { dispatchEvent(new CustomEvent("mucom:quizdone", { detail: { ok, n: items.length, pct, secs, title } })); } catch {}   // 🎞️ ختم RECOVERED (nvx.js)
     const ag = $("#qz-again", b); if (ag) ag.onclick = () => quiz(items.filter((x) => x.pick !== x.q.a).map((x) => x.q), { title, bid, practice: true, track });
   };
   const draw = () => {

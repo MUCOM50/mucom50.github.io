@@ -243,6 +243,7 @@ export async function setDone(id, on) {
   if (!S.user) return;
   await VA.ready(S).catch(() => {});
   VA.setDone(S.user.uid, id, on);
+  try { dispatchEvent(new CustomEvent("mucom:done", { detail: { id, on: !!on } })); } catch {}   // 🎞️ ختم RECOVERED (nvx.js)
 }
 // ملاحظاتي ومحفوظاتي: بالتلفون (تنحفظ تلقائياً وانت تكتب — بدون السيرفر)
 const vu = async () => { await VA.ready(S).catch(() => {}); return S.user.uid; };

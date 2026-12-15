@@ -2,7 +2,7 @@
 //   الرئيسية: بحث بكل المحاضرات، «كمّل من وين وقفت» (غلاف الملزمة + الصفحة)، الجديد، والمواد بتقدّمك
 //   ← صفحة المادة: نظري / عملي بنفس الصفحة، التالية، فلاتر، أقسام مرتبة ← صفحة المحاضرة (lecture.js)
 import { GROUPS, TARGETS, NOW, ts, STAGE_NAMES } from "./data.js";
-import { S, needMember, isStaff, canLectures, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, peekLectures, doneSet, setDone } from "./state.js";
+import { S, needMember, isStaff, canLectures, targetsMe, audit, currentStage, getSubjects, getLecturesOf, cachedLectures, peekLectures, doneSet, setDone, getDone } from "./state.js";
 import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDate, toLocalInput, targetLabel, icon, readTable, guessCol, today, parseNum, numLabel } from "./ui.js";
 const publish = (...a) => import("./compose.js").then((m) => m.publish(...a)); // كود النشر ينزل بس للكادر وقت النشر
 import { openLecturePage, linkKind } from "./lecture.js";
@@ -130,6 +130,12 @@ const inkOf = (l) => { const f = fileLink(l), d = f && DOCF.get(rdFid(f.url)); r
 const vis = (L) => (L || []).filter((l) => isStaff() || targetsMe(l.target));
 const subjIdx = (id) => { const i = SUBJ.findIndex((s) => s.id === id); return i < 0 ? 0 : i % 8; };
 const monoOf = (s) => (s && s.abbr ? String(s.abbr).slice(0, 4) : abbr((s && s.name) || "؟"));
+// 🎞️ رقم أرشيف المحاضرة (يبين بوضع NORVIXO بس — CSS على data-arc): المادة-الرقم · التاريخ، مثل PAT-07 · 12.11 (والعملي: MIC-L03)
+const arcOf = (l, subs = null) => {
+  const s = (subs || []).find((x) => x.id === l.subject) || SUBJ.find((x) => x.id === l.subject) || ALLS.find((x) => x.id === l.subject);
+  const a = String(s ? monoOf(s) : "MUC").toUpperCase(), n = l.number ? String(numLabel(l)).padStart(2, "0") : "··", d = tms(l.date);
+  return `${a}-${l.kind === "practical" ? "L" : ""}${n}${d ? ` · ${String(new Date(d).getDate()).padStart(2, "0")}.${String(new Date(d).getMonth() + 1).padStart(2, "0")}` : ""}`;
+};
 const ordOf = (l) => l.order ?? l.createdAt ?? 0;
 const shortDate = (ms) => { try { return new Date(tms(ms)).toLocaleDateString("ar-IQ-u-nu-latn", { month: "long", day: "numeric" }); } catch { return ""; } };
 const rel = (t) => { const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / DAY); return d <= 0 ? "اليوم" : d === 1 ? "أمس" : d === 2 ? "قبل يومين" : `قبل ${d} أيام`; };
@@ -141,7 +147,7 @@ function findLec(id) {
 }
 function openLP(l, extra = {}) {
   pushRecent(l);
-  openLecturePage(l, { subjName: subjName(l.subject), done, onDone: (id) => toggleDone(id), onEdit: (x) => openLecture(x), ...extra });
+  openLecturePage(l, { subjName: subjName(l.subject), arc: arcOf(l), done, onDone: (id) => toggleDone(id), onEdit: (x) => openLecture(x), ...extra });
   if (!level()) setTimeout(fillHome, 300); // «جديد» تنشال من وراها
 }
 function openPdf(l) {
@@ -149,6 +155,18 @@ function openPdf(l) {
   pushRecent(l);
   if (!rdOk(l)) { window.open(f.url, "_blank", "noopener"); return; }
   import("./reader.js").then((m) => m.openHandout(l, f.url, f.label || "", { subjName: subjName(l.subject), staff: isStaff() })).catch(() => window.open(f.url, "_blank", "noopener"));
+}
+/** 🎞️ «ملف اليوم» و«إنجازاتك» (nvxfile.js): الجديد (نفس منطق «جديد» هنا) وكل محاضرات مرحلتك ووقت ما خلصتها — من الكاش/النسخة الثابتة بس (صفر قراءات) */
+export async function brief() {
+  const all = await getSubjects().catch(() => []), st = currentStage(), subs = all.filter((s) => s.stage === st);
+  const [dn] = await Promise.all([getDone().then((d) => (d && d.m) || {}).catch(() => ({})), loadDocs()]);
+  seenNow();
+  const L = (await Promise.all(subs.map((s) => peekLectures(s.id).then((x) => vis(x || [])).catch(() => [])))).flat();
+  const nw = (l) => !!fileLink(l) && Date.now() - fileT(l) < NEWDAYS * DAY && !SEEN.has(l.id) && !(l.id in dn) && !(S.user && l.createdBy === S.user.uid);
+  const sn = (id) => (subs.find((s) => s.id === id) || {}).name || "";
+  const one = (l) => ({ id: l.id, t: l.title, s: sn(l.subject), sid: l.subject, arc: arcOf(l, all), at: +dn[l.id] > 1e12 ? +dn[l.id] : 0, f: fileT(l) });
+  return { news: L.filter(nw).sort((a, b) => fileT(b) - fileT(a)).map(one), all: L.map(one), done: L.filter((l) => l.id in dn).map(one).sort((a, b) => b.at - a.at),
+    subs: subs.map((s) => ({ id: s.id, name: s.name, a: monoOf(s) })), last: (recents()[0] || {}).i || "" };
 }
 export async function openLectureById(id, extra = {}) { // extra: { focus, draft, fileHint } — مثلاً لما نرجع من إذن Google
   const all0 = await getSubjects().catch(() => []);
@@ -160,7 +178,7 @@ export async function openLectureById(id, extra = {}) { // extra: { focus, draft
   const sn = (all.find((x) => x.id === l.subject) || {}).name || "";
   const d = await doneSet();
   pushRecent(l);
-  openLecturePage(l, { subjName: sn, done: d, onDone: async () => { const was = d.has(id); was ? d.delete(id) : d.add(id); try { await setDone(id, !was); done[was ? "delete" : "add"](id); } catch { was ? d.add(id) : d.delete(id); toast("تعذر الحفظ", "err"); } }, ...extra });
+  openLecturePage(l, { subjName: sn, arc: arcOf(l, all), done: d, onDone: async () => { const was = d.has(id); was ? d.delete(id) : d.add(id); try { await setDone(id, !was); done[was ? "delete" : "add"](id); } catch { was ? d.add(id) : d.delete(id); toast("تعذر الحفظ", "err"); } }, ...extra });
 }
 
 export async function renderLectures(v) {
@@ -397,7 +415,7 @@ function fxRow(l) {
     : `<span class="fx-f ext">${I.ext}${esc(extName(f))}</span>`;
   return `<div class="lk-row fx-row ${dn ? "done" : ""} ${f ? "" : "nof"} ${JUST === l.id ? "pop" : ""}" data-fo="${esc(l.id)}" role="button" tabindex="0">
     <button class="lk-ck ${l.numTo ? "w" : ""}" data-done="${esc(l.id)}" aria-pressed="${dn}" aria-label="${dn ? "إلغاء «خلصتها»" : "تأشير «خلصتها»"}"><span class="n">${l.number ? esc(numLabel(l)) : "•"}</span><span class="c">${I.check}</span></button>
-    <div class="lk-tx"><b dir="auto">${esc(l.title)}</b><small>${isNew(l) ? `<span class="lk-new">جديد</span>` : ""}${ft}</small></div>
+    <div class="lk-tx" data-arc="${esc(arcOf(l))}"><b dir="auto">${esc(l.title)}</b><small>${isNew(l) ? `<span class="lk-new">جديد</span>` : ""}${ft}</small></div>
     ${f ? `<button class="fx-nt" data-fn="${esc(l.id)}" aria-label="ملاحظات الدفعة على المحاضرة">${I.chat}</button>` : ""}
   </div>`;
 }
@@ -763,7 +781,7 @@ function row(l, o = {}) {
   const tags = `${isNew(l) ? `<span class="lk-new">جديد</span>` : ""}${l.target && l.target !== "all" ? `<span class="lk-tg">${esc(targetLabel(l.target))}</span>` : ""}${nv ? `<span class="lk-tv">${I.play}${nv}</span>` : ""}${l.ai ? `<span class="lk-ta" title="المساعد جاهز">${I.spark}</span>` : ""}`;
   return `<div class="lk-row ${dn ? "done" : ""} ${f ? "" : "nof"} ${JUST === l.id ? "pop" : ""}" data-l="${esc(l.id)}">
     <button class="lk-ck ${l.numTo ? "w" : ""}" data-done="${esc(l.id)}" aria-pressed="${dn}" aria-label="${dn ? "إلغاء «خلصتها»" : "تأشير «خلصتها»"}"><span class="n">${l.number ? esc(numLabel(l)) : "•"}</span><span class="c">${I.check}</span></button>
-    <div class="lk-tx"><b dir="auto">${esc(l.title)}</b>${meta || tags ? `<small>${tags}${meta ? `<span>${meta}</span>` : ""}</small>` : ""}</div>
+    <div class="lk-tx" data-arc="${esc(arcOf(l))}"><b dir="auto">${esc(l.title)}</b>${meta || tags ? `<small>${tags}${meta ? `<span>${meta}</span>` : ""}</small>` : ""}</div>
     ${f ? (rdOk(l) ? `<button class="lk-pdf" data-rdl="${esc(l.id)}" data-fid="${esc(rdFid(f.url))}" aria-label="افتح الملزمة">${I.book}<span>الملزمة</span></button>`
       : `<a class="lk-pdf ext" href="${esc(safeHref(f.url))}" target="_blank" rel="noopener" data-ext="${esc(l.id)}">${I.ext}<span>الملف</span></a>`)
       : `<span class="lk-pdf none">${I.clock}<span>بعده</span></span>`}

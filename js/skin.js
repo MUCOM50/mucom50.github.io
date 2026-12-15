@@ -6,7 +6,7 @@ const FONTS = {
   norvixo: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap",
   babylon: "https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&display=swap",
 };
-const THEME = { norvixo: ["#0A0A0B", "#0A0A0B"], babylon: ["#173575", "#0A1330"] };
+const THEME = { norvixo: ["#F3F2EE", "#18181B"], babylon: ["#173575", "#0A1330"] };   // NORVIXO: نفس لون الهيدر (فاتح/فحمي — 15/12 «أفتح درجة»)
 export const skinNow = () => { const v = document.documentElement.getAttribute("data-skin"); return v === "norvixo" || v === "babylon" ? v : "gold"; };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 
