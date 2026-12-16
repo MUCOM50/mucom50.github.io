@@ -6096,3 +6096,4 @@ html[data-skin=babylon] .pxapp{--pa-acc:var(--accent)}
 .pxapp .px-pl em svg{width:16px;height:16px}
 .pa-wp{display:inline-block}
 .pxapp .pa-when .pa-wp{display:block}.pxapp .pa-when .pa-sep{display:none}   /* بالعنوان: اليوم · الساعة · المجموعة كل وحدة بسطر */
+.stn-fix,.px-fixl p,.stn-tip{white-space:pre-line}   /* 📖 «ملف دفعة 49» بسطر و«الملزمة» بسطر (قاعدة حسن 12/16) */

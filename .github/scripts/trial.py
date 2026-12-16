@@ -342,6 +342,14 @@ HUB = {"id": "tr1", "title": "Trial practical", "labs": {"1": "Trial lab"},
                 {"k": "t3", "lab": 1, "q": ["Name trial item T3."], "a": ["Trial answer T3"]}],
        "oral": [{"k": "o1", "br": "bac", "lab": 1, "q": "Trial oral question?", "a": "Trial oral answer: point one · point two."}],
        "steps": [], "hint": "", "hints": {}, "focus": [], "vids": [], "bench": None}
+# 📜 أسئلة السنوات السابقة (مخترعة): صورة من «الملف» بنص الملف + Oral من الملف + Oral من الخانة إجا قبل (pq بس) + نص الملزمة (fix)
+HUB_PQ = {"id": "tr2", "title": "Trial practical 2", "labs": {"1": "Trial lab"},
+          "spot": [{"k": "ty1", "lab": 1, "q": ["Trial past question as written?"], "a": ["Trial past answer as written"], "pq": 1, "y49": 1,
+                    "fix": "Trial file says X. Trial handout: «Trial handout sentence»."},
+                   {"k": "tz1", "lab": 1, "q": ["Name trial item Z."], "a": ["Trial answer Z"]}],
+          "oral": [{"k": "tyo1", "br": "bac", "lab": 1, "q": "Trial past oral as written?", "a": "Trial past oral answer as written", "pq": 1, "y49": 1},
+                   {"k": "tpo1", "br": "bac", "lab": 1, "q": "Trial hub oral on the same topic?", "a": "Trial hub oral answer", "pq": 1}],
+          "steps": [], "hint": "", "hints": {}, "focus": [], "vids": [], "bench": None}
 
 # ---------------- الرحلات ----------------
 J = {}
@@ -565,6 +573,20 @@ def j_ospe(B, ctx):
     p.no_scroll("ملاحظات صحّحلي"); p.shot("ospe_ai")
     close_sheet(p); p.js("(async () => { (await import('/js/spot.js')).openSpot('tr1', { to: 'resume:run' }); return 1; })()")
     p.wait("document.querySelectorAll('#sheet-root .os-ain').length === 4", 12, "ملاحظات «صحّحلي» ما رجعت ويا الورقة")
+    close_sheet(p)
+    # 📜 أسئلة السنوات السابقة (قاعدة حسن 12/16): الـ Oral = أسئلة الملف حرفياً بس (مو أسئلة الخانة)، والفرق ويا الملزمة يطلع 📖 بنصها — مو «⚠️ غلط»
+    seed(p, "qbank/_spot_tr2", HUB_PQ)
+    p.js("(async () => { (await import('/js/spot.js')).openSpot('tr2', { to: 'past' }); return 1; })()")
+    p.wait("document.querySelector('#sheet-root [data-pq=\"o\"]')", 15, "«📜 أسئلة السنوات السابقة» ما انفتحت")
+    t = p.text("#sheet-root") or ""
+    if "Oral اللي إجا (1)" not in t: raise TrialError("أسئلة السنوات السابقة: الـ Oral لازم يكون أسئلة الملف بس (1)، طلع: " + t[:160])
+    if "وين الملف يختلف عن الملزمة" not in t or "Trial handout sentence" not in t: raise TrialError("أسئلة السنوات السابقة: الفرق ويا الملزمة ما طلع بنصها")
+    if "أغلاط بالملف" in t or "مصححة" in t: raise TrialError("أسئلة السنوات السابقة: بعدها تكول «غلط/مصححة» بدل نص الملزمة")
+    p.no_scroll("أسئلة السنوات السابقة"); p.shot("ospe_past")
+    p.click('#sheet-root [data-pq="o"]', "الـ Oral اللي إجا")
+    p.wait("document.querySelector('#sheet-root') && /Trial past oral as written\\?/.test(document.querySelector('#sheet-root').innerText)", 12, "الـ Oral مال الملف ما طلع بنصه")
+    if "Trial hub oral" in (p.text("#sheet-root") or ""): raise TrialError("أسئلة السنوات السابقة: طلع سؤال الخانة بدل سؤال الملف")
+    close_sheet(p)
     p.errors("خانة العملي")
 
 # 🕗 بيانات امتحان مخترعة بدل data/exams.json (تنحط قبل ما تنفتح الصفحة) — الرحلة ما تعتمد على جدول الفصل الحقيقي

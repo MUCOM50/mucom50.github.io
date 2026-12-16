@@ -14,6 +14,7 @@ import os, re, sys, json, time, base64, hashlib, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BATCH, PACE, BUDGET = 8, 12.0, 46 * 60          # عناصر بالطلب · ثواني بين الطلبات · وقت التشغيل الأقصى
+GV = 2   # 🔒 نسخة قاعدة «أمانة المصطلحات» (حسن 12/16): شرح البنك («ليش؟» + 🧒 + «🔁 سؤال ثاني») اللي انكتب قبلها (بلا g) يتجدد بالتدريج بمرحلة الترقية — بعد كل الجديد، وبدون force (ما ينعاد اللي تجدد)
 FALLBACK = ["gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]   # الترتيب الفعلي: الأقوى أول (تحت)
 # (12/13) gemini-3.6-flash أول: الطلاب يستعملون gemini-flash-latest طول النهار، وحصته اليومية تتصفّر 11 الصبح ببغداد —
 #   تشغيلة الليل تصرف من النموذج القوي اللي الطلاب ما يستعملوه، حتى flash-latest يبقى إلهم الصبح (والاثنين أقوياء).
@@ -38,6 +39,7 @@ REVIEW MODE: you will receive items, each with its source text and a DRAFT expla
 (1) every fact matches the source (or is certain basic background) — no invented facts, numbers, exceptions or names;
 (2) natural Baghdadi Iraqi dialect, medical terms in English exactly as in the source;
 (3) the exact emoji-line format, max 90 words; (4) the analogy is scientifically faithful and not misleading.
+(5) every technical term is written exactly as in the source and keeps the same meaning — no swapped, «simplified» or synonym terms, no dropped qualifiers (usually/often/almost); an Arabic hint gives the term's exact meaning in context.
 If the draft is fully correct, return it unchanged. Otherwise return a corrected version that follows all rules.
 Reply with JSON only: {"<id>": "<final explanation>", ...} — include every id, nothing else."""
 
@@ -169,7 +171,7 @@ Accuracy is sacred: standard medical textbook knowledge only, never invent. If u
 Reply with JSON only: {"<id>": {"opts": [...], "trap": "...", "eli": "...", "keyOk": true, "keyNote": ""}, ...} — include every id."""
 BANK_REV = SYS + """
 
-BANK REVIEW MODE: you will receive MCQs, each with a DRAFT object (opts, trap, eli, keyOk, keyNote). Check strictly: every option line is medically correct and specific to THAT option; the trap is real; the eli follows the format and dialect rules; keyOk is false only when the marked answer is clearly wrong (then keyNote says the right one); no option is ever referred to by its letter (rewrite it by the option's text).
+BANK REVIEW MODE: you will receive MCQs, each with a DRAFT object (opts, trap, eli, keyOk, keyNote). Check strictly: every option line is medically correct and specific to THAT option; the trap is real; the eli follows the format and dialect rules; keyOk is false only when the marked answer is clearly wrong (then keyNote says the right one); every technical term is written exactly as in the question/options and keeps its meaning (no swapped or synonym terms; an Arabic hint gives the exact meaning in context); no option is ever referred to by its letter (rewrite it by the option's text).
 Return the final corrected object for every item in the same JSON shape (unchanged if already correct). Reply with JSON only."""
 LET = "ABCDEFGH"
 def bank_text(q):
@@ -197,7 +199,7 @@ def ok_bank(v, n):
     return (isinstance(v, dict) and isinstance(v.get("opts"), list) and len(v["opts"]) == n and all(isinstance(x, str) and 3 <= len(x.strip()) <= 400 for x in v["opts"])
             and ok_out(clean(v.get("eli", ""))) and isinstance(v.get("keyOk", True), bool))
 def bank_store(v, it, m, reviewed):
-    o = {"t": clean(v["eli"]), "o": [clean(x) for x in v["opts"]], "a": it["a"], "h": it["h"], "m": m, **({"r": 1} if reviewed else {})}
+    o = {"t": clean(v["eli"]), "o": [clean(x) for x in v["opts"]], "a": it["a"], "h": it["h"], "m": m, "g": GV, **({"r": 1} if reviewed else {})}
     if str(v.get("trap") or "").strip(): o["k"] = clean(v["trap"])[:300]
     if v.get("keyOk") is False and str(v.get("keyNote") or "").strip(): o["bad"] = 1; o["fix"] = clean(v["keyNote"])[:300]
     return o
@@ -213,11 +215,12 @@ For EACH item write ONE NEW question that tests exactly the same fact or concept
 - a different stem: rephrase it, ask it from the other direction (e.g. drug → mechanism instead of mechanism → drug), or put it in a short clinical or lab scenario;
 - 4 options (5 if the original had 5), exactly ONE correct, plausible distractors from the same family, short options; never "all/none of the above"; put the correct option at a random position;
 - English exam style, standard textbook knowledge only — never invent, never rely on a picture;
+- keep every technical term exactly as the original writes it and with the same meaning — never swap a term for a «similar» word or synonym (e.g., «basic stain» ≠ «simple stain»), never drop qualifiers (usually/often/almost);
 - "x": why the correct option is right, one or two short lines in natural Iraqi Arabic (medical terms stay in English).
 If the original is ambiguous, depends on a picture, or its marked answer looks wrong, return {"skip": true} for that item.
 Reply with JSON only: {"<id>": {"q": "...", "o": ["...", "..."], "a": <index of the correct option>, "x": "..."}, ...} — include every id."""
 ALT_REV = """You are a strict medical exam reviewer. Each item has the ORIGINAL bank MCQ and a NEW practice MCQ (q, o, a, x) meant to test the same concept.
-Check the NEW question: exactly one option is correct and "a" is its index; it is unambiguous and medically accurate (standard textbook knowledge); it tests the same concept as the original without copying it; no "all/none of the above"; "x" is correct, short, natural Iraqi Arabic with English medical terms.
+Check the NEW question: exactly one option is correct and "a" is its index; it is unambiguous and medically accurate (standard textbook knowledge); it tests the same concept as the original without copying it; no "all/none of the above"; every technical term keeps the original's exact wording and meaning (no swapped or «simplified» terms); "x" is correct, short, natural Iraqi Arabic with English medical terms.
 Fix small problems yourself. If you cannot make it correct with confidence, return {"skip": true} for that item.
 Reply with JSON only, same shape: {"<id>": {"q": "...", "o": [...], "a": <index>, "x": "..."} or {"skip": true}, ...} — include every id."""
 def alt_parts(batch, review=None):
@@ -238,7 +241,7 @@ def ok_alt(v, it):
     if NT(q) == NT(it.get("qf")) or re.search(r"\b(all|none) of the (above|following)\b", " ".join(o), re.I): return False   # نسخة من الأصل / «كلها»
     return True
 def alt_store(v, it, m, reviewed):
-    return {"t": clean(v["q"]), "o": [clean(z) for z in v["o"]], "a": v["a"], "x": clean(v["x"])[:400], "a0": it["a"], "h": it["h"], "m": m, **({"r": 1} if reviewed else {})}
+    return {"t": clean(v["q"]), "o": [clean(z) for z in v["o"]], "a": v["a"], "x": clean(v["x"])[:400], "a0": it["a"], "h": it["h"], "m": m, "g": GV, **({"r": 1} if reviewed else {})}
 
 # ---------- مجموعة وحدة (محاكي أو حزمة): الناقص أول، وأول بأول، والأضعف يترقّى بالأقوى بس ----------
 STATS = {}   # 📊 تغطية كل مجموعة ← qbank/_eli_stats (خريطة تغطية البنك للكادر): {n, t جاهز, lite خفيف, r متراجع, skip, bad}
@@ -257,7 +260,8 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
     live = {it["id"] for it in items}
     skipped = lambda it: (cur.get(it["id"]) or {}).get("skip") and cur[it["id"]].get("h") == it["h"]   # «ما يصير إله بديل» لنفس النص
     need = [it for it in items if not (not force and skipped(it)) and (force or not (cur.get(it["id"]) or {}).get("t") or cur[it["id"]].get("h") != it["h"]
-            or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r"))]
+            or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r")
+            or (mode != "spot" and (cur.get(it["id"]) or {}).get("g", 1) < GV))]   # 🔒 شرح البنك القديم (قبل قاعدة المصطلحات) = ترقية
     need.sort(key=lambda it: (bool((cur.get(it["id"]) or {}).get("t")), it["kind"] != "station"))   # الناقص أول، والمحطات أول
     n_all = len(need)
     isup = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"]   # عنده شرح لنفس النص = ترقية بس
