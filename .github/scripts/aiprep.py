@@ -266,6 +266,7 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
     n_all = len(need)
     isup = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"]   # عنده شرح لنفس النص = ترقية بس
     if phase == "new": need = [it for it in need if not isup(it)]
+    elif phase == "stale": need = [it for it in need if (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") != it["h"]]   # محاكي برّا «مادة الامتحان»: بس اللي نصه تبدّل
     elif phase == "up": need = [it for it in need if isup(it)]
     if dry: need = []   # 📊 عدّ بس (prep.json mode: stats): ولا طلب ذكاء اصطناعي ولا كتابة شرح
     upg = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"] and cur[it["id"]].get("r") and LITE.search(cur[it["id"]].get("m", ""))
@@ -273,6 +274,9 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
     if phase != "up": total["items"] += len(items); total["kept"] += len(items) - n_all; log(f"[{gid}] items={len(items)} need={len(need)}")
     elif need: log(f"[{gid}] upgrades={len(need)}")
     out = {k: x for k, x in cur.items() if k in live}                    # اللي انشال من المصدر ينشال من الشرح
+    if not dry:   # 🔒 أمانة المصطلحات (12/16): شرح انكتب لنص قديم ما يطلع للطالب (ممكن يناقض النص الجديد) — ينشال هسة، ويتولّد من جديد بهالتشغيلة أو الجاية
+        hs = {it["id"]: it["h"] for it in items}
+        for k in [k for k, x in out.items() if isinstance(x, dict) and x.get("h") and x.get("h") != hs.get(k)]: out.pop(k, None)
     if len(json.dumps({"items": out}, ensure_ascii=False).encode("utf-8")) > 900_000:   # 📦 الوثيقة قربت توصل 1 MiB: الجديد ينتظر (ما نصرف طلبات على شي ما ينحفظ)
         nn = [it for it in need if it["id"] not in out]
         if nn: log(f"  [{gid}] too big for one document — {len(nn)} new items wait (split needed)"); need = [it for it in need if it["id"] in out]
@@ -369,6 +373,13 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
         doc = db.document(f"qbank/_spot_{sid}").get().to_dict() or {}
         if not re.fullmatch(r"[\w-]{1,40}", sid) or not doc: log(f"[{sid}] no simulator data — skipped"); continue
         groups.append((sid, items_of(doc, sid), "spot"))
+    # 🔁 محاكي امتحانه خلص (برّا «مادة الامتحان») بس محتواه بعده بالمنصة: إذا تعدّل نص عنصر، شرحه يتجدد (بس هو — ولا شرح جديد ولا ترقية)
+    STALE = set()
+    dd = os.path.join(ROOT, "data")
+    for sid in sorted({d for d in (os.listdir(dd) if os.path.isdir(dd) else []) if re.fullmatch(r"[a-z0-9]{2,12}", d) and os.path.isdir(os.path.join(dd, d))} - set(sids)):
+        if only and sid not in only: continue
+        doc = db.document(f"qbank/_spot_{sid}").get().to_dict() or {}
+        if doc: groups.append((sid, items_of(doc, sid), "spot")); STALE.add(sid)
     if bank:
         idx = db.document("qbank/_index").get().to_dict() or {}
         bids = [b for sx in (idx.get("subjects") or {}).values() for b, meta in ((sx or {}).get("b") or {}).items() if (meta or {}).get("n", 0)] + list((idx.get("papers") or {}).keys())
@@ -390,7 +401,8 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
                 try:
                     if callable(its): its = its()
                     if not its: continue
-                    out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force, budget, now, log, vers, phase, dry)
+                    if gid in STALE and phase != "new": continue
+                    out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force and gid not in STALE, budget, now, log, vers, "stale" if gid in STALE else phase, dry)
                 except Exception as e:   # مجموعة وحدة تعطّلت: تنكتب بالسجل (بدون تفاصيل) والباقي يكمل — تنعاد الليلة الجاية
                     log(f"[{gid}] error: {type(e).__name__} — skipped (next run retries)"); total["err"] = total.get("err", 0) + 1; continue
                 changed |= ch; outs[gid] = out
