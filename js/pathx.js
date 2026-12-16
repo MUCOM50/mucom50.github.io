@@ -382,7 +382,7 @@ function home() {
     <header class="pa-mast">
       <p class="pa-kick" dir="ltr">Pathology · Practical exam</p>
       <h1>الامتحان العملي <em>الأمراض</em></h1>
-      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>بالقاعات · الأسئلة صور على الداتا شو</small></div>${cdNum(ex)}</div>` : ""}
+      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>المكان يتحدد لاحقاً · الأسئلة على الداتا شو</small></div>${cdNum(ex)}</div>` : ""}
     </header>
     <section class="pa-ready" aria-label="جاهزيتك">
       <div class="pa-rh"><span>جاهزيتك</span><b class="pa-pct" dir="ltr">${r.pct}<small>%</small></b></div>
@@ -391,7 +391,7 @@ function home() {
     </section>
     ${over ? `<p class="pa-over">✓ خلص الامتحان — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button type="button" class="pa-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(plain(nx.t))}</b></span><i>${I.chev}</i></button>`}
     ${run && run.at && !run.done && nx && nx.go !== "mock" ? ROW("mock", "🏛️", "كمّل امتحانك التجريبي", "بالقاعة — وقته يمشي من بديت", "pa-hot") : ""}
-    ${!over && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — «أغلب الأسئلة منها»`, "pa-hot") : ""}
+    ${!over && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — التركيز ممكن يكون أكثر عليها`, "pa-hot") : ""}
     ${td ? todayBlock(td, x, P) : ""}
     <section class="pa-sec"><h3 class="pa-h"><span>المختبرات</span><button type="button" class="pa-more" data-go="study">كلها ${I.chev}</button></h3>
       <div class="pa-strip">${r.L.map((s) => { const m = Math.round(s.m * 100); return `<button type="button" data-go="lab:${s.k}" class="pk-c ${s.m >= MASTER ? "ok" : ""}"${lcv(s.k)} aria-label="Lab ${s.lab} · ${m}%"><b dir="ltr">${two(s.lab)}</b><i><u style="height:${Math.max(m, 3)}%"></u></i><small dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</small></button>`; }).join("")}</div></section>
@@ -454,7 +454,7 @@ function examTab() {
   const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة" : td.kind === "review" ? "اليوم: مراجعة + تجريبي" : `اليوم: ${td.labs.map((k) => `Lab ${labNo(D, k)}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
   view(`${rootBar("امتحن")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🏛️")}>The exam</p><h1>امتحن</h1>
-      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>بالقاعات · 12 سؤال على الداتا شو</small></div>${cdNum(ex)}</div>` : `<p class="pa-lede">موعد الامتحان بعده ما نزل بالجدول.</p>`}</header>
+      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>المكان يتحدد لاحقاً · 12 سؤال على الداتا شو</small></div>${cdNum(ex)}</div>` : `<p class="pa-lede">موعد الامتحان بعده ما نزل بالجدول.</p>`}</header>
     <button type="button" class="pa-cta" data-go="mock"><span class="pa-kick" dir="ltr">Mock exam · 3D hall</span><b>${go ? "كمّل امتحانك التجريبي" : "امتحان تجريبي بالقاعة"}</b><small>${go ? "بالقاعة — وقته يمشي من بديت" : "كأنك بالقاعة والسؤال على الداتا شو: 12 سؤال بنص ساعة، وبالأخير الأجوبة النموذجية و«صحّحلي»"}</small><i>${I.exam}</i></button>
     <div class="pa-list">
       ${Pl && !Pl.over ? ROW("plan", "🗓️", "خطتي لحد الامتحان", esc(teaser)) : ""}
@@ -596,7 +596,7 @@ function impView(k = "", back = home) {
   const L = (k ? itemsOf(D, k) : D.topics.flatMap((t) => itemsOf(D, t.k))).filter((it) => it.s || it._h).map((it, i) => [it, i]).sort((a, b) => (b[0]._h || 0) - (a[0]._h || 0) || a[1] - b[1]).map((z) => z[0]);
   let n = 0;
   view(`${bar(k ? `⭐ الشائع · Lab ${labNo(D, k)}` : "⭐ الحالات الشائعة")}
-    <p class="muted small">الدكتورة: «أغلب الأسئلة من الأشياء الشائعة». ⭐ = شائعة بالملزمة · 🔁 = نزلت بأسئلة سابقة (×كم مرة) — الأكثر تكرار أول، وكل وحدة بشرحها كامل.</p>
+    <p class="muted small">حسب التبليغ: «التركيز قد يكون بصورة أكبر على الحالات الشائعة (Common) ضمن كل موضوع» — للتوضيح، مو تأكيد لحالة معيّنة. ⭐ = شائعة بالملزمة · 🔁 = نزلت بأسئلة سابقة (×كم مرة) — الأكثر تكرار أول، وكل وحدة بشرحها كامل.</p>
     <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip pk-c ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}"${lcv(t.k)}>Lab ${t.lab || ""}</button>`).join("")}</div>
     <div class="stn-row"><button class="btn primary" data-go="spot:imp">اختبرني بصورها</button><label class="switch pk-sw"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأجوبة</span></label></div>
     <div class="px-lrn" id="pk-lrn">${L.map((it) => itemCard(it, ++n, !!x.u[it.id])).join("") || `<p class="muted">ماكو حالات شائعة هنا.</p>`}</div>`, back);
@@ -790,12 +790,12 @@ const HOW = [["Identify", "شنو هذا؟ اسم الآفة أو الحالة (
 function infoView(sec = "fmt", back = home) {
   const ex = EX && EX.x, sc = (EX && EX.sc) || {}, fmt = Array.isArray(sc.fmt) ? sc.fmt : [];
   view(`${bar("📋 تفاصيل الامتحان")}
-    ${ex ? `<section class="pk-sec"><h3>الموعد</h3><p>${whenTxt(ex)}</p><p class="muted small">بالقاعات — المكان والتفاصيل الرسمية بتبليغ الفرع</p></section>` : ""}
+    ${ex ? `<section class="pk-sec"><h3>الموعد</h3><p>${whenTxt(ex)}</p><p class="muted small">المكان بعده قيد المناقشة: القاعات الدراسية أو قاعة المؤتمرات — يتبلّغ لاحقاً</p></section>` : ""}
     <section class="pk-sec" id="pk-fmt"><h3>شكل الامتحان</h3>${fmt.length ? `<ul class="pk-fmt">${fmt.map((l) => `<li><i aria-hidden="true">${esc(l.i || "•")}</i><span>${esc(l.t || "")}</span></li>`).join("")}</ul>` : `<p class="muted">بعده ما نزل.</p>`}${sc.note ? `<p class="muted small">${esc(sc.note)}</p>` : ""}</section>
     <section class="pk-sec" id="pk-how"><h3>شلون تجاوب Short essay</h3><ul class="pk-how">${HOW.map(([v, t, e]) => `<li><b dir="ltr">${v}</b><span>${t}${e ? `<small class="pk-hx" dir="ltr">${esc(e)}</small>` : ""}</span></li>`).join("")}</ul>
       <p>الجواب قصير ومركّز: <b>الاسم + 2–4 علامات مميزة + السبب</b>. 12 سؤال بنص ساعة ≈ دقيقتين ونص للسؤال.</p>
       <p class="pk-ex" dir="ltr"><b>Example —</b> Identify: Caseating granuloma (TB). Microscopic: central caseous necrosis surrounded by epithelioid macrophages, Langhans giant cells (horseshoe nuclei) and a collar of lymphocytes.</p>
-      <p class="muted small">⚠️ أفعال الأسئلة مبدئية من اتصال الممثلية ويا الدكتورة، وممكن تجي أنواع ثانية (Karyotype، Type of inheritance، Further tests، Comment on CBC…) — كلها موجودة بالتمرين.</p></section>
+      <p class="muted small">⚠️ محاور الأسئلة مبدئية حسب التبليغ («Cause, Gross Identification, Microscopic Description وغيرها»)، وممكن تجي أنواع ثانية (Karyotype، Type of inheritance، Further tests، Comment on CBC…) — كلها موجودة بالتمرين.</p></section>
     <section class="pk-sec" id="pk-mat"><h3>المادة — ${pl(D.topics.length, "مختبر")}</h3><div class="px-sts">${D.topics.map((t) => STEP(`data-go="lab:${esc(t.k)}"`, "🧪", `Lab ${t.lab || ""} · ${esc(t.n)}`, `${pl(itemsOf(D, t.k).length, "حالة")}${t.hand ? ` · ${esc(t.hand)}` : ""}`, "←")).join("")}</div></section>`, back);
   bindGo(R, () => infoView(sec, back));
   const el = $(`#pk-${sec}`, R); if (el && sec !== "fmt") setTimeout(() => el.scrollIntoView({ block: "start" }), 60);
@@ -846,7 +846,7 @@ function drill(opt = {}, back = home) {
 
 /* ---------- 🏛️ الامتحان التجريبي: 12 سؤال (8 Histo + 4 Hemato) بنص ساعة بالقاعة 3D ---------- */
 const MOCK_MIN = 30, MK = (id) => `mucom50.pxm.${uid()}.${id}`;
-// الشائع يطلع أكثر (الدكتورة: «أغلب الأسئلة من الـ commons»)، واللي إلها صورة/حالة (i) أكثر — الامتحان الحقيقي على صور وحالات، واللي إجت بأسئلة السنوات (🔁 _h) أكثر
+// الشائع يطلع أكثر (تبليغ 16/12: «التركيز قد يكون بصورة أكبر على الحالات الشائعة»)، واللي إلها صورة/حالة (i) أكثر — الامتحان الحقيقي على صور وحالات، واللي إجت بأسئلة السنوات (🔁 _h) أكثر
 const wpick = (L, n) => { const out = [], A = L.slice(); while (out.length < n && A.length) { const w = A.map((x) => (x.s ? 3 : 1) * (x.i ? 3 : 1) * (1 + Math.min(2, x._h || 0))), s = w.reduce((a, b) => a + b, 0); let r = Math.random() * s, i = 0; for (; i < A.length; i++) { r -= w[i]; if (r <= 0) break; } out.push(A.splice(Math.min(i, A.length - 1), 1)[0]); } return out; };
 // بالامتحان بس الحالات اللي إلها سؤال بشكل الامتحان (Identify/Gross/Microscopic/Cause/سؤال إضافي) — «اكتب النقاط المهمة» يبقى للتمرين
 const mockable = (D0, x) => qsOf(D0, x).some((q) => q.v !== "Key points");
@@ -1016,7 +1016,7 @@ function comView(k = "", back = home) {
   const C = (k ? itemsOf(D, k) : D.items).filter((it) => it.s || it._h), nR = C.filter((it) => it._h).length;
   view(`${bar("⭐ Commons")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("⭐")}>The commons</p><h1>Commons</h1>
-      <p class="pa-lede">الدكتورة: «أغلب الأسئلة من الأشياء الشائعة». هنا كلها بمكان واحد: أسئلة امتحانات سابقة وملفات الطلاب بنفس نمط امتحانكم (صورة وفروع A/B)، والحالات الشائعة بالملازم واللي نزلت قبل.</p></header>
+      <p class="pa-lede">حسب التبليغ: «التركيز قد يكون بصورة أكبر على الحالات الشائعة (Common) ضمن كل موضوع» — للتوضيح، مو تأكيد لحالة معيّنة. هنا كلها بمكان واحد: أسئلة امتحانات سابقة وملفات الطلاب بنفس نمط امتحانكم (صورة وفروع A/B)، والحالات الشائعة بالملازم واللي نزلت قبل.</p></header>
     <div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.filter((t) => A.some((q) => q.t === t.k) || D.items.some((it) => it.t === t.k && (it.s || it._h))).map((t) => [t.k, `Lab ${t.lab || ""}`])].map(([kk, nm]) => `<button class="chip ${kk ? "pk-c" : ""} ${kk === k ? "on" : ""}" data-k="${esc(kk)}"${kk ? lcv(kk) : ""}>${esc(nm)}</button>`).join("")}</div>
     ${L.length ? `<button type="button" class="pa-feat pk-c" data-go="pqr${k ? ":" + k : ""}"${tcv("⭐")}><span class="pa-kick" dir="ltr">Past questions</span><b>أسئلة السنوات — وحدة وحدة</b><small>${pl(L.length, "سؤال")}: الصورة والفروع ← فكّر ← «اكشف الجواب» ← قيّم نفسك. اللي ما عرفته يرجعلك ويروح لدفتر أغلاطك.</small><i class="pa-bar"><u style="width:${L.length ? Math.round((ok / L.length) * 100) : 0}%"></u></i><em dir="ltr">${ok}/${L.length}</em></button>` : ""}
     <div class="pa-list">
@@ -1184,7 +1184,7 @@ export async function homeCard(el) {
     el.innerHTML = `<article class="px-card pk-card" id="pk-card" tabindex="0" role="button">
       <div class="px-c-top"><span class="px-badge">🔬 امتحان الأمراض العملي</span>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
       <h3>خانة الامتحان <span>الأمراض العملي</span></h3>
-      <div class="px-c-when">📅 <b>${whenTxt(x)}</b><small>بالقاعات · 12 Short essay (8 Histo + 4 Hemato) على الداتا شو</small></div>
+      <div class="px-c-when">📅 <b>${whenTxt(x)}</b><small>12 Short essay (8 Histo + 4 Hemato) على الداتا شو · المكان يتحدد لاحقاً</small></div>
       ${r ? `<div class="px-prog"><div class="px-pbar"><i style="width:${r.pct}%"></i></div><b>جاهزيتك <bdi dir="ltr">${r.pct}%</bdi></b></div>
         <div class="pk-cl">${r.L.map((s) => `<i title="Lab ${s.lab}" class="${s.m >= MASTER ? "ok" : s.m > 0.05 ? "on" : ""}"><u style="height:${Math.max(8, Math.round(s.m * 100))}%"></u><b>${s.lab}</b></i>`).join("")}</div>` : ""}
       ${nx ? `<p class="px-c-next">الخطوة الجاية: <b>${esc(nx.t)}</b></p>` : ""}
