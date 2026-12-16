@@ -2026,7 +2026,7 @@ html.locked, html:has(body.locked), html:has(body.study-on), html:has(.img-zoom)
 .hl-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 2px}.hl-bar i{display:block;height:100%;background:#4c9a6a;border-radius:inherit}
 .hl-bar.warn i{background:#d19a2e}.hl-bar.bad i{background:#c4553f}
 .hl-errs{display:grid;gap:8px}.hl-e{padding:9px 11px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}.hl-e b{font-size:.85rem;word-break:break-word}
-.hl-e small{display:block;margin-top:3px;font-size:.74rem;line-height:1.6}.hl-e.quota{border-color:#d19a2e66}
+.hl-e small{display:block;margin-top:3px;font-size:.74rem;line-height:1.6}.hl-e .hl-d{margin:4px 0 0;line-height:1.7}.hl-e.lv-bug{border-color:#d9534f88}.hl-e.lv-watch{border-color:#d19a2e66}.hl-raw{margin-top:4px}.hl-raw div{font-size:.7rem;opacity:.75;word-break:break-all;line-height:1.5}.hl-e.quota{border-color:#d19a2e66}
 .hl-pre{white-space:pre-wrap;word-break:break-word;font-size:.68rem;line-height:1.5;background:#1d1a16;color:#efe6d4;padding:10px;border-radius:10px;max-height:240px;overflow:auto;text-align:left}
 .hl-how summary{cursor:pointer;font-weight:700;font-size:.85rem}.hl-how ol{font-size:.82rem;padding-inline-start:18px}
 
@@ -3542,6 +3542,7 @@ body.xmas .hb-card::before,body.xmas .nb::before{content:"";position:absolute;to
 .lk-subj.none .lk-ring,.lk-subj.none .lk-tools{display:none}
 .lk-rs small{font-size:.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 🔐 صفحة الدخول: الجلسة ضاعت بدون ما يطلع بنفسه (session.js) */
+.lx-inapp{text-align:right}.lx-inapp small{display:block;opacity:.8;margin-top:6px}.lx-inapp-b{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}.lx-inapp-b .btn{min-height:44px}
 .lx-lost{margin:0 0 12px;padding:11px 14px;border-radius:14px;font-size:.86rem;line-height:1.7;text-align:center;color:#F3E6C8;background:rgba(217,179,110,.1);border:1px solid rgba(217,179,110,.35);animation:lkIn .4s ease both}
 /* ⏰ فورم التبليغ: تاريخ + ساعة الانتهاء (الافتراضي 2 الظهر) */
 .exp-row{display:flex;gap:8px;align-items:center}

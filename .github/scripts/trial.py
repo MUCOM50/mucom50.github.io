@@ -1292,6 +1292,33 @@ def as_role(p, role):   # تبديل الدور بنفس الصفحة (نفس ا
         p.click("#demo-role"); p.pump(0.35)
     raise TrialError(f"ما كدرت أبدّل الدور لـ{want}")
 
+@journey("signin", "🔐 الدخول: تنبيه «افتح بـ Chrome» داخل تلگرام/انستا، مشاكل الدخول تنحفظ بالتلفون لحد ما يدخل، وصفحة الصحة تشرح كل خطأ بالعربي (كم طالب ومن متى)")
+def j_signin(B, ctx):
+    p = Page(B, ctx); p.goto("/?demo"); p.wait("document.querySelector('#g')", 25, "واجهة الدخول ما طلعت")
+    r = p.js("""(async () => { const d = await import('/js/data.js'), h = await import('/js/health.js');
+      const ig = 'Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 Instagram 360.0';
+      const wv = 'Mozilla/5.0 (Linux; Android 13; Pixel 7; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36';
+      const ch = 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+      const sf = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+      localStorage.removeItem('mucom50.diagq'); d.diagNote('login:slow 20s redirect');
+      const q = JSON.parse(localStorage.getItem('mucom50.diagq') || '[]');
+      return [d.inAppBrowser(ig), d.inAppBrowser(wv), d.inAppBrowser(ch), d.inAppBrowser(sf), q.length === 1 && q[0].msg === 'login:slow 20s redirect',
+        h.explain({ kind: 'err', msg: 'lost:boot cookie1 ls1 persisted0 app0 days3', src: 'js/session.js' }).lvl,
+        h.explain({ kind: 'err', msg: "TypeError: Cannot read properties of undefined (reading 'x')", tab: 'feed' }).lvl]; })()""")
+    if r != [True, True, False, False, True, "auto", "bug"]: raise TrialError(f"كشف المتصفح الداخلي أو حفظ مشاكل الدخول أو التصنيف غلط: {r}")
+    login(p, "rep")
+    now = int(time.time() * 1000)
+    seed(p, "diag/trial1", {"kind": "err", "msg": "TypeError: Cannot read properties of undefined (reading 'trial')", "src": "js/info.js:1", "tab": "feed", "uid": "u1", "at": now - 3600e3, "ua": "Android 14 · Chrome/131", "ver": "v413"})
+    seed(p, "diag/trial2", {"kind": "err", "msg": "TypeError: Cannot read properties of undefined (reading 'trial')", "src": "js/info.js:1", "tab": "feed", "uid": "u2", "at": now - 60e3, "ua": "Android 14 · Chrome/131", "ver": "v413"})
+    seed(p, "diag/trial3", {"kind": "err", "msg": "login:slow 25s redirect", "src": "js/data.js", "tab": "login", "uid": "u3", "at": now - 120e3, "ua": "", "ver": ""})
+    p.js("(async () => { const h = await import('/js/health.js'); let el = document.getElementById('trial-hl'); if (!el) { el = document.createElement('div'); el.id = 'trial-hl'; document.querySelector('#view').prepend(el); } await h.secHealth(el); return 1; })()")
+    p.wait("document.querySelectorAll('#trial-hl .hl-e').length >= 2", 10, "أخطاء الطلبة ما طلعت بصفحة الصحة")
+    t = p.text("#trial-hl #hl-err") or ""
+    for w in ["خلل برمجي", "2 طالب", "تسجيل الدخول طوّل", "يحتاج تصليح"]:
+        if w not in t: raise TrialError(f"صفحة الصحة ما تشرح الخطأ بالعربي («{w}» ناقصة): {t[:200]}")
+    if "TypeError" in t: raise TrialError("الخطأ الإنگليزي طالع برّا «التفاصيل التقنية»")
+    p.no_scroll("أخطاء الطلبة بصفحة الصحة"); p.shot("signin_health"); p.errors("صفحة الصحة")
+
 @journey("tickets", "📨 طلباتي: الطالب يقدّم طلب (ويخفي اسمه) ← الممثلية تشوفه «مجهول» وترد ← الطالب يشوف الرد")
 def j_tickets(B, ctx):
     p = Page(B, ctx); login(p, "student")

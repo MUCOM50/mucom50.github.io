@@ -5,6 +5,7 @@ import { S } from "./state.js";
 
 const K = "mucom50.diag";
 const LOG = "mucom50.diaglog";
+const Q = "mucom50.diagq";
 let VER = "";
 const st = () => { try { return JSON.parse(localStorage.getItem(K) || "{}"); } catch { return {}; } };
 const save = (x) => { try { localStorage.setItem(K, JSON.stringify(x)); } catch {} };
@@ -36,12 +37,26 @@ export function report(kind, msg, src = "") {
   try { const L = localLog(); L.unshift({ t: Date.now(), kind, msg, src, tab: S.tab || "" }); localStorage.setItem(LOG, JSON.stringify(L.slice(0, 30))); } catch {}
   const day = new Date().toDateString(), x = st();
   if (x.day !== day) { x.day = day; x.n = 0; x.sig = {}; x.off = 0; }
+  if (kind !== "err" && kind !== "rej" && kind !== "quota") kind = "err"; // القواعد تقبل هذني بس (قبل: «session» ينرفض ويوقف التقارير يوم كامل)
   const sig = `${kind}|${msg.slice(0, 80)}|${src}`;
-  if (x.off || x.sig[sig] || x.n >= 6) return save(x);
-  if (!S.api || S.api.demo || !S.user || S.guest || !S.profile) return save(x);
+  if (x.off > Date.now() || x.sig[sig] || x.n >= 6) return save(x);
+  // قبل ما يتحمّل ملفه (صفحة الدخول مثلاً): نخزنه وينرسل أول ما يدخل
+  if (!S.api || S.api.demo || !S.user || S.guest || !S.profile) { if (!S.guest && !(S.api && S.api.demo)) later(msg, src); return save(x); }
   x.sig[sig] = 1; x.n++; save(x);
-  S.api.add("diag", { at: NOW, uid: S.user.uid, kind, msg, src, tab: short(S.tab, 20), ver: VER, ua: ua() })
-    .catch((e) => { if (e && e.code === "permission-denied") { const y = st(); y.off = 1; save(y); } }); // القواعد بعدها ما انضافت
+  S.api.add("diag", { at: NOW, uid: S.user.uid, kind, msg, src, tab: short(tabOf(), 20), ver: VER, ua: ua() })
+    .catch((e) => { if (e && e.code === "permission-denied") { const y = st(); y.off = Date.now() + 3 * 36e5; save(y); } }); // رفض؟ نوقف 3 ساعات بس (قبل: يوم كامل)
+}
+let FLUSHING = false;
+const tabOf = () => (FLUSHING ? "login" : S.tab || "");
+function later(msg, src) {
+  try { const q = JSON.parse(localStorage.getItem(Q) || "[]"); if (!q.some((e) => e.msg === msg)) q.push({ t: Date.now(), msg, src }); localStorage.setItem(Q, JSON.stringify(q.slice(-6))); } catch {}
+}
+// اللي انخزن قبل الدخول (data.js: diagNote) — ينرسل أول ما يتحمّل ملف الطالب
+export function flush() {
+  if (!S.api || S.api.demo || !S.user || S.guest || !S.profile) return;
+  let q = []; try { q = JSON.parse(localStorage.getItem(Q) || "[]"); localStorage.removeItem(Q); } catch {}
+  FLUSHING = true;
+  try { q.filter((e) => Date.now() - (e.t || 0) < 7 * 864e5).forEach((e) => report("err", e.msg, e.src || "js/data.js")); } finally { FLUSHING = false; }
 }
 
 export function initDiag() {
@@ -56,5 +71,7 @@ export function initDiag() {
     report("rej", r.message || String(r), where(r));
   });
   addEventListener("mucom:pressure", (e) => { if (e.detail && e.detail.kind === "quota") report("quota", "resource-exhausted", ""); });
+  addEventListener("mucom:diagq", () => flush());
+  let n = 0; const tick = () => { if (S.profile) return flush(); if (++n < 40) setTimeout(tick, 3000); }; setTimeout(tick, 2000); // أول ما يتحمّل ملفه
   try { caches.keys().then((ks) => { VER = (ks.find((k) => /^mucom50-v\d+$/.test(k)) || "").replace("mucom50-", ""); }).catch(() => {}); } catch {}
 }

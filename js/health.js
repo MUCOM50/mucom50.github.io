@@ -3,15 +3,6 @@ import { pressureKind } from "./data.js";
 import { S, isAdmin } from "./state.js";
 import { $, esc, ago, toast } from "./ui.js";
 
-const RULES = `    // 🩺 صحة المنصة: أخطاء تلفونات الطلبة (بدون بيانات شخصية) + ملخص GitHub
-    match /diag/{id} {
-      allow create: if signedIn() && nd().uid == uid() && nd().at == request.time
-        && nd().keys().hasOnly(['at','uid','kind','msg','src','tab','ver','ua'])
-        && nd().kind in ['err','rej','quota'] && okStr(nd().msg, 1, 300) && okStr(nd().src, 0, 200)
-        && okStr(nd().tab, 0, 20) && okStr(nd().ver, 0, 20) && okStr(nd().ua, 0, 90);
-      allow read, delete: if isStaff();
-    }
-    match /config/health { allow read: if isStaff(); allow write: if false; }`;
 const KIND = { err: "خطأ", rej: "خطأ", quota: "⚡ ضغط" };
 const n = (x) => (x == null ? "—" : Number(x).toLocaleString("en"));
 const bar = (v, max) => { const p = Math.min(100, Math.round(((v || 0) / max) * 100)); return `<div class="hl-bar ${p >= 90 ? "bad" : p >= 70 ? "warn" : ""}"><i style="width:${p}%"></i></div><small class="muted">${n(v)} من ${n(max)} · ${p}%</small>`; };
@@ -105,25 +96,54 @@ function use(box, H) {
     <small class="muted">من 11:00 صباحاً ببغداد (بداية يوم Firestore) · آخر فحص ${H.at ? ago(H.at) : "—"} · إذا وصل 70% أو 90% يوصلك إشعار على تلفونك</small>`;
 }
 
+// 🗣️ الخطأ بالعربي: شنو صار، شنو معناه، ومنو يصلّحه (تقرير 16/12) — نفس التصنيف بـ health.py
+export function explain(e) {
+  const m = String(e.msg || ""), src = String(e.src || ""), tab = e.tab && e.tab !== "login" ? ` (خانة ${e.tab})` : "";
+  let r;
+  if (e.kind === "quota") r = ["⚡ ضغط على السيرفر", "السيرفر ما رد أو الحصة اليومية خلصت. المنصة كمّلت تعرض المحفوظ بتلفونه.", "auto"];
+  else if (/^lost:/.test(m) || /session\.js/.test(src)) {
+    const f = (k) => (m.match(new RegExp(k + "(-?\\d+)")) || [])[1];
+    const why = f("persisted") === "0" ? "المتصفح مسح بيانات المنصة (ذاكرة التلفون ضاقت، أو آيفون يمسح موقع ما انفتح أسبوع)" : /live/.test(m) ? "Google طلب تأكيد الحساب من جديد" : "بيانات الدخول انمسحت من المتصفح";
+    r = ["🔐 طالب طلع من حسابه وحده ورجع دخل", `${why}${f("app") === "1" ? " · من التطبيق المثبّت" : ""}. حسابه رجع مثل ما هو، والمنصة هسة تطلب من المتصفح يحفظ بياناتها دائماً.`, "auto"];
+  }
+  else if (/^login:slow/.test(m)) r = [`🐢 تسجيل الدخول طوّل ${(m.match(/slow (\S+)s/) || [])[1] || ""} ثانية`, "النت ضعيف أو Google بطيء عنده. المنصة صارت تنفتح من المحفوظ بدون ما تنطر السيرفر.", "auto"];
+  else if (/^login:redirect-lost inapp/.test(m)) r = ["🌐 حاول يدخل من داخل تلگرام/انستا", "Google يمنع الدخول بالمتصفح اللي داخل التطبيقات. هسة تطلعله رسالة «افتح بـ Chrome» بزر واحد.", "fixed"];
+  else if (/^login:redirect-lost/.test(m)) r = ["↩️ رجع من Google بدون ما يكمل الدخول", "ضغط رجوع أو المتصفح منع حفظ الدخول. هسة تطلعله رسالة تشرحله شيسوي.", "auto"];
+  else if (/^login:.*network/.test(m)) r = ["📶 الدخول فشل لأن النت انقطع", "النت عنده ضعيف وقت الدخول. يعيد المحاولة وينجح.", "auto"];
+  else if (/^login:.*(web-storage|operation-not-supported)/.test(m)) r = ["🧱 المتصفح مانع الحفظ", "فاتح بوضع خاص (Incognito) أو مسكّر الحفظ بالإعدادات — لازم يفتح بالوضع العادي.", "auto"];
+  else if (/^login:.*(unauthorized-domain|invalid-api-key|internal-error|configuration|app-not-authorized)/.test(m)) r = ["🚨 خلل بإعدادات الدخول", "هذا علينا مو على الطالب — گلّي حتى أصلّحه.", "bug"];
+  else if (/^login:/.test(m)) r = ["🔑 تسجيل دخول ما كمل", "حاول يدخل وما ظبط. التفاصيل تحت.", "watch"];
+  else if (/dynamically imported module|Importing a module script failed|ChunkLoad|Loading chunk/i.test(m)) r = [`📦 جزء من المنصة ما تحمّل${tab}`, "نت ضعيف أو نزل تحديث وهو فاتح. المنصة تعيد التحميل وحدها.", "auto"];
+  else if (/QuotaExceeded|exceeded the quota|storage.*full/i.test(m)) r = ["💾 ذاكرة تلفونه ممتلية", "المتصفح رفض يحفظ نسخة. المنصة تشتغل بس أبطأ.", "auto"];
+  else if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) r = [`📶 النت انقطع أثناء طلب${tab}`, "مو خلل بالمنصة — نت الطالب.", "auto"];
+  else if (/permission|insufficient permissions/i.test(m)) r = [`🔒 السيرفر رفض عملية${tab}`, "يا إما الحساب مو مفعّل بعد، أو خلل بالصلاحيات — إذا تكرر عند أكثر من طالب گلّي.", "watch"];
+  else if (/is not defined|is not a function|Cannot read|Cannot set|undefined|null|TypeError|ReferenceError|SyntaxError|RangeError/.test(m)) r = [`🐞 خلل برمجي${tab}`, "هذا علينا مو على الطالب — ينصلّح بالكود.", "bug"];
+  else r = [`❔ خطأ${tab}`, "التفاصيل تحت.", "watch"];
+  return { t: r[0], d: r[1], lvl: r[2] };
+}
+const LVL = { auto: "يتعالج وحده", fixed: "انعالج", watch: "نراقبه", bug: "يحتاج تصليح" };
+
 async function errs(box) {
   let L = [];
-  try { L = await S.api.query("diag", { orderBy: [["at", "desc"]], limit: 60 }); } catch {}
+  try { L = await S.api.query("diag", { orderBy: [["at", "desc"]], limit: 150 }); } catch {}
   if (!L.length) { box.innerHTML = `<p class="muted small">ماكو أخطاء مسجّلة بآخر 7 أيام 👌</p>`; return; }
-  const g = new Map();
-  L.forEach((e) => { const k = e.kind + "|" + (e.msg || "").slice(0, 120); const x = g.get(k) || { ...e, n: 0, u: new Set(), last: 0 }; x.n++; x.u.add(e.uid); x.last = Math.max(x.last, e.at || 0); g.set(k, x); });
-  box.innerHTML = `<div class="hl-errs">${[...g.values()].sort((a, b) => b.last - a.last).map((e) => `<div class="hl-e ${e.kind}">
-      <div><span class="tag">${KIND[e.kind] || e.kind}</span> <b dir="auto">${esc(e.msg)}</b></div>
-      <small class="muted">${e.n}× · ${e.u.size} طالب · ${ago(e.last)}${e.tab ? " · خانة " + esc(e.tab) : ""}${e.src ? ` · <span dir="ltr">${esc(e.src)}</span>` : ""}${e.ua ? ` · <span dir="ltr">${esc(e.ua)}</span>` : ""}${e.ver ? " · " + esc(e.ver) : ""}</small></div>`).join("")}</div>
-    <p class="muted small mt">تنحذف وحدها بعد 7 أيام. ملخص كل ساعة يوصلك إشعار إذا صار شي جديد.</p>`;
+  const g = new Map(), all = new Set();
+  L.forEach((e) => {
+    const x0 = explain(e); const k = x0.t + "|" + (x0.lvl === "bug" || x0.lvl === "watch" ? (e.msg || "").slice(0, 120) : "");
+    const x = g.get(k) || { ...e, ...x0, n: 0, u: new Set(), last: 0, first: Infinity, raw: new Set() };
+    x.n++; x.u.add(e.uid); all.add(e.uid); x.last = Math.max(x.last, e.at || 0); x.first = Math.min(x.first, e.at || Infinity); if (x.raw.size < 4) x.raw.add(`${e.msg}${e.src ? " @ " + e.src : ""}${e.ua ? " · " + e.ua : ""}${e.ver ? " · " + e.ver : ""}`);
+    g.set(k, x);
+  });
+  const ord = { bug: 0, watch: 1, fixed: 2, auto: 3 };
+  box.innerHTML = `<p class="small">آخر 7 أيام: <b>${all.size}</b> طالب صارتله مشكلة وحدة على الأقل.</p><div class="hl-errs">${[...g.values()].sort((a, b) => ord[a.lvl] - ord[b.lvl] || b.u.size - a.u.size).map((e) => `<div class="hl-e ${e.kind} lv-${e.lvl}">
+      <div><span class="tag">${LVL[e.lvl]}</span> <b>${esc(e.t)}</b></div>
+      <p class="small hl-d">${esc(e.d)}</p>
+      <small class="muted">${e.u.size} طالب · ${e.n} مرة · من ${ago(e.first)} · آخر مرة ${ago(e.last)}</small>
+      <details class="hl-raw"><summary class="muted small">التفاصيل التقنية</summary>${[...e.raw].map((r) => `<div dir="ltr">${esc(r)}</div>`).join("")}</details></div>`).join("")}</div>
+    <p class="muted small mt">تنحذف وحدها بعد 7 أيام. «يحتاج تصليح» يوصلك عنه إشعار.</p>`;
 }
 
 function needRules(el) {
-  $("#hl-use", el).innerHTML = `<p class="muted small">يحتاج إضافة صغيرة لقواعد Firestore (تحت).</p>`;
-  $("#hl-err", el).innerHTML = `<div class="note-card">
-    <b>خطوة وحدة حتى يشتغل كشف الأخطاء التلقائي:</b>
-    <ol class="small"><li>Firebase Console ← Firestore Database ← Rules</li>
-    <li>الصق هالجزء <b>قبل آخر قوسين</b> <code>}</code> <code>}</code> (لا تمسح أي شي ثاني)</li><li>Publish</li></ol>
-    <pre class="hl-pre" dir="ltr">${esc(RULES)}</pre><button class="btn sm" id="hl-cp">📋 انسخ</button>
-</div>`;
-  $("#hl-cp", el).onclick = () => navigator.clipboard.writeText(RULES).then(() => toast("انسخ ✓"), () => toast("ما گدرت أنسخ", "err"));
+  $("#hl-use", el).innerHTML = `<p class="muted small">السيرفر ما سمح بقراءة الصحة لهالحساب.</p>`;
+  $("#hl-err", el).innerHTML = `<p class="muted small">قواعد السيرفر ما تسمح لهالحساب يشوف الأخطاء — بلّغني وأصلّحها (ما تحتاج تلصق شي).</p>`;
 }

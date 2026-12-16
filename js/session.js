@@ -33,7 +33,7 @@ export function onSignedIn() {
   const msg = `lost:${x.why} cookie${x.c} ls${x.l} persisted${x.p} app${x.app} days${Math.min(x.d, 99)}`;
   let n = 0;
   const go = () => {
-    if (S.profile) return import("./diag.js").then((m) => m.report("session", msg, "")).catch(() => {});
+    if (S.profile) return import("./diag.js").then((m) => m.report("err", msg, "js/session.js")).catch(() => {}); // «err» لأن القواعد ترفض أي نوع ثاني
     if (++n < 20) setTimeout(go, 3000);
   };
   setTimeout(go, 3000);

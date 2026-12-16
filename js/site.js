@@ -1,5 +1,5 @@
 // الصفحة الرئيسية العامة (بدون تسجيل دخول) + محرر محتواها للممثل
-import { CATEGORIES, NOW, DEMO, MAIN_GROUPS } from "./data.js";
+import { CATEGORIES, NOW, DEMO, MAIN_GROUPS, inAppBrowser } from "./data.js";
 import { APP } from "./config.js";
 import { S, audit, isExpired } from "./state.js";
 import { $, $$, esc, linkify, fmtDate, toast, icon, openSheet, linkButtons } from "./ui.js";
@@ -37,6 +37,16 @@ const FEATS = [
   ["المساعد الذكي", "اسأله عن أي محاضرة أو موعد أو مفهوم، ويجاوبك باللهجة العراقية."],
   ["الطلبات", "اعتراض أو سؤال أو اقتراح يوصل للممثلية، وتوصلك الإجابة."]
 ];
+// 🌐 فاتح المنصة من داخل تلگرام/انستا/فيسبوك…: Google يمنع الدخول هناك، وحتى لو دخل يطلع وحده (تخزين منفصل)
+const SITE_URL = "https://mucom50.github.io/";
+function inAppHtml() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent || "");
+  return `<div class="lx-lost lx-inapp" role="alert"><b>⚠️ انت فاتح المنصة من داخل تطبيق (تلگرام، انستا…)</b><br>
+    هنا Google ما يخلّيك تسجل دخول، وإذا دخلت تطلع وحدك. افتحها بـ ${ios ? "Safari" : "Chrome"} وتبقى داخل دائماً.
+    <div class="lx-inapp-b">${ios ? "" : `<a class="btn primary" href="intent://mucom50.github.io/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(SITE_URL)};end">افتح بـ Chrome</a>`}
+    <button class="btn" id="g-copy" type="button">انسخ الرابط</button></div>
+    ${ios ? `<small>أو اضغط ⋯ فوگ وبعدها «Open in Safari»</small>` : `<small>أو اضغط ⋮ فوگ وبعدها «Open in Chrome / فتح بالمتصفح»</small>`}</div>`;
+}
 export function landingHtml(site, anns, preview = false) {
   const team = (site.team || []).filter((t) => t.name);
   const contacts = (site.contacts || []).filter((c) => /^https:\/\//.test(c.url || ""));
@@ -44,7 +54,7 @@ export function landingHtml(site, anns, preview = false) {
       <button class="lx-cta ghost" id="g-new">${icon.me}<span>تجربة التسجيل كطالب جديد</span></button>
       <button class="lx-cta ghost" id="g-guest">👀<span>قراءة التبليغات كزائر</span></button>
       <p class="lx-fine">نسخة تجريبية ببيانات وهمية — ما ينحفظ شي.</p>`
-    : `${S.lostSession ? `<p class="lx-lost" role="status">🔐 طلعت من حسابك على هالجهاز. ادخل بنفس إيميل Google وحسابك يرجع مثل ما هو.</p>` : ""}
+    : `${inAppBrowser() ? inAppHtml() : S.api && S.api.lostRedirect && S.api.lostRedirect() ? `<p class="lx-lost" role="status">↩️ رجعت من Google قبل ما يكمل الدخول. اضغط الزر مرة ثانية واختار حسابك — وإذا تكرر افتح المنصة بـ Chrome أو Safari مباشرة.</p>` : S.lostSession ? `<p class="lx-lost" role="status">🔐 طلعت من حسابك على هالجهاز. ادخل بنفس إيميل Google وحسابك يرجع مثل ما هو.</p>` : ""}
       <button class="lx-cta" id="g">${icon.google}<span>الدخول بحساب Google</span></button>
       <button class="lx-cta ghost" id="g-guest">👀<span>قراءة التبليغات كزائر</span></button>
       <p class="lx-fine">الاستخدام الكامل خاص بطلبة الدفعة 50 · حسابك يتفعّل بعد موافقة الممثلية</p>`;
@@ -98,6 +108,7 @@ function bind(app, onLogin) {
   bindSkinToggle(app); fillArt(app); // 💜 شكل المنصة
   ["#g", "#g-top", "#g-new"].forEach((id) => { const b = $(id, app); if (b) b.onclick = onLogin; });
   const gg = $("#g-guest", app); if (gg) gg.onclick = () => onGuest && onGuest();
+  const gc = $("#g-copy", app); if (gc) gc.onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(SITE_URL) : Promise.reject()).then(() => toast("انتسخ ✅ الصقه بـ Chrome أو Safari")).catch(() => toast(SITE_URL)); };
   // الأقسام تطلع بهدوء وانت تنزل بالصفحة
   const secs = app.querySelectorAll(".l-sec");
   if (!("IntersectionObserver" in window)) return;

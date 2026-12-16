@@ -61,13 +61,16 @@ jobs:
               wp, wk = (pv2.get("waPhone") or "").strip(), (pv2.get("waKey") or "").strip()
               wref = db.document("config/waState"); ws = (wref.get().to_dict() or {})
               last = ws.get("last")
-              # بس الطلبات الأحدث من آخر وحدة نبّهنا عليها (عادة صفر = قراءة وحدة، بدل 15 بكل تشغيل)
-              tks = list((db.collection("tickets").where("createdAt", ">", last).order_by("createdAt").limit(10) if last is not None
-                          else db.collection("tickets").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(1)).stream())
-              if last is None or (datetime.now(timezone.utc) - last).total_seconds() > 2 * 86400:   # أول مرة (أو متوقف من زمان): نبدأ من هسة بدون سيل تنبيهات قديمة
-                  if last is not None: tks = list(db.collection("tickets").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(1).stream())
-                  wref.set({"last": tks[0].to_dict()["createdAt"] if tks else datetime.now(timezone.utc)}, merge=True); print("tickets alert initialized")
+              # بس الطلبات الأحدث من آخر وحدة نبّهنا عليها (عادة صفر = قراءة وحدة)
+              # إصلاح 16/12: قبل كان إذا آخر طلب أقدم من يومين «يعيد التهيئة» بكل تشغيل ويبلع أول طلب جديد بدون إشعار
+              from datetime import timedelta
+              nowu = datetime.now(timezone.utc)
+              if last is None:
+                  tks = []; wref.set({"last": nowu}, merge=True); print("tickets alert initialized")
               else:
+                  since = max(last, nowu - timedelta(days=2))   # متوقف من زمان؟ ما نرسل سيل تنبيهات قديمة، بس آخر يومين
+                  tks = list(db.collection("tickets").where("createdAt", ">", since).order_by("createdAt").limit(10).stream())
+              if last is not None:
                   new = sorted([t for t in tks if (t.to_dict() or {}).get("createdAt") and t.to_dict()["createdAt"] > last], key=lambda t: t.to_dict()["createdAt"])[:10]
                   TT = {"question": "❓ سؤال", "grade": "📊 درجات", "complaint": "⚠️ شكوى", "suggestion": "💡 اقتراح", "other": "📝 أخرى"}
                   for t in new:

@@ -1,0 +1,34 @@
+# 🔔 حارس الطلبات الفوري: أي طلب يوصل المنصة ← إشعار على تلفون الممثل خلال ثواني (موضوع t_ops)
+# الطلبات (tickets) + تسجيل جديد ينتظر الموافقة + تبليغ عن سؤال بالبنك
+# يشتغل ~5:40 ساعة ويتبدّل بالتشغيل اللي بعده (cron كل ساعة + طابور concurrency = تغطية متواصلة)
+# يقرا بس الوثائق الجديدة (listener) — صفر قراءات زايدة. push.yml يبقى احتياط للطلبات إذا هذا وقف.
+# بدون أسماء الطلاب بالإشعار ولا باللوك
+name: ops-watch
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: ops-watch, cancel-in-progress: false }
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - name: Check secret
+        id: chk
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; echo "FIREBASE_SA missing"; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, sparse-checkout: .github }
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - if: steps.chk.outputs.ok == '1'
+        name: Install locked deps (hash-verified)
+        run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - if: steps.chk.outputs.ok == '1'
+        name: Watch
+        env: { SA: "${{ secrets.FIREBASE_SA }}", RUN_MIN: "340" }
+        run: python3 -u .github/scripts/ops_watch.py

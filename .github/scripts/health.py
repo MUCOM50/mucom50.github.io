@@ -114,7 +114,8 @@ WATCH = [("push.yml", "الإشعارات", 150), ("anns.yml", "النسخة ا�
          ("backup.yml", "النسخ الاحتياطي اليومي", 27 * 60), ("news.yml", "الأخبار الطبية", 27 * 60),
          ("isle.yml", "جزيرة الكنز (تحدي اليوم والتصحيح)", 150),
          ("pages.yml", "فحص الموقع قبل النشر", 30 * 24 * 60, 1),   # 4) أول فشل ينبّه (تحديث فيه خطأ ما ينشر)
-         ("aiprep.yml", "شرح «🧒» الجاهز للدفعة (يتولّد كل ليلة)", 27 * 60)]
+         ("aiprep.yml", "شرح «🧒» الجاهز للدفعة (يتولّد كل ليلة)", 27 * 60),
+         ("ops-watch.yml", "التنبيه الفوري بالطلبات على تلفونك", 8 * 60)]
 for wf, label, maxmin, *mf in WATCH:
     try:
         runs = gh(f"actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true").get("workflow_runs", [])
@@ -247,12 +248,23 @@ if os.environ.get("TEST_ALERT"):  # يتأكد إن التنبيهات توصل
     print("test alert sent:", notify("✅ تجربة: تنبيهات المنصة", "تنبيهات «صحة المنصة» والطلبات الجديدة صارت توصلك هنا كإشعار — بدون تلگرام.", tag="test"), "| admin device subscribed:", bool(ops.get("opsAt")))
 lines = notes + list(alert_lines)
 quota = {k: n for k, n in groups.items() if k[0] == "quota"}
-bugs = {k: n for k, n in groups.items() if k[0] not in ("quota", "session")}  # session = طالب رجع دخل بعد ما ضاعت جلسته (session.js) — يبين بصفحة الصحة، بلا إشعار
+# 🗣️ نفس تصنيف صفحة الصحة (js/health.js: explain): الإشعار بس للخلل اللي علينا؛ الباقي (نت ضعيف، رجع دخل، دخول بطيء…) يبين بالصفحة بلا إزعاج
+def is_bug(kind, msg, src):
+    if kind in ("quota", "session") or msg.startswith("lost:") or "session.js" in src: return False
+    if msg.startswith("login:"): return bool(re.search(r"unauthorized-domain|invalid-api-key|internal-error|configuration|app-not-authorized", msg))
+    if re.search(r"dynamically imported module|Importing a module script failed|ChunkLoad|QuotaExceeded|exceeded the quota|Failed to fetch|NetworkError|Load failed|network", msg, re.I): return False
+    return True
+def ar_title(msg, tab):
+    t = f" بخانة {tab}" if tab and tab != "login" else ""
+    if msg.startswith("login:"): return "🚨 خلل بإعدادات تسجيل الدخول (علينا)"
+    if re.search(r"permission|insufficient permissions", msg, re.I): return f"🔒 السيرفر رفض عملية{t}"
+    return f"🐞 خلل برمجي{t}"
+bugs = {k: n for k, n in groups.items() if is_bug(k[0], k[1], n["src"])}
 if quota:
     n = len(set().union(*[g["users"] for g in quota.values()]))
     lines.append(f"⚡ {n} طالب واجهوا ضغط بالمنصة (السيرفر ما رد / الحصة اليومية خلصت). المنصة كمّلت تعرض المحفوظ بتلفوناتهم.")
 for (kind, msg), g in sorted(bugs.items(), key=lambda kv: -kv[1]["n"])[:6]:
-    lines.append(f"🐞 {msg}\n   × {g['n']} مرة · {len(g['users'])} طالب · خانة {g['tab'] or '—'} · {g['src'][:80]}")
+    lines.append(f"{ar_title(msg, g['tab'])}: {len(g['users'])} طالب · {g['n']} مرة")
 day = now.astimezone(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d")
 warned = dict(H.get("warned") or {})
 if usage:
@@ -265,6 +277,10 @@ if usage:
 if lines:
     dm("\n".join(lines) + "\nالتفاصيل: الإدارة ← 🩺 صحة المنصة")
 pend = [q for q in qnew if q.get("status") == "pending"]
+try:   # ops-watch.yml نبّه عليها فوراً؟ ما نكرر
+    ow = (db.document("config/opsWatch").get().to_dict() or {}).get("q") if pend else None
+    if ow: pend = [q for q in pend if q.get("createdAt") and q["createdAt"] > ow]
+except Exception as e: print("opsWatch read:", type(e).__name__)
 if pend:
     rp = [q for q in pend if q.get("kind") == "report"]; ai = sum(1 for q in rp if q.get("src") in ("eli", "ox", "alt")); nq = len(pend) - len(rp)
     parts = ([f"🚩 {len(rp)} بلاغ" + (f" ({ai} منها «👎 الشرح غلط»)" if ai else "")] if rp else []) + ([f"📥 {nq} سؤال جديد"] if nq else [])

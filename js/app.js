@@ -99,10 +99,20 @@ setInterval(pressBar, 30e3);
     const pk = "mucom50.prof." + u.uid;
     const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
     const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-    let pub = null; try { pub = await orLocal(S.api.get("config/public"), lsGet("mucom50.pub") ? 3500 : 15000, null); } catch (e) { console.warn("config/public", e); } // 📴 ما ننطر السيرفر إذا عدنا نسخة
-    if (pub) lsSet("mucom50.pub", pub); else pub = lsGet("mucom50.pub");
-    S.pub = pub || {};
+    // ⚡ الدخول أسرع (16/12): قبل كنا ننطر الإعدادات العامة من السيرفر (لحد 15 ثانية) قبل ما نبدي بملف الطالب.
+    // هسة: المحفوظ بالتلفون فوراً، والإعدادات والملف ينطلبون سوا من السيرفر
     const myUid = u.uid; let tries = 0;
+    const pub0 = lsGet("mucom50.pub");
+    S.pub = pub0 || {};
+    (async () => {
+      let pub = null; try { pub = await orLocal(S.api.get("config/public"), pub0 ? 8000 : 20000, null); } catch (e) { console.warn("config/public", e); }
+      if (!pub || !S.user || S.user.uid !== myUid) return;
+      lsSet("mucom50.pub", pub);
+      const was = JSON.stringify(S.pub); S.pub = pub;
+      if (S.profile !== undefined && was !== JSON.stringify(pub)) render();
+    })();
+    const p0 = lsGet(pk);
+    if (p0 && p0.status) { S.profile = p0; startFeed(); render(); } // آخر نسخة من ملفه: المنصة تنفتح فوراً والسيرفر يحدّثها بعد ثواني
     const listen = () => {
       const un = S.api.watchDoc(`users/${myUid}`, (p, meta) => {
         if (!p && (isOff() || (meta && meta.fromCache))) { const c = lsGet(pk); if (c) p = c; } // 📴 النسخة المحفوظة بدل ما يطلعله التسجيل
@@ -111,6 +121,7 @@ setInterval(pressBar, 30e3);
         S.profile = p; lsSet(pk, p);
         if (p && (!prev || prev.role !== p.role || prev.status !== p.status || prev.code !== p.code)) startFeed();
         render();
+        if (p && !prev) import("./diag.js").then((m) => m.flush()).catch(() => {}); // مشاكل الدخول المحفوظة ← صفحة الصحة
       }, (e) => {
         console.warn("profile", e);
         if (!S.user || S.user.uid !== myUid) return;
@@ -293,9 +304,10 @@ function relogin() {
 }
 async function doLogin(e) {
   if (!(S.api && S.api.demo) && needNet("تسجيل الدخول أول مرة")) return; // 📴 بعد الدخول المنصة تشتغل بدون نت (التجريبي ما يحتاج نت)
-  const b = e.currentTarget; b.disabled = true;
-  try { await S.api.signIn(b.dataset.mode); } catch (err) { toast("فشل تسجيل الدخول، حاول مرة ثانية", "err"); console.error(err); }
-  finally { b.disabled = false; }
+  const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
+  const sp = b.querySelector("span"), was = sp ? sp.textContent : ""; if (sp && !(S.api && S.api.demo)) sp.textContent = "⏳ نفتح حساب Google…"; // ما يضغط مرتين
+  try { await S.api.signIn(b.dataset.mode); } catch (err) { toast(/network/.test((err && err.code) || "") ? "النت ضعيف — جرّب مرة ثانية" : "فشل تسجيل الدخول، حاول مرة ثانية", "err"); console.error(err); }
+  finally { b.disabled = false; if (sp) sp.textContent = was; }
 }
 
 /* ---------- التسجيل: معالج بخطوات ---------- */

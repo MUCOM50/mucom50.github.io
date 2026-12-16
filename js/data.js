@@ -67,6 +67,19 @@ export function sessMark(on) {
   try { document.cookie = on ? "m50s=1; Max-Age=34560000; Path=/; SameSite=Lax; Secure" : "m50s=; Max-Age=0; Path=/; SameSite=Lax; Secure"; } catch {}
   try { on ? localStorage.setItem("mucom50.was", String(Date.now())) : localStorage.removeItem("mucom50.was"); } catch {}
 }
+// 🩺 مشاكل الدخول تصير قبل ما يتحمّل ملف الطالب (diag.js يحتاجه للإرسال): نخزنها بالتلفون وتنرسل أول ما يدخل
+export function diagNote(msg, src = "js/data.js") {
+  try { const q = JSON.parse(localStorage.getItem("mucom50.diagq") || "[]"); q.push({ t: Date.now(), msg: String(msg).slice(0, 300), src }); localStorage.setItem("mucom50.diagq", JSON.stringify(q.slice(-6))); } catch {}
+  try { dispatchEvent(new Event("mucom:diagq")); } catch {}
+}
+// 🌐 متصفح داخل تطبيق (تلگرام، انستا، فيسبوك، تيك توك…): Google يمنع الدخول بيه، وتخزينه منفصل فالطالب يطلع وحده
+export function inAppBrowser(ua = (typeof navigator !== "undefined" && navigator.userAgent) || "") {
+  if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|musical_ly|TikTok|Bytedance|Twitter|Telegram|MicroMessenger/.test(ua)) return true;
+  return /Android/.test(ua) && /; wv\)/.test(ua);
+}
+const LIN = "mucom50.lin"; // «بدا يسجل دخول»: وقت الضغطة + الطريقة، حتى نعرف إذا الدخول بطيء أو ضاع بالطريق
+const linGet = () => { try { return JSON.parse(localStorage.getItem(LIN) || "null"); } catch { return null; } };
+const linSet = (v) => { try { v ? localStorage.setItem(LIN, JSON.stringify(v)) : localStorage.removeItem(LIN); } catch {} };
 export async function createApi(opts = {}) {
   CONFIG = await resolveConfig();
   DEMO = !CONFIG;
@@ -91,6 +104,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
   }
   if (!auth) auth = A.getAuth(app); // الافتراضي (IndexedDB أولاً) — نفس السابق
   // Hx50 يستعمل ذاكرة مؤقتة بس، حتى ما يتزاحم ويا المنصة على قاعدة بيانات المتصفح (IndexedDB) ويعلّگها
+  let S_lostRedirect = false; // رجع من Google بدون ما يكمل الدخول (صفحة الدخول تشرحله)
   const db = F.initializeFirestore(app, { localCache: opts.memory ? F.memoryLocalCache() : F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
   const provider = new A.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
@@ -105,6 +119,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     if (gWant()) { try { sessionStorage.setItem("mucom50.gerr", String((e && e.code) || "x")); } catch {} return; } // إذن Drive ما كمل: صفحة المحاضرة تبيّنه
     const c = (e && e.code) || ""; console.warn("redirect", e);
     if (!c || /no-auth-event|redirect-cancelled|popup-closed/.test(c)) return;
+    if (!(/network/.test(c) && navigator.onLine === false)) diagNote(`login:redirect ${c}`.slice(0, 120));
     if (/network/.test(c) && typeof navigator !== "undefined" && navigator.onLine === false) return; // 📴 بدون نت: مو خطأ دخول (الجلسة محفوظة)
     const msg = /network/.test(c) ? "النت ضعيف وما كمل الدخول — جرّب مرة ثانية" : /unauthorized-domain/.test(c) ? "الدخول من هذا الرابط مو مفعّل — افتح mucom50.github.io" : "ما كمل تسجيل الدخول — جرّب مرة ثانية";
     setTimeout(() => import("./ui.js").then((m) => m.toast(msg, "err")).catch(() => {}), 1200);
@@ -142,8 +157,23 @@ async function firebaseApi(firebaseConfig, opts = {}) {
 
   return {
     demo: false,
-    onAuth(cb) { return A.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email, displayName: u.displayName } : null)); },
+    onAuth(cb) {
+      let first = true;
+      return A.onAuthStateChanged(auth, (u) => {
+        const l = linGet();
+        if (l) {
+          const s = Math.round((Date.now() - l.t) / 1000);
+          if (u) { linSet(null); if (s > 12 && s < 600) diagNote(`login:slow ${s >= 60 ? "60+" : Math.round(s / 5) * 5}s ${l.m}`); }
+          else if (first && l.m === "redirect" && s < 300) { linSet(null); diagNote(`login:redirect-lost${inAppBrowser() ? " inapp" : ""}`); S_lostRedirect = true; }
+          else if (s > 600) linSet(null);
+        }
+        first = false;
+        cb(u ? { uid: u.uid, email: u.email, displayName: u.displayName } : null);
+      });
+    },
+    lostRedirect() { return S_lostRedirect; },
     async signIn() {
+      linSet({ t: Date.now(), m: redirectFirst(firebaseConfig) ? "redirect" : "popup" });
       // بالتلفون وبالتطبيق المثبّت: الدخول بنفس الصفحة (redirect). النافذة المنبثقة تفتح Google بتبويب ثاني،
       // ولمّا Google يرجّع لـ mucom50.github.io/__/auth/handler أندرويد يفتحه داخل التطبيق المثبّت (نافذة غير النافذة اللي بدت)
       // فتطلع «missing initial state». ملفات الدخول على نفس نطاقنا، فالـ redirect يشتغل بكل المتصفحات (آيفون وأندرويد).
@@ -151,8 +181,9 @@ async function firebaseApi(firebaseConfig, opts = {}) {
       try { await A.signInWithPopup(auth, provider); }
       catch (e) {
         const c = (e && e.code) || "";
-        if (/popup-blocked|operation-not-supported|web-storage/.test(c)) await A.signInWithRedirect(auth, provider);
-        else if (!/popup-closed|cancelled-popup/.test(c)) throw e;
+        if (/popup-blocked|operation-not-supported|web-storage/.test(c)) { linSet({ t: Date.now(), m: "redirect" }); await A.signInWithRedirect(auth, provider); }
+        else if (!/popup-closed|cancelled-popup/.test(c)) { linSet(null); diagNote(`login:popup ${c || (e && e.message) || "x"}`.slice(0, 120)); throw e; }
+        else linSet(null);
       }
     },
     signOut() { sessMark(false); return A.signOut(auth); },
