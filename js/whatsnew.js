@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "pxcom", at: "2026-12-16", i: "⭐", t: "Commons بخانة الأمراض العملي — وأزرار أقل",
+    d: "صار بخانة الأمراض مكان واحد للـ Commons: 70 سؤال من امتحانات سابقة (الشهري B1 لدفعة 48، والعملي B4، وتذكّر الطلاب) وملف First course بنفس نمط امتحانكم — صورة وفروع A/B — تمرّن عليها وحدة وحدة لو اقراها كلها، والحالات الشائعة (⭐ بالملازم و🔁 اللي نزلت قبل)، والورقتين كاملة بالقاعة. جواب الملف حرفياً، والناقص من ملزمتكم، ووين يختلفون مكتوب. وخففنا الأزرار بالخانة: نفس الطرق بس أرتب.",
+    b: "افتح Commons", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "com"); } },
   { id: "pxk2", at: "2026-12-16", i: "🔬", t: "خانة امتحان الأمراض العملي — بشكل جديد",
     d: "صارت تطبيق يملي الشاشة بأربع تبويبات تحت: الرئيسية · ادرس · اختبر · امتحن، وكل شي ينفتح بصفحة كاملة (زر الرجوع يرجّعك خطوة خطوة). بيها شرح الملازم السبعة بصورها، Spot بجولات، Short essay، بطاقات، «قارن وميّز»، خطة لحد الامتحان، وامتحان تجريبي بقاعة 3D.",
     b: "افتح الخانة", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1"); } },

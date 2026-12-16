@@ -199,18 +199,29 @@ if PX:
     okI = lambda x: isinstance(x, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(x.get("id") or "")) and isinstance(x.get("n"), str) and 0 < len(x["n"]) <= 120 \
         and all(isinstance(x.get(k, ""), str) and len(x.get(k, "")) <= 1500 for k in ("i", "g", "m", "c", "x", "p", "tr", "fx")) and all(okQ(q) for q in x.get("q") or []) \
         and (not x.get("img") or _re.match(r"^data/[a-z0-9]{2,12}/[\w.-]{1,40}\.(?:webp|jpe?g|png)$", str(x["img"]))) and all(x.get(k) is None or (isinstance(x[k], int) and 0 < x[k] < 10000) for k in ("w", "h"))
+    # 📜 «أسئلة السنوات» (16/12): past[{id, src, n, t, st?, b[[حرف، فرع]], a[جواب لكل فرع], f (1 = جواب الملف), nt?[], ar?, it?[حالات], o?, img?, w?, h?}] · ps{src: {n, d}}
+    PS, PA = PX.get("ps") or {}, PX.get("past") or []
+    okS = isinstance(PS, dict) and len(PS) <= 8 and all(_re.match(r"^[a-z0-9]{1,6}$", str(k)) and isinstance(s, dict) and _s(s.get("n"), 80) and _s(s.get("d", ""), 300) for k, s in PS.items())
+    IDS, TK = {x.get("id") for x in IT}, {t.get("k") for t in T}
+    okP = lambda x: isinstance(x, dict) and _re.match(r"^[a-z0-9]{1,12}$", str(x.get("id") or "")) and x.get("src") in PS and _s(x.get("n", ""), 20) and x.get("t") in TK \
+        and _s(x.get("st", ""), 300) and isinstance(x.get("b"), list) and 1 <= len(x["b"]) <= 4 and all(isinstance(b, list) and len(b) == 2 and _s(b[0], 4) and _s(b[1], 300) for b in x["b"]) \
+        and isinstance(x.get("a"), list) and len(x["a"]) == len(x["b"]) and all(isinstance(a, str) and 0 < len(a) <= 1500 for a in x["a"]) and x.get("f", 0) in (0, 1) and x.get("o", 0) in (0, 1) \
+        and isinstance(x.get("nt", []), list) and len(x.get("nt", [])) <= 6 and all(_s(z, 900) for z in x.get("nt", [])) and _s(x.get("ar", ""), 400) \
+        and isinstance(x.get("it", []), list) and len(x.get("it", [])) <= 4 and all(i in IDS for i in x.get("it", [])) \
+        and (not x.get("img") or _re.match(r"^data/[a-z0-9]{2,12}/[\w.-]{1,40}\.(?:webp|jpe?g|png)$", str(x["img"]))) and all(x.get(k) is None or (isinstance(x[k], int) and 0 < x[k] < 10000) for k in ("w", "h"))
+    okPA = isinstance(PA, list) and len(PA) <= 300 and okS and all(okP(x) for x in PA) and len({x["id"] for x in PA}) == len(PA)
     if not _re.match(r"^[a-z0-9]{2,12}$", pid) or not T or not IT or not all(okT(t) for t in T) or not all(okI(x) for x in IT) \
-            or len({x["id"] for x in IT}) != len(IT) or {x.get("t") for x in IT} - {t["k"] for t in T}:
-        print("🔬 ملف تمرين الأمراض مو سليم — ما انكتب شي")
+            or len({x["id"] for x in IT}) != len(IT) or {x.get("t") for x in IT} - {t["k"] for t in T} or not okPA:
+        print("🔬 ملف تمرين الأمراض مو سليم — ما انكتب شي", "" if okPA else "(أسئلة السنوات)")
     else:
-        doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT}
+        doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT, **({"past": PA, "ps": PS} if PA else {})}
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             db.document(f"qbank/_px_{pid}").set({**doc, "updatedAt": firestore.SERVER_TIMESTAMP})
             db.document("config/public").set({"pxv": v}, merge=True)
             db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_set", "target": pid,
-                                        "detail": f"تمرين الأمراض العملي: {len(IT)} حالة · {len(T)} موضوع", "at": firestore.SERVER_TIMESTAMP})
-            print("🔬 تمرين الأمراض العملي:", len(IT), "حالة ·", len(T), "موضوع")
+                                        "detail": f"تمرين الأمراض العملي: {len(IT)} حالة · {len(T)} موضوع · {len(PA)} سؤال سنوات", "at": firestore.SERVER_TIMESTAMP})
+            print("🔬 تمرين الأمراض العملي:", len(IT), "حالة ·", len(T), "موضوع ·", len(PA), "سؤال سنوات")
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
 #   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)

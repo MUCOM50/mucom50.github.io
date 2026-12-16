@@ -1615,9 +1615,15 @@ PX_TRIAL = {"id": "tr1", "title": "Trial practical", "v": 2,
             # الحالة 1 بكل مختبر بيها صورة (صورة حقيقية من المستودع — الكلام كله مخترع): Histo = الصورة هي السؤال، والوصف بعد الجواب
             "items": [{"id": f"{k[0]}{n}", "t": k, "n": f"Trial {k} lesion {n}", **({"s": 1, "img": "data/path1/s001.webp", "w": 506, "h": 271} if n == 1 else {}), "i": f"Trial image of {k} {n}.", "g": "Trial gross answer: pale firm surface.",
                        "m": "Trial microscopic answer: round blue nuclei.", "c": "Trial cause answer: unknown agent.", "p": "Trial why answer.", "tr": f"Trial trap {k} {n}.",
-                       "q": [["Tests", "Trial extra question?", "Trial extra answer.", 1]]} for k, _ in PX_T for n in (1, 2)]}
+                       "q": [["Tests", "Trial extra question?", "Trial extra answer.", 1]]} for k, _ in PX_T for n in (1, 2)],
+            # 📜 أسئلة السنوات (مخترعة): ورقة b1 (سؤالين) + ملف (سؤال) — c1 إجت مرتين (🔁 ×2)
+            "ps": {"b1": {"n": "Trial paper B1", "d": "Trial paper source"}, "gsc": {"n": "Trial file", "d": "Trial file source"}},
+            "past": [{"id": "tq1", "src": "b1", "n": "Q1", "t": "cell", "b": [["A", "Trial past question A?"], ["B", "Trial past question B?"]], "a": ["Trial past answer A.", "Trial past answer B."], "f": 0,
+                      "nt": ["ℹ️ Trial note «Trial handout quote»."], "ar": "Trial recollection", "it": ["c1"], "img": "data/path1/s001.webp", "w": 506, "h": 271},
+                     {"id": "tq2", "src": "b1", "n": "Q2", "t": "infl", "st": "Trial stem 1 and 2", "b": [["1", ""], ["2", ""]], "a": ["Trial one.", "Trial two."], "f": 0, "it": ["i1", "c1"]},
+                     {"id": "tq3", "src": "gsc", "n": "Q1", "t": "cell", "b": [["A", "Trial file question?"]], "a": ["Trial file answer."], "f": 1, "o": 1}]}
 
-@journey("px", "🔬 خانة امتحان الأمراض العملي: بطاقة «مهم هسة» والزون ← الخانة (الجاهزية والخطوة الجاية) ← المختبر ← «اقرأ المختبر» (الفكرة الكبيرة، الحالات بترتيبها، الجداول، فهمتها، خبّي الأجوبة) ← Spot (الغلط يرجع) ← البطاقات ← قارن وميّز و«هاي لو هاي؟» ← المهم بس ← جولة سريعة ← الخطة ← تفاصيل الامتحان ← Short essay (← دفتر أغلاطي) ← اللي ما عرفتها ← 🏛️ قاعة الامتحان (12 سؤال على الداتا شو: 8 Histo + 4 Hemato، تتبدّل وحدها، طلعة ورجعة، تسليم) ويا «🤖 صحّحلي» و«على راحتي» والنسخة البسيطة ← من «مادة الامتحان»، والبطاقة تختفي 2 الظهر")
+@journey("px", "🔬 خانة امتحان الأمراض العملي: بطاقة «مهم هسة» والزون ← الخانة (الجاهزية والخطوة الجاية) ← المختبر ← «اقرأ المختبر» (الفكرة الكبيرة، الحالات بترتيبها، الجداول، فهمتها، خبّي الأجوبة) ← Spot (الغلط يرجع) ← البطاقات ← قارن وميّز و«هاي لو هاي؟» ← المهم بس ← جولة سريعة ← الخطة ← تفاصيل الامتحان ← Short essay (← دفتر أغلاطي) ← اللي ما عرفتها ← ⭐ Commons (أسئلة السنوات: تمرين، اقرأها كلها، الحالة وأسئلتها، الورقة بالقاعة · الحالات الشائعة) ← تمارين سريعة ← راجع أغلاطك ← 🏛️ قاعة الامتحان (12 سؤال على الداتا شو: 8 Histo + 4 Hemato، تتبدّل وحدها، طلعة ورجعة، تسليم) ويا «🤖 صحّحلي» و«على راحتي» والنسخة البسيطة ← من «مادة الامتحان»، والبطاقة تختفي 2 الظهر")
 def j_px(B, ctx):
     t0 = datetime.now(BG); d3 = (t0 + timedelta(days=3)).strftime("%Y-%m-%d")
     X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Path Practical", "start": d3, "end": d3, "all": True, "s": 9, "e": 14, "t": "Trial: 9:00 (مبدئي)", "ts": "Trial 9:00"}]}
@@ -1648,8 +1654,8 @@ def j_px(B, ctx):
     def tab(k, cond, what):
         p.click(f'#pxapp .pa-tabs [data-pt="{k}"]', what); p.wait(f"document.querySelector('#pxapp .pa-tabs [data-pt=\"{k}\"].on') && ({cond})", 6, what + " ناقص")
     # 📱 التبويبات: ادرس (7 مختبرات + أدوات القراءة) · اختبر (Spot + الطرق + المراجعة) · امتحن (التجريبي + الخطة + التفاصيل)
-    tab("study", "document.querySelectorAll('#pxk .pa-lab').length === 7 && document.querySelectorAll('#pxk .pa-row').length >= 4", "تبويب «ادرس»"); p.no_scroll("تبويب ادرس"); p.shot("px_study")
-    tab("test", "document.querySelector('#pxk .pa-feat[data-go=\"spot\"]') && document.querySelectorAll('#pxk .pa-row').length >= 5", "تبويب «اختبر»"); p.shot("px_test")
+    tab("study", "document.querySelectorAll('#pxk .pa-lab').length === 7 && document.querySelectorAll('#pxk .pa-row').length === 3", "تبويب «ادرس» (Commons · قارن · الملازم)"); p.no_scroll("تبويب ادرس"); p.shot("px_study")
+    tab("test", "document.querySelector('#pxk .pa-feat[data-go=\"spot\"]') && document.querySelectorAll('#pxk .pa-row').length === 4", "تبويب «اختبر» (Spot + Commons · Short essay · تمارين سريعة · راجع أغلاطك)"); p.shot("px_test")
     tab("exam", "document.querySelector('#pxk .pa-cta[data-go=\"mock\"]') && document.querySelector('#pxk [data-go=\"info:fmt\"]')", "تبويب «امتحن»"); p.shot("px_exam")
     tab("home", "document.querySelector('#pxk .pa-strip')", "تبويب «الرئيسية»")
     # ↩️ زر الرجوع بالتلفون يرجع صفحة وحدة (ما يسد الخانة)، وبتبويب ثاني يرجّع للرئيسية
@@ -1659,6 +1665,7 @@ def j_px(B, ctx):
     tab("exam", "document.querySelector('#pxk .pa-cta')", "تبويب «امتحن» (مرة ثانية)")
     p.js("history.back()"); p.wait("document.querySelector('#pxapp.on #pxk .pa-strip') && document.querySelector('#pxapp .pa-tabs [data-pt=\"home\"].on')", 6, "الرجوع من تبويب «امتحن» ما رجّع للرئيسية")
     H = "(() => document.querySelector('#pxk'))()"
+    HS0 = "(async () => (await import('/js/pxhall.js')).state())()"
     LEAK = "[...document.querySelectorAll('#pxk [hidden], .pxhall [hidden]')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className || e.id || e.tagName).join(', ')"
     def no_leak(where):
         v = p.js(LEAK)
@@ -1667,7 +1674,7 @@ def j_px(B, ctx):
     def go(g, cond, what):
         p.click(f'#pxk [data-go="{g}"]', what); p.wait(cond, 8, what + " ما انفتحت")
     # 🧪 المختبر ← 📖 اقرأ المختبر
-    go("lab:cell", "document.querySelector('#pxk .px-lh') && document.querySelectorAll('#pxk .px-st').length >= 5", "صفحة Lab 1")
+    go("lab:cell", "document.querySelector('#pxk .px-lh') && document.querySelectorAll('#pxk .px-st').length === 4 && document.querySelectorAll('#pxk .pa-mini [data-go]').length === 2", "صفحة Lab 1 (4 طرق + بطاقات وقارن صغار)")
     go("learn:cell", "document.querySelector('#pxk .pk-big') && document.querySelectorAll('#pxk .pk-it').length === 2 && document.querySelector('#pxk .pk-tb')", "«اقرأ المختبر»")
     if p.count("#pxk .pk-it[data-eli]") != 2 or not p.count("#pxk .pk-tbo[data-eli]") or not p.count("#pxk .pk-big[data-eli]"): raise TrialError("«اقرأ المختبر»: الحالات/الجداول/الفكرة الكبيرة بدون 🧒")
     if p.count("#pxk .pk-it .pk-f.tr") != 2: raise TrialError("«الفخ» ما طلع بالحالات")
@@ -1732,16 +1739,23 @@ def j_px(B, ctx):
     # ⭐ المهم بس + ⚡ جولة سريعة + 🗓️ الخطة + 📋 التفاصيل (من الخانة)
     p.click('#pxk .stn-back'); p.pump(0.2); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .px-lh')", 6)
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index') && document.querySelector('#pxapp .pa-tabs [data-pt=\"study\"].on')", 6, "الرجوع من صفحة المختبر لفهرس «ادرس» ما اشتغل")
-    go("imp", "document.querySelectorAll('#pxk .pk-it').length === 7", "«المهم بس» (7 شائعة)")
-    if p.count("#pxk .pk-it[data-eli]") != 7: raise TrialError("«المهم بس» بدون 🧒")
-    p.no_scroll("المهم بس"); p.shot("px_imp")
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index')", 6, "الرجوع من «المهم بس» لتبويب «ادرس»")
+    # ⭐ Commons ← الحالات الشائعة (⭐ الملزمة + 🔁 اللي نزلت قبل)
+    go("com", "document.querySelector('#pxk [data-go=\"imp\"]')", "«⭐ Commons» من «ادرس»")
+    go("imp", "document.querySelectorAll('#pxk .pk-it').length === 7", "«الحالات الشائعة» (7 شائعة)")
+    if p.count("#pxk .pk-it[data-eli]") != 7: raise TrialError("«الحالات الشائعة» بدون 🧒")
+    p.no_scroll("الحالات الشائعة"); p.shot("px_imp")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"imp\"]')", 6, "الرجوع من «الحالات الشائعة» لـ Commons")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index')", 6, "الرجوع من Commons لتبويب «ادرس»")
     tab("test", "document.querySelector('#pxk .pa-feat')", "تبويب «اختبر»")
+    go("more", "document.querySelectorAll('#pxk .pa-row').length === 3", "«⚡ تمارين سريعة»")
     go("quick", "document.querySelector('#pxk .pk-tm') && document.querySelector('#pxk .pk-sp')", "«جولة سريعة» (ويا الوقت)")
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6, "الرجوع من «جولة سريعة» لتبويب «اختبر»")
-    # 📕 دفتر أغلاطي: يترسم جوّا الخانة (صفحة كاملة) — ولا ورقة منبثقة
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"quick\"]')", 6, "الرجوع من «جولة سريعة» لـ«تمارين سريعة»")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6, "الرجوع من «تمارين سريعة» لتبويب «اختبر»")
+    # 📕 دفتر أغلاطي: من «راجع أغلاطك»، يترسم جوّا الخانة (صفحة كاملة) — ولا ورقة منبثقة
+    go("wrong", "document.querySelector('#pxk [data-go=\"book\"]')", "«🔁 راجع أغلاطك»")
     go("book", "document.querySelector('#pxk #pa-mbk .mbk-t') && !document.querySelector('#sheet-root.open')", "«📕 دفتر أغلاطي» جوّا الخانة")
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6, "الرجوع من دفتر الأغلاط")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"book\"]')", 6, "الرجوع من دفتر الأغلاط")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6, "الرجوع من «راجع أغلاطك»")
     tab("exam", "document.querySelector('#pxk .pa-cta')", "تبويب «امتحن»")
     go("plan", "document.querySelectorAll('#pxk .px-day').length >= 2", "«خطتي لحد الامتحان»")
     p.no_scroll("الخطة"); p.shot("px_plan")
@@ -1749,7 +1763,8 @@ def j_px(B, ctx):
     go("info:fmt", "document.querySelectorAll('#pxk .pk-sec').length >= 3 && (document.querySelector('#pk-fmt') || {}).innerText.includes('Trial format line')", "«شكل الامتحان»")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-cta')", 6)
     tab("study", "document.querySelector('#pxk .pa-index')", "تبويب «ادرس»")
-    # 🔎 دوّر: كلمة ← الحالة كاملة (ويا 🧒)، وكلمة مو موجودة ← «ماكو»
+    # 🔎 دوّر (جوّا «📄 الملازم»): كلمة ← الحالة كاملة (ويا 🧒)، وكلمة مو موجودة ← «ماكو»
+    go("hand", "document.querySelector('#pxk [data-go=\"find\"]')", "«📄 الملازم» (ويا البحث)")
     go("find", "document.querySelector('#pk-q')", "«🔎 دوّر»")
     p.js("(() => { const i = document.querySelector('#pk-q'); i.value = 'cell lesion 2'; i.dispatchEvent(new Event('input')); return 1; })()")
     p.wait("document.querySelector('#pk-qr .pk-it[data-eli] h4') && document.querySelector('#pk-qr .pk-it h4').textContent.includes('Trial cell lesion 2')", 4, "«دوّر» ما لگه الحالة")
@@ -1757,6 +1772,7 @@ def j_px(B, ctx):
     p.js("(() => { const i = document.querySelector('#pk-q'); i.value = 'zzqx'; i.dispatchEvent(new Event('input')); return 1; })()")
     p.wait("!document.querySelector('#pk-qr .pk-it') && document.querySelector('#pk-qn').textContent.includes('ماكو')", 4, "«دوّر» بكلمة مو موجودة")
     p.js("(() => { const i = document.querySelector('#pk-q'); i.value = ''; i.dispatchEvent(new Event('input')); return 1; })()"); p.pump(0.3)
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"find\"]')", 6, "الرجوع من «دوّر» لـ«الملازم»")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index')", 6)
     tab("test", "document.querySelector('#pxk .pa-feat')", "تبويب «اختبر»")
     # ✍️ Short essay: اكشف ← ❌ ← دفتر أغلاطي
@@ -1770,6 +1786,29 @@ def j_px(B, ctx):
     go("wrong", "document.querySelector('#pxk [data-w=\"es\"]:not([disabled])')", "«اللي ما عرفتها»")
     p.click('#pxk [data-w="es"]'); p.wait("document.querySelector('#pxk .pxd .pxq')", 6, "«اللي ما عرفتها» ما طلّع سؤال Short essay")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-w]')", 6); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6)
+    # ⭐ Commons ← 📜 أسئلة السنوات: تمرين (الجواب مخفي لحد «اكشف»، الغلط يرجع ويروح للدفتر) ← اقرأها كلها ← الحالة وأسئلتها (🔁 ×2) ← ورقة b1 بالقاعة
+    go("com", "document.querySelector('#pxk .pa-feat[data-go=\"pqr\"]') && document.querySelectorAll('#pxk .pk-chips .chip').length === 8 && document.querySelectorAll('#pxk .pq-srcs li').length === 2 && document.querySelector('#pxk [data-go=\"pqp:b1\"]') && document.querySelector('#pxk [data-go=\"imp\"]')", "«⭐ Commons» من «اختبر»")
+    p.no_scroll("Commons"); p.shot("px_past")
+    go("pqr", "document.querySelector('#pxk .pq-q') && document.querySelector('#pq-show') && document.querySelector('#pq-a').hidden", "تمرين أسئلة السنوات"); no_leak("أسئلة السنوات قبل «اكشف الجواب»")
+    p.click('#pq-show', "«اكشف الجواب»"); p.wait("!document.querySelector('#pq-a').hidden && document.querySelectorAll('#pxk .pq-al dd').length >= 1 && !document.querySelector('#pq-a [data-eli-wait]')", 6, "جواب سؤال السنوات ما انكشف")
+    p.no_scroll("سؤال السنوات (الجواب)"); p.shot("px_past_a")
+    p.click('#pxk [data-g="0"]', "«✗ ما عرفته»"); p.wait("document.querySelector('#pxk .stn-bar b').textContent === '2/4'", 6, "سؤال السنوات الغلط ما رجع بنفس الجلسة (2/4)")
+    if not p.js("(async () => (await import('/js/mistakes.js')).list().some((x) => x.src === 'px' && /^pxp:/.test(x.id) && x.tag))()"): raise TrialError("غلط سؤال السنوات ما راح لدفتر الأغلاط")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat[data-go=\"pqr\"]')", 6)
+    go("pql", "document.querySelectorAll('#pxk .pq-it').length === 3 && document.querySelectorAll('#pxk .pq-a').length === 3", "«اقرأها كلها»")
+    p.js("(() => { const c = document.querySelector('#pq-hd'); c.checked = true; c.dispatchEvent(new Event('change')); return 1; })()"); p.wait("document.querySelector('#pq-lrn.px-hide')", 4, "«خبّي الأجوبة» بأسئلة السنوات ما اشتغل")
+    no_leak("اقرأها كلها"); p.no_scroll("اقرأها كلها")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"imp\"]')", 6)
+    go("imp", "document.querySelector('#pxk .pk-it[data-id=\"c1\"] .stn-tag.rep') && document.querySelector('#pxk [data-go=\"pqi:c1\"]')", "«الحالات الشائعة» (c1 🔁 ×2)")
+    go("pqi:c1", "document.querySelector('#pxk .pk-it[data-id=\"c1\"] .stn-tag.rep') && document.querySelectorAll('#pxk .pq-it').length === 2", "«الحالة وأسئلتها» (c1)")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pk-it[data-id=\"c1\"]')", 6); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat[data-go=\"pqr\"]')", 6)
+    p.click('#pxk [data-go="pqp:b1"]', "ورقة b1 بالقاعة"); p.wait("document.querySelector('.pxhall .pxh-scr .sl-0') && document.querySelector('.pxhall [data-list]')", 12, "ورقة السنوات ما فتحت القاعة")
+    if len(p.js(HS0)["kinds"]) != 2: raise TrialError("ورقة b1 بالقاعة لازم سؤالين")
+    p.click('.pxhall [data-list]', "«📄 النسخة البسيطة»"); p.wait("!document.querySelector('.pxhall') && document.querySelectorAll('#pxapp .pxm-q').length === 2 && document.querySelectorAll('#pxapp .pxm-s').length === 4", 8, "ورقة السنوات البسيطة ناقصة")
+    p.click('#pxapp [data-end]', "«سلّم الورقة»"); p.wait("document.querySelectorAll('#pxapp .pxm-s .pxq-a').length === 4 && document.querySelectorAll('#pxapp .pxm-q > .pq-a').length === 2", 8, "أجوبة ورقة السنوات ما طلعت بعد التسليم")
+    p.js("(() => { document.querySelectorAll('#pxapp .pxm-s [data-m=\"1\"]').forEach((b) => b.click()); return 1; })()"); p.wait("(document.querySelector('#pxapp .pxm-sc b') || {}).textContent === '4 / 4'", 6, "درجة ورقة السنوات ما انحسبت")
+    p.no_scroll("ورقة السنوات"); p.shot("px_past_paper"); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat[data-go=\"pqr\"]')", 6)
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-strip')", 6, "الرجوع من «أسئلة السنوات» (بعد الورقة) للرئيسية")
     # الجاهزية تحركت بعد الشغل
     tab("home", "document.querySelector('#pxk .pa-pct')", "تبويب «الرئيسية»")
     if p.js("parseInt(document.querySelector('#pxk .pa-pct').textContent)") < 1: raise TrialError("الجاهزية ما تحركت بعد القراءة وSpot")

@@ -6097,3 +6097,37 @@ html[data-skin=babylon] .pxapp{--pa-acc:var(--accent)}
 .pa-wp{display:inline-block}
 .pxapp .pa-when .pa-wp{display:block}.pxapp .pa-when .pa-sep{display:none}   /* بالعنوان: اليوم · الساعة · المجموعة كل وحدة بسطر */
 .stn-fix,.px-fixl p,.stn-tip{white-space:pre-line}   /* 📖 «ملف دفعة 49» بسطر و«الملزمة» بسطر (قاعدة حسن 12/16) */
+/* 📜 أسئلة السنوات بخانة الأمراض (حسن 16/12): السؤال بنفس شكل الامتحان (صورة ← نص ← فروع)، والجواب: الفروع ← تذكّر الطلاب ← الملاحظات. الألوان من متغيرات الشكل */
+.pxapp .stn-tag.rep{background:none;border:1px solid color-mix(in srgb,var(--pa-acc) 55%,transparent);color:var(--pa-acc)}
+.pxapp .pq-st{margin:10px 0 0;font-family:var(--pa-serif);font-size:1.08rem;line-height:1.5;unicode-bidi:plaintext;text-align:start}
+.pxapp .pq-b{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+.pxapp .pq-b li{display:flex;gap:8px;align-items:baseline;direction:ltr;text-align:left;font-family:var(--pa-serif);font-size:1.16rem;line-height:1.4}
+.pxapp .pq-b li>b{flex:none;color:var(--pa-acc);font-family:var(--font);font-size:.88rem;font-weight:800}
+.pxapp .pq-b li>span{unicode-bidi:plaintext}
+.pxapp .pq-a{display:flex;flex-direction:column;gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ink)}
+.pxapp .pq-from{margin:0;font-size:.7rem;font-weight:800;letter-spacing:.03em;color:var(--pa-acc)}
+.pxapp .pq-al{margin:0;display:flex;flex-direction:column;gap:7px}
+.pxapp .pq-al>div{display:flex;gap:8px;align-items:baseline;direction:ltr}
+.pxapp .pq-al dt{flex:none;min-width:1.6em;font-weight:800;font-size:.84rem;color:var(--muted)}
+.pxapp .pq-al dd{margin:0;font-size:1rem;line-height:1.6;unicode-bidi:plaintext;text-align:start}
+.pxapp .pq-ar{margin:0;padding:9px 11px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:.86rem;line-height:1.7}
+.pxapp .pq-ar small{display:block;margin-bottom:2px;font-size:.68rem;font-weight:800;color:var(--muted)}
+.pxapp .pq-nt{margin:0;padding-inline-start:10px;border-inline-start:2px solid var(--line);font-size:.84rem;line-height:1.75;color:var(--ink);white-space:pre-line;text-align:start}
+.pxapp .pq-en{display:block;margin:3px 0;font-family:var(--pa-serif);font-size:.95rem;line-height:1.55;text-align:left;unicode-bidi:isolate}
+.pxapp .pq-nt.pqn-w{border-inline-start-color:var(--urgent,#C0392B)}
+.pxapp .pq-nt.pqn-i{border-inline-start-color:var(--pa-acc)}
+.pxapp .pq-go{display:flex;flex-direction:column;align-items:flex-start}
+.pxapp .pq-go .pa-link{margin-top:6px}
+.pxapp .pq-lrn .px-li{padding:16px 0 20px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.pxapp .pq-lab{margin-top:20px}
+.pxapp .pq-srcs{list-style:none;margin:0;padding:0}
+.pxapp .pq-srcs li{padding:11px 0;border-bottom:1px solid var(--line)}
+.pxapp .pq-srcs b{display:block;font-size:.9rem}
+.pxapp .pq-srcs small{color:var(--muted);font-size:.76rem;line-height:1.6}
+.pxapp .pk-chips .chip small{opacity:.6;font-size:.74em;font-variant-numeric:tabular-nums}
+.pxapp .pxm-q>.pq-a{margin-top:12px}
+/* صفحة المختبر: الطرق الثانوية أزرار صغيرة بسطر (حسن 16/12: «تقلل الازرار علمود الطالب ما يشوف الخانة هوسة») */
+.pxapp .pa-mini{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px}
+.pxapp .pa-mini button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pxapp .pa-mini button svg{width:16px;height:16px;color:var(--pa-acc)}
+.pxapp .pa-mini button:active{background:color-mix(in srgb,var(--ink) 6%,transparent)}
