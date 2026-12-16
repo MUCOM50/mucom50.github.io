@@ -1192,15 +1192,17 @@ async function registerPush(force = false) {
   const k = `mucom50.push.${S.user.uid}`;
   const sig = `${S.profile.status}|${S.profile.mainGroup}|${S.profile.subgroup}${S.profile.role === "admin" ? "|ops" : ""}${S.profile.pushTest ? "|t" : ""}`; // إذا تغيّر الكروب أو القبول (أو صار أدمن: تنبيهات الإدارة) نعيد الاشتراك
   let o = null; try { o = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
-  if (!force && o && o.v === 3 && o.sig === sig && Date.now() - o.at < 7 * 864e5) return true; // v3: كل جهاز يعيد التسجيل مرة وحدة حتى ينحسب بعدّاد الإشعارات
+  // ما نرجع قبل ما نسأل Firebase عن الرمز: إذا اشتراك الجهاز انمسح (حارس التشغيل يمسح الـ service worker، أو مسح الكاش)
+  // الرمز يتبدّل، وچان الجهاز يبقى 7 أيام بدون إشعارات بصمت (تجربة حسن 16/12). getToken محلي إذا الرمز نفسه — ولا قراءة Firestore
   try {
     const reg = S.swReg || (await navigator.serviceWorker.ready);
     const token = await S.api.enablePush(vk, reg);
     // الإشعارات صارت بـ «مواضيع» FCM: الجهاز يدخل طابور الاشتراك مرة وحدة، والمرسل يرسل للموضوع بدون ما يقرا كل الأجهزة
     if (S.profile.status !== "approved" && !isStaff()) return true; // يشترك بعد القبول (sig يتغيّر وقتها)
-    if (!o || o.v !== 3 || o.sig !== sig || o.t !== token.slice(-24) || Date.now() - o.at > 30 * 864e5)
+    const re = !o || o.v !== 3 || o.sig !== sig || o.t !== token.slice(-24) || Date.now() - o.at > 30 * 864e5;
+    if (re)
       { await S.api.set(`subq/${token.slice(0, 1400)}`, { uid: S.user.uid, at: NOW, ua: navigator.userAgent.slice(0, 120) }); if (S.profile.role === "admin") kickPush(); } // الممثل: يشترك فوراً بتنبيهات الإدارة بدل انتظار الدورة
-    localStorage.setItem(k, JSON.stringify({ at: Date.now(), v: 3, sig, t: token.slice(-24) }));
+    localStorage.setItem(k, JSON.stringify({ at: re ? Date.now() : o.at, v: 3, sig, t: token.slice(-24) }));
     try { localStorage.removeItem(`mucom50.pushErr.${S.user.uid}`); } catch {}
     return true;
   } catch (e) { console.warn("push", e); try { localStorage.setItem(`mucom50.pushErr.${S.user.uid}`, String(Date.now())); } catch {} return false; }
