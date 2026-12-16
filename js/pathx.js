@@ -976,7 +976,8 @@ async function aiMark(D0, run, QQ, setM, btn) {
 //         nt?[«» = نص ملزمتكم · ⚠️ = الملف مختلف · ℹ️ = مو بملزمتكم], ar? (تذكّر الطلاب — يكشف الجواب فيطلع وياه), it?[حالات الخانة], o? (مو بملازمكم السبعة), img?, w?, h?}]
 //   ps{src: {n, d}}. التقدّم: st().pq[id] = {g, at, n}، والغلط لـ «📕 دفتر أغلاطي» (pxp:…). الأوراق الكاملة بالقاعة: mucom50.pxp.<uid>.<id>.<src> (نفس قاعة التجريبي).
 const PAST = (D0) => (D0 && Array.isArray(D0.past) ? D0.past : []);
-const SRC_ORD = ["b1", "b4", "r48", "gsc"], PAPERS = ["b1", "b4"];   // أوراق امتحان كاملة (بالترتيب) — تنفتح بالقاعة
+const SRC_ORD = ["b1", "b4", "gb1", "r48", "pp1", "gsc", "ty"], PAPERS = ["b1", "b4"];   // ترتيب المصادر (أوراق امتحان ← تذكّر ← ملفات طلاب)؛ PAPERS = أوراق كاملة تنفتح بالقاعة
+const srcKeys = (D0) => [...new Set([...SRC_ORD, ...Object.keys(D0.ps || {})])];   // مصدر جديد بالمحتوى يطلع حتى لو مو بالترتيب
 const srcOf = (D0, s) => (D0.ps || {})[s] || { n: s, d: "" };
 const srcIx = (s) => { const i = SRC_ORD.indexOf(s); return i < 0 ? 9 : i; };
 // المختبر بترتيبه ← المصدر (أوراق الامتحان أول) ← ترتيب الملف
@@ -985,7 +986,9 @@ function pastOf(D0, k = "") {
   return PAST(D0).map((q, i) => [q, i]).filter(([q]) => !k || q.t === k).sort((a, b) => ix(a[0].t) - ix(b[0].t) || srcIx(a[0].src) - srcIx(b[0].src) || a[1] - b[1]).map((x) => x[0]);
 }
 // اقتباس الملزمة الإنگليزي «…» داخل الملاحظة العربية = سطر وحده من اليسار (مثل «الملزمة بسطر» بخانة المايكرو) — بدونه الاتجاهين يتداخلون
-const qx = (t) => esc(t).replace(/«([^»]*?[A-Za-z][^»]*?)»([.,]?)/g, '<span class="pq-en" dir="ltr">«$1»$2</span>');
+// اقتباس الملزمة الإنگليزي سطر لحاله؛ والفواصل بين اقتباسين (· : ،) تنشال حتى ما تبقى بسطر وحدها، و«→» تلزق بأول الاقتباس الجاي
+const qx = (t) => esc(t).replace(/«([^»]*?[A-Za-z][^»]*?)»([.,]?)/g, '<span class="pq-en" dir="ltr">«$1»$2</span>')
+  .replace(/<\/span>\s*→\s*<span class="pq-en" dir="ltr">/g, '</span><span class="pq-en" dir="ltr">→ ').replace(/<\/span>\s*[·:،,;]\s*(?=<span class="pq-en")/g, "</span>");
 const pqTag = (D0, q) => `${esc(srcOf(D0, q.src).n)} · <bdi dir="ltr">${esc(q.n)}</bdi>`;
 // التمرين: اللي غلطت بيه أول، بعدين اللي ما حليته، بعدين اللي عرفته (الأقدم أول)
 function pqSort(D0, L) { const m = st(D0.id).pq || {}, sc = (q) => { const s = m[q.id]; return !s ? 1 + Math.random() : s.g < 1 ? Math.random() : 2 + (s.at || 0) / 1e13 + Math.random() * 0.5; }; return L.slice().sort((a, b) => sc(a) - sc(b)); }
@@ -1025,7 +1028,7 @@ function comView(k = "", back = home) {
       ${!k ? PAPERS.filter(by).map((s) => ROW(`pqp:${s}`, "🏛️", `ورقة ${esc(srcOf(D, s).n)}`, `${pl(by(s), "سؤال")} بالقاعة على الداتا شو · ${Math.round(by(s) * 2.5)} دقيقة`)).join("") : ""}
     </div>
     ${A.length ? `<h3 class="pa-h"><span>المصادر</span></h3>
-    <ul class="pq-srcs">${SRC_ORD.filter(by).map((s) => `<li><b>${esc(srcOf(D, s).n)}</b><small>${esc(srcOf(D, s).d)} · ${pl(by(s), "سؤال")}</small></li>`).join("")}</ul>
+    <ul class="pq-srcs">${srcKeys(D).filter(by).map((s) => `<li><b>${esc(srcOf(D, s).n)}</b><small>${esc(srcOf(D, s).d)} · ${pl(by(s), "سؤال")}</small></li>`).join("")}</ul>
     <p class="pa-foot">أسئلة العدوى (Infection) انشالت — مو بمادة امتحانكم. ℹ️ = مو بملزمتكم · ⚠️ = الملف مختلف عن الملزمة · «…» = نص الملزمة.</p>` : ""}`, back);
   bindGo(R, here); $$("[data-k]", R).forEach((b) => (b.onclick = () => comView(b.dataset.k, back)));
 }
