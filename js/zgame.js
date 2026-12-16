@@ -99,13 +99,15 @@ export function celebrate() {
 /* ---------- ملفي: الرتبة، XP، الأوسمة، ملخص الأسبوع ---------- */
 // ملفي ورتبتي: نفس المحتوى بنافذة (profile) أو داخل قسم «أنا» بالزون (profileInto)
 export function profile() { const b = openSheet(`<div class="zc zg">${profileBody()}</div>`, "full"); $("#zg-wr", b).onclick = () => wrapped(); }
-export function profileInto(el) { if (!el) return; el.innerHTML = `<div class="zg zg-in">${profileBody()}</div>`; $("#zg-wr", el).onclick = () => wrapped(); }
-function profileBody() {
+// part (شاشة «أنا» بالزون): "head" = الرتبة والسلسلة والأوسمة فوق · "rest" = منين تجي النقاط، الأوسمة، الرتب، ملخص الأسبوع
+export function profileInto(el, part = "") { if (!el) return; el.innerHTML = part ? profileBody(part) : `<div class="zg zg-in">${profileBody()}</div>`; const w = $("#zg-wr", el); if (w) w.onclick = () => wrapped(); }
+function profileBody(part = "") {
   const z = Z.zone(), x = xpOf(z), r = rankOf(x.total), st = Z.streak(), wk = weekKey(), fr = z.freezeWk !== wk;
-  return `
+  const head = `
     <div class="zg-hero"><div class="zx-rg big" style="--p:${r.pct}"><b>${zi("rank", 30)}</b></div><h2>${r.cur.n}</h2><p>${esc(r.cur.ar)} · ${x.total} XP</p>
       ${r.nx ? `<div class="zg-bar"><i style="width:${r.pct}%"></i></div><small>${r.nx.xp - x.total > 0 ? `باقي ${r.nx.xp - x.total} XP لـ ${r.nx.n}` : ""}${r.nx.streak && st < r.nx.streak ? ` · ويحتاج سلسلة ${r.nx.streak} يوم` : ""}</small>` : `<small>أعلى رتبة 👑</small>`}</div>
-    <div class="zg-kv"><div><b>${st ? "🔥 " + st : "—"}</b><small>سلسلة</small></div><div><b>${fr ? "❄️ 1" : "—"}</b><small>تجميد هالأسبوع</small></div><div><b>${Object.keys(z.badges || {}).length}/${BADGES.length}</b><small>أوسمة</small></div></div>
+    <div class="zg-kv"><div><b>${st ? "🔥 " + st : "—"}</b><small>سلسلة</small></div><div><b>${fr ? "❄️ 1" : "—"}</b><small>تجميد هالأسبوع</small></div><div><b>${Object.keys(z.badges || {}).length}/${BADGES.length}</b><small>أوسمة</small></div></div>`;
+  const rest = `
     <h3 class="sx-h">منين تجي النقاط</h3>
     <div class="zg-xp">${[["focus", "دقايق تركيز", "1 لكل دقيقة"], ["graded", "أقسام قيّمتها", "2 لكل قسم"], ["recalled", "أقسام تذكّرتها", "3 لكل قسم"], ["mastered", "محاضرات متقنة", "25 لكل وحدة"], ["viva", "الفايفا", "النتيجة ÷ 10"]].map(([k, t, s]) => `<div><span>${t}<small>${s}</small></span><b>${x.parts[k]}</b></div>`).join("")}</div>
     <h3 class="sx-h">الأوسمة</h3>
@@ -114,6 +116,7 @@ function profileBody() {
     <ol class="zg-rk">${RANKS.map((k, i) => `<li class="${i < r.i ? "past" : i === r.i ? "cur" : ""}"><b>${k.n}</b><small>${esc(k.ar)} · ${k.xp} XP${k.streak ? ` + سلسلة ${k.streak}` : ""}</small></li>`).join("")}</ol>
     <button class="zx-go zg-wr" id="zg-wr">${zi("streak", 18)}<span>ملخص أسبوعي — صورة للستوري</span></button>
     <p class="zc-s small">النقاط تنحسب من الدراسة الحقيقية: التركيز الفعلي بالزون والاستذكار — مو من فتح التطبيق. كلها بتلفونك، ومحد يشوفها غيرك.</p>`;
+  return part === "head" ? head : part === "rest" ? rest : head + rest;
 }
 
 /* ---------- ملخص الأسبوع: صورة 1080×1920 للستوري ---------- */

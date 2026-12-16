@@ -4,7 +4,7 @@
 //  امتحان إله خانة (مثل Parasitology العملي): المايكروسكوب الحي، التوأم، البطاقات، التجريبي، ودفتر أغلاطي.
 //  باقي الامتحانات: اللي باقي من المادة، أضعف محاضرة بالاستذكار، 10 أسئلة من البنك، دفتر أغلاطي، و«ورقة الليلة».
 // كلشي من بيانات التلفون (صفر قراءات). «ورقة الليلة» طلب مساعد واحد، وتقرا بس خلاصات المحاضرات اللي مو محفوظة بالتلفون.
-import { $, $$, esc, toast, openSheet } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet } from "./ui.js";
 import * as Z from "./zonecore.js";
 import * as MB from "./mistakes.js";
 
@@ -123,6 +123,9 @@ export async function render(el, ctx) {
     const sig = JSON.stringify([ph, st.off, M.steps.map((s) => [s.t, s.s, s.ok]), M.weak.map((w) => w.t + (w.s || "")), M.traps.length, Math.floor(now / 6e4)]);
     if (sig === lastSig) return; lastSig = sig;
     const late = ph === "night" && (new Date(now).getHours() >= 23 || new Date(now).getHours() < 5);
+    // (حسن 17/12: «قلل الازرار»): الظاهر الخطوة الجاية بس + نقاط التقدّم، والخطوات والنقاط والفخاخ جوّا «الخطة كاملة»
+    const weakH = () => M.weak.length ? `<div class="zev-b"><h4>🎯 ${!isHub(e) ? "أهم النقاط" : M.weak.some((w) => w.seen) ? "أضعف طفيلياتك" : "ما تدرّبت عليهن بعد — ابدي بيهن"}</h4>${isHub(e) ? `<div class="zev-wk">${M.weak.map((w, i) => `<button data-wk="${i}"><b dir="ltr"><i>${esc(w.t)}</i></b><small>${esc(w.s)}</small></button>`).join("")}</div>` : `<ul class="zev-l">${M.weak.map((w) => `<li dir="auto">${esc(w.t)}</li>`).join("")}</ul>`}</div>` : "";
+    const trapsH = (open) => M.traps.length ? `<details class="zev-b zev-tr" ${open ? "open" : ""}><summary><h4>🪤 الفخاخ <small>${M.traps.length}</small></h4></summary><ul class="zev-l">${M.traps.map((t) => `<li dir="auto">${esc(t)}</li>`).join("")}</ul></details>` : "";
     el.innerHTML = `<section class="zev ${ph}">
       <div class="zev-h">
         <div class="zev-ht"><p class="zx-mk">🌙 <span>وضع ليلة الامتحان</span><em>${ph === "now" ? "🔴 هسه" : leftTxt(x, now)}</em></p>
@@ -130,17 +133,22 @@ export async function render(el, ctx) {
         ${M.pct != null ? `<div class="zx-rg" style="--p:${M.pct}" title="جاهزيتك"><b>${M.pct}<small>%</small></b></div>` : ""}
       </div>
       ${ph === "now" ? `<p class="zev-now">🔴 امتحانك هسه — بالتوفيق 🤍</p>` : `
-      <ol class="zev-st">${M.steps.map((s) => `<li class="${s.ok ? "ok" : s === nx ? "cur" : ""}"><button data-st="${s.k}"><i>${s.ok ? "✓" : M.steps.indexOf(s) + 1}</i><span><b>${esc(s.t)}</b><small dir="auto">${esc(s.s)}</small></span><em>←</em></button></li>`).join("")}</ol>
-      ${nx ? `<button class="zx-go zev-go" id="zev-go">▶ <span>${esc(nx.t.replace(/^\S+\s/, ""))}</span><small>الخطوة ${M.steps.indexOf(nx) + 1} من ${M.steps.length}</small></button>` : `<p class="zev-done">✓ خلصت كل الخطوات (${nOk}/${M.steps.length}) — هسه راجع الفخاخ ونام زين</p>`}`}
-      ${M.weak.length ? `<div class="zev-b"><h4>🎯 ${!isHub(e) ? "أهم النقاط" : M.weak.some((w) => w.seen) ? "أضعف طفيلياتك" : "ما تدرّبت عليهن بعد — ابدي بيهن"}</h4>${isHub(e) ? `<div class="zev-wk">${M.weak.map((w, i) => `<button data-wk="${i}"><b dir="ltr"><i>${esc(w.t)}</i></b><small>${esc(w.s)}</small></button>`).join("")}</div>` : `<ul class="zev-l">${M.weak.map((w) => `<li dir="auto">${esc(w.t)}</li>`).join("")}</ul>`}</div>` : ""}
-      ${M.traps.length ? `<details class="zev-b zev-tr" ${ph === "morn" ? "open" : ""}><summary><h4>🪤 الفخاخ <small>${M.traps.length}</small></h4></summary><ul class="zev-l">${M.traps.map((t) => `<li dir="auto">${esc(t)}</li>`).join("")}</ul></details>` : ""}
+      ${nx ? `<button class="zx-go zev-go" id="zev-go">▶ <span>${esc(nx.t.replace(/^\S+\s/, ""))}</span><small>الخطوة ${M.steps.indexOf(nx) + 1} من ${M.steps.length}</small></button>` : `<p class="zev-done">✓ خلصت كل الخطوات (${nOk}/${M.steps.length}) — هسه راجع الفخاخ ونام زين</p>`}
+      <div class="zev-dots" aria-hidden="true">${M.steps.map((s) => `<i class="${s.ok ? "ok" : s === nx ? "cur" : ""}"></i>`).join("")}</div>`}
+      ${ph === "morn" ? trapsH(true) : ""}
       ${ph === "now" ? "" : `<p class="zev-sl ${late ? "late" : ""}">${late ? SLEEP.late : SLEEP[ph]}</p>`}
-      <button class="zx-alt zev-off" id="zev-off">رجّع «اليوم» العادي</button>
+      <button class="zx-lnk zev-all" id="zev-all"><span>الخطة كاملة${M.weak.length || M.traps.length ? " · النقاط والفخاخ" : ""} ←</span></button>
     </section>`;
-    $$("[data-st]", el).forEach((b) => (b.onclick = () => { const s = M.steps.find((y) => y.k === b.dataset.st); if (s) s.go(); }));
     const go = $("#zev-go", el); if (go) go.onclick = () => nx.go();
-    $$("[data-wk]", el).forEach((b) => (b.onclick = () => M.weak[+b.dataset.wk].go && M.weak[+b.dataset.wk].go()));
-    $("#zev-off", el).onclick = () => { st.off = 1; Z.save(); ctx.onMode && ctx.onMode(false); lastSig = ""; draw(); };
+    $("#zev-all", el).onclick = () => {
+      const b = openSheet(`<div class="zc zev-pl"><div class="zc-h"><p class="zx-mk">🌙 <span>خطة الليلة</span><em dir="ltr">${esc(x.title)}</em></p><h2>${ph === "now" ? "بالتوفيق 🤍" : `خلصت ${nOk} من ${M.steps.length} خطوات`}</h2></div>
+        ${ph === "now" ? "" : `<ol class="zev-st">${M.steps.map((s) => `<li class="${s.ok ? "ok" : s === nx ? "cur" : ""}"><button data-st="${s.k}"><i>${s.ok ? "✓" : M.steps.indexOf(s) + 1}</i><span><b>${esc(s.t)}</b><small dir="auto">${esc(s.s)}</small></span><em>←</em></button></li>`).join("")}</ol>`}
+        ${weakH()}${trapsH(true)}
+        <button class="zx-alt zev-off" id="zev-off">رجّع «اليوم» العادي</button></div>`, "full");
+      $$("[data-st]", b).forEach((y) => (y.onclick = () => { const s = M.steps.find((z) => z.k === y.dataset.st); closeSheet(); if (s) setTimeout(() => s.go(), 220); }));
+      $$("[data-wk]", b).forEach((y) => (y.onclick = () => { const w = M.weak[+y.dataset.wk]; closeSheet(); if (w && w.go) setTimeout(() => w.go(), 220); }));
+      $("#zev-off", b).onclick = () => { closeSheet(); st.off = 1; Z.save(); ctx.onMode && ctx.onMode(false); lastSig = ""; draw(); };
+    };
   };
   // الخطوات تتحدث وحدها لما ترجع من أي أداة (ورقة، مختبر، وضع دراسة) أو يتغيّر الدفتر
   let tm = 0; const soon = () => { clearTimeout(tm); tm = setTimeout(draw, 350); };

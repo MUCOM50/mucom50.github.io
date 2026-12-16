@@ -38,7 +38,7 @@ export async function coachRoom(ctx) {
         <div class="zr-ch zc-mins">${[30, 60, 120, 180, 240].map((m, i) => `<button data-m="${m}" class="${i === 1 ? "on" : ""}">${m < 60 ? m + " د" : m / 60 + " س"}</button>`).join("")}</div>
         <button class="zx-go" id="zc-mk">${zi("coach", 18)}<span>رتّبلي اليوم</span><small>${e.ready ? "1 طاقة" : "بدون مساعد"}</small></button>`}
       <div class="zc-more"><p class="zx-mk">${zi("voice", 16)} <span>تدريب مع المدرّب</span></p>
-        <p class="zc-s">افتح أي محاضرة بالزون وتلگى بأدواتها: <b>الفايفا</b> (يسألك شفهي)، <b>اشرحها إلي</b>، و<b>باني الآلية</b>.</p></div>`;
+        <p class="zc-s">افتح أي محاضرة بالزون، وجوّا «أدوات أكثر» تلگى: <b>الفايفا</b> (يسألك شفهي)، <b>اشرحها إلي</b>، و<b>باني الآلية</b>.</p></div>`;
     $$(".zc-mins [data-m]", b).forEach((x) => (x.onclick = () => $$(".zc-mins [data-m]", b).forEach((y) => y.classList.toggle("on", y === x))));
     const mk = $("#zc-mk", b); if (mk) mk.onclick = () => make(+$(".zc-mins .on", b).dataset.m, mk);
     bindPlan();

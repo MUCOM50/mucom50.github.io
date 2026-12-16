@@ -1650,6 +1650,65 @@ PX_TRIAL = {"id": "tr1", "title": "Trial practical", "v": 2,
                      {"id": "tq2", "src": "b1", "n": "Q2", "t": "infl", "st": "Trial stem 1 and 2", "b": [["1", ""], ["2", ""]], "a": ["Trial one.", "Trial two."], "f": 0, "it": ["i1", "c1"]},
                      {"id": "tq3", "src": "gsc", "n": "Q1", "t": "cell", "b": [["A", "Trial file question?"]], "a": ["Trial file answer."], "f": 1, "o": 1}]}
 
+@journey("zone", "⚡ الزون المبسّط (م13/م14): 4 أقسام · «اليوم» (سطر وقتك ← «أنا»، المهمة الجاية، «رتّب يومك»، 🌙 ليلة الامتحان ← «الخطة كاملة») ← «ادرس» (المادة زر واحد ← «غيّر» ← خطتها، ملازمي) ← «راجع» (المراجعة ← قائمتها بالرجوع، دفتر أغلاطي، المختبر، البنك) ← المحاضرة (أداتين ظاهرة والباقي بـ«أدوات أكثر») و🎵 بيه لون الشاشة")
+def j_zone(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    info = p.js("""(async () => { const m = await import('/js/mysubjects.js'); const L = await m.collectSubjects();
+        const d = L.find((x) => x.lec.length >= 2); if (!d) return null; const l = d.lec[0];
+        localStorage.setItem('mucom50.mdg.' + l.id, JSON.stringify({ text: '# Trial section A\\nTrial line one.\\n# Trial section B\\nTrial line two.' }));
+        const Z = await import('/js/zonecore.js'); const z = Z.zone(); z.rec[d.lec[1].id] = { s: { 0: 1, 1: 0 }, p: 0.5, at: Date.now() - 864e5, due: Date.now() - 1000 }; Z.save();
+        return { k: d.c.k, lec: l.id }; })()""")
+    if not info: raise TrialError("بيانات التجربة: ماكو مادة بيها محاضرتين")
+    def out():   # يسد الزون الكامل
+        p.js("(() => { const x = document.querySelector('#study #st-x'); if (x) x.click(); return 1; })()"); p.wait("!document.querySelector('#study')", 6, "الزون الكامل ما انسد")
+    p.click('[data-tab="study"]'); view_ready(p, "الزون")
+    if p.count("#view [data-zt]") != 4 or p.count("#view #zx-rank") or p.count('#view [data-zt="me"]'): raise TrialError("أقسام الزون لازم 4 (اليوم · ادرس · راجع · الجزيرة) بلا زر رتبة")
+    p.wait("document.querySelector('#zx-ms #zx-go')", 10, "«المهمة الجاية» ما طلعت"); p.no_scroll("الزون «اليوم»")
+    p.click("#zx-me", "سطر وقتك ورتبتك")
+    p.wait("document.querySelector('#sheet-root.open #zme-h .zg-hero') && document.querySelector('#sheet-root.open #zme-f .fo') && document.querySelector('#sheet-root.open #zme-p #zg-wr')", 10, "«أنا» ما انفتحت (الرتبة والإحصائيات والأوسمة)")
+    p.no_scroll("«أنا»"); close_sheet(p)
+    p.click("#zx-coach", "«رتّب يومك»"); p.wait("document.querySelector('#sheet-root.open #zc-mk')", 10, "المدرّب ما انفتح من «رتّب يومك»"); close_sheet(p)
+    # ادرس: المادة زر واحد (المربعات للعرض بس) ← خطتها
+    p.click('[data-zt="study"]'); p.wait("document.querySelector('#zx-map button.zx-mr') && document.querySelector('#view [data-zp=\"study\"] .mn-add')", 10, "«موادك» أو «ملازمي» ما طلعت بـ«ادرس»")
+    if p.count("#zx-map .zx-sq button"): raise TrialError("مربعات الخريطة رجعت أزرار صغيرة")
+    p.no_scroll("الزون «ادرس»")
+    p.click(f'#zx-map [data-subj="{info["k"]}"]', "المادة"); p.wait("document.querySelector('#study #st-make')", 10, "المادة ما فتحت إعداد خطتها")
+    if not p.js("!!document.querySelector('#study details.st-more:not([open]) #st-gl .on') && /باليوم/.test(document.querySelector('#st-sum').textContent)"): raise TrialError("الهدف والوقت لازم جوّا «غيّر» ويا سطر واحد ظاهر")
+    p.click("#study #st-make", "«رتّبلي الخطة»"); p.wait("document.querySelector('#study .st-plan .st-path [data-lec]') && document.querySelector('#study #st-go')", 15, "الخطة ما انرسمت")
+    if p.count("#study #st-home") or p.count("#study .st-kv"): raise TrialError("الخطة بيها أزرار/أرقام زايدة («كل المواد» أو مربعات الأرقام)")
+    p.no_scroll("الخطة"); out()
+    # راجع: المستحقة زر واحد ← المحاضرة ← الرجوع = قائمة المراجعة
+    p.click('[data-zt="review"]'); p.wait("document.querySelector('#zx-rvgo')", 10, "«مراجعة اليوم» ما طلعت (اكو محاضرة مستحقة)")
+    for sel, what in (('#zx-rv [data-rv="wrong"]', "دفتر أغلاطي"), ('#zx-rv [data-room="lab"]', "المختبر"), ('#zx-rv [data-room="arena"]', "بنك الأسئلة")):
+        if p.count(sel) != 1: raise TrialError(f"«{what}» مو بـ«راجع»")
+    p.no_scroll("الزون «راجع»")
+    p.click('#zx-rv [data-rv="wrong"]', "دفتر أغلاطي"); p.wait("document.querySelector('#sheet-root.open #mbk')", 8, "دفتر أغلاطي ما انفتح"); close_sheet(p)
+    p.click("#zx-rvgo", "«ابدأ المراجعة»"); p.wait("document.querySelector('#study .st-rd')", 12, "المراجعة ما فتحت المحاضرة")
+    p.click("#study #st-bk", "رجوع"); p.wait("document.querySelector('#study .st-plan .st-path')", 8, "الرجوع من محاضرة المراجعة لازم يطلّع قائمتها"); out()
+    # المحاضرة: أداتين ظاهرة + «أدوات أكثر»، وماكو «🗺️ الخطة»
+    p.js(f"(async () => {{ (await import('/js/studio.js')).openStudio({{ subject: {json.dumps(info['k'])}, lec: {json.dumps(info['lec'])} }}); return 1; }})()")
+    p.wait("document.querySelector('#study .st-rd .st-secs') && document.querySelector('#study #st-more')", 15, "شاشة المحاضرة ما انرسمت")
+    if p.count("#study .st-tools > button") > 3 or p.count("#study #st-pl") or p.count("#study #st-th"): raise TrialError("المحاضرة بيها أزرار زايدة (أكثر من 3 أدوات، «الخطة»، 🌗)")
+    p.no_scroll("المحاضرة")
+    p.click("#study #st-more", "«أدوات أكثر»"); p.wait("document.querySelector('#sheet-root.open [data-t=\"viva\"]') && document.querySelector('#sheet-root.open [data-t=\"lp\"]')", 8, "«أدوات أكثر» ناقصة (الفايفا، صفحة المحاضرة)")
+    p.click('#sheet-root.open [data-t="lp"]', "«صفحة المحاضرة»"); p.wait("document.querySelector('#sheet-root.open .lpage')", 10, "«صفحة المحاضرة» ما انفتحت"); close_sheet(p)
+    p.click("#study #st-snd", "🎵"); p.wait("document.querySelector('#study .snd-pop .snd-th [data-th=\"light\"]')", 6, "لون الشاشة مو جوّا 🎵")
+    p.click('#study .snd-pop [data-th="light"]', "«فاتح»"); p.wait("document.querySelector('#study.th-light')", 4, "لون الشاشة ما تبدّل")
+    p.js("(() => { const x = document.querySelector('#study .snd-pop [data-th=\"dark\"]'); if (x) x.click(); return 1; })()"); out()
+    p.errors("الزون")
+    # 🌙 ليلة الامتحان (امتحان باچر): الخطوة الجاية بس، والخطوات والنقاط والفخاخ جوّا «الخطة كاملة» — و«رجّع اليوم العادي» يرجّع المهمة
+    d1 = (datetime.now(BG) + timedelta(days=1)).strftime("%Y-%m-%d")
+    X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Pathology", "start": d1, "end": d1, "all": True}]}
+    p2 = Page(B, B.new_ctx()); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p2.sid)
+    login(p2, "student"); p2.click('[data-tab="study"]'); view_ready(p2, "الزون")
+    p2.wait("document.querySelector('#zx-eve .zev #zev-all')", 12, "وضع ليلة الامتحان ما طلع (امتحان باچر)")
+    if p2.count("#zx-eve [data-st]") or not p2.js("document.querySelector('#zx-ms').hidden && document.querySelector('#zx-coach').hidden"): raise TrialError("ليلة الامتحان: الخطوات لازم جوّا «الخطة كاملة»، و«المهمة الجاية» و«رتّب يومك» يختفون")
+    p2.no_scroll("ليلة الامتحان")
+    p2.click("#zev-all", "«الخطة كاملة»"); p2.wait("document.querySelector('#sheet-root.open .zev-pl [data-st]') && document.querySelector('#sheet-root.open #zev-off')", 8, "«الخطة كاملة» ناقصة (الخطوات، «رجّع اليوم العادي»)")
+    p2.no_scroll("خطة الليلة")
+    p2.click("#sheet-root.open #zev-off", "«رجّع اليوم العادي»"); p2.wait("!document.querySelector('#sheet-root.open') && !document.querySelector('#zx-ms').hidden && document.querySelector('#zx-eve #zev-on')", 8, "«رجّع اليوم العادي» ما رجّع «المهمة الجاية»")
+    p2.errors("ليلة الامتحان")
+
 @journey("px", "🔬 خانة امتحان الأمراض العملي: بطاقة «مهم هسة» والزون ← الخانة (الجاهزية والخطوة الجاية) ← المختبر ← «اقرأ المختبر» (الفكرة الكبيرة، الحالات بترتيبها، الجداول، فهمتها، خبّي الأجوبة) ← Spot (الغلط يرجع) ← البطاقات ← قارن وميّز و«هاي لو هاي؟» ← المهم بس ← جولة سريعة ← الخطة ← تفاصيل الامتحان ← Short essay (← دفتر أغلاطي) ← اللي ما عرفتها ← ⭐ Commons (أسئلة السنوات: تمرين، اقرأها كلها، الحالة وأسئلتها، الورقة بالقاعة · الحالات الشائعة) ← تمارين سريعة ← راجع أغلاطك ← 🏛️ قاعة الامتحان (12 سؤال على الداتا شو: 8 Histo + 4 Hemato، تتبدّل وحدها، طلعة ورجعة، تسليم) ويا «🤖 صحّحلي» و«على راحتي» والنسخة البسيطة ← من «مادة الامتحان»، والبطاقة تختفي 2 الظهر")
 def j_px(B, ctx):
     t0 = datetime.now(BG); d3 = (t0 + timedelta(days=3)).strftime("%Y-%m-%d")
@@ -1668,8 +1727,10 @@ def j_px(B, ctx):
         p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
     HUB = "document.querySelector('#pxapp.on #pxk .pa-mast') && !document.querySelector('#sheet-root.open .sheet #pxk')"
     p.click('#zx-pxb', "بطاقة الزون"); p.wait(HUB, 10, "الخانة ما انفتحت من الزون"); close_px()
-    p.click('[data-room="lab"]', "غرفة المختبر"); p.wait("document.querySelector('#sheet-root.open [data-l=\"px\"]')", 8, "خانة الأمراض ما طلعت بغرفة «المختبر»")
+    p.click('[data-zt="review"]', "قسم «راجع» بالزون"); p.wait("document.querySelector('#zx-rv [data-room=\"lab\"]')", 10, "صف «المختبر» ما طلع بـ«راجع»")
+    p.click('#zx-rv [data-room="lab"]', "«المختبر»"); p.wait("document.querySelector('#sheet-root.open [data-l=\"px\"]')", 8, "خانة الأمراض ما طلعت بغرفة «المختبر»")
     p.click('[data-l="px"]', "خانة الأمراض بالمختبر"); p.wait(HUB, 10, "الخانة ما انفتحت من غرفة المختبر"); close_px(); close_sheet(p)
+    p.click('[data-zt="today"]', "«اليوم»")
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.wait("document.querySelector('#pxcard .pk-card')", 12, "بطاقة الأمراض بعد الرجعة")
     # 🏠 الخانة: الجاهزية والخطوة الجاية والطرق والمختبرات السبعة
     p.click('#pk-card', "بطاقة الخانة"); p.wait(HUB + " && document.querySelectorAll('#pxapp .pa-tabs [data-pt]').length === 4 && document.querySelectorAll('#pxk .pa-strip button').length === 7", 10, "الخانة ما انفتحت (الترويسة، التبويبات الأربعة، المختبرات السبعة)")
