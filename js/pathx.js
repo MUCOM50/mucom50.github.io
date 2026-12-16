@@ -352,9 +352,16 @@ const I = {
 };
 const EMI = { "📖": "study", "🔬": "scope", "✍️": "pen", "🃏": "cards", "⚖️": "scale", "⭐": "star", "📄": "doc", "📕": "mark", "🔁": "redo", "🎯": "twins", "🗓️": "cal", "🏛️": "exam", "⚡": "bolt", "🔎": "search", "📝": "info", "🧪": "flask", "▶️": "play", "📋": "info", "📜": "past" };
 const ico = (e) => I[EMI[e]] || I[e] || esc(e);
-const ROW = (go, ic, b, sm, cls = "", em = "") => `<button type="button" class="pa-row ${cls}" data-go="${esc(go)}"><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${em || I.chev}</em></button>`;
-const STEP = (attr, ic, b, sm, em = "", cls = "") => `<button type="button" class="pa-row px-st ${cls}" ${attr}><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${!em || em === "←" ? I.chev : em}</em></button>`;
-const fig3 = (l, a, b) => `<div><b>${a}<small>/${b}</small></b><span>${l}</span></div>`;
+// 🎨 (حسن 16/12: «الخانة صايرة كلها لون واحد وممبينه التفاصيل زين»): لون لكل طريقة ولكل مختبر ولكل حقل — المتغيرات بـ styles.css (.pxapp) ولكل شكل (NORVIXO، بابل) والليلي نسخته
+const TC = { "📖": "read", "🧪": "read", "🔬": "spot", "▶️": "spot", "✍️": "essay", "⭐": "com", "📜": "com", "⚡": "quick", "🔁": "rev", "📕": "rev", "⚖️": "cmp", "🎯": "cmp", "📄": "doc", "🔎": "doc", "🏛️": "exam", "📝": "exam", "📋": "exam", "🗓️": "exam", "🃏": "cards" };
+const tcv = (e) => (TC[e] ? ` style="--c:var(--tc-${TC[e]})"` : "");
+const lcv = (k) => ` style="--c:var(--lc-${esc(k)},var(--pa-acc))"`;
+const FC = { Gross: "g", Microscopic: "m", Describe: "m", Cause: "c", "ليش؟": "p", "Key points": "x", "الفخ": "tr" };   // باقي أفعال الأسئلة (Identify، Explain…) = q
+const GOC = { com: "⭐", pqr: "⭐", pql: "⭐", imp: "⭐", spot: "🔬", essay: "✍️", learn: "📖", lab: "📖", quick: "⚡", more: "⚡", wrong: "🔁", book: "🔁", cmp: "⚖️", lk: "🎯", hand: "📄", find: "🔎", mock: "🏛️", plan: "🗓️", info: "📝", cards: "🃏" };
+const gcv = (go) => tcv(GOC[String(go || "").split(":")[0]]);
+const ROW = (go, ic, b, sm, cls = "", em = "") => `<button type="button" class="pa-row pk-c ${cls}" data-go="${esc(go)}"${tcv(ic)}><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${em || I.chev}</em></button>`;
+const STEP = (attr, ic, b, sm, em = "", cls = "") => `<button type="button" class="pa-row px-st pk-c ${cls}" ${attr}${tcv(ic)}><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${!em || em === "←" ? I.chev : em}</em></button>`;
+const fig3 = (l, a, b, e) => `<div${e ? ` class="pk-c"${tcv(e)}` : ""}><b>${a}<small>/${b}</small></b><span>${l}</span></div>`;
 // العد التنازلي بخط كبير: 06 · أيام للامتحان
 function cdNum(x, now = Date.now()) {
   if (!x) return "";
@@ -380,14 +387,14 @@ function home() {
     <section class="pa-ready" aria-label="جاهزيتك">
       <div class="pa-rh"><span>جاهزيتك</span><b class="pa-pct" dir="ltr">${r.pct}<small>%</small></b></div>
       <i class="pa-bar"><u style="width:${r.pct}%"></u></i>
-      <div class="pa-figs">${fig3("فهمت", nU, nI)}${fig3("صور", kS, nS)}${fig3("Short essay", kE, nE)}</div>
+      <div class="pa-figs">${fig3("فهمت", nU, nI, "📖")}${fig3("صور", kS, nS, "🔬")}${fig3("Short essay", kE, nE, "✍️")}</div>
     </section>
     ${over ? `<p class="pa-over">✓ خلص الامتحان — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button type="button" class="pa-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(plain(nx.t))}</b></span><i>${I.chev}</i></button>`}
     ${run && run.at && !run.done && nx && nx.go !== "mock" ? ROW("mock", "🏛️", "كمّل امتحانك التجريبي", "بالقاعة — وقته يمشي من بديت", "pa-hot") : ""}
     ${!over && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — «أغلب الأسئلة منها»`, "pa-hot") : ""}
     ${td ? todayBlock(td, x, P) : ""}
     <section class="pa-sec"><h3 class="pa-h"><span>المختبرات</span><button type="button" class="pa-more" data-go="study">كلها ${I.chev}</button></h3>
-      <div class="pa-strip">${r.L.map((s) => { const m = Math.round(s.m * 100); return `<button type="button" data-go="lab:${s.k}" class="${s.m >= MASTER ? "ok" : ""}" aria-label="Lab ${s.lab} · ${m}%"><b dir="ltr">${two(s.lab)}</b><i><u style="height:${Math.max(m, 3)}%"></u></i><small dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</small></button>`; }).join("")}</div></section>
+      <div class="pa-strip">${r.L.map((s) => { const m = Math.round(s.m * 100); return `<button type="button" data-go="lab:${s.k}" class="pk-c ${s.m >= MASTER ? "ok" : ""}"${lcv(s.k)} aria-label="Lab ${s.lab} · ${m}%"><b dir="ltr">${two(s.lab)}</b><i><u style="height:${Math.max(m, 3)}%"></u></i><small dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</small></button>`; }).join("")}</div></section>
     <p class="pa-foot">كل المحتوى من الملازم العملية السبعة · ⭐ = شائع (Commons) · ℹ️ = مو مكتوب بالملزمة · ⚠️ = الملازم مختلفة بنقطة</p>`, null, false, { root: "home" });
   bindGo(R, home);
 }
@@ -395,7 +402,7 @@ function home() {
 function todayBlock(td, x, P) {
   const lead = td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس — لا تبدي شي جديد." : td.kind === "review" ? "اليوم: مراجعة + امتحان تجريبي كامل." : td.both ? "مختبرات اليوم، وبعدها امتحان تجريبي." : "";
   const rows = (td.kind === "learn" ? td.labs : []).map((k) => { const s = labStat(D, k, x, P), t = tOf(D, k) || {};
-    return `<button type="button" class="pa-tl ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${k}"><span class="pa-no" dir="ltr">${two(s.lab)}</span><span class="pa-lt"><b dir="ltr">${esc(t.n)}</b><small>${s.rv ? "قريته ✓" : "اقرأه"}${s.ns ? ` · صور ${s.ks}/${s.ns}` : ""}${s.ne ? ` · Essay ${s.ke}/${s.ne}` : ""}</small></span><em>${I.chev}</em></button>`; }).join("");
+    return `<button type="button" class="pa-tl pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span><span class="pa-lt"><b dir="ltr">${esc(t.n)}</b><small>${s.rv ? "قريته ✓" : "اقرأه"}${s.ns ? ` · صور ${s.ks}/${s.ns}` : ""}${s.ne ? ` · Essay ${s.ke}/${s.ne}` : ""}</small></span><em>${I.chev}</em></button>`; }).join("");
   return `<section class="pa-sec"><h3 class="pa-h"><span>اليوم</span><small>${DAYS[new Date().getDay()]} <bdi dir="ltr">${dm(Date.now())}</bdi></small></h3>
     ${lead ? `<p class="pa-lede sm">${lead}</p>` : ""}${rows}
     <button type="button" class="pa-link" data-go="plan">خطتي كاملة لحد الامتحان ${I.chev}</button></section>`;
@@ -405,7 +412,7 @@ function todayBlock(td, x, P) {
 function studyTab() {
   const x = st(D.id), P = prog(D.id), r = ready(D, x, P), nC = D.items.filter((i) => i.s).length, nT = D.topics.reduce((a, t) => a + (t.tb || []).length, 0);
   view(`${rootBar("ادرس")}
-    <header class="pa-mast sm"><p class="pa-kick" dir="ltr">Study · ${D.topics.length} labs</p><h1>ادرس</h1><p class="pa-lede">كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك.</p></header>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} labs</p><h1>ادرس</h1><p class="pa-lede">كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك.</p></header>
     <div class="pa-index" id="pk-labs">${r.L.map((s) => labRow(s)).join("")}</div>
     <h3 class="pa-h"><span>لكل المختبرات</span></h3>
     <div class="pa-list">
@@ -417,7 +424,7 @@ function studyTab() {
 }
 function labRow(s) {
   const t = tOf(D, s.k) || {}, m = Math.round(s.m * 100), nT = (t.tb || []).length;
-  return `<button type="button" class="pa-lab ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${s.k}"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
+  return `<button type="button" class="pa-lab pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${s.k}"${lcv(s.k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span>
     <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>${pl(s.n, "حالة")}${s.ns ? ` · ${s.ks}/${s.ns} صورة` : ""}${nT ? ` · ${pl(nT, "جدول")}` : ""}${s.rv ? " · قريته" : ""}</small><i class="pa-bar"><u style="width:${m}%"></u></i></span>
     <em dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</em></button>`;
 }
@@ -427,8 +434,8 @@ function testTab() {
   const x = st(D.id), P = prog(D.id), r = ready(D, x, P), wrong = wrongOf(D, x, P), mc = MB.counts(SKM);
   const nI = D.items.length, nS = D.items.filter(spotable).length, kS = r.L.reduce((a, s) => a + s.ks, 0), nQ = D.items.reduce((a, it) => a + qsOf(D, it).length, 0), nL = D.topics.reduce((a, t) => a + (t.lk || []).length, 0);
   view(`${rootBar("اختبر")}
-    <header class="pa-mast sm"><p class="pa-kick" dir="ltr">Test yourself</p><h1>اختبر نفسك</h1><p class="pa-lede">جولات قصيرة على صور الملازم وأسئلة بشكل الامتحان — اللي تغلط بيه يرجعلك لحد ما تتقنه.</p></header>
-    <button type="button" class="pa-feat" data-go="spot"><span class="pa-kick" dir="ltr">Spot</span><b>شنو هاي الصورة؟</b><small>${pl(nS, "صورة/حالة")} من الملازم · جولات من 20 · اللي ما عرفتها تجي أول وترجعلك</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🔬")}>Test yourself</p><h1>اختبر نفسك</h1><p class="pa-lede">جولات قصيرة على صور الملازم وأسئلة بشكل الامتحان — اللي تغلط بيه يرجعلك لحد ما تتقنه.</p></header>
+    <button type="button" class="pa-feat pk-c" data-go="spot"${tcv("🔬")}><span class="pa-kick" dir="ltr">Spot</span><b>شنو هاي الصورة؟</b><small>${pl(nS, "صورة/حالة")} من الملازم · جولات من 20 · اللي ما عرفتها تجي أول وترجعلك</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
     <div class="pa-list">
       ${ROW("com", "⭐", "Commons", PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات بنفس نمط الامتحان + الشائع` : "الحالات الشائعة", "pa-hot")}
       ${ROW("essay", "✍️", "Short essay", `${pl(nQ, "سؤال")} بأفعال الامتحان`)}
@@ -446,7 +453,7 @@ function examTab() {
   const x = st(D.id), ex = EX && EX.x, Pl = planOf(D, ex), run = runOf(D), M = (x.m || []).slice(0, 5), go = !!(run && run.at && !run.done), td = Pl && !Pl.over ? Pl.days[0] : null;
   const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة" : td.kind === "review" ? "اليوم: مراجعة + تجريبي" : `اليوم: ${td.labs.map((k) => `Lab ${labNo(D, k)}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
   view(`${rootBar("امتحن")}
-    <header class="pa-mast sm"><p class="pa-kick" dir="ltr">The exam</p><h1>امتحن</h1>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🏛️")}>The exam</p><h1>امتحن</h1>
       ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>بالقاعات · 12 سؤال على الداتا شو</small></div>${cdNum(ex)}</div>` : `<p class="pa-lede">موعد الامتحان بعده ما نزل بالجدول.</p>`}</header>
     <button type="button" class="pa-cta" data-go="mock"><span class="pa-kick" dir="ltr">Mock exam · 3D hall</span><b>${go ? "كمّل امتحانك التجريبي" : "امتحان تجريبي بالقاعة"}</b><small>${go ? "بالقاعة — وقته يمشي من بديت" : "كأنك بالقاعة والسؤال على الداتا شو: 12 سؤال بنص ساعة، وبالأخير الأجوبة النموذجية و«صحّحلي»"}</small><i>${I.exam}</i></button>
     <div class="pa-list">
@@ -464,8 +471,8 @@ function labPage(k, back = studyTab) {
   const L = D.topics.map((q) => q.k), i = L.indexOf(k), nT = (t.tb || []).length, nL = (t.lk || []).length, nC = itemsOf(D, k).filter((it) => it.s).length;
   const PQ = PAST(D).filter((q) => q.t === k), nPq = PQ.length, dPq = PQ.filter((q) => (x.pq || {})[q.id]).length, nC2 = itemsOf(D, k).filter((it) => it.s || it._h).length;
   view(`${bar(`Lab ${s.lab}`, `<bdi dir="ltr">${m}%</bdi>`)}
-    <header class="pa-labh px-lh"><p class="pa-no" dir="ltr">${two(s.lab)}</p><h2 dir="ltr">${esc(t.n)}</h2>${t.hand ? `<small class="pk-hand" dir="ltr">${esc(t.hand)}</small>` : ""}
-      <div class="pa-figs">${s.rv ? `<div><b>✓</b><span>قريته</span></div>` : `<div><b>—</b><span>قريته</span></div>`}${fig3("فهمتها", s.nu, s.n)}${s.ns ? fig3("Spot", s.ks, s.ns) : ""}${s.ne ? fig3("Essay", s.ke, s.ne) : ""}</div>
+    <header class="pa-labh px-lh pk-c"${lcv(k)}><p class="pa-no" dir="ltr">${two(s.lab)}</p><h2 dir="ltr">${esc(t.n)}</h2>${t.hand ? `<small class="pk-hand" dir="ltr">${esc(t.hand)}</small>` : ""}
+      <div class="pa-figs">${s.rv ? `<div><b>✓</b><span>قريته</span></div>` : `<div><b>—</b><span>قريته</span></div>`}${fig3("فهمتها", s.nu, s.n, "📖")}${s.ns ? fig3("Spot", s.ks, s.ns, "🔬") : ""}${s.ne ? fig3("Essay", s.ke, s.ne, "✍️") : ""}</div>
       <i class="pa-bar"><u style="width:${m}%"></u></i></header>
     ${t.ov ? `<p class="pk-ov" dir="ltr">${esc(t.ov)}</p>` : ""}
     <h3 class="pa-h"><span>ادرسه بهالطرق</span></h3>
@@ -475,11 +482,11 @@ function labPage(k, back = studyTab) {
       ${s.ne ? STEP(`data-go="essay:${k}"`, "✍️", "Short essay المختبر", `عرفت ${s.ke} من ${s.ne} حالة`) : ""}
       ${nPq || nC2 ? STEP(`data-go="com:${k}"`, "⭐", "Commons المختبر", [nPq ? `${pl(nPq, "سؤال")} سنوات · حليت ${dPq}` : "", nC2 ? `${pl(nC2, "حالة")} شائعة` : ""].filter(Boolean).join(" · "), nPq && dPq === nPq ? "✓" : "", nPq && !dPq ? "hot" : "") : ""}
     </div>
-    <div class="pa-mini" aria-label="طرق ثانية"><button type="button" data-go="cards:${k}">${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" data-go="cmp:${k}">${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}<span id="pk-ho" hidden></span></div>
+    <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}<span id="pk-ho" hidden></span></div>
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ Lab ${labNo(D, L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">Lab ${labNo(D, L[i + 1])} ←</button>` : ""}</div>`, back);
   bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => labPage(b.dataset.go.split(":")[1], back)));
   const vn = VN;
-  lecFor(k).then((l) => { const el = $("#pk-ho", R); if (!l || !el || vn !== VN) return; el.outerHTML = `<button type="button" data-lec="${esc(l.id)}">${I.doc}<span>الملزمة</span></button>`; bindLec(R); }).catch(() => {});
+  lecFor(k).then((l) => { const el = $("#pk-ho", R); if (!l || !el || vn !== VN) return; el.outerHTML = `<button type="button" class="pk-c" data-lec="${esc(l.id)}"${tcv("📄")}>${I.doc}<span>الملزمة</span></button>`; bindLec(R); }).catch(() => {});
 }
 
 /* ---------- 📖 اقرأ المختبر: الفكرة الكبيرة + كل حالة بترتيب الملزمة + الجداول ---------- */
@@ -501,12 +508,12 @@ const descBox = (it, big = false, quiz = false) => {
 };
 const descLater = (it) => (picQ(D, it) && it.i && !it.g && !it.m ? `<p class="pk-img later" dir="ltr"><span>وصف الصورة</span>${esc(it.i)}</p>` : "");
 function itemCard(it, n, u, noPq = false) {
-  return `<article class="px-li pk-it" data-id="${esc(it.id)}" data-eli${hasImg(it) ? " data-eli-img" : ""} data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
+  return `<article class="px-li pk-it pk-c"${lcv(it.t)} data-id="${esc(it.id)}" data-eli${hasImg(it) ? " data-eli-img" : ""} data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
     <p class="stn-kind">${n} · ${esc(topicOf(D, it).n)}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 إجت ×${it._h}</span>` : ""}</p>
     <h4 class="pk-n" dir="ltr">${esc(it.n)}</h4>
     ${descBox(it)}
-    ${FLD.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}">${lbl(l)}<p dir="ltr" class="px-ans">${esc(it[f])}</p></div>`).join("")}
-    ${(it.q || []).map(([v, q, a, o]) => `<div class="pk-f pk-qa"><span dir="ltr">${esc(v)}</span><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr" class="px-ans">${esc(a)}</p>${o ? `<small class="pk-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</small>` : ""}</div>`).join("")}
+    ${FLD.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}<p dir="ltr" class="px-ans">${esc(it[f])}</p></div>`).join("")}
+    ${(it.q || []).map(([v, q, a, o]) => `<div class="pk-f pk-qa" data-f="${FC[v] || "q"}"><span dir="ltr">${esc(v)}</span><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr" class="px-ans">${esc(a)}</p>${o ? `<small class="pk-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</small>` : ""}</div>`).join("")}
     ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}
     <div class="pk-ia"><button type="button" class="btn sm pk-u ${u ? "on" : ""}" data-u="${esc(it.id)}">${u ? "✓ فهمتها" : "فهمتها؟"}</button>${qsOf(D, it).length ? `<button type="button" class="btn sm ghost" data-go="item:${esc(it.id)}">تمرّن عليها</button>` : ""}${it._h && !noPq ? `<button type="button" class="btn sm ghost" data-go="pqi:${esc(it.id)}">أسئلتها السابقة (${it._h})</button>` : ""}</div></article>`;
 }
@@ -590,7 +597,7 @@ function impView(k = "", back = home) {
   let n = 0;
   view(`${bar(k ? `⭐ الشائع · Lab ${labNo(D, k)}` : "⭐ الحالات الشائعة")}
     <p class="muted small">الدكتورة: «أغلب الأسئلة من الأشياء الشائعة». ⭐ = شائعة بالملزمة · 🔁 = نزلت بأسئلة سابقة (×كم مرة) — الأكثر تكرار أول، وكل وحدة بشرحها كامل.</p>
-    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}">Lab ${t.lab || ""}</button>`).join("")}</div>
+    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip pk-c ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}"${lcv(t.k)}>Lab ${t.lab || ""}</button>`).join("")}</div>
     <div class="stn-row"><button class="btn primary" data-go="spot:imp">اختبرني بصورها</button><label class="switch pk-sw"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأجوبة</span></label></div>
     <div class="px-lrn" id="pk-lrn">${L.map((it) => itemCard(it, ++n, !!x.u[it.id])).join("") || `<p class="muted">ماكو حالات شائعة هنا.</p>`}</div>`, back);
   bindFig(R); bindU(R); bindGo(R, here);
@@ -610,7 +617,7 @@ const askOf = (it) => (isHisto(D, it) && it.t !== "gen" ? "Identify the lesion."
 function ansHTML(it, full = false) {
   const F = full ? FLD : FLD.filter(([f]) => f !== "p");
   return `<div class="pk-ans" data-eli data-eli-wait data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
-    <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}">${lbl(l)}<p dir="ltr">${esc(it[f])}</p></div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}</div>`;
+    <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}<p dir="ltr">${esc(it[f])}</p></div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}</div>`;
 }
 const ROUND = 20;
 function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = null, rn = 1 } = {}) {
@@ -632,7 +639,7 @@ function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = nu
     const it = L[i], left = secs ? Math.max(0, secs - Math.round((Date.now() - t0) / 1000)) : 0;
     view(`${bar(big ? `${title} · جولة ${rn}` : title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
       ${secs ? `<p class="pk-tm" aria-live="off">⏱️ <b dir="ltr">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b></p>` : ""}
-      <article class="px-li pk-sp">${kind === "fc" ? `<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p><h4 class="pk-n big" dir="ltr">${esc(it.n)}</h4><p class="muted small">تذكّر قبل ما تقلب: شكلها بالعين، تحت المجهر، السبب، والفخ.</p>`
+      <article class="px-li pk-sp pk-c"${lcv(it.t)}>${kind === "fc" ? `<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p><h4 class="pk-n big" dir="ltr">${esc(it.n)}</h4><p class="muted small">تذكّر قبل ما تقلب: شكلها بالعين، تحت المجهر، السبب، والفخ.</p>`
         : `${descBox(it, true, true)}<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 ×${it._h}</span>` : ""}</p><p class="stn-q" dir="ltr">${esc(askOf(it))}</p>`}
         <div id="pk-a" hidden>${kind === "fc" ? ansHTML(it, true).replace(/<p class="stn-a"[^>]*>.*?<\/p>/, "") : descLater(it) + ansHTML(it)}</div></article>
       ${kind === "fc" ? "" : `<div class="stn-ans"><textarea class="os-in stn-in" rows="1" dir="ltr" placeholder="Your answer (optional)"></textarea></div>`}
@@ -666,7 +673,7 @@ function cmpView(k = "", back = home) {
   const T = k ? [tOf(D, k)] : D.topics, nL = T.reduce((a, t) => a + (t.lk || []).length, 0), here = () => cmpView(k, back);
   view(`${bar(k ? `⚖️ قارن · Lab ${labNo(D, k)}` : "⚖️ قارن وميّز")}
     <p class="muted small">جداول من الملازم نفسها — الفرق بين الأشياء اللي تتشابه بالامتحان.</p>
-    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}">Lab ${t.lab || ""}</button>`).join("")}</div>
+    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip pk-c ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}"${lcv(t.k)}>Lab ${t.lab || ""}</button>`).join("")}</div>
     ${nL ? `<button class="px-st hot" data-go="lk:${esc(k)}"><i aria-hidden="true">🎯</i><span><b>هاي لو هاي؟</b><small>${pl(nL, "زوج")} من الأشياء المتشابهة — تشوف الصورة أو الحالة وتختار، وبعدها يبين الفرق</small></span><em>←</em></button>` : ""}
     <div class="px-lrn">${T.map((t) => ((t.tb || []).length ? `${k ? "" : `<h3 class="px-h" dir="ltr">Lab ${t.lab || ""} · ${esc(t.n)}</h3>`}${t.tb.map(tableHTML).join("")}` : "")).join("")}</div>`, back);
   bindGo(R, here);
@@ -757,9 +764,9 @@ function planView(back = home) {
   if (!Pl || Pl.over) { view(`${bar("🗓️ خطتي لحد الامتحان")}<div class="empty"><p>${Pl ? "✓ خلص الامتحان — بالتوفيق 🤍" : "الخطة تحتاج موعد الامتحان بالجدول."}</p></div>`, back); return; }
   const y = st(D.id), P = prog(D.id), mastered = ready(D, y, P).L.filter((s) => s.m >= MASTER);
   const labRowP = (k) => { const s = labStat(D, k, y, P), done = s.m >= MASTER;
-    return `<button class="px-pl ${done ? "ok" : ""}" data-go="lab:${k}"><span class="px-ln">${done ? "✓" : two(s.lab)}</span><span><b dir="ltr">Lab ${s.lab} · ${esc(s.name)}</b>
+    return `<button class="px-pl pk-c ${done ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="px-ln">${done ? "✓" : two(s.lab)}</span><span><b dir="ltr">Lab ${s.lab} · ${esc(s.name)}</b>
       <small><i class="${s.rv ? "y" : ""}">${s.rv ? "قريته ✓" : "اقرأه"}</i>${s.ns ? `<i class="${s.ks / s.ns >= 0.7 ? "y" : ""}">صور <bdi dir="ltr">${s.ks}/${s.ns}</bdi></i>` : ""}${s.ne ? `<i class="${s.ke / s.ne >= 0.6 ? "y" : ""}">Essay <bdi dir="ltr">${s.ke}/${s.ne}</bdi></i>` : ""}</small></span><em>${done ? "✓" : I.chev}</em></button>`; };
-  const taskRow = (t) => `<button class="px-pl task ${t.ok ? "ok" : ""}" data-go="${esc(t.go)}"><span class="px-ln">${t.ok ? "✓" : "•"}</span><span><b>${esc(plain(t.t))}</b>${t.s ? `<small>${esc(t.s)}</small>` : ""}</span><em>${t.ok ? "✓" : I.chev}</em></button>`;
+  const taskRow = (t) => `<button class="px-pl task pk-c ${t.ok ? "ok" : ""}" data-go="${esc(t.go)}"${gcv(t.go)}><span class="px-ln">${t.ok ? "✓" : "•"}</span><span><b>${esc(plain(t.t))}</b>${t.s ? `<small>${esc(t.s)}</small>` : ""}</span><em>${t.ok ? "✓" : I.chev}</em></button>`;
   const card = (dd, i) => {
     const dn = Math.round((day0(dd.t) - day0(now)) / DAY), lbl = dn === 0 ? "اليوم" : dn === 1 ? "باچر" : DAYS[new Date(dd.t).getDay()];
     const tag = dd.kind === "exam" ? "يوم الامتحان" : dd.kind === "review" ? "مراجعة وتجريبي" : `${pl(dd.labs.length, "مختبر")}${dd.both ? " + تجريبي" : ""}`;
@@ -805,14 +812,14 @@ function pick(L, P, last) {
   const score = (q) => { const p = P[q.id]; return (p ? (p.g >= 1 ? 3 : 1) : 0) + Math.random() * 1.5; };
   return s.slice().sort((a, b) => score(a) - score(b))[0];
 }
-const qCard = (q, n) => `<div class="pxq" data-q="${esc(q.id)}"><div class="pxq-h"><span class="pxv" dir="ltr">${esc(q.v)}</span><small dir="auto">${esc(n)}${q.it.s ? " · ⭐ شائع" : ""}${q.it._h ? ` · 🔁 إجت ×${q.it._h}` : ""}</small></div>
+const qCard = (q, n) => `<div class="pxq pk-c" data-q="${esc(q.id)}"${lcv(q.it.t)}><div class="pxq-h"><span class="pxv" dir="ltr" data-f="${FC[q.v] || "q"}">${esc(q.v)}</span><small dir="auto">${esc(n)}${q.it.s ? " · ⭐ شائع" : ""}${q.it._h ? ` · 🔁 إجت ×${q.it._h}` : ""}</small></div>
   ${q.pic ? fig(q.it) : ""}${q.ctx ? `<p class="pxq-c" dir="ltr" data-eli data-eli-wait data-eli-text="${esc(q.ctx)}" data-eli-ctx="${CTX}">${esc(q.ctx)}</p>` : ""}
   <p class="pxq-q" dir="ltr" data-eli data-eli-text="${esc(q.q)}" data-eli-ctx="${CTX}">${esc(q.q)}</p>`;
 function drill(opt = {}, back = home) {
   let t = opt.t || "", com = !!opt.com, last = "", n = 0, ok = 0;
   const title = opt.weak ? "📕 اللي ما عرفتها" : opt.item ? "✍️ تمرّن عليها" : t ? `✍️ Short essay · Lab ${labNo(D, t)}` : "✍️ Short essay";
   view(`${bar(title)}<div class="pxd">
-    ${opt.item || opt.weak ? "" : `<div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.map((x) => [x.k, `Lab ${x.lab || ""}`])].map(([k, nm]) => `<button class="chip ${k === t ? "on" : ""}" data-t="${esc(k)}">${esc(nm)}</button>`).join("")}</div>
+    ${opt.item || opt.weak ? "" : `<div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.map((x) => [x.k, `Lab ${x.lab || ""}`])].map(([k, nm]) => `<button class="chip ${k ? "pk-c" : ""} ${k === t ? "on" : ""}" data-t="${esc(k)}"${k ? lcv(k) : ""}>${esc(nm)}</button>`).join("")}</div>
     <label class="switch pxc-s"><input type="checkbox" data-com ${com ? "checked" : ""}><i></i><span>⭐ الشائع بس</span></label>`}
     <div class="pxd-s" aria-live="polite"></div><div class="pxd-b"></div></div>`, back, false, { focus: true });
   const box = $(".pxd-b", R);
@@ -995,23 +1002,23 @@ const pqQ = (q) => `${q.img && imgOk(q.img) ? fig(q) : ""}${q.st ? `<p class="pq
 function pqA(D0, q, wait = true, not = "") {
   const txt = `${q.st || ""}\n${q.b.map(([l, t], j) => `${l}) ${t} — ${q.a[j]}`).join("\n")}`.trim().slice(0, 1800), its = (q.it || []).filter((id) => id !== not && byId(D0, id));
   return `<div class="pq-a" data-eli${wait ? " data-eli-wait" : ""}${q.img && imgOk(q.img) ? ` data-eli-img="${esc(q.img)}"` : ""} data-eli-text="${esc(txt)}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D0, q).n}`)}">
-    <p class="pq-from">${q.f ? "جواب الملف — حرفياً" : "الجواب من ملزمتكم"}${q.o ? " · ℹ️ مو بملازمكم السبعة" : ""}</p>
+    <p class="pq-from ${q.f ? "pf" : "ph"}">${q.f ? "جواب الملف — حرفياً" : "الجواب من ملزمتكم"}${q.o ? " · ℹ️ مو بملازمكم السبعة" : ""}</p>
     <dl class="pq-al">${q.b.map(([l], j) => `<div><dt dir="ltr">${esc(l)})</dt><dd dir="auto" class="px-ans">${esc(q.a[j])}</dd></div>`).join("")}</dl>
     ${q.ar ? `<p class="pq-ar px-ans"><small>شنو كالوا الطلاب (تذكّر الامتحان)</small><span dir="rtl">«${esc(q.ar)}»</span></p>` : ""}
     ${(q.nt || []).map((t) => `<p class="pq-nt px-ans ${/^⚠️/.test(t) ? "pqn-w" : /^ℹ️/.test(t) ? "pqn-i" : ""}" dir="rtl">${qx(t)}</p>`).join("")}
     ${its.length ? `<div class="pq-go">${its.map((id) => `<button type="button" class="pa-link" data-go="pqi:${esc(id)}">افتح الحالة: <bdi dir="ltr">${esc(byId(D0, id).n)}</bdi> ${I.chev}</button>`).join("")}</div>` : ""}</div>`;
 }
-const pqChips = (D0, k, A) => `<div class="chips stn-labs pk-chips">${[["", "الكل", A.length], ...D0.topics.map((t) => [t.k, `Lab ${t.lab || ""}`, A.filter((q) => q.t === t.k).length]).filter((x) => x[2])].map(([kk, nm, n]) => `<button class="chip ${kk === k ? "on" : ""}" data-k="${esc(kk)}">${esc(nm)} <small dir="ltr">${n}</small></button>`).join("")}</div>`;
+const pqChips = (D0, k, A) => `<div class="chips stn-labs pk-chips">${[["", "الكل", A.length], ...D0.topics.map((t) => [t.k, `Lab ${t.lab || ""}`, A.filter((q) => q.t === t.k).length]).filter((x) => x[2])].map(([kk, nm, n]) => `<button class="chip ${kk ? "pk-c" : ""} ${kk === k ? "on" : ""}" data-k="${esc(kk)}"${kk ? lcv(kk) : ""}>${esc(nm)} <small dir="ltr">${n}</small></button>`).join("")}</div>`;
 // ⭐ Commons (حسن 16/12: «تعتبر اسئلة سنوات + commons… اريد خانة خاصة لل commons»): أسئلة السنوات + الحالات الشائعة (⭐ الملزمة + 🔁 نزلت سابقاً) + الأوراق الكاملة بالقاعة
 function comView(k = "", back = home) {
   const x = st(D.id), m = x.pq || {}, A = PAST(D), L = pastOf(D, k), here = () => comView(k, back), by = (s) => A.filter((q) => q.src === s).length;
   const done = L.filter((q) => m[q.id]).length, ok = L.filter((q) => m[q.id] && m[q.id].g >= 1).length;
   const C = (k ? itemsOf(D, k) : D.items).filter((it) => it.s || it._h), nR = C.filter((it) => it._h).length;
   view(`${bar("⭐ Commons")}
-    <header class="pa-mast sm"><p class="pa-kick" dir="ltr">The commons</p><h1>Commons</h1>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("⭐")}>The commons</p><h1>Commons</h1>
       <p class="pa-lede">الدكتورة: «أغلب الأسئلة من الأشياء الشائعة». هنا كلها بمكان واحد: أسئلة امتحانات سابقة وملفات الطلاب بنفس نمط امتحانكم (صورة وفروع A/B)، والحالات الشائعة بالملازم واللي نزلت قبل.</p></header>
-    <div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.filter((t) => A.some((q) => q.t === t.k) || D.items.some((it) => it.t === t.k && (it.s || it._h))).map((t) => [t.k, `Lab ${t.lab || ""}`])].map(([kk, nm]) => `<button class="chip ${kk === k ? "on" : ""}" data-k="${esc(kk)}">${esc(nm)}</button>`).join("")}</div>
-    ${L.length ? `<button type="button" class="pa-feat" data-go="pqr${k ? ":" + k : ""}"><span class="pa-kick" dir="ltr">Past questions</span><b>أسئلة السنوات — وحدة وحدة</b><small>${pl(L.length, "سؤال")}: الصورة والفروع ← فكّر ← «اكشف الجواب» ← قيّم نفسك. اللي ما عرفته يرجعلك ويروح لدفتر أغلاطك.</small><i class="pa-bar"><u style="width:${L.length ? Math.round((ok / L.length) * 100) : 0}%"></u></i><em dir="ltr">${ok}/${L.length}</em></button>` : ""}
+    <div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.filter((t) => A.some((q) => q.t === t.k) || D.items.some((it) => it.t === t.k && (it.s || it._h))).map((t) => [t.k, `Lab ${t.lab || ""}`])].map(([kk, nm]) => `<button class="chip ${kk ? "pk-c" : ""} ${kk === k ? "on" : ""}" data-k="${esc(kk)}"${kk ? lcv(kk) : ""}>${esc(nm)}</button>`).join("")}</div>
+    ${L.length ? `<button type="button" class="pa-feat pk-c" data-go="pqr${k ? ":" + k : ""}"${tcv("⭐")}><span class="pa-kick" dir="ltr">Past questions</span><b>أسئلة السنوات — وحدة وحدة</b><small>${pl(L.length, "سؤال")}: الصورة والفروع ← فكّر ← «اكشف الجواب» ← قيّم نفسك. اللي ما عرفته يرجعلك ويروح لدفتر أغلاطك.</small><i class="pa-bar"><u style="width:${L.length ? Math.round((ok / L.length) * 100) : 0}%"></u></i><em dir="ltr">${ok}/${L.length}</em></button>` : ""}
     <div class="pa-list">
       ${L.length ? ROW(`pql${k ? ":" + k : ""}`, "📖", "اقرأ أسئلة السنوات كلها", `بصورها وأجوبتها وملاحظاتها — وتكدر تخبّي الأجوبة${done ? ` · حليت ${done}` : ""}`) : ""}
       ${C.length ? ROW(`imp${k ? ":" + k : ""}`, "⭐", "الحالات الشائعة", `${pl(C.length, "حالة")}${nR ? ` · ${nR} منها نزلت بأسئلة سابقة 🔁` : ""} — الأكثر تكرار أول`) : ""}
@@ -1040,8 +1047,8 @@ function pastList(k = "", back = () => comView(k)) {
   view(`${bar(k ? `📜 Lab ${labNo(D, k)}` : "📜 كل أسئلة السنوات", `${L.length}`)}
     ${pqChips(D, k, PAST(D))}
     <div class="stn-row"><button class="btn primary" data-go="pqr${k ? ":" + k : ""}">تمرّن عليها</button><label class="switch pk-sw"><input type="checkbox" id="pq-hd"><i></i><span>خبّي الأجوبة</span></label></div>
-    <div class="px-lrn pq-lrn" id="pq-lrn">${L.map((q) => { const h = q.t !== lt ? ((lt = q.t), `<h3 class="pa-h pq-lab"><span dir="ltr">Lab ${labNo(D, q.t)} · ${esc((tOf(D, q.t) || {}).n || q.t)}</span></h3>`) : "";
-      return `${h}<article class="px-li pq-it" data-id="${esc(q.id)}"><p class="stn-kind">${++n} · ${pqTag(D, q)}${q.o ? `<span class="stn-tag">مو بملازمكم</span>` : ""}</p>${pqQ(q)}${pqA(D, q, false)}</article>`; }).join("") || `<p class="muted">ماكو أسئلة هنا.</p>`}</div>`, back);
+    <div class="px-lrn pq-lrn" id="pq-lrn">${L.map((q) => { const h = q.t !== lt ? ((lt = q.t), `<h3 class="pa-h pq-lab pk-c"${lcv(q.t)}><span dir="ltr">Lab ${labNo(D, q.t)} · ${esc((tOf(D, q.t) || {}).n || q.t)}</span></h3>`) : "";
+      return `${h}<article class="px-li pq-it pk-c" data-id="${esc(q.id)}"${lcv(q.t)}><p class="stn-kind">${++n} · ${pqTag(D, q)}${q.o ? `<span class="stn-tag">مو بملازمكم</span>` : ""}</p>${pqQ(q)}${pqA(D, q, false)}</article>`; }).join("") || `<p class="muted">ماكو أسئلة هنا.</p>`}</div>`, back);
   bindFig(R); bindGo(R, here);
   $$("[data-k]", R).forEach((b) => (b.onclick = () => pastList(b.dataset.k, back)));
   $("#pq-hd", R).onchange = (e) => $("#pq-lrn", R).classList.toggle("px-hide", e.target.checked);
@@ -1061,7 +1068,7 @@ function pastRun(list, title, back) {
     if (i >= L.length) return end();
     const q = L[i];
     view(`${bar(title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
-      <article class="px-li pk-sp pq-q"><p class="stn-kind">${pqTag(D, q)} · Lab ${labNo(D, q.t)}${q.o ? `<span class="stn-tag">مو بملازمكم</span>` : ""}</p>
+      <article class="px-li pk-sp pq-q pk-c"${lcv(q.t)}><p class="stn-kind">${pqTag(D, q)} · Lab ${labNo(D, q.t)}${q.o ? `<span class="stn-tag">مو بملازمكم</span>` : ""}</p>
         ${pqQ(q)}<div id="pq-a" hidden>${pqA(D, q)}</div></article>
       <div class="stn-ans"><textarea class="os-in stn-in" rows="2" dir="auto" placeholder="جوابك (اختياري) — A) … B) …"></textarea></div>
       <div class="stn-act" id="pk-act"><button class="btn primary block" id="pq-show">اكشف الجواب</button><button class="btn ghost block" id="pq-skip">التالي</button></div>`, back, false, { focus: true });
@@ -1087,7 +1094,7 @@ function pastItem(id, back = home) {
   view(`${bar("🔁 الحالة وأسئلتها")}
     <div class="px-lrn">${itemCard(it, `Lab ${labNo(D, it.t)}`, !!x.u[it.id], true)}</div>
     ${L.length ? `<h3 class="pa-h"><span>إجت بأسئلة السنوات ×${L.length}</span><button type="button" class="pa-more" data-go="pqr:@${esc(id)}">تمرّن عليها ${I.chev}</button></h3>
-      <div class="px-lrn pq-lrn">${L.map((q, i) => `<article class="px-li pq-it"><p class="stn-kind">${i + 1} · ${pqTag(D, q)}</p>${pqQ(q)}${pqA(D, q, false, id)}</article>`).join("")}</div>` : ""}`, back);
+      <div class="px-lrn pq-lrn">${L.map((q, i) => `<article class="px-li pq-it pk-c"${lcv(q.t)}><p class="stn-kind">${i + 1} · ${pqTag(D, q)}</p>${pqQ(q)}${pqA(D, q, false, id)}</article>`).join("")}</div>` : ""}`, back);
   bindFig(R); bindU(R); bindGo(R, here);
 }
 // 🏛️ ورقة امتحان سابق بالقاعة (نفس قاعة التجريبي: كل شريحة دقيقتين ونص)، وبعد التسليم الأجوبة وتقييمك أو «صحّحلي»
@@ -1116,7 +1123,7 @@ async function pastSheet(D0, s, run) {
   save();
   view(`${bar(`🏛️ ${srcOf(D0, s).n}`, `<span class="pxm-t" aria-live="off"></span>`)}<div class="pxm">
     <p class="muted small">${pl(L.length, "سؤال")} — نفس الورقة. اكتب جواب قصير لكل فرع، وبالأخير شوف الأجوبة وقيّم نفسك أو خلّي «صحّحلي».</p>
-    <ol class="pxm-l">${L.map((q, i) => `<li class="pxm-q" data-i="${i}"><div class="pxq-h"><span class="pxv">Q${i + 1}</span><small dir="auto">${esc((tOf(D0, q.t) || {}).n || q.t)} · Lab ${labNo(D0, q.t)}</small></div>
+    <ol class="pxm-l">${L.map((q, i) => `<li class="pxm-q pk-c" data-i="${i}"${lcv(q.t)}><div class="pxq-h"><span class="pxv">Q${i + 1}</span><small dir="auto">${esc((tOf(D0, q.t) || {}).n || q.t)} · Lab ${labNo(D0, q.t)}</small></div>
         ${q.img && imgOk(q.img) ? fig(q) : ""}${q.st ? `<p class="pxq-c" dir="auto">${esc(q.st)}</p>` : ""}
         ${q.b.map(([l, t], j) => `<div class="pxm-s" data-s="${i}:${j}"><p class="pxq-q" dir="auto"><b dir="ltr">${esc(l)})</b> ${esc(t)}</p><textarea rows="2" dir="auto" placeholder="جوابك…">${esc(run.A[`${i}:${j}`] || "")}</textarea></div>`).join("")}</li>`).join("")}</ol>
     <button class="btn primary block" data-end>سلّم الورقة</button><div class="pxm-r"></div></div>`, () => comView(""), false, { focus: true });

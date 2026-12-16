@@ -1655,7 +1655,10 @@ def j_px(B, ctx):
         p.click(f'#pxapp .pa-tabs [data-pt="{k}"]', what); p.wait(f"document.querySelector('#pxapp .pa-tabs [data-pt=\"{k}\"].on') && ({cond})", 6, what + " ناقص")
     # 📱 التبويبات: ادرس (7 مختبرات + أدوات القراءة) · اختبر (Spot + الطرق + المراجعة) · امتحن (التجريبي + الخطة + التفاصيل)
     tab("study", "document.querySelectorAll('#pxk .pa-lab').length === 7 && document.querySelectorAll('#pxk .pa-row').length === 3", "تبويب «ادرس» (Commons · قارن · الملازم)"); p.no_scroll("تبويب ادرس"); p.shot("px_study")
+    # 🎨 (حسن 16/12: «الخانة صايرة كلها لون واحد»): كل مختبر بلونه وكل طريقة بلونها
+    if p.js("(() => new Set([...document.querySelectorAll('#pxk .pa-lab .pa-no')].map((e) => getComputedStyle(e).color)).size)()") != 7: raise TrialError("أرقام المختبرات السبعة لازم كل وحدة بلون مختبرها")
     tab("test", "document.querySelector('#pxk .pa-feat[data-go=\"spot\"]') && document.querySelectorAll('#pxk .pa-row').length === 4", "تبويب «اختبر» (Spot + Commons · Short essay · تمارين سريعة · راجع أغلاطك)"); p.shot("px_test")
+    if p.js("(() => new Set([...document.querySelectorAll('#pxk .pa-row>i')].map((e) => getComputedStyle(e).color)).size)()") < 4: raise TrialError("أيقونات الطرق بـ«اختبر» لازم كل طريقة بلونها")
     tab("exam", "document.querySelector('#pxk .pa-cta[data-go=\"mock\"]') && document.querySelector('#pxk [data-go=\"info:fmt\"]')", "تبويب «امتحن»"); p.shot("px_exam")
     tab("home", "document.querySelector('#pxk .pa-strip')", "تبويب «الرئيسية»")
     # ↩️ زر الرجوع بالتلفون يرجع صفحة وحدة (ما يسد الخانة)، وبتبويب ثاني يرجّع للرئيسية
@@ -1678,6 +1681,7 @@ def j_px(B, ctx):
     go("learn:cell", "document.querySelector('#pxk .pk-big') && document.querySelectorAll('#pxk .pk-it').length === 2 && document.querySelector('#pxk .pk-tb')", "«اقرأ المختبر»")
     if p.count("#pxk .pk-it[data-eli]") != 2 or not p.count("#pxk .pk-tbo[data-eli]") or not p.count("#pxk .pk-big[data-eli]"): raise TrialError("«اقرأ المختبر»: الحالات/الجداول/الفكرة الكبيرة بدون 🧒")
     if p.count("#pxk .pk-it .pk-f.tr") != 2: raise TrialError("«الفخ» ما طلع بالحالات")
+    if p.js("(() => { const L = [...document.querySelectorAll('#pxk .pk-it[data-id=\"c1\"] .pk-f[data-f]>span')].map((e) => getComputedStyle(e)); return L.length >= 5 && new Set(L.map((c) => c.color)).size >= 5 && L.every((c) => c.backgroundColor !== 'rgba(0, 0, 0, 0)'); })()") is not True: raise TrialError("حقول الحالة (Gross · Microscopic · Cause · ليش؟ · الفخ) لازم كل وحدة بشارة بلونها")
     p.click('#pxk [data-u="c1"]', "«فهمتها؟»"); p.wait("document.querySelector('#pxk [data-u=\"c1\"]').classList.contains('on')", 4, "«فهمتها» ما انحفظت")
     p.js("(() => { const c = document.querySelector('#pk-hd'); c.checked = true; c.dispatchEvent(new Event('change')); return 1; })()")
     p.wait("document.querySelector('#pk-lrn.px-hide')", 4, "«خبّي الأجوبة» ما اشتغل")

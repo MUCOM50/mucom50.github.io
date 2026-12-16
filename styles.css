@@ -6131,3 +6131,69 @@ html[data-skin=babylon] .pxapp{--pa-acc:var(--accent)}
 .pxapp .pa-mini button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pxapp .pa-mini button svg{width:16px;height:16px;color:var(--pa-acc)}
 .pxapp .pa-mini button:active{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+/* 🎨 ألوان الخانة (حسن 16/12: «الخانة صايرة كلها لون واحد وممبينه التفاصيل زين»):
+   لون لكل مختبر (--lc-*) ولكل طريقة (--tc-*) ولكل حقل بالحالة (--fc-*) — ولكل شكل نسخته (NORVIXO أحبار أرشيف هادئة، بابل لازورد وطين)، والليلي يفتّحها وحده.
+   العنصر الملوّن = .pk-c (أو [data-f] أو .pq-from) ويا --c ← --ct (النص والتعبئة) و--cs (خلفية خفيفة). والنص الرمادي أغمق شوية حتى التفاصيل تنقرا */
+.pxapp{--muted:#6A6054;
+  --lc-cell:#A63F6E;--lc-infl:#B95A1B;--lc-hemo:#2B5EA0;--lc-gen:#6B4AA3;--lc-neo:#0D766E;--lc-rbc:#B0302A;--lc-wbc:#3D7A2C;
+  --tc-read:#2B5EA0;--tc-spot:#0D766E;--tc-essay:#6B4AA3;--tc-com:var(--pa-acc);--tc-quick:#B95A1B;--tc-rev:#B0302A;--tc-cmp:#A63F6E;--tc-doc:#6B5D4C;--tc-exam:#2F6B45;--tc-cards:#8C5A23;
+  --fc-g:#9A5B1E;--fc-m:#8E3A7E;--fc-c:#2B5EA0;--fc-p:#3D7A2C;--fc-x:#0D766E;--fc-tr:#B0302A;--fc-q:#4A4FA0}
+html[data-skin=norvixo] .pxapp{--muted:#62615C;
+  --lc-cell:#8B3A5A;--lc-infl:#A8521E;--lc-hemo:#2F4F7F;--lc-gen:#574985;--lc-neo:#2D6964;--lc-rbc:#C1121F;--lc-wbc:#4E6A2E;
+  --tc-read:#2F4F7F;--tc-spot:#2D6964;--tc-essay:#574985;--tc-quick:#9A7420;--tc-rev:#A8521E;--tc-cmp:#8B3A5A;--tc-doc:#5E5D58;--tc-exam:#3A3A3D;--tc-cards:#6E5A3E;
+  --fc-g:#8A5A2B;--fc-m:#7E3A6E;--fc-c:#2F4F7F;--fc-p:#4E6A2E;--fc-x:#2D6964;--fc-tr:#C1121F;--fc-q:#44507A}
+html[data-skin=babylon] .pxapp{--muted:#6B5843;
+  --lc-cell:#8A3D5E;--lc-infl:#B0561F;--lc-hemo:#22427C;--lc-gen:#5E4386;--lc-neo:#1E6F78;--lc-rbc:#A33A22;--lc-wbc:#4E6B2A;
+  --tc-read:#9A6A1C;--tc-spot:#1E6F78;--tc-essay:#5E4386;--tc-quick:#B0561F;--tc-rev:#A33A22;--tc-cmp:#8A3D5E;--tc-doc:#6B5843;--tc-exam:#3B2E22;--tc-cards:#7A5A2E;
+  --fc-g:#8A5A22;--fc-m:#7E3A70;--fc-c:#22427C;--fc-p:#4E6B2A;--fc-x:#1E6F78;--fc-tr:#A33A22;--fc-q:#3D4F86}
+@media (prefers-color-scheme:dark){
+  .pxapp{--muted:#A39889}
+  html[data-skin=norvixo] .pxapp{--muted:#A3A29D}
+  html[data-skin=babylon] .pxapp{--muted:#A49985}
+}
+.pxapp :is(.pk-c,[data-f],.pq-from){--ct:var(--c,var(--pa-acc));--cs:color-mix(in srgb,var(--c,var(--pa-acc)) 10%,transparent)}
+@media (prefers-color-scheme:dark){.pxapp :is(.pk-c,[data-f],.pq-from){--ct:color-mix(in srgb,var(--c,var(--pa-acc)) 68%,#fff);--cs:color-mix(in srgb,var(--c,var(--pa-acc)) 24%,transparent)}}
+.pxapp [data-f=g]{--c:var(--fc-g)}.pxapp [data-f=m]{--c:var(--fc-m)}.pxapp [data-f=c]{--c:var(--fc-c)}.pxapp [data-f=p]{--c:var(--fc-p)}
+.pxapp [data-f=x]{--c:var(--fc-x)}.pxapp [data-f=tr]{--c:var(--fc-tr)}.pxapp [data-f=q]{--c:var(--fc-q)}
+.pxapp .pq-from.pf{--c:var(--tc-com)}.pxapp .pq-from.ph{--c:var(--tc-read)}
+/* الطرق: أيقونة بلونها، وCommons (المهم) معبّاية */
+.pxapp .pa-row.pk-c>i{border-color:color-mix(in srgb,var(--ct) 34%,transparent);background:var(--cs);color:var(--ct)}
+.pxapp .pa-row.pk-c:is(.hot,.pa-hot)>i{border-color:var(--ct);background:var(--ct);color:var(--paper)}
+.pxapp .pa-kick.pk-c{color:var(--ct)}
+.pxapp .pa-feat.pk-c{border-color:color-mix(in srgb,var(--ct) 45%,transparent);background:var(--cs)}
+.pxapp .pa-feat.pk-c .pa-kick{color:var(--ct)}
+.pxapp .pa-feat.pk-c .pa-bar{background:color-mix(in srgb,var(--ct) 16%,transparent)}
+.pxapp :is(.pa-feat,.pa-lab,.pa-tl,.pa-labh).pk-c .pa-bar u{background:var(--ct)}
+.pxapp .pa-figs>.pk-c b{color:var(--ct)}
+.pxapp .pa-mini button.pk-c{border-color:color-mix(in srgb,var(--ct) 32%,transparent)}
+.pxapp .pa-mini button.pk-c svg{color:var(--ct)}
+/* المختبرات: الرقم والشريط بلون المختبر (حتى بـ 0%) */
+.pxapp :is(.pa-lab,.pa-tl,.pa-labh).pk-c .pa-no{color:var(--ct)}
+.pxapp :is(.pa-lab,.pa-tl,.pa-labh).pk-c .pa-bar{height:3px;border-radius:2px;background:var(--cs)}
+.pxapp .pa-lab.pk-c.ok>em{color:var(--ct)}
+.pxapp .pa-strip .pk-c b{color:var(--ct)}
+.pxapp .pa-strip .pk-c i{background:var(--cs)}
+.pxapp .pa-strip .pk-c u{background:var(--ct)}
+.pxapp .px-pl.pk-c .px-ln,.pxapp .px-pl.pk-c.ok .px-ln{color:var(--ct)}
+.pxapp .chip.pk-c::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:6px;border-radius:50%;background:var(--ct);vertical-align:1px}
+.pxapp .chip.pk-c.on{background:var(--ct);border-color:var(--ct);color:var(--paper)}
+.pxapp .chip.pk-c.on::before{background:var(--paper)}
+/* الحالة: سطر المختبر بلونه، وكل حقل (Gross · Microscopic · Cause · ليش؟ · Key points · الفخ · الأسئلة) بشارة بلونه */
+.pxapp .pk-c>.stn-kind{color:var(--ct);font-weight:800;font-size:.74rem}
+.pxapp .pk-c>.stn-kind::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:7px;border-radius:50%;background:var(--ct);vertical-align:0}
+.pxapp .pk-f[data-f]{gap:6px}
+.pxapp .pk-f[data-f]>span,.pxapp .pk-f[data-f]>span[dir=ltr]{align-self:flex-end;padding:3px 9px;border-radius:5px;background:var(--cs);color:var(--ct);font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;line-height:1.5}
+.pxapp .pk-f[data-f]>span[dir=rtl]{letter-spacing:0;font-size:.78rem}
+.pxapp .pk-f.tr[data-f]{border-left-color:var(--ct)}
+.pxapp .pk-qa>p>b{font-weight:700}
+.pxapp .pxv[data-f]{padding:3px 9px;border-radius:5px;background:var(--cs);color:var(--ct)}
+.pxapp :is(.pxq,.pxm-q).pk-c .pxq-h small{color:var(--ct);font-weight:700}
+/* أسئلة السنوات: الفروع بلون المختبر، مصدر الجواب بشارة (الملف = Commons · الملزمة = اقرأ)، والملاحظات بخلفية خفيفة */
+.pxapp .pk-c .pq-b li>b,.pxapp .pk-c .pq-al dt{color:var(--ct)}
+.pxapp .pq-from{align-self:flex-start;padding:3px 10px;border-radius:5px;background:var(--cs);color:var(--ct);font-size:.74rem}
+.pxapp .pq-lab.pk-c{color:var(--ct);border-bottom-color:var(--ct)}
+.pxapp .pxm-q.pk-c .pxv{color:var(--ct)}
+.pxapp .pq-nt.pqn-w,.pxapp .pq-nt.pqn-i{padding:8px 11px;border-start-end-radius:8px;border-end-end-radius:8px}
+.pxapp .pq-nt.pqn-w{background:color-mix(in srgb,var(--urgent,#B0302A) 8%,transparent)}
+.pxapp .pq-nt.pqn-i{background:color-mix(in srgb,var(--pa-acc) 9%,transparent)}
+@media (prefers-color-scheme:dark){.pxapp .pq-nt.pqn-w{background:color-mix(in srgb,var(--urgent,#E08E80) 14%,transparent)}.pxapp .pq-nt.pqn-i{background:color-mix(in srgb,var(--pa-acc) 14%,transparent)}}
