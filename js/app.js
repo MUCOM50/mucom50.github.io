@@ -1190,7 +1190,7 @@ async function registerPush(force = false) {
   const vk = (S.pub && S.pub.vapidKey) || vapidKey;
   if (S.guest || DEMO || !vk || !("Notification" in window) || Notification.permission !== "granted") return false;
   const k = `mucom50.push.${S.user.uid}`;
-  const sig = `${S.profile.status}|${S.profile.mainGroup}|${S.profile.subgroup}${S.profile.role === "admin" ? "|ops" : ""}`; // إذا تغيّر الكروب أو القبول (أو صار أدمن: تنبيهات الإدارة) نعيد الاشتراك
+  const sig = `${S.profile.status}|${S.profile.mainGroup}|${S.profile.subgroup}${S.profile.role === "admin" ? "|ops" : ""}${S.profile.pushTest ? "|t" : ""}`; // إذا تغيّر الكروب أو القبول (أو صار أدمن: تنبيهات الإدارة) نعيد الاشتراك
   let o = null; try { o = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
   if (!force && o && o.v === 3 && o.sig === sig && Date.now() - o.at < 7 * 864e5) return true; // v3: كل جهاز يعيد التسجيل مرة وحدة حتى ينحسب بعدّاد الإشعارات
   try {

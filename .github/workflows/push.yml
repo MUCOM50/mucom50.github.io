@@ -120,12 +120,13 @@ jobs:
               ref.set({"topicsV2": True}, merge=True); print("migrated", len(toks), "tokens")
           # (ب) طابور الاشتراكات الجديدة (عادة فارغ = قراءة وحدة). نجمع الأجهزة ونشتركها دفعة وحدة لكل موضوع
           qs = list(db.collection("subq").limit(300).stream())
-          done, by, newu = [], {}, set()
+          done, by, newu, ptest = [], {}, set(), []
           for q in qs:
               d = q.to_dict() or {}; u = db.document(f"users/{d.get('uid', '-')}").get().to_dict()
               if not u or u.get("status") == "rejected": done.append(q); continue
               if not ok_user(u): continue   # ينتظر القبول
               for t in topics_for(u): by.setdefault(t, []).append(q.id)
+              if u.get("pushTest"): ptest.append((str(d.get("uid", "")), q.id))   # 🧪 جهاز من حسابات التجربة (نتأكد من القائمة تحت)
               done.append(q); newu.add(str(d.get("uid", "")))
           toks = sorted({t for L in by.values() for t in L})
           # 🔔 عدّاد بدون أسماء: منو فعّل الإشعارات (pushu/{uid} = وقت بس؛ لوحة الصحة تعدّها، وما تنقرا من أي تلفون)
@@ -150,6 +151,13 @@ jobs:
                               fcm_options=messaging.WebpushFCMOptions(link=SITE))))
                           ref.set({"opsWelcome": True}, merge=True); print("ops welcome sent")
                       except Exception as e: print("ops welcome failed", e)
+          if ptest:   # 🧪 نحفظ رمز الجهاز بـ ops/pushTest بس إذا صاحبه بقائمة التجربة (وثيقة سيرفر — ولا تلفون يقراها)
+              pref = db.document("ops/pushTest"); pd = pref.get().to_dict() or {}
+              allow, tk = set((pd.get("uids") or {}).values()), pd.get("toks") or {}
+              for uid, tok in ptest:
+                  if uid in allow: tk[uid] = ([t for t in tk.get(uid, []) if t != tok] + [tok])[-5:]
+              pref.set({"toks": tk, "tokAt": datetime.now(timezone.utc)}, merge=True)
+              print("test devices saved:", sum(1 for uid, _ in ptest if uid in allow))
           for q in done: q.reference.delete()
           if qs: print("queue", len(qs), "subscribed", len(toks))
           # (ج) إرسال التبليغات الجديدة للموضوع

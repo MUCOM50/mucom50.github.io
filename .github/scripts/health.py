@@ -245,7 +245,9 @@ for k in [k for k in alerts if k not in bad]:
     alerts.pop(k)
 
 if os.environ.get("TEST_ALERT"):  # يتأكد إن التنبيهات توصل
-    print("test alert sent:", notify("✅ تجربة: تنبيهات المنصة", "تنبيهات «صحة المنصة» والطلبات الجديدة صارت توصلك هنا كإشعار — بدون تلگرام.", tag="test"), "| admin device subscribed:", bool(ops.get("opsAt")))
+    # 🧪 التجربة توصل بس لحساب حسن وحساب أحمد جاسم (بالـ uid، مو لموضوع t_ops) — شوف push_test.py
+    import push_test
+    print("test alert:", push_test.report(push_test.send_test(db, messaging, "✅ تجربة: تنبيهات المنصة", "تنبيهات «صحة المنصة» والطلبات الجديدة توصلك هنا كإشعار. التجربة توصل بس إلك ولأحمد جاسم.")))
 lines = notes + list(alert_lines)
 quota = {k: n for k, n in groups.items() if k[0] == "quota"}
 # 🗣️ نفس تصنيف صفحة الصحة (js/health.js: explain): الإشعار بس للخلل اللي علينا؛ الباقي (نت ضعيف، رجع دخل، دخول بطيء…) يبين بالصفحة بلا إزعاج
