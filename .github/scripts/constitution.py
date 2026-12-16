@@ -191,7 +191,18 @@ def m21():
     nj = len(set(re.findall(r'@journey\("([a-z0-9_]+)"', t or "")))
     res(21, out, f"التجربة مربوطة بالنشر: {nj} رحلة بمتصفح حقيقي بحجم التلفون، و{len(JS)} ملف JS كلها بقائمتها")
 
-CHECKS = {1: m1, 2: m2, 4: m4, 5: m5, 7: m7, 8: m8, 9: m9, 11: m11, 15: m15, 18: m18, 20: m20, 21: m21}
+# م25 المحادثات ما تدوس على بعض: الشغل لازم مسحوب فوك آخر نسخة مرفوعة (النسخة اللي نقارن وياها لازم تكون بتاريخه)
+def m25():
+    if not BASE or set(BASE) == {"0"}:
+        return res(25, [], "", skip="ما اكو نسخة مرفوعة للمقارنة (ينفحص بالنشر)")
+    if BASE.startswith("origin/"): git("fetch", "-q", "origin")   # بالجلسة: آخر نسخة مرفوعة فعلاً، مو اللي سحبناها قبل ساعة
+    if git("cat-file", "-e", BASE + "^{commit}") is None:
+        return res(25, [], "", skip=f"النسخة {BASE} مو موجودة هنا")
+    if git("merge-base", "--is-ancestor", BASE, "HEAD") is None:
+        return res(25, [(".git", f"اكو شغل مرفوع ({BASE}) مو مسحوب فوقه — محادثة ثانية رفعت؟ اسحب بـ git pull --rebase وافحص على الكود المدموج")], "")
+    res(25, [], "الشغل مسحوب فوك آخر نسخة مرفوعة")
+
+CHECKS = {1: m1, 2: m2, 4: m4, 5: m5, 7: m7, 8: m8, 9: m9, 11: m11, 15: m15, 18: m18, 20: m20, 21: m21, 25: m25}
 problems = []
 auto = {n for n, mark, _ in ARTS if mark == "🤖"}
 for n in sorted(auto - CHECKS.keys()): problems.append(f"م{n} 🤖 بالدستور بس ماكو إله فحص بـ constitution.py — ضيف فحصه بنفس الـ commit")
