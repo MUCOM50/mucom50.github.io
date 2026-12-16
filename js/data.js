@@ -253,6 +253,16 @@ async function firebaseApi(firebaseConfig, opts = {}) {
       if (!(await M.isSupported())) throw new Error("unsupported");
       const messaging = M.getMessaging(app);
       const token = await M.getToken(messaging, { vapidKey, serviceWorkerRegistration: swReg });
+      // 🔔 المنصة مفتوحة قدامه؟ Firebase يسلّم الإشعار للصفحة وما يعرضه — نعرضه احنا (چان يضيع بصمت)
+      if (!self.__mucomFg) {
+        self.__mucomFg = true;
+        M.onMessage(messaging, (p) => {
+          const n = (p && p.notification) || {}, d = (p && p.data) || {};
+          if (!n.title && !d.title) return;
+          swReg.showNotification(n.title || d.title, { body: n.body || d.body || "", icon: n.icon || "icons/icon-192.png", badge: "icons/badge-96.png",
+            dir: "rtl", lang: "ar", tag: "fg-" + ((p && p.messageId) || Date.now()), data: { FCM_MSG: { data: d, notification: { click_action: (p && p.fcmOptions && p.fcmOptions.link) || "./" } } } }).catch(() => {});
+        });
+      }
       return token;
     }
   };

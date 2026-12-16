@@ -52,6 +52,8 @@ def send_test(db, messaging, title, body, tag="test"):
         bad = [t for t, x in zip(L, r.responses) if not x.success and type(x.exception).__name__ in ("UnregisteredError", "SenderIdMismatchError", "InvalidArgumentError")]
         if bad: dead[uid] = bad
         out[lab] = (len(L), r.success_count, True)
+        errs = [type(x.exception).__name__ for x in r.responses if not x.success]
+        if errs: print(f"{lab} failed:", ", ".join(errs))
     for uid, bad in dead.items():
         ref.update({f"toks.{uid}": [t for t in toks.get(uid, []) if t not in bad]})
     return out
