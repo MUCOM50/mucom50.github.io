@@ -43,7 +43,7 @@ def send_test(db, messaging, title, body, tag="test"):
     out, dead = {}, {}
     for lab, uid in uids.items():
         L = [t for t in (toks.get(uid) or []) if isinstance(t, str)][-5:]
-        if not L: out[lab] = (0, 0); continue
+        if not L: out[lab] = (0, 0, db.document(f"pushu/{uid}").get().exists); continue   # pushu = هل فعّل الإشعارات قبل بأي جهاز
         msgs = [messaging.Message(token=t, webpush=messaging.WebpushConfig(headers={"Urgency": "high", "TTL": "3600"},
                     notification=messaging.WebpushNotification(title=title, body=body, icon=SITE + "icons/icon-192.png", badge=SITE + "icons/badge-96.png",
                                                                tag=tag, renotify=True, direction="rtl", language="ar"),
@@ -51,13 +51,13 @@ def send_test(db, messaging, title, body, tag="test"):
         r = messaging.send_each(msgs)
         bad = [t for t, x in zip(L, r.responses) if not x.success and type(x.exception).__name__ in ("UnregisteredError", "SenderIdMismatchError", "InvalidArgumentError")]
         if bad: dead[uid] = bad
-        out[lab] = (len(L), r.success_count)
+        out[lab] = (len(L), r.success_count, True)
     for uid, bad in dead.items():
         ref.update({f"toks.{uid}": [t for t in toks.get(uid, []) if t not in bad]})
     return out
 
 def report(out):
-    return " | ".join(f"{LABEL.get(k, k)}: أجهزة {n}، وصل {ok}" for k, (n, ok) in out.items()) or "ماكو حسابات مضبوطة"
+    return " | ".join(f"{LABEL.get(k, k)}: أجهزة {n}، وصل {ok}" + ("" if n else f"، فعّل الإشعارات قبل: {'اي' if was else 'لا'}") for k, (n, ok, was) in out.items()) or "ماكو حسابات مضبوطة"
 
 if __name__ == "__main__":
     import firebase_admin
