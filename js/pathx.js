@@ -683,9 +683,9 @@ function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = nu
       ${secs ? `<p class="pk-tm" aria-live="off">⏱️ <b dir="ltr">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b></p>` : ""}
       <article class="px-li pk-sp pk-c"${lcv(it.t)}>${kind === "fc" ? `<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p><h4 class="pk-n big" dir="ltr">${esc(it.n)}</h4><p class="muted small">تذكّر قبل ما تقلب: شكلها بالعين، تحت المجهر، السبب، والفخ.</p>`
         : `${descBox(it, true, true)}<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 ×${it._h}</span>` : ""}</p><p class="stn-q" dir="ltr">${esc(askOf(it))}</p>`}
-        <div id="pk-a" hidden>${kind === "fc" ? ansHTML(it, true).replace(/<p class="stn-a"[^>]*>.*?<\/p>/, "") : descLater(it) + ansHTML(it)}</div></article>
+        <div id="pk-a" hidden>${kind === "fc" ? ansHTML(it, true).replace(/<p class="stn-a"[^>]*>.*?<\/p>/, "") : descLater(it) + ansHTML(it)}</div>
       ${kind === "fc" ? "" : `<div class="stn-ans"><textarea class="os-in stn-in" rows="1" dir="ltr" placeholder="Your answer (optional)"></textarea></div>`}
-      <div class="stn-act" id="pk-act"><button class="btn primary block" id="pk-show">${kind === "fc" ? "اقلب البطاقة" : "شوف الجواب"}</button><button class="btn ghost block" id="pk-skip">التالي</button></div>`, back, false, { focus: true });
+      <div class="stn-act" id="pk-act"><button class="btn primary block" id="pk-show">${kind === "fc" ? "اقلب البطاقة" : "شوف الجواب"}</button><button class="btn ghost block" id="pk-skip">التالي</button></div></article>`, back, false, { focus: true });
     bindFig(R);
     if (secs) TM = setInterval(() => { const l = Math.max(0, secs - Math.round((Date.now() - t0) / 1000)), e = $(".pk-tm b", R); if (e) e.textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, "0")}`; if (!l) { stopT(); toast("⏰ خلص الوقت"); end(); } }, 1000);
     $("#pk-skip", R).onclick = () => { i++; show(); };
