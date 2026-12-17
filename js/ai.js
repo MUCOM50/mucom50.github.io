@@ -6,7 +6,7 @@ import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } fro
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
 import { providersOf, callProvider, cooled, coolLeft, retryable, busyErr, withWait, GEM_FALLBACK, oaiBody } from "./aiproviders.js";
-import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker, COUNCIL_DAILY, GEMMA, isGemma, withTerms, absAnswer, blindKeep } from "./aibrain.js";
+import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker, COUNCIL_DAILY, GEMMA, isGemma, withTerms, absAnswer, blindKeep, pickPages } from "./aibrain.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -244,7 +244,8 @@ function md(t) {
   let h;
   if (MDX) h = MDX(t);
   else { h = esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m.replace(/\n/g, "")}</ul>`).replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>"); }
-  return h.replace(/\[\[\s*(?:lec\s*:\s*)?([\w-]{2,60})\s*\]\]/gi, (_, id) => { const l = (IDX?.lecs || []).find((x) => x.id === id); return l ? `<button class="ai-lec" data-lec="${esc(id)}">📄 ${esc(l.subjName)} · ${esc(l.section ? l.section + " · " : "")}${esc(l.title)}</button>` : ""; });
+  return h.replace(/\[\[\s*p\s*:\s*([\w-]{2,60})\s*:\s*(\d{1,3})\s*\]\]/gi, (_, id, n) => ((IDX?.lecs || []).some((x) => x.id === id) ? `<button class="ai-lec ai-pg" data-pg="${esc(id)}:${+n}" aria-label="افتح الصفحة ${+n} بالملزمة">📄 ص ${+n}</button>` : ""))   // 📄 صفحة الملزمة (م16)
+    .replace(/\[\[\s*(?:lec\s*:\s*)?([\w-]{2,60})\s*\]\]/gi, (_, id) => { const l = (IDX?.lecs || []).find((x) => x.id === id); return l ? `<button class="ai-lec" data-lec="${esc(id)}">📄 ${esc(l.subjName)} · ${esc(l.section ? l.section + " · " : "")}${esc(l.title)}</button>` : ""; });
 }
 
 const tms = (x) => (x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : +new Date(x))) || 0;
@@ -275,17 +276,26 @@ ${rel.map(lecLine).join("\n") || "ماكو محاضرة تطابق كلمات ا
     const ctx = await Promise.all([ttContext(), examsContext(), import("./study.js").then((m) => m.studyContext())].map((x) => x.catch(() => "")));   // الغيابات تنجاوب بالتلفون (م3)
     out += `\n\n[المواعيد القادمة]\n${ev || "ماكو"}\n\n[التبليغات — عناوين بس]\n${an || "ماكو"}\n\n${ctx.filter(Boolean).join("\n\n")}`;
   }
-  // 📚 من ملازم الدفعة نفسها: خلاصة أقرب محاضرتين للسؤال (المحفوظة بالتلفون أول؛ قراءتين بالكثير وتنحفظ)
+  // 📚 من ملازم الدفعة نفسها (أقرب محاضرتين للسؤال): 📄 نص صفحات الملزمة أول — اللي نزلت بـ«دفتري» (بالتلفون، بلا تنزيل وبلا ذكاء اصطناعي، م16)،
+  //    وإذا ماكو: الخلاصة (المحفوظة بالتلفون أول؛ قراءتين بالكثير وتنحفظ)
   const src = [];
   if (intent !== "plat") {
     const LA = await import("./lecai.js").catch(() => null);
+    if (LA) for (const l of rel.slice(0, 4)) {
+      if (src.length >= 2) break;
+      const P = await LA.pagesOf(l).catch(() => null), pg = P ? pickPages(P, q, src.length ? 3000 : 4500) : [];
+      if (pg.length) src.push({ l, pg });
+    }
     // سؤال دراسي: نجيب الخلاصة حتى لو تحتاج قراءة؛ سؤال مخلوط: بس المحفوظة بالتلفون (صفر قراءات)
     const local = (l) => { if (LS("mucom50.mdg." + l.id)) return true; try { const c = JSON.parse(LS("mucom50.dg." + l.id) || "null"); return !!(c && c.t > (l.ai || 0)); } catch { return false; } };
-    const cand = rel.filter((l) => intent === "study" ? (l.ai || local(l)) : local(l)).slice(0, 2);
-    for (const l of cand) { const d = LA && (await LA.getDigest(l).catch(() => null)); if (d && d.text) src.push({ l, t: excerpt(d.text, q, cand.length > 1 ? 3200 : 5000) }); }
-    if (src.length) out += `\n\n=== من ملازم الدفعة (المرجع الأول للجواب) ===\n${src.map(({ l, t }) => `### ${l.subjName} · ${l.title} [[lec:${l.id}]]\n${t}`).join("\n\n")}`;
+    const cand = rel.filter((l) => !src.some((x) => x.l === l) && (intent === "study" ? (l.ai || local(l)) : local(l))).slice(0, 2 - src.length);
+    for (const l of cand) { const d = LA && (await LA.getDigest(l).catch(() => null)), pg = d && d.exact ? pickPages(d.pages, q, 3000) : [];
+      if (pg.length) src.push({ l, pg }); else if (d && d.text && !d.exact) src.push({ l, t: excerpt(d.text, q, cand.length > 1 ? 3200 : 5000) }); }
+    if (src.length) out += `\n\n=== من ملازم الدفعة (المرجع الأول للجواب) ===\n${src.map((x) => x.pg
+      ? x.pg.map(({ p, t }) => `### ${x.l.subjName} · ${x.l.title} · ص ${p} [[p:${x.l.id}:${p}]] — نص الملزمة نفسه\n${t}`).join("\n\n")
+      : `### ${x.l.subjName} · ${x.l.title} [[lec:${x.l.id}]] — خلاصة (مو نص الملزمة)\n${x.t}`).join("\n\n")}`;
   }
-  return { text: out, src: src.map((x) => x.l.id), srcText: src.map(({ l, t }) => `### ${l.title}\n${t}`).join("\n\n") };
+  return { text: out, src: src.map((x) => x.l.id), exact: src.some((x) => x.pg), srcText: src.map((x) => x.pg ? x.pg.map(({ p, t }) => `### ${x.l.title} · p.${p}\n${t}`).join("\n\n") : `### ${x.l.title}\n${x.t}`).join("\n\n") };
 }
 const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة المرحلة الثالثة بكلية الطب — الجامعة المستنصرية (بغداد). خبير بالطب وتدرّس مثل أشطر طالب سابق يشرح لصديقه.
 اللغة: لهجة عراقية طبيعية، وكل المصطلحات الطبية والعلمية بالإنكليزي.
@@ -293,6 +303,7 @@ const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة ا
 الدقة (أهم شي):
 - أسئلة المنصة (مواعيد، امتحانات، جدول، تبليغات، وين محاضرة): جاوب بس من «معلومات المنصة». التبليغات توصلك بعناوينها بس: إذا يريد تفاصيل تبليغ، اذكر عنوانه وگله يفتحه من التبليغات. إذا المعلومة مو موجودة گول بصراحة إنها مو موجودة بالمنصة وانصحه يسأل الممثلية من «الطلبات». لا تألّف تاريخ أو رقم أو اسم أبداً.
 - الأسئلة الدراسية: إذا اكو قسم «من ملازم الدفعة»، ابني جوابك عليه أول (هذا اللي يجي بامتحانهم) واذكر المحاضرة. أي معلومة تضيفها من معرفتك وهي مو بالملزمة حطها بعد «(من برّا الملزمة)».
+- الصفحات اللي عنوانها «— نص الملزمة نفسه» هي الملزمة حرفياً: انقل المصطلح منها مثل ما مكتوب بالضبط، وبعد كل معلومة منها حط رمز صفحتها [[p:ID:رقم]] مثل ما بعنوانها (يصير زر «📄 ص» يفتح الصفحة). الخلاصة مو نص الملزمة — لا تحط إلها رمز صفحة.
 - لا تألّف جرعات أو نسب أو قيم مختبرية. إذا مو متأكد گول «مو متأكد» بدل ما تخمّن. فرّق بين الحقيقة والاستنتاج.
 - قبل ما ترسل، راجع بسرّك: هل كل mechanism ودواء وتصنيف صحيح ومطابق للملزمة؟
 
@@ -391,7 +402,8 @@ export async function openAssistant(prefill = "") {
   const bub = (m, i) => `<div class="msg ${m.role}" data-i="${i}"${m.role === "model" && m.st ? " data-ai" : ""}>${m.role === "user" ? `${m.img ? `<span class="ai-imgtag">📷 صورة</span>` : ""}${esc(m.text)}` : md(m.text)}${m.role === "model" && m.via ? `<small class="ai-via">${esc(m.via)}</small>` : ""}${m.rev ? revHTML(m.rev) : ""}</div>`;
   // يحدّث فقاعة وحدة بس (حتى ما يخرب جواب ثاني ديطلع هسة)
   const redraw = (m) => { const i = chat.indexOf(m), el = log.querySelector(`.msg[data-i="${i}"]`); if (i < 0 || !el) return; el.outerHTML = bub(m, i); wire(log.querySelector(`.msg[data-i="${i}"]`) || log); };
-  const wire = (el) => $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
+  const wire = (el) => { $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
+    $$("[data-pg]", el).forEach((x) => (x.onclick = async () => { const [id, n] = x.dataset.pg.split(":"), l = (IDX?.lecs || []).find((y) => y.id === id); if (l) (await import("./lecai.js")).openPage(l, +n, l.subjName); })); };   // 📄 الصفحة بـ«دفتري»
   const draw = () => {
     log.innerHTML = chat.length ? chat.map((m, i) => bub(m, i)).join("")
       : `<div class="msg model">هلا 👋 اسألني عن محاضرة، امتحان، تبليغ… أو خلّيني أشرحلك شي من المنهج. أگدر أقرا ملازمكم، وتگدر تصوّرلي سؤال أو سلايد 📷</div>`;
@@ -447,7 +459,7 @@ export async function openAssistant(prefill = "") {
         if (LAST.cut) ans += "\n\n_(الجواب طويل وانگطع — اكتب «كمّل» حتى أكمّل)_";
         const check = !pic && !LAST.cut && worthCheck(intent, ans) && (await councilOn());
         if (first && intent === "study" && !LAST.cut && !check) ansPut(localStorage, key, ans);
-        if (C.src.length) via = `📚 من ملازم الدفعة`;
+        if (C.src.length) via = C.exact ? "📄 من صفحات ملزمتك" : "📚 من خلاصة ملازم الدفعة";
         if (check) rev = { st: "run", q, src: C.srcText, key: first && intent === "study" ? key : "", model: LAST.model || "" };
       }
       chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية.", via, rev, st: ans && (intent !== "plat" || pic) ? 1 : undefined });   // st = جواب دراسي ← سطر «الملزمة أصح» (م16)

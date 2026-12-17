@@ -6243,3 +6243,4 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 [data-ai]::after{content:"✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح";display:block;margin-top:10px;font-size:.68rem;line-height:1.45;color:var(--muted);font-weight:400;font-style:normal;letter-spacing:0;text-align:start;direction:rtl;white-space:normal}
 .msg[data-ai]::after{margin-top:6px}
 .qz[data-ai] .qz-x{white-space:pre-line}
+.ai-pg{margin:0 3px;padding:2px 8px;font-size:.75rem;vertical-align:baseline;border-radius:8px}

@@ -1709,7 +1709,7 @@ def j_zone(B, ctx):
     p2.click("#sheet-root.open #zev-off", "«رجّع اليوم العادي»"); p2.wait("!document.querySelector('#sheet-root.open') && !document.querySelector('#zx-ms').hidden && document.querySelector('#zx-eve #zev-on')", 8, "«رجّع اليوم العادي» ما رجّع «المهمة الجاية»")
     p2.errors("ليلة الامتحان")
 
-@journey("ai", "🧠 «اسأل المنصة»: الغيابات تنجاوب بالتلفون بلا ذكاء اصطناعي وما توصل وياه (م3)، والجواب الدراسي يوصل ويا قاعدة «أمانة المصطلحات» وتحته «الملزمة أصح» (م16)")
+@journey("ai", "🧠 «اسأل المنصة»: الغيابات تنجاوب بالتلفون بلا ذكاء اصطناعي وما توصل وياه (م3)، والجواب الدراسي يوصل ويا قاعدة «أمانة المصطلحات» وتحته «الملزمة أصح» (م16)، ونص صفحات الملزمة من الـ PDF ← «📄 ص N» يفتحها بدفتري")
 def j_ai(B, ctx):
     p = Page(B, ctx); login(p, "student")
     p.js("(async () => { (await import('/js/ai.js')).openAssistant(); return 1; })()")
@@ -1727,6 +1727,16 @@ def j_ai(B, ctx):
     if not any("TERM FIDELITY" in x for x in p.ai_posts[n1:]): raise TrialError("قاعدة «أمانة المصطلحات» ما وصلت ويا الطلب (م16)")
     if "الملزمة أصح" not in (p.js("getComputedStyle(document.querySelector('#ai-log .msg.model[data-ai]'), '::after').content") or ""): raise TrialError("سطر «الملزمة أصح» ما طلع تحت الجواب الدراسي (م16)")
     p.no_scroll("المساعد"); p.shot("ai_chat")
+    # 📄 «الجواب من صفحة الملزمة» (م16): نص الـ PDF اللي نزل بـ«دفتري» ← أقرب صفحة للسؤال ← «📄 ص N» يفتحها بـ«دفتري»
+    b64 = base64.b64encode(trial_pdf()).decode(); lec = dc_lec(DC_FID, "pg1")
+    p.js(f"(async () => {{ const DB = await import('/js/inkdb.js'); const b = Uint8Array.from(atob('{b64}'), (c) => c.charCodeAt(0)); await DB.put('pdf', 'd:{DC_FID}', {{ b: new Blob([b], {{ type: 'application/pdf' }}), n: b.length, t: 'Trial', at: Date.now() }}); return 1; }})()")
+    r = p.js(f"""(async () => {{ const LA = await import('/js/lecai.js'), B = await import('/js/aibrain.js'); const P = await LA.pagesOf({json.dumps(lec)}); if (!P) return 'no pages';
+      const pg = B.pickPages(P, 'item T2 trial answer'), d = await LA.getDigest({json.dumps(lec)});
+      return JSON.stringify({{ n: P.length, hit: pg.length && pg[0].p === 1 && pg[0].t.includes('T2 is the trial answer'), exact: !!(d && d.exact && d.text.includes('--- page 1 ---')) }}); }})()""")
+    if r != json.dumps({"n": 1, "hit": True, "exact": True}, separators=(",", ":")): raise TrialError(f"صفحات الملزمة ما انقرت من الـ PDF ({r})")
+    p.js(f"(async () => {{ (await import('/js/lecai.js')).openPage({json.dumps(lec)}, 1, 'Trial subject'); return 1; }})()")
+    p.wait("document.querySelector('.rdr canvas')", 20, "«📄 ص 1» ما فتح الملزمة بدفتري")
+    p.errors("المساعد وصفحات الملزمة")
 
 @journey("px", "🔬 خانة امتحان الأمراض العملي: بطاقة «مهم هسة» والزون ← الخانة (الجاهزية والخطوة الجاية) ← المختبر ← «اقرأ المختبر» (الفكرة الكبيرة، الحالات بترتيبها، الجداول، فهمتها، خبّي الأجوبة) ← Spot (الغلط يرجع) ← البطاقات ← قارن وميّز و«هاي لو هاي؟» ← المهم بس ← جولة سريعة ← الخطة ← تفاصيل الامتحان ← Short essay (← دفتر أغلاطي) ← اللي ما عرفتها ← ⭐ Commons (أسئلة السنوات: تمرين، اقرأها كلها، الحالة وأسئلتها، الورقة بالقاعة · الحالات الشائعة) ← تمارين سريعة ← راجع أغلاطك ← 🏛️ قاعة الامتحان (12 سؤال على الداتا شو: 8 Histo + 4 Hemato، تتبدّل وحدها، طلعة ورجعة، تسليم) ويا «🤖 صحّحلي» و«على راحتي» والنسخة البسيطة ← من «مادة الامتحان»، والبطاقة تختفي 2 الظهر")
 def j_px(B, ctx):

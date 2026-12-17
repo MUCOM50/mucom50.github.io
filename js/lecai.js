@@ -36,7 +36,48 @@ export async function saveDigest(l, d) {
   LS("mucom50.dg." + l.id, { t: Date.now(), d: { text: d.text } });
   audit("lec_digest", l.id, l.title);
 }
+/* ---------- 📄 صفحات الملزمة نفسها (م16 — «الجواب من صفحة الملزمة»، حسن 17/12) ----------
+   • النص يطلع من الـ PDF بالتلفون (pdf.js، بلا ذكاء اصطناعي): من ملف الملزمة اللي نزل بـ«دفتري» (inkdb «pdf»)، أو ينزل من Drive بس إذا الطالب طلب (fetch)
+   • ينحفظ بالتلفون (IndexedDB mucom50-ai، 30 يوم) — الملزمة المصوّرة (بلا نص) = null ← الخلاصة. صفر قراءات Firebase */
+let PDB = null;
+const pdb = () => PDB || (PDB = new Promise((res, rej) => { const r = indexedDB.open("mucom50-ai", 1); r.onupgradeneeded = () => r.result.createObjectStore("pg"); r.onsuccess = () => res(r.result); r.onerror = () => { PDB = null; rej(r.error); }; }));
+const ptx = (mode, fn) => pdb().then((d) => new Promise((res) => { const t = d.transaction("pg", mode), q = fn(t.objectStore("pg")); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => res(null); }));
+const PG_MAX = 26000;   // أكثر من 26 ألف حرف = طويلة على أدوات المحاضرة كلها (تبقى لأسئلة المساعد بصفحاتها)
+const handOf = (R, l) => (l.links || []).find((x) => x && R.readable(x.url, x.label || ""));
+export async function pagesOf(l, { fetch = false } = {}) {
+  const R = await import("./reader.js"), lk = handOf(R, l), fid = lk && R.driveId(lk.url); if (!fid) return null;
+  const k = "d:" + fid, c = await ptx("readonly", (s) => s.get(k)).catch(() => null);
+  if (c && Date.now() - c.at < 30 * 864e5) return c.n ? c.p : null;
+  let bytes = null;
+  const DB = await import("./inkdb.js");
+  if ((await DB.keys("pdf").catch(() => [])).includes(k)) bytes = await R.cached(k).catch(() => null);
+  if (!bytes && fetch && !isOff()) bytes = await R.handoutBytes(fid, l.title || "", isStaff()).catch(() => null);
+  if (!bytes) return null;
+  const { doc } = await (await import("./inkpdf.js")).open(bytes), out = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const pg = await doc.getPage(i), tc = await pg.getTextContent();
+    out.push(tc.items.map((x) => (x.str || "") + (x.hasEOL ? "\n" : " ")).join("").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim());
+    try { pg.cleanup(); } catch {}
+  }
+  try { doc.destroy(); } catch {}
+  const tot = out.join("").replace(/\s+/g, "").length, n = tot >= 60 && tot / Math.max(1, out.length) >= 25;   // مصوّرة (سكانر) = تقريباً بلا نص بكل صفحة
+  await ptx("readwrite", (s) => s.put({ p: out, n, at: Date.now() }, k)).catch(() => null);
+  return n ? out : null;
+}
+// 📄 «ص N» من جواب المساعد ← الملزمة تنفتح بـ«دفتري» على نفس الصفحة
+export async function openPage(l, n, subjName = "") {
+  const R = await import("./reader.js"), lk = handOf(R, l);
+  if (!lk) return toast("ملزمة هالمحاضرة مو PDF من Drive", "err");
+  return R.openHandout(l, lk.url, lk.label || "", { subjName: subjName || l.subjName || "", staff: isStaff(), page: +n || 0 });
+}
 export async function getDigest(l) {
+  // 📄 نص صفحات الملزمة نفسها أول (إذا نزلت بالتلفون وتنقرا وكلها تدخل) — المصطلح مثل ما مكتوب بالملزمة (م16)، والخلاصة بعدها
+  const P = await pagesOf(l).catch(() => null), PT = P ? (await import("./aibrain.js")).pagesText(P) : "";
+  if (PT && PT.length <= PG_MAX) return { text: PT, pages: P, exact: true };
+  const pd = await digestOnly(l);
+  return pd || (PT ? { text: PT.slice(0, PG_MAX), pages: P, exact: true, cut: true } : null);
+}
+async function digestOnly(l) {
   const mine = LS("mucom50.mdg." + l.id); // خلاصة شخصية إذا الطالب اختار الملف من تلفونه
   if (!l.ai && mine) return { text: mine.text, own: true };
   if (!l.ai) return null;
@@ -114,17 +155,25 @@ export async function openLectureAI(l, ctx = {}) {
   const b = openSheet(`<div class="lai"><div class="skel"></div></div>`, "full");
   let dg = await getDigest(l).catch(() => null);
   const ready = await import("./ai.js").then((m) => m.aiReady()).catch(() => false);
+  const hand = await import("./reader.js").then((R) => !!handOf(R, l)).catch(() => false);   // الملزمة PDF من Drive ← تنقرا صفحاتها
   const home = () => {
     const mine = store()[l.id] || {};
     $(".lai", b).innerHTML = `<div class="lai-hero"><span>🧠 المساعد الدراسي</span><h2 dir="auto">${esc(l.title)}</h2><p dir="auto">${esc(ctx.subjName || "")}${l.section ? " · " + esc(l.section) : ""}${l.number ? " · " + esc(numLabel(l)) : ""}</p>
-        <em class="${dg ? "ok" : "warn"}">${dg ? (dg.own ? "📄 مبني على الملف اللي اخترته" : "✓ قاري ملف المحاضرة") : "⚠️ بعده ما قاري الملف — الجواب من المعلومات العامة"}</em></div>
+        <em class="${dg ? "ok" : "warn"}">${dg ? (dg.exact ? "📄 يقرا صفحات ملزمتك نفسها" : dg.own ? "📄 مبني على الملف اللي اخترته" : "✓ قاري خلاصة ملف المحاضرة") : "⚠️ بعده ما قاري الملف — الجواب من المعلومات العامة"}</em></div>
       ${ready ? "" : `<div class="empty"><p>المساعد الذكي بعده ما مفعّل.</p></div>`}
-      ${!dg && ready ? `<div class="lai-src"><p class="small">حتى يكون الشرح من <b>ملزمتك بالضبط</b>:</p><div class="row-actions">${canPrep() ? `<button class="btn sm primary" id="la-prep">📄 خلي المساعد يقرا الملف (للكل)</button>` : ""}<button class="btn sm" id="la-mine">📄 اختار الملف من تلفوني</button></div>
+      ${!dg && ready ? `<div class="lai-src"><p class="small">حتى يكون الشرح من <b>ملزمتك بالضبط</b>:</p><div class="row-actions">${hand ? `<button class="btn sm primary" id="la-pg">📄 خليه يقرا صفحات الملزمة</button>` : ""}${canPrep() ? `<button class="btn sm primary" id="la-prep">📄 خلي المساعد يقرا الملف (للكل)</button>` : ""}<button class="btn sm" id="la-mine">📄 اختار الملف من تلفوني</button></div>
         ${canPrep() ? "" : `<p class="muted small">أو انتظر الكادر يجهّزها للدفعة كلها.</p>`}</div>` : ""}
+      ${dg && !dg.exact && hand && ready ? `<div class="lai-src"><p class="small">حتى يكون الشرح من <b>نص ملزمتك بالضبط</b> (المصطلح مثل ما مكتوب):</p><div class="row-actions"><button class="btn sm primary" id="la-pg">📄 خليه يقرا صفحات الملزمة</button></div></div>` : ""}
       <div class="lai-grid">${TOOLS.map((t) => `<button class="lai-t ${mine[t.k] ? "has" : ""}" data-k="${t.k}" ${ready ? "" : "disabled"}><i>${t.i}</i><strong>${t.n}</strong><small>${mine[t.k] ? "✓ محفوظ عندك" : t.d}</small></button>`).join("")}</div>
       <p class="muted small mt">كل اللي تولّده يبقى عندك بس، ومحد يشوفه غيرك. المساعد ممكن يغلط — المرجع هو الملزمة والدكتور.${dg && canPrep() ? ` <button class="lnk" id="la-redo">إعادة قراءة الملف</button>` : ""}</p>`;
     $$("[data-k]", b).forEach((x) => (x.onclick = () => run(TOOLS.find((t) => t.k === x.dataset.k))));
     const pr = $("#la-prep", b); if (pr) pr.onclick = () => prep(pr);
+    const pgb = $("#la-pg", b); if (pgb) pgb.onclick = async () => {   // 📄 ينزّل الملزمة (إذا مو نازلة بـ«دفتري») ويقرا نص صفحاتها بالتلفون
+      pgb.disabled = true; const t0 = pgb.textContent; pgb.textContent = "⏳ ينزّل الملزمة ويقراها…";
+      const P = await pagesOf(l, { fetch: true }).catch(() => null);
+      if (P) { dg = await getDigest(l).catch(() => dg); toast("📄 صار يقرا صفحات ملزمتك ✓"); return home(); }
+      toast(isOff() ? "📶 يحتاج نت أول مرة" : "ما گدرت أقرا نص الملزمة (يمكن مصوّرة أو النت ضعيف) — يبقى على الخلاصة", "err"); pgb.disabled = false; pgb.textContent = t0;
+    };
     const rd = $("#la-redo", b); if (rd) rd.onclick = () => prep(rd, true);
     const mn = $("#la-mine", b); if (mn) mn.onclick = async () => {
       const f = await pickPdf(); if (!f) return;

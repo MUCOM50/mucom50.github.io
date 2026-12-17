@@ -164,7 +164,7 @@ export const handoutBytes = (fid, title = "", staff = false, onP = () => {}) => 
 export function openHandout(l, url, label = "", ctx = {}) {
   const fid = driveId(url); if (!fid) { window.open(url, "_blank", "noopener"); return; }
   const key = "d:" + fid, title = l.title || label || "الملزمة";
-  return open({ key, kind: "handout", title, sub: [ctx.subjName, label].filter(Boolean).join(" · "), url, lecId: l.id, subj: ctx.subjName || "", load: handoutLoader(key, fid, title, ctx.staff) });
+  return open({ key, kind: "handout", title, sub: [ctx.subjName, label].filter(Boolean).join(" · "), url, lecId: l.id, subj: ctx.subjName || "", page: +ctx.page || 0, load: handoutLoader(key, fid, title, ctx.staff) });   // page: «📄 ص N» من المساعد (ai.js)
 }
 export function openNotebook(l, ctx = {}) {
   return open({ key: "nb:" + l.id, kind: "notebook", title: l.title || "دفتري", sub: ["دفتر المحاضرة", ctx.subjName].filter(Boolean).join(" · "), lecId: l.id, subj: ctx.subjName || "", paper: "lined" });
@@ -208,7 +208,7 @@ export const imgResolver = (key) => async (src) => { const r = await DB.get("img
 let R = null, CLIP = null;
 async function open(src) {
   await css();
-  if (R && R.src.key === src.key && !R.closing) return;
+  if (R && R.src.key === src.key && !R.closing) { const p = src.page && R.ready && R.pages.find((x) => x.id === "p" + (src.page - 1)); if (p) R.sc.scrollTop = p.el.offsetTop - 8 * R.zoom; return; }
   const prev = R;
   if (prev) close(true, prev, true);
   const el = document.createElement("div"); el.className = "rdr"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "دفتري — " + src.title);
@@ -269,7 +269,7 @@ async function load(me) {
   if (R !== me) return;
   build(me);
   $(".rd-msg", me.el).innerHTML = "";
-  const pg = me.rec.last && me.pages.find((p) => p.id === me.rec.last);
+  const pg = (me.src.page && me.pages.find((p) => p.id === "p" + (me.src.page - 1))) || (me.rec.last && me.pages.find((p) => p.id === me.rec.last));   // «📄 ص N» أول، وإلا آخر صفحة وگفت بيها
   if (pg) me.sc.scrollTop = pg.el.offsetTop - 8 * me.zoom;
   me.ready = true; onScroll(); tools(); playerBtn(); hint();
 }

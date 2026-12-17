@@ -79,6 +79,19 @@ export function blindKeep(qs, d) {
   return { keep, drop: qs.length - keep.length, checked: true };
 }
 
+/* ---------- 📄 صفحات الملزمة نفسها (م16): الأقرب للسؤال، بترتيبها بالملزمة، ضمن حد الحروف ---------- */
+// pages: [نص صفحة 1، نص صفحة 2…] (من lecai.pagesOf) ← [{ p: رقم الصفحة، t: نصها }]
+export function pickPages(pages, q, max = 4500, n = 3) {
+  const ws = words(q); if (!ws.length || !Array.isArray(pages)) return [];
+  const sc = pages.map((t, i) => { const x = norm(t); return { p: i + 1, t: String(t || ""), s: ws.reduce((a, w) => a + (x.includes(w) ? (w.length > 3 ? 2 : 1) : 0), 0) }; })
+    .filter((x) => x.s > 0 && x.t.length > 30).sort((a, b) => b.s - a.s || a.p - b.p);
+  const out = []; let len = 0;
+  for (const x of sc) { if (out.length >= n) break; const t = x.t.length > max ? x.t.slice(0, max) : x.t; if (out.length && len + t.length > max) continue; out.push({ p: x.p, t }); len += t.length; }
+  return out.sort((a, b) => a.p - b.p);
+}
+// الملزمة كلها بعلامة لكل صفحة (لأدوات المحاضرة)
+export const pagesText = (pages) => (pages || []).map((t, i) => (String(t || "").trim() ? `--- page ${i + 1} ---\n${String(t).trim()}` : "")).filter(Boolean).join("\n\n");
+
 /* ---------- ذاكرة الأجوبة (بالتلفون) ---------- */
 // نفس السؤال الدراسي (بنفس الملازم) يرجع جوابه فوراً بدون ما ياكل من حصة اليوم
 const AK = "mucom50.aians", AMAX = 40, ATTL = 3 * 864e5;

@@ -156,4 +156,12 @@ await t("أسئلة الذكاء الاصطناعي: اللي النموذج ا�
   assert.equal(B.blindKeep(qs, null).checked, false); assert.equal(B.blindKeep(qs, [-1]).keep.length, 3);
   assert.deepEqual(B.blindDisagree(qs, '{"answers":[0,2,2]}'), [-1, 2, -1]);
 });
+await t("📄 صفحات الملزمة: الأقرب للسؤال بترتيبها، وضمن الحد", () => {
+  const P = ["Cover page", "Inflammation: acute inflammation is the early response; vascular changes first. " + "x".repeat(40), "Chronic inflammation: granuloma forms; usually caused by TB. " + "y".repeat(40), "Unrelated text about lab rules. " + "z".repeat(40)];
+  const r = B.pickPages(P, "شنو granuloma بال chronic inflammation؟");
+  assert.equal(r[0].p, 2); assert.ok(r.some((x) => x.p === 3)); assert.ok(r.every((x, i) => !i || r[i - 1].p < x.p), "page order kept");
+  assert.equal(B.pickPages(P, "pharmacokinetics").length, 0); assert.equal(B.pickPages(null, "x").length, 0);
+  assert.ok(B.pickPages(["a ".repeat(3000) + "granuloma", "granuloma " + "b ".repeat(3000)], "granuloma", 4000).reduce((n, x) => n + x.t.length, 0) <= 4000 + 6000);
+  assert.equal(B.pagesText(["One", "", "Three"]), "--- page 1 ---\nOne\n\n--- page 3 ---\nThree");
+});
 console.log(`\n${pass} فحص نجح`);
