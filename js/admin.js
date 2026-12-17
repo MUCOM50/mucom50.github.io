@@ -481,17 +481,18 @@ async function secDrafts() {
 const ACT = { grade_edit: "تعديل درجة", approve: "قبول", reject: "رفض", user_edit: "تعديل حساب", user_delete: "حذف حساب", ann_create: "نشر تبليغ", ann_edit: "تعديل تبليغ", ann_delete: "حذف تبليغ", ann_pin: "تثبيت", ctl_switch: "🎛️ مفتاح", ctl_note: "🎛️ شريط تنبيه", ctl_auto: "🎛️ أتمتة", ctl_job: "🎛️ أمر مجدول", ctl_exam: "🎛️ جدول الامتحانات", roster_import: "استيراد القائمة", roster_clear: "مسح القائمة", card_create: "بطاقة جديدة", card_delete: "حذف بطاقة", poll_create: "استبيان", poll_delete: "حذف استبيان", event_create: "موعد", event_edit: "تعديل موعد", event_delete: "حذف موعد", ticket_update: "رد على طلب", lecture_create: "محاضرة جديدة", lecture_edit: "تعديل محاضرة", lecture_delete: "حذف محاضرة", lecture_import: "استيراد محاضرات", site_edit: "تعديل الصفحة الرئيسية", subject_create: "إضافة مادة", subject_delete: "حذف مادة", settings: "الإعدادات" };
 // 🧠 «العقل»: يفتح مجسمه (/brain/ — صفحة مستقلة، المفتاح بالتلفون من رابط الإشعار) أو يطلب الرابط من جديد (config/public.brainAsk ← auto.py يدزه خلال نص ساعة)
 function secBrain(el) {
-  let has = false; try { has = !!localStorage.getItem("mucom50.brainKey"); } catch {}
+  const pk = S.profile && S.profile.brainKey;   // العقل يكتب المفتاح بحسابك (brain.py) ← ينحفظ بالتلفون
+  let has = false; try { if (typeof pk === "string" && /^[A-Za-z0-9_-]{43}$/.test(pk)) localStorage.setItem("mucom50.brainKey", pk); has = !!localStorage.getItem("mucom50.brainKey"); } catch {}
   el.innerHTML = `<div class="card-pad">
-    <p>${has ? "🔑 مفتاح العقل محفوظ بهالتلفون." : "🔒 مفتاح العقل بعده مو بهالتلفون — يوصلك بإشعار «🧠 العقل جاهز»: افتحه مرة وحدة وينحفظ."}</p>
+    <p>${has ? "🔑 مفتاح العقل محفوظ بهالتلفون — يفتحلك النسخة الكاملة." : "⏳ مفتاح العقل بعده ما وصل لحسابك — يوصل وحده خلال نص ساعة. إذا طوّل، دوس «ابعثه مرة ثانية»."}</p>
     <p class="muted small">المجسم: العقل بالنص، والأجزاء حواليه بألوان (أخضر زين · أصفر يراقبه · أحمر يحتاجك)، والدستور حلقة تضوي وقت الفحص، وتحتها «آخر شي سوّاه» و«قائمة التطوير». يتحدّث كل نص ساعة.</p>
     <a class="btn primary block mt" href="/brain/" target="_blank" rel="noopener">🧠 افتح العقل</a>
-    <button class="btn block mt" id="brn-ask">📨 ابعثلي الرابط مرة ثانية</button>
-    <p class="muted small mt">يوصل خلال نص ساعة لتلفونك وتلفون أحمد بس.</p></div>`;
+    <button class="btn block mt" id="brn-ask">📨 ابعثه مرة ثانية</button>
+    <p class="muted small mt">المفتاح يوصل لحسابك وحساب أحمد بس، والمنصة تحفظه بتلفونكم وحدها.</p></div>`;
   const b = $("#brn-ask", el);
   b.onclick = async () => {
     b.disabled = true;
-    try { await S.api.set("config/public", { brainAsk: Date.now() }, true); toast("انطلب ✓ — الرابط يوصلك خلال نص ساعة"); }
+    try { await S.api.set("config/public", { brainAsk: Date.now() }, true); toast("انطلب ✓ — المفتاح يوصلك خلال نص ساعة"); }
     catch (er) { b.disabled = false; toast("ما انطلب: " + (er.code || er.message), "err"); }
   };
 }

@@ -959,7 +959,9 @@ def j_brain(B, ctx):
     p.wait("document.body.dataset.st === 'kid'", 15, "مفتاح غلط ما طلّع رسالة"); p.errors("العقل بمفتاح غلط")
     p.click("#note #forget", "«انسَ المفتاح»"); p.wait("document.body.dataset.st === 'watch' && !localStorage.getItem('mucom50.brainKey')", 10, "«انسَ المفتاح» ما رجّع المشاهدة")
     q = Page(B, ctx); login(q, "rep"); q.click('[data-tab="admin"]', "الإدارة"); view_ready(q, "الإدارة")
+    K2 = "B" * 43; q.js(f"(async () => {{ const st = await import('/js/state.js'); localStorage.removeItem('mucom50.brainKey'); st.S.profile.brainKey = '{K2}'; return 1; }})()")   # المفتاح اللي يكتبه العقل بحسابه
     q.click('[data-sec="brain"]', "قسم «🧠 العقل» بالإدارة"); q.wait("document.querySelector('#view #brn-ask') && document.querySelector('#view a[href=\"/brain/\"]')", 10, "قسم العقل ما انفتح")
+    if q.js("localStorage.getItem('mucom50.brainKey')") != K2: raise TrialError("مفتاح العقل اللي بالحساب ما انحفظ بالتلفون")
     q.click("#view #brn-ask", "«ابعثلي الرابط»"); q.wait("document.body.innerText.includes('انطلب')", 10, "طلب الرابط ما انكتب")
     q.no_scroll("قسم العقل"); q.shot("brain_admin"); q.errors("قسم العقل بالإدارة")
 

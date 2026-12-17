@@ -29,7 +29,8 @@ def key_of(sa):
     if not pk: return None, ""
     k = hmac.new(pk.encode(), b"mucom50-brain-v1", hashlib.sha256).digest()
     return k, hashlib.sha256(k).hexdigest()[:8]
-def link_of(k): return SITE + "brain/#k=" + base64.urlsafe_b64encode(k).decode().rstrip("=")
+def kstr(k): return base64.urlsafe_b64encode(k).decode().rstrip("=")
+def link_of(k): return SITE + "brain/#k=" + kstr(k)
 def seal(obj, k, kid):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     iv = os.urandom(12)
@@ -322,7 +323,10 @@ class Brain:
         st = think(self.prev, self.eye, self.dep, self.law, pub, exams, self.now, req)
         st["kid"] = self.kid; mem = st["mem"]
         ask = int((pub or {}).get("brainAsk") or 0)
-        if db is not None and (mem.get("link") != self.kid or ask > int(mem.get("linkAt") or 0)):   # 🔑 أول مرة، أو المفتاح تبدّل، أو انطلب من الإدارة
+        again = ask > int(mem.get("linkAt") or 0)
+        # 🔑 المفتاح بحساب حسن وأحمد نفسه (users/{uid}.brainKey): المنصة تنقله لتلفوناتهم وحدها (app.js) — ما يعتمد على دوسة الإشعار
+        if db is not None and (mem.get("prof") != self.kid or again) and put_keys(db, kstr(self.k)): mem["prof"] = self.kid
+        if db is not None and (mem.get("link") != self.kid or again):   # 🔔 إشعار «العقل جاهز»: أول مرة، أو المفتاح تبدّل، أو انطلب من الإدارة
             if send_link(db, messaging, link_of(self.k)):
                 mem.update(link=self.kid, linkAt=int(time.time() * 1000))
                 st["ev"].insert(0, {"at": st["at"], "p": "brain", "k": "info", "t": "🔑 دزّ رابط المجسم لتلفونات حسن وأحمد"})
@@ -338,6 +342,12 @@ class Brain:
         print(f"🧠 {st['mood']} · " + " ".join(f"{p}:{P[p]['lvl']}" for p in PARTS) + f" · قائمة {len(st['todo'])} · اليوم صلّح {st['day']['fix']} واحتاج {st['day']['need']}")
         return st
 
+def put_keys(db, k):   # للحسابين بس (ops/pushTest) — بلا أسماء بالسجل
+    try:
+        uids = (db.document("ops/pushTest").get().to_dict() or {}).get("uids") or {}
+        for uid in uids.values(): db.document(f"users/{uid}").set({"brainKey": k}, merge=True)
+        print("🔑 المفتاح بحسابات:", " · ".join(sorted(uids)) or "ماكو"); return bool(uids)
+    except Exception as e: print("🔑 الحسابات:", type(e).__name__); return False
 def send_link(db, messaging, url):   # للحسابين بس (ops/pushTest) — الرابط ما ينطبع
     try:
         import push_test

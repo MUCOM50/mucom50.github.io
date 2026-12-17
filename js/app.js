@@ -118,7 +118,7 @@ setInterval(pressBar, 30e3);
         if (!p && (isOff() || (meta && meta.fromCache))) { const c = lsGet(pk); if (c) p = c; } // 📴 النسخة المحفوظة بدل ما يطلعله التسجيل
         tries = 0; S.bootErr = false;
         const prev = S.profile;
-        S.profile = p; lsSet(pk, p);
+        S.profile = p; lsSet(pk, p); brainKey(p);
         if (p && (!prev || prev.role !== p.role || prev.status !== p.status || prev.code !== p.code)) startFeed();
         render();
         if (p && !prev) import("./diag.js").then((m) => m.flush()).catch(() => {}); // مشاكل الدخول المحفوظة ← صفحة الصحة
@@ -697,8 +697,15 @@ addEventListener("hashchange", routeHash);
 // رسالة من الـ service worker لما ينضغط إشعار والتطبيق مفتوح
 navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (e) => {
   const d = e.data || {}; if (d.type !== "open" || !d.link) return;
-  try { const u = new URL(d.link, location.href); if (u.hash) { location.hash = u.hash; } } catch {}
+  try { const u = new URL(d.link, location.href);
+    if (u.pathname.startsWith("/brain/")) { const m = u.hash.match(/k=([A-Za-z0-9_-]{43})/); if (m) brainKey({ pushTest: true, brainKey: m[1] }); location.href = "/brain/"; return; }   // 🧠 رابط العقل: صفحته المستقلة، مو داخل المنصة
+    if (u.hash) { location.hash = u.hash; } } catch {}
 });
+// 🧠 مفتاح مجسم «العقل» (حسن وأحمد بس): العقل يكتبه بحسابهم (users/{uid}.brainKey — brain.py) ← ينحفظ بالتلفون، وصفحة /brain/ المستقلة تقراه
+function brainKey(p) {
+  const k = p && (p.pushTest === true || (p.role === "admin" && p.code === "V1")) && p.brainKey;
+  if (typeof k === "string" && /^[A-Za-z0-9_-]{43}$/.test(k)) try { if (localStorage.getItem("mucom50.brainKey") !== k) localStorage.setItem("mucom50.brainKey", k); } catch {}
+}
 function updateBadge() {
   const b = $("#badge"); if (!b) return;
   const n = S.anns.filter((a) => visibleAnn(a) && isCurrent(a) && !knownAnn(a)).length;
