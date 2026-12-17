@@ -139,18 +139,53 @@ def seal_for(pub_b64, obj):   # نسخة المراجعة: X25519 (نفس فكر
     return {"epk": base64.b64encode(epk).decode(), "n": base64.b64encode(n).decode(), "c": base64.b64encode(c).decode()}
 
 # ---------- الملزمة ----------
-CODES = {}
-def drive_bytes(fid):
-    q = urllib.parse.quote(fid)
+# التنزيل (تصليح 17/12): المفتاح العام مقيّد بموقع المنصة، فمن GitHub (بلا عنوان موقع) رجع 403 كل ليلة من 13/12 — ولا ملزمة تجهّزت.
+# هسه طريقين: حساب الخدمة نفسه (SA) بصلاحية قراءة درايف بس، وإذا ما وصل للملف ← نفس طلب التلفون (المفتاح العام من صفحة المنصة، مثل inkpdf.js).
+# الطريق اللي يشتغل يصير أول لباقي التشغيلة. السجل: رمز Google وسببه بس (مثل 403:forbidden) — ولا ملف ولا رسالة.
+DRIVE, SITE = "https://www.googleapis.com/drive/v3/files/", "https://mucom50.github.io/"
+CODES, OKW, WAYS, _TOK = {}, {}, ["sa", "key"], {"t": "", "exp": 0.0}
+def _why(e):
+    code, r = str(getattr(e, "code", "") or type(e).__name__), ""
     try:
-        with urllib.request.urlopen(f"https://www.googleapis.com/drive/v3/files/{q}?alt=media&key={WEBKEY}", timeout=120) as r: return r.read()
+        j = json.loads(e.read().decode("utf-8", "replace")).get("error") or {}
+        r = next((d.get("reason") for d in j.get("details") or [] if isinstance(d, dict) and d.get("reason")), "") or \
+            next((x.get("reason") for x in j.get("errors") or [] if isinstance(x, dict) and x.get("reason")), "") or j.get("status") or ""
+    except Exception: pass
+    r = re.sub(r"[^A-Za-z_]", "", str(r))[:40]
+    return f"{code}:{r}" if r else code
+def _sa_token():
+    if _TOK["t"] and time.time() < _TOK["exp"] - 120: return _TOK["t"]
+    if not _TOK["t"] and time.time() < _TOK["exp"]: return ""          # فشل قبل شوية: لا نعيده لكل ملزمة
+    try:
+        from google.oauth2 import service_account
+        from google.auth.transport.requests import Request
+        c = service_account.Credentials.from_service_account_info(json.loads(os.environ["SA"]), scopes=["https://www.googleapis.com/auth/drive.readonly"])
+        c.refresh(Request())
+        _TOK.update(t=c.token, exp=c.expiry.replace(tzinfo=timezone.utc).timestamp() if c.expiry else time.time() + 3000)
     except Exception as e:
-        k = str(getattr(e, "code", type(e).__name__)); CODES[k] = CODES.get(k, 0) + 1; raise
+        k = "sa:" + type(e).__name__; CODES[k] = CODES.get(k, 0) + 1; _TOK.update(t="", exp=time.time() + 600)
+    return _TOK["t"]
+def drive_get(fid, qs, timeout):
+    q, last = urllib.parse.quote(fid), None
+    for w in list(WAYS):
+        if w == "sa":
+            t = _sa_token()
+            if not t: continue
+            req = urllib.request.Request(f"{DRIVE}{q}?{qs}", headers={"Authorization": "Bearer " + t})
+        else:
+            req = urllib.request.Request(f"{DRIVE}{q}?{qs}&key={WEBKEY}", headers={"Referer": SITE})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r: b = r.read()
+            if WAYS[0] != w: WAYS.remove(w); WAYS.insert(0, w)
+            OKW[w] = OKW.get(w, 0) + 1
+            return b
+        except Exception as e:
+            last = e; k = f"{w}:{_why(e)}"; CODES[k] = CODES.get(k, 0) + 1
+    raise last or RuntimeError("no-way")
+def drive_bytes(fid): return drive_get(fid, "alt=media", 120)
 def drive_md5(fid):
     try:
-        q = urllib.parse.quote(fid)
-        with urllib.request.urlopen(f"https://www.googleapis.com/drive/v3/files/{q}?fields=md5Checksum,modifiedTime&key={WEBKEY}", timeout=30) as r:
-            j = json.load(r); return j.get("md5Checksum") or j.get("modifiedTime") or ""
+        j = json.loads(drive_get(fid, "fields=md5Checksum,modifiedTime", 30)); return j.get("md5Checksum") or j.get("modifiedTime") or ""
     except Exception: return ""
 def page_texts(pdf_bytes):
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f: f.write(pdf_bytes); p = f.name
@@ -263,19 +298,24 @@ def main():
     by_fid = {x["fid"]: x for x in idx}
     t0, budget, done, st = time.time(), float(plan.get("budget_min") or 40) * 60, 0, {"new": 0, "same": 0, "skip": 0, "scan": 0, "quota": 0, "err": 0, "drop": 0, "calls": 0}
     T = targets(aes, plan)
+    per_run = int(plan.get("per_run") or 2)
+    if os.environ.get("GITHUB_EVENT_NAME") == "push": per_run = min(per_run, 2)   # الـ push = تجربة صغيرة؛ الدفعة الكاملة بالليل (حصة aiprep ما تنمس)
+    fails, blocked = 0, False
     for subj, lec, fid in T:
-        if done >= int(plan.get("per_run") or 2) or time.time() - t0 > budget: break
+        if done >= per_run or time.time() - t0 > budget: break
         if H16(fid) in skip or fid in reviewed: st["skip"] += 1; continue
         md5 = drive_md5(fid); cur = by_fid.get(fid)
         if cur and cur.get("md5") == md5 and cur.get("pv") == PV: st["same"] += 1; continue
         if (state.get(H16(fid)) or {}).get("md5") == md5 and md5: st["scan"] += 1; continue   # ملزمة صور انفحصت قبل
         try: pdf = drive_bytes(fid); fails = 0
         except Exception:
-            st["err"] += 1; fails = locals().get("fails", 0) + 1
-            if fails >= 3: break                                        # التنزيل مقطوع: لا نكمّل على الفاضي
+            st["err"] += 1; fails += 1
+            if fails >= 3: blocked = True; break                        # التنزيل مقطوع: لا نكمّل على الفاضي
             continue
         try: pkg, s = build(G, lec, subj, fid, pdf, models)
-        except Exception as e: print("خطأ بملزمة:", type(e).__name__); st["err"] += 1; continue
+        except Exception as e:
+            fr = [f for f in __import__("traceback").extract_tb(e.__traceback__) if f.filename.endswith((".py", ".mjs"))][-1:]
+            print("خطأ بملزمة:", type(e).__name__, *(f"{os.path.basename(f.filename)}:{f.lineno}" for f in fr), flush=True); st["err"] += 1; continue
         st["calls"] += s.get("calls", 0); st["drop"] += s.get("drop", 0)
         if pkg is None:
             if s.get("why") == "scan": state[H16(fid)] = {"md5": md5, "why": "scan"}; st["scan"] += 1; continue
@@ -287,6 +327,7 @@ def main():
         ver = hashlib.sha256((json.dumps(pkg, ensure_ascii=False, sort_keys=True) + kat).encode()).hexdigest()[:12]
         by_fid[fid] = {"id": pkg["id"], "lec": lec.get("id", ""), "fid": fid, "subj": subj, "title": pkg["title"], "pages": len(pkg["lecture"]), "ver": ver, "md5": md5, "pv": PV}
         done += 1; st["new"] += 1
+        print(f"✓ ملزمة {done}: {len(pkg['lecture'])} صفحة · {s.get('pages', 0)} بيها شرح · طلبات {s.get('calls', 0)} · منشال {s.get('drop', 0)}", flush=True)
     # الملزمة اللي صار إلها نسخة مراجَعة: تنشال من التلقائية
     for fid in [f for f in by_fid if f in reviewed]:
         x = by_fid.pop(fid); p = J("__/c/dca", x["id"] + ".enc")
@@ -301,7 +342,10 @@ def main():
         json.dump(meta, open(J("__/c/dca/meta.json"), "w"), separators=(",", ":"))
     print(f"DECODE ⚡: محاضرات بالخطة {len(T)} · جديدة {st['new']} · ما تغيّرت {st['same']} · مستثناة/مراجَعة {st['skip']} · صور بلا نص {st['scan']} · "
           f"وقفت للحصة {st['quota']} · أخطاء {st['err']} · قطع انشالت بالفحص {st['drop']} · طلبات {st['calls']} · منشورة {len(index)} · مفتوحة للطلاب {meta['open']}")
-    if CODES: print("تنزيل الملازم من درايف فشل — الرموز بس:", " ".join(f"{k}×{v}" for k, v in sorted(CODES.items())))
+    if OKW: print("التنزيل اشتغل بـ:", " ".join(f"{k}×{v}" for k, v in sorted(OKW.items())))
+    if CODES: print("طلبات درايف فشلت — الرموز بس:", " ".join(f"{k}×{v}" for k, v in sorted(CODES.items())))
+    if blocked and not st["new"]:   # 13–17/12 فشل 4 ليالي والتشغيلة خضرا — هسه تحمرّ حتى ينشاف
+        print("::error title=DECODE ⚡::تنزيل الملازم من درايف مقطوع — ولا ملزمة تجهّزت (الرموز فوك)"); sys.exit(1)
 
 if __name__ == "__main__":
     main()

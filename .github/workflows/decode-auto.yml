@@ -1,5 +1,5 @@
 # ⚡ DECODE التلقائي — يتجهّز بالليل مرة وحدة للدفعة كلها (م9)، بعد aiprep حتى ما يزاحمه على الحصة. شوف .github/scripts/decode_auto.py
-#   تشغيل يدوي = عدّل .github/decode/plan.json بـ commit (كم محاضرة: per_run). السجل العام أرقام بس.
+#   الـ push (هالملفات أو plan.json) = تجربة صغيرة (2 ملازم)؛ الدفعة الكاملة (per_run) بالليل أو بـ workflow_dispatch. السجل العام أرقام ورموز Google بس.
 #   Node من الأدوات المنصّبة بالـ runner نفسه (بدون npm — م5)، لـ pdf.js اللي بـ vendor/pdfjs.
 name: decode-auto
 on:
