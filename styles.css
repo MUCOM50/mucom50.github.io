@@ -4829,8 +4829,9 @@ html.is-off .net-bar{display:flex;align-items:center;gap:8px;margin:6px 12px 2px
 .eli-go:active{transform:scale(.96)}
 .eli-go.on{background:#5B21B6;color:#fff}
 html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7px;inset-inline-start:-6px;padding:1px 6px;border-radius:999px;background:#E11D48;color:#fff;font-size:.58rem;font-weight:800;line-height:1.5}
-[data-eli-wait]>.eli-go,[data-eli-wait]>.eli-card,.px-hide .eli-go,.px-hide .eli-card{display:none!important}
-[dir=ltr]>.eli-go,[dir=ltr]>.eli-card{direction:rtl}
+.eli-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 8px;max-width:100%;justify-self:start;align-self:flex-start}
+[data-eli-wait]>.eli-go,[data-eli-wait]>.eli-card,[data-eli-wait]>.eli-row,.px-hide .eli-go,.px-hide .eli-card,.px-hide .eli-row{display:none!important}
+[dir=ltr]>.eli-go,[dir=ltr]>.eli-card,[dir=ltr]>.eli-row{direction:rtl}
 .eli-only:empty{display:none}
 .eli-card{margin:8px 0 4px;padding:11px 14px 10px;border-radius:14px;background:#F8F5FF;border:1px solid #E3D9FF;direction:rtl;text-align:right;color:#241B3A;font-size:.93rem;line-height:1.8;animation:eliIn .22s ease;white-space:normal}
 .eli-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}

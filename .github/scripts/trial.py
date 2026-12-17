@@ -27,7 +27,7 @@ COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
-    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
@@ -1860,6 +1860,43 @@ def j_ai(B, ctx):
     p.wait("document.querySelector('.rdr canvas')", 20, "«📄 ص 1» ما فتح الملزمة بدفتري")
     p.errors("المساعد وصفحات الملزمة")
 
+
+# 🔊 «اقرالي» (📚 الدراسة 17/12، م26 أصغر تجربة): جنب كل 🧒 داخل وضع الامتحان — الصوت وهمي (speechSynthesis مبدّل)
+@journey("speak", "🔊 «اقرالي» بوضع الامتحان: قبل كل 🧒 وبنفس سطره ← يقرا جملة جملة ويضوّي الجملة ← يرجع وحده ← «⏹ وگّف» ← الرموز تنقرا كلام ← يختفي ويا «خبّي الأجوبة» · برّا الخانة ماكو")
+def j_speak(B, ctx):
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"
+    p.js("""(() => { if (!('speechSynthesis' in window)) window.speechSynthesis = {}; if (typeof SpeechSynthesisUtterance !== 'function') window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+      const S = window.speechSynthesis, Q = []; let busy = false; window.__spk = []; window.__hold = false;
+      const run = () => { if (busy || !Q.length) return; busy = true; const u = Q.shift(); setTimeout(() => { u.onstart && u.onstart(); const fin = () => { if (window.__hold) return setTimeout(fin, 50); busy = false; u.onend && u.onend(); run(); }; setTimeout(fin, 400); }, 20); };
+      S.getVoices = () => []; S.speak = (u) => { __spk.push(u.text); Q.push(u); run(); }; S.cancel = () => { __spk.push('⏹'); Q.length = 0; }; return 1; })()""")
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
+    G = f"{A} .pk-big .spk-go"
+    p.wait(f"document.querySelector('{G}')", 12, "زر 🔊 ما طلع جنب 🧒")
+    bad = p.js(f"""[...document.querySelectorAll('{A} .eli-go')].filter((g) => g.offsetParent).map((g) => {{ const s = g.previousElementSibling; if (!g.parentElement.classList.contains('eli-row') || !s || !s.classList.contains('spk-go')) return 'ماكو 🔊'; const a = s.getBoundingClientRect(), b = g.getBoundingClientRect(); return Math.abs(a.top - b.top) > 4 ? 'مو بنفس السطر' : ''; }}).filter(Boolean)""")
+    if bad: raise TrialError(f"🔊 جنب 🧒: {bad}")
+    p.no_scroll("🔊"); p.shot("spk_row")
+    p.js("(() => { window.__hold = true; return 1; })()"); p.click(G, "🔊 اقرالي")
+    p.wait(f"document.querySelector('{G}').textContent.includes('وگّف') && window.CSS && CSS.highlights && CSS.highlights.has('spk')", 3, "ما بدا يقرا أو ما ضوّى الجملة")
+    p.shot("spk_on")
+    p.js("(() => { window.__hold = false; return 1; })()")
+    p.wait(f"document.querySelector('{G}').textContent.includes('اقرالي') && !CSS.highlights.has('spk')", 6, "الزر ما رجع بعد ما خلص")
+    said = p.js("window.__spk.slice()")
+    if "Trial overview of cell." not in (said or []): raise TrialError(f"شنو قرا: {said}")
+    p.js("(() => { window.__hold = true; return 1; })()"); p.click(G, "🔊 مرة ثانية")
+    p.wait(f"document.querySelector('{G}').textContent.includes('وگّف')", 3, "ما رجع يقرا")
+    p.click(G, "⏹ وگّف"); p.wait(f"document.querySelector('{G}').textContent.includes('اقرالي') && window.__spk.includes('⏹') && !CSS.highlights.has('spk')", 3, "«وگّف» ما وگّف")
+    p.js("(() => { window.__hold = false; return 1; })()")
+    s = p.js("(async () => (await import('/js/speak.js')).clean('Stress / injury → cell death · e.g. ↑ Hb 120 mg/dL, 2–3 cm ~5% ≥ 7 ℹ️ عربي «x»'))()") or ""
+    for w in ("Stress or injury leads to cell death", "for example", "increased", "120 mg per dL", "2 to 3 cm", "about 5 percent", "more than or equal to 7"):
+        if w not in s: raise TrialError(f"الرموز ما انقرت كلام («{w}»): {s}")
+    if re.search(r"[→↑·~≥ℹ«»\u0600-\u06FF]", s): raise TrialError(f"بقت رموز أو عربي: {s}")
+    p.js("(() => { const c = document.querySelector('#pxapp #pk-hd'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()")
+    if p.js(f"[...document.querySelectorAll('{A} #pk-lrn .spk-go')].some((b) => b.offsetParent)"): raise TrialError("🔊 بان ويا «خبّي الأجوبة»")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    p.js("(() => { document.body.insertAdjacentHTML('beforeend', '<p data-eli id=\"spkx\">Trial outside text.</p>'); return 1; })()")
+    p.wait("document.querySelector('#spkx .eli-go')", 6, "🧒 ما طلع برّا الخانة"); p.pump(0.3)
+    if p.js("!!document.querySelector('#spkx .spk-go')"): raise TrialError("🔊 طلع برّا وضع الامتحان (أصغر تجربة = الخانة بس)")
+    p.errors("اقرالي")
 
 # 🔁 «راجع قبل ما تكمل» (📚 الدراسة 17/12، م26): خانة بيها cr: 1 — نفس محتوى tr1 المخترع
 @journey("pxcr", "🔁 «راجع قبل ما تكمل» بوضع الامتحان (cr: 1): Lab 2–7 مقفولة ← 🔒 (بلا قفز مجاني) ← اقرا Lab 1 ← مراجعة اختيار من 4 تتصحح وحدها: أقل من 70% يبقى مقفول ← «مرة ثانية» ← 🔓 Lab 2 · «أعرفها — اختبرني» على Lab 5: الغلط يبقيه مقفول ويدلّه على Lab 2، والصح يفتحه · خانة بلا cr ما تتغيّر")

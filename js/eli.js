@@ -320,19 +320,19 @@ function reqOf(el) {
 const REG = ".hb-f, .hb-exp, .hb-wr > div, .hb-rb, .sl-qbm, .sc-paper details.qb";
 const SEL = `[data-eli], ${REG}`;
 function decorate(el) {
-  if (el.closest("[data-noeli]") || el.querySelector(":scope > .eli-go")) return;
+  if (el.closest("[data-noeli]") || el.querySelector(":scope > .eli-go, :scope > .eli-row")) return;
   if (el.parentElement && el.parentElement.closest(SEL)) return; // جوّه عنصر ثاني عنده زر
   const b = document.createElement("button"); b.type = "button"; b.className = "eli-go";
   b.innerHTML = `<span aria-hidden="true">🧒</span>اشرحلي ببساطة`; el.appendChild(b);
 }
 function scan(n) { if (n.nodeType !== 1) return; if (n.matches(SEL)) decorate(n); n.querySelectorAll(SEL).forEach(decorate); }
 function toggle(go) {
-  const el = go.parentElement, ex = el.querySelector(":scope > .eli-card");
+  const at = go.parentElement.classList.contains("eli-row") ? go.parentElement : go, el = at.parentElement, ex = el.querySelector(":scope > .eli-card");   // .eli-row = صف 🧒 ويا 🔊 (speak.js)
   try { localStorage.setItem("mucom50.eli.seen", "1"); } catch {} document.documentElement.classList.remove("eli-new");
   if (ex) { ex.remove(); go.classList.remove("on"); return; }
   const req = reqOf(el); if (!req.text && !req.img) return toast(MSG.empty);
-  go.insertAdjacentHTML("afterend", shell()); go.classList.add("on");
-  fill(go.nextElementSibling, req);
+  at.insertAdjacentHTML("afterend", shell()); go.classList.add("on");
+  fill(at.nextElementSibling, req);
 }
 
 /* ---------- تحديد أي كلام إنگليزي ← «🧒 اشرحلي» ---------- */
@@ -396,7 +396,7 @@ export function init() {
     e.preventDefault(); e.stopPropagation();
     if (t.classList.contains("eli-go")) return toggle(t);
     const card = t.closest(".eli-card");
-    if (t.classList.contains("eli-x")) { const go = card.previousElementSibling; if (go && go.classList.contains("eli-go")) go.classList.remove("on"); card.remove(); return; }
+    if (t.classList.contains("eli-x")) { const pv = card.previousElementSibling, go = pv && (pv.classList.contains("eli-row") ? pv.querySelector(":scope > .eli-go") : pv); if (go && go.classList.contains("eli-go")) go.classList.remove("on"); card.remove(); return; }
     fill(card, card._req, { force: true });
   }, true);
   document.addEventListener("selectionchange", onSel);
