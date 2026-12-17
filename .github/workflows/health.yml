@@ -38,7 +38,12 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
           HEALTH_OUT: "${{ github.event_name == 'push' && format('{0}/hout', runner.temp) || '' }}"
           TEST_ALERT: "${{ ((github.event_name == 'workflow_dispatch' && inputs.test) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[test-alert]'))) && '1' || '' }}"
+          BRAIN_EYE: "${{ runner.temp }}/brain-eye"
         run: python3 .github/scripts/health.py
+      # 🧠 «عين» العقل لهالساعة (مشفّرة) — auto.yml يقراها كل نص ساعة (brain.py). يوم واحد وتنمسح
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: brain-eye, path: "${{ runner.temp }}/brain-eye/eye.enc", retention-days: 1, if-no-files-found: ignore }
       - if: github.event_name == 'push'
         run: mkdir -p "$RUNNER_TEMP/hout" && bash .github/scripts/seal.sh pack "$RUNNER_TEMP/hout" "$RUNNER_TEMP/sealed" health
       - if: github.event_name == 'push'

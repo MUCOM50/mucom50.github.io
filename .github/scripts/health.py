@@ -3,6 +3,8 @@
 #  2) الأخطاء اللي صارت بتلفونات الطلبة (diag) → إشعار للممثل إذا اكو شي جديد
 #  3) تنبيه إذا الاستهلاك قرّب من حد الخطة المجانية
 #  النتيجة تنكتب بـ config/health ويشوفها الكادر بلوحة «🩺 صحة المنصة»
+#  🧠 «العقل» (brain.py): تصليح (2) مزوّد إضافي واگف ينزل لآخر القائمة لحد ما يرجع · تصليح (3) خلل عند طالبين+ خلال ساعة بعد تحديث = إشعار بس
+#     · و«العين» المشفّرة (BRAIN_EYE ← artifact brain-eye) اللي auto.py يجمعها كل نص ساعة — بلا قراءات زايدة
 import os, json, urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
@@ -72,7 +74,7 @@ except Exception as e:
 groups = {}
 for e in errs:
     k = (e.get("kind", "err"), (e.get("msg") or "")[:120])
-    g = groups.setdefault(k, {"n": 0, "users": set(), "src": e.get("src", ""), "tab": e.get("tab", ""), "ver": e.get("ver", "")})
+    g = groups.setdefault(k, {"n": 0, "users": set(), "src": e.get("src", ""), "tab": e.get("tab", ""), "ver": e.get("ver", ""), "t0": e.get("at")})
     g["n"] += 1; g["users"].add(e.get("uid", ""))
 # تنظيف: نحذف الأقدم من 7 أيام (دفعة صغيرة بكل تشغيل)
 try:
@@ -101,6 +103,7 @@ except Exception as e: print("push state:", e)
 # ---------- 4) مراقبة تلقائية: الأتمتة + الموقع + ربط التطبيق ----------
 import re
 checks = []
+dep_at, site_ver, ai_st, brain_fix, brain_red, rqc = None, "", [], [], [], {}   # 🧠 للعقل (العين)
 def chk(key, ok, msg, once=False, grace=0):   # once = نبّه مرة وحدة بس · grace = لا تنبّه إلا إذا المشكلة طوّلت هالكد ساعة (تتصلح وحدها عادة)
     checks.append({"k": key, "ok": bool(ok), "msg": msg, **({"once": True} if once else {}), **({"grace": grace} if grace else {})})
 GH, REPO = os.environ.get("GH_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "MUCOM50/mucom50.github.io")
@@ -127,6 +130,7 @@ for wf, label, maxmin, *mf in WATCH:
         for r in done:
             if r.get("conclusion") == "success": break
             if r.get("conclusion") in ("failure", "timed_out", "startup_failure"): fails += 1
+        if wf == "pages.yml": dep_at = last_ok   # 🧠 وقت آخر نشر (تصليح 3)
         age = int((now - last_ok).total_seconds() / 60) if last_ok else None
         msg = (f"آخر نجاح قبل {age} دقيقة" if age is not None and age < 120 else f"آخر نجاح قبل {age // 60} ساعة" if age is not None else "ماكو تشغيل ناجح بعد") + (f" · {fails} فشل متتالي" if fails else "")
         chk(f"wf:{wf}", last_ok is not None and age <= maxmin and fails < (mf[0] if mf else 2), f"{label}: {msg}" + (" — آخر تحديث بيه خطأ وما انتشر" if fails and mf else ""))
@@ -135,7 +139,7 @@ for wf, label, maxmin, *mf in WATCH:
 def fetch(u): return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mucom50-health"}), timeout=20).read().decode("utf-8", "replace")
 try:
     v = re.search(r"mucom50-v(\d+)", fetch(f"https://mucom50.github.io/sw.js?h={int(now.timestamp())}"))
-    chk("site", True, f"الموقع يفتح (نسخة v{v.group(1) if v else '?'})")
+    chk("site", True, f"الموقع يفتح (نسخة v{v.group(1) if v else '?'})"); site_ver = f"v{v.group(1)}" if v else ""
 except Exception as e: chk("site", False, f"الموقع ما يفتح: {str(e)[:80]}")
 try:
     al = fetch("https://mucom50.github.io/.well-known/assetlinks.json")
@@ -203,18 +207,35 @@ try:
     if AI.get("key") and AI.get("enabled") is not False:
         _m = str(AI.get("model") or "gemini-flash-latest")[:60]
         _c = _probe(f"https://generativelanguage.googleapis.com/v1beta/models/{_m}", {"x-goog-api-key": AI["key"]})
+        ai_st.append({"id": "gemini", "name": "Gemini", "ok": _c in (200, 429), "code": _c})
         chk("ai:gemini", _c in (200, 429), f"الذكاء الاصطناعي (Gemini · {_m}): " + ("يشتغل ✓" if _c == 200 else WHY.get(_c, f"ما يرد ({_c})"))
             + ("" if _c in (200, 429) else " — بدّله من الإدارة ← الإعدادات ← المساعد الذكي"), grace=1)
     elif AI.get("enabled") is False: chk("ai:gemini", True, "الذكاء الاصطناعي: موقّف من الإعدادات")
     else: chk("ai:gemini", False, "الذكاء الاصطناعي: ماكو مفتاح Gemini بالإعدادات", once=True)
+    import brain
     _xs = [x for x in (AI.get("extra") or []) if isinstance(x, dict) and x.get("key") and not x.get("off")]
+    _codes = {}
     for _i, x in enumerate(_xs):
         _n = str(x.get("name") or x.get("preset") or f"مزوّد {_i + 1}")[:30]
         if x.get("kind") == "anthropic": _u, _h = "https://api.anthropic.com/v1/models", {"x-api-key": x["key"], "anthropic-version": "2023-06-01"}
         else: _u, _h = re.sub(r"/chat/completions/?$", "", str(x.get("url") or "")) + "/models", {"Authorization": f"Bearer {x['key']}"}
         if not _u.startswith("https://"): continue
-        _c = _probe(_u, _h)
-        chk(f"ai:x{_i}", _c in (200, 429), f"مزوّد ذكاء إضافي ({_n}): " + ("يشتغل ✓" if _c == 200 else WHY.get(_c, f"ما يرد ({_c})")), grace=2)
+        _c = _probe(_u, _h); _kh = brain.kh(x["key"]); _codes[_kh] = _c; _dn = _c in (400, 401, 403)
+        ai_st.append({"id": "x" + _kh, "name": _n, "ok": _c in (200, 429), "code": _c, "down": _dn})
+        # المفتاح بالبصمة (مو بالترتيب): العقل يحرّك الواگف لآخر القائمة، فالترتيب يتغيّر
+        chk(f"ai:x:{_kh}", _c in (200, 429), f"مزوّد ذكاء إضافي ({_n}): " + ("يشتغل ✓" if _c == 200 else WHY.get(_c, f"ما يرد ({_c})"))
+            + (" · 🧠 نزل لآخر القائمة لحد ما يرجع" if _dn else ""), grace=2)
+    # 🧠 «العقل» — تصليح (2): الواگف (400/401/403) ينزل لآخر القائمة، واللي رجع يرجع لمكانه — بـ transaction حتى ما يمسح تعديل الإدارة بنفس اللحظة
+    if brain.ai_reorder(AI.get("extra") or [], _codes, now.isoformat())[1]:
+        @firestore.transactional
+        def _reorder(tr):
+            cur = db.document("config/ai").get(transaction=tr).to_dict() or {}
+            new, fx = brain.ai_reorder(cur.get("extra") or [], _codes, now.isoformat())
+            if fx: tr.set(db.document("config/ai"), {"extra": new}, merge=True)
+            return fx
+        try:
+            for _t in _reorder(db.transaction()): brain_fix.append({"p": "ai", "t": _t}); print("🧠", _t.split("«")[0], "(مزوّد)")
+        except Exception as e: print("🧠 ai reorder:", type(e).__name__)
     chk("ai:spread", True, f"الذكاء الاصطناعي: {1 + len(_xs) + (1 if AI.get('fbKey') else 0) if AI.get('key') else len(_xs)} مزوّد يتوزع عليهم الضغط"
         + ("" if _xs or AI.get("fbKey") else " — 💡 ضيف مفتاح Groq أو Cerebras مجاني حتى الضغط يتوزع"))
 except Exception as e: print("ai check:", type(e).__name__)
@@ -265,8 +286,16 @@ bugs = {k: n for k, n in groups.items() if is_bug(k[0], k[1], n["src"])}
 if quota:
     n = len(set().union(*[g["users"] for g in quota.values()]))
     lines.append(f"⚡ {n} طالب واجهوا ضغط بالمنصة (السيرفر ما رد / الحصة اليومية خلصت). المنصة كمّلت تعرض المحفوظ بتلفوناتهم.")
+def after_upd(g):   # 🧠 «العقل» — تصليح (3): «يحتاج تصليح» عند طالبين أو أكثر خلال ساعة بعد تحديث (نفس النسخة المنشورة) = إشعار بس
+    t0 = g.get("t0")
+    try: return bool(dep_at and site_ver and g["ver"] == site_ver and len(g["users"]) >= 2 and t0 and dep_at <= t0 <= dep_at + timedelta(hours=1))
+    except TypeError: return False
 for (kind, msg), g in sorted(bugs.items(), key=lambda kv: -kv[1]["n"])[:6]:
-    lines.append(f"{ar_title(msg, g['tab'])}: {len(g['users'])} طالب · {g['n']} مرة")
+    if after_upd(g):
+        lines.append(f"🧠 بعد تحديث {site_ver} — {ar_title(msg, g['tab'])}: {len(g['users'])} طالب · {g['n']} مرة ← يحتاجك")
+        import hashlib as _hl
+        brain_red.append({"p": "phones", "k": f"bug:{site_ver}:{_hl.sha1(msg.encode()).hexdigest()[:6]}", "t": f"🐞 خلل بعد تحديث {site_ver} عند {len(g['users'])} طالب ({g['src'][:60]})"})
+    else: lines.append(f"{ar_title(msg, g['tab'])}: {len(g['users'])} طالب · {g['n']} مرة")
 day = now.astimezone(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d")
 warned = dict(H.get("warned") or {})
 if usage:
@@ -284,7 +313,7 @@ try:   # ops-watch.yml نبّه عليها فوراً؟ ما نكرر
     if ow: pend = [q for q in pend if q.get("createdAt") and q["createdAt"] > ow]
 except Exception as e: print("opsWatch read:", type(e).__name__)
 if pend:
-    rp = [q for q in pend if q.get("kind") == "report"]; ai = sum(1 for q in rp if q.get("src") in ("eli", "ox", "alt")); nq = len(pend) - len(rp)
+    rp = [q for q in pend if q.get("kind") == "report"]; ai = sum(1 for q in rp if q.get("src") in ("eli", "ox", "alt")); nq = len(pend) - len(rp); rqc = {"rp": len(rp), "nq": nq}
     parts = ([f"🚩 {len(rp)} بلاغ" + (f" ({ai} منها «👎 الشرح غلط»)" if ai else "")] if rp else []) + ([f"📥 {nq} سؤال جديد"] if nq else [])
     print("review queue:", len(rp), "reports,", nq, "questions"); notify("📋 تنتظر المراجعة", " · ".join(parts) + "\nالبنك ← «المراجعة»", tag="review")
 
@@ -295,6 +324,17 @@ warned = {k: v for k, v in warned.items() if k.startswith(day)}
 href.set({"at": now, "usage": usage, "usageErr": uerr, "tg": firestore.DELETE_FIELD, "limits": LIMITS, "diagAt": (errs[-1]["at"] if errs else last), "qrepAt": (qnew[-1]["createdAt"] if qnew else qlast),
           "lastHour": top, "recent": recent, "warned": warned, "checks": checks, "alerts": alerts, "rulesSha": rules_sha}, merge=True)
 print("health ok", len(errs), "errors")
+# 🧠 «العقل»: عين هالساعة ← ملف مشفّر (health.yml يرفعه artifact brain-eye؛ auto.py يجمعه كل نص ساعة ويا النشر والامتحانات) — بلا أسماء ولا uid
+if os.environ.get("BRAIN_EYE"):
+    try:
+        import brain
+        eye = {"v": 1, "at": int(now.timestamp() * 1000), "ver": site_ver, "checks": [{"k": c["k"], "ok": c["ok"], "msg": c["msg"][:160]} for c in checks],
+               "bugs": [{"msg": k[1][:160], "src": g["src"][:80], "tab": g["tab"], "ver": g["ver"], "u": len(g["users"]), "n": g["n"], "after": after_upd(g)}
+                        for k, g in sorted(bugs.items(), key=lambda kv: -kv[1]["n"])[:8]],
+               "quota": len(set().union(*[g["users"] for g in quota.values()])) if quota else 0,
+               "usage": usage, "lim": LIMITS, "ai": ai_st, "fix": brain_fix, "red": brain_red, "rq": rqc}
+        print("🧠 eye:", brain.eye_put(info, eye, os.environ["BRAIN_EYE"]))
+    except Exception as e: print("🧠 eye:", type(e).__name__, str(e)[:120])
 if os.environ.get("HEALTH_OUT"):  # نسخة للتأكد بعد تعديل الفحص نفسه (تنحفظ مشفّرة)
     os.makedirs(os.environ["HEALTH_OUT"], exist_ok=True)
     json.dump({"checks": checks, "alerts": alerts, "lines": lines, "usageErr": uerr[:120], "errs": len(errs)}, open(os.path.join(os.environ["HEALTH_OUT"], "health.json"), "w"), ensure_ascii=False, indent=1)

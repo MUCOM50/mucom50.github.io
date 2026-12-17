@@ -71,7 +71,7 @@ for f in MODULES:
             if t and not os.path.exists(os.path.join(ROOT, t)): bad(f"{f}: يحمّل ملف مو موجود «{spec}»")
 
 # 3) ملفات الصفحات
-for page in ["index.html", "hx/index.html", "write/index.html"]:
+for page in ["index.html", "hx/index.html", "write/index.html", "brain/index.html"]:   # brain/ = مجسم «العقل» (صفحة مستقلة)
     if not os.path.exists(os.path.join(ROOT, page)): continue
     h = src(page)
     for spec in re.findall(r"<(?:script|link)[^>]+(?:src|href)=[\"']([^\"'#]+)[\"']", h):

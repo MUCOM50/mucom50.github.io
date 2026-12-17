@@ -5,6 +5,7 @@
 #   2) ⏰ تذكير الامتحانات (auto.exam): مساء اليوم اللي قبل الامتحان ← إشعار t_all (ومواعيد الكروبات الخاصة ← t_<الكروب>)
 #   3) 📋 ملخص حسن اليومي (auto.sum): عدّادات count بدون ما تنقرا الوثائق ← إشعار t_ops
 #   ما تطبع أسماء ولا أرقام حسابات بالسجل (المستودع عام). الكتابة بس إذا صار شي، وبـ transaction.
+#   🧠 «العقل» (brain.py) يشتغل وياها بنفس القراءة (م10): يشوف النشر والعين والامتحانات ← حالته لفرع brain (BRAIN_OUT ← job brain بـ auto.yml)
 #   جدول الامتحانات = data/exams.json + تعديلات المتحكم (config/public.exo) — نفس applyExo بـ js/timetable.js.
 #   تجربة محلية بدون Firebase:  python3 .github/scripts/auto.py --dry pub.json [--now 2026-12-20T20:10]
 import json, os, sys
@@ -116,15 +117,27 @@ def plan(pub, now, exams):
     if sm["on"] and in_window(now, sm["h"]) and run.get("sum") != today: P["sum"] = True
     P["any"] = bool(P["jobs"] or P["exam"] or P["sum"])
     return P
-def sum_text(c):
-    if not any(c.values()): return "📋 كلشي هادي", "ماكو حسابات تنتظر موافقة ولا طلبات مفتوحة."
+def sum_text(c, b=None):   # b = (صلّح وحده، احتاجك) من «العقل» اليوم
+    tail = f"\n🧠 العقل اليوم: صلّح وحده {b[0]} · احتاجك {b[1]}" if b else ""
+    if not any(c.values()): return "📋 كلشي هادي", "ماكو حسابات تنتظر موافقة ولا طلبات مفتوحة." + tail
     parts = []
     if c["pending"]: parts.append(f"{c['pending']} حساب ينتظر موافقة")
     if c["tickets"]: parts.append(f"{c['tickets']} طلب مفتوح")
     if c["new"]: parts.append(f"{c['new']} تسجيل جديد (24 ساعة)")
-    return "📋 ملخص اليوم", " · ".join(parts) or "ماكو جديد"
+    return "📋 ملخص اليوم", (" · ".join(parts) or "ماكو جديد") + tail
 
 def stamp(now): return now.strftime("%d/%m %H:%M")
+
+# ---------- 🧠 «العقل»: حواس GitHub بس (بلا Firebase) — أي عطل بيه ما يوكّف المتحكم ----------
+def brain_open(now):
+    try:
+        import brain
+        return brain.Brain(json.loads(os.environ["SA"]), now)
+    except Exception as e: print("🧠 العقل:", type(e).__name__, str(e)[:160]); return None
+def brain_close(BR, pub, exams, req, db, messaging):
+    if not BR: return
+    try: BR.finish(pub, apply_exo(exams, pub.get("exo")), req, db, messaging)
+    except Exception as e: print("🧠 العقل:", type(e).__name__, str(e)[:160])
 
 def main():
     args = sys.argv[1:]
@@ -144,14 +157,15 @@ def main():
     db = firestore.client(); ref = db.document("config/public")
     pub = ref.get().to_dict() or {}   # القراءة الوحيدة بأغلب المرات
     now = datetime.now(BG); P = plan(pub, now, exams)
-    if not P["any"]: print("nothing due", stamp(now)); return
+    BR = brain_open(now)   # 🧠 بنفس القراءة (م10)
+    if not P["any"]: print("nothing due", stamp(now)); brain_close(BR, pub, exams, None, db, messaging); return
 
     def push(topic, title, body, tag, ttl):
         messaging.send(messaging.Message(topic=topic, webpush=messaging.WebpushConfig(headers={"Urgency": "normal", "TTL": str(ttl)},
             notification=messaging.WebpushNotification(title=title, body=body, icon=SITE + "icons/icon-192.png", badge=SITE + "icons/badge-96.png",
                                                        tag=tag, direction="rtl", language="ar"),
             fcm_options=messaging.WebpushFCMOptions(link=SITE))))
-    marks, log = {}, []
+    marks, log, c = {}, [], None
     sent = 0
     for topic, title, body, tag in P["exam"]:
         try: push(topic, title, body, tag, 43200); sent += 1; print("exam →", topic, title)
@@ -165,11 +179,11 @@ def main():
         c = {"pending": count(users.where(filter=FieldFilter("status", "==", "pending"))),
              "tickets": count(db.collection("tickets").where(filter=FieldFilter("status", "in", ["open", "progress"]))),
              "new": count(users.where(filter=FieldFilter("createdAt", ">=", since)))}
-        t, b = sum_text(c)
+        t, b = sum_text(c, BR.today() if BR else None)
         try: push("t_ops", t, b, "sum-" + P["today"], 21600); marks["sum"] = P["today"]; log.append(f"{stamp(now)} · 📋 ملخص اليوم انرسل"); print("sum sent")
         except Exception as e: print("sum push failed", type(e).__name__)
     due = {j["id"] for j in P["jobs"]}
-    if not due and not marks: return
+    if not due and not marks: brain_close(BR, pub, exams, c, db, messaging); return
 
     @firestore.transactional
     def commit(tr):
@@ -188,6 +202,7 @@ def main():
         return [job_txt(j) for j in apply]
     done = commit(db.transaction())
     for x in done: print("job:", x)
+    brain_close(BR, pub, exams, c, db, messaging)
 
 if __name__ == "__main__":
     main()

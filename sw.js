@@ -1,6 +1,6 @@
 // Service worker: يخزن واجهة التطبيق (كل الملفات — المنصة تفتح بدون نت)، ويستقبل الإشعارات (FCM) إذا مفعّلة
 // 📴 بدون نت: كل ملفات JS بـ SHELL (sitecheck يتأكد إن ماكو ملف ناقص)، وصور العملي (data/) تنحفظ بـ OFF وتتحدّث بالخلفية
-const CACHE = "mucom50-v423";
+const CACHE = "mucom50-v424";
 const XCACHE = "mucom50-xo-v1"; // خطوط Google ومكتبة Firebase: نخزنها حتى Hx50 تنفتح بدون نت
 const OFF = "mucom50-off-v1"; // 📴 محتوى الدراسة الثقيل (صور العملي وملفاته): يبقى بين التحديثات
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/"; // نفس FB_VER بـ data.js — نخزن المكتبة حتى المنصة تفتح بدون نت حتى لو المخزن انمسح
@@ -30,7 +30,8 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/__/")) return;
+  // 🧠 /brain/ = مجسم «العقل» (حسن وأحمد بس): صفحة مستقلة — الـ service worker ما يلمسها ولا يخزنها
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/__/") || u.pathname.startsWith("/brain/")) return;
   // مكتبات ثابتة بالمستودع (pdf.js لقارئ الملازم) وصور img/ وأصوات الدراسة snd/ (أسماؤها بنسخة: -v1، -v2…): من المخزن أولاً وتبقى بين التحديثات
   if (u.pathname.startsWith("/vendor/") || u.pathname.startsWith("/img/") || u.pathname.startsWith("/snd/")) {
     e.respondWith(caches.open(XCACHE).then(async (c) => {
@@ -85,8 +86,9 @@ self.addEventListener("notificationclick", (e) => {
   const nd = e.notification.data || {}, fd = (nd.FCM_MSG && nd.FCM_MSG.data) || nd;
   const ext = e.action && fd[e.action];
   const link = ext || fd.link || (nd.FCM_MSG && nd.FCM_MSG.notification && nd.FCM_MSG.notification.click_action) || "./";
+  const own = /\/brain\//.test(link);   // 🧠 رابط مجسم العقل (بيه المفتاح): ينفتح بنافذته، مو داخل المنصة
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
-    if (ext) return self.clients.openWindow(ext);
+    if (ext || own) return self.clients.openWindow(ext || link);
     const c = cs.find((x) => "focus" in x);
     if (c) { c.postMessage({ type: "open", link }); return c.focus(); }
     return self.clients.openWindow(link);

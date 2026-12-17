@@ -43,19 +43,31 @@ jobs:
     permissions: { contents: read, pages: write, id-token: write, actions: read }
     environment: { name: github-pages, url: "${{ steps.dep.outputs.page_url }}" }
     steps:
+      # 🧠 إعادة (العقل يعيد الفحص المتذبذب مرة وحدة — brain.yml — أو إعادة باليد): إذا بالنص نزلت نسخة أحدث بـ main، هالإعادة ما تنشر (حتى الموقع ما يرجع لنسخة أقدم)
+      - id: fresh
+        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}", SHA: "${{ github.sha }}", TRY: "${{ github.run_attempt }}" }
+        run: |
+          h=""; if [ "$TRY" -gt 1 ]; then h=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/commits/main" | python3 -c "import json,sys; print(json.load(sys.stdin).get('sha',''))" || true); fi
+          if [ -n "$h" ] && [ "$h" != "$SHA" ]; then echo "ok=0" >> "$GITHUB_OUTPUT"; echo "بـ main نسخة أحدث (${h:0:7}) — هالإعادة (${SHA:0:7}) ما تنشر"; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.fresh.outputs.ok == '1'
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: steps.fresh.outputs.ok == '1'
       # 📴 قائمة محتوى «الدراسة بدون نت» (صور العملي + الأصوات) — js/offline.js يقراها
       - run: python3 .github/scripts/offline_manifest.py .
+        if: steps.fresh.outputs.ok == '1'
       # 📜 نتيجة فحص الدستور لهالنسخة ← لوحة «📜 الدستور» بالإدارة (__/constitution.json)
       - run: python3 .github/scripts/constitution.py . --report __/constitution.json || true
+        if: steps.fresh.outputs.ok == '1'
         env: { BASE_SHA: "${{ github.event.before }}" }
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.fresh.outputs.ok == '1'
         with: { path: ".", include-hidden-files: true }   # .well-known (ربط تطبيق الأندرويد) لازم ينشر؛ .git و .github ما ينشرون
       # 2026-12-07: مرتين deploy-pages طلب الملف بعد ~0.2 ثانية من رفعه و«Found 0 artifact(s)» (قائمة الملفات تتأخر شوية) —
       # فننتظر لحد ما الملف يبين بالقائمة (لحد دقيقة)، وبعدين ننشر
       - name: wait until the pages artifact is listed
+        if: steps.fresh.outputs.ok == '1'
         env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}", RUN: "${{ github.run_id }}" }
         run: |
           for i in $(seq 1 30); do
@@ -66,4 +78,5 @@ jobs:
           done
           echo "الملف بعده ما بيّن بالقائمة — نحاول ننشر"
       - id: dep
+        if: steps.fresh.outputs.ok == '1'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

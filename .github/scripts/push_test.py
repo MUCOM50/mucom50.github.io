@@ -36,18 +36,18 @@ def setup(db, firestore):
     db.document(DOC).update({"uids": uids, "setAt": datetime.now(timezone.utc)}) if db.document(DOC).get().exists else db.document(DOC).set({"uids": uids, "setAt": datetime.now(timezone.utc)})
     return uids, "ok" if len(staff) == 1 else f"ahmed matches {len(staff)}"
 
-def send_test(db, messaging, title, body, tag="test"):
-    """يرسل لرموز أجهزة الحسابين بس. يرجع {label: (أجهزة, وصل)}; ويشيل الرموز الميتة."""
+def send_test(db, messaging, title, body, tag="test", link=None, ttl=3600):
+    """يرسل لرموز أجهزة الحسابين بس. يرجع {label: (أجهزة, وصل)}; ويشيل الرموز الميتة. link = رابط غير المنصة (مثل مجسم «العقل»: sw.js يفتحه بنافذته)."""
     ref = db.document(DOC); d = ref.get().to_dict() or {}
     uids, toks = d.get("uids") or {}, d.get("toks") or {}
     out, dead = {}, {}
     for lab, uid in uids.items():
         L = [t for t in (toks.get(uid) or []) if isinstance(t, str)][-5:]
         if not L: out[lab] = (0, 0, db.document(f"pushu/{uid}").get().exists); continue   # pushu = هل فعّل الإشعارات قبل بأي جهاز
-        msgs = [messaging.Message(token=t, webpush=messaging.WebpushConfig(headers={"Urgency": "high", "TTL": "3600"},
+        msgs = [messaging.Message(token=t, webpush=messaging.WebpushConfig(headers={"Urgency": "high", "TTL": str(ttl)}, **({"data": {"link": link}} if link else {}),
                     notification=messaging.WebpushNotification(title=title, body=body, icon=SITE + "icons/icon-192.png", badge=SITE + "icons/badge-96.png",
                                                                tag=tag, renotify=True, direction="rtl", language="ar"),
-                    fcm_options=messaging.WebpushFCMOptions(link=SITE))) for t in L]
+                    fcm_options=messaging.WebpushFCMOptions(link=link or SITE))) for t in L]
         r = messaging.send_each(msgs)
         bad = [t for t, x in zip(L, r.responses) if not x.success and type(x.exception).__name__ in ("UnregisteredError", "SenderIdMismatchError", "InvalidArgumentError")]
         if bad: dead[uid] = bad

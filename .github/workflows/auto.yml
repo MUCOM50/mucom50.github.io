@@ -1,6 +1,8 @@
 # 🎛️ أتمتة «المتحكم» — حسن يشغّلها ويطفيها من المنصة (الإدارة ← 🤖 مساعد الإدارة ← 🎛️ المتحكم)
 # كل نص ساعة: أوامر مجدولة، تذكير الامتحانات مساء اليوم اللي قبله، وملخص حسن اليومي (.github/scripts/auto.py)
 # قراءة وحدة (config/public) بكل تشغيل، والكتابة بس إذا صار شي. يحتاج سر FIREBASE_SA (بدون npm/gradle بنفس الـ job — م5)
+# 🧠 «العقل» يشتغل وياها بنفس القراءة (.github/scripts/brain.py): النشر والعين (artifact brain-eye من health) والامتحانات والدستور
+#    ← s.enc (مشفّر، لمجسم /brain/) + todo.md («قائمة التطوير») ← job brain يكتبهن بفرع brain (commit واحد بلا تاريخ، مثل seal.sh)
 name: auto
 on:
   schedule:
@@ -12,6 +14,8 @@ jobs:
   run:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
+    permissions: { contents: read, actions: read }   # actions: read = «العين» من health (artifact) وحالة النشر
+    outputs: { brain: "${{ steps.run.outputs.brain }}" }
     steps:
       - name: Check secret
         id: chk
@@ -31,6 +35,23 @@ jobs:
         name: Install locked deps (hash-verified)
         run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
       - if: steps.chk.outputs.ok == '1'
+        id: run
         name: Run
-        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        env: { SA: "${{ secrets.FIREBASE_SA }}", GH_TOKEN: "${{ github.token }}", BRAIN_OUT: "${{ runner.temp }}/brain" }
         run: python3 .github/scripts/auto.py
+      - if: steps.run.outputs.brain == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: brain-out, path: "${{ runner.temp }}/brain/", retention-days: 1 }
+  # 🧠 كتابة فرع brain: job لحاله بصلاحية الكتابة — بلا السر وبلا pip (م5)
+  brain:
+    needs: run
+    if: needs.run.outputs.brain == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { sparse-checkout: .github/scripts }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: brain-out, path: "${{ runner.temp }}/brain" }
+      - run: bash .github/scripts/seal.sh push "$RUNNER_TEMP/brain" brain

@@ -41,6 +41,7 @@ COVER = {
     "js/xmas3d.js": "load", "js/xmasfun.js": "xmas", "js/xmasgames.js": "load", "js/fireworks.js": "xmas", "js/fwscene.js": "load",
     "js/frame.js": "tabs", "js/boot-guard.js": "tabs", "hx/gate.js": "hx", "hx/app.js": "load",
     "js/decode.js": "decode",
+    "brain/brain.js": "brain",   # 🧠 مجسم العقل (صفحة مستقلة /brain/ — مو بـ SHELL)
 }
 CLASSIC = {"js/frame.js", "js/boot-guard.js"}
 
@@ -174,6 +175,10 @@ class Browser:
             self.cdp.send("Fetch.fulfillRequest", {"requestId": p["requestId"], "responseCode": st,
                                                     "responseHeaders": [{"name": "content-type", "value": ctype}, {"name": "access-control-allow-origin", "value": "*"}],
                                                     "body": base64.b64encode(body.encode("utf-8")).decode()}, sid)
+        elif pg is not None and rq.get("url", "").split("?")[0] in pg.raw:   # 🧠 ملف حالة العقل المشفّر (بدل فرع brain بـ GitHub)
+            self.cdp.send("Fetch.fulfillRequest", {"requestId": p["requestId"], "responseCode": 200, "responseHeaders": [
+                {"name": "content-type", "value": "text/plain; charset=utf-8"}, {"name": "access-control-allow-origin", "value": "*"}],
+                "body": base64.b64encode(pg.raw[rq["url"].split("?")[0]].encode()).decode()}, sid)
         else: self.cdp.send("Fetch.failRequest", {"requestId": p["requestId"], "errorReason": "BlockedByClient"}, sid)   # برّا الجهاز = مسدود
     def close(self):
         try: self.proc.terminate(); self.proc.wait(10)
@@ -232,7 +237,7 @@ def bg_at(h, m, s=0):   # ساعة بغداد من اليوم ← ملّي ثا�
 
 class Page:
     def __init__(self, B, ctx, dark=False, fonts=True):
-        self.B, self.errs, self.ai_calls, self.ai_posts, self.fonts = B, [], [], [], fonts
+        self.B, self.errs, self.ai_calls, self.ai_posts, self.fonts, self.raw = B, [], [], [], fonts, {}
         self.tid = B.cdp.call("Target.createTarget", {"url": "about:blank", "browserContextId": ctx})["targetId"]
         self.sid = B.cdp.call("Target.attachToTarget", {"targetId": self.tid, "flatten": True})["sessionId"]
         B.pages[self.sid] = self
@@ -902,6 +907,58 @@ def j_hx(B, ctx):
     p = Page(B, ctx); p.goto("/hx/?demo")
     p.wait("document.body && document.body.innerText.trim().length > 20", 25, "Hx50 ما انرسمت"); p.pump(1.0)
     p.no_scroll("Hx50"); p.shot("hx"); p.errors("Hx50")
+
+BRAIN_SRC = "https://raw.githubusercontent.com/MUCOM50/mucom50.github.io/brain/s.enc"; BRAIN_PUB = BRAIN_SRC.replace("s.enc", "p.json")
+BRAIN_SEAL = """(async () => { const st = %s;   // نفس تشفير brain.py (AES-256-GCM، additionalData = kid) — إذا cryptography مو موجودة
+  const raw = crypto.getRandomValues(new Uint8Array(32)), kid = [...new Uint8Array(await crypto.subtle.digest('SHA-256', raw))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 8);
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(kid) }, key, new TextEncoder().encode(st)));
+  const b64 = (u) => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
+  return { k: b64(raw).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, ''), blob: JSON.stringify({ v: 1, kid, iv: b64(iv), ct: b64(ct) }) }; })()"""
+@journey("brain", "🧠 مجسم «العقل»: بلا مفتاح «مشاهدة بس» (بلا كلام ولا أرقام ولا ألوان حالة) · رابط المفتاح يفك حالة brain.think (حواس مخترعة) ويرسم الأجزاء الستة والدستور و«آخر شي سوّاه» و«قائمة التطوير» · المفتاح يختفي من الرابط · مفتاح غلط = رسالة · قسمه بالإدارة")
+def j_brain(B, ctx):
+    import hashlib
+    sys.path.insert(0, HERE); import brain
+    now = datetime.now(timezone.utc); eye, dep, law, pb, exams, req = brain.demo(now)
+    st = brain.think(None, eye, dep, law, pb, exams, now, req)
+    lit_js = """(() => { const c = document.querySelector('#cv'), g = c.getContext('2d'), w = c.width, h = c.height, d = g.getImageData((w / 2 - 60) | 0, (h * 0.47 - 60) | 0, 120, 120).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 180) n++; return n; })()"""
+    p = Page(B, ctx, dark=True, fonts=False); p.raw[BRAIN_PUB] = json.dumps(brain.public(st)); p.goto("/brain/")
+    # 👀 بلا مفتاح = مشاهدة بس (قرار حسن 17/12): العقل يرسم، وماكو اسم جزء ولا رقم ولا لون حالة ولا بطاقة
+    p.wait("document.body.dataset.st === 'watch' && document.querySelectorAll('#labels .lb').length === 6", 15, "صفحة العقل بلا مفتاح ما صارت «مشاهدة بس»")
+    p.pump(1.5)
+    if p.js("[...document.querySelectorAll('.live, #labels, #mood')].some((e) => e.offsetParent !== null)"): raise TrialError("المشاهد يشوف بطاقات أو أسماء أجزاء أو لون الحالة")
+    if p.js("/[0-9٠-٩]/.test(document.body.innerText)"): raise TrialError("المشاهدة بيها أرقام: " + (p.text("body") or "")[:120])
+    if p.js("[...document.querySelectorAll('#labels .lb')].some((e) => e.dataset.lvl !== 'calm')"): raise TrialError("المشاهدة بيها ألوان حالة")
+    if p.js(lit_js) < 40: raise TrialError("المجسم ما انرسم بالمشاهدة")
+    p.no_scroll("العقل مشاهدة"); p.shot("brain_watch")
+    try: k = os.urandom(32); kid = hashlib.sha256(k).hexdigest()[:8]; blob = brain.seal(st, k, kid).decode(); K = base64.urlsafe_b64encode(k).decode().rstrip("=")
+    except ImportError: r = p.js(BRAIN_SEAL % json.dumps(json.dumps(st, ensure_ascii=False))); K, blob = r["k"], r["blob"]
+    p.raw[BRAIN_SRC] = blob
+    p.goto("/brain/#k=" + K)
+    p.wait("document.body.dataset.st === 'live'", 20, "العقل ما فك الحالة بالمفتاح")
+    if p.js("location.hash") or p.js("localStorage.getItem('mucom50.brainKey')") != K: raise TrialError("المفتاح بقى بالرابط أو ما انحفظ بالتلفون")
+    lv = p.js("Object.fromEntries([...document.querySelectorAll('#parts .pt')].map((b) => [b.dataset.p, b.dataset.lvl]))")
+    if lv != {k_: v["lvl"] for k_, v in st["parts"].items()}: raise TrialError(f"ألوان الأجزاء مو مطابقة للحالة: {lv}")
+    if p.js("[...document.querySelectorAll('#labels .lb')].map((e) => e.dataset.lvl).join()") != ",".join(st["parts"][x]["lvl"] for x in brain.PARTS): raise TrialError("أسماء المجسم مو بلون حالتها")
+    if p.js("document.querySelector('#mood').dataset.lvl") != st["mood"]: raise TrialError("لون العقل (المزاج) غلط")
+    if st["last"]["t"][:18] not in (p.text("#last") or ""): raise TrialError("«آخر شي سوّاه» ما طلع")
+    want = sum(min(8, sum(1 for t in st["todo"] if t["to"] == w)) for w in ("👤", "🏛️", "📚", "📝", "🧠"))
+    if p.count("#todo li[data-to]") != want or want < 3: raise TrialError(f"«قائمة التطوير» ناقصة: {p.count('#todo li[data-to]')} من {want}")
+    if "عبرت" not in (p.text("#law") or "") or p.text("#today .f b") != str(st["day"]["fix"]): raise TrialError("الدستور أو عدّاد اليوم ما طلع صح")
+    p.pump(1.5)
+    lit = p.js(lit_js)
+    if lit < 40: raise TrialError(f"المجسم ما انرسم (نقاط مضوية بالنص: {lit})")
+    p.click('#parts .pt[data-p="ai"]', "صف «الذكاء الاصطناعي»"); p.pump(0.4)
+    if st["parts"]["ai"]["msg"][:12] not in (p.text("#hint") or ""): raise TrialError("دوسة الجزء ما بيّنت حالته بالمجسم")
+    p.no_scroll("العقل"); p.shot("brain"); p.errors("مجسم العقل")
+    p.js("localStorage.setItem('mucom50.brainKey', 'A'.repeat(43)); 1"); p.goto("/brain/")
+    p.wait("document.body.dataset.st === 'kid'", 15, "مفتاح غلط ما طلّع رسالة"); p.errors("العقل بمفتاح غلط")
+    p.click("#note #forget", "«انسَ المفتاح»"); p.wait("document.body.dataset.st === 'watch' && !localStorage.getItem('mucom50.brainKey')", 10, "«انسَ المفتاح» ما رجّع المشاهدة")
+    q = Page(B, ctx); login(q, "rep"); q.click('[data-tab="admin"]', "الإدارة"); view_ready(q, "الإدارة")
+    q.click('[data-sec="brain"]', "قسم «🧠 العقل» بالإدارة"); q.wait("document.querySelector('#view #brn-ask') && document.querySelector('#view a[href=\"/brain/\"]')", 10, "قسم العقل ما انفتح")
+    q.click("#view #brn-ask", "«ابعثلي الرابط»"); q.wait("document.body.innerText.includes('انطلب')", 10, "طلب الرابط ما انكتب")
+    q.no_scroll("قسم العقل"); q.shot("brain_admin"); q.errors("قسم العقل بالإدارة")
 
 @journey("announce", "📣 تبليغ: الممثل ينشر تبليغ «يحتاج تأكيد» ← الطالب يشوفه ويأكّد")
 def j_announce(B, ctx):
