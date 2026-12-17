@@ -537,21 +537,30 @@ function admForm(el, ev, after) {
   };
 }
 
-/* ---------- 🏠 بطاقة الرئيسية (31/12 لحد 2 الظهر 1/1) + مربع الأعياد + قسم الإدارة ---------- */
+/* ---------- 🏠 الرئيسية (31/12 لحد 2 الظهر 1/1، تحت «مهم هسة» — حسن 17/12) + زر صفحة الأعياد + قسم الإدارة ----------
+   كارت الأعياد موجود ← شارة عليه («🎆 الليلة» · «🔥 هسة») والنتيجة جوّا صفحة الأعياد؛ ماكو ← بطاقة الألعاب نفسها بمكانه (#season). */
 export async function homeCard(view) {
   if (!view || S.guest || !S.user) return;
-  const gone = () => { const o = $("#nf-card", view); if (o) o.remove(); };
+  const gone = () => { for (const s of ["#nf-card", "#xm-fw"]) { const o = $(s, view); if (o) o.remove(); } };
   const y = YR(), mid = MIDN(y), now = Date.now();
   if (now < mid - 864e5 || now > goneAt(mid + 36e5, mid + 36e5)) return gone();
   const ev = await getEv(y), ph = phase(ev); if (ph === "none" || ph === "off" || ph === "over") return gone();
+  const xm = $("#xm-card", view);
+  if (xm) {
+    gone(); if ((ph !== "pre" && ph !== "live") || !xm.isConnected) return;
+    let bx = $(".xm-bdgs", xm); if (!bx) { xm.insertAdjacentHTML("beforeend", `<div class="xm-bdgs"></div>`); bx = $(".xm-bdgs", xm); }
+    bx.insertAdjacentHTML("afterbegin", `<button class="xm-bdg fw${ph === "live" ? " live" : ""}" id="xm-fw" type="button">${ph === "live" ? "🔥 الألعاب النارية هسة" : `🎆 الليلة ${esc(clk(ev.start))}`}</button>`);
+    $("#xm-fw", xm).onclick = () => openFw();
+    setTimeout(() => import("./fwscene.js").then((m) => m.prefetchScene()).catch(() => {}), 2500 + Math.random() * 6e3);
+    return;
+  }
   let ic = "🎆", t = "", s = "", cta = "افتح";
   if (ph === "pre") { t = "الليلة: ألعاب نارية جماعية للدفعة"; s = `من ${clk(ev.start)} · وعالـ 12 انفجار جماعي على كل الشاشات 🎉`; cta = "جرّب"; }
   else if (ph === "live") { ic = "🔥"; t = "الألعاب النارية شغّالة هسة!"; s = now < mid ? `اطلق صواريخك ويا الدفعة · ${hms(mid - now)} لحد 12` : `سنة سعيدة ${y} 🎉 — كمّل ويا الدفعة`; cta = "ادخل"; }
   else { let n = null; try { n = (await total(y, 6 * 36e5, ev.end + 5e3)).n; } catch {} t = `سنة سعيدة ${y} 🤍`; s = n ? `أطلقنا سوية ${nf(n)} صاروخ ليلة رأس السنة 🎆` : "شوف ليلة الألعاب النارية"; }
+  const box = $("#season", view); if (!box) return;
   const old = $("#nf-card", view); if (old) old.remove();
-  const html = `<button class="nf-home${ph === "live" ? " live" : ""}" id="nf-card" type="button"><i>${ic}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span><em>${esc(cta)} ‹</em></button>`;
-  const a = $("#sn-card", view) || $("#xm-card", view);
-  if (a) a.insertAdjacentHTML("beforebegin", html); else { const an = $("#online", view) || $(".hello", view); if (!an) return; an.insertAdjacentHTML("afterend", html); }
+  box.insertAdjacentHTML("afterbegin", `<button class="nf-home${ph === "live" ? " live" : ""}" id="nf-card" type="button"><i>${ic}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span><em>${esc(cta)} ‹</em></button>`);
   $("#nf-card", view).onclick = () => openFw();
   // صور الكلية بالليل تنزل من هسة (بهدوء) حتى الصفحة تفتح جاهزة — مرة وحدة وتتخزن
   if (ph === "pre" || ph === "live") setTimeout(() => import("./fwscene.js").then((m) => m.prefetchScene()).catch(() => {}), 2500 + Math.random() * 6e3);
@@ -564,7 +573,8 @@ export async function xmTile(card) {
   const row = card.querySelector(".xf-row"); if (!row || card.querySelector("#xf-fw")) return;
   const tot = C().tot;
   const sub = ph === "none" ? "⚙️ للكادر: جهّز الليلة" : ph === "off" ? "⏸️ موقّفة · للكادر" : ph === "live" ? "🔥 شغّالة هسة! ادخل" : ph === "done" ? (tot && tot.y === y && tot.n ? `أطلقنا ${nf(tot.n)} صاروخ 🎆` : "شوف ليلة رأس السنة") : `${new Date(ev.start).getDate()}/${new Date(ev.start).getMonth() + 1} · ${clk(ev.start)}`;
-  row.insertAdjacentHTML("beforeend", `<button class="xf-b xf-fw${ph === "live" ? " live" : ""}" id="xf-fw" type="button"><i>🎆</i><span><b>ألعاب رأس السنة</b><small>${esc(sub)}</small></span></button>`);
+  const now = Date.now(), tonight = ph === "live" || (ph === "pre" && ev.start - now < 864e5); // الليلة ← أول زر بصفحة الأعياد
+  row.insertAdjacentHTML(tonight ? "afterbegin" : "beforeend", `<button class="xf-b xf-fw${ph === "live" ? " live" : ""}" id="xf-fw" type="button"><i>🎆</i><span><b>ألعاب رأس السنة</b><small>${esc(sub)}</small></span></button>`);
   card.querySelector("#xf-fw").onclick = () => openFw();
 }
 export async function secFw(el) {

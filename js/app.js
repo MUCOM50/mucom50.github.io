@@ -724,6 +724,7 @@ function renderFeed() {
   $("#view").innerHTML = `<section class="feed">
     ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${ctlNote()}${greeting()}
     ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="pxcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div><div class="ns-i" id="newcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
+    <div class="season" id="season"></div>
     <div id="annsec">
     <div class="feed-h"><h2 id="fh-t">📣 التبليغات</h2><span class="fh-r"><button class="fh-back" id="fh-back" type="button" hidden>› رجوع</button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث بكل التبليغات">${icon.search}</button></span></div>
     <div class="search" id="fsearch" hidden>${icon.search}<input id="q" type="search" placeholder="ابحث بكل التبليغات"></div>
@@ -745,10 +746,21 @@ function renderFeed() {
   bindSkinToggle($("#view")); fillArt($("#view"));
   if (!S.guest && skinNow() === "norvixo") import("./nvx.js").then((m) => m.home($("#view"))).catch(() => {}); // 🎞️ «اللحظة الأولى» و«ملفّك ينكشف»
   renderFeedList();
-  if (!ctlOff("xmas")) import("./xmas.js").then((m) => m.feed($("#view"))).catch(() => {}); // 🎄 بطاقة الأعياد
-  if (!S.guest && !ctlOff("santa")) import("./santa.js").then((m) => m.homeCard($("#view"))).catch(() => {}); // 🎅 Secret Santa (بس وقت الفعالية)
-  { const d = new Date(); if (!S.guest && !ctlOff("fw") && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1))) import("./fireworks.js").then((m) => m.homeCard($("#view"))).catch(() => {}); } // 🎆 ليلة رأس السنة (31/12 لحد 2 الظهر 1/1)
+  season($("#view"));
 }
+/* ---------- 🎄 الموسم: تحت «مهم هسة» دائماً (حسن 17/12: «مال الكريسماس صايرة جبيرة حيل وضايعة بسببها خانة امتحان الامراض») ----------
+   كارت الأعياد بسطر واحد ← صفحة كاملة بيها كلشي (xmas.js). 🎅 Secret Santa و🎆 ألعاب رأس السنة: شارة عليه وقت يحتاجون شي من الطالب،
+   وإذا كارت الأعياد ماكو (مطفي بالمتحكم، أو الطالب طفّاه/خفّاه) كل وحدة تطلع ببطاقتها بنفس المكان. كل مفتاح بالمتحكم يشتغل وحده (xmas · santa · fw). */
+let SEASON = 0;
+async function season(view) {
+  const box = view && $("#season", view); if (!box) return;
+  const my = ++SEASON; box.innerHTML = "";
+  if (!ctlOff("xmas")) await import("./xmas.js").then((m) => m.feed(view)).catch(() => null); // كارت الأعياد أول، حتى الشارات تعرف وين تروح
+  if (my !== SEASON || S.guest || !box.isConnected) return;
+  if (!ctlOff("santa")) import("./santa.js").then((m) => m.homeCard(view)).catch(() => {}); // بس وقت الفعالية
+  const d = new Date(); if (!ctlOff("fw") && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1))) import("./fireworks.js").then((m) => m.homeCard(view)).catch(() => {}); // 31/12 لحد 2 الظهر 1/1
+}
+addEventListener("season", () => { const v = $("#view"); if (S.tab === "feed" && v && $(".feed #season", v)) season(v); }); // نص الليل، إعدادات الزينة، باب/كرة/Santa تغيّرت ← نعيد رسمه (صفر قراءات)
 // «مهم هسة»: البطاقات المؤقتة (امتحان، سمنار…) بشريط أفقي مدمج حتى التبليغات تطلع بالشاشة الأولى
 addEventListener("nowstrip", () => nowStrip());   // بطاقة تبدّلت (مثلاً «🆕 شنو الجديد» انشافت) ← نعيد ترتيب الشريط
 function nowStrip() {

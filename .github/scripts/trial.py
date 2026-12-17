@@ -37,8 +37,8 @@ COVER = {
     "js/scope3d.js": "load", "js/scopeui.js": "load", "js/slides.js": "load", "js/youtube.js": "load", "js/mine.js": "load", "js/myfiles.js": "load",
     "js/reader.js": "reader", "js/write.js": "write", "js/inklib.js": "write", "js/inkdb.js": "write", "js/inkgeo.js": "load", "js/inkpdf.js": "reader",
     "js/soundhq.js": "load", "js/soundscape.js": "load", "js/ambient.js": "load", "js/games.js": "load", "js/fun.js": "load", "js/react.js": "load",
-    "js/rt.js": "load", "js/diag.js": "load", "js/overlay.js": "load", "js/annimg.js": "load", "js/santa.js": "load", "js/xmas.js": "load",
-    "js/xmas3d.js": "load", "js/xmasfun.js": "load", "js/xmasgames.js": "load", "js/fireworks.js": "load", "js/fwscene.js": "load",
+    "js/rt.js": "load", "js/diag.js": "load", "js/overlay.js": "load", "js/annimg.js": "load", "js/santa.js": "xmas", "js/xmas.js": "xmas",
+    "js/xmas3d.js": "load", "js/xmasfun.js": "xmas", "js/xmasgames.js": "load", "js/fireworks.js": "xmas", "js/fwscene.js": "load",
     "js/frame.js": "tabs", "js/boot-guard.js": "tabs", "hx/gate.js": "hx", "hx/app.js": "load",
     "js/decode.js": "decode",
 }
@@ -2062,6 +2062,70 @@ def j_px(B, ctx):
     p.clock(int(datetime(y, m, dd, 14, 5, tzinfo=BG).timestamp() * 1000)); p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(1)
     if p.count("#pxcard .pk-card"): raise TrialError("بطاقة الأمراض بقت بعد 2 الظهر من يوم الامتحان")
     p.errors("تمرين الأمراض العملي")
+
+@journey("xmas", "🎄 الأعياد بالرئيسية: «مهم هسة» (خانة الامتحان) فوق بالشاشة الأولى، وتحته كارت الأعياد بسطر واحد (العد التنازلي + باب اليوم + «افتح») ويا شارة Santa بس وقت يحتاج شي ← صفحة الأعياد الكاملة (البطاقة، الشجرة، الباب، الألعاب، Santa أول، رأس السنة) والأوراق فوقها والرجوع خطوة خطوة ← الشارة تتحدّث بعد الظرف ← مفاتيح المتحكم (xmas · santa) كل وحدة وحدها ← ليلة 31/12 شارة «الليلة»")
+def j_xmas(B, ctx):
+    now = datetime.now(BG); Y = now.year if now.month == 12 else now.year - 1
+    T0 = datetime(Y, 12, 17, 10, 0, tzinfo=BG)   # ساعة وهمية بنص الموسم: 8 أيام للكريسماس وباب 17
+    ms = lambda t: int(t.timestamp() * 1000)
+    d4 = (T0 + timedelta(days=4)).strftime("%Y-%m-%d")
+    X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Path Practical", "start": d4, "end": d4, "all": True, "s": 9, "e": 14, "t": "Trial: 9:00 (مبدئي)", "ts": "Trial 9:00"}]}
+    p = Page(B, ctx); p.clock(ms(T0)); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
+    login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL)
+    sc = {"scopes": {f"{d4}|Trial Path Practical": {"secs": [], "note": "Trial note", "fmt": [{"i": "✍️", "t": "Trial format line"}], "px": "tr1"}}}
+    seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
+    # 🎅 السحب صار، والظرف بعده ما انفتح
+    seed(p, "santa/main", {"on": True, "title": "Secret Santa 🎅", "budget": "Trial", "drawAt": ms(T0 - timedelta(days=2)), "revealAt": ms(T0 + timedelta(days=4)), "drawn": True})
+    seed(p, "santa/main/p/me", {"n": "Trial Student", "g": "A3"}); seed(p, "santa/main/a/me", {"n": "Trial Friend", "g": "A3", "mg": "A3", "to": "u1"})
+    p.js("(() => { Object.keys(localStorage).filter((k) => k.startsWith('mucom50.santa.')).forEach((k) => localStorage.removeItem(k)); return 1; })()")
+    def feed(): p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    feed()
+    p.wait("document.querySelector('#pxcard .pk-card') && document.querySelector('#season #xm-card') && document.querySelector('#xm-card #xm-sn')", 15, "الرئيسية: خانة الامتحان وكارت الأعياد وشارة Santa ما طلعوا")
+    r = p.js("""(() => { const top = (s) => document.querySelector(s).getBoundingClientRect().top + scrollY, F = Node.DOCUMENT_POSITION_FOLLOWING, b = document.querySelector('#xm-card .xm-mb');
+      const st = document.querySelector('#nowstrip'), se = document.querySelector('#season'), an = document.querySelector('#annsec');
+      return { order: !!(st.compareDocumentPosition(se) & F) && !!(se.compareDocumentPosition(an) & F), px: top('#pxcard'), xm: top('#xm-card'), H: innerHeight,
+        h: Math.round(b.getBoundingClientRect().height), t: b.innerText.replace(/\\s+/g, ' '), bdg: document.querySelector('#xm-sn').innerText,
+        sn: document.querySelectorAll('#sn-card, #view #xf-santa, #view .xf-row').length }; })()""")
+    if not r["order"] or r["px"] >= r["xm"]: raise TrialError(f"«مهم هسة» لازم فوق كارت الأعياد: {r}")
+    if r["px"] >= r["H"]: raise TrialError(f"خانة امتحان الأمراض ضايعة تحت الشاشة الأولى: {r}")
+    if r["h"] > 64: raise TrialError(f"كارت الأعياد لازم سطر واحد (طوله {r['h']}px)")
+    if not all(w in r["t"] for w in ("الكريسماس بعد 8", "باب 17", "افتح")): raise TrialError(f"سطر الكارت (العد التنازلي + باب اليوم + افتح) ناقص: {r['t']}")
+    if "ظرفك وصل" not in r["bdg"]: raise TrialError(f"شارة Santa لازم «ظرفك وصل»: {r['bdg']}")
+    if r["sn"]: raise TrialError("Secret Santa طلع أكثر من مرة بالرئيسية (الشريط الأحمر أو سطره)")
+    p.no_scroll("الرئيسية ويا كارت الأعياد"); p.shot("xmas_home")
+    # 📄 صفحة الأعياد: كلشي بيها، وSanta أول (يحتاج منك شي)
+    HUB = "document.querySelector('#xmhub.on #xm-page')"
+    p.click('#xm-open', "كارت الأعياد")
+    p.wait(HUB + " && document.querySelector('#xm-page #xm-make') && ['#xf-tree', '#xf-door', '#xf-games', '#xf-santa', '#xf-fw'].every((s) => document.querySelector('#xm-page ' + s))", 12, "صفحة الأعياد ناقصة (البطاقة، الشجرة، الباب، الألعاب، Santa، رأس السنة)")
+    if p.js("document.querySelector('#xm-page .xf-row').firstElementChild.id") != "xf-santa": raise TrialError("Santa يحتاج منك شي ← لازم أول زر بصفحة الأعياد")
+    if "ظرفك وصل" not in (p.text("#xf-santa .xf-new") or ""): raise TrialError("زر Santa بالصفحة بلا كلمة الشارة")
+    p.no_scroll("صفحة الأعياد"); p.shot("xmas_hub")
+    # الأوراق تنفتح فوق الصفحة، وزر الرجوع: الورقة أول وبعدها الصفحة
+    p.click('#xf-tree', "🎄 شجرة الدفعة"); p.wait("document.querySelector('#sheet-root.open .xf-tp') && " + HUB, 10, "الشجرة ما انفتحت فوق صفحة الأعياد")
+    p.js("history.back(); 1"); p.wait("!document.querySelector('#sheet-root.open') && " + HUB, 8, "الرجوع لازم يسد الشجرة بس ويرجّعك لصفحة الأعياد")
+    p.js("history.back(); 1"); p.wait("!document.querySelector('#xmhub') && document.querySelector('#season #xm-card')", 8, "الرجوع الثاني لازم يسد صفحة الأعياد ويرجّعك للرئيسية")
+    # 🎅 الشارة ← Santa ← الظرف ← الشارة تتحدّث
+    p.click('#xm-sn', "شارة Santa"); p.wait("document.querySelector('#sheet-root.open #sn-env')", 12, "الشارة ما فتحت Secret Santa (الظرف)")
+    p.click('#sn-env', "افتح الظرف"); p.wait("document.querySelector('#sheet-root.open .sn-gift')", 10, "الظرف ما انفتح"); close_sheet(p)
+    p.wait("(document.querySelector('#xm-card #xm-sn') || {}).innerText && document.querySelector('#xm-sn').innerText.includes('الهدية')", 8, "الشارة ما تحدّثت بعد فتح الظرف («الهدية؟»)")
+    # 🎛️ مفاتيح المتحكم كل وحدة وحدها
+    def ctl(off):
+        o = json.dumps({"note": None, "off": off})
+        p.js(f"(async () => {{ const st = await import('/js/state.js'); await st.S.api.set('config/public', {{ ctl: {o} }}, true); Object.assign(st.S.pub, {{ ctl: {o} }}); return 1; }})()"); feed(); p.pump(1.2)
+    ctl(["xmas"]); p.wait("!document.querySelector('#xm-card') && document.querySelector('#season #sn-card') && !!(document.querySelector('#nowstrip').compareDocumentPosition(document.querySelector('#sn-card')) & Node.DOCUMENT_POSITION_FOLLOWING)", 10, "«xmas» مطفي: كارت الأعياد يختفي وSanta تطلع ببطاقتها تحت «مهم هسة»")
+    ctl(["xmas", "santa"])
+    if p.count("#xm-card, #sn-card, #xm-sn") or not p.count("#pxcard .pk-card"): raise TrialError("«xmas» و«santa» مطفيين: ولا وحدة لازم تطلع (وخانة الامتحان تبقى)")
+    ctl(["santa"]); p.wait("document.querySelector('#season #xm-card')", 10, "«santa» مطفي: كارت الأعياد لازم يبقى")
+    if p.count("#xm-sn, #sn-card"): raise TrialError("«santa» مطفي: الشارة لازم تختفي")
+    ctl([]); p.wait("document.querySelector('#xm-card #xm-sn')", 10, "المفاتيح رجعت: الشارة لازم ترجع")
+    # 🎆 ليلة 31/12: شارة «الليلة» على الكارت، وزر الألعاب أول بصفحة الأعياد
+    p.clock(ms(datetime(Y, 12, 31, 20, 0, tzinfo=BG))); feed()
+    p.wait("(document.querySelector('#xm-card #xm-fw') || {}).innerText && document.querySelector('#xm-fw').innerText.includes('الليلة')", 10, "ليلة رأس السنة: شارة «🎆 الليلة» ما طلعت على كارت الأعياد")
+    if "باچر السنة الجديدة" not in (p.text("#xm-card .xm-mb") or ""): raise TrialError("سطر الكارت ليلة 31/12 لازم «باچر السنة الجديدة»")
+    p.no_scroll("الرئيسية ليلة رأس السنة")
+    p.click('#xm-open', "كارت الأعياد"); p.wait(HUB + " && (document.querySelector('#xm-page .xf-row') || {}).firstElementChild && document.querySelector('#xm-page .xf-row').firstElementChild.id === 'xf-fw'", 10, "ليلة رأس السنة: زر الألعاب لازم أول بصفحة الأعياد")
+    p.shot("xmas_nye"); p.js("history.back(); 1"); p.wait("!document.querySelector('#xmhub')", 8, "صفحة الأعياد ما انسدت")
+    p.errors("الأعياد بالرئيسية")
 
 # ---------------- التشغيل ----------------
 def main():

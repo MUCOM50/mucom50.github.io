@@ -2,6 +2,8 @@
 //  • الزينة من 1/12 لحد 6/1: أضواء تومض تحت الهيدر + غصن هولي على الشعار · زر «الرئيسية» عليه ثلج
 //  • الفعاليات من 25/12 لحد 1/1: التهاني («Merry Christmas» ← «Happy New Year») + «🎁 بطاقة تهنئة» تتسوّى صورة وتتشارك.
 //    قبل 25/12 بطاقة الرئيسية بس عد تنازلي، وزر البطاقات مقفول لحد يوم الكريسماس. وكل نص ليل تتحدث وحدها (حتى لو التطبيق مفتوح)
+//  • (المنصة، حسن 17/12: «مال الكريسماس صايرة جبيرة حيل وضايعة بسببها خانة امتحان الامراض»): بالرئيسية كارت بسطر واحد
+//    تحت «مهم هسة» (#season — app.js يرتّبه) ← صفحة الأعياد الكاملة #xmhub: البطاقة نفسها + الشجرة والباب والألعاب وSanta ورأس السنة (xmasfun.hook)
 //  • صفحة الدخول والزون: ثلج يتساقط على الخلفية الداكنة ثواني ويوقف (حتى ما يشتت ولا يصرف بطارية)
 // بدون أصوات (موسم امتحانات). كلشي بالتلفون — صفر Firebase.
 // الطالب يطفيها من «⋯» بالبطاقة، والممثل يطفيها للكل: config/public.xmas = false
@@ -90,8 +92,7 @@ let MID = 0;
 function armMidnight() {
   const n = new Date(); if (MID || (!phase(n) && !(n.getMonth() === 10 && n.getDate() === 30))) return;
   MID = setTimeout(() => {
-    MID = 0; const v = $("#view"), old = v && $("#xm-card", v); if (old) old.remove();
-    shell(); if (v && $(".feed", v)) feed(v);
+    MID = 0; shell(); dispatchEvent(new Event("season")); // app.js يعيد رسم كارت الرئيسية وشاراته
   }, Math.max(1000, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1) - n));
 }
 export function shell() {
@@ -110,27 +111,58 @@ export function shell() {
 }
 function clear() { document.body.classList.remove("xmas"); $$(".xm-lights, .xm-holly, #xm-card, .xm-zsnow, .xm-lsnow, .xm-lg").forEach((e) => e.remove()); }
 
-/* ---------- 2) بطاقة الرئيسية ---------- */
+/* ---------- 2) كارت الرئيسية: سطر واحد (العد التنازلي + باب اليوم + «افتح») تحت «مهم هسة» ---------- */
+// يرجّع الكارت (حتى شارات Santa ورأس السنة تنحط عليه) أو null. مكانه #season من app.js.
+const line = (P) => ({ pre: P.days === 1 ? "باچر الكريسماس" : `الكريسماس بعد ${pl(P.days, "يوم")}`, day: "عيد ميلاد مجيد", ny: P.days === 1 ? "باچر السنة الجديدة" : `السنة الجديدة بعد ${pl(P.days, "يوم")}`, nyd: `سنة سعيدة ${P.y}` })[P.k] || "";
 export function feed(view) {
-  if (!view || !active()) return;
-  const P = phase(), w = words(P), p = pref();
+  if (!view || !active()) return null;
+  const P = phase(), p = pref();
   const wave = $(".hello .wave", view); if (wave) { wave.textContent = P.k === "pre" || P.k === "day" ? "🎄" : "✨"; wave.classList.add("xm-w"); }
-  if (p.hide === P.k || $("#xm-card", view) || P.k === "post") return; // بعد 1/1: خلصت الفعاليات — الزينة بس
-  const anchor = $("#sn-card", view) || $("#online", view) || $(".hello", view) || $(".gh-hero", view); if (!anchor) return; // 🎅 بطاقة Secret Santa (المنصة) تبقى فوقها
-  anchor.insertAdjacentHTML("afterend", `<section class="xm-card" id="xm-card">
+  if (p.hide === P.k || P.k === "post") return null; // بعد 1/1: خلصت الفعاليات — الزينة بس
+  const old = $("#xm-card", view); if (old) return old;
+  const box = $("#season", view); if (!box) return null;
+  box.insertAdjacentHTML("afterbegin", `<div class="xm-mini" id="xm-card"><button class="xm-mb" id="xm-open" type="button" aria-label="صفحة الأعياد"><i aria-hidden="true">${P.k === "ny" || P.k === "nyd" ? "✨" : "🎄"}</i><span class="xm-ml"><b>${esc(line(P))}</b><small id="xm-door"></small></span><em>افتح ‹</em></button></div>`);
+  const card = $("#xm-card", view);
+  $("#xm-open", card).onclick = () => openPage();
+  import("./xmasfun.js").then((m) => { const d = $("#xm-door", card); if (d) d.textContent = m.doorLine(P); }).catch(() => {}); // (المنصة) 🎁 باب اليوم — من التلفون
+  return card;
+}
+
+/* ---------- 3) صفحة الأعياد الكاملة: طبقة فوق المنصة (الأوراق — الشجرة، الباب، Santa… — تنفتح فوقها، والرجوع يرجّعك إلها) ---------- */
+let HUB = null;
+export function openPage() {
+  const P = phase(); if (!P || HUB) return;
+  const w = words(P);
+  HUB = document.createElement("div"); HUB.id = "xmhub"; HUB.className = "xmhub"; HUB.setAttribute("role", "dialog"); HUB.setAttribute("aria-modal", "true"); HUB.setAttribute("aria-label", "الأعياد");
+  HUB.innerHTML = `<button class="xmh-x" id="xmh-x" type="button" aria-label="رجوع">✕</button><div class="xmh-sc">
+    <section class="xm-card xm-pg" id="xm-page">
       <canvas class="xm-snow" aria-hidden="true"></canvas>
       <div class="xm-tree">${TREE}</div>
       <div class="xm-tx"><small dir="ltr">MUCOM 50 · HOLIDAY SEASON</small><b dir="ltr">${esc(w.t)}</b><span>${esc(w.s)}</span>
         <div class="xm-act">${P.ev ? `<button class="xm-mk" id="xm-make">🎁 سوّي بطاقة تهنئة</button>` : `<button class="xm-mk lock" id="xm-make">🔒 بطاقات التهنئة تنفتح 25/12</button>`}<button class="xm-more" id="xm-set" aria-label="إعدادات زينة الأعياد">⋯</button></div></div>
-    </section>`);
-  const card = $("#xm-card", view);
-  snow($(".xm-snow", card), { n: 22, secs: 45, max: 2.3 });
+    </section></div>`;
+  document.body.appendChild(HUB); document.body.classList.add("xmhub-on");
+  try { history.pushState({ xmhub: 1 }, ""); } catch {}
+  requestAnimationFrame(() => HUB && HUB.classList.add("on"));
+  const card = $("#xm-page", HUB);
+  snow($(".xm-snow", card), { n: 30, secs: 45, max: 2.4 });
   $("#xm-make", card).onclick = () => (P.ev ? maker() : toast(`🎄 بطاقات التهنئة تنفتح يوم الكريسماس (25/12)${P.days ? ` — باقي ${pl(P.days, "يوم")}` : ""}`));
   $("#xm-set", card).onclick = () => settings();
-  import("./xmasfun.js").then((m) => m.hook(card, P)).catch(() => {}); // (المنصة) 🎄 شجرة الدفعة + 🎁 أبواب الأعياد
+  $("#xmh-x", HUB).onclick = () => closePage(true);
+  import("./xmasfun.js").then((m) => m.hook(card, P)).catch(() => {}); // (المنصة) 🎄 الشجرة + 🎁 الباب + 🎮 الألعاب + 🎅 Santa + 🎆 رأس السنة
 }
+function closePage(fromBtn) {
+  if (!HUB) return; const r = HUB; HUB = null;
+  r.classList.remove("on"); setTimeout(() => r.remove(), 220); document.body.classList.remove("xmhub-on");
+  if (fromBtn && history.state && history.state.xmhub) { window.__navHandled = true; try { history.back(); } catch {} }
+}
+addEventListener("popstate", () => { // زر الرجوع بالتلفون: الورقة اللي فوق تنسد أول (ui.js)، وبعدها الصفحة
+  if (!HUB || window.__navHandled || window.__rdOpen || document.querySelector("#sheet-root.open, .img-zoom")) return;
+  window.__navHandled = true; closePage(false);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && HUB && !document.querySelector("#sheet-root.open") && !window.__rdOpen) closePage(true); });
 
-/* ---------- 3) صفحة الدخول والزون: ثلج على الخلفية الداكنة ---------- */
+/* ---------- 4) صفحة الدخول والزون: ثلج على الخلفية الداكنة ---------- */
 export function landing(app) {
   if (!app || !phase() || pref().off) return;
   const hero = $(".lx-hero", app); if (!hero || $(".xm-lsnow", hero)) return;
@@ -154,9 +186,9 @@ function settings() {
     <label class="amb-row"><span><b>الزينة</b><small>الأضواء، الهولي، وبطاقة الرئيسية</small></span><input type="checkbox" id="xm-on" ${p.off ? "" : "checked"}></label>
     <label class="amb-row"><span><b>الثلج</b><small>يتساقط ثواني بالواجهات الداكنة وبعدين يوقف</small></span><input type="checkbox" id="xm-sn" ${p.snow ? "checked" : ""}></label>
     <button class="btn block" id="xm-hide">إخفاء بطاقة الرئيسية بس</button></div>`);
-  $("#xm-on", b).onchange = (e) => { setPref({ off: !e.target.checked }); shell(); if (e.target.checked) feed($("#view")); toast(e.target.checked ? "رجعت الزينة 🎄" : "انطفت الزينة"); };
+  $("#xm-on", b).onchange = (e) => { setPref({ off: !e.target.checked }); shell(); dispatchEvent(new Event("season")); toast(e.target.checked ? "رجعت الزينة 🎄" : "انطفت الزينة"); };
   $("#xm-sn", b).onchange = (e) => { setPref({ snow: e.target.checked }); if (!e.target.checked) $$(".xm-snow, .xm-zsnow, .xm-lsnow").forEach((c) => { try { c.getContext("2d").clearRect(0, 0, c.width, c.height); } catch {} }); };
-  $("#xm-hide", b).onclick = () => { setPref({ hide: (phase() || {}).k || "" }); const c = $("#xm-card"); if (c) c.remove(); toast("انخفت البطاقة — ترجع ويا المرحلة الجاية"); };
+  $("#xm-hide", b).onclick = () => { setPref({ hide: (phase() || {}).k || "" }); dispatchEvent(new Event("season")); toast("انخفت البطاقة — ترجع ويا المرحلة الجاية"); };
 }
 
 /* ---------- 🎁 بطاقة التهنئة: صورة 1080×1920 تتسوّى بالتلفون وتتشارك (ستوري/حالة) ---------- */

@@ -1,4 +1,4 @@
-// 🎄 فعاليات الموسم (محادثة المنصة) — تنربط ببطاقة الرئيسية من xmas.js (Study mode) بسطر واحد: hook(card, P)
+// 🎄 فعاليات الموسم (محادثة المنصة) — تنربط بصفحة الأعياد من xmas.js بسطر واحد: hook(card, P)، وسطر الباب بكارت الرئيسية: doorLine(P)
 //  • 🎄 شجرة الدفعة: كل طالب مقبول يعلّق كرة وحدة ويا أمنيته (قواعد v6.4: xmas/tree + علامة by/{uid} بنفس الدفعة).
 //    الشجرة وثيقة وحدة تنقرا مرة كل 30 دقيقة بالكثير، والكرات مكانها ثابت للكل (تسلسل R2 داخل الشجرة).
 //  • 🎁 باب اليوم (1→24 كانون الأول): كل باب 3 أسئلة عامة (علوم، فضاء، ثقافة، ألغاز — مو من الملازم، طلب حسن)، نفسها لكل الدفعة، وسلسلة 🔥.
@@ -116,10 +116,23 @@ const getXQ = async () => {
 };
 async function doorQs(d) { const qs = (await getXQ()).filter((q) => q && q.d === d).slice(0, 3); return qs.length ? { qs } : null; }
 
-/* ---------- 🔗 الربط ببطاقة الرئيسية (xmas.js) ---------- */
+/* ---------- 🔗 الربط بكارت الرئيسية وصفحة الأعياد (xmas.js) ---------- */
+// سطر الباب بكارت الرئيسية: باب اليوم لحد 24/12، وبعده الأبواب — من التلفون (صفر قراءات)
+export function doorLine(P) {
+  if (!P) return "";
+  if (P.k === "pre") { const d = Math.min(24, new Date().getDate()); return st().doors[d] ? `· باب ${d} ✓` : `· 🎁 باب ${d}`; }
+  if (P.k === "day") return "· 🎁 بطاقات التهنئة انفتحت";
+  const n = doorsOpen(); return P.k === "ny" && n < 24 ? `· 🎁 الأبواب ${n}/24` : "";
+}
+// 🔁 بعد باب أو كرة: سطر الرئيسية وأزرار صفحة الأعياد يتحدّثون (بدون قراءة)
+function refresh() {
+  dispatchEvent(new Event("season"));
+  const card = document.querySelector("#xm-page"); if (!card || !card._P) return;
+  card.querySelectorAll(".xf-row").forEach((r) => r.remove()); hook(card, card._P);
+}
 export function hook(card, P) {
   if (!card || card.querySelector(".xf-row") || !P || !["pre", "day", "ny", "nyd"].includes(P.k)) return;
-  card.classList.add("xf");
+  card.classList.add("xf"); card._P = P;
   const dToday = new Date().getMonth() === 11 ? Math.min(24, new Date().getDate()) : 24, opened = st().doors[dToday];
   card.insertAdjacentHTML("beforeend", `<div class="xf-row">
       <button class="xf-b" id="xf-tree"><i>🎄</i><span><b>شجرة الدفعة</b><small id="xf-tn">علّق كرتك ويا أمنيتك</small></span></button>
@@ -239,7 +252,7 @@ function hangPanel(b, tree, done) {
       await S.api.batch([{ op: "set", path: "xmas/tree", data: { o: UNION(e) }, merge: true }, { op: "set", path: `xmas/tree/by/${myUid()}`, data: { at: NOW } }]);
       tree.o.push(e); keepTree(tree); draft(null);   // نسخة التلفون تتحدّث بمكانها (بدون قراءة)، والمسودة تنمسح
       { const H = st().hung; save({ hung: { ...(H && typeof H === "object" ? H : {}), [myUid()]: e.at } }); }
-      close(); done(tree.o.length - 1); burst($(".xf-tp", b));
+      close(); done(tree.o.length - 1); burst($(".xf-tp", b)); refresh();
       toast("🎄 تعلّقت كرتك! شاركها ويا أصحابك");
     } catch (err) {
       console.error(err);
@@ -294,7 +307,7 @@ async function openDoor(d, el, redraw) {
   const { quiz } = await import("./qbank.js");
   quiz(Q.qs, { title: `🎁 باب ${d}`, practice: true, track: false, onDone: ({ ok, n }) => { // track:false — أسئلة عامة، ما تدخل تقدّم الدراسة ولا دفتر الأغلاط
     const first = !r, on = I.today, D = st().doors;
-    if (first || ok > (D[d].ok || 0)) { D[d] = { ok, n, at: Date.now(), on: (D[d] && D[d].on) || on }; save({ doors: D }); }
+    if (first || ok > (D[d].ok || 0)) { D[d] = { ok, n, at: Date.now(), on: (D[d] && D[d].on) || on }; save({ doors: D }); refresh(); }
     const total = Object.keys(st().doors).length, unlockedNow = first ? KIND.find((x) => x.need === total) : null, sk = streak();
     setTimeout(() => { // فوق شاشة النتيجة مال الاختبار
       const end = document.querySelector(".qz-end"); if (!end) return;

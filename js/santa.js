@@ -65,10 +65,22 @@ function live() {
     const ev = mapEv(d), before = JSON.stringify(C().ev || null);
     put({ ev, evAt: Date.now() });
     if (JSON.stringify(ev) === before) return;
-    const view = $("#view"); if (view && view.querySelector(".hello, #online")) homeCard(view);
-    const xm = document.querySelector("#xm-card"); if (xm) { const tl = xm.querySelector("#xf-santa"); if (tl) tl.remove(); xmTile(xm); }
+    sync();
     if (alive() && !shut() && !unsub) draw(ev);   // صفحة Santa مفتوحة (مو بالمحادثة)
   }, () => {});
+}
+// الرئيسية (شارة كارت الأعياد أو بطاقة Santa — app.js يرسمها ويحترم مفتاح المتحكم) + زر Santa بصفحة الأعياد
+function sync() {
+  dispatchEvent(new Event("season"));
+  const xm = document.querySelector("#xm-page"); if (xm) { const tl = xm.querySelector("#xf-santa"); if (tl) tl.remove(); xmTile(xm); }
+}
+// 🎅 شنو يحتاج من الطالب هسة؟ (حسن 17/12: شارة «وقت يحتاج من الطالب شي») — من نسخة التلفون، صفر قراءات زايدة
+function needOf(ev, ph, p, a) {
+  if (ph === "open") return p ? null : { t: "سجّل" };
+  if (!p) return null;
+  if (ph === "drawn" && a) return !C().op ? { t: "ظرفك وصل" } : !a.got ? { t: "الهدية؟" } : null;
+  if (ph === "reveal" && !C().rv && Date.now() < goneAt(ev.revealAt, ev.revealAt + 3 * 864e5)) return { t: "اكشف" };
+  return null;
 }
 export function phase(ev, now = Date.now()) {
   if (!ev || !ev.on || !ev.drawAt) return "off";
@@ -274,7 +286,7 @@ function bind(ev, p, ph) {
     const g = myG(), d = { n: myName(), g, ...wish(jf), at: NOW };
     try {
       await S.api.batch([{ op: "set", path: `${EV}/p/${uid()}`, data: d }, { op: "update", path: `${EV}/k/${g}`, data: { n: INC(1) } }]);
-      put({ p: { n: d.n, g, like: d.like, dislike: d.dislike, hint: d.hint } }); toast("🎅 صرت مشارك! السحب يطلعلك ظرف");
+      put({ p: { n: d.n, g, like: d.like, dislike: d.dislike, hint: d.hint } }); sync(); toast("🎅 صرت مشارك! السحب يطلعلك ظرف");
       burst(page); getEv().then(draw);
     } catch (err) { console.warn(err); btn.disabled = false; toast(Date.now() >= ev.drawAt ? "التسجيل سكّر 🎄" : "ما گدرت أسجلك — جرّب مرة ثانية", "err"); }
   };
@@ -284,23 +296,23 @@ function bind(ev, p, ph) {
     try { await S.api.update(`${EV}/p/${uid()}`, { ...v, at: NOW }); put({ p: { ...p, ...v } }); toast("انحفظت قائمة أمنياتك ✓"); } catch { toast("ما انحفظت", "err"); }
   };
   confirmClick($("#sn-leave", page), async () => {
-    try { await S.api.batch([{ op: "delete", path: `${EV}/p/${uid()}` }, { op: "update", path: `${EV}/k/${p.g}`, data: { n: INC(-1) } }]); put({ p: null }); toast("انسحبت من الفعالية"); getEv().then(draw); }
+    try { await S.api.batch([{ op: "delete", path: `${EV}/p/${uid()}` }, { op: "update", path: `${EV}/k/${p.g}`, data: { n: INC(-1) } }]); put({ p: null }); sync(); toast("انسحبت من الفعالية"); getEv().then(draw); }
     catch { toast("ما گدرت — يمكن السحب صار", "err"); }
   }, "متأكد؟ اضغط مرة ثانية");
   const env = $("#sn-env", page);
   if (env) env.onclick = () => {
     env.classList.add("open"); env.disabled = true;
-    setTimeout(async () => { put({ op: 1 }); burst(page); await draw(ev); }, reduce() ? 50 : 1200);
+    setTimeout(async () => { put({ op: 1 }); sync(); burst(page); await draw(ev); }, reduce() ? 50 : 1200);
   };
   const box = $("#sn-box", page);
   if (box) box.onclick = () => {
     box.classList.add("open"); box.disabled = true;
-    setTimeout(async () => { put({ rv: 1 }); burst(page); await draw(ev); }, reduce() ? 50 : 1100);
+    setTimeout(async () => { put({ rv: 1 }); sync(); burst(page); await draw(ev); }, reduce() ? 50 : 1100);
   };
   const got = $("#sn-got", page);
   if (got) got.onclick = async () => {
     const a = await getA(), v = !a.got; got.disabled = true;
-    try { await S.api.batch([{ op: "update", path: `${EV}/a/${uid()}`, data: { got: v } }, { op: "update", path: `${EV}/k/${a.mg}`, data: { got: INC(v ? 1 : -1) } }]); put({ a: { ...a, got: v } }); if (v) { toast("🎁 عاشت إيدك! هديتك جاهزة"); burst(page); } draw(ev); }
+    try { await S.api.batch([{ op: "update", path: `${EV}/a/${uid()}`, data: { got: v } }, { op: "update", path: `${EV}/k/${a.mg}`, data: { got: INC(v ? 1 : -1) } }]); put({ a: { ...a, got: v } }); sync(); if (v) { toast("🎁 عاشت إيدك! هديتك جاهزة"); burst(page); } draw(ev); }
     catch { got.disabled = false; toast("ما انحفظت — جرّب مرة ثانية", "err"); }
   };
   $$("[data-chat]", page).forEach((b) => (b.onclick = () => openChat(b.dataset.chat)));
@@ -383,13 +395,22 @@ function bindAdmin(ev) {
   };
 }
 
-/* ---------- 🏠 بطاقة الرئيسية + مربع بطاقة الأعياد ---------- */
+/* ---------- 🏠 الرئيسية (تحت «مهم هسة»، حسن 17/12) + زر صفحة الأعياد ----------
+   كارت الأعياد موجود ← شارة عليه بس وقت Santa يحتاج من الطالب شي (سجّل · ظرفك وصل · الهدية؟ · اكشف)، والباقي جوّا صفحة الأعياد.
+   الكارت ماكو (مطفي بالمتحكم أو الطالب خفّاه) ← بطاقة Santa نفسها بمكانه (#season). */
 export async function homeCard(view) {
   if (!view || S.guest || !S.user) return;
   live();
-  const gone = () => { const o = $("#sn-card", view); if (o) o.remove(); };
+  const gone = () => { for (const s of ["#sn-card", "#xm-sn"]) { const o = $(s, view); if (o) o.remove(); } };
   const ev = await getEv(), ph = phase(ev); if (ph === "off" || ph === "over") return gone();
   const p = await getMe();
+  const xm = $("#xm-card", view);
+  if (xm) {
+    const n = needOf(ev, ph, p, ph === "drawn" && p ? await getA() : null); gone(); if (!n || !xm.isConnected) return;
+    let bx = $(".xm-bdgs", xm); if (!bx) { xm.insertAdjacentHTML("beforeend", `<div class="xm-bdgs"></div>`); bx = $(".xm-bdgs", xm); }
+    bx.insertAdjacentHTML("afterbegin", `<button class="xm-bdg sn" id="xm-sn" type="button" aria-label="Secret Santa: ${esc(n.t)}">🎅 ${esc(n.t)}</button>`);
+    $("#xm-sn", xm).onclick = () => openSanta(); return;
+  }
   let ic = "🎅", t = "", s = "", cta = "افتح";
   if (ph === "open") { if (p) { ic = "✓"; t = "أنت مشارك بالـ Secret Santa"; s = `السحب بعد ${left(ev.drawAt)}`; } else { t = "Secret Santa — سجّل هسة!"; s = `التسجيل لحد ${dayLbl(ev.drawAt)} · هدية لشخص من مجموعتك 🤫`; cta = "سجّل"; } }
   else if (!p) { if (ph !== "reveal" || Date.now() > ev.revealAt + 3 * 864e5) return gone(); t = "💌 جدار ذكريات Secret Santa"; s = "شوف شنو كتبوا الدفعة"; }
@@ -401,10 +422,9 @@ export async function homeCard(view) {
     ic = "🎉"; t = C().rv ? "💌 جدار الذكريات" : today ? "اليوم الكشف! شوف سانتا مالتك" : "الكشف صار! شوف سانتا مالتك";
     s = C().rv ? "اكتب كلمة شكر لسانتا مالتك" : "اضغط واكشف منو كان سانتا مالتك 🎅"; cta = C().rv ? "افتح" : "اكشف";
   }
+  const box = $("#season", view); if (!box) return;
   const old = $("#sn-card", view); if (old) old.remove();
-  const html = `<button class="sn-home" id="sn-card" type="button"><i>${ic}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span><em>${esc(cta)} ‹</em></button>`;
-  const x = $("#xm-card", view), anchor = $("#online", view) || $(".hello", view); if (!anchor) return;
-  if (x) x.insertAdjacentHTML("beforebegin", html); else anchor.insertAdjacentHTML("afterend", html);
+  box.insertAdjacentHTML("beforeend", `<button class="sn-home" id="sn-card" type="button"><i>${ic}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span><em>${esc(cta)} ‹</em></button>`);
   $("#sn-card", view).onclick = () => openSanta();
 }
 export async function xmTile(card) {
@@ -413,11 +433,12 @@ export async function xmTile(card) {
   const ev = await getEv(), ph = phase(ev), staff = isStaff();
   if ((ph === "off" && !staff) || ph === "over") return;
   const row = card.querySelector(".xf-row"); if (!row || card.querySelector("#xf-santa")) return;
-  const p = C().p;
+  const p = C().p, n = ph === "off" ? null : needOf(ev, ph, p, C().a);
   const sub = ph === "off" ? (ev ? "⏸️ موقّفة · للكادر" : "⚙️ شغّل الفعالية (للكادر)")
     : ph === "open" ? (p ? "✓ مشارك · السحب " + dayLbl(ev.drawAt, false) : `سجّل لحد ${dayLbl(ev.drawAt, false)}`)
     : ph === "reveal" ? "🎉 الكشف + جدار الذكريات" : p ? "ظرفك + أسئلة بدون اسمك 🤫" : "التسجيل سكّر";
-  row.insertAdjacentHTML("beforeend", `<button class="xf-b wide xf-ss" id="xf-santa"><i>🎅</i><span><b>Secret Santa</b><small>${esc(sub)}</small></span>${ph === "open" && !p ? `<em class="xf-new">سجّل</em>` : ""}</button>`);
+  // يحتاج منك شي ← أول زر بالصفحة ويا نفس كلمة الشارة
+  row.insertAdjacentHTML(n ? "afterbegin" : "beforeend", `<button class="xf-b wide xf-ss${n ? " need" : ""}" id="xf-santa"><i>🎅</i><span><b>Secret Santa</b><small>${esc(sub)}</small></span>${n ? `<em class="xf-new">${esc(n.t)}</em>` : ""}</button>`);
   card.querySelector("#xf-santa").onclick = () => openSanta();
 }
 
