@@ -320,7 +320,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
     clearInterval(timer);
     const ok = items.filter((x) => x.pick === x.q.a).length;
     if (track) items.forEach((x) => x.pick !== null && record(x.q.id, x.q.b || bid, x.pick === x.q.a));
-    if (track) items.forEach((x) => { if (x.pick === null) return; if (x.pick === x.q.a) MB.right("qb:" + x.q.id); else MB.add(mQ(x.q, x.q.b || bid)); });
+    if (track) items.forEach((x) => { if (x.pick === null) return; const good = x.pick === x.q.a; if (good && x.cf !== 0) MB.right("qb:" + x.q.id); else MB.add({ ...mQ(x.q, x.q.b || bid), ...(good ? { fl: "🍀", due: Date.now() + 864e5 } : x.cf === 2 ? { fl: "🚩" } : {}) }); });   // 🎯 «متأكد؟»: غلط وانت متأكد = 🚩 يتصدّر الدفتر · صح بالحظ = 🍀 يرجعلك باچر
     const pct = Math.round((ok / items.length) * 100), secs = Math.round((Date.now() - t0) / 1000);
     try { onDone && onDone({ ok, n: items.length, pct, items }); } catch (e) { console.error(e); }
     const nvx = document.documentElement.getAttribute("data-skin") === "norvixo", rn = nvx ? reelNo() : 0;
@@ -347,16 +347,17 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
       <div class="qz-opts${cover ? " qz-cov" : ""}">${it.order.map((oi, k) => {
         const cls = show ? (oi === q.a ? "ok" : oi === it.pick ? "bad" : "") : oi === it.pick ? "sel" : "";
         return `<button class="qz-o ${cls}" data-o="${oi}" ${show || cover ? "disabled" : ""}${cover ? ` tabindex="-1" aria-hidden="true"` : ""}><i>${L[k]}</i><span dir="auto">${esc(q.o[oi])}</span></button>`;
-      }).join("")}${cover ? `<div class="qz-cover"><p>🧠 جاوب براسك أول — شنو الجواب؟</p><button type="button" class="btn primary" id="qz-rev1">جاوبت براسي — اكشف الخيارات</button></div>` : ""}</div>
+      }).join("")}${cover ? `<div class="qz-cover"><p>🧠 جاوب براسك أول — شنو الجواب؟</p><small class="qz-cfh">جاوبت؟ گول شگد متأكد وتنكشف الخيارات</small><div class="qz-cf"><button type="button" class="btn" data-cf="0">ما أعرف</button><button type="button" class="btn primary" id="qz-rev1" data-cf="1">أظن</button><button type="button" class="btn" data-cf="2">متأكد</button></div></div>` : ""}</div>
       ${show && q.x ? `<div class="qz-x" dir="auto"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — ${esc(q.x)}</div>` : show ? `<div class="qz-x"${QE(q, q.b || bid)}><b>${it.pick === q.a ? "✓ صح" : "✗ غلط — الجواب: " + esc(q.o[q.a])}</b></div>` : ""}
       ${show ? `<div class="qz-ox" data-ox="${esc((q.b || bid) + "|" + q.id)}" data-pick="${it.pick == null ? -1 : it.pick}" data-a="${q.a}" data-opts="${esc(JSON.stringify(q.o || []))}"></div>` : ""}
+      ${show && it.cf === 2 && it.pick !== q.a ? `<p class="qz-cfm bad">🚩 چنت متأكد وطلع غلط — هاي أثمن غلطة: ترجعلك قبل غيرها بدفتر أغلاطي</p>` : show && it.cf === 0 && it.pick === q.a ? `<p class="qz-cfm">🍀 صح بالحظ — ترجعلك باچر حتى تثبت</p>` : ""}
       <div class="qz-nav"><button class="btn" id="qz-prev" ${i ? "" : "disabled"}>→ السابق</button>
         ${q.alt ? `<span></span>` : `<button class="lnk" id="qz-rep">بلّغ عن خطأ بالسؤال</button>`}
         ${i < items.length - 1 ? `<button class="btn primary" id="qz-next" ${practice && !answered ? "disabled" : ""}>التالي ←</button>` : `<button class="btn primary" id="qz-fin">إنهاء</button>`}</div>`;
     if (q.img) import("./slides.js").then((m) => m.hydrateQImgs(b));
     if (show) import("./eli.js").then((m) => m.fillOx(b)).catch(() => {});   // 🔎 «ليش؟» من الجاهز للدفعة
     $$("[data-o]", b).forEach((x) => (x.onclick = () => { it.pick = +x.dataset.o; draw(); }));
-    { const rv = $("#qz-rev1", b); if (rv) rv.onclick = () => { it.rev = true; draw(); }; }
+    $$("[data-cf]", b).forEach((x) => (x.onclick = () => { it.rev = true; it.cf = +x.dataset.cf; draw(); }));   // 🎯 «متأكد؟» (محادثة MACH 17/12): ثقتك قبل لا تشوف الخيارات
     { const rc = $("#qz-rc", b); if (rc) rc.onclick = () => { const v = !recallOn(); setRecall(v); if (!v) it.rev = true; draw(); toast(v ? "🧠 استرجع قبل لا تشوف: شغّالة" : "الخيارات تبين على طول"); }; }
     $("#qz-prev", b).onclick = () => { i--; draw(); };
     const n = $("#qz-next", b); if (n) n.onclick = () => { i++; draw(); };

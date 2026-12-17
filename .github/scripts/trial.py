@@ -27,7 +27,7 @@ COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
-    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
@@ -705,8 +705,8 @@ def j_offline(B, ctx):
     finally: p.offline(False); B.server(True)
     p.errors("بدون نت")
 
-def trial_pdf():   # ملزمة تجربة صغيرة (صفحة وحدة، كلام مخترع) — PDF مكتوب باليد
-    lines = ["Trial handout - Lab 1", "Trial fact one: item T1 grows on the trial agar.", "Trial fact two: item T2 is the trial answer.", "Trial fact three: the trial stain is purple."]
+def trial_pdf(lines=None):   # ملزمة تجربة صغيرة (صفحة وحدة، كلام مخترع) — PDF مكتوب باليد
+    lines = lines or ["Trial handout - Lab 1", "Trial fact one: item T1 grows on the trial agar.", "Trial fact two: item T2 is the trial answer.", "Trial fact three: the trial stain is purple."]
     txt = "BT /F1 18 Tf 60 770 Td (" + lines[0] + ") Tj /F1 13 Tf" + "".join(f" 0 -34 Td ({l}) Tj" for l in lines[1:]) + " ET"
     objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
@@ -731,6 +731,51 @@ def j_reader(B, ctx):
     n = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); return m ? Object.values(m.items).filter((x) => x.src === 'card' && x.id.startsWith('card:rd:')).length : 0; })()")
     if n != 3: raise TrialError(f"دفتر أغلاطي بيه {n} بطاقة من الملزمة (المفروض 3)")
     p.errors("دفتري داخل المنصة")
+
+# 🪤 «اصطاد الفخ» + 🎯 «متأكد؟» (محادثة MACH 17/12) — ملزمة مخترعة بيها كلمات من قاموس الفخاخ
+TRAP_LINES = ["Trial handout - Lab 7", "Trial drug T1 usually increases the trial level in the kidneys.", "Trial drug T2 is an agonist at the trial receptor R1.",
+              "Trial agent T3 inhibits the trial enzyme within 2 weeks.", "Trial organism T4 is Gram-positive and aerobic in acute cases."]
+MIST = "(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.mist.')); const m = k && JSON.parse(localStorage.getItem(k)); return m ? Object.values(m.items) : []; })()"
+@journey("trap", "🪤 «اصطاد الفخ»: صف بـ«راجع» ← ملزمة من التلفون ← نص بيه فخاخ (بلا 🧒) ← تأشير ← كشف: نص الملزمة الحرفي ويا 🧒 ← الفايت لدفتر أغلاطي · 🎯 «متأكد؟» بالبنك ← 🚩")
+def j_trap(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    b64 = base64.b64encode(trial_pdf(TRAP_LINES)).decode()
+    p.js(f"""(async () => {{ const D = await import('/js/inkdb.js'), b = Uint8Array.from(atob('{b64}'), (c) => c.charCodeAt(0));
+        await D.put('pdf', 'f:trialtrap', {{ b: new Blob([b], {{ type: 'application/pdf' }}), t: 'Trial trap handout', at: Date.now(), n: b.length }});
+        await D.touch('f:trialtrap', {{ kind: 'file', title: 'Trial trap handout', sub: 'Trial', local: true, size: b.length }}); return 1; }})()""")
+    p.click('[data-tab="study"]'); view_ready(p, "الزون")
+    p.click('[data-zt="review"]', "قسم «راجع» بالزون"); p.wait("document.querySelector('#zx-rv [data-rv=\"trap\"]')", 10, "صف «اصطاد الفخ» ما طلع بـ«راجع»")
+    p.click('#zx-rv [data-rv="trap"]', "«اصطاد الفخ»"); p.wait("document.querySelector('#sheet-root.open .tp-doc')", 10, "الملزمة المحفوظة ما طلعت بالاختيار")
+    p.click("#sheet-root.open .tp-doc", "الملزمة")
+    p.wait("document.querySelectorAll('#sheet-root.open .tp-txt .tp-w').length > 10", 25, "نص الفخ ما طلع من الملزمة")
+    if p.js("!!document.querySelector('#sheet-root.open .tp-txt[data-noeli]') && !document.querySelector('#sheet-root.open .tp-txt .eli-go')") is not True:
+        raise TrialError("نص الفخ لازم يكون بلا 🧒 (data-noeli) قبل الكشف")
+    n = p.js("+document.querySelector('#sheet-root.open .tp-txt').dataset.n")
+    if not (1 <= n <= 3): raise TrialError(f"عدد الفخاخ {n} (المفروض 1–3)")
+    p.no_scroll("اصطاد الفخ"); p.shot("trap_hunt")
+    p.click("#sheet-root.open .tp-txt .tp-w", "أول كلمة"); p.wait("document.querySelector('#sheet-root.open .tp-w.on')", 4, "التأشير ما اشتغل")
+    p.click("#sheet-root.open #tp-go", "«اكشف»")
+    p.wait("document.querySelector('#sheet-root.open .tp-res') && document.querySelector('#sheet-root.open .tp-orig[data-eli] .eli-go')", 10, "الكشف ما طلع (أو نص الملزمة الأصلي بلا 🧒)")
+    k = p.js("document.querySelectorAll('#sheet-root.open .tp-w.ok, #sheet-root.open .tp-w.miss').length")
+    if k != n: raise TrialError(f"الكشف بيه {k} فخ والمفروض {n}")
+    bad = p.js(f"[...document.querySelectorAll('#sheet-root.open .tp-orig p')].map((e) => e.textContent.trim()).filter((t) => !{json.dumps(TRAP_LINES)}.includes(t))")
+    if bad: raise TrialError(f"نص الملزمة الأصلي مو حرفي: {bad[:2]}")
+    p.no_scroll("كشف الفخ"); p.shot("trap_reveal")
+    miss = p.js("document.querySelectorAll('#sheet-root.open .tp-w.miss').length"); p.pump(0.6)
+    got = p.js(f"{MIST}.filter((x) => x.src === 'trap' && x.o && x.o.length === 2).length")
+    if got != miss: raise TrialError(f"دفتر أغلاطي بيه {got} فخ والفايت {miss}")
+    close_sheet(p)
+    # 🎯 «متأكد؟» ويا «استرجع قبل لا تشوف»: متأكد + غلط = 🚩 بالدفتر
+    p.js("(async () => { localStorage.setItem('mucom50.recall', '1'); (await import('/js/qbank.js')).quiz([{ id: 'trial-cf1', q: 'Trial: confidence first?', o: ['Trial A', 'Trial B', 'Trial C', 'Trial D'], a: 1, x: 'Trial explanation' }], { title: 'Trial', bid: 'trial', practice: true }); return 1; })()")
+    p.wait("document.querySelectorAll('#sheet-root.open .qz-cov [data-cf]').length === 3 && document.querySelector('#sheet-root.open #qz-rev1[data-cf=\"1\"]')", 6, "أزرار «متأكد؟» الثلاثة ما طلعت")
+    p.no_scroll("متأكد؟"); p.shot("conf_cover")
+    p.click('#sheet-root.open [data-cf="2"]', "«متأكد»"); p.wait("!document.querySelector('#sheet-root.open .qz-cov')", 4, "الخيارات ما انكشفت")
+    p.click('#sheet-root.open .qz-o[data-o="0"]', "جواب غلط"); p.wait("document.querySelector('#sheet-root.open .qz-cfm.bad')", 4, "🚩 ما طلع على الغلط وانت متأكد")
+    p.shot("conf_flag")
+    p.click("#sheet-root.open #qz-fin", "«إنهاء»"); p.pump(0.6)
+    fl = p.js(f"(({MIST}).find((x) => x.id === 'qb:trial-cf1') || {{}}).fl || ''")
+    if fl != "🚩": raise TrialError(f"الغلطة وانت متأكد ما انحفظت بـ🚩 ({fl!r})")
+    p.errors("اصطاد الفخ و«متأكد؟»")
 
 # 📘 DECODE: مسودة مخترعة (tools/decode/trial-demo.json ← __/dcd/trial-demo.enc). المفتاح علني لأن المحتوى مخترع («Trial …»).
 DC_KEY = "sO8js_VBOR9O28Uyv-Lt9YF2CQhgRBvRH4C5tgEpeWE"

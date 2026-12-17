@@ -611,12 +611,13 @@ export async function renderStudyTab(v) {
         ${F0.r ? `<div class="zx-ms-r"><button class="zx-go" id="zx-rvgo">${zi("play", 18)}<span>${F0.b}</span><small>~${F0.m} د</small></button></div>` : ""}</div>
       <div class="zx-list">
         ${zrow('data-rv="wrong"', zi("book", 22), "دفتر أغلاطي", mc.all ? `${pl(mc.all, "غلطة")} من الأسئلة والمايكروسكوب والبطاقات والفايفا${mc.due ? ` — ${mc.due} مستحقة هسه` : ""}` : "كل غلطة بأي أداة تنضاف هنا وترجعلك بوقتها", mc.due ? "hot" : "")}
+        ${zrow('data-rv="trap"', zi("exam", 22), "اصطاد الفخ", "نص من ملزمتك بيه كلمات متبدلة — صيدها بدقيقة")}
         ${dn && wk ? zrow('data-rv="quick"', zi("focus", 22), "جلسة 10 دقايق", "على أضعف شي عندك") : ""}
         ${zrow('data-room="lab"', zi("lab", 22), "المختبر", "سلايدات حقيقية ومحاكي المحطات وخانات العملي")}
         ${zrow('data-room="arena"', zi("arena", 22), "بنك الأسئلة", "أسئلة كل مادة — واللي تغلط بيه يروح لدفترك")}
       </div>`;
     const go = $("#zx-rvgo", el); if (go) go.onclick = () => open({ review: F0.r });
-    $$("[data-rv]", el).forEach((b) => (b.onclick = () => (b.dataset.rv === "wrong" ? MB && MB.open() : open({ review: "quick" }))));
+    $$("[data-rv]", el).forEach((b) => (b.onclick = () => (b.dataset.rv === "wrong" ? MB && MB.open() : b.dataset.rv === "trap" ? import("./trap.js").then((m) => m.open()) : open({ review: "quick" }))));   // 🪤 «اصطاد الفخ» (محادثة MACH)
   });
 
   // 🌙 وضع ليلة الامتحان (آخر يومين): ياخذ مكان «المهمة الجاية»، وامتحانه ما يتكرر بـ«امتحانك الجاي»

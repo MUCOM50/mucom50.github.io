@@ -9,7 +9,7 @@ const DAY = 864e5, GAP = [0, 1, 3, 7, 16], MAX = 400;
 const pl = (n, w) => (window.pl ? window.pl(n, w) : `${n} ${w}`);
 const sod = (t = Date.now()) => new Date(t).setHours(0, 0, 0, 0);
 const LK = () => `mucom50.mist.${(S.user && S.user.uid) || "x"}`;
-export const SRC = { qb: ["❓", "بنك الأسئلة"], mic: ["🔬", "المايكروسكوب"], twin: ["👯", "التوأم المخادع"], cyc: ["🧬", "دورة الحياة"], mock: ["🎯", "الامتحان التجريبي"], quick: ["⚡", "أسئلة سريعة"], card: ["🃏", "البطاقات"], photo: ["📸", "سؤال مصوّر"], q18: ["🗂️", "الأسئلة الـ18"], hub: ["📕", "خانة الامتحان"], spot: ["🧫", "محاكي المحطات"], viva: ["🎙️", "الفايفا"], eve: ["🌙", "ورقة الليلة"], px: ["🔬", "الأمراض العملي"] };
+export const SRC = { qb: ["❓", "بنك الأسئلة"], trap: ["🪤", "اصطاد الفخ"], mic: ["🔬", "المايكروسكوب"], twin: ["👯", "التوأم المخادع"], cyc: ["🧬", "دورة الحياة"], mock: ["🎯", "الامتحان التجريبي"], quick: ["⚡", "أسئلة سريعة"], card: ["🃏", "البطاقات"], photo: ["📸", "سؤال مصوّر"], q18: ["🗂️", "الأسئلة الـ18"], hub: ["📕", "خانة الامتحان"], spot: ["🧫", "محاكي المحطات"], viva: ["🎙️", "الفايفا"], eve: ["🌙", "ورقة الليلة"], px: ["🔬", "الأمراض العملي"] };
 const SUBJ = { pharmacology: "Pharmacology", pathology: "Pathology", microbiology: "Microbiology", parasitology: "Parasitology", "community medicine": "Community Medicine", "internal medicine": "Internal Medicine", surgery: "Surgery" };
 // معرّف ثابت من نص (نفس السؤال = نفس الغلطة)
 export const hid = (s) => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.codePointAt(0)) | 0; return (h >>> 0).toString(36); };
@@ -31,6 +31,7 @@ function prune(m) {
 }
 const clip = (s, n) => String(s == null ? "" : s).slice(0, n);
 const live = (x) => (x.box || 0) < 5;
+const pri = (x) => (x.fl === "🚩" ? 0 : 1);   // 🎯 «متأكد؟» (محادثة MACH): الغلط وانت متأكد يتصدّر
 
 /* ---------- الواجهة البرمجية ---------- */
 // غلطة جديدة (أو رجعت تغلط بيها): ترجع للصندوق الأول وتستحق هسه
@@ -41,7 +42,7 @@ export function add(it, { quiet = false, keep = false } = {}) {
   m.items[it.id] = {
     id: it.id, src: it.src || "qb", sk: it.sk || (cur && cur.sk) || "", sid: it.sid || (cur && cur.sid) || "", tag: clip(it.tag, 120),
     q: clip(it.q, 1200), a: clip(it.a || (it.o ? it.o[+it.ai || 0] : ""), 1600), x: clip(it.x, 800), ...(it.o ? { o: it.o.map((s) => clip(s, 300)).slice(0, 6), ai: +it.ai || 0 } : {}), ...(it.img ? { img: clip(it.img, 200) } : {}), ...(it.bid || (cur && cur.bid) ? { bid: clip(it.bid || cur.bid, 200) } : {}),   // 🔎 حزمة البنك: «ليش؟» و🧒 الجاهز
-    at: cur ? cur.at : now, last: now, box: 0, due: now, w: ((cur && cur.w) || 0) + 1, n: (cur && cur.n) || 0
+    ...(it.fl || (cur && cur.fl) ? { fl: String(it.fl || cur.fl).slice(0, 4) } : {}), at: cur ? cur.at : now, last: now, box: 0, due: +it.due || now, w: ((cur && cur.w) || 0) + 1, n: (cur && cur.n) || 0
   };
   if (!it.sk && it.sid) subjKeyOf(it.sid).then((k) => { const y = db().items[it.id]; if (k && y && !y.sk) { y.sk = k; save(); } });
   if (!quiet) save();
@@ -97,7 +98,7 @@ export async function render(el, opt = {}) {
   let sk = opt.sk || "";
   const draw = () => {
     if (!el.isConnected) return;
-    const c = counts(sk), L = list({ sk }).sort((a, b) => a.due - b.due || b.w - a.w), subs = [...new Set(list().map((x) => x.sk).filter(Boolean))];
+    const c = counts(sk), L = list({ sk }).sort((a, b) => pri(a) - pri(b) || a.due - b.due || b.w - a.w), subs = [...new Set(list().map((x) => x.sk).filter(Boolean))];
     const nx = nextDue(sk);
     el.innerHTML = `${opt.back ? `<button class="btn sm ghost mbk-back" id="mbk-back">→ رجوع</button>` : ""}
       <p class="zx-mk">📕 <span>دفتر أغلاطي</span></p>
@@ -107,11 +108,11 @@ export async function render(el, opt = {}) {
       ${c.due ? `<button class="zx-go mbk-go" id="mbk-go">▶ راجع المستحق <small>${pl(Math.min(c.due, 20), "غلطة")}</small></button>`
         : `<p class="mbk-none">${c.all ? `ماكو شي مستحق هسه 👌 الجاية ${isFinite(nx) ? whenTxt(nx) : "قريباً"}` : "ماكو أغلاط بعد. كل ما تغلط بسؤال أو سلايد أو بطاقة، ينضاف هنا وحده."}</p>`}
       ${L.length ? `<h3 class="sx-h">بالدفتر <small class="sx-hs">اضغط أي وحدة تراجعها</small></h3>
-      <div class="mbk-l">${L.slice(0, 60).map((x) => `<div class="mbk-i"><button class="mbk-ib" data-one="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : `<i>${(SRC[x.src] || ["📕"])[0]}</i>`}<span><b dir="auto">${esc(x.q.split("\n")[0])}</b><small>${srcChip(x)} · ${x.due <= Date.now() ? "<em>مستحقة</em>" : whenTxt(x.due)}</small></span><u class="mbk-bx" aria-label="الصندوق ${x.box || 0} من 5">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= (x.box || 0) ? "on" : ""}"></i>`).join("")}</u></button><button class="mbk-del" data-del="${esc(x.id)}" aria-label="شيلها من الدفتر">✕</button></div>`).join("")}</div>` : ""}
-      <p class="zx-note">صح ← ترجعلك باچر، بعد 3 أيام، أسبوع، و16 يوم، وبعدها تنحسب «أتقنتها». غلط ← ترجعلك بعد 10 دقايق. كلشي محفوظ بتلفونك.</p>`;
+      <div class="mbk-l">${L.slice(0, 60).map((x) => `<div class="mbk-i"><button class="mbk-ib" data-one="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : `<i>${(SRC[x.src] || ["📕"])[0]}</i>`}<span><b dir="auto">${x.fl ? esc(x.fl) + " " : ""}${esc(x.q.split("\n")[0])}</b><small>${srcChip(x)} · ${x.due <= Date.now() ? "<em>مستحقة</em>" : whenTxt(x.due)}</small></span><u class="mbk-bx" aria-label="الصندوق ${x.box || 0} من 5">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= (x.box || 0) ? "on" : ""}"></i>`).join("")}</u></button><button class="mbk-del" data-del="${esc(x.id)}" aria-label="شيلها من الدفتر">✕</button></div>`).join("")}</div>` : ""}
+      <p class="zx-note">صح ← ترجعلك باچر، بعد 3 أيام، أسبوع، و16 يوم، وبعدها تنحسب «أتقنتها». غلط ← ترجعلك بعد 10 دقايق. 🚩 = چنت متأكد وغلطت (تطلع أول) · 🍀 = صح بالحظ. كلشي محفوظ بتلفونك.</p>`;
     const bk = $("#mbk-back", el); if (bk) bk.onclick = opt.back;
     $$("[data-sk]", el).forEach((b) => (b.onclick = () => { sk = b.dataset.sk; draw(); }));
-    const go = $("#mbk-go", el); if (go) go.onclick = () => review(el, list({ sk, due: true }).sort((a, b) => a.due - b.due).slice(0, 20), draw);
+    const go = $("#mbk-go", el); if (go) go.onclick = () => review(el, list({ sk, due: true }).sort((a, b) => pri(a) - pri(b) || a.due - b.due).slice(0, 20), draw);
     $$("[data-one]", el).forEach((b) => (b.onclick = () => { const x = db().items[b.dataset.one]; if (x) review(el, [x], draw); }));
     $$("[data-del]", el).forEach((b) => (b.onclick = () => { if (!confirm("تشيلها من الدفتر؟")) return; remove(b.dataset.del); draw(); }));
   };
@@ -129,7 +130,7 @@ function review(el, Q, back) {
         <h3>${ok === N ? "🔥 كلها صح" : ok / N >= 0.6 ? "👏 زين" : "📚 تحتاج تثبيت"}</h3>
         <p>اللي عرفتها تنتقل لصندوق أبعد، واللي ما عرفتها ترجعلك بعد شوية. ${c.due ? `باقي ${pl(c.due, "غلطة")} مستحقة.` : "ماكو شي مستحق هسه."}</p>
         <div class="mbk-row">${c.due ? `<button class="zx-go" id="mbk-more">▶ كمّل</button>` : ""}<button class="btn" id="mbk-bk">رجوع للدفتر</button></div></div>`;
-      const mo = $("#mbk-more", el); if (mo) mo.onclick = () => review(el, list({ due: true }).sort((a, b) => a.due - b.due).slice(0, 20), back);
+      const mo = $("#mbk-more", el); if (mo) mo.onclick = () => review(el, list({ due: true }).sort((a, b) => pri(a) - pri(b) || a.due - b.due).slice(0, 20), back);
       $("#mbk-bk", el).onclick = back; return;
     }
     const x = Q[k], rep = k >= N, mcq = Array.isArray(x.o) && x.o.length > 1;

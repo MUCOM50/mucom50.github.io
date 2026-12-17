@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "mach1", at: "2026-12-17", i: "🪤", t: "اصطاد الفخ + «متأكد؟»",
+    d: "بقسم «راجع» بالزون صار «اصطاد الفخ»: نص من ملزمتك نفسها بيه كلمات متبدلة مثل فخاخ الامتحان (usually ↔ always، increase ↔ decrease، hypo ↔ hyper، الأرقام…) وانت تصيدها قبل لا يخلص الوقت، وبالآخر يطلع نص ملزمتك الحرفي. يشتغل على أي ملزمة محفوظة بتلفونك حتى بدون نت. وبالبنك ويا 🧠 «استرجع قبل لا تشوف» صرت تگول شگد متأكد قبل لا تنكشف الخيارات: الغلط وانت متأكد ياخذ 🚩 ويتصدّر دفتر أغلاطي، والصح بالحظ 🍀 يرجعلك باچر.",
+    b: "جرّب اصطاد الفخ", go: async () => (await import("./trap.js")).open() },
   { id: "pxhem", at: "2026-12-16", i: "🩸", t: "Commons: أسئلة هيماتو وملفات جديدة",
     d: "انضاف لـ«أسئلة السنوات» 19 سؤال من مادتكم — منها 11 هيماتو (RBC وWBC): من امتحان گروب B1 (Set B)، وملف Test Yourself، وملف Practical pathology. جواب الملف حرفياً، ووين يختلف عن ملزمتكم مكتوب. وبالخانة صارت رسمة أعراض Turner (ومنها coarctation of aorta) وصورة hydrops fetalis من الملزمة.",
     b: "افتح Commons", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "com"); } },
