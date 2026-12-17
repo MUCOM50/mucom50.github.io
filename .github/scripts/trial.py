@@ -1865,6 +1865,20 @@ def j_ai(B, ctx):
     p.errors("المساعد وصفحات الملزمة")
 
 
+# 🔇 أصوات «للعزل والتركيز» (📚 الدراسة 17/12، م26): قسم بأول قائمة 🎵 ويا سطر الدليل، والملفات الخمسة موجودة
+@journey("iso", "🔇 للعزل والتركيز: وضع الدراسة ← 🎵 ← قسمها أول القائمة ويا سطر «بالهدوء السكوت أحسن» ← الخمسة (عازل الكلام، نبع، شلال، وردية، مبردة) وملفاتها تنزل")
+def j_iso(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    p.js("(async () => { await (await import('/js/studymode.js')).openStudy(); return 1; })()")
+    p.wait("document.querySelector('#study #sm-snd')", 8, "زر 🎵 ما طلع"); p.click("#study #sm-snd", "🎵")
+    p.wait("document.querySelector('.snd-pop .snd-iso')", 4, "قسم «للعزل والتركيز» ما طلع")
+    ks = p.js("[...document.querySelectorAll('.snd-pop [data-snd]')].map((b) => b.dataset.snd).filter(Boolean).slice(0, 5)")
+    if ks != ["hq-mask", "hq-stream", "hq-falls", "hq-pink", "hq-cooler"]: raise TrialError(f"الخمسة مو أول القائمة: {ks}")
+    if "السكوت أحسن" not in p.js("document.querySelector('.snd-pop .snd-iso').textContent"): raise TrialError("سطر الدليل ناقص")
+    sz = p.js("(async () => { const F = (await import('/js/soundhq.js')).FILES, out = {}; for (const k of ['hq-mask', 'hq-pink', 'hq-stream', 'hq-falls', 'hq-cooler']) { const r = await fetch('/' + F[k]); out[k] = r.ok ? (await r.arrayBuffer()).byteLength : 0; } return out; })()")
+    if not sz or any(v < 1_000_000 for v in sz.values()): raise TrialError(f"ملف صوت ناقص: {sz}")
+    p.no_scroll("🎵"); p.shot("iso_pick"); p.errors("أصوات العزل")
+
 # ✏️ «ورقة الملاحظات» (📚 الدراسة 17/12، م26 أصغر تجربة): من «دفتري» وتطوف فوگ وضع الامتحان ووضع الدراسة
 @journey("npad", "✏️ ورقة الملاحظات: زر ✏️ بشريط الخانة ← الورقة فوگ الخانة (تحت بالتلفون) ← خط بالقلم ينحفظ بـ«دفتري» و«مكتبتي» ← تراجع ← ممحاة ← صفحة جديدة ← طولها يتغيّر ← تتصغّر لزر وترجع ← بالتابلت تتسحب وتكبر من زاويتها (تنحفظ) ← ✏️ ثاني يسدها ← تنسد ويا الخانة · وضع الدراسة بيه نفس الزر")
 def j_npad(B, ctx):

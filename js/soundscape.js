@@ -18,7 +18,13 @@ export const SOUNDS = [
   { k: "hq-brook", i: "💧", t: "جدول ماي", hq: 1 },
   { k: "hq-birds", i: "🐦", t: "عصافير الصبح", hq: 1 },
   { k: "hq-night", i: "🦗", t: "ليل صيفي", hq: 1 },
-  { k: "hq-bowls", i: "🔔", t: "أوعية تأمل", hq: 1 }
+  { k: "hq-bowls", i: "🔔", t: "أوعية تأمل", hq: 1 },
+  // 🔇 للعزل والتركيز (حسن 17/12، م26): الثابت اللي يغطي الحچي يقلل التشتت (أبحاث تغطية الكلام)، والماي يهدّي (Buxton 2021)
+  { k: "hq-mask", i: "🔇", t: "عازل الكلام", n: "يغطي حچي اللي حواليك", hq: 1, iso: 1 },
+  { k: "hq-stream", i: "🏔️", t: "نبع جبلي", hq: 1, iso: 1 },
+  { k: "hq-falls", i: "💦", t: "شلال", hq: 1, iso: 1 },
+  { k: "hq-pink", i: "🌸", t: "ضوضاء وردية", hq: 1, iso: 1 },
+  { k: "hq-cooler", i: "🌀", t: "مبردة", hq: 1, iso: 1 }
 ];
 let C = null, M = null, CUR = "", VOL = 0.6, live = [], timers = [];
 const ctx = () => { if (!C) { C = new (window.AudioContext || window.webkitAudioContext)(); M = C.createGain(); M.gain.value = VOL; M.connect(C.destination); } if (C.state === "suspended") C.resume(); return C; };
@@ -170,7 +176,8 @@ export function picker(root, { cur, vol = 0.6, onChange }) {
   const p = document.createElement("div"); p.className = "snd-pop";
   const bt = (s) => `<button data-snd="${s.k}" class="${cur === s.k ? "on" : ""}"><span>${s.i}</span><b>${s.t}</b>${s.n ? `<small>${s.n}</small>` : ""}</button>`;
   p.innerHTML = `<div class="snd-h"><b>🎵 صوت الدراسة</b></div>
-    <div class="snd-g"><div class="snd-sec"><b>✨ صافية HD</b><small>واضحة بلا تشويش · تنزل أول مرة بس</small></div>${SOUNDS.filter((s) => s.hq).map(bt).join("")}
+    <div class="snd-g"><div class="snd-sec snd-iso"><b>🔇 للعزل والتركيز</b><small>تفيد إذا حولك حچي أو ضجة — بالهدوء السكوت أحسن للقراءة</small></div>${SOUNDS.filter((s) => s.iso).map(bt).join("")}
+    <div class="snd-sec"><b>✨ صافية HD</b><small>واضحة بلا تشويش · تنزل أول مرة بس</small></div>${SOUNDS.filter((s) => s.hq && !s.iso).map(bt).join("")}
     <div class="snd-sec"><b>🎛️ تتولّد بالتلفون</b><small>بدون إنترنت</small></div>${SOUNDS.filter((s) => !s.hq).map(bt).join("")}</div>
     <label class="snd-v"><span>🔈</span><input type="range" min="0" max="100" value="${Math.round(vol * 100)}"><span>🔊</span></label>
     <button class="snd-off" data-snd="">⏹ إيقاف</button>`;

@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "iso1", at: "2026-12-17", i: "🔇", t: "🔇 5 أصوات للعزل والتركيز",
+    d: "بقائمة 🎵 بوضع الدراسة: عازل الكلام، نبع جبلي، شلال، ضوضاء وردية، ومبردة — أصوات ثابتة تغطي حچي اللي حواليك بالسماعة. البحوث لقت إن الصوت الثابت اللي يغطي الحچي يقلل التشتت، وإن صوت الماي يهدّي. بالمكان الهادي السكوت أحسن، وخلي الصوت على قد ما يغطي.",
+    b: "افتح الأصوات", go: async () => { const m = await import("./studymode.js"); await m.openStudy(); setTimeout(() => { const b = document.querySelector("#study #sm-snd"); if (b) b.click(); }, 250); } },
   { id: "npad1", at: "2026-12-17", i: "✏️", t: "✏️ ورقة ملاحظات وانت تقرا",
     d: "بوضع الامتحان ووضع الدراسة صار زر ✏️ فوگ: يطلّعلك ورقة من «دفتري» فوگ اللي دا تقراه — تسحبها من شريطها، وتكبّرها وتصغّرها من زاويتها، وتكتب بالقلم أو بإصبعك. كلشي ينحفظ بتلفونك ويطلع بـ«مكتبتي».",
     b: "افتح الخانة", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "study"); } },

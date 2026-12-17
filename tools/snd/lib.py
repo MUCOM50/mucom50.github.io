@@ -96,3 +96,27 @@ def save(name, x, kbps=192):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libmp3lame", "-b:a", f"{kbps}k", "-ar", str(SR), mp3], check=True)
     print(f"  → {mp3} ({os.path.getsize(mp3)/1e6:.2f} MB)")
     return mp3
+
+# ---------- ضوضاء دورية (للأصوات الثابتة: عازل الكلام، الوردية، الشلال، المبردة) ----------
+def pnoise(L, db_of, seed=1, width=1.0):
+    """ضوضاء ستيريو دورية بالضبط على L ثانية (تركيب بالطيف: شكل ثابت + أطوار عشوائية) — db_of(f) = قدرة كل تردد بالـ dB.
+    width: 1 = قناتين مستقلات (واسع ومريح بالسماعة)، 0 = نفس الصوت بالأذنين"""
+    n = int(round(L * SR)); f = np.fft.rfftfreq(n, 1 / SR); r = np.random.default_rng(seed)
+    mag = 10 ** (db_of(np.maximum(f, 1.0)) / 20); mag[0] = 0
+    ch = [np.fft.irfft(mag * np.exp(1j * r.uniform(0, 2 * np.pi, len(f))), n).astype(np.float32) for _ in range(2)]
+    m, d = (ch[0] + ch[1]) / 2, (ch[0] - ch[1]) / 2 * width
+    y = np.stack([m + d, m - d], 1); return y / np.sqrt((y ** 2).mean())
+def wrap_into(tl, y, gain=1.0):
+    """يحط الضوضاء الدورية على الخط الزمني كله (من −P) — الفلاتر بعدين تشتغل عليها وهي ثابتة، فالنهاية = البداية"""
+    n = len(y); idx = (np.arange(tl.n) - int(round(tl.P * SR))) % n; tl.buf += y[idx] * gain
+def oct_(f, f0): return np.log2(f / f0)
+def bubble(r_mm, amp):
+    """فقاعة ماي (رنين Minnaert، تخميد van den Doel) — نفس فقاعة brook.py"""
+    f0 = 3000 / r_mm; d = .043 * f0 + .0014 * f0 ** 1.5
+    n = int(min(.25, 7.5 / d) * SR); t = np.arange(n) / SR
+    y = np.sin(2 * np.pi * np.cumsum(f0 * (1 + .1 * d * t)) / SR) * np.exp(-d * t)
+    y *= .5 - .5 * np.cos(np.pi * np.minimum(1, t / .0016)); return (y * amp).astype(np.float32)
+def steady(x, win=.5):
+    """ثبات الصوت: انحراف علو كل نص ثانية (dB) — الصوت الثابت أقل من ~1 dB"""
+    m = x.mean(1); b = int(win * SR); e = [10 * np.log10((m[i:i + b] ** 2).mean() + 1e-12) for i in range(0, len(m) - b, b)]
+    return float(np.std(e))
