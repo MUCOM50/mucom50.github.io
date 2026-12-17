@@ -580,7 +580,15 @@ addEventListener("popstate", () => {
     updBack();
   }, 0);
 });
-function updBack() { const b = $("#t-back"); if (b) b.hidden = !canBack(); const br = $("#t-brain"); if (br) br.hidden = !!(b && !b.hidden); }   // 🧠 بالرئيسية بس (مكان «رجوع»)
+function updBack() { const b = $("#t-back"); if (b) b.hidden = !canBack(); const br = $("#t-brain"); if (br) br.hidden = !!(b && !b.hidden); inkFit(); }   // 🧠 بالرئيسية بس (مكان «رجوع»)
+// ✍️ كلمة «دفتري» تطلع بس إذا تنلزم بزرها الذهبي (الصف يتغيّر ويا «رجوع» وزر العقل وعرض التلفون) — وإلا الشعار بس (تلفون حسن 411px، 17/12)
+function inkFit() {
+  const t = $("#t-ink"), s = t && t.querySelector("span"); if (!s) return;
+  t.classList.remove("tight"); if (getComputedStyle(s).display === "none") return;
+  const r = t.getBoundingClientRect(), q = s.getBoundingClientRect();
+  if (q.left < r.left + 2 || q.right > r.right - 2) t.classList.add("tight");
+}
+addEventListener("resize", inkFit); if (document.fonts) document.fonts.ready.then(inkFit).catch(() => {});
 addEventListener("navchange", updBack);
 
 function renderTab() {

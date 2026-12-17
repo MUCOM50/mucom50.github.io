@@ -962,6 +962,15 @@ def j_brain(B, ctx):
     # 🧠 زر العقل بصف الأدوات: بالرئيسية بس (مكان «رجوع»)، ويفتح /brain/
     if not q.js("(() => { const b = document.querySelector('#t-brain'); return !!b && !b.hidden && b.offsetParent !== null && b.getAttribute('href') === 'brain/'; })()"): raise TrialError("زر «عقل المنصة» ما طلع بصف الأدوات بالرئيسية")
     q.no_scroll("الرئيسية ويا زر العقل"); q.shot("brain_home")
+    # 📱 تلفون أعرض شوية (411px — تلفون حسن 17/12): كلمة «دفتري» ما تطلع برّا زرها الذهبي (الصف صار بيه زر العقل)
+    INK_FIT = """(() => { const b = document.querySelector('#t-ink'), s = b && b.querySelector('span'); if (!b) return 'ok';
+      if (!s || getComputedStyle(s).display === 'none') return 'ok'; const r = b.getBoundingClientRect(), t = s.getBoundingClientRect();
+      return t.left < r.left - 1 || t.right > r.right + 1 ? 'برّا الزر' : 'ok'; })()"""
+    for w in (360, 411, 430):
+        B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, q.sid); q.pump(0.8)
+        if q.js(INK_FIT) != "ok": q.shot(f"brain_home_{w}"); raise TrialError(f"«دفتري» طالعة برّا زرها بعرض {w}px")
+        if w == 411: q.shot("brain_home_411")
+    B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}, q.sid); q.pump(0.4)
     q.click('[data-tab="admin"]', "الإدارة"); view_ready(q, "الإدارة"); q.pump(0.3)
     if q.js("(() => { const b = document.querySelector('#t-brain'); return !!b && !b.hidden; })()"): raise TrialError("زر العقل بقى بصف الأدوات برّا الرئيسية")
     K2 = "B" * 43; q.js(f"(async () => {{ const st = await import('/js/state.js'); localStorage.removeItem('mucom50.brainKey'); st.S.profile.brainKey = '{K2}'; return 1; }})()")   # المفتاح اللي يكتبه العقل بحسابه
