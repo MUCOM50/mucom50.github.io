@@ -1356,8 +1356,9 @@ def j_signin(B, ctx):
     seed(p, "diag/trial1", {"kind": "err", "msg": "TypeError: Cannot read properties of undefined (reading 'trial')", "src": "js/info.js:1", "tab": "feed", "uid": "u1", "at": now - 3600e3, "ua": "Android 14 · Chrome/131", "ver": "v413"})
     seed(p, "diag/trial2", {"kind": "err", "msg": "TypeError: Cannot read properties of undefined (reading 'trial')", "src": "js/info.js:1", "tab": "feed", "uid": "u2", "at": now - 60e3, "ua": "Android 14 · Chrome/131", "ver": "v413"})
     seed(p, "diag/trial3", {"kind": "err", "msg": "login:slow 25s redirect", "src": "js/data.js", "tab": "login", "uid": "u3", "at": now - 120e3, "ua": "", "ver": ""})
-    p.js("(async () => { const h = await import('/js/health.js'); let el = document.getElementById('trial-hl'); if (!el) { el = document.createElement('div'); el.id = 'trial-hl'; document.querySelector('#view').prepend(el); } await h.secHealth(el); return 1; })()")
-    p.wait("document.querySelectorAll('#trial-hl .hl-e').length >= 2", 10, "أخطاء الطلبة ما طلعت بصفحة الصحة")
+    p.js("(async () => { const h = await import('/js/health.js'); let el = document.getElementById('trial-hl'); if (!el) { el = document.createElement('div'); el.id = 'trial-hl'; document.body.prepend(el); } await h.secHealth(el); return 1; })()")
+    # بالـ CI الواجهة ترسم #view من جديد بعد الدخول (أبطأ من الجهاز) فچانت تمسح العنصر قبل القراءة — هسة بالـ body، ونستنى الأخطاء تنكتب بالعربي
+    p.wait("document.querySelectorAll('#trial-hl #hl-err .hl-e').length >= 2 && document.querySelector('#trial-hl #hl-err').innerText.includes('خلل برمجي')", 20, "أخطاء الطلبة ما طلعت بصفحة الصحة")
     t = p.text("#trial-hl #hl-err") or ""
     for w in ["خلل برمجي", "2 طالب", "تسجيل الدخول طوّل", "يحتاج تصليح"]:
         if w not in t: raise TrialError(f"صفحة الصحة ما تشرح الخطأ بالعربي («{w}» ناقصة): {t[:200]}")
