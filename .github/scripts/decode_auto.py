@@ -344,6 +344,7 @@ def main():
           f"وقفت للحصة {st['quota']} · أخطاء {st['err']} · قطع انشالت بالفحص {st['drop']} · طلبات {st['calls']} · منشورة {len(index)} · مفتوحة للطلاب {meta['open']}")
     if OKW: print("التنزيل اشتغل بـ:", " ".join(f"{k}×{v}" for k, v in sorted(OKW.items())))
     if CODES: print("طلبات درايف فشلت — الرموز بس:", " ".join(f"{k}×{v}" for k, v in sorted(CODES.items())))
+    if st["quota"]: print("الحصة:", json.dumps(getattr(G, "stats", {}), ensure_ascii=False, default=str)[:300])   # day = حد اليوم، r429 = ضغط بالدقيقة
     if blocked and not st["new"]:   # 13–17/12 فشل 4 ليالي والتشغيلة خضرا — هسه تحمرّ حتى ينشاف
         print("::error title=DECODE ⚡::تنزيل الملازم من درايف مقطوع — ولا ملزمة تجهّزت (الرموز فوك)"); sys.exit(1)
 
