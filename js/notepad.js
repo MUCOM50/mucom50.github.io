@@ -10,7 +10,9 @@ import { touches } from "./inkgeo.js";
 import { strokeTo } from "./inkdraw.js";
 
 const LS = "mucom50.npad", PAGE = DB.A4, LINE = 24, INK = "#1f2a44", PW = 2.2, ER = 7;
-const PH = () => innerWidth < 700;
+const PH = () => innerWidth < 700, MW = 280, MH = 220, PALM = 450;
+const big = (e) => Math.max(e.width || 0, e.height || 0) > 80;   // راحة اليد (مساحة لمس جبيرة)
+const HD = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];   // مقابض المقاس: كل حافة وكل زاوية
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r2 = (v) => Math.round(v * 100) / 100;
 const geo = () => { try { return JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch { return {}; } };
@@ -26,7 +28,7 @@ const IK = {
   add: IC('<path d="M12 5v14M5 12h14"/>'), min: IC('<path d="M5 12h14"/>'), x: IC('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
 };
 const TL = [["pen", "قلم"], ["erase", "ممحاة"], ["undo", "تراجع"], ["prev", "الصفحة اللي قبل"], ["pn"], ["next", "الصفحة اللي بعد"], ["add", "صفحة جديدة"], ["min", "صغّرها"], ["x", "سدّها"]];
-let W = null, PILL = null, S = null, saveT = 0;
+let W = null, PILL = null, S = null, saveT = 0, penOn = false, penUp = 0, RZ = null;
 
 const page = () => S.rec.order[S.pg];
 const els = (id = page()) => (S.rec.p[id] = S.rec.p[id] || []);
@@ -46,7 +48,7 @@ export async function open({ id, title = "", subj = "" } = {}) {
   S = { key, title: t, label: "📝 " + (title || "ملاحظاتي"), subj: subj || title || "", rec, pg: Math.max(0, rec.order.indexOf(rec.last)), undo: [], tool: (S && S.tool) || "pen", dirty: false };
   if (!W.hidden) paint();
 }
-export function hide() { if (!W) return; flush(); W.hidden = true; pill(false); }
+export function hide() { if (!W) return; if (RZ) RZ.end(true); penOn = false; flush(); W.hidden = true; pill(false); }
 export const isOpen = () => !!(W && !W.hidden);
 
 function mount() {
@@ -56,36 +58,56 @@ function mount() {
   W.setAttribute("role", "dialog"); W.setAttribute("aria-label", "ورقة الملاحظات");
   W.innerHTML = `<div class="np-bar"><span class="np-grip" aria-hidden="true"></span><b class="np-t"></b><span class="np-tools">${TL.map(([k, t]) => (k === "pn" ? `<small class="np-pn"></small>` : `<button type="button" data-np="${k}" aria-label="${t}" title="${t}">${IK[k]}</button>`)).join("")}</span></div>
     <div class="np-sc"><div class="np-pg"><canvas class="np-c0"></canvas><canvas class="np-c1"></canvas></div></div>
-    <div class="np-rz" aria-hidden="true"></div>`;
+    ${HD.map((d) => `<i class="np-h np-h-${d}" data-h="${d}" aria-hidden="true"></i>`).join("")}`;
   document.body.appendChild(W);
   PILL = document.createElement("button"); PILL.type = "button"; PILL.className = "np-pill"; PILL.hidden = true;
   PILL.innerHTML = `${PEN}<span>ملاحظاتي</span>`;
   PILL.onclick = () => { pill(false); W.hidden = false; setGeo({ min: 0 }); place(); paint(); };
   document.body.appendChild(PILL);
   W.addEventListener("click", (e) => { const b = e.target.closest("[data-np]"); if (b) act(b.dataset.np); });
-  // الشريط: يسحب النافذة (التابلت) أو يغيّر طول الورقة (التلفون) · الزاوية: تكبير وتصغير
+  // الشريط: يسحب النافذة (التابلت) أو يغيّر طول الورقة (التلفون) · الحواف والزوايا: الطول والعرض مثل ما يريد
   drag(W.querySelector(".np-bar"), (dx, dy, st) => {
     if (PH()) { const h = Math.round(clamp(st.h - dy, 180, innerHeight * 0.85)); W.style.height = h + "px"; return { ph: h }; }
     const x = Math.round(clamp(st.x + dx, 8, innerWidth - st.w - 8)), y = Math.round(clamp(st.y + dy, 8, innerHeight - st.h - 8));
     W.style.left = x + "px"; W.style.top = y + "px"; return { x, y };
   });
-  drag(W.querySelector(".np-rz"), (dx, dy, st) => {
-    const w = Math.round(clamp(st.w - dx, 260, st.x + st.w - 8)), h = Math.round(clamp(st.h + dy, 220, innerHeight - st.y - 8)), x = Math.round(st.x + st.w - w);
-    Object.assign(W.style, { left: x + "px", width: w + "px", height: h + "px" }); return { x, w, h };
-  });
+  W.querySelectorAll(".np-h").forEach((el) => drag(el, (dx, dy, st) => size(el.dataset.h, dx, dy, st)));
   ink(W.querySelector(".np-sc"));
   addEventListener("resize", () => { if (W && !W.hidden) { place(); paint(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 }
+// سحب الشريط والمقابض · اللمس وقت القلم (أو بعده بشوية) أو بمساحة جبيرة = راحة يد ما تنحسب، ولو نزل القلم وهي تسحب ترجع النافذة مثل ما چانت
 function drag(el, fn) {
   el.addEventListener("pointerdown", (e) => {
     if (e.target.closest("button") || W.hidden) return;
+    const touch = e.pointerType === "touch";
+    if (touch && (penOn || performance.now() - penUp < PALM || big(e))) return;
+    if (RZ) RZ.end(true);
     e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {}
-    const r = W.getBoundingClientRect(), st = { x: r.left, y: r.top, w: r.width, h: r.height }, x0 = e.clientX, y0 = e.clientY; let last = null;
-    const mv = (ev) => { last = fn(ev.clientX - x0, ev.clientY - y0, st); };
-    const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); if (last) { setGeo(last); paint(); } };
+    const r = W.getBoundingClientRect(), st = { x: r.left, y: r.top, w: r.width, h: r.height }, x0 = e.clientX, y0 = e.clientY, id = e.pointerId, css0 = W.style.cssText;
+    let last = null, go = !touch;
+    const mv = (ev) => { if (ev.pointerId !== id) return; const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!go && Math.hypot(dx, dy) < 5) return; go = true; W.classList.add("np-mv"); last = fn(dx, dy, st); };
+    const end = (keep) => {
+      el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+      RZ = null; W.classList.remove("np-mv");
+      if (!keep) W.style.cssText = css0; else if (last) setGeo(last);
+      paint();
+    };
+    const up = (ev) => { if (ev.pointerId === id) end(true); };
+    RZ = { touch, end };
     el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   });
+}
+// المقاس من أي حافة أو زاوية (e يمين، w يسار، n فوگ، s جوّا) — داخل الشاشة، وأصغر شي MW×MH
+function size(d, dx, dy, st) {
+  const vw = innerWidth, vh = innerHeight; let { x, y, w, h } = st;
+  if (d.includes("e")) w = clamp(st.w + dx, MW, vw - 8 - st.x);
+  if (d.includes("w")) { w = clamp(st.w - dx, MW, st.x + st.w - 8); x = st.x + st.w - w; }
+  if (d.includes("s")) h = clamp(st.h + dy, MH, vh - 8 - st.y);
+  if (d.includes("n")) { h = clamp(st.h - dy, MH, st.y + st.h - 8); y = st.y + st.h - h; }
+  const g = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+  Object.assign(W.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px" });
+  paint(1); return g;
 }
 // فوگ الخانة ووضع الدراسة (أعلى منهم بوحدة، و54 بالقليلة — تحت 🧒 «اشرحلي» 55)
 function z() { const v = Math.max(54, ...[...document.querySelectorAll("#pxapp, #study")].map((e) => (+getComputedStyle(e).zIndex || 0) + 1)); W.style.zIndex = v; PILL.style.zIndex = v; }
@@ -94,7 +116,7 @@ function place() {
   W.classList.toggle("np-ph", PH());
   if (PH()) Object.assign(W.style, { left: "0px", right: "0px", top: "", bottom: "0px", width: "", height: Math.round(clamp(g.ph || vh * 0.45, 180, vh * 0.85)) + "px" });
   else {
-    const w = Math.round(clamp(g.w || Math.min(440, vw * 0.46), 260, vw - 16)), h = Math.round(clamp(g.h || Math.min(560, vh * 0.62), 220, vh - 16));
+    const w = Math.round(clamp(g.w || Math.min(440, vw * 0.46), MW, vw - 16)), h = Math.round(clamp(g.h || Math.min(560, vh * 0.62), MH, vh - 16));
     const x = Math.round(clamp(g.x ?? vw - w - 16, 8, vw - w - 8)), y = Math.round(clamp(g.y ?? 72, 8, vh - h - 8));
     Object.assign(W.style, { left: x + "px", top: y + "px", right: "", bottom: "", width: w + "px", height: h + "px" });
   }
@@ -102,18 +124,22 @@ function place() {
 }
 function pill(on) { if (!PILL) return; PILL.hidden = !on; if (on) z(); }
 function tools() { W.querySelectorAll("[data-np=pen],[data-np=erase]").forEach((b) => b.classList.toggle("on", b.dataset.np === S.tool)); }
-// الصفحة بعرض الورقة (k = بكسل لكل نقطة) — الخطوط بنقاط الصفحة مثل «دفتري»
-function paint() {
+// الصفحة بعرض الورقة (k = بكسل لكل نقطة) — الخطوط بنقاط الصفحة مثل «دفتري» · live: أثناء تغيير المقاس (المقاس بس، والرسم الحاد بعد ما يترك)
+function paint(live) {
   if (!S || !W || W.hidden) return;
   const sc = W.querySelector(".np-sc"), pg = W.querySelector(".np-pg"), xp = S.rec.xp[page()] || { w: PAGE[0], h: PAGE[1] };
-  const cw = sc.clientWidth || 1, k = (S.k = cw / (xp.w || PAGE[0])), ch = Math.round((xp.h || PAGE[1]) * k), dpr = Math.min(2, devicePixelRatio || 1);
+  const cw = sc.clientWidth || 1, k = cw / (xp.w || PAGE[0]), ch = Math.round((xp.h || PAGE[1]) * k), oh = pg.offsetHeight, top = sc.scrollTop;
   pg.style.height = ch + "px"; pg.style.setProperty("--ln", LINE * k + "px");
-  for (const c of cv()) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.style.width = cw + "px"; c.style.height = ch + "px"; c.dataset.dpr = dpr; }
+  for (const c of cv()) { c.style.width = cw + "px"; c.style.height = ch + "px"; }
+  if (oh && oh !== ch) sc.scrollTop = (top * ch) / oh;   // نفس المكان بالورقة بعد ما يتغيّر عرضها
+  if (live) return;
+  const dpr = Math.min(2, devicePixelRatio || 1); S.k = k;
+  for (const c of cv()) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.dataset.dpr = dpr; }
   redraw();
   W.querySelector(".np-t").textContent = S.label;
   W.querySelector(".np-pn").textContent = `${S.pg + 1}/${S.rec.order.length}`;
   W.querySelector("[data-np=prev]").disabled = S.pg <= 0; W.querySelector("[data-np=next]").disabled = S.pg >= S.rec.order.length - 1;
-  sc.classList.toggle("fd", !penSeen()); tools();
+  tools();
 }
 function redraw() {
   const c = cv()[0], g = ctx(c); g.clearRect(0, 0, c.width, c.height);
@@ -139,8 +165,14 @@ function undo() {
   paint(); save();
 }
 // الكتابة: قلم/فأرة/إصبع (بلا قلم) · إصبعين = تمرير · الممحاة تشيل الخط كله (مثل ممحاة الخطوط بـ«دفتري»)
+// النظام ما يحرّك الورقة أبداً (touch-action: none + منع اللمس بالآيباد) — التمرير كله منّا:
+// ويا القلم: الإصبع يمرّر (وينزلق)، وراحة اليد ما تنحسب (وقت القلم، أو بعده بـ PALM، أو مساحة جبيرة)، ولو مرّرت قبل القلم ترجع الورقة مكانها
 function ink(sc) {
-  const c1 = sc.querySelector(".np-c1"), T = new Map(); let cur = null, pan = null;
+  const c1 = sc.querySelector(".np-c1"), T = new Map(); let cur = null, pan = null, fl = null, inert = 0;
+  const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+  sc.addEventListener("touchstart", stop, { passive: false }); sc.addEventListener("touchmove", stop, { passive: false });
+  const halt = () => { cancelAnimationFrame(inert); inert = 0; };
+  const glide = (v) => { let t0 = performance.now(); const step = (t) => { const dt = Math.min(32, t - t0); t0 = t; sc.scrollTop -= v * dt; v *= Math.pow(0.94, dt / 16); inert = Math.abs(v) > 0.02 ? requestAnimationFrame(step) : 0; }; inert = requestAnimationFrame(step); };
   const pt = (e) => { const r = c1.getBoundingClientRect(); return [(e.clientX - r.left) / S.k, (e.clientY - r.top) / S.k]; };
   const avg = () => [...T.values()].reduce((a, b) => a + b, 0) / (T.size || 1);
   const pr = (e) => r2(e.pointerType === "pen" ? e.pressure || 0.5 : 0.5);
@@ -152,9 +184,20 @@ function ink(sc) {
   };
   c1.addEventListener("pointerdown", (e) => {
     if (!S) return;
-    if (e.pointerType === "pen" && !penSeen()) { try { localStorage.setItem(LS + ".pen", "1"); } catch {} sc.classList.remove("fd"); }
+    halt();
+    if (e.pointerType === "pen") {
+      if (!penSeen()) try { localStorage.setItem(LS + ".pen", "1"); } catch {}
+      penOn = true;
+      if (fl) { if (Math.abs(sc.scrollTop - fl.top) < 80) sc.scrollTop = fl.top; fl = null; }   // اللي مرّر قبل القلم چان راحة يد
+      if (RZ && RZ.touch) RZ.end(false);
+    }
     if (e.pointerType === "touch") {
-      if (penSeen()) return;   // ويا القلم: الإصبع يمرّر (النظام)
+      if (penSeen()) {
+        if (penOn || performance.now() - penUp < PALM || big(e) || fl) return;
+        fl = { id: e.pointerId, y0: e.clientY, top: sc.scrollTop, y: e.clientY, t: performance.now(), v: 0, go: false };
+        try { c1.setPointerCapture(e.pointerId); } catch {}
+        return;
+      }
       T.set(e.pointerId, e.clientY);
       if (T.size >= 2) { if (cur) { cur = null; live(); } pan = { y: avg(), top: sc.scrollTop }; return; }
     }
@@ -165,6 +208,11 @@ function ink(sc) {
     live();
   });
   c1.addEventListener("pointermove", (e) => {
+    if (fl && fl.id === e.pointerId) {
+      const dy = e.clientY - fl.y0; if (!fl.go && Math.abs(dy) < 6) return;
+      const t = performance.now(); fl.v = 0.8 * fl.v + (0.2 * (e.clientY - fl.y)) / Math.max(1, t - fl.t); fl.y = e.clientY; fl.t = t; fl.go = true;
+      sc.scrollTop = fl.top - dy; return;
+    }
     if (T.has(e.pointerId)) T.set(e.pointerId, e.clientY);
     if (pan && T.size >= 2) { sc.scrollTop = pan.top - (avg() - pan.y); return; }
     if (!cur || cur.id !== e.pointerId) return;
@@ -177,6 +225,8 @@ function ink(sc) {
     if (!cur.er) live();
   });
   const end = (e) => {
+    if (e.pointerType === "pen" && penOn) { penOn = false; penUp = performance.now(); }
+    if (fl && fl.id === e.pointerId) { const f = fl; fl = null; if (f.go && performance.now() - f.t < 80 && Math.abs(f.v) > 0.05) glide(f.v); return; }
     T.delete(e.pointerId); if (T.size < 2) pan = null;
     if (!cur || cur.id !== e.pointerId) return;
     const c = cur; cur = null; live();
@@ -184,7 +234,7 @@ function ink(sc) {
     els().push(c.el); S.undo.push({ add: c.el, pg: page() });
     strokeTo(ctx(cv()[0]), c.el, S.k); save();
   };
-  c1.addEventListener("pointerup", end); c1.addEventListener("pointercancel", end);
+  c1.addEventListener("pointerup", end); c1.addEventListener("pointercancel", end); c1.addEventListener("lostpointercapture", end);
 }
 // الحفظ بـ«دفتري» (بعد ما يوگف شوية، وأكيد وقت التصغير والسد والطلعة)
 function save() { if (!S) return; S.dirty = true; clearTimeout(saveT); saveT = setTimeout(flush, 600); }
@@ -202,23 +252,32 @@ export const _flush = flush;   // للتجربة
 function css() {
   if (document.getElementById("np-css")) return;
   const s = document.createElement("style"); s.id = "np-css";
-  s.textContent = `.np{container-type:inline-size;position:fixed;display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#1f2328);border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden;direction:rtl}
+  s.textContent = `.np{container-type:inline-size;position:fixed;display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#1f2328);border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);direction:rtl}
 .np[hidden],.np-pill[hidden]{display:none!important}
 .np-bar{display:flex;align-items:center;gap:4px;padding:5px 8px;min-height:2.9rem;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .np-grip{width:20px;height:4px;border-radius:9px;background:color-mix(in srgb,currentColor 30%,transparent);flex:none}
 .np-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;font-weight:800}
-.np-tools{display:flex;align-items:center;gap:1px;flex:none}
+.np-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:1px;flex:0 1 auto;min-width:0}
 .np-tools button{display:grid;place-items:center;width:2.1rem;height:2.1rem;border:0;border-radius:9px;background:transparent;color:inherit;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .np-tools svg,.pa-np svg,.np-pill svg{width:1.1rem;height:1.1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .np-tools button.on{background:color-mix(in srgb,var(--pa-acc,#c9a227) 24%,transparent)}
 .np-tools button:disabled{opacity:.3}
 .np-pn{font-size:.68rem;font-weight:800;min-width:2.2em;text-align:center;opacity:.7}
-.np-sc{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:#e8e4dc;touch-action:pan-y}
-.np-sc.fd{touch-action:none}
+.np-sc{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:#e8e4dc;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:0 0 15px 15px}
 .np-pg{position:relative;background-color:#fffdf8;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--ln) - 1px),rgba(70,110,190,.18) calc(var(--ln) - 1px),rgba(70,110,190,.18) var(--ln))}
 .np-pg canvas{position:absolute;left:0;top:0;display:block}.np-c0{pointer-events:none}
-.np-rz{position:absolute;left:0;bottom:0;width:26px;height:26px;cursor:nesw-resize;touch-action:none;background:linear-gradient(225deg,transparent 52%,color-mix(in srgb,currentColor 40%,transparent) 52% 60%,transparent 60% 70%,color-mix(in srgb,currentColor 40%,transparent) 70% 78%,transparent 78%)}
-.np.np-ph{border-radius:16px 16px 0 0;border-bottom:0}.np.np-ph .np-bar{cursor:ns-resize}.np.np-ph .np-rz{display:none}
+.np-h{position:absolute;z-index:2;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.np-h-n,.np-h-s{left:24px;right:24px;cursor:ns-resize}.np-h-n{top:-14px;height:14px}.np-h-s{bottom:-14px;height:24px}
+.np-h-e,.np-h-w{top:24px;bottom:24px;width:24px;cursor:ew-resize}.np-h-e{right:-14px}.np-h-w{left:-14px}
+.np-h-ne,.np-h-nw{top:-14px;width:40px;height:22px}.np-h-se,.np-h-sw{bottom:-16px;width:40px;height:40px}
+.np-h-ne,.np-h-nw{--d:-14px}.np-h-se,.np-h-sw{--d:-16px}.np-h-ne,.np-h-se{right:var(--d)}.np-h-nw,.np-h-sw{left:var(--d)}.np-h-ne,.np-h-sw{cursor:nesw-resize}.np-h-nw,.np-h-se{cursor:nwse-resize}
+.np-h-se::after,.np-h-sw::after{content:"";position:absolute;bottom:11px;width:21px;height:21px;box-sizing:border-box;border:3px solid transparent;border-bottom-color:var(--np-h)}
+.np-h-se::after{right:11px;border-right-color:var(--np-h);border-bottom-right-radius:21px}.np-h-sw::after{left:11px;border-left-color:var(--np-h);border-bottom-left-radius:21px}
+.np-h-e::after,.np-h-w::after,.np-h-s::after{content:"";position:absolute;border-radius:9px;background:var(--np-h)}
+.np-h-e::after,.np-h-w::after{top:50%;width:4px;height:36px;margin-top:-18px}.np-h-e::after{left:13px}.np-h-w::after{left:7px}
+.np-h-s::after{left:50%;top:13px;width:44px;height:4px;margin-left:-22px}
+.np{--np-h:color-mix(in srgb,currentColor 42%,transparent)}.np.np-mv{--np-h:var(--pa-acc,#c9a227)}
+.np.np-ph{border-radius:16px 16px 0 0;border-bottom:0}.np.np-ph .np-bar{cursor:ns-resize}.np.np-ph .np-h{display:none}.np.np-ph .np-sc{border-radius:0}
 .np-pill{position:fixed;left:12px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;padding:9px 14px;border:0;border-radius:999px;background:var(--ink,#1f2328);color:var(--card,#fff);font:inherit;font-size:.8rem;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
 .pa-np{display:grid;place-items:center;width:2.4rem;height:2.4rem;flex:none;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:50%;background:transparent;color:inherit;padding:0;cursor:pointer}
 .pa-acts{display:flex;align-items:center;gap:8px}

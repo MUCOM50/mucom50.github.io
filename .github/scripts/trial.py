@@ -1880,7 +1880,7 @@ def j_iso(B, ctx):
     p.no_scroll("🎵"); p.shot("iso_pick"); p.errors("أصوات العزل")
 
 # ✏️ «ورقة الملاحظات» (📚 الدراسة 17/12، م26 أصغر تجربة): من «دفتري» وتطوف فوگ وضع الامتحان ووضع الدراسة
-@journey("npad", "✏️ ورقة الملاحظات: زر ✏️ بشريط الخانة ← الورقة فوگ الخانة (تحت بالتلفون) ← خط بالقلم ينحفظ بـ«دفتري» و«مكتبتي» ← تراجع ← ممحاة ← صفحة جديدة ← طولها يتغيّر ← تتصغّر لزر وترجع ← بالتابلت تتسحب وتكبر من زاويتها (تنحفظ) ← ✏️ ثاني يسدها ← تنسد ويا الخانة · وضع الدراسة بيه نفس الزر")
+@journey("npad", "✏️ ورقة الملاحظات: زر ✏️ بشريط الخانة ← الورقة فوگ الخانة (تحت بالتلفون) ← خط بالقلم ينحفظ بـ«دفتري» و«مكتبتي» ← تراجع ← ممحاة ← صفحة جديدة ← طولها يتغيّر ← القلم ما يحرّك الورقة (الإصبع يمرّرها وراحة اليد ما تنحسب) ← بلا قلم الإصبع يكتب ← تتصغّر لزر وترجع ← بالتابلت تتسحب ومقاسها حر من كل حافة وزاوية (يلحگها رسم الورقة، وراحة اليد ما تغيّره، وينحفظ) ← ✏️ ثاني يسدها ← تنسد ويا الخانة · وضع الدراسة بيه نفس الزر")
 def j_npad(B, ctx):
     p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A, K = "#pxapp", "nb:pad.px.tr1"
     p.js("""(() => { window.__draw = (type, pts, sel = '#npad .np-c1') => { const c = document.querySelector(sel), r = c.getBoundingClientRect();
@@ -1899,12 +1899,31 @@ def j_npad(B, ctx):
     d = p.js(f"(async () => {{ const d = await (await import('/js/inkdb.js')).get('docs', '{K}'); return d ? [d.kind, d.title] : null; }})()")
     if not d or d[0] != "notebook" or "📝 ملاحظات" not in d[1]: raise TrialError(f"ما طلع دفتر بـ«مكتبتي»: {d}")
     p.no_scroll("الورقة"); p.shot("npad_phone")
+    if p.js("[...document.querySelectorAll('#npad .np-h')].some((h) => getComputedStyle(h).display !== 'none')"): raise TrialError("بالتلفون مقابض المقاس لازم تختفي (الطول من الشريط)")
+    # ✍️ القلم ما يحرّك الورقة: النظام ما يمرّرها أبداً، والإصبع (ويا القلم) يمرّرها منّا، وراحة اليد ما تنحسب
+    if p.js("getComputedStyle(document.querySelector('#npad .np-sc')).touchAction") != "none": raise TrialError("الورقة لازم touch-action: none حتى القلم ما يحرّكها")
+    if not p.js("(() => { if (typeof Touch !== 'function') return true; const c = document.querySelector('#npad .np-c1'), t = new Touch({ identifier: 7, target: c, clientX: 50, clientY: 50 }); return !c.dispatchEvent(new TouchEvent('touchstart', { touches: [t], changedTouches: [t], cancelable: true, bubbles: true })); })()"): raise TrialError("اللمس على الورقة ما انمنع — الآيباد راح يمرّرها ويا القلم")
+    p.pump(0.6); p.js("window.__draw('touch', [[150, 300], [150, 290], [150, 220], [150, 140]])")
+    st = p.js("document.querySelector('#npad .np-sc').scrollTop"); r = p.js("window.__ink()")
+    if not (st > 120 and r["n"] == 1): raise TrialError(f"الإصبع (ويا القلم) لازم يمرّر الورقة بلا ما يكتب: scrollTop={st} {r}")
+    t = p.js("""(() => { const c = document.querySelector('#npad .np-c1'), sc = document.querySelector('#npad .np-sc'); sc.scrollTop = 0; const r = c.getBoundingClientRect();
+      const ev = (n, id, type, x, y) => c.dispatchEvent(new PointerEvent(n, { pointerId: id, pointerType: type, isPrimary: true, clientX: r.left + x, clientY: r.top + y, pressure: 0.5, buttons: n === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
+      const t0 = sc.scrollTop; ev('pointerdown', 21, 'touch', 200, 260); ev('pointermove', 21, 'touch', 200, 230); const t1 = sc.scrollTop;
+      ev('pointerdown', 22, 'pen', 60, 200); ev('pointermove', 22, 'pen', 120, 210); ev('pointermove', 21, 'touch', 200, 150); ev('pointerup', 22, 'pen', 120, 210); ev('pointerup', 21, 'touch', 200, 150);
+      return [t0, t1, sc.scrollTop]; })()""")
+    r = p.js("window.__ink()")
+    if not (t[1] > t[0] and abs(t[2] - t[0]) < 1 and r["n"] == 2): raise TrialError(f"راحة اليد اللي مرّرت قبل القلم لازم ترجع الورقة مكانها، والقلم يكتب: {t} {r}")
+    p.click("#npad [data-np=undo]", "تراجع")
     p.click("#npad [data-np=undo]", "تراجع"); r = p.js("window.__ink()")
     if r["n"] != 0: raise TrialError(f"التراجع ما شال الخط: {r}")
     p.js(f"window.__draw('pen', {line})"); p.click("#npad [data-np=erase]", "ممحاة")
     p.js("window.__draw('pen', [[100, 20], [100, 60], [100, 100], [120, 120]])"); r = p.js("window.__ink()")
     if r["n"] != 0: raise TrialError(f"الممحاة ما شالت الخط: {r}")
-    p.click("#npad [data-np=pen]", "قلم"); p.click("#npad [data-np=add]", "صفحة جديدة")
+    p.click("#npad [data-np=pen]", "قلم")
+    p.js("localStorage.removeItem('mucom50.npad.pen')"); p.js(f"window.__draw('touch', {line})"); r = p.js("window.__ink()")
+    if r["n"] != 1: raise TrialError(f"بلا قلم الإصبع لازم يكتب: {r}")
+    p.click("#npad [data-np=undo]", "تراجع"); p.js("localStorage.setItem('mucom50.npad.pen', '1')")
+    p.click("#npad [data-np=add]", "صفحة جديدة")
     p.wait("document.querySelector('#npad .np-pn').textContent === '2/2'", 3, "الصفحة الجديدة ما انضافت"); r = p.js("window.__ink()")
     if r["pages"] != 2: raise TrialError(f"الصفحة ما انحفظت: {r}")
     h0 = p.js("document.querySelector('#npad').getBoundingClientRect().height")
@@ -1916,12 +1935,31 @@ def j_npad(B, ctx):
     # 📱→ التابلت: نافذة تتسحب وتكبر من زاويتها
     B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": 820, "height": 1180, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.8)
     p.wait("!document.querySelector('#npad').classList.contains('np-ph')", 4, "بالتابلت لازم تصير نافذة")
-    g0 = p.js("(() => { const r = document.querySelector('#npad').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
-    p.js("window.__draw('mouse', [[10, 10], [-90, 40], [-110, 70]], '#npad .np-grip')")
-    p.js("window.__draw('mouse', [[5, 5], [-40, 30], [-75, 55]], '#npad .np-rz')")
-    g1 = p.js("(() => { const r = document.querySelector('#npad').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
-    gs = p.js("JSON.parse(localStorage.getItem('mucom50.npad') || '{}')")
-    if not (g1[2] > g0[2] + 50 and g1[3] > g0[3] + 30 and g1[1] > g0[1] + 40 and all(k in gs for k in ("x", "y", "w", "h"))): raise TrialError(f"السحب أو التكبير ما صار أو ما انحفظ: {g0} ← {g1} {gs}")
+    p.js("window.__g = () => { const r = document.querySelector('#npad').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }; 1")
+    if p.js("[...document.querySelectorAll('#npad .np-h')].filter((h) => getComputedStyle(h).display !== 'none').length") != 8: raise TrialError("بالتابلت لازم 8 مقابض (كل حافة وزاوية)")
+    g0 = p.js("__g()"); p.js("window.__draw('mouse', [[10, 10], [-90, 40], [-110, 70]], '#npad .np-grip')"); g1 = p.js("__g()")
+    if not (g1[0] < g0[0] - 80 and g1[1] > g0[1] + 50 and g1[2:] == g0[2:]): raise TrialError(f"السحب من الشريط ما حرّكها: {g0} ← {g1}")
+    for sel, pts, ok, what in [
+        (".np-h-sw", "[[5, 5], [-40, 30], [-75, 55]]", lambda a, b: b[2] == a[2] + 80 and b[3] == a[3] + 50 and b[0] == a[0] - 80 and b[1] == a[1], "الزاوية: العرض والطول سوية"),
+        (".np-h-e", "[[5, 30], [45, 30]]", lambda a, b: b[2] == a[2] + 40 and b[0] == a[0] and b[3] == a[3], "الحافة اليمنى: العرض بس"),
+        (".np-h-n", "[[30, 5], [30, -35]]", lambda a, b: b[3] == a[3] + 40 and b[1] == a[1] - 40 and b[2] == a[2], "الحافة الفوگانية: الطول بس"),
+        (".np-h-s", "[[30, 5], [30, -55]]", lambda a, b: b[3] == a[3] - 60 and b[1] == a[1] and b[2] == a[2], "الحافة الجوّانية: تقصر"),
+    ]:
+        a = p.js("__g()"); p.js(f"window.__draw('mouse', {pts}, '#npad {sel}')"); b = p.js("__g()")
+        if not ok(a, b): raise TrialError(f"{what} ما صار: {a} ← {b}")
+    lv = p.js("""(() => { const h = document.querySelector('#npad .np-h-w'), r = h.getBoundingClientRect(), sc = document.querySelector('#npad .np-sc'), c = document.querySelector('#npad .np-c0');
+      const ev = (n, x) => h.dispatchEvent(new PointerEvent(n, { pointerId: 31, pointerType: 'mouse', isPrimary: true, clientX: r.left + 10 + x, clientY: r.top + 40, buttons: n === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
+      ev('pointerdown', 0); ev('pointermove', -50); const live = [parseFloat(c.style.width), sc.clientWidth];
+      ev('pointerup', -50); return { live, hard: [c.width, Math.round(sc.clientWidth * (+c.dataset.dpr || 1))] }; })()""")
+    if not (abs(lv["live"][0] - lv["live"][1]) < 1 and lv["hard"][0] == lv["hard"][1]): raise TrialError(f"رسم الورقة ما يلحگ المقاس: {lv}")
+    pm = p.js("""(() => { const h = document.querySelector('#npad .np-h-s'), r = h.getBoundingClientRect(), c = document.querySelector('#npad .np-c1'), q = c.getBoundingClientRect(), g = __g();
+      const ev = (el, n, id, type, x, y) => el.dispatchEvent(new PointerEvent(n, { pointerId: id, pointerType: type, isPrimary: true, clientX: x, clientY: y, pressure: 0.5, buttons: n === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
+      ev(h, 'pointerdown', 41, 'touch', r.left + 40, r.top + 5); ev(h, 'pointermove', 41, 'touch', r.left + 40, r.top + 45); const mid = __g();
+      ev(c, 'pointerdown', 42, 'pen', q.left + 60, q.top + 60); ev(c, 'pointerup', 42, 'pen', q.left + 60, q.top + 60);
+      ev(h, 'pointermove', 41, 'touch', r.left + 40, r.top + 85); ev(h, 'pointerup', 41, 'touch', r.left + 40, r.top + 85); return [g, mid, __g()]; })()""")
+    if not (pm[1][3] == pm[0][3] + 40 and pm[2] == pm[0]): raise TrialError(f"راحة اليد على حافة النافذة لازم يرجع مقاسها وقت ينزل القلم: {pm}")
+    gs = p.js("JSON.parse(localStorage.getItem('mucom50.npad') || '{}')"); g = p.js("__g()")
+    if [gs.get(k) for k in ("x", "y", "w", "h")] != g: raise TrialError(f"المقاس ما انحفظ: {gs} ≠ {g}")
     p.shot("npad_tab")
     B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.6)
     p.click(f"{A} .stn-bar .pa-np", "✏️ مرة ثانية"); p.wait("document.querySelector('#npad').hidden", 3, "✏️ ثاني ما سدّها")
