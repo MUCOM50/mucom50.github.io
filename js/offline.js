@@ -96,7 +96,7 @@ export async function panel() {
         if (A.length) res.eli = await (await import("./eli.js")).prefetch(A.map((x) => x.id));
       } catch {}
       // 2أأ) 🔬 خانة امتحان الأمراض العملي (المحتوى كله بقراءة وحدة — بعدها كلها بالتلفون)
-      try { const PX = await import("./pathx.js"), a = await PX.activeExam().catch(() => null); if (a) { step("🔬 خانة امتحان الأمراض العملي", .4); await PX.load(a.px); } } catch {}
+      try { const PX = await import("./pathx.js"), a = await PX.activeExam().catch(() => null); if (a) { step("🔬 خانة امتحان الأمراض العملي", .4); await PX.load(a.px); res.eli = (res.eli || 0) + (await (await import("./eli.js")).prefetch(["px." + a.px])); } } catch {}   // و🧒 الجاهز مالها (aiprep.py)
       // 2ب) «🔎 ليش؟» و🧒 الجاهز لأسئلة البنك (قراءة وحدة لكل حزمة، وبس اللي تغيّر من آخر مرة)
       try {
         const ids = q.ids || [];

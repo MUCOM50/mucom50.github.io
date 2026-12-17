@@ -1709,6 +1709,25 @@ def j_zone(B, ctx):
     p2.click("#sheet-root.open #zev-off", "«رجّع اليوم العادي»"); p2.wait("!document.querySelector('#sheet-root.open') && !document.querySelector('#zx-ms').hidden && document.querySelector('#zx-eve #zev-on')", 8, "«رجّع اليوم العادي» ما رجّع «المهمة الجاية»")
     p2.errors("ليلة الامتحان")
 
+@journey("ai", "🧠 «اسأل المنصة»: الغيابات تنجاوب بالتلفون بلا ذكاء اصطناعي وما توصل وياه (م3)، والجواب الدراسي يوصل ويا قاعدة «أمانة المصطلحات» وتحته «الملزمة أصح» (م16)")
+def j_ai(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    p.js("(async () => { (await import('/js/ai.js')).openAssistant(); return 1; })()")
+    p.wait("document.querySelector('#ai-f textarea') && !document.querySelector('#ai-f [type=submit]').disabled && document.querySelector('#ai-log .msg')", 12, "المساعد ما انفتح")
+    ask = lambda q: p.js(f"(() => {{ const f = document.querySelector('#ai-f'); f.querySelector('textarea').value = {json.dumps(q, ensure_ascii=False)}; f.requestSubmit(); return 1; }})()")
+    done = lambda n: f"document.querySelectorAll('#ai-log .msg.model').length >= {n} && !document.querySelector('#ai-log .typing') && !document.querySelector('#ai-log .live') && !document.querySelector('#ai-f [type=submit]').disabled"
+    n0 = len(p.ai_calls); ask("كم غياب عندي بالمختبرات؟")
+    p.wait("[...document.querySelectorAll('#ai-log .msg.model')].some((m) => m.textContent.includes('غيابات') && m.textContent.includes('🔒'))", 8, "سؤال الغيابات ما انجاوب بالتلفون")
+    if len(p.ai_calls) != n0: raise TrialError("سؤال الغيابات صرف طلب ذكاء اصطناعي (م3: يتجاوب بالتلفون)")
+    ask("شوكت امتحاني الجاي؟"); p.wait(done(2), 25, "سؤال المنصة ما انجاوب")
+    if len(p.ai_calls) == n0: raise TrialError("سؤال المنصة ما راح للذكاء الاصطناعي")
+    if any("غيابات الطالب" in x for x in p.ai_posts): raise TrialError("غيابات الطالب راحت للذكاء الاصطناعي (م3)")
+    if p.count("#ai-log .msg.model[data-ai]"): raise TrialError("جواب مو دراسي طلع تحته «الملزمة أصح»")
+    n1 = len(p.ai_posts); ask("اشرحلي mechanism of inflammation ببساطة"); p.wait(done(3) + " && document.querySelector('#ai-log .msg.model[data-ai]')", 25, "الجواب الدراسي ما طلع (ويا data-ai)")
+    if not any("TERM FIDELITY" in x for x in p.ai_posts[n1:]): raise TrialError("قاعدة «أمانة المصطلحات» ما وصلت ويا الطلب (م16)")
+    if "الملزمة أصح" not in (p.js("getComputedStyle(document.querySelector('#ai-log .msg.model[data-ai]'), '::after').content") or ""): raise TrialError("سطر «الملزمة أصح» ما طلع تحت الجواب الدراسي (م16)")
+    p.no_scroll("المساعد"); p.shot("ai_chat")
+
 @journey("px", "🔬 خانة امتحان الأمراض العملي: بطاقة «مهم هسة» والزون ← الخانة (الجاهزية والخطوة الجاية) ← المختبر ← «اقرأ المختبر» (الفكرة الكبيرة، الحالات بترتيبها، الجداول، فهمتها، خبّي الأجوبة) ← Spot (الغلط يرجع) ← البطاقات ← قارن وميّز و«هاي لو هاي؟» ← المهم بس ← جولة سريعة ← الخطة ← تفاصيل الامتحان ← Short essay (← دفتر أغلاطي) ← اللي ما عرفتها ← ⭐ Commons (أسئلة السنوات: تمرين، اقرأها كلها، الحالة وأسئلتها، الورقة بالقاعة · الحالات الشائعة) ← تمارين سريعة ← راجع أغلاطك ← 🏛️ قاعة الامتحان (12 سؤال على الداتا شو: 8 Histo + 4 Hemato، تتبدّل وحدها، طلعة ورجعة، تسليم) ويا «🤖 صحّحلي» و«على راحتي» والنسخة البسيطة ← من «مادة الامتحان»، والبطاقة تختفي 2 الظهر")
 def j_px(B, ctx):
     t0 = datetime.now(BG); d3 = (t0 + timedelta(days=3)).strftime("%Y-%m-%d")
@@ -1768,6 +1787,13 @@ def j_px(B, ctx):
     go("lab:cell", "document.querySelector('#pxk .px-lh') && document.querySelectorAll('#pxk .px-st').length === 4 && document.querySelectorAll('#pxk .pa-mini [data-go]').length === 2", "صفحة Lab 1 (4 طرق + بطاقات وقارن صغار)")
     go("learn:cell", "document.querySelector('#pxk .pk-big') && document.querySelectorAll('#pxk .pk-it').length === 2 && document.querySelector('#pxk .pk-tb')", "«اقرأ المختبر»")
     if p.count("#pxk .pk-it[data-eli]") != 2 or not p.count("#pxk .pk-tbo[data-eli]") or not p.count("#pxk .pk-big[data-eli]"): raise TrialError("«اقرأ المختبر»: الحالات/الجداول/الفكرة الكبيرة بدون 🧒")
+    # ⚡ 🧒 الجاهز للدفعة (aiprep.py ← qbank/_eli_px.tr1، «AI المنصة» 17/12): الحالة و«الفكرة الكبيرة» مربوطات بيه، ويطلع فوري بلا ذكاء اصطناعي
+    if not p.count('#pxk .pk-it[data-id="c1"][data-eli-id="px.tr1:i:c1"]') or not p.count('#pxk .pk-big[data-eli-id="px.tr1:t:cell"]'): raise TrialError("«اقرأ المختبر»: 🧒 الجاهز (data-eli-id) ناقص")
+    seed(p, "qbank/_eli_px.tr1", {"v": 9, "items": {"i:c1": {"t": ELI_TXT.replace("Trial item", "Trial ready px"), "h": "x", "m": "trial", "r": 1}}}); pub(p, {"eliq": {"px~tr1": 9}})
+    n0 = len(p.ai_calls); p.click('#pxk .pk-it[data-id="c1"] .eli-go', "🧒 الحالة (الجاهز)")
+    p.wait("[...document.querySelectorAll('#pxk .eli-card .eli-b')].some((e) => e.textContent.includes('Trial ready px'))", 8, "🧒 الجاهز للحالة ما طلع")
+    if len(p.ai_calls) != n0: raise TrialError("🧒 الجاهز للحالة صرف طلب ذكاء اصطناعي")
+    p.js("(() => { const x = document.querySelector('#pxk .eli-card .eli-x'); if (x) x.click(); return 1; })()"); p.pump(0.3)
     if p.count("#pxk .pk-it .pk-f.tr") != 2: raise TrialError("«الفخ» ما طلع بالحالات")
     if p.js("(() => { const L = [...document.querySelectorAll('#pxk .pk-it[data-id=\"c1\"] .pk-f[data-f]>span')].map((e) => getComputedStyle(e)); return L.length >= 5 && new Set(L.map((c) => c.color)).size >= 5 && L.every((c) => c.backgroundColor !== 'rgba(0, 0, 0, 0)'); })()") is not True: raise TrialError("حقول الحالة (Gross · Microscopic · Cause · ليش؟ · الفخ) لازم كل وحدة بشارة بلونها")
     p.click('#pxk [data-u="c1"]', "«فهمتها؟»"); p.wait("document.querySelector('#pxk [data-u=\"c1\"]').classList.contains('on')", 4, "«فهمتها» ما انحفظت")

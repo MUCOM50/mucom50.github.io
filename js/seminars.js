@@ -131,7 +131,7 @@ const refresh = () => { const c = $("#semcard"); if (c) semCard(c); };
 
 // 🤖 خطة تحضير السمنار
 async function aiHelp(r) {
-  const b = openSheet(`<div class="sem-aih"><h3>🤖 تحضير السمنار</h3><p dir="ltr"><b>${esc(r.t)}</b></p><div id="sem-out" class="ai-out">⏳ يكتب خطة…</div></div>`);
+  const b = openSheet(`<div class="sem-aih"><h3>🤖 تحضير السمنار</h3><p dir="ltr"><b>${esc(r.t)}</b></p><div id="sem-out" class="ai-out" data-ai>⏳ يكتب خطة…</div></div>`);
   try {
     const m = await import("./ai.js");
     if (!(await m.aiReady())) throw new Error("off");

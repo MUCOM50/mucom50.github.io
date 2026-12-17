@@ -5,7 +5,7 @@
 - 🤖 مواده تنفحص وحدها بكل نشر (`sitecheck.py` يشغّل `.github/scripts/constitution.py`) — اللي يفشل ما ينشر. قبل الـ push: `python3 .github/scripts/constitution.py --base origin/main`.
 - 🧪 **التجربة (م21، من 12/13):** `sitecheck.py` يشغّل `.github/scripts/trial.py` — Chrome حقيقي بحجم التلفون يمشي رحلات الطالب والممثل (ذكاء اصطناعي وهمي، وأي طلب لبرّا الجهاز مسدود). قبل الـ push: `python3 .github/scripts/trial.py` (أو `--only bank,ospe --shots /tmp/t` للقطات).
   - ميزة جديدة = رحلتها بـ `trial.py` (`@journey`) بنفس الـ commit. ملف JS جديد = سطره بـ `COVER` (رحلة أو `"load"`)، وإلا م21 يفشل.
-  - الرحلات (28، 12/17): tabs، load، bank، ospe، slots، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon، norvixo، ctl، px، zone (الزون). أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
+  - الرحلات (29، 12/17): tabs، load، bank، ospe، slots، offline، reader، decode، dcbtn، snap، write، hx، announce، register، clock، tickets، polls، lectures، whatsnew، search، weak، contrib، admin، babylon، norvixo، ctl، px، zone (الزون)، ai («اسأل المنصة»: م3 + م16). أدوات: `login`، `as_role`، `seed`، `p.clock(ms)` (ساعة وهمية)، `close_sheet`، `view_ready`.
   - محتوى التجربة مخترع («Trial …»): لا أسئلة حقيقية ولا أسماء.
 - 👀 مواده (الخصوصية ويا الذكاء الاصطناعي، المقبولين، القراءات، التلفون، اللغة، الربط، الدقة، مطابقة التبليغ، مادة الامتحان بس، الصورة ما تكشف الجواب، الملكية، موافقة حسن) راجعها بنفسك قبل الـ commit. و🤖 م25: الفحص يوكف الرفع إذا محادثة ثانية رفعت وشغلك مو مسحوب فوقها.
 - الدستور يعدّله حسن بس. مادة 🤖 جديدة = فحصها بنفس الـ commit. الاستثناء المؤقت بجدول الدستور بموافقة حسن.
@@ -46,6 +46,12 @@
   - أدوات الطالب: 🧒 «اشرحلي ببساطة» و«ليش؟» و«🔁 سؤال ثاني» `js/eli.js` (و`SYS`)، المساعد الدراسي لكل محاضرة `js/lecai.js`، وأسئلة الذكاء الاصطناعي `js/aiq.js`.
   - التجهيز بالليل: `.github/scripts/aiprep.py` + `.github/workflows/aiprep.yml` (`qbank/_eli_*`، `GV`).
   - الميزات اللي تستعمل الذكاء الاصطناعي بملفات غيرها (تصحيح خانات الامتحان، 🤖 مساعد الإدارة `opsai.js`، مدرّب الزون…) وفحص المفاتيح بـ `health.py` تبقى لأصحابها: تعديل صغير بمكانه + سطر بـ SESSIONS.md.
+  - **قواعد الذكاء الاصطناعي (من 12/17، حسن وافق على الجرد):**
+    - 🔒 م16 بمكان واحد: كل طلب يمر من `gemini()` (يعني `geminiRaw`) تنضافله `aibrain.TERMS_RULE` وحدها (`withTerms`) — تعليمات جديدة ما تكررها؛ `{ terms: false }` بس لنص مو دراسي (ترتيب التبليغ). ومراجع «مجلس النماذج» (`CHECK_SYS`) يحسب المرادف والتقييد الناقص غلط.
+    - ✨ أي ناتج ذكاء اصطناعي دراسي يحمل `data-ai` ← سطر «✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح» يطلع وحده تحته (`[data-ai]::after` بـ `styles.css`). ميزة ذكاء اصطناعي جديدة = `data-ai` على ناتجها (وأسئلة `src: "ai"` تاخذه وحدها بـ `quiz`).
+    - 🔒 م3: «اسأل المنصة» ياخذ عناوين التبليغات بس والمواعيد بلا ملاحظاتها، والغيابات تنجاوب بالتلفون (`intentOf` ← `abs` ← `absAnswer`) مثل الدرجات، و`polishAnnouncement` يمر من `ctl.redact`/`unredact`.
+    - 🧑‍⚕️ أي MCQ يولّده الذكاء الاصطناعي للطالب يمر من `ai.checkMCQs(qs)` قبل ما يطلع (نموذج ثاني يحلها أعمى، والمختلف عليه ينشال — من حد المراجعة 30/يوم؛ `null` = ما انفحصت).
+    - 🎓 «وضع الامتحان»: 🧒 جاهز للحالات و«الفكرة الكبيرة» — `data-eli-id="px.<id>:i:<حالة>"` / `":t:<قسم>"` بـ `pathx.js` ← `qbank/_eli_px.<id>` (`aiprep.py` `px_items`، يقرا `CTX` و`FLD` من `pathx.js` نفسه). تغيير بنص `ELT`/`itemCard`/`bigIdea` = نفس التغيير بـ `px_items` بنفس الـ commit.
 
 ملف يخص المحادثة الثانية: تعديل صغير بمكانه بس، ويتسجّل بـ SESSIONS.md.
 

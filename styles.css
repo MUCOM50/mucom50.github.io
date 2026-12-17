@@ -6238,3 +6238,8 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 .pxapp .pq-nt.pqn-w{background:color-mix(in srgb,var(--urgent,#B0302A) 8%,transparent)}
 .pxapp .pq-nt.pqn-i{background:color-mix(in srgb,var(--pa-acc) 9%,transparent)}
 @media (prefers-color-scheme:dark){.pxapp .pq-nt.pqn-w{background:color-mix(in srgb,var(--urgent,#E08E80) 14%,transparent)}.pxapp .pq-nt.pqn-i{background:color-mix(in srgb,var(--pa-acc) 14%,transparent)}}
+
+/* ✨ م16 (محادثة «AI المنصة» 17/12): أي ناتج ذكاء اصطناعي دراسي يحمل data-ai ← هالسطر يطلع وحده تحته (الكلام بمكان واحد) */
+[data-ai]::after{content:"✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح";display:block;margin-top:10px;font-size:.68rem;line-height:1.45;color:var(--muted);font-weight:400;font-style:normal;letter-spacing:0;text-align:start;direction:rtl;white-space:normal}
+.msg[data-ai]::after{margin-top:6px}
+.qz[data-ai] .qz-x{white-space:pre-line}

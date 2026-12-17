@@ -125,7 +125,7 @@ export async function viva(l, dg) {
   if (!dg || !dg.text) return toast("الفايفا تحتاج خلاصة المحاضرة — خلي المساعد يقرا الملف أول", "err");
   const N = 4, hist = [];
   let voice = LS("mucom50.viva.voice") !== false;
-  const b = openSheet(`<div class="zc zv"><div class="zc-h"><p class="zx-mk">${zi("voice", 16)} <span>الفايفا</span><em id="zv-n">سؤال 1 من ${N}</em></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zv-b"><div class="skel"></div></div></div>`, "full");
+  const b = openSheet(`<div class="zc zv" data-ai><div class="zc-h"><p class="zx-mk">${zi("voice", 16)} <span>الفايفا</span><em id="zv-n">سؤال 1 من ${N}</em></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zv-b"><div class="skel"></div></div></div>`, "full");
   const body = () => $("#zv-b", b);
   const turn = async (answer) => {
     body().insertAdjacentHTML("beforeend", `<div class="zv-wait"><i class="spin-d"></i> الممتحن يفكّر…</div>`);
@@ -179,7 +179,7 @@ JSON only: {${answer != null ? `"score":0,"feedback":"2-3 lines in Iraqi: what w
 export async function feynman(l, dg, sec) {
   if (!dg || !dg.text) return toast("تحتاج خلاصة المحاضرة أول", "err");
   const topic = sec ? sec.h : l.title;
-  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("chain", 16)} <span>اشرحها إلي</span></p><h2 dir="auto">${esc(topic)}</h2></div>
+  const b = openSheet(`<div class="zc" data-ai><div class="zc-h"><p class="zx-mk">${zi("chain", 16)} <span>اشرحها إلي</span></p><h2 dir="auto">${esc(topic)}</h2></div>
     <p class="zc-s">اشرح الموضوع بكلامك كأنك تشرحه لصديق ما يعرف شي — بالصوت أو الكتابة. المدرّب يطلّع اللي فاتك واللي غلطت بيه.</p>
     <div class="zv-in"><textarea id="zf-t" rows="6" dir="auto" placeholder="ابدأ اشرح…"></textarea>
       <div class="zv-ctl"><button class="zv-mic" id="zf-mic" aria-label="المايك">${zi("voice", 20)}</button><button class="zv-lang" id="zf-lang">EN</button><button class="zx-go" id="zf-go">قيّم شرحي</button></div></div>
@@ -210,7 +210,7 @@ JSON only: {"score":0,"good":["what they got right, Iraqi, max 3"],"missing":["i
 export async function chain(l, dg) {
   if (!dg || !dg.text) return toast("تحتاج خلاصة المحاضرة أول", "err");
   const key = "mucom50.chain." + l.id;
-  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("chain", 16)} <span>باني الآلية</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zk-b"><div class="zv-wait"><i class="spin-d"></i> يجهّز السلاسل…</div></div></div>`, "full");
+  const b = openSheet(`<div class="zc" data-ai><div class="zc-h"><p class="zx-mk">${zi("chain", 16)} <span>باني الآلية</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zk-b"><div class="zv-wait"><i class="spin-d"></i> يجهّز السلاسل…</div></div></div>`, "full");
   let C = LS(key);
   if (!C) {
     try {

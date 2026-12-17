@@ -102,10 +102,10 @@ await t("council: checker rotates between other families (Groq, Gemma), else ano
   assert.equal(B.pickChecker([g, q], "gemini-flash-latest", () => false, { n: 1 }).model, "gemma-4-31b-it");
   assert.equal(B.pickChecker([g, q], "gemini-flash-latest", (p) => p.kind === "openai").name, "Gemma");
   assert.equal(B.pickChecker([g], "gemini-flash-latest", (p) => p.model === "gemma-4-31b-it").model, "gemma-4-26b-a4b-it", "cooled Gemma skipped");
-  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", (p) => p.kind === "openai", { gemma: false }).model, "gemini-2.5-flash", "Gemma switched off");
-  assert.equal(B.pickChecker([g], "gemma-4-31b-it").model, "gemini-2.5-flash", "Gemma never checks its own answer");
+  assert.equal(B.pickChecker([g, q], "gemini-flash-latest", (p) => p.kind === "openai", { gemma: false }).model, "gemini-3.6-flash", "Gemma switched off");   // (12/13) 2.5 انسحب (404) ← 3.6-flash
+  assert.equal(B.pickChecker([g], "gemma-4-31b-it").model, "gemini-3.6-flash", "Gemma never checks its own answer");
   assert.equal(B.pickChecker([g, q], "llama").name, "Gemma", "Groq never checks its own answer");
-  assert.equal(B.pickChecker([g], "gemini-2.5-flash", (p) => /gemma/.test(p.model)).model, "gemini-flash-lite-latest");
+  assert.equal(B.pickChecker([g], "gemini-3.6-flash", (p) => /gemma/.test(p.model)).model, "gemini-flash-lite-latest");
   assert.equal(B.pickChecker([], "x"), null);
 });
 await t("Gemma: body conversion (no system field, no JSON mode, no thinking, size cap)", () => {
@@ -132,5 +132,28 @@ await t("Gemma: gemGen walks Gemma ids, skips a missing one and one that refuses
 await t("council: daily budget per device", () => {
   const b = B.councilBudget(localStorage); const n = b.left;
   b.use(); assert.equal(B.councilBudget(localStorage).left, n - 1);
+});
+await t("م16: قاعدة «أمانة المصطلحات» بمكان واحد — تنضاف مرة وحدة، والمراجع يفحص المرادفات", () => {
+  assert.match(B.withTerms("Reply with JSON only."), /TERM FIDELITY[\s\S]*basic stain ≠ simple stain/);
+  assert.equal(B.withTerms(B.withTerms("X")), B.withTerms("X"));
+  assert.equal(B.withTerms("Medical terms stay — never swap a term for a «similar» word"), "Medical terms stay — never swap a term for a «similar» word");   // 🧒 SYS بيها القاعدة أصلاً
+  assert.equal(B.withTerms(""), B.TERMS_RULE);
+  assert.match(B.TERMS_RULE, /qualifier/); assert.match(B.TERMS_RULE, /grading/);
+  assert.match(B.CHECK_SYS, /basic stain/); assert.match(B.FIX_SYS, /handout's exact wording/);
+});
+await t("م3: الغيابات تنجاوب بالتلفون (مو للذكاء الاصطناعي)", () => {
+  assert.equal(B.intentOf("كم غياب عندي بالمختبرات؟"), "abs");
+  assert.equal(B.intentOf("شكد غياباتي بال pathology"), "abs");
+  assert.notEqual(B.intentOf("اشرحلي ليش يصير غياب بالوعي"), "abs");
+  assert.notEqual(B.intentOf("absence seizure mechanism"), "abs");
+  const a = B.absAnswer("[غيابات الطالب]\nPathology: 2 غياب — سليم، باقي 1 لـإنذار | الحدود: 3=إنذار، 5=حرمان (غير نهائي)");
+  assert.match(a, /\*\*Pathology\*\*: 2 غياب — سليم/); assert.match(a, /الحدود: 3=إنذار/); assert.match(a, /🔒/);
+  assert.match(B.absAnswer(""), /ماكو غيابات[\s\S]*🔒/);
+});
+await t("أسئلة الذكاء الاصطناعي: اللي النموذج الثاني يختلف بجوابه ينشال", () => {
+  const qs = [{ a: 0 }, { a: 1 }, { a: 2 }];
+  const r = B.blindKeep(qs, [-1, 3, -1]); assert.deepEqual(r.keep, [qs[0], qs[2]]); assert.equal(r.drop, 1); assert.equal(r.checked, true);
+  assert.equal(B.blindKeep(qs, null).checked, false); assert.equal(B.blindKeep(qs, [-1]).keep.length, 3);
+  assert.deepEqual(B.blindDisagree(qs, '{"answers":[0,2,2]}'), [-1, 2, -1]);
 });
 console.log(`\n${pass} فحص نجح`);

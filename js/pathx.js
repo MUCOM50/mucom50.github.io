@@ -508,7 +508,7 @@ const descBox = (it, big = false, quiz = false) => {
 };
 const descLater = (it) => (picQ(D, it) && it.i && !it.g && !it.m ? `<p class="pk-img later" dir="ltr"><span>وصف الصورة</span>${esc(it.i)}</p>` : "");
 function itemCard(it, n, u, noPq = false) {
-  return `<article class="px-li pk-it pk-c"${lcv(it.t)} data-id="${esc(it.id)}" data-eli${hasImg(it) ? " data-eli-img" : ""} data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
+  return `<article class="px-li pk-it pk-c"${lcv(it.t)} data-id="${esc(it.id)}" data-eli data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}"${hasImg(it) ? " data-eli-img" : ""} data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
     <p class="stn-kind">${n} · ${esc(topicOf(D, it).n)}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 إجت ×${it._h}</span>` : ""}</p>
     <h4 class="pk-n" dir="ltr">${esc(it.n)}</h4>
     ${descBox(it)}
@@ -524,7 +524,7 @@ const tableHTML = (tb) => `<div class="pk-tbo ${tb.c.length >= 4 ? "wide" : ""}"
   <thead><tr>${tb.c.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${tb.r.map((r) => `<tr>${r.map((v, j) => (j ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>${tb.c.length >= 4 ? `<div class="pk-rw" dir="ltr">${tb.r.map((r) => `<div class="pk-rc"><b>${esc(r[0])}</b><dl>${tb.c.slice(1).map((h, j) => (r[j + 1] && r[j + 1] !== "—" ? `<dt>${esc(h)}</dt><dd>${esc(r[j + 1])}</dd>` : "")).join("")}</dl></div>`).join("")}</div>` : ""}</div>`;
 function bigIdea(t) {
   if (!t.ov && !(t.fl || []).length && !(t.ki || []).length) return "";
-  return `<section class="pk-big" data-eli data-eli-text="${esc([t.ov, ...(t.fl || []), ...(t.ki || []).map(([a, b]) => `${a}: ${b}`)].filter(Boolean).join("\n").slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${t.n}`)}">
+  return `<section class="pk-big" data-eli data-eli-id="${esc(`px.${D.id}:t:${t.k}`)}" data-eli-text="${esc([t.ov, ...(t.fl || []), ...(t.ki || []).map(([a, b]) => `${a}: ${b}`)].filter(Boolean).join("\n").slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${t.n}`)}">
     <h3>الفكرة الكبيرة</h3>${t.ov ? `<p dir="ltr">${esc(t.ov)}</p>` : ""}
     ${(t.fl || []).length ? `<ol class="pk-fl" dir="ltr">${t.fl.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
     ${(t.ki || []).length ? `<dl class="pk-ki" dir="ltr">${t.ki.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="px-ans">${esc(b)}</dd></div>`).join("")}</dl>` : ""}</section>`;
@@ -616,7 +616,7 @@ function cardList(k) { const x = st(D.id), L = k ? itemsOf(D, k) : D.items; retu
 const askOf = (it) => (isHisto(D, it) && it.t !== "gen" ? "Identify the lesion." : "What is the most likely diagnosis?");
 function ansHTML(it, full = false) {
   const F = full ? FLD : FLD.filter(([f]) => f !== "p");
-  return `<div class="pk-ans" data-eli data-eli-wait data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
+  return `<div class="pk-ans" data-eli data-eli-wait data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}" data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
     <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}<p dir="ltr">${esc(it[f])}</p></div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}</div>`;
 }
 const ROUND = 20;

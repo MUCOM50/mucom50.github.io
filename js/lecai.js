@@ -168,8 +168,11 @@ export async function openLectureAI(l, ctx = {}) {
         const out = await call(`Write 5 single-best-answer MCQs (clinical vignette style when possible) strictly from this lecture. 4 options, one correct, short explanation in Iraqi Arabic with English terms. JSON only: {"questions":[{"q":"...","o":["..","..","..",".."],"a":0,"x":"..."}]}`, { json: true, max: 3000 });
         const qs = (JSON.parse(out.replace(/^```json|```$/g, "").trim()).questions || []).filter((q) => q.q && Array.isArray(q.o) && q.o.length >= 3 && q.a >= 0 && q.a < q.o.length);
         if (!qs.length) throw new Error("ما طلعت أسئلة");
+        const ck = await (await ai()).checkMCQs(qs).catch(() => null);   // 🧑‍⚕️ نموذج ثاني يحلها أعمى، واللي يختلف جوابه ينشال
+        const QS = ck ? ck.keep : qs; if (!QS.length) throw new Error("ما طلعت أسئلة مضمونة — جرّب مرة ثانية");
+        if (ck && ck.drop) toast(`🧑‍⚕️ راجعها ${ck.by}: شلت ${ck.drop} سؤال مشكوك بجوابه`);
         const { quiz } = await import("./qbank.js");
-        return quiz(qs.map((q, i) => ({ ...q, id: `ai_${l.id}_${Date.now().toString(36)}_${i}`, lecTitle: l.title, src: "ai" })), { title: `❓ ${l.title}`, practice: true });
+        return quiz(QS.map((q, i) => ({ ...q, id: `ai_${l.id}_${Date.now().toString(36)}_${i}`, lecTitle: l.title, src: "ai" })), { title: `❓ ${l.title}`, practice: true });
       } else v = await call(t.p);
       if (!v || (typeof v === "string" && v.length < 20)) throw new Error("ما طلع جواب، جرّب مرة ثانية");
       keep(l.id, t.k, v); show(t, v);
@@ -178,7 +181,7 @@ export async function openLectureAI(l, ctx = {}) {
   const show = (t, v) => {
     const el = $(".lai", b);
     el.innerHTML = `<div class="lai-top"><button class="btn sm ghost" id="la-back">→ الأدوات</button><strong>${t.i} ${t.n}</strong></div>
-      ${t.k === "cards" ? cardsHtml(v) : `<div class="lai-out md">${mdx(v)}</div>`}
+      ${t.k === "cards" ? cardsHtml(v) : `<div class="lai-out md" data-ai>${mdx(v)}</div>`}
       <div class="row-actions lai-acts"><button class="btn sm" id="la-again">🔄 ولّد من جديد</button>${t.k !== "cards" ? `<button class="btn sm" id="la-note">📌 احفظه بملاحظتي</button><button class="btn sm ghost" id="la-copy">نسخ</button>` : ""}</div>`;
     $("#la-back", b).onclick = home;
     $("#la-again", b).onclick = () => run(t, true);
@@ -194,7 +197,7 @@ export async function openLectureAI(l, ctx = {}) {
     if (t.k === "cards") bindCards(v);
   };
   const cardsHtml = (cards) => `<div class="fc-wrap"><div class="fc" id="fc"><div class="fc-in"><div class="fc-f" dir="auto"></div><div class="fc-b" dir="auto"></div></div></div>
-    <div class="fc-nav"><button class="btn" id="fc-p">→</button><span id="fc-n"></span><button class="btn" id="fc-k">✗ ما عرفتها</button><button class="btn primary" id="fc-y">✓ عرفتها</button></div><p class="muted small center">اضغط على الكارت حتى تقلبه</p></div>`;
+    <div class="fc-nav"><button class="btn" id="fc-p">→</button><span id="fc-n"></span><button class="btn" id="fc-k">✗ ما عرفتها</button><button class="btn primary" id="fc-y">✓ عرفتها</button></div><p class="muted small center" data-ai>اضغط على الكارت حتى تقلبه</p></div>`;
   const bindCards = (cards) => {
     let i = 0, deck = cards.map((c, k) => k); const known = new Set();
     const draw = () => {

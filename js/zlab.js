@@ -70,7 +70,7 @@ Grade the DESCRIPTION against the reference features like a fair examiner (0-10)
 export async function linker(l, dg) {
   if (!dg || !dg.text) return toast("تحتاج خلاصة المحاضرة أول", "err");
   const key = "mucom50.link." + l.id;
-  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("link", 16)} <span>الرابط بين المواد</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zl-b"><div class="zv-wait"><i class="spin-d"></i> يربط المحاضرة بباقي المواد…</div></div></div>`, "full");
+  const b = openSheet(`<div class="zc" data-ai><div class="zc-h"><p class="zx-mk">${zi("link", 16)} <span>الرابط بين المواد</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zl-b"><div class="zv-wait"><i class="spin-d"></i> يربط المحاضرة بباقي المواد…</div></div></div>`, "full");
   let J = LS(key);
   if (!J) {
     try {
@@ -96,7 +96,7 @@ JSON only: {"core":"the lecture's core concept in 1 Iraqi line","links":[{"subje
 export async function clinicalCase(l, dg) {
   if (!dg || !dg.text) return toast("تحتاج خلاصة المحاضرة أول", "err");
   const key = "mucom50.case." + l.id;
-  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("mission", 16)} <span>حالة سريرية</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zcs-b"><div class="zv-wait"><i class="spin-d"></i> يكتب الحالة…</div></div></div>`, "full");
+  const b = openSheet(`<div class="zc" data-ai><div class="zc-h"><p class="zx-mk">${zi("mission", 16)} <span>حالة سريرية</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zcs-b"><div class="zv-wait"><i class="spin-d"></i> يكتب الحالة…</div></div></div>`, "full");
   let C = LS(key);
   if (!C) {
     try {
@@ -138,7 +138,7 @@ export async function autopsy(e, ctx) {
   const z = Z.zone(), ES = await import("./examscope.js").catch(() => null);
   const sc = ES ? await ES.scopeStatus(e.x).catch(() => null) : null;
   const lecs = (sc ? sc.groups.flatMap((g) => g.lecs) : e.d.lec).filter((l) => ctx.byId.has(l.id));
-  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("exam", 16)} <span>تشريح الامتحان</span></p><h2 dir="ltr">${esc(e.x.title)}</h2></div>
+  const b = openSheet(`<div class="zc" data-ai><div class="zc-h"><p class="zx-mk">${zi("exam", 16)} <span>تشريح الامتحان</span></p><h2 dir="ltr">${esc(e.x.title)}</h2></div>
     <p class="zc-s">اكتب شنو إجا بالامتحان (المواضيع أو الأسئلة اللي تتذكرها) — المدرّب يقارنه بتحضيرك ويرجّعلك اللي كنت ضعيف بيه للمراجعة قبل الفاينل.</p>
     <div class="zv-in"><textarea id="za-t" rows="5" dir="auto" placeholder="مثلاً: سؤال عن granuloma types، رسم دورة حياة Schistosoma، MCQ عن drug of choice…"></textarea></div>
     <label class="field"><span>شلون چان؟</span><div class="zr-ch" id="za-d">${["سهل", "متوسط", "صعب"].map((t, i) => `<button data-d="${t}" class="${i === 1 ? "on" : ""}">${t}</button>`).join("")}</div></label>

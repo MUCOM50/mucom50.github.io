@@ -1,12 +1,12 @@
 // البحث الذكي + مساعد «اسأل المنصة» (Gemini) + مساعد صياغة التبليغات للكادر
 import { EVENT_TYPES, CATEGORIES } from "./data.js";
 import { needNet, isOff } from "./net.js";
-import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesIn, currentStage, vcached } from "./state.js";
+import { S, isStaff, targetsMe, visibleAnn, isExpired, getSubjects, getLecturesIn, currentStage, vcached, getUsers } from "./state.js";
 import { $, $$, esc, toast, openSheet, fmtDate, fmtDay, normName, icon, pl } from "./ui.js";
 import { openLectureById } from "./lectures.js";
 import { ttContext, examsContext } from "./timetable.js";
 import { providersOf, callProvider, cooled, coolLeft, retryable, busyErr, withWait, GEM_FALLBACK, oaiBody } from "./aiproviders.js";
-import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker, COUNCIL_DAILY, GEMMA, isGemma } from "./aibrain.js";
+import { gemGen, intentOf, pickLecs, excerpt, words, norm, ansKey, ansGet, ansPut, worthCheck, CHECK_SYS, checkMsg, parseCheck, FIX_SYS, fixMsg, parseFix, BLIND_SYS, blindMsg, blindDisagree, councilBudget, pickChecker, COUNCIL_DAILY, GEMMA, isGemma, withTerms, absAnswer, blindKeep } from "./aibrain.js";
 
 const KN = { theory: "نظري", practical: "عملي" };
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -169,6 +169,7 @@ async function soonGem() {
 const waitToast = ({ n }) => { if (n === 1) toast("⏳ الذكاء الاصطناعي عليه ضغط هسة — دا أنتظر دوري وأعيد وحدي…"); };
 async function gemini(contents, system, opts = {}) {
   if (isOff()) throw Object.assign(new Error("📶 المساعد الذكي يحتاج نت"), { offline: true }); // 📴 كل طلبات الذكاء الاصطناعي تمر من هنا
+  if (opts.terms !== false) system = withTerms(system);   // 🔒 م16: «أمانة المصطلحات» بمكان واحد (aibrain.TERMS_RULE) — لكل طلب، والتعليمات اللي بيها القاعدة ما تتكرر
   await takeSlot();
   try {
     return await withWait(async () => {
@@ -267,12 +268,12 @@ ${secIdx || "ماكو"}
 ${rel.map(lecLine).join("\n") || "ماكو محاضرة تطابق كلمات السؤال"}`;
   if (newest.length) out += `\n\n[آخر المحاضرات اللي انضافت]\n${newest.map(lecLine).join("\n")}`;
   if (plat) {
-    const ev = IDX.events.map((e) => `${fmtDay(e.date)} | ${EVENT_TYPES[e.type] || ""} | ${e.title}${e.note ? " | " + e.note : ""}`).join("\n");
+    const ev = IDX.events.map((e) => `${fmtDay(e.date)} | ${EVENT_TYPES[e.type] || ""} | ${e.title}`).join("\n");   // 🔒 م3: بلا ملاحظات (ممكن بيها أسماء)
     const ws = words(q);
     const an = IDX.anns.map((a, i) => ({ a, s: ws.reduce((n, w) => n + (norm(a.title + " " + a.body).includes(w) ? 1 : 0), 0) - i / 100 })).sort((x, y) => y.s - x.s).slice(0, 15)
-      .map(({ a }) => `${fmtDate(a.createdAt)} | ${a.title} | ${String(a.body).replace(/\s+/g, " ").slice(0, 260)}`).join("\n");
-    const ctx = await Promise.all([ttContext(), examsContext(), import("./absence.js").then((m) => m.absenceContext()), import("./study.js").then((m) => m.studyContext())].map((x) => x.catch(() => "")));
-    out += `\n\n[المواعيد القادمة]\n${ev || "ماكو"}\n\n[التبليغات]\n${an || "ماكو"}\n\n${ctx.filter(Boolean).join("\n\n")}`;
+      .map(({ a }) => `${fmtDate(a.createdAt)} | ${CATEGORIES[a.category] || "-"} | ${a.title}`).join("\n");   // 🔒 م3: العنوان بس — نص التبليغ ممكن بيه أسماء (الترتيب بالتلفون)
+    const ctx = await Promise.all([ttContext(), examsContext(), import("./study.js").then((m) => m.studyContext())].map((x) => x.catch(() => "")));   // الغيابات تنجاوب بالتلفون (م3)
+    out += `\n\n[المواعيد القادمة]\n${ev || "ماكو"}\n\n[التبليغات — عناوين بس]\n${an || "ماكو"}\n\n${ctx.filter(Boolean).join("\n\n")}`;
   }
   // 📚 من ملازم الدفعة نفسها: خلاصة أقرب محاضرتين للسؤال (المحفوظة بالتلفون أول؛ قراءتين بالكثير وتنحفظ)
   const src = [];
@@ -290,7 +291,7 @@ const SYSTEM = `انت «مساعد MUCOM 50»، مساعد منصة طلبة ا
 اللغة: لهجة عراقية طبيعية، وكل المصطلحات الطبية والعلمية بالإنكليزي.
 
 الدقة (أهم شي):
-- أسئلة المنصة (مواعيد، امتحانات، جدول، تبليغات، غيابات، وين محاضرة): جاوب بس من «معلومات المنصة». إذا المعلومة مو موجودة گول بصراحة إنها مو موجودة بالمنصة وانصحه يسأل الممثلية من «الطلبات». لا تألّف تاريخ أو رقم أو اسم أبداً.
+- أسئلة المنصة (مواعيد، امتحانات، جدول، تبليغات، وين محاضرة): جاوب بس من «معلومات المنصة». التبليغات توصلك بعناوينها بس: إذا يريد تفاصيل تبليغ، اذكر عنوانه وگله يفتحه من التبليغات. إذا المعلومة مو موجودة گول بصراحة إنها مو موجودة بالمنصة وانصحه يسأل الممثلية من «الطلبات». لا تألّف تاريخ أو رقم أو اسم أبداً.
 - الأسئلة الدراسية: إذا اكو قسم «من ملازم الدفعة»، ابني جوابك عليه أول (هذا اللي يجي بامتحانهم) واذكر المحاضرة. أي معلومة تضيفها من معرفتك وهي مو بالملزمة حطها بعد «(من برّا الملزمة)».
 - لا تألّف جرعات أو نسب أو قيم مختبرية. إذا مو متأكد گول «مو متأكد» بدل ما تخمّن. فرّق بين الحقيقة والاستنتاج.
 - قبل ما ترسل، راجع بسرّك: هل كل mechanism ودواء وتصنيف صحيح ومطابق للملزمة؟
@@ -324,7 +325,7 @@ const CK = () => "mucom50.aichat." + (S.user?.uid || "x");
 // المحادثة تبقى 12 ساعة بتلفون الطالب (لكل حساب لوحده)، وما تنحفظ صور
 let chat = [], chatOf = null;
 const loadChat = () => { if (chatOf === CK()) return; chatOf = CK(); try { const c = JSON.parse(localStorage.getItem(chatOf) || "null"); chat = c && Date.now() - c.t < 12 * 36e5 ? c.m : []; } catch { chat = []; } };
-const saveChat = () => { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), m: chat.slice(-20).map(({ role, text, img, via, rev, local }) => ({ role, text, img: img ? 1 : 0, via, rev: rev && rev.st !== "run" ? rev : undefined, local: local ? 1 : undefined })) })); } catch {} };
+const saveChat = () => { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), m: chat.slice(-20).map(({ role, text, img, via, rev, local, st }) => ({ role, text, img: img ? 1 : 0, via, rev: rev && rev.st !== "run" ? rev : undefined, local: local ? 1 : undefined, st: st ? 1 : undefined })) })); } catch {} };
 /* ---------- 🧑‍⚕️ مجلس النماذج: نموذج ثاني يراجع جواب الأول، والأول يحكم على الملاحظات ويصحّح ---------- */
 // كله من تلفون الطالب للمزوّد مباشرة: صفر قراءات وكتابات على Firebase. حد 30 مراجعة باليوم بكل جهاز.
 // يطفى من «🚨 وضع الطوارئ» (council)، أو يطفى وحده إذا المساعد كله موقوف. أي فشل = الجواب الأصلي يبقى مثل ما هو.
@@ -356,6 +357,14 @@ export async function blindCheck(qs) {
   try { const d = blindDisagree(qs, await race(askP(chk, { text: blindMsg(qs), system: BLIND_SYS, json: true, max: 400, temperature: 0, fast: true }), 45000)); return d ? { by: chk.diverse ? chk.name : "نموذج Gemini ثاني", d } : null; }
   catch (e) { console.warn("blind", e.message); return null; }
 }
+// 🧑‍⚕️ أسئلة الذكاء الاصطناعي للطالب («🤖 أسئلة»، «اختبرني»، المبارزة): نموذج ثاني يحلها أعمى قبل ما تطلع، واللي يختلف جوابه ينشال.
+//    من حد المراجعة اليومي بالتلفون (30)؛ null = ما انفحصت (ماكو مراجع، خلص الحد، أو فشل) — الأسئلة تطلع مثل ما هي
+export async function checkMCQs(qs) {
+  if (!Array.isArray(qs) || !qs.length || emgCouncil()) return null;
+  const B = councilBudget(localStorage); if (B.left <= 0) return null;
+  const r = await blindCheck(qs.map((q) => ({ q: q.q, o: q.o, a: q.a }))).catch(() => null); if (!r) return null;
+  B.use(); return { ...blindKeep(qs, r.d), by: r.by };
+}
 function revHTML(r) {
   const li = (a) => a.map((x) => `<li dir="auto">${esc(x)}</li>`).join("");
   if (r.st === "run") return `<small class="ai-rev run">🧑‍⚕️ ${esc(r.by || "نموذج ثاني")} ${r.ph === "fix" ? "لگى ملاحظات — ديصحّح الجواب…" : "يراجع الجواب…"}</small>`;
@@ -379,7 +388,7 @@ export async function openAssistant(prefill = "") {
     <form id="ai-f" class="ai-f"><button class="btn ghost ai-cam" type="button" id="ai-cam" aria-label="صوّر سؤال أو سلايد" title="صوّر سؤال أو سلايد">📷</button><textarea name="q" rows="1" maxlength="1500" placeholder="اكتب سؤالك… أو صوّر سؤال/سلايد 📷" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form>
   </div>`, "full");
   const log = $("#ai-log", b), f = $("#ai-f", b), ta = $("textarea", f), qq = $("#aiq", b), pv = $("#ai-pv", b);
-  const bub = (m, i) => `<div class="msg ${m.role}" data-i="${i}">${m.role === "user" ? `${m.img ? `<span class="ai-imgtag">📷 صورة</span>` : ""}${esc(m.text)}` : md(m.text)}${m.role === "model" && m.via ? `<small class="ai-via">${esc(m.via)}</small>` : ""}${m.rev ? revHTML(m.rev) : ""}</div>`;
+  const bub = (m, i) => `<div class="msg ${m.role}" data-i="${i}"${m.role === "model" && m.st ? " data-ai" : ""}>${m.role === "user" ? `${m.img ? `<span class="ai-imgtag">📷 صورة</span>` : ""}${esc(m.text)}` : md(m.text)}${m.role === "model" && m.via ? `<small class="ai-via">${esc(m.via)}</small>` : ""}${m.rev ? revHTML(m.rev) : ""}</div>`;
   // يحدّث فقاعة وحدة بس (حتى ما يخرب جواب ثاني ديطلع هسة)
   const redraw = (m) => { const i = chat.indexOf(m), el = log.querySelector(`.msg[data-i="${i}"]`); if (i < 0 || !el) return; el.outerHTML = bub(m, i); wire(log.querySelector(`.msg[data-i="${i}"]`) || log); };
   const wire = (el) => $$("[data-lec]", el).forEach((x) => (x.onclick = () => openLectureById(x.dataset.lec)));
@@ -414,6 +423,7 @@ export async function openAssistant(prefill = "") {
     chat.push({ role: "user", text: q, img: !!pic }); ta.value = ""; ta.style.height = "auto"; img = null; pv.hidden = true; pv.innerHTML = "";
     // الدرجات تنجاوب بالتلفون، وسؤالها وجوابها ما يطلعون أبداً بتاريخ المحادثة لأي نموذج (local)
     if (intent === "grades") { chat[chat.length - 1].local = true; chat.push({ role: "model", text: await gradesAnswer(), local: true }); saveChat(); draw(); return; }
+    if (intent === "abs") { chat[chat.length - 1].local = true; chat.push({ role: "model", text: absAnswer(await import("./absence.js").then((m) => m.absenceContext()).catch(() => "")), local: true }); saveChat(); draw(); return; }   // 🔒 م3
     const qt = quota(); if (qt.left <= 0) { chat.pop(); draw(); ta.value = q; return toast("خلصت أسئلة اليوم — ارجع باجر 🌙", "err"); }
     draw();
     log.insertAdjacentHTML("beforeend", `<div class="msg model typing"><i></i><i></i><i></i></div>`); log.scrollTop = log.scrollHeight;
@@ -440,7 +450,7 @@ export async function openAssistant(prefill = "") {
         if (C.src.length) via = `📚 من ملازم الدفعة`;
         if (check) rev = { st: "run", q, src: C.srcText, key: first && intent === "study" ? key : "", model: LAST.model || "" };
       }
-      chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية.", via, rev });
+      chat.push({ role: "model", text: ans || "ما گدرت أجاوب، جرّب تسأل بطريقة ثانية.", via, rev, st: ans && (intent !== "plat" || pic) ? 1 : undefined });   // st = جواب دراسي ← سطر «الملزمة أصح» (م16)
     } catch (err) {
       console.error(err);
       chat.pop(); ta.value = q; // نرجّع السؤال للخانة حتى يعيده بضغطة
@@ -461,10 +471,12 @@ export async function openAssistant(prefill = "") {
 
 /* ---------- مساعد الكادر: يرتّب نص التبليغ ---------- */
 export async function polishAnnouncement(title, body) {
-  const out = await gemini([{ role: "user", parts: [{ text: `العنوان الحالي: ${title || "(فارغ)"}\nالنص الحالي:\n${body}` }] }],
-    `انت تكتب تبليغات رسمية لممثلية طلبة المرحلة الثالثة/طب المستنصرية. رتّب التبليغ: عنوان قصير وواضح (أقل من 80 حرف)، ونص مرتب ومختصر بالعربية الفصحى البسيطة، بدون مبالغة ولا إيموجي كثير. لا تضيف أي معلومة (تاريخ، مكان، رقم) مو موجودة بالنص الأصلي. رجّع JSON بس: {"title":"...","body":"..."}`, { json: true });
+  // 🔒 م3: أي اسم أو كود حساب يتبدّل @P1 بالتلفون قبل ما يطلع (ctl.redact)، ويرجع اسم بالتلفون بعد الجواب
+  await getUsers().catch(() => null); const C = await import("./ctl.js");
+  const out = await gemini([{ role: "user", parts: [{ text: `العنوان الحالي: ${C.redact(title) || "(فارغ)"}\nالنص الحالي:\n${C.redact(body)}` }] }],
+    `انت تكتب تبليغات رسمية لممثلية طلبة المرحلة الثالثة/طب المستنصرية. رتّب التبليغ: عنوان قصير وواضح (أقل من 80 حرف)، ونص مرتب ومختصر بالعربية الفصحى البسيطة، بدون مبالغة ولا إيموجي كثير. لا تضيف أي معلومة (تاريخ، مكان، رقم) مو موجودة بالنص الأصلي. الرموز مثل @P1 أسماء مخفية: خلّيها بمكانها بالضبط. رجّع JSON بس: {"title":"...","body":"..."}`, { json: true, terms: false });
   const j = JSON.parse(out.replace(/^```json|```$/g, "").trim());
-  return { title: String(j.title || title).slice(0, 120), body: String(j.body || body).slice(0, 4000) };
+  return { title: (j.title ? C.unredact(j.title) : title).slice(0, 120), body: (j.body ? C.unredact(j.body) : body).slice(0, 4000) };
 }
 // شرح خبر طبي باللهجة العراقية — من العنوان والمقتطف بس
 export async function explainNews(it) {
@@ -476,7 +488,7 @@ export async function explainNews(it) {
 - اعتمد بس على العنوان والمقتطف اللي انطوك. لا تألّف أرقام أو نتائج أو أسماء مو مذكورة.
 - اكتب: سطرين شنو الخبر، وبعدين **ليش يهمك كطالب** وربطه بمادة (Patho/Pharma/Micro/Para/Community/Internal) بشرح علمي قصير للمفهوم الأساسي.
 - إذا المقتطف ناقص، گول إن التفاصيل بالخبر الأصلي. أقل من 130 كلمة.`, { max: 600 });
-  qt.use(); return md(txt);
+  qt.use(); return `<div data-ai>${md(txt)}</div>`;   // م16: تحته «الملزمة أصح»
 }
 export function resetAI() { CFG = null; IDX = null; chatOf = null; }
 // حصة الطالب اليومية من المساعد (نفس العداد)

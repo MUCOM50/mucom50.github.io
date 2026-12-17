@@ -3,6 +3,8 @@
 #  • المصدر: كل qbank/_spot_<id> (محطات + Oral + خطوات) — نفس نص js/spot.js (ELT) ونفس التعليمات (SYS من js/eli.js، مكان واحد)
 #    + 📝 كل حزمة ببنك الأسئلة (qbank/_index + أوراق الامتحانات): شرح كل خيار، فخ الامتحان، 🧒، وفحص الجواب المأشّر
 #      ← qbank/_eli_qb.<حزمة> = { items: { <id السؤال>: { t: 🧒, o: [سطر لكل خيار], k: فخ, bad/fix: الجواب مشكوك بيه } } } + qbank/_eli_doubt
+#    + 🎓 «وضع الامتحان» (js/pathx.js ← qbank/_px_<id>): كل حالة («i:<id>») وكل «فكرة كبيرة» لقسم («t:<k>») ← qbank/_eli_px.<id>
+#      (نص js/pathx.js بالضبط: CTX وFLD ينقرون من الملف نفسه — مكان واحد؛ الصفحة تربطها بـ data-eli-id="px.<id>:…")
 #  • الناتج: qbank/_eli_<id> = { v, at, items: { "<s|o|h>:<k>": { t: الشرح, h: بصمة النص, m: النموذج, r: 1 = انراجع } } }
 #            وبالنهاية config/public.eliv = v ← التلفونات تجيب النسخة الجديدة (قراءة وحدة لكل طالب)
 #  • الجودة: كل طلب 8 عناصر (المحطة ويا صورتها) بأقوى نموذج ويا «تفكير»، وبعدها طلب مراجعة: نفس النموذج يقارن كل شرح
@@ -53,7 +55,8 @@ def elt(it):
         return out + (f"\nNote: {it['t']}" if it.get("t") else "")
     return f"Q: {it.get('q', '')}\nA: {it.get('a', '')}"
 def kind(it): return "steps" if isinstance(it.get("s"), list) else "station" if isinstance(it.get("q"), list) else "oral"
-WHAT = {"station": "Exam station — questions with their model answers", "oral": "Oral exam question with its model answer", "steps": "Lab procedure steps (in the correct order)"}
+WHAT = {"station": "Exam station — questions with their model answers", "oral": "Oral exam question with its model answer", "steps": "Lab procedure steps (in the correct order)",
+        "study": "Study text from the practical handout (a case/specimen with its fields, or a topic overview)"}
 def items_of(doc, sid):
     title, labs, out = doc.get("title") or "Practical", doc.get("labs") or {}, []
     for pre, key in (("s", "spot"), ("o", "oral"), ("h", "steps")):
@@ -68,6 +71,41 @@ def items_of(doc, sid):
             text = elt(it)
             out.append({"id": f"{pre}:{it['k']}", "kind": kind(it), "ctx": ctx, "text": text, "img": img,
                         "h": hashlib.sha1((ctx + "␞" + text).encode("utf-8")).hexdigest()[:16]})
+    return out
+
+# ---------- 🎓 «وضع الامتحان» (pathx.js): نفس النص اللي الصفحة ترسله لـ🧒 (itemCard/ansHTML: الحالة · bigIdea: القسم) ----------
+PX_IMG = re.compile(r"(?:data|__)/[\w./-]+\.(?:webp|jpe?g|png)")
+_PXC = []
+def px_consts():   # CTX وFLD من js/pathx.js نفسه (مو نسخة ثانية)؛ decode_auto يستورد هالملف بدون pathx.js ← القيم الأصلية
+    if not _PXC:
+        ctx, fld = "Pathology practical", [["g", "Gross"], ["m", "Microscopic"], ["c", "Cause"], ["p", "ليش؟"], ["x", "Key points"], ["tr", "الفخ"]]
+        try:
+            src = open(os.path.join(ROOT, "js/pathx.js"), encoding="utf-8").read()
+            m = re.search(r'^const CTX = "([^"\\]+)";', src, re.M); ctx = m.group(1) if m else ctx
+            m = re.search(r"^const FLD = (\[\[.*?\]\]);", src, re.M); fld = json.loads(m.group(1)) if m else fld
+        except (OSError, ValueError): pass
+        _PXC.extend([ctx, fld])
+    return _PXC
+def px_elt(it, fld):   # = ELT بـ pathx.js
+    L = [f"Image/case: {it['i']}" if it.get("i") else ""] + [f"{l}: {it[f]}" for f, l in fld if it.get(f)]
+    L += [f"{q[0]} — {q[1]} {q[2]}" for q in (it.get("q") or []) if isinstance(q, list) and len(q) >= 3]
+    return "\n".join(x for x in L if x)
+def px_items(doc):
+    ctx0, fld = px_consts()
+    T = {str(t["k"]): t for t in (doc.get("topics") or []) if isinstance(t, dict) and t.get("k") not in (None, "")}
+    out = []
+    def add(i, ctx, text, img=None):
+        text = text[:1800]
+        if text.strip(): out.append({"id": i, "kind": "study", "ctx": ctx, "text": text, "img": img, "h": hashlib.sha1((ctx + "␞" + text).encode("utf-8")).hexdigest()[:16]})
+    for k, t in T.items():
+        add(f"t:{k}", f"{ctx0} · {t.get('n', k)}", "\n".join(str(x) for x in [t.get("ov"), *(t.get("fl") or []), *[f"{a[0]}: {a[1]}" for a in (t.get("ki") or []) if isinstance(a, list) and len(a) >= 2]] if x))
+    for it in doc.get("items") or []:
+        if not isinstance(it, dict) or not it.get("id"): continue
+        t, img = T.get(str(it.get("t"))) or {}, None
+        if isinstance(it.get("img"), str) and PX_IMG.fullmatch(it["img"]):
+            p = os.path.join(ROOT, it["img"])
+            if os.path.exists(p) and os.path.getsize(p) < 1_600_000: img = p
+        add(f"i:{it['id']}", f"{ctx0} · {t.get('n', it.get('t', ''))}", f"{it.get('n', '')}\n{px_elt(it, fld)}", img)
     return out
 
 # الجواب لازم {id: نص}؛ نتسامح ويا الأشكال القريبة (قائمة، «ITEM s:x»، نص بقائمة أسطر)
@@ -153,7 +191,8 @@ def parts_for(batch, review=None):
         if review is not None: head += f"\nDRAFT:\n\"\"\"\n{review.get(it['id'], '')}\n\"\"\""
         P.append({"text": head})
         if it["img"] and review is None:
-            P.append({"inlineData": {"mimeType": "image/webp", "data": base64.b64encode(open(it["img"], "rb").read()).decode()}})
+            mt = "image/png" if it["img"].endswith(".png") else "image/jpeg" if it["img"].endswith((".jpg", ".jpeg")) else "image/webp"
+            P.append({"inlineData": {"mimeType": mt, "data": base64.b64encode(open(it["img"], "rb").read()).decode()}})
     return P
 
 # ---------- 📝 بنك الأسئلة: شرح كل خيار (ليش صح / ليش غلط) + فخ الامتحان + 🧒 + فحص الجواب المأشّر ----------
@@ -366,7 +405,7 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
     vers = {}   # رقم نسخة كل مجموعة ← config/public.eliq: التلفون يعيد قراءة بس المجموعة اللي تغيّرت (مو كلشي كل ليلة)
     # المجموعات: 1) خانات الامتحان العملي (أقرب امتحان) — المحاكيات الفعّالة من «مادة الامتحان» · 2) 📝 كل حزمة ببنك الأسئلة + أوراق الامتحانات السابقة (شرح كل خيار)
     scopes = (db.document("site/examScope").get().to_dict() or {}).get("scopes") or {}
-    sids = sorted({str(x.get("spot")) for x in scopes.values() if isinstance(x, dict) and x.get("spot")} | set(x for x in (only or []) if not x.startswith("qb.")))
+    sids = sorted({str(x.get("spot")) for x in scopes.values() if isinstance(x, dict) and x.get("spot")} | set(x for x in (only or []) if not x.startswith(("qb.", "px.", "alt."))))
     if only: sids = [x for x in sids if x in only]
     groups = []
     for sid in sids:
@@ -380,6 +419,16 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
         if only and sid not in only: continue
         doc = db.document(f"qbank/_spot_{sid}").get().to_dict() or {}
         if doc: groups.append((sid, items_of(doc, sid), "spot")); STALE.add(sid)
+    # 🎓 «وضع الامتحان» (pathx.js): اللي بـ«مادة الامتحان» (scope.px) أول وكامل؛ واللي امتحانه خلص وبعده بالمنصة (data/<id>) يتجدد بس إذا نصه تبدّل
+    pxs = {str(x.get("px")) for x in scopes.values() if isinstance(x, dict) and x.get("px")} | {x[3:] for x in (only or []) if x.startswith("px.")}
+    dirs = {d for d in (os.listdir(dd) if os.path.isdir(dd) else []) if os.path.isdir(os.path.join(dd, d))}
+    for pid in sorted(pxs) + sorted(dirs - pxs):
+        if not re.fullmatch(r"[a-z0-9]{2,12}", pid) or (only and "px." + pid not in only): continue
+        doc = db.document(f"qbank/_px_{pid}").get().to_dict() or {}
+        its = px_items(doc) if doc else []
+        if its:
+            groups.append(("px." + pid, its, "spot"))
+            if pid not in pxs: STALE.add("px." + pid)
     if bank:
         idx = db.document("qbank/_index").get().to_dict() or {}
         bids = [b for sx in (idx.get("subjects") or {}).values() for b, meta in ((sx or {}).get("b") or {}).items() if (meta or {}).get("n", 0)] + list((idx.get("papers") or {}).keys())

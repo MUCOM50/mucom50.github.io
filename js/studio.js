@@ -419,7 +419,7 @@ async function explainSec(l, sec, btn, out) {
     const t = await m.geminiRaw([{ role: "user", parts: [{ text: `Lecture: "${l.title}". Section "${sec.h}":\n${sec.b.join("\n").slice(0, 5000)}\n\nاشرح هذا القسم لطالب طب سنة ثالثة باللهجة العراقية (المصطلحات الطبية بالإنكليزي): الفكرة بجملتين، الآلية/السبب والنتيجة خطوة بخطوة، حيلة حفظ قصيرة إذا تنفع، وبالأخير سؤالين امتحان قصيرين وجوابهم مخفي بعد سطر «— الأجوبة —». مختصر ومرتب.` }] }], "Medical tutor. Concise.", { max: 1100 });
     const md = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*•]\s+(.+)$/gm, "• $1").replace(/\n/g, "<br>");
     const [a, b] = String(t).split("— الأجوبة —");
-    const h = `<div class="st-exb" dir="auto">${md(a)}${b ? `<details><summary>👁️ اكشف الأجوبة</summary>${md(b)}</details>` : ""}<small>المساعد ممكن يغلط — المرجع الملزمة.</small></div>`;
+    const h = `<div class="st-exb" dir="auto">${md(a)}${b ? `<details><summary>👁️ اكشف الأجوبة</summary>${md(b)}</details>` : ""}<small>✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح</small></div>`;
     EXC.set(key, h); out.innerHTML = h; btn.hidden = true;
   } catch (e) {
     btn.disabled = false; btn.textContent = "🤖 اشرحلي هالقسم";

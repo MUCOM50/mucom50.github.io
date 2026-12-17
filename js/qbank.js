@@ -302,7 +302,7 @@ export function quiz(list, { title, bid = "", practice = true, minutes = 0, onDo
   if (!list.length) return toast("ماكو أسئلة", "err");
   const items = list.map((q) => { const order = shuffle(q.o.map((_, i) => i)); return { q, order, pick: null }; });
   let i = 0, t0 = Date.now(), timer = null;
-  const b = openSheet(`<div class="qz"></div>`, "full");
+  const b = openSheet(`<div class="qz"${list.some((q) => q && q.src === "ai") ? " data-ai" : ""}></div>`, "full");   // م16: أسئلة الذكاء الاصطناعي ← سطر «الملزمة أصح» (styles.css [data-ai])
   // ⌨️ باللابتوب: A–E أو 1–5 = الخيار، Enter أو ← = التالي، → = السابق (يشتغل بس والاختبار مفتوح، ومو وكت الكتابة)
   const onKey = (e) => {
     if (!b.isConnected) return removeEventListener("keydown", onKey);   // الورقة انسدت أو انفتحت غيرها

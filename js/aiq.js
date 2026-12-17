@@ -91,14 +91,19 @@ export async function openAIQ(cur, pre = {}) {
       const style = { mix: "mix of short clinical vignettes and direct questions", vignette: "clinical vignette style (patient scenario then question)", direct: "direct one-line questions" }[st.style];
       const prompt = `${mats.join("\n\n")}\n\nSubject: ${subjName()} (${st.kind}). Write exactly ${st.n} single-best-answer MCQs strictly based on the lecture material above, spread evenly across ${L.length > 1 ? "ALL the lectures" : "the whole lecture"} (not only the beginning). Difficulty: ${diff}. Style: ${style}.
 Rules: English question and options (as in Iraqi medical exams); 4 options (5 allowed), exactly one correct; plausible distractors; no "all of the above"; no duplicates; vary the correct position.
-"x": 1–2 sentence explanation in Iraqi Arabic with English medical terms (why correct, and why the main distractor is wrong). "lec": the LECTURE index the question came from.
-JSON only: {"questions":[{"q":"...","o":["...","...","...","..."],"a":0,"x":"...","lec":0}]}`;
-      const out = await A.geminiRaw([{ role: "user", parts: [{ text: prompt }] }], "You are an expert medical exam writer for 3rd-year medical students at Mustansiriya College of Medicine, Baghdad. Accuracy first: never invent facts outside standard medical knowledge. Reply with JSON only.", { json: true, max: Math.min(12000, 1200 + st.n * 550) });
+"x": 1–2 sentence explanation in Iraqi Arabic with English medical terms (why correct, and why the main distractor is wrong). "w": exactly one short line per option, in the same order (Iraqi Arabic, English terms, max 18 words): why that option is right, or exactly why it is wrong — never refer to options by letter (students see them shuffled). "lec": the LECTURE index the question came from.
+JSON only: {"questions":[{"q":"...","o":["...","...","...","..."],"a":0,"x":"...","w":["...","...","...","..."],"lec":0}]}`;
+      const out = await A.geminiRaw([{ role: "user", parts: [{ text: prompt }] }], "You are an expert medical exam writer for 3rd-year medical students at Mustansiriya College of Medicine, Baghdad. Accuracy first: never invent facts outside standard medical knowledge. Reply with JSON only.", { json: true, max: Math.min(16000, 1400 + st.n * 800) });
       let j; try { j = JSON.parse(out.replace(/^```(?:json)?|```$/g, "").trim()); } catch { const m = out.match(/\{[\s\S]*\}/); j = JSON.parse(m ? m[0] : "{}"); }
       const tag = Date.now().toString(36);
-      const qs = (j.questions || []).filter((q) => q && q.q && Array.isArray(q.o) && q.o.length >= 3 && q.o.length <= 6 && Number.isInteger(q.a) && q.a >= 0 && q.a < q.o.length)
-        .slice(0, st.n).map((q, i) => ({ id: `aiq_${tag}_${i}`, q: String(q.q), o: q.o.map(String), a: q.a, x: String(q.x || ""), lecTitle: (L[q.lec] || L[0]).title, src: "ai" }));
+      // «ليش» لكل خيار: سطر تحت الشرح (✓ الصح، ✗ الباقي) — بنفس الطلب
+      const why = (q) => Array.isArray(q.w) && q.w.length === q.o.length ? "\n\n" + q.o.map((o, k) => `${k === q.a ? "✓" : "✗"} ${String(o).length > 40 ? String(o).slice(0, 38) + "…" : String(o)}: ${String(q.w[k] || "").trim()}`).join("\n") : "";
+      const qs0 = (j.questions || []).filter((q) => q && q.q && Array.isArray(q.o) && q.o.length >= 3 && q.o.length <= 6 && Number.isInteger(q.a) && q.a >= 0 && q.a < q.o.length)
+        .slice(0, st.n).map((q, i) => ({ id: `aiq_${tag}_${i}`, q: String(q.q), o: q.o.map(String), a: q.a, x: (String(q.x || "") + why(q)).trim(), lecTitle: (L[q.lec] || L[0]).title, src: "ai" }));
+      // 🧑‍⚕️ نموذج ثاني يحلها أعمى قبل ما تطلع: اللي يختلف جوابه ينشال
+      const ck = await A.checkMCQs(qs0).catch(() => null), qs = ck ? ck.keep : qs0;
       if (qs.length < Math.min(3, st.n)) throw new Error("bad");
+      if (ck && ck.drop) toast(`🧑‍⚕️ راجعها ${ck.by}: شلت ${ck.drop} سؤال مشكوك بجوابه`);
       const title = `${subjName()} · ${L.length === 1 ? L[0].title : `${L.length} ملازم`}`;
       const all = sets(); all.unshift({ t: Date.now(), title, qs }); LS(SK(), all.slice(0, 8));
       start(qs, title, 0);

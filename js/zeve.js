@@ -188,7 +188,7 @@ ${parts.join("\n\n").slice(0, 32000)}`;
 }
 async function sheetOpen(e, lecs, fresh = false) {
   const st = stOf(e.x);
-  const b = openSheet(`<div class="form zev-sh" id="zev-sh"><p class="zx-mk">🌙 <span>ورقة الليلة</span><em dir="ltr">${esc(e.x.title)}</em></p><div id="zev-sb"></div></div>`, "full");
+  const b = openSheet(`<div class="form zev-sh" id="zev-sh" data-ai><p class="zx-mk">🌙 <span>ورقة الليلة</span><em dir="ltr">${esc(e.x.title)}</em></p><div id="zev-sb"></div></div>`, "full");
   const box = $("#zev-sb", b);
   if (!st.sheet || fresh) {
     box.innerHTML = `<div class="zev-wait"><i class="spin-d"></i><p>المساعد يقرا خلاصات ${pl(Math.min(lecs.length, 14), "محاضرة")} ويجمعها بورقة وحدة…</p></div>`;

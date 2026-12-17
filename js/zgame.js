@@ -258,15 +258,16 @@ const b64d = (s) => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, "+
 const me = () => ((S.profile && (S.profile.officialName || S.profile.name)) || "طالب").split(" ").slice(0, 2).join(" ");
 export async function duelNew(l, dg) {
   if (!dg || !dg.text) return toast("المبارزة تحتاج خلاصة المحاضرة أول", "err");
-  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("arena", 16)} <span>مبارزة</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zd-b"><div class="zv-wait"><i class="spin-d"></i> يجهّز 6 أسئلة…</div></div></div>`, "full");
+  const b = openSheet(`<div class="zc" data-ai><div class="zc-h"><p class="zx-mk">${zi("arena", 16)} <span>مبارزة</span></p><h2 dir="auto">${esc(l.title)}</h2></div><div id="zd-b"><div class="zv-wait"><i class="spin-d"></i> يجهّز 6 أسئلة…</div></div></div>`, "full");
   try {
     const m = await import("./ai.js"); if (!(await m.aiReady())) throw new Error("off"); m.useQuota();
-    const out = await m.geminiRaw([{ role: "user", parts: [{ text: `Write 6 high-yield single-best-answer MCQs (4 options each) for 3rd-year medical students, ONLY from this lecture material. Short stems (max 25 words), short options. Mix recall, mechanism and clinical application.
+    const out = await m.geminiRaw([{ role: "user", parts: [{ text: `Write 8 high-yield single-best-answer MCQs (4 options each) for 3rd-year medical students, ONLY from this lecture material. Short stems (max 25 words), short options. Mix recall, mechanism and clinical application.
 MATERIAL:
 ${dg.text.slice(0, 12000)}
 JSON only: {"q":[{"q":"stem","o":["A","B","C","D"],"a":0}]}` }] }], "Reply with valid JSON only.", { json: true, max: 1600 });
     const j = JSON.parse(String(out).replace(/^```json|```$/g, "").trim());
-    const Q = (j.q || []).filter((x) => x && x.q && Array.isArray(x.o) && x.o.length === 4 && x.a >= 0 && x.a < 4).slice(0, 6).map((x) => ({ q: String(x.q).slice(0, 220), o: x.o.map((y) => String(y).slice(0, 90)), a: +x.a }));
+    const Q0 = (j.q || []).filter((x) => x && x.q && Array.isArray(x.o) && x.o.length === 4 && x.a >= 0 && x.a < 4).slice(0, 8).map((x) => ({ q: String(x.q).slice(0, 220), o: x.o.map((y) => String(y).slice(0, 90)), a: +x.a }));
+    const ck = await m.checkMCQs(Q0).catch(() => null), Q = (ck ? ck.keep : Q0).slice(0, 6);   // 🧑‍⚕️ نموذج ثاني يحلها أعمى: المختلف عليه ينشال (ai.js)
     if (Q.length < 4) throw new Error("empty");
     play(b, { t: l.title, q: Q }, null);
   } catch (e) { $("#zd-b", b).innerHTML = `<p class="zc-s">${e.message === "off" ? "المساعد الذكي مو مفعّل هسة" : e.message === "daily" ? "خلصت طاقتك اليوم ⚡" : "ما گدر يجهّز الأسئلة — جرّب مرة ثانية"}</p>`; }
@@ -286,7 +287,7 @@ export function duelOpen(code) {
   if (!D || !Array.isArray(D.q)) return toast("رابط المبارزة مو صحيح", "err");
   D = duelClean(D); // 🛡️ الرابط يكتبه أي واحد: كل رقم يصير رقم، وكل سؤال لازم شكله صحيح (چانت النتيجة تنحط بالصفحة بدون فحص)
   if (!D.q.length) return toast("رابط المبارزة مو صحيح", "err");
-  const b = openSheet(`<div class="zc"><div class="zc-h"><p class="zx-mk">${zi("arena", 16)} <span>مبارزة</span></p><h2 dir="auto">${esc(D.t || "")}</h2></div><div id="zd-b"></div></div>`, "full");
+  const b = openSheet(`<div class="zc" data-ai><div class="zc-h"><p class="zx-mk">${zi("arena", 16)} <span>مبارزة</span></p><h2 dir="auto">${esc(D.t || "")}</h2></div><div id="zd-b"></div></div>`, "full");
   if (D.r) return result(b, D); // رابط فيه النتيجتين
   $("#zd-b", b).innerHTML = `<div class="zd-intro"><p class="zc-s"><b>${esc(D.n || "صديقك")}</b> يتحداك: ${D.q.length} أسئلة من نفس المحاضرة. جاوب بأسرع وقت — الأصح يفوز، وإذا تعادلتوا الأسرع.</p><button class="zx-go" id="zd-go">${zi("arena", 18)}<span>اقبل التحدي</span></button></div>`;
   $("#zd-go", b).onclick = () => play(b, D, D);

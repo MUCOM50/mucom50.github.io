@@ -12,14 +12,16 @@ export const words = (q) => norm(q).split(/[^\p{L}\p{N}]+/u).filter((w) => w.len
 /* ---------- نوع السؤال ---------- */
 const RX = {
   grades: /(درج[هت]|درجات|السعي|سعيي|نتيج|نتايج|معدل[يي]?\b|شكد\s*جبت|mark|grade)/,
+  abs: /(غياب|غيابات|غيابي|غبت)/,   // 🔒 م3: غيابات الطالب تنجاوب بتلفونه (عربي بس — absence seizure سؤال دراسي)
   plat: /(امتحان|امتحاني|اختبار|كويز|quiz|exam|موعد|مواعيد|تبليغ|تبليغات|جدول|محاضر[هة]?\s*(اليوم|باجر)|اليوم|باجر|بكره|الاسبوع|شوكت|متى|وين\s+(محاضر|ملزم|ملف)|غياب|غيابات|سمنار|seminar|دوام|قاع[هة]|كروب|ممثل|مختبر\s*(اليوم|باجر)|خطه|خطتي|شكد\s*باقي|منهج\s*الامتحان|scope)/,
   study: /(اشرح|شرح|ليش|شلون|mechanism|اليه|الية|آلية|pathophys|drug|دواء|ادويه|علاج|treat|diagnos|تشخيص|symptom|اعراض|عرض|سبب|cause|قارن|مقارن|compare|difference|فرق|فروق|mcq|اسئل[هة]|سؤال|اختبرني|ملخص|لخص|high.?yield|فخ|mnemonic|حيل|احفظ|classification|تصنيف|types?|انواع|side effect|اعراض جانبي|moa|indication|contraindication|investigation|vs\.?|versus)/
 };
-// يرجع: grades (نجاوب بالتلفون بدون AI) | plat (معلومات المنصة) | study (شرح ودراسة) | mix
+// يرجع: grades / abs (نجاوب بالتلفون بدون AI — م3) | plat (معلومات المنصة) | study (شرح ودراسة) | mix
 export function intentOf(q) {
   const t = norm(q);
   const g = RX.grades.test(t), s0 = RX.study.test(t), p = RX.plat.test(t), s = s0 || /[a-z]{4,}/.test(t);
   if (g && !s0) return "grades";
+  if (RX.abs.test(t) && !s0) return "abs";
   if (p && !s) return "plat";
   if (s && !p) return "study";
   return "mix";
@@ -50,6 +52,31 @@ export function excerpt(text, q, max = 3500) {
   for (const x of sc.filter((x) => x.s > 0).sort((a, b) => b.s - a.s)) { if (len + x.p.length > max) continue; keep.add(x.i); len += x.p.length; }
   for (const x of sc) { if (len >= max * 0.8) break; if (!keep.has(x.i) && len + x.p.length <= max) { keep.add(x.i); len += x.p.length; } }
   return [...keep].sort((a, b) => a - b).map((i) => parts[i]).join("\n\n");
+}
+
+/* ---------- 🔒 م16 «أمانة المصطلحات»: بمكان واحد — ai.js يضيفها لكل طلب يمر من الطابور ---------- */
+export const TERMS_RULE = `TERM FIDELITY (platform constitution, article 16 — applies to everything you write here):
+- Write every medical/scientific term exactly as the source or handout writes it, with the same meaning it has in that sentence. Never replace a term with a «similar» word or a synonym the source does not use (basic stain ≠ simple stain · acidic ≠ acid-fast · leiomyoma ≠ fibroid).
+- Never drop, add or change a qualifier (usually · often · almost always · initially · typically · moderately severe).
+- When grading a student's answer against a model answer, a swapped term or a dropped qualifier is an error, not a full mark.
+- Anything that is not in the source must be clearly marked as outside the handout.`;
+// تعليمات بيها القاعدة أصلاً (🧒 SYS) ما تتكرر
+export const withTerms = (sys) => { const s = String(sys || ""); return /TERM FIDELITY|never swap a term/i.test(s) ? s : s ? `${s}\n\n${TERMS_RULE}` : TERMS_RULE; };
+
+/* ---------- 🔒 م3: الغيابات تنجاوب بالتلفون (مثل الدرجات) — من absenceContext() مال absence.js ---------- */
+const LOCK = "🔒 جاوبتك من تلفونك — غياباتك ما تروح لأي ذكاء اصطناعي.";
+export function absAnswer(ctx) {
+  const L = String(ctx || "").split("\n").slice(1).map((x) => x.trim()).filter(Boolean);
+  if (!L.length) return `ماكو غيابات مسجّلة بتلفونك لحد هسة — سجّلها من قسم الغيابات حتى أحسبلك وين وصلت 📋\n\n${LOCK}`;
+  return `# غياباتك بالمختبرات\n${L.map((x) => { const [a, lim] = x.split(" | الحدود: "), i = a.indexOf(": "); return `- **${i > 0 ? a.slice(0, i) : a}**${i > 0 ? `: ${a.slice(i + 2)}` : ""}${lim ? ` (الحدود: ${lim})` : ""}`; }).join("\n")}\n\n${LOCK}`;
+}
+
+/* ---------- 🧑‍⚕️ أسئلة الذكاء الاصطناعي للطالب: اللي النموذج الثاني يحلها غير جوابها ينشال ---------- */
+// d من blindDisagree: -1 = يتفق، رقم = الخيار اللي يشوفه صح
+export function blindKeep(qs, d) {
+  if (!Array.isArray(d) || d.length !== qs.length) return { keep: qs, drop: 0, checked: false };
+  const keep = qs.filter((_, i) => d[i] === -1);
+  return { keep, drop: qs.length - keep.length, checked: true };
 }
 
 /* ---------- ذاكرة الأجوبة (بالتلفون) ---------- */
@@ -150,14 +177,14 @@ export function gemmaBody(body) {
 export const parseJSON = (t) => { const s = String(t || "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim(); try { return JSON.parse(s); } catch {} const m = s.match(/\{[\s\S]*\}/); if (m) try { return JSON.parse(m[0]); } catch {} return null; };
 // المراجعة تستاهل بس للجواب الدراسي اللي بيه معلومات تنحفظ (مو تحية أو جواب قصير)
 export const worthCheck = (intent, ans) => (intent === "study" || intent === "mix") && String(ans || "").length >= 220;
-export const CHECK_SYS = `You are a strict senior medical examiner reviewing a tutor's answer for 3rd-year medical students. Find ONLY real factual errors: wrong mechanisms, drugs, doses, classifications, numbers, lab values, associations, or a wrong MCQ answer key. Ignore style, language, missing extras and minor simplifications. If HANDOUT text is given, the handout is the reference for this exam. Reply with JSON only: {"ok":true|false,"issues":[{"wrong":"<the exact wrong claim, short>","right":"<the correct fact, short>","why":"<one line>"}]} (max 5 issues; ok=true and empty issues if nothing is factually wrong).`;
+export const CHECK_SYS = `You are a strict senior medical examiner reviewing a tutor's answer for 3rd-year medical students. Find ONLY real factual errors: wrong mechanisms, drugs, doses, classifications, numbers, lab values, associations, or a wrong MCQ answer key. If HANDOUT text is given, the handout is the reference for this exam, and these also count as errors: a technical term changed to a «similar» word or synonym the handout does not use (e.g. 'simple stain' where the handout says 'basic stain'), or a qualifier dropped or added so the claim changes (usually · often · almost always · initially · typically). Ignore style, language, missing extras and minor simplifications. Reply with JSON only: {"ok":true|false,"issues":[{"wrong":"<the exact wrong claim, short>","right":"<the correct fact, short>","why":"<one line>"}]} (max 5 issues; ok=true and empty issues if nothing is factually wrong).`;
 export const checkMsg = (q, ans, src = "") => `${src ? `HANDOUT (reference):\n${String(src).slice(0, 6000)}\n\n` : ""}STUDENT QUESTION:\n${String(q).slice(0, 1500)}\n\nTUTOR ANSWER TO REVIEW:\n${String(ans).slice(0, 7000)}`;
 export function parseCheck(t) {
   const j = parseJSON(t); if (!j || typeof j !== "object") return null;
   const issues = (Array.isArray(j.issues) ? j.issues : []).filter((x) => x && x.wrong && x.right).slice(0, 5).map((x) => ({ wrong: String(x.wrong).slice(0, 300), right: String(x.right).slice(0, 300), why: String(x.why || "").slice(0, 300) }));
   return { ok: !issues.length, issues };
 }
-export const FIX_SYS = `You wrote the ANSWER below for a medical student. A second, independent model flagged possible factual errors. Judge each flag yourself against the HANDOUT (if given) and standard medical textbooks. Fix ONLY the flags that are truly errors; reject flags that are wrong. Keep everything else in the answer exactly as it is (same Iraqi Arabic dialect, same English medical terms, same markdown, same [[lec:ID]] codes). Reply with JSON only: {"answer":"<full corrected answer>","fixed":["<short Arabic note of each real fix>"],"rejected":["<short note of each flag you rejected>"]}`;
+export const FIX_SYS = `You wrote the ANSWER below for a medical student. A second, independent model flagged possible factual errors. Judge each flag yourself against the HANDOUT (if given) and standard medical textbooks. Fix ONLY the flags that are truly errors; reject flags that are wrong. A flag about a term or a qualifier is real when the HANDOUT writes it that way — then use the handout's exact wording. Keep everything else in the answer exactly as it is (same Iraqi Arabic dialect, same English medical terms, same markdown, same [[lec:ID]] codes). Reply with JSON only: {"answer":"<full corrected answer>","fixed":["<short Arabic note of each real fix>"],"rejected":["<short note of each flag you rejected>"]}`;
 export const fixMsg = (q, ans, issues, src = "") => `${src ? `HANDOUT (reference):\n${String(src).slice(0, 6000)}\n\n` : ""}QUESTION:\n${String(q).slice(0, 1500)}\n\nANSWER:\n${ans}\n\nFLAGS FROM THE SECOND MODEL:\n${issues.map((x, i) => `${i + 1}. "${x.wrong}" → should be "${x.right}" (${x.why})`).join("\n")}`;
 export function parseFix(t, orig) {
   const j = parseJSON(t); if (!j || typeof j.answer !== "string" || j.answer.trim().length < Math.min(120, String(orig).length * 0.5)) return null;

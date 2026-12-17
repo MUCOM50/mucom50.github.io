@@ -731,7 +731,7 @@ async function aiQuiz(el) {
 }
 let CHAT = [];
 function ask(el) {
-  el.innerHTML = `<div class="hb-chat"><div class="hb-log" id="hb-log"></div>
+  el.innerHTML = `<div class="hb-chat"><div class="hb-log" id="hb-log" data-ai></div>
     <div class="cats wrap" id="hb-sug">${["شلون أميّز بيوض S. haematobium و S. mansoni و S. japonicum؟", "قارنلي بين T. saginata و T. solium بجدول", "شنو الـ infective stage لكل الطفيليات؟", "اختبرني بسؤال محطة"].map((x) => `<button class="cat">${x}</button>`).join("")}</div>
     <form id="hb-af" class="ai-f"><textarea name="q" rows="1" maxlength="1200" placeholder="اسأل عن أي طفيلي من المادة…" dir="auto"></textarea><button class="btn primary" type="submit">إرسال</button></form></div>`;
   drawChat();
