@@ -67,11 +67,15 @@ export function parts(el) {
   return P.length || !el.dataset.eliText ? P : chunks(el.dataset.eliText).map((c) => ({ say: clean(c.t), r: null })).filter(ok);
 }
 
-function voice() {
-  let V = []; try { V = speechSynthesis.getVoices() || []; } catch {}
-  const sc = (v) => (/(natural|neural|enhanced|premium)/i.test(v.name || "") ? 4 : 0) + (/^en[-_]GB/i.test(v.lang) ? 2 : /^en[-_]US/i.test(v.lang) ? 1 : 0) + (v.localService ? 1 : 0);
-  return { all: V.length, v: V.filter((v) => /^en(?:[-_]|$)/i.test(v.lang || "")).sort((a, b) => sc(b) - sc(a))[0] || null };
+// الصوت (حسن 17/12: «اما ولد او بنية وما اريده British»): أمريكي، صوت شاب طبيعي — ولد أول (حسن: «ولد» — Aaron/Alex/Evan…)، وإذا ماكو بنية؛
+// البريطاني بس إذا ماكو غيره، والأصوات الغريبة والكبار (Grandpa، Rocko، Bubbles، Fred…) تنشال
+const ODD = /\b(?:albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|princess|deranged|hysterical|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+const GIRL = /\b(?:samantha|ava|allison|susan|zoe|nicky|joelle|noelle|aria|jenny|michelle|zira|google us english)\b/i, BOY = /\b(?:evan|aaron|nathan|tom|alex|guy|david|mark|eric|christopher|roger|steffan)\b/i;
+export function pick(V) {
+  const sc = (v) => (/^en[-_]US/i.test(v.lang) ? 10 : /^en[-_]GB/i.test(v.lang) ? -10 : 0) + (/natural|neural/i.test(v.name) ? 6 : /enhanced|premium/i.test(v.name) ? 4 : 0) + (BOY.test(v.name) ? 3 : GIRL.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0);
+  return (V || []).filter((v) => /^en(?:[-_]|$)/i.test(v.lang || "") && !ODD.test(v.name || "")).sort((a, b) => sc(b) - sc(a))[0] || null;
 }
+function voice() { let V = []; try { V = speechSynthesis.getVoices() || []; } catch {} return { all: V.length, v: pick(V) }; }
 function mark(el, r) {
   unmark();
   if (r && HL()) { try { CSS.highlights.set("spk", new Highlight(r)); return; } catch {} }
@@ -99,7 +103,7 @@ function play(btn) {
   btn.classList.add("on"); btn.innerHTML = STOP; btn.setAttribute("aria-pressed", "true");
   P.forEach((p, i) => {
     const u = new SpeechSynthesisUtterance(p.say);
-    try { if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-GB"; } catch { u.lang = "en-GB"; }
+    try { if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US"; } catch { u.lang = "en-US"; }
     u.rate = 0.95;
     u.onstart = () => { if (CUR === me) mark(el, p.r); };
     u.onend = () => { if (CUR === me && i === P.length - 1) stop(); };

@@ -1890,6 +1890,12 @@ def j_speak(B, ctx):
     for w in ("Stress or injury leads to cell death", "for example", "increased", "120 mg per dL", "2 to 3 cm", "about 5 percent", "more than or equal to 7"):
         if w not in s: raise TrialError(f"الرموز ما انقرت كلام («{w}»): {s}")
     if re.search(r"[→↑·~≥ℹ«»\u0600-\u06FF]", s): raise TrialError(f"بقت رموز أو عربي: {s}")
+    # الصوت: أمريكي شاب (ولد أول ثم بنية)، البريطاني بس إذا ماكو غيره، والغريب ينشال (حسن: «اما ولد او بنية وما اريده British»)
+    v = p.js("""(async () => { const { pick } = await import('/js/speak.js'), n = (V) => (pick(V) || {}).name || '';
+      return [n([{ name: 'Daniel', lang: 'en-GB', localService: true }, { name: 'Grandpa (English (US))', lang: 'en-US', localService: true }, { name: 'Samantha', lang: 'en-US', localService: true }, { name: 'Albert', lang: 'en-US' }, { name: 'Aaron', lang: 'en-US', localService: true }]),
+        n([{ name: 'English United Kingdom', lang: 'en-GB' }, { name: 'English United States', lang: 'en-US' }]),
+        n([{ name: 'Rocko (English (UK))', lang: 'en-GB' }, { name: 'Arthur', lang: 'en-GB' }]), n([{ name: 'Bubbles', lang: 'en-US' }, { name: 'Majed', lang: 'ar-001' }])]; })()""")
+    if v != ["Aaron", "English United States", "Arthur", ""]: raise TrialError(f"اختيار الصوت غلط: {v}")
     p.js("(() => { const c = document.querySelector('#pxapp #pk-hd'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()")
     if p.js(f"[...document.querySelectorAll('{A} #pk-lrn .spk-go')].some((b) => b.offsetParent)"): raise TrialError("🔊 بان ويا «خبّي الأجوبة»")
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
