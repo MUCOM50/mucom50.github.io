@@ -602,13 +602,20 @@ let WARM = false;
 function warm() {
   if (WARM || !S.user || S.guest) return; WARM = true;
   const L = WARM_JS.slice(), idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
-  const next = () => idle(() => {
-    const f = L.shift(), l = document.createElement("link");
-    if (f) { l.rel = "modulepreload"; l.href = `js/${f}.js`; l.onload = l.onerror = next; }
-    else { l.rel = "preload"; l.as = "style"; l.href = "ink.css"; }
-    document.head.appendChild(l);
-  }, { timeout: 3000 });
-  setTimeout(next, 1500);
+  let last = performance.now();   // آخر لمسة — التجهيز يوگف وقت الطالب يدوس، ويكمل بعد ثانية ونص هدوء (ما يزاحم الزر)
+  const touch = () => (last = performance.now()), EV = ["pointerdown", "click", "keydown"];
+  EV.forEach((e) => addEventListener(e, touch, true));
+  const next = () => {
+    const w = last + 1500 - performance.now(); if (w > 0) return void setTimeout(next, w);
+    idle(() => {
+      if (performance.now() - last < 1500) return next();
+      const f = L.shift(), l = document.createElement("link");
+      if (f) { l.rel = "modulepreload"; l.href = `js/${f}.js`; l.onload = l.onerror = next; }
+      else { l.rel = "preload"; l.as = "style"; l.href = "ink.css"; EV.forEach((e) => removeEventListener(e, touch, true)); }
+      document.head.appendChild(l);
+    }, { timeout: 3000 });
+  };
+  next();
 }
 function renderTab() {
   if (S.tab === "feed") warm();

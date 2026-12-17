@@ -71,7 +71,9 @@ class M:
         X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Path Practical", "start": d3, "end": d3, "all": True, "s": 9, "e": 14, "t": "Trial: 9:00", "ts": "Trial 9:00"}]}
         p = T.Page(self.B, self.ctx, fonts=False); self.B.cdp.call("Emulation.setCPUThrottlingRate", {"rate": self.cpu}, p.sid)
         self.B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": T.FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
-        T.login(p, "student"); T.seed(p, "qbank/_px_tr1", T.PX_TRIAL)
+        try: T.login(p, "student")
+        except T.TrialError: T.login(p, "student")   # تبديل الدور بالتجربة أحياناً يتعثر مرة
+        T.seed(p, "qbank/_px_tr1", T.PX_TRIAL)
         sc = {"scopes": {f"{d3}|Trial Path Practical": {"secs": [], "note": "Trial note", "fmt": [{"i": "✍️", "t": "Trial format line"}], "px": "tr1"}}}
         T.seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
         p.click('[data-tab="info"]'); T.view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); T.view_ready(p, "الرئيسية")
