@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "npad1", at: "2026-12-17", i: "✏️", t: "✏️ ورقة ملاحظات وانت تقرا",
+    d: "بوضع الامتحان ووضع الدراسة صار زر ✏️ فوگ: يطلّعلك ورقة من «دفتري» فوگ اللي دا تقراه — تسحبها من شريطها، وتكبّرها وتصغّرها من زاويتها، وتكتب بالقلم أو بإصبعك. كلشي ينحفظ بتلفونك ويطلع بـ«مكتبتي».",
+    b: "افتح الخانة", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "study"); } },
   { id: "spk1", at: "2026-12-17", i: "🔊", t: "🔊 اقرالي بوضع الامتحان",
     d: "جنب «🧒 اشرحلي ببساطة» صار زر «🔊 اقرالي»: يقرالك الكلام الإنگليزي جملة جملة بصوت جهازك ويضوّي الجملة اللي دا يقراها، ودوسة ثانية توگّفه. يشتغل بدون نت إذا جهازك بيه صوت إنگليزي. لفظ المصطلحات تقريبي — الأستاذ والملزمة أصح.",
     b: "افتح الخانة", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "study"); } },

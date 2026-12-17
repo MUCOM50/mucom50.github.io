@@ -18,7 +18,8 @@ import { $, $$, esc, toast } from "./ui.js";
 import { overlay, back as ovBack } from "./overlay.js";
 import { isOff } from "./net.js";
 import * as MB from "./mistakes.js";
-import * as SPK from "./speak.js";   // 🔊 «اقرالي» جنب 🧒 (أصغر تجربة: الخانة بس)
+import * as SPK from "./speak.js";
+import * as NP from "./notepad.js";   // ✏️ «ورقة الملاحظات» من «دفتري» (أصغر تجربة: الخانة ووضع الدراسة)   // 🔊 «اقرالي» جنب 🧒 (أصغر تجربة: الخانة بس)
 
 const TTL = 30 * 864e5, MEM = new Map(), DAY = 864e5, MASTER = 0.8, SKM = "pathology";
 const CTX = "Pathology practical";
@@ -230,7 +231,7 @@ function shell() {
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
   document.body.appendChild(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
   R = $("#pxk", APP);
-  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); if (e.target.closest(".pa-x")) closeApp(); });   // «خبّي الأجوبة»: تضغط الجواب يبين
+  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np") && D) NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
@@ -250,7 +251,7 @@ function reg() { OV = onBack; overlay(OV); }
 function closeApp() { if (!APP) return; if (OV) { CLOSING = true; ovBack(OV); } else teardown(); }
 export function close() { closeApp(); }
 function teardown() {
-  CLOSING = false; OV = null; stopT(); VN++; CUR = null; SPK.stop();
+  CLOSING = false; OV = null; stopT(); VN++; CUR = null; SPK.stop(); NP.hide();
   const a = APP; APP = null; R = null;
   document.body.classList.remove("pxapp-on");
   if (!document.querySelector("#sheet-root.open")) { document.body.classList.remove("locked"); if (!document.body.classList.contains("study-on")) document.documentElement.classList.remove("locked"); }
@@ -292,8 +293,9 @@ function view(html, back = home, dark = false, o = {}) {
   const bk = $(".stn-back", R); if (bk) bk.onclick = () => (back || home)();
   R.classList.remove("pa-in"); void R.offsetWidth; R.classList.add("pa-in");
 }
-const bar = (title, right = "") => `<div class="stn-bar"><button type="button" class="stn-back" aria-label="رجوع">${I.back}</button><span>${plain(title)}</span>${right !== "" ? `<b>${right}</b>` : ""}</div>`;
-const rootBar = (t = "") => `<div class="stn-bar pa-top"><span class="pa-brand"><b dir="ltr">MUCOM 50</b><small>${t || "خانة الامتحان"}</small></span><button type="button" class="pa-x" aria-label="سد الخانة">${I.close}</button></div>`;
+const NPB = `<button type="button" class="pa-np" aria-label="ورقة الملاحظات" title="ورقة الملاحظات">${NP.PEN}</button>`;   // ✏️ بكل شريط بالخانة
+const bar = (title, right = "") => `<div class="stn-bar"><button type="button" class="stn-back" aria-label="رجوع">${I.back}</button><span>${plain(title)}</span>${right !== "" ? `<b>${right}</b>` : ""}${NPB}</div>`;
+const rootBar = (t = "") => `<div class="stn-bar pa-top"><span class="pa-brand"><b dir="ltr">MUCOM 50</b><small>${t || "خانة الامتحان"}</small></span>${NPB}<button type="button" class="pa-x" aria-label="سد الخانة">${I.close}</button></div>`;
 function goTo(g, here = home) {
   const [k, a = ""] = String(g || "").split(":");
   const okT = (x) => !!tOf(D, x);

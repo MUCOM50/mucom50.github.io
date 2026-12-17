@@ -27,7 +27,7 @@ COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
-    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/notepad.js": "npad", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
@@ -1864,6 +1864,60 @@ def j_ai(B, ctx):
     p.wait("document.querySelector('.rdr canvas')", 20, "«📄 ص 1» ما فتح الملزمة بدفتري")
     p.errors("المساعد وصفحات الملزمة")
 
+
+# ✏️ «ورقة الملاحظات» (📚 الدراسة 17/12، م26 أصغر تجربة): من «دفتري» وتطوف فوگ وضع الامتحان ووضع الدراسة
+@journey("npad", "✏️ ورقة الملاحظات: زر ✏️ بشريط الخانة ← الورقة فوگ الخانة (تحت بالتلفون) ← خط بالقلم ينحفظ بـ«دفتري» و«مكتبتي» ← تراجع ← ممحاة ← صفحة جديدة ← طولها يتغيّر ← تتصغّر لزر وترجع ← بالتابلت تتسحب وتكبر من زاويتها (تنحفظ) ← ✏️ ثاني يسدها ← تنسد ويا الخانة · وضع الدراسة بيه نفس الزر")
+def j_npad(B, ctx):
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A, K = "#pxapp", "nb:pad.px.tr1"
+    p.js("""(() => { window.__draw = (type, pts, sel = '#npad .np-c1') => { const c = document.querySelector(sel), r = c.getBoundingClientRect();
+        const ev = (n, x, y, b) => c.dispatchEvent(new PointerEvent(n, { pointerId: 9, pointerType: type, isPrimary: true, clientX: r.left + x, clientY: r.top + y, pressure: 0.6, buttons: b, bubbles: true, cancelable: true }));
+        ev('pointerdown', pts[0][0], pts[0][1], 1); for (const [x, y] of pts.slice(1)) ev('pointermove', x, y, 1); const l = pts[pts.length - 1]; ev('pointerup', l[0], l[1], 0); return 1; };
+      window.__ink = async () => { await (await import('/js/notepad.js'))._flush(); const r = await (await import('/js/inkdb.js')).get('ink', '""" + "nb:pad.px.tr1" + """'); return r ? { n: (r.p[r.order[0]] || []).length, pages: r.order.length } : null; }; return 1; })()""")
+    line = "[[40, 60], [80, 64], [120, 70], [160, 74], [200, 80]]"
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
+    p.wait(f"document.querySelector('{A} .stn-bar .pa-np')", 12, "زر ✏️ ما طلع بشريط الخانة")
+    p.click(f"{A} .stn-bar .pa-np", "✏️"); p.wait("document.querySelector('#npad') && !document.querySelector('#npad').hidden", 4, "الورقة ما طلعت")
+    if p.js("+getComputedStyle(document.querySelector('#npad')).zIndex <= +getComputedStyle(document.querySelector('#pxapp')).zIndex"): raise TrialError("الورقة تحت الخانة")
+    if not p.js("document.querySelector('#npad').classList.contains('np-ph') && Math.abs(document.querySelector('#npad').getBoundingClientRect().bottom - innerHeight) < 2"): raise TrialError("بالتلفون الورقة لازم تكون تحت")
+    p.wait("(document.querySelector('#npad .np-t').textContent || '').includes('Trial practical') && document.querySelector('#npad .np-pn').textContent === '1/1'", 4, "عنوان الورقة أو صفحتها غلط")
+    p.js(f"window.__draw('pen', {line})"); r = p.js("window.__ink()")
+    if not r or r["n"] != 1: raise TrialError(f"الخط ما انحفظ بـ«دفتري»: {r}")
+    d = p.js(f"(async () => {{ const d = await (await import('/js/inkdb.js')).get('docs', '{K}'); return d ? [d.kind, d.title] : null; }})()")
+    if not d or d[0] != "notebook" or "📝 ملاحظات" not in d[1]: raise TrialError(f"ما طلع دفتر بـ«مكتبتي»: {d}")
+    p.no_scroll("الورقة"); p.shot("npad_phone")
+    p.click("#npad [data-np=undo]", "تراجع"); r = p.js("window.__ink()")
+    if r["n"] != 0: raise TrialError(f"التراجع ما شال الخط: {r}")
+    p.js(f"window.__draw('pen', {line})"); p.click("#npad [data-np=erase]", "ممحاة")
+    p.js("window.__draw('pen', [[100, 20], [100, 60], [100, 100], [120, 120]])"); r = p.js("window.__ink()")
+    if r["n"] != 0: raise TrialError(f"الممحاة ما شالت الخط: {r}")
+    p.click("#npad [data-np=pen]", "قلم"); p.click("#npad [data-np=add]", "صفحة جديدة")
+    p.wait("document.querySelector('#npad .np-pn').textContent === '2/2'", 3, "الصفحة الجديدة ما انضافت"); r = p.js("window.__ink()")
+    if r["pages"] != 2: raise TrialError(f"الصفحة ما انحفظت: {r}")
+    h0 = p.js("document.querySelector('#npad').getBoundingClientRect().height")
+    p.js("window.__draw('mouse', [[10, 10], [10, -40], [10, -120]], '#npad .np-grip')")
+    h1 = p.js("document.querySelector('#npad').getBoundingClientRect().height")
+    if not (h1 > h0 + 60 and p.js("(JSON.parse(localStorage.getItem('mucom50.npad') || '{}').ph || 0) > 0")): raise TrialError(f"طول الورقة ما تغيّر أو ما انحفظ: {h0} ← {h1}")
+    p.click("#npad [data-np=min]", "صغّرها"); p.wait("document.querySelector('#npad').hidden && !document.querySelector('.np-pill').hidden", 3, "ما تصغّرت لزر")
+    p.click(".np-pill", "✏️ ملاحظاتي"); p.wait("!document.querySelector('#npad').hidden && document.querySelector('.np-pill').hidden", 3, "ما رجعت من الزر")
+    # 📱→ التابلت: نافذة تتسحب وتكبر من زاويتها
+    B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": 820, "height": 1180, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.8)
+    p.wait("!document.querySelector('#npad').classList.contains('np-ph')", 4, "بالتابلت لازم تصير نافذة")
+    g0 = p.js("(() => { const r = document.querySelector('#npad').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
+    p.js("window.__draw('mouse', [[10, 10], [-90, 40], [-110, 70]], '#npad .np-grip')")
+    p.js("window.__draw('mouse', [[5, 5], [-40, 30], [-75, 55]], '#npad .np-rz')")
+    g1 = p.js("(() => { const r = document.querySelector('#npad').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
+    gs = p.js("JSON.parse(localStorage.getItem('mucom50.npad') || '{}')")
+    if not (g1[2] > g0[2] + 50 and g1[3] > g0[3] + 30 and g1[1] > g0[1] + 40 and all(k in gs for k in ("x", "y", "w", "h"))): raise TrialError(f"السحب أو التكبير ما صار أو ما انحفظ: {g0} ← {g1} {gs}")
+    p.shot("npad_tab")
+    B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.6)
+    p.click(f"{A} .stn-bar .pa-np", "✏️ مرة ثانية"); p.wait("document.querySelector('#npad').hidden", 3, "✏️ ثاني ما سدّها")
+    p.click(f"{A} .stn-bar .pa-np", "✏️"); p.wait("!document.querySelector('#npad').hidden", 3, "ما رجعت")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp') && document.querySelector('#npad').hidden", 6, "الورقة ما انسدت ويا الخانة")
+    p.js("(async () => { await (await import('/js/studymode.js')).openStudy(); return 1; })()")
+    p.wait("document.querySelector('#study #sm-np')", 8, "زر ✏️ ما طلع بوضع الدراسة"); p.click("#study #sm-np", "✏️ بوضع الدراسة")
+    p.wait("!document.querySelector('#npad').hidden && +getComputedStyle(document.querySelector('#npad')).zIndex > +getComputedStyle(document.querySelector('#study')).zIndex", 4, "الورقة ما طلعت فوگ وضع الدراسة")
+    p.click("#study #sm-x", "خروج من وضع الدراسة"); p.wait("document.querySelector('#npad').hidden", 4, "الورقة ما انسدت ويا وضع الدراسة")
+    p.errors("ورقة الملاحظات")
 
 # 🔊 «اقرالي» (📚 الدراسة 17/12، م26 أصغر تجربة): جنب كل 🧒 داخل وضع الامتحان — الصوت وهمي (speechSynthesis مبدّل)
 @journey("speak", "🔊 «اقرالي» بوضع الامتحان: قبل كل 🧒 وبنفس سطره ← يقرا جملة جملة ويضوّي الجملة ← يرجع وحده ← «⏹ وگّف» ← الرموز تنقرا كلام ← يختفي ويا «خبّي الأجوبة» · برّا الخانة ماكو")

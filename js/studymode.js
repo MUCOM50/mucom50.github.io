@@ -5,6 +5,7 @@ import { $, $$, esc, toast, touchScroll } from "./ui.js";
 import * as SND from "./soundscape.js";
 import { hubKit as K, studyAuto } from "./examhub.js";
 import * as ZC from "./zonecore.js";
+import * as NP from "./notepad.js";   // ✏️ «ورقة الملاحظات» من «دفتري»
 import { current as focusRun } from "./focus.js";
 const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
@@ -34,6 +35,7 @@ export async function openStudy(id = "") {
       <button class="sm-tm" id="sm-tm" aria-label="المؤقت"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" id="sm-ring"/></svg><b id="sm-tt">▶</b></button>
       <span class="sm-pg" id="sm-pg"></span>
       <button class="sm-ib" id="sm-snd" data-sndbtn aria-label="موسيقى وأصوات الدراسة">🎵</button>
+      <button class="sm-ib" id="sm-np" aria-label="ورقة الملاحظات">✏️</button>
       <button class="sm-ib" id="sm-set" aria-label="الإعدادات">⚙️</button></header>
     <main class="sm-stage" id="sm-st"></main>
     <nav class="sm-dock" id="sm-dk"></nav>`;
@@ -43,6 +45,7 @@ export async function openStudy(id = "") {
   $("#sm-tm", R).onclick = () => toggleRun();
   $("#sm-snd", R).onclick = () => SND.picker(R, { cur: SND.playing() || "", vol: D.vol ?? 0.6, onChange: (k, v) => { D.sound = k || false; D.vol = v; sv(); sndBtn(); } });
   $("#sm-set", R).onclick = settings;
+  $("#sm-np", R).onclick = () => NP.toggle({ id: "sm." + ((K.HUB && (K.HUB.id || K.HUB.title)) || "study"), title: (K.HUB && K.HUB.title) || "وضع الدراسة" });
   swipe($("#sm-st", R)); touchScroll($("#sm-st", R));
   addEventListener("keydown", keys);
   document.addEventListener("visibilitychange", vis);
@@ -53,6 +56,7 @@ export async function openStudy(id = "") {
 }
 function close(fromBtn) {
   if (!R) return;
+  NP.hide();
   persist(); clearInterval(T); T = null; RUN = false; wake(false); sound(false);
   removeEventListener("keydown", keys); document.removeEventListener("visibilitychange", vis);
   const s = SESS; R.classList.remove("in"); const r = R; R = null; setTimeout(() => r.remove(), 220);
