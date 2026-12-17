@@ -1914,6 +1914,9 @@ button.ms-st:not([disabled]){cursor:pointer}
 
 /* ================= 🎧 وضع الدراسة ================= */
 body.study-on{overflow:hidden}
+/* 🔠 الخط أكبر بوضع الامتحان ووضع الدراسة (حسن 17/12): خطوط المنصة rem، فيكبر جذر الصفحة بس وقت الخانة مفتوحة — كلشي يكبر بنفس النسبة والتصميم يبقى. التابلت أكثر لأن السطر عريض */
+html:has(#pxapp),html:has(#study){font-size:112.5%}
+@media (min-width:700px){html:has(#pxapp),html:has(#study){font-size:125%}}
 #study{--bg:var(--z-bg2);--bg2:var(--z-surface2);--ink:var(--z-ink);--mut:var(--z-muted);--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.08);--acc:var(--z-gold);--ok:var(--z-ok);--no:var(--z-no);--rv:var(--z-warn);
   position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;background:radial-gradient(120% 60% at 50% -10%,#1d3a33 0%,var(--bg) 60%);color:var(--ink);
   font-size:calc(16px * var(--fs,1));opacity:0;transform:scale(.985);transition:opacity .22s,transform .22s}
