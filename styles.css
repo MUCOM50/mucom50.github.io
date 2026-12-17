@@ -6328,3 +6328,49 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 }
 @media (orientation:landscape) and (max-height:520px){html:has(#pxapp),html:has(#study){font-size:112.5%}}
 
+
+/* ═══════ 📐 بالعرض = على امتداد الشاشة — كل المنصة (حسن 17/12: «بكل المنصة لما أدوّر الآيباد أو التلفون بالعرض… اريده يملي الشاشة بالعرض») ═══════
+   نفس فكرة وضع الامتحان (البلوك اللي فوق): العمود يملي العرض (لحد 1400px) · البطاقات والقوائم عمودين أو أكثر حتى السطر ما يطول.
+   للّمس بس (تلفون وآيباد) — الحاسبة بالماوس إلها نسختها («🖥️ نسخة الحاسبة»). شاشة جديدة بيها قائمة بطاقات = ضيف شبكتها هنا. رحلة `wide`. */
+@media (orientation:landscape) and (min-width:700px) and (pointer:coarse){
+  .shell{max-width:min(100%,1400px);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  #view{padding-inline:22px}
+  /* الرئيسية: التبليغات عمودين، و«معلومة اليوم» جنب الألعاب */
+  #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+  #list>:not(.card){grid-column:1/-1}
+  .fun{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-items:start}
+  .fun>*{grid-column:1/-1}
+  .fun>#fact,.fun>#games-slot{grid-column:auto}
+  /* المحاضرات والبنك: الصفحة بالعرض كله، المواد تتوزع على العرض، والمحاضرات عمودين */
+  .lk,.lk-subj,.lk-fx{max-width:none}
+  .lk-subs,.subj-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+  .lk-sec.open .lk-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lk-sec.open .lk-group>.lk-row:nth-child(2)::before{display:none}
+  .qb-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kinds{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .arch-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  /* دراستي: جدول اليوم جنب أقرب امتحان، والمواد والمربعات على العرض · حسابي · طلباتي عمودين */
+  .dd.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-items:start}
+  .dd.info>*{grid-column:1/-1}
+  .dd.info:has(>#count>*)>:is(#tt-today,#count){grid-column:auto}
+  .ms-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .dd-tiles,.me-quick{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+  #tlist:has(>.tk){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:start}
+  #tlist>.tk{margin:0}
+}
+/* التلفون بالعرض (الارتفاع قليل): الهيدر بسطر واحد حتى يبقى مكان للمحتوى — مثل نسخة الحاسبة */
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+  .top.top2{grid-template-columns:auto minmax(0,1fr) auto;justify-items:stretch;align-items:center;gap:10px;padding:calc(6px + var(--safe-t)) 14px 6px}
+  .top2 .top-center{display:none}
+  .top2 .top-side{position:static;grid-column:1;grid-row:1;flex-direction:row;align-items:center}
+  .top2 .top-start{position:static;grid-column:3;grid-row:1;flex-direction:row;align-items:center;gap:6px}
+  .top-tools,.top-tools:has(.top-back:not([hidden])){grid-column:2;grid-row:1;max-width:none;justify-self:center;width:100%}
+  /* الشريط السفلي أنحف: الأيقونة جنب الاسم */
+  .tabs{padding:4px 12px calc(4px + var(--safe-b))}
+  .tabs button{flex-direction:row;justify-content:center;gap:6px;padding:8px 6px}
+  .tabs5 button,.tabs5 button.home{flex:1 1 0;max-width:150px;padding-top:8px}
+  .tabs5 .home-o{width:30px;height:30px;margin-top:0;box-shadow:0 3px 10px rgba(140,106,46,.3)}
+  .tabs5 button.home.on .home-o{transform:none;box-shadow:0 3px 10px rgba(140,106,46,.4)}
+  .tabs5 button.home svg{width:17px;height:17px}
+  .tabs5 button.home .badge{top:-2px}
+}

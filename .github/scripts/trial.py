@@ -2044,6 +2044,43 @@ def j_land(B, ctx):
     if cc != "2" or w[2] - w[0] < 1000: raise TrialError(f"وضع الدراسة بالعرض: فروع الطفيلي عمودين والعرض كامل: {cc} {w}")
     p.shot("land_study"); dm(W, H)
 
+@journey("wide", "📐 بالعرض على امتداد الشاشة — كل المنصة (آيباد وتلفون مايل، باللمس): العمود يملي العرض · التبليغات عمودين · المحاضرات عمودين · دراستي: الجدول جنب أقرب امتحان · التلفون بالعرض: الهيدر بسطر واحد والشريط أنحف · بالطول والحاسبة ما يتغيّرون")
+def j_wide(B, ctx):
+    p = Page(B, ctx); login(p, "student")
+    def dm(w, h, touch=True):
+        B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 2 if touch else 1, "mobile": touch}, p.sid)
+        B.cdp.call("Emulation.setTouchEmulationEnabled", {"enabled": touch, "maxTouchPoints": 5 if touch else 1}, p.sid); p.pump(0.6)
+    rect = lambda sel: p.js(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }})()")
+    two = lambda sel: p.js(f"(() => [...document.querySelectorAll({json.dumps(sel)})].slice(0, 2).map((e) => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }}))()")
+    row = lambda a, b: abs(a[1] - b[1]) < 2 and (a[2] <= b[0] + 1 or b[2] <= a[0] + 1)   # جنب بعض بنفس السطر
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    p.wait("document.querySelectorAll('#list > .card').length >= 2", 10, "ماكو تبليغين بالرئيسية")
+    dm(W, H); a, b = two("#list > .card")
+    if row(a, b) or rect(".shell")[2] - rect(".shell")[0] > W: raise TrialError(f"بالطول لازم يبقى عمود واحد: {a} {b}")
+    dm(1180, 820); s = rect(".shell"); a, b = two("#list > .card")
+    if s[2] - s[0] < 1100: raise TrialError(f"الآيباد بالعرض: العمود لازم يملي الشاشة: {s}")
+    if not row(a, b): raise TrialError(f"الآيباد بالعرض: التبليغات لازم عمودين: {a} {b}")
+    p.shot("wide_feed")
+    p.click('[data-tab="lectures"]'); p.wait("document.querySelector('#view .lk-sub')", 10, "المحاضرات ما طلعت"); p.click("#view .lk-sub", "أول مادة")
+    p.wait("document.querySelectorAll('.lk-sec.open .lk-group > .lk-row').length >= 2", 10, "صفحة المادة ما بيها محاضرتين مفتوحة")
+    a, b = two(".lk-sec.open .lk-group > .lk-row")
+    if not row(a, b): raise TrialError(f"الآيباد بالعرض: المحاضرات لازم عمودين: {a} {b}")
+    p.click('[data-tab="info"]'); view_ready(p, "دراستي")
+    if p.js("!!document.querySelector('#count > *')"):
+        p.wait("document.querySelector('#tt-today > :not(.skel)')", 10, "جدول اليوم ما طلع")
+        if not row(rect("#tt-today"), rect("#count")): raise TrialError(f"دراستي بالعرض: الجدول لازم جنب أقرب امتحان: {rect('#tt-today')} {rect('#count')}")
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+    dm(844, 390)
+    if p.js("getComputedStyle(document.querySelector('.top2 .top-center')).display") != "none": raise TrialError("التلفون بالعرض: الشعار الكبير لازم يختفي (الهيدر بسطر واحد)")
+    h, t, st = rect(".top2 .top-side"), rect(".top-tools"), rect(".top2 .top-start")
+    if not (h and t and st) or max(h[1], t[1], st[1]) > min(h[3], t[3], st[3]): raise TrialError(f"التلفون بالعرض: الحساب والأدوات والروابط لازم بسطر واحد: {h} {t} {st}")
+    tp, tb = rect(".top.top2"), rect(".tabs")
+    if tp[3] - tp[1] > 80 or tb[3] - tb[1] > 60: raise TrialError(f"التلفون بالعرض: الهيدر ≤ 80 والشريط ≤ 60: {tp} {tb}")
+    p.shot("wide_phone")
+    dm(1280, 800, touch=False); a, b = two("#list > .card")
+    if row(a, b): raise TrialError(f"الحاسبة (ماوس) إلها نسختها — التبليغات عمود واحد بالنص: {a} {b}")
+    dm(W, H, touch=False)
+
 @journey("speak", "🔊 «اقرالي» بوضع الامتحان: قبل كل 🧒 وبنفس سطره ← يقرا جملة جملة ويضوّي الجملة ← يرجع وحده ← «⏹ وگّف» ← الرموز تنقرا كلام ← يختفي ويا «خبّي الأجوبة» · برّا الخانة ماكو")
 def j_speak(B, ctx):
     p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"
