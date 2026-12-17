@@ -41,6 +41,11 @@
   - ياخذ من «دفتري» تنزيل الـ PDF ورسمه بس (`reader.handoutBytes`، `inkpdf.open`) — ما يعدّل عليه.
   - ⚡ DECODE التلقائي (قرار حسن 13/12: مستويين ⚡ تلقائي + ✓ مراجَع): `.github/scripts/decode_auto.py` + `pdftext.mjs` + `.github/workflows/decode-auto.yml` + `.github/decode/` (`plan.json` + نسخ مراجعة مختومة) + الناتج `__/c/dca/`.
   - زر 📘 بشريط «دفتري» (`reader.js`: هوك صغير بـ `bindUI` ← `decode.readerBtn/fromReader`)، و«⚑ غلط؟» يكتب طلب بـ`tickets` بنفس شكل `tickets.js` (type `other`).
+- **«🧠 AI المنصة»** (من 17/12، حسن: «محادثة جديدة خاصة بال ai مال منصة علمود هناك اشتغل على تطويره»):
+  - المحرّك: `js/ai.js` (`geminiRaw` والطابور، البحث الذكي، «اسأل المنصة»، صياغة التبليغات) + `js/aibrain.js` + `js/aiproviders.js` (`callChain`، `config/ai`).
+  - أدوات الطالب: 🧒 «اشرحلي ببساطة» و«ليش؟» و«🔁 سؤال ثاني» `js/eli.js` (و`SYS`)، المساعد الدراسي لكل محاضرة `js/lecai.js`، وأسئلة الذكاء الاصطناعي `js/aiq.js`.
+  - التجهيز بالليل: `.github/scripts/aiprep.py` + `.github/workflows/aiprep.yml` (`qbank/_eli_*`، `GV`).
+  - الميزات اللي تستعمل الذكاء الاصطناعي بملفات غيرها (تصحيح خانات الامتحان، 🤖 مساعد الإدارة `opsai.js`، مدرّب الزون…) وفحص المفاتيح بـ `health.py` تبقى لأصحابها: تعديل صغير بمكانه + سطر بـ SESSIONS.md.
 
 ملف يخص المحادثة الثانية: تعديل صغير بمكانه بس، ويتسجّل بـ SESSIONS.md.
 
