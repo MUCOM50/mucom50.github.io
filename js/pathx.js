@@ -84,9 +84,15 @@ const PK = (id) => `mucom50.px.${uid()}.${id}`;   // Short essay: {<سؤال>: {
 const prog = (id) => { try { return JSON.parse(localStorage.getItem(PK(id)) || "{}") || {}; } catch { return {}; } };
 const setProg = (id, P) => { try { localStorage.setItem(PK(id), JSON.stringify(P)); } catch {} };
 const SKY = (id) => `mucom50.pxs.${uid()}.${id}`;
-const Z0 = () => ({ rv: {}, u: {}, sp: {}, fc: {}, pq: {}, m: [], plan: null, info: 0, imp: 0, cmp: 0, wAt: 0, pqAt: 0 });
+const Z0 = () => ({ rv: {}, cr: {}, sk: {}, u: {}, sp: {}, fc: {}, pq: {}, m: [], plan: null, info: 0, imp: 0, cmp: 0, wAt: 0, pqAt: 0 });
 function st(id) { try { const v = JSON.parse(localStorage.getItem(SKY(id)) || "{}"); return { ...Z0(), ...(v && typeof v === "object" ? v : {}) }; } catch { return Z0(); } }
 function put(id, f) { const x = st(id); f(x); try { localStorage.setItem(SKY(id), JSON.stringify(x)); } catch {} return x; }
+// 🔁 «راجع قبل ما تكمل» (حسن 17/12، م26 — أصغر تجربة): بعد قراءة كل مختبر مراجعة قصيرة منه ومن اللي قبله،
+//   والمختبر اللي بعده ما ينفتح إلا بعدها — اختيار من 4 يتصحح وحده و70% تفتحه، أو «🎯 أعرفها — اختبرني» (ماكو قفز بلا أسئلة؛ اللي ينفتح بالاختبار يرجع أول بالمراجعة الجاية).
+//   بس للخانات اللي محتواها بيه cr: 1 (الخانات الجديدة؛ خانة الأمراض العملي ما تتغيّر قبل امتحانها). كله بالتلفون: cr{} · sk{}.
+const crOn = () => !!(D && D.cr);
+const passed = (x, k) => !!((x.cr || {})[k] || (x.sk || {})[k]);
+function lockOf(k, x = st(D.id)) { if (!crOn()) return ""; const L = D.topics.map((t) => t.k), i = L.indexOf(k); for (let j = 0; j < i; j++) if (!passed(x, L[j])) return L[j]; return ""; }
 const tagOf = (D, it) => { const t = topicOf(D, it); return `Lab ${t.lab || ""} · ${t.n}`.trim(); };
 function mark(D, q, g) {
   const P = prog(D.id); P[q.id] = { g, at: Date.now() }; setProg(D.id, P);
@@ -296,8 +302,8 @@ function goTo(g, here = home) {
   switch (k) {
     case "info": put(D.id, (y) => { y.info = Date.now(); }); return infoView(a || "fmt", here);
     case "plan": return planView(here);
-    case "lab": return okT(a) ? labPage(a, here) : home();
-    case "learn": return okT(a) ? learn(a, here) : home();
+    case "lab": return okT(a) ? (lockOf(a) ? lockView(a, "lab", here) : labPage(a, here)) : home();
+    case "learn": return okT(a) ? (lockOf(a) ? lockView(a, "learn", here) : learn(a, here)) : home();
     case "spot": return spotRun(spotList(a), a === "imp" ? "Spot · المهم" : a ? `Spot · Lab ${labNo(D, a)}` : "Spot", here, { kind: "sp" });
     case "cards": return spotRun(cardList(a), a ? `بطاقات · Lab ${labNo(D, a)}` : "بطاقات", here, { kind: "fc" });
     case "essay": return drill({ t: okT(a) ? a : "" }, here);
@@ -423,7 +429,9 @@ function studyTab() {
   bindGo(R, studyTab);
 }
 function labRow(s) {
-  const t = tOf(D, s.k) || {}, m = Math.round(s.m * 100), nT = (t.tb || []).length;
+  const t = tOf(D, s.k) || {}, m = Math.round(s.m * 100), nT = (t.tb || []).length, lk = lockOf(s.k);
+  if (lk) return `<button type="button" class="pa-lab pk-c" data-go="lab:${s.k}"${lcv(s.k)} style="opacity:.6"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
+    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>ينفتح بعد مراجعة Lab ${labNo(D, lk)}</small></span><em>🔒</em></button>`;
   return `<button type="button" class="pa-lab pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${s.k}"${lcv(s.k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span>
     <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>${pl(s.n, "حالة")}${s.ns ? ` · ${s.ks}/${s.ns} صورة` : ""}${nT ? ` · ${pl(nT, "جدول")}` : ""}${s.rv ? " · قريته" : ""}</small><i class="pa-bar"><u style="width:${m}%"></u></i></span>
     <em dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</em></button>`;
@@ -484,7 +492,7 @@ function labPage(k, back = studyTab) {
     </div>
     <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}<span id="pk-ho" hidden></span></div>
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ Lab ${labNo(D, L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">Lab ${labNo(D, L[i + 1])} ←</button>` : ""}</div>`, back);
-  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => labPage(b.dataset.go.split(":")[1], back)));
+  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
   const vn = VN;
   lecFor(k).then((l) => { const el = $("#pk-ho", R); if (!l || !el || vn !== VN) return; el.outerHTML = `<button type="button" class="pk-c" data-lec="${esc(l.id)}"${tcv("📄")}>${I.doc}<span>الملزمة</span></button>`; bindLec(R); }).catch(() => {});
 }
@@ -573,7 +581,17 @@ function learn(k, back = () => labPage(k)) {
   bindFig(R); bindU(R); bindGo($("#pk-lrn", R), () => learn(k, back)); bindJump(R);
   $("#pk-hd", R).onchange = (e) => $("#pk-lrn", R).classList.toggle("px-hide", e.target.checked);
   const foot = () => {
-    const f = $("#pk-lrnf", R), rv = !!(st(D.id).rv || {})[k]; if (!f) return;
+    const f = $("#pk-lrnf", R), y = st(D.id), rv = !!(y.rv || {})[k]; if (!f) return;
+    if (crOn()) {   // 🔁 خلصت القراءة ← مراجعة ← ينفتح اللي بعده
+      const ok = passed(y, k) && !(y.sk || {})[k], nq = crList(k).length;
+      f.innerHTML = !rv ? `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة Lab ${t.lab || ""} — راجعه</button><p class="muted small">🔁 بعد كل مختبر ${pl(nq, "سؤال")} منه ومن اللي قبله، وإذا جاوبت 70% منها ينفتح اللي بعده.</p>`
+        : !ok ? `<p class="px-ok">✓ قريت Lab ${t.lab || ""}</p><button class="btn primary block" id="pk-cr">🔁 راجع Lab ${t.lab || ""} (${pl(nq, "سؤال")})</button>`
+        : `<p class="px-ok">✓ قريت Lab ${t.lab || ""} وراجعته</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">اختبرني بصوره</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">Lab ${labNo(D, nxt)} ←</button>` : ""}</div>`;
+      bindGo(f, () => labPage(k));
+      const b = $("#pk-rv", f); if (b) b.onclick = () => { put(D.id, (z) => { z.rv = { ...(z.rv || {}), [k]: Date.now() }; }); review(k, () => learn(k, back)); };
+      const c = $("#pk-cr", f); if (c) c.onclick = () => review(k, () => learn(k, back));
+      return;
+    }
     f.innerHTML = rv ? `<p class="px-ok">✓ قريت Lab ${t.lab || ""} — هسة اختبر نفسك</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">اختبرني بصوره</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">Lab ${labNo(D, nxt)} ←</button>` : ""}</div>`
       : `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة Lab ${t.lab || ""}</button>`;
     bindGo(f, () => labPage(k));
@@ -660,6 +678,88 @@ function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = nu
     };
   };
   show();
+}
+// 🔁 المراجعة: نصها من المختبر نفسه، ونصها من اللي قبله (اللي انفتح بالاختبار أول، ومختبر بعد مختبر) — 6 بس حتى ما تطول كل ما تتقدم
+const rr = (G, n) => { const o = []; for (let r = 0; o.length < n && G.some((g) => g.length > r); r++) for (const g of G) { if (o.length >= n) break; if (g[r]) o.push(g[r]); } return o; };
+function crList(k) {
+  const x = st(D.id), L = D.topics.map((t) => t.k), i = L.indexOf(k), m = { ...x.fc, ...x.sp };
+  const G = shuffle(L.slice(0, Math.max(0, i))).map((p) => srsSort(itemsOf(D, p).filter(spotable), m)).filter((g) => g.length).sort((a, b) => ((x.sk || {})[b[0].t] ? 1 : 0) - ((x.sk || {})[a[0].t] ? 1 : 0));
+  const prev = rr(G, 3);
+  return shuffle([...srsSort(itemsOf(D, k).filter(spotable), m).slice(0, 6 - prev.length), ...prev]);
+}
+// 🎯 سؤال المراجعة: الصورة (أو وصفها) و4 أسماء — الصح، وشبيهه («هاي لو هاي؟»)، ومن نفس المختبر، وبعدين من الخانة. يتصحح وحده: ما ينعبر بـ «✓ عرفتها»
+function optsOf(it) {
+  const nm = (o) => String(o.n || "").trim().toLowerCase(), had = new Set([nm(it)]), O = [];
+  const add = (o) => { if (O.length < 3 && o && nm(o) && !had.has(nm(o))) { had.add(nm(o)); O.push(o); } };
+  D.topics.forEach((t) => (t.lk || []).forEach((p) => { if (p.includes(it.id)) p.forEach((id) => add(byId(D, id))); }));
+  shuffle(itemsOf(D, it.t)).forEach(add); shuffle(D.items).forEach(add);
+  return O.length === 3 ? shuffle([it, ...O]) : null;
+}
+const need = (n) => Math.ceil((n * 7) / 10);   // 70% (5 من 6) حتى ينفتح اللي بعده
+function gate(list, title, back, done) {
+  const L = list.map((it) => [it, optsOf(it)]).filter((q) => q[1]), miss = [];
+  let i = 0, right = 0;
+  const show = () => {
+    if (i >= L.length) return done({ right, seen: L.length, miss });
+    const [it, O] = L[i];
+    view(`${bar(title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
+      <article class="px-li pk-sp pk-c"${lcv(it.t)}>${descBox(it, true, true)}<p class="stn-kind">${esc(tagOf(D, it))}</p><p class="stn-q">شنو هذا؟</p>
+        <div class="pk-opts">${O.map((o) => `<button type="button" class="pk-opt" data-o="${esc(o.id)}" dir="ltr">${esc(o.n)}</button>`).join("")}</div>
+        <div id="pk-a" hidden>${descLater(it)}${ansHTML(it)}</div></article>
+      <div class="stn-act" id="pk-act" hidden><button class="btn primary block" id="pk-nx">${i + 1 < L.length ? "التالي ←" : "النتيجة ←"}</button></div>`, back, false, { focus: true });
+    bindFig(R);
+    $$("[data-o]", R).forEach((b) => (b.onclick = () => {
+      const a = $("#pk-a", R); if (!a.hidden) return;
+      const ok = b.dataset.o === it.id; if (ok) right++; else miss.push(it);
+      $$("[data-o]", R).forEach((y) => { y.disabled = true; y.classList.toggle("ok", y.dataset.o === it.id); y.classList.toggle("no", y === b && !ok); });
+      a.hidden = false; $$("[data-eli-wait]", a).forEach((e) => e.removeAttribute("data-eli-wait"));
+      $("#pk-act", R).hidden = false; gradeItem(D, it, ok, "sp");
+      $("#pk-nx", R).onclick = () => { i++; show(); };
+    }));
+  };
+  if (!L.length) return done({ right: 0, seen: 0, miss });
+  show();
+}
+// النتيجة: 70% تفتح · أقل = الغلط بدفتر أغلاطك + «اقرا» أو «مرة ثانية» (أسئلة جديدة، والغلط أول)
+function gateEnd(title, r, ok, o) {
+  view(`${bar(title)}<div class="stn-end">${r.seen ? `<p class="stn-big">${r.right}/${r.seen}</p>` : ""}
+    ${ok ? `${r.seen ? `<p>${r.right === r.seen ? "ثابتة ✓" : "عبرت ✓ — اللي غلطت بيها نزلت بدفتر أغلاطك وترجعلك"}</p>` : ""}<p class="px-ok">${o.msg}</p>`
+      : `<p>تحتاج ${need(r.seen)} من ${r.seen} حتى ينفتح — يعني المعلومة بعدها ما ثابتة.</p>${r.miss.length ? `<div class="pk-miss"><small>غلطت بهذني (نزلن بدفتر أغلاطك):</small>${r.miss.map((it) => `<span dir="ltr">${esc(it.n)}</span>`).join("")}</div>` : ""}`}
+    <div class="stn-row">${ok ? `${o.go ? `<button class="btn primary" id="pk-gn">📖 Lab ${o.nx} ←</button>` : ""}<button class="btn ghost" id="pk-out">رجوع</button>` : `<button class="btn primary" id="pk-gr">📖 اقرا Lab ${o.rd}</button><button class="btn" id="pk-ga">🔁 مرة ثانية</button>`}</div></div>`, o.back, false, { focus: true });
+  [["#pk-gn", o.go], ["#pk-gr", o.read], ["#pk-ga", o.again], ["#pk-out", () => o.back()]].forEach(([id, f]) => { const b = $(id, R); if (b && f) b.onclick = f; });
+}
+function review(k, after) {
+  const t = tOf(D, k) || {}, title = `🔁 راجع Lab ${t.lab || ""}`;
+  gate(crList(k), title, after, (r) => {
+    const ok = !r.seen || r.right >= need(r.seen);
+    if (ok) put(D.id, (y) => { y.cr = { ...(y.cr || {}), [k]: Date.now() }; if (y.sk) delete y.sk[k]; });
+    const L = D.topics.map((q) => q.k), nx = L[L.indexOf(k) + 1], op = nx && !lockOf(nx), wk = (r.miss.find((it) => it.t === k) || r.miss[0] || {}).t || k;
+    gateEnd(title, r, ok, {
+      msg: nx ? (op ? `🔓 Lab ${labNo(D, nx)} انفتح` : `✓ راجعت Lab ${t.lab || ""}`) : "✓ راجعت كل المختبرات",
+      nx: op ? labNo(D, nx) : "", go: op ? () => learn(nx, after) : null,
+      rd: labNo(D, wk), read: () => (wk === k ? after() : learn(wk, after)), again: () => review(k, after), back: after,
+    });
+  });
+}
+// 🎯 «أعرفها — اختبرني» (مكان القفز — ماكو فتح بلا أسئلة): 6 أسئلة من المختبرات اللي ما راجعها قبله، و70% تفتحها — تنحسب «انفتحت بالاختبار» وترجعلك أول بالمراجعة الجاية
+function testOut(k, to, back) {
+  const L = D.topics.map((q) => q.k), x = st(D.id), m = { ...x.fc, ...x.sp }, P = L.slice(0, L.indexOf(k)).filter((q) => !passed(x, q)), t = tOf(D, k) || {}, title = `🎯 اختبرني — Lab ${t.lab || ""}`;
+  const go = () => (to === "learn" ? learn(k, back) : labPage(k, back));
+  gate(shuffle(rr(P.map((p) => srsSort(itemsOf(D, p).filter(spotable), m)).filter((g) => g.length), 6)), title, back, (r) => {
+    const ok = !r.seen || r.right >= need(r.seen);
+    if (ok) put(D.id, (y) => { y.sk = { ...(y.sk || {}) }; P.forEach((q) => { y.sk[q] = Date.now(); }); });
+    gateEnd(title, r, ok, { msg: `🔓 Lab ${t.lab || ""} انفتح`, nx: t.lab || "", go, rd: labNo(D, P[0]), read: () => learn(P[0], back), again: () => testOut(k, to, back), back });
+  });
+}
+// 🔒 المختبر مقفول: راجع (أو اقرا) اللي قبله — أو «أعرفها — اختبرني»
+function lockView(k, to, back = studyTab) {
+  const p = lockOf(k), tp = tOf(D, p) || {}, t = tOf(D, k) || {}, rd = !!(st(D.id).rv || {})[p], go = () => (to === "learn" ? learn(k, back) : labPage(k, back));
+  view(`${bar(`Lab ${t.lab || ""}`)}<div class="stn-end"><p class="stn-big">🔒</p>
+    <p>Lab ${t.lab || ""} ينفتح بعد ما ${rd ? "تراجع" : "تقرا وتراجع"} Lab ${tp.lab || ""}.</p>
+    <p class="muted small">المراجعة أسئلة قصيرة من المختبر ومن اللي قبله، وتعبر إذا جاوبت 70% منها. تعرف اللي قبله؟ «اختبرني» وينفتح هسة.</p>
+    <div class="stn-row"><button class="btn primary" id="pk-crgo">${rd ? `🔁 راجع Lab ${tp.lab || ""}` : `📖 اقرا Lab ${tp.lab || ""}`}</button><button class="btn ghost" id="pk-tst">🎯 أعرفها — اختبرني</button></div></div>`, back, false, { focus: true });
+  $("#pk-crgo", R).onclick = () => (rd ? review(p, () => (lockOf(k) ? lockView(k, to, back) : go())) : learn(p, back));
+  $("#pk-tst", R).onclick = () => testOut(k, to, back);
 }
 // ⚡ جولة سريعة: 10 صور (الشائع أكثر) بخمس دقايق
 function quick(back = home) {

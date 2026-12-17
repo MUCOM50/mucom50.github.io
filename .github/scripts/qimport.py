@@ -214,7 +214,7 @@ if PX:
             or len({x["id"] for x in IT}) != len(IT) or {x.get("t") for x in IT} - {t["k"] for t in T} or not okPA:
         print("🔬 ملف تمرين الأمراض مو سليم — ما انكتب شي", "" if okPA else "(أسئلة السنوات)")
     else:
-        doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT, **({"past": PA, "ps": PS} if PA else {})}
+        doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT, **({"past": PA, "ps": PS} if PA else {}), **({"cr": 1} if PX.get("cr") else {})}   # 🔁 cr: «راجع قبل ما تكمل» (📚 الدراسة 17/12)
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             db.document(f"qbank/_px_{pid}").set({**doc, "updatedAt": firestore.SERVER_TIMESTAMP})

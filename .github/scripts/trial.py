@@ -1846,6 +1846,56 @@ def j_ai(B, ctx):
     p.wait("document.querySelector('.rdr canvas')", 20, "«📄 ص 1» ما فتح الملزمة بدفتري")
     p.errors("المساعد وصفحات الملزمة")
 
+
+# 🔁 «راجع قبل ما تكمل» (📚 الدراسة 17/12، م26): خانة بيها cr: 1 — نفس محتوى tr1 المخترع
+@journey("pxcr", "🔁 «راجع قبل ما تكمل» بوضع الامتحان (cr: 1): Lab 2–7 مقفولة ← 🔒 (بلا قفز مجاني) ← اقرا Lab 1 ← مراجعة اختيار من 4 تتصحح وحدها: أقل من 70% يبقى مقفول ← «مرة ثانية» ← 🔓 Lab 2 · «أعرفها — اختبرني» على Lab 5: الغلط يبقيه مقفول ويدلّه على Lab 2، والصح يفتحه · خانة بلا cr ما تتغيّر")
+def j_pxcr(B, ctx):
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr3", {**PX_TRIAL, "id": "tr3", "cr": 1}); A = "#pxapp"
+    def answer(right):   # الصح من «Lab · Trial <مختبر>» + وصف الحالة 2 (الحالة 1 صورتها هي السؤال)
+        return p.js(f"""(() => {{ const a = document.querySelector('{A} .pk-sp'), k = (((a.querySelector('.stn-kind') || {{}}).textContent || '').match(/Trial (\\w+)/) || [])[1];
+          const w = `Trial ${{k}} lesion ${{a.innerText.includes(`Trial image of ${{k}} 2.`) ? 2 : 1}}`, b = [...a.querySelectorAll('.pk-opt')].find((b) => (b.textContent.trim() === w) === {"true" if right else "false"});
+          if (!k || !b) return ''; b.click(); return k; }})()""")
+    def run(right, shot=None):   # يجاوب لحد النتيجة
+        for n in range(8):
+            p.wait(f"document.querySelector('{A} .pk-opt') || document.querySelector('{A} .stn-end')", 6, "سؤال المراجعة ما طلع")
+            if not p.js(f"!!document.querySelector('{A} .pk-opt')"): return
+            if not answer(right(n) if callable(right) else right): raise TrialError("ما لگيت الجواب بين الخيارات الأربعة")
+            p.wait(f"!document.querySelector('{A} #pk-act').hidden && document.querySelectorAll('{A} .pk-opt').length === 4", 4, "الجواب ما انكشف")
+            if shot and n == 0: p.no_scroll("سؤال المراجعة"); p.shot(shot)
+            p.click(f"{A} #pk-nx", "«التالي»")
+        raise TrialError("المراجعة ما خلصت")
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr3', 'study'); return 1; })()")
+    p.wait(f"document.querySelectorAll('{A} #pk-labs .pa-lab').length === 7", 12, "مختبرات «ادرس» ما طلعت")
+    lk = p.js(f"[...document.querySelectorAll('{A} #pk-labs .pa-lab')].map((b) => b.textContent.includes('🔒'))")
+    if lk != [False] + [True] * 6: raise TrialError(f"القفل غلط: {lk}")
+    p.no_scroll("ادرس ويا القفل"); p.shot("cr_labs")
+    p.click(f'{A} #pk-labs [data-go="lab:infl"]', "Lab 2 المقفول"); p.wait(f"document.querySelector('{A} #pk-crgo') && document.querySelector('{A} #pk-tst')", 6, "شاشة 🔒 ما طلعت")
+    if p.js(f"!!document.querySelector('{A} #pk-skp')"): raise TrialError("رجع قفز بلا أسئلة")
+    p.no_scroll("🔒"); p.shot("cr_lock")
+    p.click(f"{A} #pk-crgo", "«📖 اقرا Lab 1»"); p.wait(f"document.querySelector('{A} #pk-rv')", 8, "زر «✓ خلصت قراءة — راجعه» ما طلع")
+    p.click(f"{A} #pk-rv", "«✓ خلصت قراءة Lab 1 — راجعه»")
+    run(lambda n: n != 0, "cr_q")   # سؤال غلط من 2 ← أقل من 70%
+    p.wait(f"document.querySelector('{A} #pk-ga') && document.querySelector('{A} #pk-gr') && !document.querySelector('{A} .px-ok')", 6, "المراجعة الفاشلة فتحت اللي بعده")
+    p.shot("cr_fail")
+    p.click(f"{A} #pk-ga", "«🔁 مرة ثانية»"); run(True)
+    p.wait(f"((document.querySelector('{A} .px-ok') || {{}}).textContent || '').includes('انفتح')", 6, "«🔓 Lab 2 انفتح» ما طلع")
+    p.shot("cr_end")
+    p.click(f"{A} #pk-gn", "«📖 Lab 2»"); p.wait(f"document.querySelector('{A} #pk-rv')", 8, "Lab 2 ما انفتح بعد المراجعة")
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr3', 'lab:neo'); return 1; })()")
+    p.wait(f"document.querySelector('{A} #pk-tst')", 8, "Lab 5 لازم يكون مقفول"); p.click(f"{A} #pk-tst", "«أعرفها — اختبرني»")
+    run(False); p.wait(f"document.querySelector('{A} #pk-gr')", 6, "الاختبار الفاشل فتح Lab 5")
+    if "Lab 2" not in p.js(f"document.querySelector('{A} #pk-gr').textContent"): raise TrialError("الاختبار الفاشل لازم يدلّه على Lab 2")
+    p.click(f"{A} #pk-ga", "«🔁 مرة ثانية»"); run(True)
+    p.wait(f"document.querySelector('{A} #pk-gn')", 6, "الاختبار الناجح ما فتح Lab 5"); p.click(f"{A} #pk-gn", "«📖 Lab 5»")
+    p.wait(f"!document.querySelector('{A} #pk-tst') && document.querySelector('{A} .pa-labh')", 6, "Lab 5 ما انفتح")
+    sk = p.js("(() => { const k = Object.keys(localStorage).find((k) => k.startsWith('mucom50.pxs.') && k.endsWith('.tr3')); const v = k && JSON.parse(localStorage.getItem(k)); return v ? Object.keys(v.sk || {}).sort() : []; })()")
+    if sk != ["gen", "hemo", "infl"]: raise TrialError(f"اللي انفتح بالاختبار غلط: {sk}")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    seed(p, "qbank/_px_tr1", PX_TRIAL); p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'study'); return 1; })()")
+    p.wait(f"document.querySelectorAll('{A} #pk-labs .pa-lab').length === 7", 12, "مختبرات tr1 ما طلعت")
+    if p.js(f"[...document.querySelectorAll('{A} #pk-labs .pa-lab')].some((b) => b.textContent.includes('🔒'))"): raise TrialError("خانة بلا cr طلع بيها قفل")
+    p.errors("راجع قبل ما تكمل")
+
 @journey("px", "🔬 خانة امتحان الأمراض العملي: بطاقة «مهم هسة» والزون ← الخانة (الجاهزية والخطوة الجاية) ← المختبر ← «اقرأ المختبر» (الفكرة الكبيرة، الحالات بترتيبها، الجداول، فهمتها، خبّي الأجوبة) ← Spot (الغلط يرجع) ← البطاقات ← قارن وميّز و«هاي لو هاي؟» ← المهم بس ← جولة سريعة ← الخطة ← تفاصيل الامتحان ← Short essay (← دفتر أغلاطي) ← اللي ما عرفتها ← ⭐ Commons (أسئلة السنوات: تمرين، اقرأها كلها، الحالة وأسئلتها، الورقة بالقاعة · الحالات الشائعة) ← تمارين سريعة ← راجع أغلاطك ← 🏛️ قاعة الامتحان (12 سؤال على الداتا شو: 8 Histo + 4 Hemato، تتبدّل وحدها، طلعة ورجعة، تسليم) ويا «🤖 صحّحلي» و«على راحتي» والنسخة البسيطة ← من «مادة الامتحان»، والبطاقة تختفي 2 الظهر")
 def j_px(B, ctx):
     t0 = datetime.now(BG); d3 = (t0 + timedelta(days=3)).strftime("%Y-%m-%d")
