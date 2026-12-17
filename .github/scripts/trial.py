@@ -1972,6 +1972,44 @@ def j_npad(B, ctx):
     p.errors("ورقة الملاحظات")
 
 # 🔊 «اقرالي» (📚 الدراسة 17/12، م26 أصغر تجربة): جنب كل 🧒 داخل وضع الامتحان — الصوت وهمي (speechSynthesis مبدّل)
+@journey("back", "🔙 الرجوع يرجّع لنفس المكان: وضع الامتحان («اقرأ المختبر» ← حالة ← سهم الرجوع أو رجوع التلفون = نفس مكان التمرير؛ والجلسة من فوگ؛ والصفحة من جديد من التبويب = من فوگ) · وضع الدراسة (تبديل بنفس الطفيلي، والمسار بعد الطفيلي)")
+def j_back(B, ctx):
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"; IT = A + ' #pk-lrn [data-go^="item:"]'
+    st = lambda: p.js(f"document.querySelector('{A} #pxk').scrollTop")
+    def go_item(y):   # نمرّر لمكان ونفتح حالة (بلا scrollIntoView)
+        t = p.js(f"(() => {{ const r = document.querySelector('{A} #pxk'); r.scrollTop = Math.min({y}, r.scrollHeight - r.clientHeight - 10); const v = r.scrollTop; document.querySelector({json.dumps(IT)}).click(); return v; }})()")
+        p.wait(f"!document.querySelector('{A} #pk-lrn')", 6, "الحالة ما انفتحت"); p.pump(0.2)
+        if st() > 2: raise TrialError("الجلسة لازم تبدي من فوگ")
+        return t
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
+    p.wait(f"document.querySelector({json.dumps(IT)})", 12, "«اقرأ المختبر» ما طلعت بحالاتها")
+    top = go_item(420)
+    if top < 120: raise TrialError(f"«اقرأ المختبر» قصيرة على التجربة: {top}")
+    p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} #pk-lrn')", 6, "سهم الرجوع ما رجّع لـ«اقرأ المختبر»"); p.pump(0.3)
+    if abs(st() - top) > 3: raise TrialError(f"سهم الرجوع ما رجّع لنفس المكان: {top} ← {st()}")
+    top2 = go_item(top - 90)
+    p.js("history.back(); 1"); p.wait(f"document.querySelector('{A} #pk-lrn')", 6, "رجوع التلفون ما رجّع لـ«اقرأ المختبر»"); p.pump(0.3)
+    if abs(st() - top2) > 3: raise TrialError(f"رجوع التلفون ما رجّع لنفس المكان: {top2} ← {st()}")
+    p.js("history.back(); 1"); p.wait(f"!document.querySelector('{A} #pk-lrn')", 6, "الرجوع من «اقرأ المختبر» ما طلع منها"); p.pump(0.3)
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
+    p.wait(f"document.querySelector({json.dumps(IT)})", 8, "«اقرأ المختبر» ما رجعت"); p.pump(0.2)
+    if st() > 2: raise TrialError(f"فتح الصفحة من جديد لازم من فوگ: {st()}")
+    # 📚 وضع الدراسة
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    p.js("(async () => { await (await import('/js/studymode.js')).openStudy(); return 1; })()")
+    p.wait("document.querySelector('#study #sm-st [data-rd]')", 8, "مسار وضع الدراسة ما طلع")
+    S = "document.querySelector('#study #sm-st')"
+    h = p.js(f"(() => {{ const s = {S}; s.scrollTop = Math.min(300, s.scrollHeight - s.clientHeight - 10); return s.scrollTop; }})()")
+    p.js(f"{S}.querySelector('[data-rd]').click(); 1"); p.wait(f"{S}.querySelector('.sm-rd')", 6, "الطفيلي ما انفتح"); p.pump(0.2)
+    if p.js(f"{S}.scrollTop") > 2: raise TrialError("الطفيلي لازم يبدي من فوگ")
+    y = p.js(f"(() => {{ const s = {S}; s.scrollTop = Math.min(400, s.scrollHeight - s.clientHeight - 10); return s.scrollTop; }})()")
+    if y < 120: raise TrialError(f"صفحة الطفيلي قصيرة على التجربة: {y}")
+    for _ in (1, 2):
+        p.js("document.querySelector('#study #sm-fl').click(); 1"); p.pump(0.7)
+        if abs(p.js(f"{S}.scrollTop") - y) > 3: raise TrialError(f"تبديل ⭐ بنفس الطفيلي رجّع الصفحة لفوگ: {y} ← {p.js(f'{S}.scrollTop')}")
+    p.js("document.querySelector('#study #sm-hm').click(); 1"); p.wait(f"{S}.querySelector('[data-rd]')", 6, "🗺️ المسار ما رجّع"); p.pump(0.3)
+    if h > 60 and abs(p.js(f"{S}.scrollTop") - h) > 3: raise TrialError(f"🗺️ المسار ما رجّع لنفس المكان: {h} ← {p.js(f'{S}.scrollTop')}")
+
 @journey("speak", "🔊 «اقرالي» بوضع الامتحان: قبل كل 🧒 وبنفس سطره ← يقرا جملة جملة ويضوّي الجملة ← يرجع وحده ← «⏹ وگّف» ← الرموز تنقرا كلام ← يختفي ويا «خبّي الأجوبة» · برّا الخانة ماكو")
 def j_speak(B, ctx):
     p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"

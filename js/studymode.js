@@ -15,7 +15,7 @@ const LK = () => `mucom50.study.${K.HUB.id}.${S.user ? S.user.uid : "x"}`;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function ld() { try { return { cur: "", rec: {}, notes: {}, flag: {}, secs: 0, days: {}, pom: 25, brk: 5, font: 1, theme: "dark", recall: false, sound: false, ...(JSON.parse(localStorage.getItem(LK()) || "{}")) }; } catch { return { rec: {}, notes: {}, flag: {}, days: {}, secs: 0, pom: 25, brk: 5, font: 1, theme: "dark" }; } }
 function sv() { try { localStorage.setItem(LK(), JSON.stringify(D)); } catch {} }
-let D = null, R = null, V = "home", CUR = "", T = null, RUN = false, CYC = 0, BRK = 0, SESS = null, AIC = {}, WL = null, AUD = null;
+let SMM = {}, SN = 0, D = null, R = null, V = "home", CUR = "", T = null, RUN = false, CYC = 0, BRK = 0, SESS = null, AIC = {}, WL = null, AUD = null;
 
 const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const fmtM = (s) => { const m = Math.round(s / 60); return m < 60 ? `${m} د` : `${Math.floor(m / 60)}س ${m % 60}د`; };
@@ -27,7 +27,7 @@ const status = (i) => (done(i) ? (D.flag[i] ? "rv" : "ok") : D.flag[i] ? "rv" : 
 /* ---------- الفتح والإغلاق ---------- */
 export async function openStudy(id = "") {
   if (R) return id && read(id);
-  D = ld(); CUR = id || D.cur || K.IDS.find((i) => !done(i)) || K.IDS[0];
+  SMM = {}; D = ld(); CUR = id || D.cur || K.IDS.find((i) => !done(i)) || K.IDS[0];
   SESS = { t0: Date.now(), secs: 0, seen: new Set(), done: new Set(), rk: 0, rn: 0 };
   R = document.createElement("div"); R.id = "study"; R.className = `sm th-${D.theme}`; R.style.setProperty("--fs", D.font);
   R.innerHTML = `<header class="sm-top">
@@ -119,8 +119,20 @@ function chime(n = 1) {
 }
 
 /* ---------- الرسم ---------- */
-function st(html, dock) {
-  const s = $("#sm-st", R); s.innerHTML = html; s.scrollTop = 0; s.classList.remove("fx"); void s.offsetWidth; s.classList.add("fx");
+// المكان يثبت لحد ما الشاشة تستقر: الصور تنحمّل كلها (حتى اللي فوگ المكان) ونرجّعه بعد كل صورة — إلا إذا الطالب لمس أو تبدّلت الشاشة
+function hold(s, top) {
+  const n = SN, t0 = performance.now(), U = ["touchstart", "wheel", "pointerdown"]; let user = false;
+  s.querySelectorAll('img[loading="lazy"]').forEach((i) => (i.loading = "eager"));
+  const mark = () => { user = true; }, off = () => { s.removeEventListener("load", fix, true); U.forEach((e) => s.removeEventListener(e, mark)); };
+  const fix = () => { if (n !== SN || user || !R) return off(); s.scrollTop = top; if (performance.now() - t0 > 3000) off(); };
+  s.addEventListener("load", fix, true); U.forEach((e) => s.addEventListener(e, mark, { passive: true }));
+  requestAnimationFrame(fix); setTimeout(fix, 400); setTimeout(off, 3100);
+}
+// 🔙 مكان التمرير لكل شاشة (الطفيلي «r:<id>»، المسار «home»): الرجوع لنفس الشاشة (بعد الاستراحة، من المختبر، «🗺️ المسار»، أو تبديل بنفس الطفيلي) يرجّعك لنفس المكان
+function st(html, dock, k = "", bk = false) {
+  const s = $("#sm-st", R); if (s.dataset.k) SMM[s.dataset.k] = s.scrollTop;
+  const top = bk && k ? SMM[k] || 0 : 0; SN++;
+  s.innerHTML = html; s.dataset.k = k; s.scrollTop = top; if (top) hold(s, top); s.classList.remove("fx"); void s.offsetWidth; s.classList.add("fx");
   $("#sm-dk", R).innerHTML = dock; $("#sm-dk", R).hidden = !dock;
   const n = K.IDS.filter(done).length; $("#sm-pg", R).innerHTML = `<b>${n}</b>/${K.IDS.length}`;
 }
@@ -132,7 +144,7 @@ function swipe(el) {
 const nav = (d) => { if (V !== "read") return; const k = K.IDS.indexOf(CUR) + d; if (k >= 0 && k < K.IDS.length) read(K.IDS[k]); else if (k >= K.IDS.length) finish(); };
 
 /* ---------- الواجهة الرئيسية للجلسة ---------- */
-async function home() {
+async function home(bk = false) {
   V = "home";
   const x = await K.mySlot().catch(() => null), at = x ? K.atOf(x, x.s) : 0, dl0 = at ? Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY) : null, dl = dl0 == null ? null : Math.max(0, dl0); // أيام تقويم (مو ساعات/24)
   const left = K.IDS.filter((i) => !done(i)), per = dl ? Math.ceil(left.length / Math.max(1, dl - 1)) : left.length;
@@ -153,12 +165,12 @@ async function home() {
     <h3 class="sm-h">🗺️ المسار</h3>${path()}
     <h3 class="sm-h">🧰 الأدوات</h3>
     <div class="sm-tools">${[["mock", "🎯", "امتحان تجريبي"], ["cards", "🃏", "بطاقات"], ["quick", "⚡", "أسئلة سريعة"], ["pics", "🖼️", "صور السلايدات"], ["ask", "🤖", "اسأل المساعد"], ["info", "📋", "تفاصيل الامتحان"]].map(([k, i, t]) => `<button data-tool="${k}"><i>${i}</i><span>${t}</span></button>`).join("")}</div>
-  </section>`, "");
+  </section>`, "", "home", bk === true);
   $("#sm-go", R).onclick = () => { if (!RUN && D.pom && !CYC) toggleRun(); read(nx); };
   const w = $("#sm-weak", R); if (w) w.onclick = () => read(weak[0]);
   $$("[data-pom]", R).forEach((b) => (b.onclick = () => { D.pom = +b.dataset.pom; CYC = 0; RUN = false; sv(); $$("[data-pom]", R).forEach((x) => x.classList.toggle("on", x === b)); drawTimer(); }));
   bindPath();
-  $$("[data-lab]", R).forEach((b) => (b.onclick = () => import("./studylab.js").then((m) => m.openLab(b.dataset.lab, K, { sd: D, read: (i) => read(i), onExit: () => { if (R && V === "home") home(); } }))));
+  $$("[data-lab]", R).forEach((b) => (b.onclick = () => import("./studylab.js").then((m) => m.openLab(b.dataset.lab, K, { sd: D, read: (i) => read(i), onExit: () => { if (R && V === "home") home(true); } }))));
   $$("[data-tool]", R).forEach((b) => (b.onclick = () => { const t = b.dataset.tool; ({ mock: () => K.open("train", "mock"), cards: () => K.open("train", "cards"), quick: () => K.open("train", "quick"), pics: () => K.open("pics"), ask: () => K.open("ask"), info: () => K.open("info") })[t](); }));
 }
 function path() {
@@ -169,7 +181,7 @@ const bindPath = () => $$("[data-rd]", R).forEach((b) => (b.onclick = () => read
 
 /* ---------- قراءة طفيلي ---------- */
 function read(i) {
-  if (!R) return; V = "read"; CUR = i; SESS.seen.add(i); persist();
+  if (!R) return; const bk = CUR === i && (V === "read" || V === "break"); V = "read"; CUR = i; SESS.seen.add(i); persist();
   const p = K.P(i), lab = K.labOf(i), k = K.IDS.indexOf(i), rc = D.recall, r = D.rec[i] || {};
   st(`<article class="sm-rd">
     <div class="sm-rh"><span class="sm-chip" dir="ltr">Lab ${lab.n} · ${esc(lab.t)}</span><span class="sm-muted">${k + 1} من ${K.IDS.length}</span></div>
@@ -189,7 +201,7 @@ function read(i) {
     <div class="sm-end"><button class="sm-btn ${D.flag[i] ? "on" : ""}" id="sm-fl">⭐ ${D.flag[i] ? "شيلها من المراجعة" : "خليها للمراجعة"}</button>
       <button class="sm-cta" id="sm-dn">${done(i) ? (k + 1 < K.IDS.length ? "التالي ‹" : "إنهاء الجلسة") : `✓ خلصته${k + 1 < K.IDS.length ? " — التالي ‹" : ""}`}</button></div>
   </article>`,
-  `<button id="sm-pv" ${k ? "" : "disabled"}>›<small>السابق</small></button><button id="sm-hm">🗺️<small>المسار</small></button><button id="sm-rc" class="${rc ? "on" : ""}">🧠<small>استذكار</small></button><button id="sm-ask">🤖<small>اسأل</small></button><button id="sm-nx">‹<small>${k + 1 < K.IDS.length ? "التالي" : "إنهاء"}</small></button>`);
+  `<button id="sm-pv" ${k ? "" : "disabled"}>›<small>السابق</small></button><button id="sm-hm">🗺️<small>المسار</small></button><button id="sm-rc" class="${rc ? "on" : ""}">🧠<small>استذكار</small></button><button id="sm-ask">🤖<small>اسأل</small></button><button id="sm-nx">‹<small>${k + 1 < K.IDS.length ? "التالي" : "إنهاء"}</small></button>`, "r:" + i, bk);
   strip(i);
   const setRc = (v) => { D.recall = v; sv(); read(i); };
   $$("[data-rc]", R).forEach((b) => (b.onclick = () => setRc(b.dataset.rc === "1")));
@@ -201,7 +213,7 @@ function read(i) {
   $("#sm-nt", R).oninput = (e) => { D.notes[i] = e.target.value; clearTimeout(read.nt); read.nt = setTimeout(sv, 400); };
   $("#sm-fl", R).onclick = () => { D.flag[i] = !D.flag[i]; sv(); read(i); };
   $("#sm-dn", R).onclick = () => { if (!done(i)) { K.upd((s) => { s.done[i] = true; }); SESS.done.add(i); K.refresh(); if (K.IDS.every(done)) toast("🎉 خلصت كل الطفيليات! هسة وقت التجريبي"); } nav(1); };
-  $("#sm-pv", R).onclick = () => nav(-1); $("#sm-nx", R).onclick = () => nav(1); $("#sm-hm", R).onclick = home;
+  $("#sm-pv", R).onclick = () => nav(-1); $("#sm-nx", R).onclick = () => nav(1); $("#sm-hm", R).onclick = () => home(true);
   $("#sm-ask", R).onclick = () => $(".sm-ai", R).scrollIntoView({ behavior: "smooth", block: "start" });
   $$("[data-ai]", R).forEach((b) => (b.onclick = () => aiAsk(i, b.dataset.ai, b)));
   $("#sm-qs", R).onclick = () => miniQuiz(i);
@@ -281,7 +293,7 @@ function finish() {
     ${weak.length ? `<p class="sm-muted">⭐ للمراجعة: <span dir="ltr">${weak.map((i) => esc(K.P(i).n)).join(" · ")}</span></p><button class="sm-cta" id="sm-wc">🃏 بطاقات للطفيليات الضعيفة</button>` : ""}
     <button class="sm-cta" id="sm-mk">🎯 الامتحان التجريبي</button><button class="sm-btn" id="sm-bk">🗺️ رجوع للمسار</button></section>`, "");
   const wc = $("#sm-wc", R); if (wc) wc.onclick = () => K.cardsFor(weak);
-  $("#sm-mk", R).onclick = () => K.open("train", "mock"); $("#sm-bk", R).onclick = home;
+  $("#sm-mk", R).onclick = () => K.open("train", "mock"); $("#sm-bk", R).onclick = () => home(true);
 }
 
 /* ---------- الإعدادات ---------- */

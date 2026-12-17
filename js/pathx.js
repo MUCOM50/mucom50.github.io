@@ -216,7 +216,7 @@ const whenTxt = (x) => (x ? [`${DAYS[new Date(x.at).getDay()]} <bdi dir="ltr">${
    كلشي ينفتح صفحة كاملة بمكانه — ولا ورقة منبثقة: «دفتر أغلاطي» يترسم جوّا الخانة (MB.render)، والملزمة تنفتح بـ«دفتري» مباشرة.
    زر الرجوع بالتلفون (overlay.js) يرجع صفحة وحدة ← جذر التبويب ← «الرئيسية» ← يسد الخانة.
    الجلسات (Spot، البطاقات، Short essay، «هاي لو هاي؟»، الورقة) تشيل التبويبات وتاخذ الشاشة كلها (focus). */
-let D = null, R = null, EX = null, VN = 0, TM = null, APP = null, OV = null, CLOSING = false, TAB = "home", CUR = null;
+let D = null, R = null, EX = null, VN = 0, TM = null, APP = null, OV = null, CLOSING = false, TAB = "home", CUR = null, STK = [];
 const SCR = {}, OLD = { drill: "essay", weak: "wrong", labs: "study", past: "com" };   // روابط قديمة (بطاقة الرئيسية القديمة، «شنو الجديد»)
 const TABS = [["home", "الرئيسية"], ["study", "ادرس"], ["test", "اختبر"], ["exam", "امتحن"]];
 const TABOF = { lab: "study", learn: "study", cmp: "study", hand: "study", find: "study", wrong: "test", book: "test", more: "test", plan: "exam", info: "exam" };   // Commons وصفحاتها تنفتح من أكثر من تبويب: التبويب يبقى نفسه
@@ -251,7 +251,7 @@ function reg() { OV = onBack; overlay(OV); }
 function closeApp() { if (!APP) return; if (OV) { CLOSING = true; ovBack(OV); } else teardown(); }
 export function close() { closeApp(); }
 function teardown() {
-  CLOSING = false; OV = null; stopT(); VN++; CUR = null; SPK.stop(); NP.hide();
+  CLOSING = false; OV = null; stopT(); VN++; CUR = null; STK = []; SPK.stop(); NP.hide();
   const a = APP; APP = null; R = null;
   document.body.classList.remove("pxapp-on");
   if (!document.querySelector("#sheet-root.open")) { document.body.classList.remove("locked"); if (!document.body.classList.contains("study-on")) document.documentElement.classList.remove("locked"); }
@@ -261,7 +261,7 @@ function teardown() {
 export async function open(id = "path1", to = "") {
   const fresh = !APP;
   shell();
-  if (fresh || !D || D.id !== id) { CUR = null; R.innerHTML = `${rootBar()}<div class="pa-load"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`; }
+  if (fresh || !D || D.id !== id) { CUR = null; STK = []; R.innerHTML = `${rootBar()}<div class="pa-load"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`; }
   const [d, ex] = await Promise.all([load(id).catch(() => null), examCtx(id).catch(() => null)]);
   if (!R || !R.isConnected) return;
   D = d; EX = ex;
@@ -280,18 +280,39 @@ function tabGo(k, tap = false) {
   ROOTS[k]();
 }
 // صفحة: o.root = جذر تبويب (يرجع لمكان التمرير)، o.focus = جلسة (التبويبات تختفي والشاشة كلها إلها)
+// 🔙 الرجوع يرجّع لنفس المكان (حسن 17/12: «من ادوس رجوع… يرجعني لبداية الصفحة»): STK = الصفحات اللي طلعنا منها لقدّام (مفتاحها + مكان التمرير)،
+// وأي صفحة تنرسم ومفتاحها بالكومة (سهم الرجوع، رجوع التلفون، أو زر «رجوع» بآخر الجلسة) ترجع لمكانها. نفس الصفحة تنرسم من جديد، أو جلسة (focus) = من فوگ.
+const sigOf = () => { const t = R.firstElementChild && R.firstElementChild.classList.contains("stn-bar") && $(":scope > span", R.firstElementChild); return t ? `${t.textContent}|${[...R.children].slice(1, 3).map((e) => e.tagName + "." + (e.classList[0] || e.id || "")).join(",")}` : ""; };
 function view(html, back = home, dark = false, o = {}) {
   if (!R) return;
   stopT(); VN++;
   if (CUR && CUR.root) SCR[CUR.root] = R.scrollTop;
+  const was = CUR && !CUR.root && !CUR.f && CUR.sig ? { sig: CUR.sig, top: R.scrollTop } : null;
   R.innerHTML = html;
-  CUR = { back: o.root ? null : back, root: o.root || "" };
+  const sig = o.root || o.focus ? "" : sigOf();   // الجلسات (focus) دايماً من فوگ وما تنحفظ
+  CUR = { back: o.root ? null : back, root: o.root || "", sig, f: !!o.focus };
   if (o.root) setTab(o.root);
   APP.classList.toggle("focus", !!o.focus);
-  R.scrollTop = o.root ? SCR[o.root] || 0 : 0;
+  let top = o.root ? SCR[o.root] || 0 : 0;
+  if (o.root) STK = [];
+  else {
+    if (was && was.sig !== sig) { const j = STK.findIndex((x) => x.sig === was.sig); if (j >= 0) STK.length = j; STK.push(was); if (STK.length > 30) STK.shift(); }
+    const i = sig ? STK.findIndex((x) => x.sig === sig) : -1;
+    if (i >= 0) { top = STK[i].top; STK.length = i; }
+  }
+  R.scrollTop = top; if (top) late(top);
   APP.classList.toggle("scrolled", R.scrollTop > 6);
   const bk = $(".stn-back", R); if (bk) bk.onclick = () => (back || home)();
   R.classList.remove("pa-in"); void R.offsetWidth; R.classList.add("pa-in");
+}
+// المكان يثبت لحد ما الصفحة تستقر: الصور تنحمّل كلها (حتى اللي فوگ المكان) ونرجّعه بعد كل صورة — إلا إذا الطالب لمس أو طلع منها
+function late(top) {
+  const v = VN, r = R, t0 = performance.now(), U = ["touchstart", "wheel", "pointerdown"]; let user = false;
+  r.querySelectorAll('img[loading="lazy"]').forEach((i) => (i.loading = "eager"));
+  const mark = () => { user = true; }, off = () => { r.removeEventListener("load", fix, true); U.forEach((e) => r.removeEventListener(e, mark)); };
+  const fix = () => { if (v !== VN || user || R !== r) return off(); r.scrollTop = top; if (performance.now() - t0 > 3000) off(); };
+  r.addEventListener("load", fix, true); U.forEach((e) => r.addEventListener(e, mark, { passive: true }));
+  requestAnimationFrame(fix); setTimeout(fix, 400); setTimeout(off, 3100);
 }
 const NPB = `<button type="button" class="pa-np" aria-label="ورقة الملاحظات" title="ورقة الملاحظات">${NP.PEN}</button>`;   // ✏️ بكل شريط بالخانة
 const bar = (title, right = "") => `<div class="stn-bar"><button type="button" class="stn-back" aria-label="رجوع">${I.back}</button><span>${plain(title)}</span>${right !== "" ? `<b>${right}</b>` : ""}${NPB}</div>`;
