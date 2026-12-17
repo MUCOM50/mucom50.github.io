@@ -958,7 +958,12 @@ def j_brain(B, ctx):
     p.js("localStorage.setItem('mucom50.brainKey', 'A'.repeat(43)); 1"); p.goto("/brain/")
     p.wait("document.body.dataset.st === 'kid'", 15, "مفتاح غلط ما طلّع رسالة"); p.errors("العقل بمفتاح غلط")
     p.click("#note #forget", "«انسَ المفتاح»"); p.wait("document.body.dataset.st === 'watch' && !localStorage.getItem('mucom50.brainKey')", 10, "«انسَ المفتاح» ما رجّع المشاهدة")
-    q = Page(B, ctx); login(q, "rep"); q.click('[data-tab="admin"]', "الإدارة"); view_ready(q, "الإدارة")
+    q = Page(B, ctx); login(q, "rep"); q.pump(0.6)
+    # 🧠 زر العقل بصف الأدوات: بالرئيسية بس (مكان «رجوع»)، ويفتح /brain/
+    if not q.js("(() => { const b = document.querySelector('#t-brain'); return !!b && !b.hidden && b.offsetParent !== null && b.getAttribute('href') === 'brain/'; })()"): raise TrialError("زر «عقل المنصة» ما طلع بصف الأدوات بالرئيسية")
+    q.no_scroll("الرئيسية ويا زر العقل"); q.shot("brain_home")
+    q.click('[data-tab="admin"]', "الإدارة"); view_ready(q, "الإدارة"); q.pump(0.3)
+    if q.js("(() => { const b = document.querySelector('#t-brain'); return !!b && !b.hidden; })()"): raise TrialError("زر العقل بقى بصف الأدوات برّا الرئيسية")
     K2 = "B" * 43; q.js(f"(async () => {{ const st = await import('/js/state.js'); localStorage.removeItem('mucom50.brainKey'); st.S.profile.brainKey = '{K2}'; return 1; }})()")   # المفتاح اللي يكتبه العقل بحسابه
     q.click('[data-sec="brain"]', "قسم «🧠 العقل» بالإدارة"); q.wait("document.querySelector('#view #brn-ask') && document.querySelector('#view a[href=\"/brain/\"]')", 10, "قسم العقل ما انفتح")
     if q.js("localStorage.getItem('mucom50.brainKey')") != K2: raise TrialError("مفتاح العقل اللي بالحساب ما انحفظ بالتلفون")

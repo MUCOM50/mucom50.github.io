@@ -3080,6 +3080,8 @@ html[data-skin=babylon] .xmhub{background:linear-gradient(180deg,rgba(8,16,36,.3
 
 /* ✍️ «دفتري» بالهيدر — بكل الصفحات */
 .top-tools>.ink-tool{flex:none;padding:10px 12px}
+/* 🧠 «عقل المنصة» بصف الأدوات — الرئيسية بس (app.js updBack)، بلا ألوان ثابتة (يتبع الشكل) */
+.top-tools>.brain-tool{flex:none;padding:10px 11px;text-decoration:none;color:var(--ink)}.brain-tool svg{display:block}.top-tools>.brain-tool[hidden]{display:none}
 .ink-tool .ink-ic{display:block;flex:none}
 @media (max-width:520px){.top-tools>.ink-tool span{display:none}.top-tools>.ink-tool{padding:0 12px}}
 .zx-rooms .zx-ink i svg{display:block}

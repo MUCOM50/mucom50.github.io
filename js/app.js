@@ -16,6 +16,9 @@ import { initSkin, skinToggle, bindSkinToggle, fillArt, skinNow, maybeGate } fro
 import { openSearch, openAssistant } from "./ai.js";
 // 🔷 شعار Gemini الرسمي من سيرفرات Google نفسها (مو مرسوم هنا) — وإذا ما حمّل (بدون نت): يرجع رمز البريق
 const GEMINI_LOGOS = ["https://www.gstatic.com/images/branding/productlogos/gemini_2025/v1/web-24dp/logo_gemini_2025_color_2x_web_24dp.png", "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg"], GEMINI_LOGO = GEMINI_LOGOS[0];
+// 🧠 «عقل المنصة» بصف الأدوات (حسن 17/12: «ضيف زر العقل بالشاشة الرئيسية بصف دفتري… بدون نشره للطلاب او ابلاغهم») — الرئيسية بس (مكان «رجوع»)،
+//    وبلا «شنو الجديد» ولا تبليغ. يفتح /brain/: الطالب «مشاهدة بس»، وحسن وأحمد النسخة الكاملة (المفتاح بحسابهم).
+const BRAIN_IC = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.2a3 3 0 0 0-5.5-1.4A3 3 0 0 0 4 7.5a3.3 3.3 0 0 0 .6 5.7A3.2 3.2 0 0 0 7.9 18a2.9 2.9 0 0 0 4.1 1.3"/><path d="M12 5.2a3 3 0 0 1 5.5-1.4A3 3 0 0 1 20 7.5a3.3 3.3 0 0 1-.6 5.7A3.2 3.2 0 0 1 16.1 18a2.9 2.9 0 0 1-4.1 1.3"/><path d="M12 5.2v14.1"/><path d="M8.4 9.3c1.1.2 1.9 1 2.1 2.1M15.6 9.3c-1.1.2-1.9 1-2.1 2.1M7.6 14.2c.9-.4 1.9-.3 2.7.3M16.4 14.2c-.9-.4-1.9-.3-2.7.3"/></svg>`;
 // ✍️ شعار «دفتري»: دفتر بحلقات + قلم حبر يكتب — على زر ذهبي
 const INK_LOGO = `<svg class="ink-ic" viewBox="0 0 26 26" width="24" height="24" aria-hidden="true"><rect x="5" y="3" width="13.5" height="19.5" rx="2.6" fill="#FFF9EC" stroke="#3A2D20" stroke-width="1.5"/><path d="M3.3 7.8h3.4M3.3 12.7h3.4M3.3 17.6h3.4" stroke="#3A2D20" stroke-width="1.8" stroke-linecap="round"/><path d="M9 8.7h6M9 11.8h4.3" stroke="#C9A35C" stroke-width="1.35" stroke-linecap="round"/><path d="M8.7 18.4c1.5-1.7 2.6.8 4-.6" fill="none" stroke="#9B2C3B" stroke-width="1.6" stroke-linecap="round"/><path d="M21.5 6.8l2.5 2.5-8.8 8.8-3.4.9.9-3.4z" fill="#2E2822"/><path d="M20 8.3l2.5 2.5" stroke="#E9C46A" stroke-width="1.3"/><path d="M12.9 16.2l1.7 1.7" stroke="#FFF9EC" stroke-width=".9" stroke-linecap="round"/></svg>`;
 import { renderBank, bankHome } from "./qbank.js";
@@ -452,7 +455,7 @@ function viewShell() {
       <div class="top-tools">
         <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
         ${S.guest ? "" : `<button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
-        <button class="tool ai-tool gem" id="t-ai" aria-label="المساعد الذكي — Gemini" title="المساعد الذكي (Gemini)"><img class="gem-logo" src="${GEMINI_LOGO}" alt="Gemini" width="24" height="24" decoding="async" referrerpolicy="no-referrer"></button>${p.status === "approved" || isStaff() ? `<a class="tool hx-tool" id="t-hx" href="hx/" aria-label="Hx50 — تدريب الهستري"><img src="hx/logo.png" alt="Hx50" height="15"></a>` : ""}<button class="tool ink-tool" id="t-ink" aria-label="دفتري — الكتابة على الملازم والدفاتر" title="دفتري">${INK_LOGO}<span>دفتري</span></button>`}
+        <button class="tool ai-tool gem" id="t-ai" aria-label="المساعد الذكي — Gemini" title="المساعد الذكي (Gemini)"><img class="gem-logo" src="${GEMINI_LOGO}" alt="Gemini" width="24" height="24" decoding="async" referrerpolicy="no-referrer"></button>${p.status === "approved" || isStaff() ? `<a class="tool hx-tool" id="t-hx" href="hx/" aria-label="Hx50 — تدريب الهستري"><img src="hx/logo.png" alt="Hx50" height="15"></a>` : ""}<button class="tool ink-tool" id="t-ink" aria-label="دفتري — الكتابة على الملازم والدفاتر" title="دفتري">${INK_LOGO}<span>دفتري</span></button>${p.status === "approved" || isStaff() ? `<a class="tool brain-tool" id="t-brain" href="brain/" aria-label="عقل المنصة" title="عقل المنصة">${BRAIN_IC}</a>` : ""}`}
         <button class="tool top-help" id="t-help" aria-label="تعليمات">؟</button>
         <button class="tool top-ref" id="t-ref" aria-label="تحديث"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
       </div>
@@ -493,6 +496,7 @@ function bindShell() {
   const tg = $("#t-g"); if (tg) tg.onclick = openGoogle;
   const tm = $("#t-mu"); if (tm) tm.onclick = () => import("./ambient.js").then((m) => m.panel());
   const tk = $("#t-ink"); if (tk) tk.onclick = () => import("./reader.js").then((m) => m.openLibrary()); // ✍️ «دفتري» من أي صفحة
+  const tb = $("#t-brain"); if (tb) tb.onclick = (e) => { if (needNet("عقل المنصة")) e.preventDefault(); }; // 🧠 صفحته من GitHub: تحتاج نت
   $("#t-me").onclick = () => { if (S.tab !== "me") { NAV.push(S.tab); try { history.pushState({ tab: "me" }, ""); } catch {} } S.tab = "me"; $$("[data-tab]").forEach((x) => x.classList.toggle("on", x.dataset.tab === "me")); renderTab(); scrollTo(0, 0); };
   $("#t-ai").onclick = () => openAssistant();
   const gl = $("#t-ai .gem-logo"); if (gl) { let k = 0; const fb = () => { if (!gl.isConnected) return; if (++k < GEMINI_LOGOS.length) gl.src = GEMINI_LOGOS[k]; else gl.outerHTML = icon.spark; }; gl.onerror = fb; if (gl.complete && !gl.naturalWidth) fb(); }
@@ -576,7 +580,7 @@ addEventListener("popstate", () => {
     updBack();
   }, 0);
 });
-function updBack() { const b = $("#t-back"); if (b) b.hidden = !canBack(); }
+function updBack() { const b = $("#t-back"); if (b) b.hidden = !canBack(); const br = $("#t-brain"); if (br) br.hidden = !!(b && !b.hidden); }   // 🧠 بالرئيسية بس (مكان «رجوع»)
 addEventListener("navchange", updBack);
 
 function renderTab() {
