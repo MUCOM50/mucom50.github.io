@@ -89,6 +89,10 @@ if os.path.exists(os.path.join(ROOT, "sw.js")):
     for f in sorted(shell):
         if f.endswith("/") or "?" in f: continue
         if not os.path.exists(os.path.join(ROOT, f)): bad(f"sw.js: بقائمة SHELL ملف مو موجود «{f}» — تثبيت الـ service worker يفشل")
+    # ⚡ التجهيز وقت الفراغ (app.js WARM_JS): كل ملف بالقائمة لازم موجود
+    w = re.search(r"const WARM_JS = \[(.*?)\];", src("js/app.js"))
+    for f in (re.findall(r"\"([a-z0-9]+)\"", w.group(1)) if w else []):
+        if not os.path.exists(os.path.join(ROOT, "js", f + ".js")): bad(f"app.js: WARM_JS بيها ملف مو موجود «js/{f}.js» — شيله أو صحّح اسمه")
 
 # 3ب) تعارض أسماء الكلاسات بـ styles.css (عطل 7/12: جذر القارئ «.rd» چان طبقة بحجم الشاشة، ونفس الاسم لشارة «النص كامل» بالتبليغات ← دائرة رمادية فوق الرئيسية)
 #     إذا كلاس وحده (‎.x‎) يغطي الشاشة (position fixed/absolute + inset/top…:0)، وبنفس الوقت اكو قاعدة ‎.y .x‎ تستهدفه بسياق ثاني ← غالباً شغلتين بنفس الاسم

@@ -539,6 +539,9 @@ document.addEventListener("click", (e) => { const b = e.target.closest && e.targ
 /* ---------- ⚡ الزون: بوابة الدخول — الشاشة تظلم بدائرة من الزر، الاسم ينبض، وبعدين تنفتح الخانة بعالمها ---------- */
 function zonePortal(from) {
   if (document.querySelector(".zp") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // ⚡ (حسن 17/12: «ما اريد اي تأخير بأي زر») البوابة الكاملة (ثانيتين) أول دخول باليوم بس، وبعدها الزون ينفتح على طول
+  const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+  try { if (localStorage.getItem("mucom50.zpDay") === day) return; localStorage.setItem("mucom50.zpDay", day); } catch {}
   const r = from && from.getBoundingClientRect ? from.getBoundingClientRect() : null;
   const el = document.createElement("div"); el.className = "zp"; el.setAttribute("aria-hidden", "true");
   el.style.setProperty("--x", `${r ? r.left + r.width / 2 : innerWidth / 2}px`);
@@ -591,7 +594,24 @@ function inkFit() {
 addEventListener("resize", inkFit); if (document.fonts) document.fonts.ready.then(inkFit).catch(() => {});
 addEventListener("navchange", updBack);
 
+// ⚡ الملفات الثقيلة (الزون، دفتري، دراستي، المساعد) تتحمّل وتتجهّز وقت ما التلفون فاضي — modulepreload: تحميل وتجهيز بلا تشغيل،
+//    من كاش التلفون (sw.js) بلا نت ولا قراءات Firebase — فأول ضغطة ما تنطرها (حسن 17/12: «ما اريد اي تأخير بأي زر»).
+//    ملف ورا ملف (كل واحد بلحظة فراغ): ضغطة بنص التجهيز تنطر ملف واحد بالكثير. ملف هنا يتبدل اسمه = حدّث القائمة (sitecheck يفحصها)
+const WARM_JS = ["zicons", "zlab", "zeve", "mine", "studylab", "zgame", "studio", "inkdb", "inkgeo", "inkpdf", "inklib", "reader", "mysubjects", "lecai"];
+let WARM = false;
+function warm() {
+  if (WARM || !S.user || S.guest) return; WARM = true;
+  const L = WARM_JS.slice(), idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+  const next = () => idle(() => {
+    const f = L.shift(), l = document.createElement("link");
+    if (f) { l.rel = "modulepreload"; l.href = `js/${f}.js`; l.onload = l.onerror = next; }
+    else { l.rel = "preload"; l.as = "style"; l.href = "ink.css"; }
+    document.head.appendChild(l);
+  }, { timeout: 3000 });
+  setTimeout(next, 1500);
+}
 function renderTab() {
+  if (S.tab === "feed") warm();
   document.body.className = document.body.className.replace(/\btab-\w+/g, "").trim() + " tab-" + S.tab;
   { const tm = document.getElementById("t-me"); if (tm) tm.classList.toggle("on", S.tab === "me"); }
   zoneTheme(S.tab === "study");

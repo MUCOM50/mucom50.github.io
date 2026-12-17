@@ -1784,6 +1784,10 @@ def j_zone(B, ctx):
     def out():   # يسد الزون الكامل
         p.js("(() => { const x = document.querySelector('#study #st-x'); if (x) x.click(); return 1; })()"); p.wait("!document.querySelector('#study')", 6, "الزون الكامل ما انسد")
     p.click('[data-tab="study"]'); view_ready(p, "الزون")
+    # ⚡ (حسن 17/12: «ما اريد اي تأخير بأي زر») البوابة الكاملة أول دخول باليوم بس — الدخول الثاني على طول
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.click('[data-tab="study"]')
+    if p.js("!!document.querySelector('.zp')"): raise TrialError("بوابة الزون طلعت مرة ثانية بنفس اليوم — لازم أول دخول باليوم بس")
+    view_ready(p, "الزون")
     if p.count("#view [data-zt]") != 4 or p.count("#view #zx-rank") or p.count('#view [data-zt="me"]'): raise TrialError("أقسام الزون لازم 4 (اليوم · ادرس · راجع · الجزيرة) بلا زر رتبة")
     p.wait("document.querySelector('#zx-ms #zx-go')", 10, "«المهمة الجاية» ما طلعت"); p.no_scroll("الزون «اليوم»")
     p.click("#zx-me", "سطر وقتك ورتبتك")

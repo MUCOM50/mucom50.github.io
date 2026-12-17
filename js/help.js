@@ -101,7 +101,7 @@ const seenKey = (k) => "mucom50.help." + k + "." + (S.user?.uid || "x");
 export function openHelp(k = S.tab) {
   if (!H[k]) k = "feed";
   document.querySelector(".hlp-pop")?.remove();
-  const b = openSheet(`<div class="hlp"></div>`, "full");
+  const b = openSheet(`<div class="hlp"><div class="skel"></div></div>`, "full");   // ⚡ الورقة تطلع فوراً، والتعليمات بالإطار الجاي
   const draw = (key) => {
     const h = H[key];
     $(".hlp", b).innerHTML = `${S.user && !S.guest ? `<button class="hlp-new" type="button" id="hlp-new">🆕 <b>شنو الجديد بالمنصة؟</b><small>الأدوات اللي انضافت هالأيام — كل وحدة بضغطة</small></button>` : ""}<div class="chips hlp-tabs">${KEYS.map((x) => `<button class="chip ${x === key ? "on" : ""}" data-h="${x}">${H[x].i} ${H[x].n}</button>`).join("")}</div>
@@ -112,7 +112,7 @@ export function openHelp(k = S.tab) {
     const nw = $("#hlp-new", b); if (nw) nw.onclick = () => import("./whatsnew.js").then((m) => m.open());
     b.scrollTop = 0;
   };
-  draw(k);
+  requestAnimationFrame(() => setTimeout(() => { if (b.isConnected) draw(k); }, 0));
   try { localStorage.setItem(seenKey(k), "1"); } catch {}
 }
 

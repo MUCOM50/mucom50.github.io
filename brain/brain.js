@@ -152,7 +152,9 @@ function Scene(cv, labels, onPick) {
     const a = performance.now(); draw(t); slow = slow * 0.95 + (performance.now() - a) * 0.05; if (slow > 22 && !low) low = true;
     if (!RM || drag || pulses.length || sweep >= 0 || fires.length) req();
   }
-  function req() { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
+  let seen = true;   // ⚡ المجسم يوگف إذا نزلت للقوائم وطلع برّا الشاشة، ويرجع وقت يبين
+  if ("IntersectionObserver" in window) new IntersectionObserver((L) => { seen = L[0].isIntersecting; if (seen) req(); }).observe(cv);
+  function req() { if (!raf && !document.hidden && seen) raf = requestAnimationFrame(frame); }
   cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; vel = 0; });
   addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x; drag.x = e.clientX; ry -= dx * 0.0075; vel = -dx * 0.25; req(); });
   const up = (e) => { if (!drag) return; const moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0); drag = null;

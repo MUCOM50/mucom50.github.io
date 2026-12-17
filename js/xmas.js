@@ -100,7 +100,7 @@ export function shell() {
   armMidnight();
   if (!on) return clear();
   const top = $(".top"); if (!top) return;
-  if (!$(".xm-lights", top)) top.insertAdjacentHTML("beforeend", lightsHtml(top.clientWidth || innerWidth));
+  if (!$(".xm-lights", top)) { top.insertAdjacentHTML("beforeend", lightsHtml(top.clientWidth || innerWidth)); offscreen($(".xm-lights", top)); }
   const c = $(".top-center", top), img = c && $(".logo-img", c);
   if (img && !$(".xm-holly", c)) {
     c.insertAdjacentHTML("beforeend", HOLLY);
@@ -108,6 +108,13 @@ export function shell() {
     if (img.complete) place(); else img.addEventListener("load", place, { once: true });
     if ("ResizeObserver" in window) new ResizeObserver(place).observe(c);
   }
+}
+// ⚡ (حسن 17/12) الزينة المتحركة توگف إذا طلعت برّا الشاشة (نزل للتحت) وترجع وقت ترجع تبين
+let IO = null;
+function offscreen(el) {
+  if (!el || !("IntersectionObserver" in window)) return;
+  IO = IO || new IntersectionObserver((L) => L.forEach((e) => e.target.classList.toggle("xm-off", !e.isIntersecting)));
+  IO.observe(el);
 }
 function clear() { document.body.classList.remove("xmas"); $$(".xm-lights, .xm-holly, #xm-card, .xm-zsnow, .xm-lsnow, .xm-lg").forEach((e) => e.remove()); }
 

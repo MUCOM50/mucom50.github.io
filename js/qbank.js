@@ -20,6 +20,12 @@ export const bundleId = (subj, kind, sec) => `${subj}__${kind}__${String(sec || 
 export async function getIndex(force = false) {
   const c = LS("mucom50.qidx");
   if (c && (isOff() || (!force && Date.now() - c.t < TTL / 3))) return c.d;
+  // ⚡ (حسن 17/12) النسخة المحفوظة تطلع فوراً، والجديدة تنجاب بالخلفية (نفس القراءة اللي چانت) وترسم إذا تغيّرت وهو بعده بواجهة البنك
+  if (c && !force) { if (!IDXP) IDXP = fetchIndex(c, false).then((d) => { IDXP = null; if (JSON.stringify(d) !== JSON.stringify(c.d) && V && V.isConnected && S.tab === "qbank" && !nav.subj) renderBank(V); }).catch(() => (IDXP = null)); return c.d; }
+  return fetchIndex(c, force);
+}
+let IDXP = null;
+async function fetchIndex(c, force) {
   const d = (!force && (await import("./static.js").then((m) => m.staticQIndex()).catch(() => null))) || (await S.api.get("qbank/_index").catch(() => null));
   if (!d || !d.subjects) return c ? c.d : { subjects: {} };
   LS("mucom50.qidx", { t: Date.now(), d }); return d;
