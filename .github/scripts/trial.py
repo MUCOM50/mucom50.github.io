@@ -804,6 +804,9 @@ def j_decode(B, ctx):
     if g.get("s") != "ok" or not g.get("due"): raise TrialError(f"«✓ فهمتها» ما انحفظت ويا موعد الاسترجاع: {g}")
     p.click('.dc .dc-pg [data-a="orig"]', "«📄 الأصل»")
     p.wait("document.querySelector('.dc-orig canvas') && !document.querySelector('.dc-orig canvas').hidden", 20, "الصفحة الأصلية ما انرسمت")
+    # pdf.js يرسم حرف حرف: لوحة ترث RTL من الشاشة العربية ترسم كل حرف من يمينه فالحروف تتباعد وتتراكب (17/12)
+    if p.js("[...document.querySelectorAll('.dc-orig canvas, .dc .dc-fig canvas')].some((c) => getComputedStyle(c).direction !== 'ltr')"):
+        raise TrialError("صفحة الملزمة بـ DECODE ترث RTL — الحروف راح تتباعد (لازم direction:ltr على اللوحة)")
     p.click(".dc-orig [data-x]", "سد الأصل"); p.wait("!document.querySelector('.dc-orig')", 8, "الصفحة الأصلية ما انسدت")
     p.click('.dc .dc-pg [data-a="q"]', "«❓ أسئلة الصفحة»"); p.wait("document.querySelector('.dc .dc-pq .dc-q')", 8, "أسئلة الصفحة ما طلعت")
     p.click('.dc .dc-pq [data-o="0"]', "خيار غلط")
