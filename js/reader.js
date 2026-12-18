@@ -137,6 +137,16 @@ export function openHandout(l, url, label = "", ctx = {}) {
   const key = "d:" + fid, title = l.title || label || "الملزمة";
   return open({ key, kind: "handout", title, sub: [ctx.subjName, label].filter(Boolean).join(" · "), url, lecId: l.id, subj: ctx.subjName || "", page: +ctx.page || 0, load: handoutLoader(key, fid, title, ctx.staff) });   // page: «📄 ص N» من المساعد (ai.js)
 }
+// 📚 PDF من مصدر ثاني (ملفات الطلاب بخانة الامتحان — pathx.openXF): load يرجّع البايتات أول مرة، وبعدين من التلفون مثل الملازم
+export function openPdf({ key, title, sub = "", subj = "", page = 0, load }) {
+  return open({ key, kind: "handout", title, sub, url: "", lecId: "", subj, page: +page || 0, load: async (onP) => {
+    const c = await cached(key); if (c) return c;
+    const bytes = await load(onP);
+    if (!X.isPdf(bytes)) throw Object.assign(new Error("notpdf"), { notpdf: true });
+    await keepPdf(key, bytes, title); DB.setMeta(key, { local: true, size: bytes.length });
+    return bytes;
+  } });
+}
 export function openNotebook(l, ctx = {}) {
   return open({ key: "nb:" + l.id, kind: "notebook", title: l.title || "دفتري", sub: ["دفتر المحاضرة", ctx.subjName].filter(Boolean).join(" · "), lecId: l.id, subj: ctx.subjName || "", paper: "lined" });
 }

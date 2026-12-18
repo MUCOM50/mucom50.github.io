@@ -83,6 +83,7 @@
    - `python3 tools/exam/seal.py <payload.json>` يكتب `.github/import/qbank.enc`، والـ push يشغّل qimport.
    - العمليات: `px` (المحتوى) و`scopes` (مادة الامتحان ويا `px: <id>` و`note` و`fmt`). شكلها بـ `.github/scripts/qimport.py`.
    - بعد ما ينجح: commit «🧹» يشيل الـ enc.
+   - 📚 ملف من الطلاب (PDF) للخانة: `python3 tools/exam/xfile.py <pdf> --px <id> --id <اسم> --t "العنوان" --s "اسم قصير" --pg <مختبر>=<صفحة>,…` (يصغّر الصور ويشفّره ← `__/c/xf/<اسم>.bin`، ويختم `xf` بـ`qbank.enc`). ارفع الكود والـ `.bin` أول وبعد ما ينتشر ارفع الـ enc. `--crc 1` = الطالب يختار «النظام الحالي لو القفل» بأول فتحة (للخانات اللي بلا `cr`).
 6. الكود:
    - رحلة بـ `trial.py` (مثل `px`: `no_leak`، ألوان الأقسام، الحقول).
    - سطر `whatsnew`، و`sw.js` أعلى، وسطر SESSIONS.md.

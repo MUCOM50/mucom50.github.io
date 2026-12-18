@@ -217,11 +217,39 @@ if PX:
         doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT, **({"past": PA, "ps": PS} if PA else {}), **({"cr": 1} if PX.get("cr") else {})}   # 🔁 cr: «راجع قبل ما تكمل» (📚 الدراسة 17/12)
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
-            db.document(f"qbank/_px_{pid}").set({**doc, "updatedAt": firestore.SERVER_TIMESTAMP})
+            old = db.document(f"qbank/_px_{pid}").get().to_dict() or {}   # 📚 ملفات الطلاب واختيار القفل (xf · crc) يبقون من استيراد لاستيراد
+            db.document(f"qbank/_px_{pid}").set({**doc, **{k: old[k] for k in ("xf", "crc") if k in old}, "updatedAt": firestore.SERVER_TIMESTAMP})
             db.document("config/public").set({"pxv": v}, merge=True)
             db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_set", "target": pid,
                                         "detail": f"تمرين الأمراض العملي: {len(IT)} حالة · {len(T)} موضوع · {len(PA)} سؤال سنوات", "at": firestore.SERVER_TIMESTAMP})
             print("🔬 تمرين الأمراض العملي:", len(IT), "حالة ·", len(T), "موضوع ·", len(PA), "سؤال سنوات")
+# 📚 ملف من الطلاب بخانة امتحان (حسن 18/12، tools/exam/xfile.py): xf = {px, id, t, s, by, k, n, np, v, pg{مختبر: صفحة}}
+#   الـ PDF مشفّر بالمستودع (__/c/xf/<id>.bin بمفتاح k) — المفتاح ينحفظ بالحزمة qbank/_px_<px>.xf (يقراها المقبولين بس). السجل العام أرقام بس.
+#   pxo = {px, crc: 0|1}: 🔒 الطالب يختار بأول فتحة: النظام الحالي لو القفل (js/pathx.js modeView)
+import re as _re2
+XF, PXO = P.get("xf"), P.get("pxo")
+for _o in [o for o in (XF, PXO) if o]:
+    _px = str(_o.get("px") or "")
+    _ref = db.document(f"qbank/_px_{_px}") if _re2.match(r"^[a-z0-9]{2,12}$", _px) else None
+    if not _ref or not _ref.get().exists: print("📚 الخانة مو موجودة — ما انكتب شي"); continue
+    if _o is XF:
+        try: _k = base64.b64decode(str(XF.get("k") or ""))
+        except Exception: _k = b""
+        _pg = XF.get("pg") or {}
+        ok = _re2.match(r"^[a-z0-9]{2,16}$", str(XF.get("id") or "")) and isinstance(XF.get("t"), str) and 0 < len(XF["t"]) <= 120 and isinstance(XF.get("s", ""), str) and len(XF.get("s", "")) <= 30 \
+            and isinstance(XF.get("by", ""), str) and len(XF.get("by", "")) <= 80 and len(_k) == 32 and isinstance(XF.get("n"), int) and isinstance(XF.get("np"), int) and 0 < XF["np"] <= 2000 and isinstance(XF.get("v"), int) \
+            and isinstance(_pg, dict) and len(_pg) <= 20 and all(_re2.match(r"^[a-z]{2,8}$", str(a)) and isinstance(b, int) and 0 < b <= XF["np"] for a, b in _pg.items()) \
+            and os.path.exists(f"__/c/xf/{XF['id']}.bin")
+        if not ok: print("📚 ملف الطلاب مو سليم — ما انكتب شي"); continue
+        L = [x for x in (_ref.get().to_dict() or {}).get("xf") or [] if x.get("id") != XF["id"]] + [{a: XF[a] for a in ("id", "t", "s", "by", "k", "n", "np", "v", "pg") if a in XF}]
+        _ref.set({"xf": L[-6:], "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
+        db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_file", "target": _px, "detail": f"ملف بخانة الامتحان: {XF['np']} صفحة · {round(XF['n'] / 1e6, 1)} MB", "at": firestore.SERVER_TIMESTAMP})
+        print("📚 ملف بخانة الامتحان:", XF["np"], "صفحة ·", round(XF["n"] / 1e6, 1), "MB")
+    else:
+        if PXO.get("crc") not in (0, 1): print("🔒 اختيار القفل مو سليم — ما انكتب شي"); continue
+        _ref.set({"crc": PXO["crc"], "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
+        print("🔒 اختيار النظام بالخانة:", "شغّال" if PXO["crc"] else "طافي")
+    db.document("config/public").set({"pxv": v}, merge=True)
 # 🎯 «مادة الامتحان» (طلب حسن 2026-12-09): site/examScope.scopes[key] = {secs:[{s,k,c,ids}], note, fmt, by} — نفس شكل js/examscope.js
 #   key = "<start>|<title>" (examKey). المحاضرات تنختار من الموجود فعلاً: قسم + (ids صريحة، أو الكل ناقص skip_n/skip_re).
 #   auto: ويّا ids تنكتب القاعدة نفسها (xn/xre) — أي محاضرة تنرفع بعدين تدخل وحدها، والمستثنى يبقى برا (js/examscope.js ruleOut)

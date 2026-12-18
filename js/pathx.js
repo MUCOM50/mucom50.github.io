@@ -92,7 +92,7 @@ function put(id, f) { const x = st(id); f(x); try { localStorage.setItem(SKY(id)
 // 🔁 «راجع قبل ما تكمل» (حسن 17/12، م26 — أصغر تجربة): بعد قراءة كل مختبر مراجعة قصيرة منه ومن اللي قبله،
 //   والمختبر اللي بعده ما ينفتح إلا بعدها — اختيار من 4 يتصحح وحده و70% تفتحه، أو «🎯 أعرفها — اختبرني» (ماكو قفز بلا أسئلة؛ اللي ينفتح بالاختبار يرجع أول بالمراجعة الجاية).
 //   بس للخانات اللي محتواها بيه cr: 1 (الخانات الجديدة؛ خانة الأمراض العملي ما تتغيّر قبل امتحانها). كله بالتلفون: cr{} · sk{}.
-const crOn = () => !!(D && D.cr);
+const crOn = () => !!(D && (D.cr || (D.crc && st(D.id).lm === "lock")));   // 🔒 القفل: مفروض بالحزمة (cr)، أو الطالب اختاره (crc + lm — modeView)
 const passed = (x, k) => !!((x.cr || {})[k] || (x.sk || {})[k]);
 function lockOf(k, x = st(D.id)) { if (!crOn()) return ""; const L = D.topics.map((t) => t.k), i = L.indexOf(k); for (let j = 0; j < i; j++) if (!passed(x, L[j])) return L[j]; return ""; }
 const tagOf = (D, it) => { const t = topicOf(D, it); return `Lab ${t.lab || ""} · ${t.n}`.trim(); };
@@ -267,6 +267,10 @@ export async function open(id = "path1", to = "") {
   D = d; EX = ex;
   if (!D) { R.innerHTML = `${rootBar()}<div class="empty"><p>${isOff() ? "افتحها مرة وحدة ويا نت حتى تنحفظ بتلفونك." : "المحتوى بعده ما نزل."}</p></div>`; return; }
   to = OLD[to] || to;
+  if (D.crc && !D.cr && !st(D.id).lm) return modeView(to);   // 🔒 أول فتحة بعد الاختيار: النظام الحالي لو القفل — ما تنعبر بلا اختيار
+  route(to);
+}
+function route(to) {
   const k = String(to || "").split(":")[0];
   if (!to || ROOTS[k]) return tabGo(k || "home");
   if (k === "mock") { examTab(); return mock(D); }   // القاعة تنفتح فوك تبويب «امتحن»
@@ -326,6 +330,7 @@ function goTo(g, here = home) {
   switch (k) {
     case "info": put(D.id, (y) => { y.info = Date.now(); }); return infoView(a || "fmt", here);
     case "plan": return planView(here);
+    case "mode": return D.crc && !D.cr ? modeView("", here) : home();
     case "lab": return okT(a) ? (lockOf(a) ? lockView(a, "lab", here) : labPage(a, here)) : home();
     case "learn": return okT(a) ? (lockOf(a) ? lockView(a, "learn", here) : learn(a, here)) : home();
     case "spot": return spotRun(spotList(a), a === "imp" ? "Spot · المهم" : a ? `Spot · Lab ${labNo(D, a)}` : "Spot", here, { kind: "sp" });
@@ -442,7 +447,7 @@ function todayBlock(td, x, P) {
 function studyTab() {
   const x = st(D.id), P = prog(D.id), r = ready(D, x, P), nC = D.items.filter((i) => i.s).length, nT = D.topics.reduce((a, t) => a + (t.tb || []).length, 0);
   view(`${rootBar("ادرس")}
-    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} labs</p><h1>ادرس</h1><p class="pa-lede">كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك.</p></header>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} labs</p><h1>ادرس</h1><p class="pa-lede">كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك.</p>${D.crc && !D.cr ? `<button type="button" class="pa-link pa-lm" data-go="mode">${x.lm === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي"} · بدّل</button>` : ""}</header>
     <div class="pa-index" id="pk-labs">${r.L.map((s) => labRow(s)).join("")}</div>
     <h3 class="pa-h"><span>لكل المختبرات</span></h3>
     <div class="pa-list">
@@ -514,9 +519,9 @@ function labPage(k, back = studyTab) {
       ${s.ne ? STEP(`data-go="essay:${k}"`, "✍️", "Short essay المختبر", `عرفت ${s.ke} من ${s.ne} حالة`) : ""}
       ${nPq || nC2 ? STEP(`data-go="com:${k}"`, "⭐", "Commons المختبر", [nPq ? `${pl(nPq, "سؤال")} سنوات · حليت ${dPq}` : "", nC2 ? `${pl(nC2, "حالة")} شائعة` : ""].filter(Boolean).join(" · "), nPq && dPq === nPq ? "✓" : "", nPq && !dPq ? "hot" : "") : ""}
     </div>
-    <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}<span id="pk-ho" hidden></span></div>
+    <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ Lab ${labNo(D, L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">Lab ${labNo(D, L[i + 1])} ←</button>` : ""}</div>`, back);
-  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
+  bindGo(R, here); bindXF(R); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
   const vn = VN;
   lecFor(k).then((l) => { const el = $("#pk-ho", R); if (!l || !el || vn !== VN) return; el.outerHTML = `<button type="button" class="pk-c" data-lec="${esc(l.id)}"${tcv("📄")}>${I.doc}<span>الملزمة</span></button>`; bindLec(R); }).catch(() => {});
 }
@@ -848,6 +853,45 @@ function wrongView(back = home) {
   void P;
 }
 
+/* ---------- 🔒 الاختيار: النظام الحالي لو القفل (حسن 18/12: «يطلعله خيارين… مع شرح مبسط لنظام القفل وميكدر الطالب يتخطى الا يختار») ---------- */
+// حزمة بيها crc: أول فتحة = هالشاشة (بلا تبويبات، والرجوع يسد الخانة) لحد ما يختار؛ الاختيار بالتلفون (lm) ويتبدّل من «ادرس»
+function modeView(to = "", back = null) {
+  const cur = st(D.id).lm;
+  view(`${back ? bar("نظام الدراسة") : rootBar("قبل ما تبدي")}<div class="pa-mode">
+    <h2>شلون تريد تدرس هالخانة؟</h2>
+    <p class="pa-lede">${back ? "تكدر تبدّل وقت ما تريد." : "اختار وحدة حتى تبدي — وتكدر تبدّلها بعدين من «ادرس»."}</p>
+    <button type="button" class="pa-mo${cur === "free" ? " on" : ""}" data-m="free"><b>🔓 أكمل بالنظام الحالي</b><span>كل المختبرات مفتوحة، وتتنقّل بيناتها مثل ما تريد.</span></button>
+    <button type="button" class="pa-mo${cur === "lock" ? " on" : ""}" data-m="lock"><b>🔒 نظام القفل</b><span>المختبرات تنفتح وحدة وحدة، وكل ما تتقدّم ترجع تتذكّر اللي قبلها — فالمعلومة تثبت لحد الامتحان:</span>
+      <ol><li>تقرا المختبر وتدوس «✓ خلصت قراءة».</li><li>تطلعلك 6 أسئلة اختيار: نصها من هالمختبر ونصها من اللي قبله.</li><li>تجيب 5 من 6؟ ينفتح المختبر اللي بعده. ما جبتها؟ أغلاطك تنحفظ بدفترك وتعيد.</li><li>تعرف مختبر من قبل؟ «🎯 أعرفها — اختبرني» تفتحه بنفس الأسئلة.</li></ol></button>
+  </div>`, back || close, false, { focus: !back });
+  $$("[data-m]", R).forEach((b) => (b.onclick = () => {
+    const m = b.dataset.m; put(D.id, (x) => { x.lm = m; });
+    toast(m === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي", "ok");
+    back ? back() : route(to);
+  }));
+}
+
+/* ---------- 📚 ملفات من الطلاب (D.xf — حسن 18/12: «ملف مسويه الطلاب… ارفعه لخانة امتحان الامراض») ---------- */
+// الـ PDF مشفّر بالمستودع العام (__/c/xf/<id>.bin، tools/exam/xfile.py) ومفتاحه بالحزمة (يقراها المقبولين بس) — ينفتح بـ«دفتري» وينحفظ بالتلفون
+const ub64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const mbs = (n) => `${Math.max(0.1, Math.round((n || 0) / 1e5) / 10)} MB`;
+function bindXF(el) { $$("[data-xf]", el).forEach((b) => (b.onclick = () => { const f = (D.xf || []).find((x) => x.id === b.dataset.xf); if (f) openXF(f, +b.dataset.pg || 0); })); }
+async function openXF(f, page = 0) {
+  try {
+    const m = await import("./reader.js");
+    return m.openPdf({ key: `xf:${f.id}:${f.v || 1}`, title: f.t, sub: f.by || "ملف من عمل طلاب", subj: "Pathology", page, load: async (onP) => {
+      if (isOff()) throw new Error("off");
+      const r = await fetch(`__/c/xf/${f.id}.bin?v=${f.v || 1}`, { cache: "no-store" }); if (!r.ok) throw Object.assign(new Error("dl"), { status: r.status });
+      const tot = +r.headers.get("content-length") || f.n || 0, rd = r.body && r.body.getReader(), parts = []; let got = 0;
+      if (!rd) parts.push(new Uint8Array(await r.arrayBuffer()));
+      else for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (tot) onP(Math.min(1, got / tot)); }
+      const b = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { b.set(p, o); o += p.length; }
+      const key = await crypto.subtle.importKey("raw", ub64(f.k), "AES-GCM", false, ["decrypt"]);
+      return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12)));
+    } });
+  } catch (e) { console.warn(e); toast("تعذر فتح الملف", "err"); }
+}
+
 /* ---------- 📄 الملازم («دفتري») ---------- */
 let LECS = null;
 async function lecsAll() {
@@ -878,8 +922,10 @@ async function handouts(back = home) {
   if (vn !== VN) return;
   view(`${bar("📄 الملازم")}<p class="muted small">ملازم العملي السبعة تنفتح بـ«دفتري»: بيها الصور الأصلية اللي تطلع بالامتحان، وتكدر تكتب وتأشّر عليها.</p>
     <div class="px-sts">${STEP(`data-go="find"`, "🔎", "دوّر بالملازم", "اسم حالة أو صفة — مثلاً Russell، caseous، Auer", "", "hot")}</div>
-    <div class="px-sts">${L.map(([t, l]) => STEP(l ? `data-lec="${esc(l.id)}"` : "disabled", "📄", `Lab ${t.lab || ""} · ${esc(t.n)}`, l ? esc(l.title || "") : "بعدها ما نزلت بالمحاضرات", l ? "←" : "")).join("")}</div>`, back);
-  bindLec(R); bindGo(R, () => handouts(back));
+    <div class="px-sts">${L.map(([t, l]) => STEP(l ? `data-lec="${esc(l.id)}"` : "disabled", "📄", `Lab ${t.lab || ""} · ${esc(t.n)}`, l ? esc(l.title || "") : "بعدها ما نزلت بالمحاضرات", l ? "←" : "")).join("")}</div>
+    ${(D.xf || []).length ? `<h3 class="pa-h"><span>📚 ملفات من الطلاب</span></h3><div class="px-sts">${D.xf.map((f) => STEP(`data-xf="${esc(f.id)}"`, "📚", esc(f.t), `${esc(f.by || "ملف من عمل طلاب")} · ${f.np} صفحة · ${mbs(f.n)}`, "←")).join("")}</div>
+    <p class="muted small">ملف من عمل طلاب، مو الملزمة الرسمية — إذا يختلف ويا الملزمة، الملزمة أصح.</p>` : ""}`, back);
+  bindLec(R); bindXF(R); bindGo(R, () => handouts(back));
 }
 
 /* ---------- 🗓️ الخطة ---------- */

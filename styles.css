@@ -6308,6 +6308,17 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 .qz[data-ai] .qz-x{white-space:pre-line}
 .ai-pg{margin:0 3px;padding:2px 8px;font-size:.75rem;vertical-align:baseline;border-radius:8px}
 
+/* 🔒 الاختيار: النظام الحالي لو القفل (pathx.js modeView — حسن 18/12) */
+.pxapp .pa-mode{display:grid;gap:14px;padding:10px 0 30px}
+.pxapp .pa-mode h2{margin:6px 0 0;font-size:1.4rem;line-height:1.4}
+.pxapp .pa-mode .pa-lede{margin:0}
+.pxapp .pa-mo{display:grid;gap:6px;text-align:right;padding:16px 16px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card,transparent);color:inherit;font:inherit;cursor:pointer;transition:border-color .2s,transform .12s}
+.pxapp .pa-mo b{font-size:1.05rem}
+.pxapp .pa-mo>span{color:var(--muted);font-size:.9rem;line-height:1.65}
+.pxapp .pa-mo ol{margin:2px 0 0;padding-inline-start:20px;display:grid;gap:5px;font-size:.88rem;line-height:1.6}
+.pxapp .pa-mo.on{border-color:var(--pa-acc);box-shadow:inset 0 0 0 1px var(--pa-acc)}
+.pxapp .pa-mo:active{transform:scale(.99)}
+.pxapp .pa-lm{display:inline-block;margin-top:8px;font-size:.84rem}
 /* 📐 بالعرض = على امتداد الشاشة (حسن 17/12: «من يصير الايباد او التلفون بالعرض… يصير الوضع بالعرض على امتداد الشاشة») — وضع الامتحان ووضع الدراسة:
    العمود يملي العرض (لحد 1400px بالشاشات الجبيرة) · الحالة بصورة = الصورة يمين والكلام جنبها · الحالة بلا صورة = حقولها عمودين · القوائم عمودين
    · فروع الطفيلي عمودين · التلفون بالعرض (ارتفاع قليل) = الخط 112.5% مو 125%. أي خانة أو شاشة جديدة تمشي على نفس الأصناف فتاخذه وحدها. */
@@ -6325,6 +6336,8 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
   #study .sm-stage>*{max-width:min(100%,1400px)}
   #study .sm-brs{display:block;columns:2;column-gap:14px}
   #study .sm-brs>.sm-br{break-inside:avoid;margin-bottom:10px}
+  .pxapp .pa-mode{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;align-items:start}
+  .pxapp .pa-mode>:not(.pa-mo){grid-column:1/-1}
 }
 @media (orientation:landscape) and (max-height:520px){html:has(#pxapp),html:has(#study){font-size:112.5%}}
 

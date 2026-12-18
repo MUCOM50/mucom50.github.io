@@ -2010,6 +2010,34 @@ def j_back(B, ctx):
     p.js("document.querySelector('#study #sm-hm').click(); 1"); p.wait(f"{S}.querySelector('[data-rd]')", 6, "🗺️ المسار ما رجّع"); p.pump(0.3)
     if h > 60 and abs(p.js(f"{S}.scrollTop") - h) > 3: raise TrialError(f"🗺️ المسار ما رجّع لنفس المكان: {h} ← {p.js(f'{S}.scrollTop')}")
 
+# 📚 ملف الطلاب التجريبي: __/c/xf/trialxf.bin = PDF صفحتين فارغات مشفّر بهالمفتاح (تجربة بس — مو محتوى)
+XF_TRIAL = {"id": "trialxf", "t": "Trial student file", "s": "Trial file", "by": "Trial", "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "n": 551, "np": 2, "v": 1, "pg": {"cell": 1, "infl": 2}}
+
+
+@journey("lock", "🔒 اختيار النظام + 📚 ملفات الطلاب: خانة بيها crc ← شاشة الاختيار أول فتحة (بلا تبويبات، والرجوع يسد الخانة — ما تنعبر) ← «أكمل بالنظام الحالي» يكمل للصفحة المطلوبة وكل المختبرات مفتوحة ← «بدّل» من «ادرس» ← «نظام القفل» يقفل Lab 2 · الملف بـ«الملازم» وبزر صغير بصفحة المختبر (على صفحته) وينفتح بـ«دفتري» من المستودع المشفّر")
+def j_lock(B, ctx):
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr4", {**PX_TRIAL, "id": "tr4", "crc": 1, "xf": [XF_TRIAL]}); A = "#pxapp"
+    px = lambda to="": p.js(f"(async () => {{ (await import('/js/pathx.js')).open('tr4', '{to}'); return 1; }})()")
+    px(); p.wait(f"document.querySelector('{A} .pa-mode [data-m=lock]')", 12, "شاشة الاختيار ما طلعت أول فتحة")
+    if not p.js(f"document.querySelector('{A}').classList.contains('focus') && /5 من 6/.test(document.querySelector('{A} .pa-mode').textContent)"): raise TrialError("شاشة الاختيار لازم بلا تبويبات وبيها شرح القفل")
+    p.pump(0.7); p.shot("lock_mode")
+    p.js("history.back(); 1"); p.wait("!document.querySelector('#pxapp')", 6, "الرجوع من شاشة الاختيار لازم يسد الخانة (ما تنعبر بلا اختيار)")
+    px("lab:infl"); p.wait(f"document.querySelector('{A} .pa-mode [data-m=free]')", 8, "فتح الخانة على مختبر لازم يمر بشاشة الاختيار")
+    p.click(f"{A} [data-m=free]", "«أكمل بالنظام الحالي»"); p.wait(f"document.querySelector('{A} .pa-labh')", 8, "بعد الاختيار لازم يكمل لـ Lab 2 (مفتوح)")
+    px("study"); p.wait(f"document.querySelector('{A} .pa-lm')", 8, "سطر «بدّل» ما طلع بـ«ادرس»")
+    if p.js(f"/ينفتح بعد مراجعة/.test(document.querySelector('{A} #pk-labs').textContent)"): raise TrialError("بالنظام الحالي ولا مختبر لازم ينقفل")
+    p.click(f"{A} .pa-lm", "«بدّل»"); p.wait(f"document.querySelector('{A} .pa-mode [data-m=free].on')", 6, "شاشة التبديل ما بيّنت الاختيار الحالي")
+    p.click(f"{A} [data-m=lock]", "«نظام القفل»"); p.wait(f"document.querySelector('{A} #pk-labs') && /ينفتح بعد مراجعة/.test(document.querySelector('{A} #pk-labs').textContent)", 6, "نظام القفل ما قفل Lab 2")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    px(); p.wait(f"document.querySelector('{A} .pa-tabs')", 8, "الخانة ما انفتحت"); p.pump(0.3)
+    if p.count(f"{A} .pa-mode"): raise TrialError("بعد الاختيار شاشة الاختيار ما لازم ترجع")
+    px("hand"); p.wait(f"document.querySelector('{A} [data-xf=trialxf]')", 8, "ملف الطلاب ما طلع بـ«الملازم»")
+    if "الملزمة أصح" not in p.js(f"document.querySelector('{A} #pxk').textContent"): raise TrialError("ملف الطلاب لازم وياه «إذا يختلف ويا الملزمة، الملزمة أصح»")
+    p.js(f"[...document.querySelectorAll('{A} .pa-h')].find((x) => /ملفات من الطلاب/.test(x.textContent)).scrollIntoView({{block: 'start'}}); 1"); p.pump(0.3); p.shot("lock_hand")
+    px("lab:cell"); p.wait(f"document.querySelector('{A} .pa-mini [data-xf=trialxf][data-pg=\"1\"]')", 8, "زر الملف ما طلع بصفحة Lab 1")
+    p.click(f"{A} .pa-mini [data-xf=trialxf]", "«Trial file»")
+    p.wait("document.querySelector('.rdr canvas') && !document.querySelector('.rdr .rd-fb')", 20, "ملف الطلاب ما انفتح بـ«دفتري» (الفك أو التحميل)")
+
 @journey("land", "📐 بالعرض على امتداد الشاشة: وضع الامتحان (العمود يملي العرض · الحالة بصورة = الكلام جنب الصورة · القوائم عمودين · Spot الجواب والأزرار جنب الصورة وكلها بالشاشة) · التلفون بالعرض الخط 18px · بالطول مثل ما چان · وضع الدراسة (فروع الطفيلي عمودين)")
 def j_land(B, ctx):
     p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"
