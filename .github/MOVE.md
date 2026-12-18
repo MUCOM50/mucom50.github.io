@@ -36,9 +36,14 @@
 | 8 | Firebase Console → Authentication → Settings → Authorized domains: + `test.whitecoatclub.org` و`whitecoatclub.org` | حسن |
 | 9 | التجربة: الإدارة ← «🚚 النقل» ← «🧪 جرّب النقل» ← تنفتح التجربة وتستلم ← دخول بـ Google هناك ← يتأكد من دفتري وتقدّمه وتحميلاته. وبتطبيق الآيفون: «جهّز ملف النسخة» ← بالتجربة «رجّع من ملف» | حسن (+ أحمد بجهاز ثاني) |
 
+**الحالة 18/12:** ✅ 1 · 2 · 3 · 5 · 6 (Enforce HTTPS ينتظر الشهادة) · 7 · 8 · 9 بأندرويد حسن (النقل، الدخول بـ Google، دفتري والتقدّم). باقي: 4، و9 بالآيفون (ملف النسخة).
+- 🔑 الـ Browser key **مقيّد بالموقع**: بلا `test.whitecoatclub.org/*` الدخول ينرفض قبل Google (الـ handler يگول «The requested action is invalid»، والمنصة «فشل تسجيل الدخول»). حسن ضاف `https://test.whitecoatclub.org/*` و`https://whitecoatclub.org/*`. **لا تشيلون `mucom50.github.io`** منه — `decode_auto.py` ينزّل من درايف بيه.
+- النقل مرة ثانية ما يكتب فوق شي، فرسالته «ماكو شي جديد — بياناتك كلها (N) موجودة هناك من قبل» (`have` منفصل عن `skip`).
+
 ## المرحلة 1 — يوم النقل (بعد 23/1، كارت موافقة)
 1. Porkbun: امسح سجلات Porkbun الافتراضية (`ALIAS @` و`CNAME *` → `pixie.porkbun.com`)، وضيف: `A @` → `185.199.108.153` · `185.199.109.153` · `185.199.110.153` · `185.199.111.153`، و`AAAA @` → `2606:50c0:8000::153` · `2606:50c0:8001::153` · `2606:50c0:8002::153` · `2606:50c0:8003::153`، و`CNAME www` → `mucom50.github.io`.
 2. `www` → Settings → Pages: Custom domain = `whitecoatclub.org` (بدل test) + Enforce HTTPS.
+2b. المفاتيح المقيّدة بالموقع: الـ Browser key جاهز (18/12). مفاتيح الذكاء الاصطناعي (`config/ai` — 🧠 AI) إذا مقيّدة بموقع المنصة: + `https://whitecoatclub.org/*` قبل التفعيل، وإلا «اسأل المنصة» و🧒 يوقفون بالجديد (`sec-census` يبيّن أي مفتاح مقيّد).
 3. الروابط بالكود: كل `mucom50.github.io` (`grep -rl mucom50.github.io`): روابط الإشعارات بالسكربتات (`push_test.py`، `auto.py`، `health.py`، `brain.py`، `santa.py`، `ops_watch.py`…)، `index.html` (og:image)، نصوص التثبيت بـ `app.js`، `fun.js`.
 4. الإشعارات: الإذن مربوط بالعنوان ← الطالب يفعّلها مرة ثانية بالجديد (كارت «فعّل الإشعارات» موجود). وبعد النقل القديم يمسح رمزه (`deleteToken`) حتى ما توصل مرتين — ينبني بهالمرحلة.
 5. تطبيق الأندرويد (TWA بـ `android/`): العنوان الجديد + `assetlinks.json` ← APK جديد بنفس الحزمة (تحديث فوق القديم).

@@ -112,7 +112,7 @@ async function loadDb(d, dec) {
     r.onupgradeneeded = () => { const x = r.result; for (const s of d.stores) { if (x.objectStoreNames.contains(s.n)) continue; const o = { autoIncrement: !!s.ai }; if (s.kp != null) o.keyPath = s.kp; const st = x.createObjectStore(s.n, o); for (const i of s.ix || []) st.createIndex(i.n, i.kp, { unique: !!i.u, multiEntry: !!i.m }); } };
     r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
   });
-  let put = 0, skip = 0;
+  let put = 0, have = 0, skip = 0;
   try {
     for (const s of d.stores) {   // موجودة بالجديد = نضيف اللي ناقص بس (add)، وما نرقّي نسختها (حتى المنصة ما تتعطل)
       if (!db.objectStoreNames.contains(s.n)) { skip += s.rows.length; continue; }
@@ -121,13 +121,13 @@ async function loadDb(d, dec) {
         for (const [k, v] of s.rows) {
           let r; try { r = st.keyPath != null ? st.add(dec(v)) : st.add(dec(v), dec(k)); } catch { skip++; continue; }
           r.onsuccess = () => put++;
-          r.onerror = (e) => { e.preventDefault(); e.stopPropagation(); skip++; };
+          r.onerror = (e) => { e.preventDefault(); e.stopPropagation(); if (r.error && r.error.name === "ConstraintError") have++; else skip++; };   // موجود هناك = «چان موجود»، غيره = «ما ينفع»
         }
         tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error);
       });
     }
   } finally { db.close(); }
-  return { put, skip };
+  return { put, have, skip };
 }
 
 // ── التحميلات (Cache Storage) ──
@@ -144,16 +144,16 @@ async function dumpCache(name, P) {
   return items.length ? { n: name, items } : null;
 }
 async function loadCache(ch, part, from) {
-  if (!okCache(ch.n)) return { put: 0, skip: ch.items.length };
-  const c = await caches.open(ch.n); let put = 0, skip = 0;
+  if (!okCache(ch.n)) return { put: 0, have: 0, skip: ch.items.length };
+  const c = await caches.open(ch.n); let put = 0, have = 0, skip = 0;
   for (const it of ch.items) {
     let u = String(it.u || ""); const h = it.h || {};
     if (!/^https?:\/\//.test(u) || execy(u, h["content-type"])) { skip++; continue; }   // ملف ينفّذ ما يدخل أبداً (حتى من ملف نسخة)
     if (u.startsWith(from + "/")) u = location.origin + u.slice(from.length);           // من القديم نفسه ← نفس المسار بالجديد
-    try { if (await c.match(u)) { skip++; continue; } await c.put(u, new Response(part(it.i, h["content-type"] || ""), { status: it.s >= 200 && it.s < 300 ? it.s : 200, headers: h })); put++; }
+    try { if (await c.match(u)) { have++; continue; } await c.put(u, new Response(part(it.i, h["content-type"] || ""), { status: it.s >= 200 && it.s < 300 ? it.s : 200, headers: h })); put++; }
     catch { skip++; }
   }
-  return { put, skip };
+  return { put, have, skip };
 }
 
 // ── الحزمة: «WCC1» + طول الرأس + الرأس JSON + الأجزاء الثنائية وراه (بلا base64 — الملازم تبقى ملفات) ──
@@ -179,13 +179,14 @@ export async function unpack(blob) {
   return { head, part: (i, t = "") => blob.slice(offs[i], offs[i] + head.sz[i], t) };
 }
 export async function apply({ head, part }) {
-  const dec = await mkDec(head, part), from = String(head.from || ""), c = { ls: 0, rows: 0, files: 0, skip: 0 };
+  const dec = await mkDec(head, part), from = String(head.from || ""), c = { ls: 0, rows: 0, files: 0, have: 0, skip: 0 };
   for (const [k, v] of Object.entries(head.ls || {})) {
-    if (!okLs(k) || typeof v !== "string" || localStorage.getItem(k) !== null) { c.skip++; continue; }
+    if (!okLs(k) || typeof v !== "string") { c.skip++; continue; }
+    if (localStorage.getItem(k) !== null) { c.have++; continue; }
     try { localStorage.setItem(k, v); c.ls++; } catch { c.skip++; }
   }
-  for (const d of head.idb || []) { if (!okDb(d.name)) continue; const r = await loadDb(d, dec); c.rows += r.put; c.skip += r.skip; }
-  if (self.caches) for (const ch of head.ch || []) { const r = await loadCache(ch, part, from); c.files += r.put; c.skip += r.skip; }
+  for (const d of head.idb || []) { if (!okDb(d.name)) continue; const r = await loadDb(d, dec); c.rows += r.put; c.have += r.have; c.skip += r.skip; }
+  if (self.caches) for (const ch of head.ch || []) { const r = await loadCache(ch, part, from); c.files += r.put; c.have += r.have; c.skip += r.skip; }
   try { localStorage.setItem("mucom50.movedIn", JSON.stringify({ from, at: Date.now(), c })); } catch {}
   return c;
 }
@@ -279,7 +280,13 @@ export const loadFile = async (file) => apply(await unpack(file));
 
 // ── الواجهة ──
 const esc = (s) => String(s).replace(/[&<>"']/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[x]));
-export const said = (c) => `${c.rows} سجل (دفتري والدفاتر) · ${c.ls} من تقدّمك وإعداداتك · ${c.files} ملف محمّل${c.skip ? ` · ${c.skip} چان موجود أو ما ينفع ينتقل` : ""}`;
+// النتيجة: اللي انضاف · اللي چان موجود هناك من قبل (ما ينكتب فوقه) · اللي ما ينفع ينتقل. نتيجة قبل 18/12 بلا `have` (`skip` چان الاثنين سوا)
+export const said = (c) => {
+  c = c || {}; const n = (c.rows || 0) + (c.ls || 0) + (c.files || 0), h = c.have || 0, s = c.skip || 0;
+  const bad = s ? ` · ${s} ${c.have === undefined ? "چان موجود أو ما ينفع ينتقل" : "ما ينفع ينتقل"}` : "";
+  if (!n && h) return `ماكو شي جديد — بياناتك كلها (${h}) موجودة هناك من قبل${bad}`;
+  return `${c.rows || 0} سجل (دفتري والدفاتر) · ${c.ls || 0} من تقدّمك وإعداداتك · ${c.files || 0} ملف محمّل${h ? ` · ${h} چانت موجودة من قبل` : ""}${bad}`;
+};
 const why = (e) => ({ popup: "النافذة ما انفتحت — جرّب ملف النسخة", "no-reply": "الصفحة الجديدة ما ردّت — إذا المنصة عندك تطبيق بالشاشة الرئيسية، استعمل ملف النسخة", "no-ack": "النقل طوّل — جرّب مرة ثانية أو ملف النسخة", "no-data": "النسخة القديمة ما ردّت" }[e && e.code] || "ما زبط: " + ((e && e.message) || e));
 function fileUI(box, st) {   // زر «جهّز» ثم «احفظ» (المشاركة لازم من دوسة قريبة)
   const b = box.querySelector("[data-mv=file]"); if (!b) return;
@@ -361,7 +368,7 @@ export function secMove(el) {
   const st = el.querySelector(".mv-st");
   fileUI(el, st); fileIn(el, st);
   const t = el.querySelector("[data-mv=test]");
-  if (t) t.onclick = () => { t.disabled = true; st.textContent = "⏳ دا نفتح النسخة التجريبية…"; send(TEST, { onStep: (s, p) => { st.textContent = s === "send" ? `📤 دا ننقل (${fmt(p.size)})…` : "⏳ دا نجهّز…"; } }).then((c) => { t.disabled = false; st.textContent = "✓ انتقلت للتجربة: " + said(c); }).catch((e) => { t.disabled = false; st.textContent = why(e); }); };
+  if (t) t.onclick = () => { t.disabled = true; st.textContent = "⏳ دا نفتح النسخة التجريبية…"; send(TEST, { onStep: (s, p) => { st.textContent = s === "send" ? `📤 دا ننقل (${fmt(p.size)})…` : "⏳ دا نجهّز…"; } }).then((c) => { t.disabled = false; st.textContent = "✓ تجربة النقل: " + said(c); }).catch((e) => { t.disabled = false; st.textContent = why(e); }); };
   const pl = el.querySelector("[data-mv=pull]");
   if (pl) pl.onclick = () => { st.textContent = "⏳ دا نفتح النسخة الحالية…"; pull().then((c) => { st.textContent = "✓ رجعت: " + said(c); }).catch((e) => { st.textContent = why(e); }); };
 }

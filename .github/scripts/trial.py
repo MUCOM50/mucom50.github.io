@@ -992,7 +992,9 @@ def j_move(B, ctx):
     if q.js("!!document.querySelector('#view .mv-card')"): raise TrialError("كارت «رجّع بياناتي» بقى بعد النقل")
     p.js("(async () => { localStorage.setItem('mucom50.trialPull', '1'); await new Promise((ok) => { const r = indexedDB.open('mucom50-trial'); r.onsuccess = () => { const db = r.result, tx = db.transaction('raw', 'readwrite'); tx.objectStore('raw').put('pulled', 'pullkey'); tx.oncomplete = () => { db.close(); ok(); }; }; }); return 1; })()")
     r = q.js("import('/js/move.js').then((M) => M.pull()).then((c) => c, (e) => ({ err: e.code || e.message }))", 90)
-    if not r or r.get("err") or r.get("ls", 0) < 1 or r.get("rows", 0) < 1 or r.get("skip", 0) < 4: raise TrialError(f"السحب الجديد ← القديم ما زبط (لازم يضيف الجديد بس): {r}")
+    if not r or r.get("err") or r.get("ls", 0) < 1 or r.get("rows", 0) < 1 or r.get("have", 0) < 4: raise TrialError(f"السحب الجديد ← القديم ما زبط (لازم يضيف الجديد بس، واللي هناك «چان موجود»): {r}")
+    t = q.js("import('/js/move.js').then((M) => [M.said({ rows: 0, ls: 0, files: 0, have: 9, skip: 0 }), M.said({ rows: 2, ls: 1, files: 0, have: 3, skip: 1 }), M.said({ rows: 0, ls: 0, files: 0, skip: 7 })])")
+    if not t or "ماكو شي جديد" not in t[0] or "0 سجل" in t[0] or "3 چانت موجودة" not in t[1] or "1 ما ينفع ينتقل" not in t[1] or "چان موجود أو ما ينفع" not in t[2]: raise TrialError(f"رسالة النقل (المرة الثانية لازم «ماكو شي جديد» مو أصفار): {t}")
     if q.js("localStorage.getItem('mucom50.trialPull')") != "1": raise TrialError("السحب ما جاب التقدّم الجديد")
     e = q.js(MV_EVIL)
     if e.get("fb") or e.get("ok") != "1" or e.get("other") or e.get("js") or not e.get("json") or e.get("v9") or e.get("notwcc") != "رفض" or e.get("cut") != "رفض":
