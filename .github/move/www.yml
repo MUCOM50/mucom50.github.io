@@ -1,0 +1,64 @@
+# 🚚 قالب workflow للمستودع الثاني MUCOM50/www — يتحط هناك بـ .github/workflows/www.yml (هنا قالب بس، ما يشتغل بهالمستودع)
+#   ينشر whitecoatclub.org (هسة test.whitecoatclub.org) بنفس ملفات المنصة، بلا أي سر:
+#   كل ربع ساعة يشوف آخر نسخة عبرت الفحص وانشرت بـ MUCOM50/mucom50.github.io (pages ناجح على main)،
+#   وإذا جديدة: يبنيها بنفس خطوات pages.yml (قائمة «بدون نت» + تقرير الدستور)، ويخلي ملف الدخول __/firebase/init.json على عنوانه،
+#   والتجربة (test.) بلا فهرسة، وينشرها، ويكتب رقمها بـ .last (حتى الجدولة ما توگف: GitHub يوكّفها بعد 60 يوم بلا commit).
+#   الخطة كلها: .github/MOVE.md بالمستودع الأصلي. الصلاحيات هنا تمر على 🔒 «الأمان والخصوصية».
+name: www
+on:
+  schedule: [{ cron: "7,22,37,52 * * * *" }]
+  workflow_dispatch:
+    inputs: { force: { description: "انشر حتى لو نفس النسخة", type: boolean, default: false } }
+permissions: {}
+concurrency: { group: www, cancel-in-progress: false }
+jobs:
+  www:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: write, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.dep.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { path: self }
+      - id: src
+        env: { GH: "${{ github.token }}", FORCE: "${{ inputs.force }}" }
+        run: |
+          api() { curl -fsS -H "Authorization: Bearer $GH" -H "Accept: application/vnd.github+json" "https://api.github.com/$1"; }
+          sha=$(api "repos/MUCOM50/mucom50.github.io/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=1" | jq -r '.workflow_runs[0].head_sha // empty')
+          host=$(api "repos/${{ github.repository }}/pages" | jq -r '.cname // empty' || true)
+          last=$(cat self/.last 2>/dev/null || true)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"; echo "host=$host" >> "$GITHUB_OUTPUT"
+          [ -n "$sha" ] || { echo "ماكو نسخة ناجحة"; exit 0; }
+          if [ "$sha" != "$last" ] || [ "$FORCE" = "true" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.src.outputs.go == '1'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { repository: MUCOM50/mucom50.github.io, ref: "${{ steps.src.outputs.sha }}", path: site, persist-credentials: false }
+      - if: steps.src.outputs.go == '1'
+        working-directory: site
+        env: { HOST: "${{ steps.src.outputs.host }}" }
+        run: |
+          python3 .github/scripts/offline_manifest.py .
+          python3 .github/scripts/constitution.py . --report __/constitution.json || true
+          # الدخول بـ Google من نفس العنوان (مثل القديم): ملف الإعداد يشير لهالعنوان
+          if [ -n "$HOST" ]; then python3 - <<'PY'
+          import json, os
+          p = "__/firebase/init.json"; d = json.load(open(p)); d["authDomain"] = os.environ["HOST"]; json.dump(d, open(p, "w"), separators=(",", ":"))
+          PY
+          fi
+          # التجربة ما تنفهرس بمحركات البحث
+          case "$HOST" in test.*) printf 'User-agent: *\nDisallow: /\n' > robots.txt
+            sed -i 's#<head>#<head><meta name="robots" content="noindex">#' index.html ;; esac
+      - if: steps.src.outputs.go == '1'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - if: steps.src.outputs.go == '1'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with: { path: site, include-hidden-files: true }
+      - if: steps.src.outputs.go == '1'
+        id: dep
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - if: steps.src.outputs.go == '1'
+        working-directory: self
+        run: |
+          echo "${{ steps.src.outputs.sha }}" > .last
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .last && git commit -qm "www ← ${{ steps.src.outputs.sha }}" && git push -q || true

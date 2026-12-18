@@ -6414,3 +6414,18 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
   .tabs5 button.home svg{width:17px;height:17px}
   .tabs5 button.home .badge{top:-2px}
 }
+
+/* 🚚 النقل للعنوان الجديد (js/move.js): شاشة النقل بالقديم (بعد التفعيل بس) + كارت «رجّع بياناتي» بالجديد */
+.mv-bridge{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px 16px calc(20px + var(--safe-b));background:rgba(20,16,10,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mv-box{width:100%;max-width:440px;max-height:100%;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.mv-box img{display:block;margin:0 auto 8px;border-radius:50%}
+.mv-box h2{font-size:1.2rem;margin:0 0 2px}
+.mv-box .mv-dom{font-weight:800;letter-spacing:.02em;margin:0 0 12px}
+.mv-box p{margin:0 0 12px}
+.mv-box .btn{margin-top:8px}
+.mv-steps{text-align:start;margin:0 0 6px;padding-inline-start:20px;font-size:.92rem}
+.mv-st{min-height:1.4em;margin:10px 0 4px;font-weight:600}
+.mv-card{cursor:default;margin-bottom:12px}
+.mv-card .mv-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mv-card .mv-row .btn{flex:1 1 auto;padding:9px 12px;height:auto}
+.mv-box [hidden]{display:none}

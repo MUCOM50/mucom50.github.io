@@ -617,8 +617,14 @@ function warm() {
   };
   next();
 }
+// 🚚 النقل للعنوان الجديد (js/move.js، .github/MOVE.md): بالقديم نايم لحد config/public.move.on (بعد 23/1، بموافقة حسن)؛ بالجديد كارت «رجّع بياناتي»
+function moveHook() {
+  const h = location.hostname, m = S.pub && S.pub.move;
+  if (h === "mucom50.github.io" || h === "127.0.0.1" ? !(m && m.on) : !/(^|\.)whitecoatclub\.org$|^localhost$/.test(h)) return;
+  import("./move.js").then((M) => M.hook(m)).catch(() => {});
+}
 function renderTab() {
-  if (S.tab === "feed") warm();
+  if (S.tab === "feed") { warm(); setTimeout(moveHook, 0); }
   document.body.className = document.body.className.replace(/\btab-\w+/g, "").trim() + " tab-" + S.tab;
   { const tm = document.getElementById("t-me"); if (tm) tm.classList.toggle("on", S.tab === "me"); }
   zoneTheme(S.tab === "study");

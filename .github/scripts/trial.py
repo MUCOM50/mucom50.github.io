@@ -41,7 +41,8 @@ COVER = {
     "js/xmas3d.js": "load", "js/xmasfun.js": "xmas", "js/xmasgames.js": "load", "js/fireworks.js": "xmas", "js/fwscene.js": "load",
     "js/frame.js": "tabs", "js/boot-guard.js": "tabs", "hx/gate.js": "hx", "hx/app.js": "load",
     "js/decode.js": "decode",
-    "brain/brain.js": "brain",   # 🧠 مجسم العقل (صفحة مستقلة /brain/ — مو بـ SHELL)
+    "brain/brain.js": "brain",
+    "js/move.js": "move", "move/move.js": "move",   # 🚚 النقل للعنوان الجديد (صفحة /move/ مستقلة)   # 🧠 مجسم العقل (صفحة مستقلة /brain/ — مو بـ SHELL)
 }
 CLASSIC = {"js/frame.js", "js/boot-guard.js"}
 
@@ -918,6 +919,96 @@ BRAIN_SEAL = """(async () => { const st = %s;   // نفس تشفير brain.py (A
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(kid) }, key, new TextEncoder().encode(st)));
   const b64 = (u) => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
   return { k: b64(raw).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, ''), blob: JSON.stringify({ v: 1, kid, iv: b64(iv), ct: b64(ct) }) }; })()"""
+MV_SEED = """(async () => {
+  localStorage.setItem('mucom50.trialA', 'old-a'); localStorage.setItem('mucom50.trialKeep', 'old');
+  localStorage.setItem('mucom50.gtok', JSON.stringify({ t: 'trial-secret' })); localStorage.setItem('firebase:authUser:trial', '{"x":1}');
+  await new Promise((ok, no) => {
+    const r = indexedDB.open('mucom50-trial', 3);
+    r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('docs', { keyPath: 'id' }).createIndex('by', 'k'); db.createObjectStore('raw'); };
+    r.onsuccess = () => { const db = r.result, tx = db.transaction(['docs', 'raw'], 'readwrite');
+      tx.objectStore('docs').put({ id: 'd1', k: 'x', at: new Date(1700000000000), pdf: new Blob(['%PDF-trial'], { type: 'application/pdf' }), $t: 'weird' });
+      tx.objectStore('docs').put({ id: 'd2', k: 'y', pts: new Float32Array([1.5, 2.5, 3.5]), m: new Map([['a', 1]]) });
+      tx.objectStore('raw').put(new Uint8Array([1, 2, 3, 250]).buffer, 'buf'); tx.objectStore('raw').put('hello', 7);
+      tx.oncomplete = () => { db.close(); ok(); }; tx.onerror = () => no(tx.error); };
+    r.onerror = () => no(r.error);
+  });
+  const c = await caches.open('mucom50-data');
+  await c.put(location.origin + '/__cache/trial-pic', new Response(new Blob(['PNGDATA'], { type: 'image/png' }), { headers: { 'content-type': 'image/png' } }));
+  await c.put(location.origin + '/__cache/trial.js', new Response('alert(1)', { headers: { 'content-type': 'text/javascript' } }));
+  await (await caches.open('mucom50-v1')).put(location.origin + '/trial-shell', new Response('x', { headers: { 'content-type': 'text/plain' } }));
+  return 1;
+})()"""
+MV_CHECK = """(async () => {
+  const o = {}, L = (k) => localStorage.getItem(k);
+  o.a = L('mucom50.trialA'); o.keep = L('mucom50.trialKeep'); o.gtok = L('mucom50.gtok'); o.fb = L('firebase:authUser:trial'); o.movedIn = !!L('mucom50.movedIn');
+  const db = await new Promise((ok) => { const r = indexedDB.open('mucom50-trial'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); });
+  const get = (s, k) => new Promise((ok) => { const r = db.transaction(s).objectStore(s).get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); });
+  o.ver = db.version; o.idx = db.transaction('docs').objectStore('docs').indexNames.contains('by');
+  const d1 = await get('docs', 'd1'), d2 = await get('docs', 'd2'), buf = await get('raw', 'buf');
+  o.d1 = d1 ? [d1.at instanceof Date ? d1.at.getTime() : 0, d1.pdf instanceof Blob ? d1.pdf.type : '', d1.pdf instanceof Blob ? await d1.pdf.text() : '', d1.$t] : null;
+  o.d2 = d2 ? [d2.pts instanceof Float32Array ? Array.from(d2.pts).join(',') : '', d2.m instanceof Map ? d2.m.get('a') : 0] : null;
+  o.buf = buf instanceof ArrayBuffer ? Array.from(new Uint8Array(buf)).join(',') : null; o.h = await get('raw', 7); db.close();
+  const c = await caches.open('mucom50-data'), pic = await c.match(location.origin + '/__cache/trial-pic');
+  o.pic = pic ? await pic.text() : null; o.js = !!(await c.match(location.origin + '/__cache/trial.js')); o.shell = !!(await caches.match(location.origin + '/trial-shell'));
+  return o;
+})()"""
+MV_EVIL = """(async () => {   // ملف نسخة مصنوع: مفتاح جلسة + ملف JS بالتحميلات — لازم ما يدخلون
+  const M = await import('/js/move.js'), old = M.oldBase();
+  const parts = [new Blob(['alert(1)']), new Blob(['{"ok":1}'])];
+  const head = { v: 1, at: 1, from: old, ls: { 'firebase:authUser:x': '1', 'mucom50.evilOk': '1', 'other.key': '1' }, idb: [{ name: 'notours', ver: 1, stores: [] }],
+    ch: [{ n: 'mucom50-data', items: [{ u: location.origin + '/__cache/evil.js', s: 200, h: { 'content-type': 'text/javascript' }, i: 0 }, { u: old + '/__cache/evil-ok.json', s: 200, h: { 'content-type': 'application/json' }, i: 1 }] },
+         { n: 'mucom50-v9', items: [{ u: old + '/x.txt', s: 200, h: { 'content-type': 'text/plain' }, i: 1 }] }], sz: parts.map((b) => b.size) };
+  const hb = new TextEncoder().encode(JSON.stringify(head)), n = new Uint8Array(4); new DataView(n.buffer).setUint32(0, hb.length);
+  const c = await M.loadFile(new File(['WCC1', n, hb, ...parts], 'x.wcc'));
+  const ca = await caches.open('mucom50-data'), r = {};
+  r.c = c; r.fb = localStorage.getItem('firebase:authUser:x'); r.ok = localStorage.getItem('mucom50.evilOk'); r.other = localStorage.getItem('other.key');
+  r.js = !!(await ca.match(location.origin + '/__cache/evil.js')); r.json = !!(await ca.match(location.origin + '/__cache/evil-ok.json')); r.v9 = (await caches.keys()).includes('mucom50-v9');
+  const bad = async (f) => { try { await M.loadFile(f); return 'قبل'; } catch (e) { return 'رفض'; } };
+  r.notwcc = await bad(new File(['hello world'], 'a.txt')); r.cut = await bad(new File(['WCC1', n, hb, parts[0]], 'b.wcc'));
+  return r;
+})()"""
+@journey("move", "🚚 النقل للعنوان الجديد: الطلاب ما يشوفون شي (بلا مفتاح التفعيل) · القديم ← الجديد بنفس التلفون: دفتري (IndexedDB بأنواعها: Blob وDate وFloat32Array وMap وArrayBuffer والفهرس) + التقدّم + التحميلات (بنفس المسار بالجديد) · الجلسة والرموز وملفات JS وملفات المنصة ما تنتقل · ما يكتب فوق اللي بالجديد · بالعكس (الجديد يسحب) · ملف نسخة مصنوع ما يدخل منه شي خطر · كارت «رجّع بياناتي» بالجديد · شاشة النقل بالقديم بس بعد التفعيل، وبعد النقل يحوّل للجديد · قسمه بالإدارة")
+def j_move(B, ctx):
+    old = B.base; new = old.replace("127.0.0.1", "localhost")
+    p = Page(B, ctx); login(p, "student")
+    p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.6)
+    if p.js("!!document.querySelector('.mv-bridge, .mv-card')"): raise TrialError("الطلاب شافوا النقل قبل التفعيل")
+    q = Page(B, ctx); B.base = new
+    try: login(q, "student")
+    finally: B.base = old
+    q.click('[data-tab="feed"]'); view_ready(q, "الرئيسية")
+    q.wait("document.querySelector('#view .mv-card [data-mv=pull]')", 10, "كارت «رجّع بياناتي» ما طلع بالعنوان الجديد")
+    q.js("localStorage.setItem('mucom50.trialKeep', 'new'); 1")
+    p.js(MV_SEED)
+    r = p.js("import('/js/move.js').then((M) => M.send('https://test.whitecoatclub.org')).then((c) => c, (e) => ({ err: e.code || e.message }))", 90)
+    if not r or r.get("err") or r.get("rows", 0) < 4 or r.get("files", 0) < 1 or r.get("ls", 0) < 1: raise TrialError(f"النقل القديم ← الجديد ما زبط: {r}")
+    o = q.js(MV_CHECK)
+    want = {"a": "old-a", "keep": "new", "gtok": None, "fb": None, "movedIn": True, "ver": 3, "idx": True, "d1": [1700000000000, "application/pdf", "%PDF-trial", "weird"],
+            "d2": ["1.5,2.5,3.5", 1], "buf": "1,2,3,250", "h": "hello", "pic": "PNGDATA", "js": False, "shell": False}
+    bad = {k: (o.get(k), v) for k, v in want.items() if o.get(k) != v}
+    if bad: raise TrialError(f"بالجديد مو مثل القديم (موجود، مطلوب): {bad}")
+    if not p.js("(() => { const m = JSON.parse(localStorage.getItem('mucom50.moved') || 'null'); return !!m && m.to === location.origin.replace('127.0.0.1', 'localhost'); })()"): raise TrialError("القديم ما تعلّم إنه انتقل")
+    q.click('[data-tab="lectures"]'); q.pump(0.3); q.click('[data-tab="feed"]'); view_ready(q, "الرئيسية"); q.pump(0.5)
+    if q.js("!!document.querySelector('#view .mv-card')"): raise TrialError("كارت «رجّع بياناتي» بقى بعد النقل")
+    p.js("(async () => { localStorage.setItem('mucom50.trialPull', '1'); await new Promise((ok) => { const r = indexedDB.open('mucom50-trial'); r.onsuccess = () => { const db = r.result, tx = db.transaction('raw', 'readwrite'); tx.objectStore('raw').put('pulled', 'pullkey'); tx.oncomplete = () => { db.close(); ok(); }; }; }); return 1; })()")
+    r = q.js("import('/js/move.js').then((M) => M.pull()).then((c) => c, (e) => ({ err: e.code || e.message }))", 90)
+    if not r or r.get("err") or r.get("ls", 0) < 1 or r.get("rows", 0) < 1 or r.get("skip", 0) < 4: raise TrialError(f"السحب الجديد ← القديم ما زبط (لازم يضيف الجديد بس): {r}")
+    if q.js("localStorage.getItem('mucom50.trialPull')") != "1": raise TrialError("السحب ما جاب التقدّم الجديد")
+    e = q.js(MV_EVIL)
+    if e.get("fb") or e.get("ok") != "1" or e.get("other") or e.get("js") or not e.get("json") or e.get("v9") or e.get("notwcc") != "رفض" or e.get("cut") != "رفض":
+        raise TrialError(f"ملف النسخة المصنوع: {e}")
+    rt = p.js("import('/js/move.js').then(async (M) => { const x = await M.pack(), u = await M.unpack(x.blob); return [u.head.v, u.head.idb.some((d) => d.name === 'mucom50-trial'), x.st.size === x.blob.size, Object.keys(u.head.ls).some((k) => /gtok|^firebase/.test(k))]; })")
+    if rt != [1, True, True, False]: raise TrialError(f"ملف النسخة ما يرجع نفسه: {rt}")
+    as_role(p, "rep"); p.pump(0.4); p.click('[data-tab="admin"]', "الإدارة"); view_ready(p, "الإدارة")
+    p.click('[data-sec="move"]', "قسم «🚚 النقل»"); p.wait("document.querySelector('#view [data-mv=test]') && document.querySelector('#view [data-mv=file]')", 10, "قسم النقل ما انفتح")
+    p.js("localStorage.removeItem('mucom50.moved'); 1"); pub(p, {"move": {"on": True, "to": "https://whitecoatclub.org"}})
+    p.click('[data-tab="feed"]'); p.wait("document.querySelector('.mv-bridge [data-mv=go]')", 10, "شاشة النقل ما طلعت بالقديم بعد التفعيل")
+    if "whitecoatclub.org" not in (p.text(".mv-bridge") or "") and "localhost" not in (p.text(".mv-bridge") or ""): raise TrialError("شاشة النقل بلا العنوان الجديد")
+    p.shot("move_bridge")
+    p.js("localStorage.setItem('mucom50.moved', JSON.stringify({ to: location.origin.replace('127.0.0.1', 'localhost'), at: Date.now() })); document.querySelector('.mv-bridge').remove(); 1")
+    p.click('[data-tab="lectures"]'); p.pump(0.3); p.click('[data-tab="feed"]')
+    p.wait("location.hostname === 'localhost'", 15, "بعد النقل القديم ما حوّل للجديد")
+
 @journey("brain", "🧠 مجسم «العقل»: بلا مفتاح «مشاهدة بس» (بلا كلام ولا أرقام ولا ألوان حالة) · رابط المفتاح يفك حالة brain.think (حواس مخترعة) ويرسم الأجزاء الستة والدستور و«آخر شي سوّاه» و«قائمة التطوير» · المفتاح يختفي من الرابط · مفتاح غلط = رسالة · قسمه بالإدارة")
 def j_brain(B, ctx):
     import hashlib
