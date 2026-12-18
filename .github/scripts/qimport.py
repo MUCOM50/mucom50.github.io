@@ -257,7 +257,7 @@ for _o in [o for o in (XF, PXO, XS) if o]:
         _doc = _ref.get().to_dict() or {}; _IT = _doc.get("items") or []
         _nm = lambda t: " " + _re2.sub(r"[^a-z0-9]+", " ", str(t).lower()) + " "
         _hit = lambda e, L: [x for x in L if any(all(k in _nm(x.get("n")) for k in ks) for ks in e["m"])]
-        # 2) ما لكى بالاسم؟ يدوّر بكلام الحالة نفسها (الوصف، Gross، Micro، السبب…) بنفس المختبر — ويقبل بس إذا حالة وحدة
+        # 2) ما لكى بالاسم؟ يدوّر بكلام الحالة نفسها (الوصف، Gross، Micro، السبب…) بنفس المختبر، وبعدين بكل المختبرات — ويقبل بس إذا حالة وحدة
         _tx = lambda x: _nm(" ".join(str(x.get(k) or "") for k in ("n", "i", "g", "m", "c", "x", "p", "tr")))
         _hit2 = lambda e, L: [x for x in L if any(all(k in _tx(x) for k in ks) for ks in e["m"])]
         rec, miss, by2 = [], [], []
@@ -265,7 +265,7 @@ for _o in [o for o in (XF, PXO, XS) if o]:
             LL = [x for x in _IT if x.get("t") == _l]
             h = _hit(e, LL) or (lambda a: a if len(a) == 1 else [])(_hit(e, _IT))
             if not h:
-                h = (lambda a: a if len(a) == 1 else [])(_hit2(e, LL))
+                h = (lambda a: a if len(a) == 1 else [])(_hit2(e, LL)) or (lambda a: a if len(a) == 1 else [])(_hit2(e, _IT))
                 if h: by2.append(i)
             if not h: miss.append(f"#{i} {[len(_hit(e, LL)), len(_hit(e, _IT)), len(_hit2(e, LL)), len(_hit2(e, _IT))]}"); continue   # أرقام بس: اسم بالمختبر · اسم بالكل · كلام بالمختبر · كلام بالكل
             rec += [{"id": x["id"], "f": _f, "l": _l, **{k: e[k] for k in ("q", "n", "w") if e.get(k)}} for x in h]
