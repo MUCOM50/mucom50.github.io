@@ -2014,9 +2014,9 @@ def j_back(B, ctx):
 XF_TRIAL = {"id": "trialxf", "t": "Trial student file", "s": "Trial file", "by": "Trial", "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "n": 551, "np": 2, "v": 1, "pg": {"cell": 1, "infl": 2}}
 
 
-@journey("lock", "🔒 اختيار النظام + 📚 ملفات الطلاب: خانة بيها crc ← شاشة الاختيار أول فتحة (بلا تبويبات، والرجوع يسد الخانة — ما تنعبر) ← «أكمل بالنظام الحالي» يكمل للصفحة المطلوبة وكل المختبرات مفتوحة ← «بدّل» من «ادرس» ← «نظام القفل» يقفل Lab 2 · الملف بـ«الملازم» وبزر صغير بصفحة المختبر (على صفحته) وينفتح بـ«دفتري» من المستودع المشفّر")
+@journey("lock", "🔒 اختيار النظام + 📚 ملفات الطلاب (وقسم «من الملف» تحت حالته): خانة بيها crc ← شاشة الاختيار أول فتحة (بلا تبويبات، والرجوع يسد الخانة — ما تنعبر) ← «أكمل بالنظام الحالي» يكمل للصفحة المطلوبة وكل المختبرات مفتوحة ← «بدّل» من «ادرس» ← «نظام القفل» يقفل Lab 2 · الملف بـ«الملازم» وبزر صغير بصفحة المختبر (على صفحته) وينفتح بـ«دفتري» من المستودع المشفّر")
 def j_lock(B, ctx):
-    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr4", {**PX_TRIAL, "id": "tr4", "crc": 1, "xf": [XF_TRIAL]}); A = "#pxapp"
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr4", {**PX_TRIAL, "id": "tr4", "crc": 1, "xf": [XF_TRIAL], "xs": [{"id": "c1", "f": "trialxf", "l": "cell", "q": [["Trial question?", "Trial answer."]], "n": ["Trial note."], "w": ["Trial fix."]}]}); A = "#pxapp"
     px = lambda to="": p.js(f"(async () => {{ (await import('/js/pathx.js')).open('tr4', '{to}'); return 1; }})()")
     px(); p.wait(f"document.querySelector('{A} .pa-mode [data-m=lock]')", 12, "شاشة الاختيار ما طلعت أول فتحة")
     if not p.js(f"document.querySelector('{A}').classList.contains('focus') && /5 من 6/.test(document.querySelector('{A} .pa-mode').textContent)"): raise TrialError("شاشة الاختيار لازم بلا تبويبات وبيها شرح القفل")
@@ -2034,6 +2034,11 @@ def j_lock(B, ctx):
     px("hand"); p.wait(f"document.querySelector('{A} [data-xf=trialxf]')", 8, "ملف الطلاب ما طلع بـ«الملازم»")
     if "الملزمة أصح" not in p.js(f"document.querySelector('{A} #pxk').textContent"): raise TrialError("ملف الطلاب لازم وياه «إذا يختلف ويا الملزمة، الملزمة أصح»")
     p.js(f"[...document.querySelectorAll('{A} .pa-h')].find((x) => /ملفات من الطلاب/.test(x.textContent)).scrollIntoView({{block: 'start'}}); 1"); p.pump(0.3); p.shot("lock_hand")
+    # 📚 قسم «من الملف» تحت الحالة: منفصل، مسكّر أول، بيه «الملزمة أصح» والتصحيح، وزره يفتح الملف على صفحة المختبر
+    px("learn:cell"); p.wait(f"document.querySelector('{A} .pk-it[data-id=c1] .pk-xs')", 8, "قسم «من الملف» ما طلع تحت حالته")
+    if p.count(f"{A} .pk-xs") != 1: raise TrialError("قسم «من الملف» لازم بس تحت حالته")
+    xs = p.js(f"(() => {{ const d = document.querySelector('{A} .pk-it[data-id=c1] .pk-xs'); const was = d.open; d.querySelector('summary').click(); return {{ was, open: d.open, t: d.textContent, pg: d.querySelector('[data-xf]').dataset.pg }}; }})()")
+    if xs["was"] or not xs["open"] or "الملزمة أصح" not in xs["t"] or "Trial answer." not in xs["t"] or "⚠️ Trial fix." not in xs["t"] or xs["pg"] != "1": raise TrialError(f"قسم «من الملف» مو مثل المطلوب: {xs}")
     px("lab:cell"); p.wait(f"document.querySelector('{A} .pa-mini [data-xf=trialxf][data-pg=\"1\"]')", 8, "زر الملف ما طلع بصفحة Lab 1")
     p.click(f"{A} .pa-mini [data-xf=trialxf]", "«Trial file»")
     p.wait("document.querySelector('.rdr canvas') && !document.querySelector('.rdr .rd-fb')", 20, "ملف الطلاب ما انفتح بـ«دفتري» (الفك أو التحميل)")

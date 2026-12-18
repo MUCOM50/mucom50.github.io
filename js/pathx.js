@@ -231,7 +231,7 @@ function shell() {
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
   document.body.appendChild(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
   R = $("#pxk", APP);
-  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np") && D) NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
+  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np") && D) NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
@@ -521,7 +521,7 @@ function labPage(k, back = studyTab) {
     </div>
     <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ Lab ${labNo(D, L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">Lab ${labNo(D, L[i + 1])} ←</button>` : ""}</div>`, back);
-  bindGo(R, here); bindXF(R); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
+  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
   const vn = VN;
   lecFor(k).then((l) => { const el = $("#pk-ho", R); if (!l || !el || vn !== VN) return; el.outerHTML = `<button type="button" class="pk-c" data-lec="${esc(l.id)}"${tcv("📄")}>${I.doc}<span>الملزمة</span></button>`; bindLec(R); }).catch(() => {});
 }
@@ -552,6 +552,7 @@ function itemCard(it, n, u, noPq = false) {
     ${FLD.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}<p dir="ltr" class="px-ans">${esc(it[f])}</p></div>`).join("")}
     ${(it.q || []).map(([v, q, a, o]) => `<div class="pk-f pk-qa" data-f="${FC[v] || "q"}"><span dir="ltr">${esc(v)}</span><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr" class="px-ans">${esc(a)}</p>${o ? `<small class="pk-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</small>` : ""}</div>`).join("")}
     ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}
+    ${xsBox(it)}
     <div class="pk-ia"><button type="button" class="btn sm pk-u ${u ? "on" : ""}" data-u="${esc(it.id)}">${u ? "✓ فهمتها" : "فهمتها؟"}</button>${qsOf(D, it).length ? `<button type="button" class="btn sm ghost" data-go="item:${esc(it.id)}">تمرّن عليها</button>` : ""}${it._h && !noPq ? `<button type="button" class="btn sm ghost" data-go="pqi:${esc(it.id)}">أسئلتها السابقة (${it._h})</button>` : ""}</div></article>`;
 }
 function bindU(el) {
@@ -875,7 +876,16 @@ function modeView(to = "", back = null) {
 // الـ PDF مشفّر بالمستودع العام (__/c/xf/<id>.bin، tools/exam/xfile.py) ومفتاحه بالحزمة (يقراها المقبولين بس) — ينفتح بـ«دفتري» وينحفظ بالتلفون
 const ub64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 const mbs = (n) => `${Math.max(0.1, Math.round((n || 0) / 1e5) / 10)} MB`;
-function bindXF(el) { $$("[data-xf]", el).forEach((b) => (b.onclick = () => { const f = (D.xf || []).find((x) => x.id === b.dataset.xf); if (f) openXF(f, +b.dataset.pg || 0); })); }
+// 📚 قسم «من الكواكب الدرّية» تحت الحالة (حسن 18/12: «اريد معلومات الملزمة تصير ايضا من ضمن معلومات خانة الامتحان» — الحل 1):
+//   D.xs = [{id حالة، f ملف، l مختبر، q[[سؤال، جواب]]، n[ملاحظات الملف]، w[تصحيحاتنا ⚠️]}] — كلامهم حرفي (تصحيح إملاء بس، م16)، منفصل عن حقول الملزمة، ويّا «الملزمة أصح»
+function xsBox(it) {
+  const L = (D.xs || []).filter((x) => x.id === it.id); if (!L.length) return "";
+  const f = (D.xf || []).find((x) => x.id === L[0].f), nq = L.reduce((a, x) => a + (x.q || []).length, 0);
+  return `<details class="pk-xs"><summary>📚 من «${esc(f ? f.s || f.t : "ملف الطلاب")}»${nq ? ` · ${pl(nq, "سؤال")}` : ""}</summary>
+    <p class="pk-xs-d">من عمل طلاب، مو الملزمة الرسمية — إذا يختلف ويا الملزمة، الملزمة أصح.</p>
+    ${L.map((x) => (x.q || []).map(([q, a]) => `<div class="pk-xq"><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr">${esc(a)}</p></div>`).join("") + (x.n || []).map((t) => `<p class="pk-xn" dir="auto">${esc(t)}</p>`).join("") + (x.w || []).map((t) => `<p class="pk-xw">⚠️ ${esc(t)}</p>`).join("")).join("")}
+    ${f ? `<button type="button" class="btn sm ghost" data-xf="${esc(f.id)}" data-pg="${(f.pg || {})[it.t] || 0}">📄 افتح الملف على صفحتها</button>` : ""}</details>`;
+}
 async function openXF(f, page = 0) {
   try {
     const m = await import("./reader.js");
@@ -925,7 +935,7 @@ async function handouts(back = home) {
     <div class="px-sts">${L.map(([t, l]) => STEP(l ? `data-lec="${esc(l.id)}"` : "disabled", "📄", `Lab ${t.lab || ""} · ${esc(t.n)}`, l ? esc(l.title || "") : "بعدها ما نزلت بالمحاضرات", l ? "←" : "")).join("")}</div>
     ${(D.xf || []).length ? `<h3 class="pa-h"><span>📚 ملفات من الطلاب</span></h3><div class="px-sts">${D.xf.map((f) => STEP(`data-xf="${esc(f.id)}"`, "📚", esc(f.t), `${esc(f.by || "ملف من عمل طلاب")} · ${f.np} صفحة · ${mbs(f.n)}`, "←")).join("")}</div>
     <p class="muted small">ملف من عمل طلاب، مو الملزمة الرسمية — إذا يختلف ويا الملزمة، الملزمة أصح.</p>` : ""}`, back);
-  bindLec(R); bindXF(R); bindGo(R, () => handouts(back));
+  bindLec(R); bindGo(R, () => handouts(back));
 }
 
 /* ---------- 🗓️ الخطة ---------- */

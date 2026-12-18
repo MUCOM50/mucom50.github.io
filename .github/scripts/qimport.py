@@ -218,7 +218,7 @@ if PX:
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             old = db.document(f"qbank/_px_{pid}").get().to_dict() or {}   # 📚 ملفات الطلاب واختيار القفل (xf · crc) يبقون من استيراد لاستيراد
-            db.document(f"qbank/_px_{pid}").set({**doc, **{k: old[k] for k in ("xf", "crc") if k in old}, "updatedAt": firestore.SERVER_TIMESTAMP})
+            db.document(f"qbank/_px_{pid}").set({**doc, **{k: old[k] for k in ("xf", "crc", "xs") if k in old}, "updatedAt": firestore.SERVER_TIMESTAMP})
             db.document("config/public").set({"pxv": v}, merge=True)
             db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_set", "target": pid,
                                         "detail": f"تمرين الأمراض العملي: {len(IT)} حالة · {len(T)} موضوع · {len(PA)} سؤال سنوات", "at": firestore.SERVER_TIMESTAMP})
@@ -229,8 +229,8 @@ if PX:
 import re as _re2, subprocess as _sp
 # الـ .bin لازم يكون بالمستودع (الـ checkout هنا بس .github — فنسأل git عنه بدل القرص)
 _bin = lambda p: os.path.exists(p) or _sp.run(["git", "ls-tree", "--name-only", "HEAD", "--", p], capture_output=True, text=True).stdout.strip() == p
-XF, PXO = P.get("xf"), P.get("pxo")
-for _o in [o for o in (XF, PXO) if o]:
+XF, PXO, XS = P.get("xf"), P.get("pxo"), P.get("xs")
+for _o in [o for o in (XF, PXO, XS) if o]:
     _px = str(_o.get("px") or "")
     _ref = db.document(f"qbank/_px_{_px}") if _re2.match(r"^[a-z0-9]{2,12}$", _px) else None
     if not _ref or not _ref.get().exists: print("📚 الخانة مو موجودة — ما انكتب شي"); continue
@@ -247,6 +247,24 @@ for _o in [o for o in (XF, PXO) if o]:
         _ref.set({"xf": L[-6:], "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
         db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_file", "target": _px, "detail": f"ملف بخانة الامتحان: {XF['np']} صفحة · {round(XF['n'] / 1e6, 1)} MB", "at": firestore.SERVER_TIMESTAMP})
         print("📚 ملف بخانة الامتحان:", XF["np"], "صفحة ·", round(XF["n"] / 1e6, 1), "MB")
+    elif _o is XS:   # 📚 أسئلة الملف تحت حالاتها: ينربط كل إدخال بحالة بالاسم (كلمات m)، بنفس المختبر أول — السجل أرقام بس
+        _s2 = lambda v, n: isinstance(v, str) and 0 < len(v) <= n
+        _f, _l, _E = str(XS.get("f") or ""), str(XS.get("lab") or ""), XS.get("e") or []
+        okE = lambda e: isinstance(e, dict) and isinstance(e.get("m"), list) and 0 < len(e["m"]) <= 4 and all(isinstance(ks, list) and 0 < len(ks) <= 4 and all(isinstance(k, str) and _re2.match(r"^[a-z0-9 ]{2,30}$", k) for k in ks) for ks in e["m"]) \
+            and isinstance(e.get("q", []), list) and len(e.get("q", [])) <= 12 and all(isinstance(p, list) and len(p) == 2 and _s2(p[0], 300) and _s2(p[1], 900) for p in e.get("q", [])) \
+            and all(isinstance(e.get(k, []), list) and len(e.get(k, [])) <= 6 and all(_s2(t, 600) for t in e.get(k, [])) for k in ("n", "w"))
+        if not (_re2.match(r"^[a-z0-9]{2,16}$", _f) and _re2.match(r"^[a-z]{2,8}$", _l) and isinstance(_E, list) and 0 < len(_E) <= 80 and all(okE(e) for e in _E)): print("📚 أسئلة الملف مو سليمة — ما انكتب شي"); continue
+        _doc = _ref.get().to_dict() or {}; _IT = _doc.get("items") or []
+        _nm = lambda t: " " + _re2.sub(r"[^a-z0-9]+", " ", str(t).lower()) + " "
+        _hit = lambda e, L: [x for x in L if any(all(k in _nm(x.get("n")) for k in ks) for ks in e["m"])]
+        rec, miss = [], []
+        for i, e in enumerate(_E, 1):
+            h = _hit(e, [x for x in _IT if x.get("t") == _l]) or (lambda a: a if len(a) == 1 else [])(_hit(e, _IT))
+            if not h: miss.append(i); continue
+            rec += [{"id": x["id"], "f": _f, "l": _l, **{k: e[k] for k in ("q", "n", "w") if e.get(k)}} for x in h]
+        L = [x for x in _doc.get("xs") or [] if not (x.get("f") == _f and x.get("l") == _l)] + rec
+        _ref.set({"xs": L[:400], "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
+        print(f"📚 أسئلة الملف ({_l}): {len(_E) - len(miss)}/{len(_E)} انربطت بـ {len(rec)} حالة" + (f" · ما انربطت: {miss}" if miss else ""))
     else:
         if PXO.get("crc") not in (0, 1): print("🔒 اختيار القفل مو سليم — ما انكتب شي"); continue
         _ref.set({"crc": PXO["crc"], "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)

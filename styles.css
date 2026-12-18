@@ -6308,6 +6308,20 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 .qz[data-ai] .qz-x{white-space:pre-line}
 .ai-pg{margin:0 3px;padding:2px 8px;font-size:.75rem;vertical-align:baseline;border-radius:8px}
 
+/* 📚 «من الكواكب الدرّية» تحت الحالة (pathx.js xsBox — حسن 18/12): منفصل عن حقول الملزمة ويّا «الملزمة أصح» */
+.pxapp .pk-xs{margin-top:4px;border:1px dashed var(--line);border-radius:12px;padding:0 14px;background:color-mix(in srgb,var(--pa-acc) 4%,transparent)}
+.pxapp .pk-xs>summary{cursor:pointer;list-style:none;padding:12px 0;font-size:.88rem;font-weight:700;color:var(--pa-acc)}
+.pxapp .pk-xs>summary::-webkit-details-marker{display:none}
+.pxapp .pk-xs>summary::after{content:"＋";float:left;font-weight:400;color:var(--muted)}
+.pxapp .pk-xs[open]>summary::after{content:"－"}
+.pxapp .pk-xs[open]{padding-bottom:12px}
+.pxapp .pk-xs-d{margin:0 0 10px;font-size:.78rem;color:var(--muted)}
+.pxapp .pk-xq{padding:8px 0;border-top:1px solid var(--line)}
+.pxapp .pk-xq p{margin:0;font-size:.9rem;line-height:1.65}
+.pxapp .pk-xq p+p{margin-top:2px;color:var(--muted)}
+.pxapp .pk-xn{margin:8px 0 0;font-size:.86rem;line-height:1.7;color:var(--muted)}
+.pxapp .pk-xw{margin:8px 0 0;padding:8px 10px;border-radius:8px;font-size:.84rem;line-height:1.65;background:color-mix(in srgb,#C1121F 8%,transparent)}
+.pxapp .pk-xs .btn{margin-top:10px}
 /* 🔒 الاختيار: النظام الحالي لو القفل (pathx.js modeView — حسن 18/12) */
 .pxapp .pa-mode{display:grid;gap:14px;padding:10px 0 30px}
 .pxapp .pa-mode h2{margin:6px 0 0;font-size:1.4rem;line-height:1.4}
