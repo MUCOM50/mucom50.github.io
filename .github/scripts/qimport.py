@@ -267,7 +267,7 @@ for _o in [o for o in (XF, PXO, XS) if o]:
             if not h:
                 h = (lambda a: a if len(a) == 1 else [])(_hit2(e, LL))
                 if h: by2.append(i)
-            if not h: miss.append(i); continue
+            if not h: miss.append(f"#{i} {[len(_hit(e, LL)), len(_hit(e, _IT)), len(_hit2(e, LL)), len(_hit2(e, _IT))]}"); continue   # أرقام بس: اسم بالمختبر · اسم بالكل · كلام بالمختبر · كلام بالكل
             rec += [{"id": x["id"], "f": _f, "l": _l, **{k: e[k] for k in ("q", "n", "w") if e.get(k)}} for x in h]
         L = [x for x in _doc.get("xs") or [] if not (x.get("f") == _f and x.get("l") == _l)] + rec
         _ref.set({"xs": L[:400], "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
