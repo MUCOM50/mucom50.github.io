@@ -7,6 +7,7 @@ import { hubKit as K, studyAuto } from "./examhub.js";
 import * as ZC from "./zonecore.js";
 import * as NP from "./notepad.js";   // ✏️ «ورقة الملاحظات» من «دفتري»
 import { current as focusRun } from "./focus.js";
+import * as FS from "./fullscreen.js";   // ⛶ «الشاشة الكاملة»
 const imgSrc = (d) => { const s = String(d || ""); return /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(s) || /^(?:__|data)\/[\w./-]+\.(?:jpe?g|png|webp)$/.test(s) ? s : ""; }; // 🛡️ نسخة محلية (مو import) — حتى ui.js قديم بالكاش ما يوكّف التطبيق
 
 const DAY = 864e5;
@@ -36,6 +37,7 @@ export async function openStudy(id = "") {
       <span class="sm-pg" id="sm-pg"></span>
       <button class="sm-ib" id="sm-snd" data-sndbtn aria-label="موسيقى وأصوات الدراسة">🎵</button>
       <button class="sm-ib" id="sm-np" aria-label="ورقة الملاحظات">✏️</button>
+      <button class="sm-ib" id="sm-fs" aria-label="شاشة كاملة">${FS.ICON}</button>
       <button class="sm-ib" id="sm-set" aria-label="الإعدادات">⚙️</button></header>
     <main class="sm-stage" id="sm-st"></main>
     <nav class="sm-dock" id="sm-dk"></nav>`;
@@ -45,6 +47,7 @@ export async function openStudy(id = "") {
   $("#sm-tm", R).onclick = () => toggleRun();
   $("#sm-snd", R).onclick = () => SND.picker(R, { cur: SND.playing() || "", vol: D.vol ?? 0.6, onChange: (k, v) => { D.sound = k || false; D.vol = v; sv(); sndBtn(); } });
   $("#sm-set", R).onclick = settings;
+  $("#sm-fs", R).onclick = () => FS.toggle(R, { pen: () => $("#sm-np", R).click() });
   $("#sm-np", R).onclick = () => NP.toggle({ id: "sm." + ((K.HUB && (K.HUB.id || K.HUB.title)) || "study"), title: (K.HUB && K.HUB.title) || "وضع الدراسة" });
   swipe($("#sm-st", R)); touchScroll($("#sm-st", R));
   addEventListener("keydown", keys);

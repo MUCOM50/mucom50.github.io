@@ -19,6 +19,7 @@ import { overlay, back as ovBack } from "./overlay.js";
 import { isOff } from "./net.js";
 import * as MB from "./mistakes.js";
 import * as SPK from "./speak.js";
+import * as FS from "./fullscreen.js";   // ⛶ «الشاشة الكاملة» (أصغر تجربة: أماكن القراءة)
 import * as NP from "./notepad.js";   // ✏️ «ورقة الملاحظات» من «دفتري» (أصغر تجربة: الخانة ووضع الدراسة)   // 🔊 «اقرالي» جنب 🧒 (أصغر تجربة: الخانة بس)
 
 const TTL = 30 * 864e5, MEM = new Map(), DAY = 864e5, MASTER = 0.8, SKM = "pathology";
@@ -231,7 +232,7 @@ function shell() {
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
   document.body.appendChild(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
   R = $("#pxk", APP);
-  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np") && D) NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
+  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np") && D) NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: () => D && NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }) }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
@@ -318,9 +319,10 @@ function late(top) {
   r.addEventListener("load", fix, true); U.forEach((e) => r.addEventListener(e, mark, { passive: true }));
   requestAnimationFrame(fix); setTimeout(fix, 400); setTimeout(off, 3100);
 }
+const FSB = `<button type="button" class="pa-fs" aria-label="شاشة كاملة" title="شاشة كاملة">${FS.ICON}</button>`;   // ⛶ بكل شريط بالخانة (js/fullscreen.js)
 const NPB = `<button type="button" class="pa-np" aria-label="ورقة الملاحظات" title="ورقة الملاحظات">${NP.PEN}</button>`;   // ✏️ بكل شريط بالخانة
-const bar = (title, right = "") => `<div class="stn-bar"><button type="button" class="stn-back" aria-label="رجوع">${I.back}</button><span>${plain(title)}</span>${right !== "" ? `<b>${right}</b>` : ""}${NPB}</div>`;
-const rootBar = (t = "") => `<div class="stn-bar pa-top"><span class="pa-brand"><b dir="ltr">MUCOM 50</b><small>${t || "خانة الامتحان"}</small></span>${NPB}<button type="button" class="pa-x" aria-label="سد الخانة">${I.close}</button></div>`;
+const bar = (title, right = "") => `<div class="stn-bar"><button type="button" class="stn-back" aria-label="رجوع">${I.back}</button><span>${plain(title)}</span>${right !== "" ? `<b>${right}</b>` : ""}${FSB}${NPB}</div>`;
+const rootBar = (t = "") => `<div class="stn-bar pa-top"><span class="pa-brand"><b dir="ltr">MUCOM 50</b><small>${t || "خانة الامتحان"}</small></span>${FSB}${NPB}<button type="button" class="pa-x" aria-label="سد الخانة">${I.close}</button></div>`;
 function goTo(g, here = home) {
   const [k, a = ""] = String(g || "").split(":");
   const okT = (x) => !!tOf(D, x);

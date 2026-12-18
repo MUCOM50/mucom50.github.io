@@ -29,6 +29,7 @@ export function css() {
 
 /* ---------- الطبقات فوق الصفحة وزر الرجوع: js/overlay.js (مشتركة ويا معرض الصور) ---------- */
 import { overlay, swap, back, dropOverlay, overlays } from "./overlay.js";
+import * as FS from "./fullscreen.js";   // ⛶ «الشاشة الكاملة»: الشريط يختفي والأدوات تبقى
 export { overlay, swap, back, dropOverlay, overlays };
 
 /* ---------- الإعدادات (بالتلفون) ---------- */
@@ -60,6 +61,7 @@ const I = {
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>', redo: '<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', search: '<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/>',
   pages: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+  fs: '<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>',
   more: '<circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/><circle cx="5" cy="12" r="1.2"/>',
   paste: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
@@ -203,6 +205,7 @@ async function open(src) {
       ${src.kind === "handout" ? `<button class="rd-i rd-dc" data-a="dc" aria-label="DECODE" hidden>📘</button>` : ""}
       <button class="rd-i" data-a="pages" aria-label="الصفحات">${svg("pages")}</button>
       <button class="rd-i" data-a="undo" aria-label="تراجع" disabled>${svg("undo")}</button><button class="rd-i" data-a="redo" aria-label="إعادة" disabled>${svg("redo")}</button>
+      <button class="rd-i" data-a="fs" aria-label="شاشة كاملة">${svg("fs")}</button>
       <button class="rd-i" data-a="more" aria-label="المزيد">${svg("more")}</button></header>
     <div class="rd-tw"><div class="rd-tools">${TOOLS.map((t) => `<button class="rd-t" data-t="${t}" aria-label="${NAMES[t]}" title="${NAMES[t]}">${t === "eli" ? `<span class="rd-eic" aria-hidden="true">🧒</span>` : svg(t)}</button>`).join("")}
       <button class="rd-i rd-paste" data-a="paste" aria-label="لصق" hidden>${svg("paste")}</button></div><div class="rd-opts"></div></div>
@@ -1284,6 +1287,7 @@ function bindUI() {
   $("[data-a=undo]", el).onclick = () => undo(false);
   $("[data-a=redo]", el).onclick = () => undo(true);
   $("[data-a=more]", el).onclick = (e) => moreMenu(e.currentTarget);
+  $("[data-a=fs]", el).onclick = () => FS.toggle(el, { undo: () => $("[data-a=undo]", el).click(), bottom: true });
   $("[data-a=pages]", el).onclick = () => me.ready && pagesPanel();
   // 📘 DECODE (js/decode.js، محادثة «DECODE»): نفس الصفحة بالملزمة المشروحة — الزر يطلع بس إذا إلها DECODE (أو بالطريق)
   const dc = $("[data-a=dc]", el);

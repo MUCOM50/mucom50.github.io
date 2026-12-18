@@ -29,7 +29,7 @@ COVER = {
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/notepad.js": "npad", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
-    "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/pxhall.js": "px", "js/lecai.js": "load",
+    "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/fullscreen.js": "fs", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
     "js/grades.js": "load", "js/pdfgrades.js": "load", "js/absence.js": "load", "js/timetable.js": "load", "js/seminars.js": "load", "js/tgimport.js": "load",
     "js/studio.js": "tabs", "js/study.js": "load", "js/studylab.js": "load", "js/studymode.js": "load", "js/zgame.js": "load", "js/zonecore.js": "load",
@@ -2042,6 +2042,40 @@ def j_lock(B, ctx):
     px("lab:cell"); p.wait(f"document.querySelector('{A} .pa-mini [data-xf=trialxf][data-pg=\"1\"]')", 8, "زر الملف ما طلع بصفحة Lab 1")
     p.click(f"{A} .pa-mini [data-xf=trialxf]", "«Trial file»")
     p.wait("document.querySelector('.rdr canvas') && !document.querySelector('.rdr .rd-fb')", 20, "ملف الطلاب ما انفتح بـ«دفتري» (الفك أو التحميل)")
+
+@journey("fs", "⛶ الشاشة الكاملة (أصغر تجربة: أماكن القراءة): خانة الامتحان ← الزر بالشريط ← الشريط والتبويبات تختفي والزر الصغير يطلع (✏️ منه يفتح الورقة) ← خروج يرجّعها · سد الخانة وهي كاملة يطلّع منها · وضع الدراسة ← الشريط يختفي ← خروج · «دفتري» ← الشريط يختفي والأدوات تبقى والزر الصغير تحت ← خروج")
+def j_fs(B, ctx):
+    p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"
+    vis = lambda sel: p.js(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); return !!(e && e.getClientRects().length); }})()")
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
+    p.wait(f"document.querySelector('{A} .stn-bar .pa-fs')", 12, "زر الشاشة الكاملة ما طلع بشريط الخانة")
+    p.click(f"{A} .stn-bar .pa-fs", "⛶ بالخانة")
+    p.wait(f"document.querySelector('{A}[data-fs]') && document.querySelector('#fs-pill [data-f=out]')", 6, "الخانة ما صارت شاشة كاملة")
+    if vis(f"{A} .stn-bar") or vis(f"{A} .pa-tabs"): raise TrialError("بالشاشة الكاملة شريط الخانة والتبويبات لازم يختفون")
+    if not vis(f"{A} .pk-it"): raise TrialError("بالشاشة الكاملة الشرح لازم يبقى")
+    p.pump(0.4); p.shot("fs_px")
+    p.click("#fs-pill [data-f=pen]", "✏️ من الزر الصغير"); p.wait("document.querySelector('#npad') && !document.querySelector('#npad').hidden", 8, "✏️ من الزر الصغير ما فتح الورقة")
+    p.click("#fs-pill [data-f=pen]", "✏️ مرة ثانية"); p.wait("!document.querySelector('#npad') || document.querySelector('#npad').hidden", 8, "✏️ مرة ثانية لازم يسد الورقة")
+    p.click("#fs-pill [data-f=out]", "اطلع من الشاشة الكاملة")
+    p.wait(f"!document.querySelector('{A}[data-fs]') && !document.querySelector('#fs-pill') && !document.documentElement.classList.contains('fs-on')", 6, "الخروج ما رجّع الخانة")
+    if not (vis(f"{A} .stn-bar") and vis(f"{A} .pa-tabs")): raise TrialError("بعد الخروج الشريط والتبويبات لازم يرجعون")
+    p.click(f"{A} .stn-bar .pa-fs", "⛶ مرة ثانية"); p.wait("document.querySelector('#fs-pill')", 6, "الشاشة الكاملة ما رجعت")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()")
+    p.wait("!document.querySelector('#pxapp') && !document.querySelector('#fs-pill') && !document.documentElement.classList.contains('fs-on')", 6, "سد الخانة وهي كاملة لازم يطلّع من الشاشة الكاملة")
+    p.js("(async () => { await (await import('/js/studymode.js')).openStudy(); return 1; })()")
+    p.wait("document.querySelector('#study #sm-fs')", 12, "زر الشاشة الكاملة ما طلع بوضع الدراسة")
+    p.click("#study #sm-fs", "⛶ بوضع الدراسة"); p.wait("document.querySelector('#study[data-fs]') && document.querySelector('#fs-pill [data-f=pen]')", 6, "وضع الدراسة ما صار شاشة كاملة")
+    if vis("#study .sm-top"): raise TrialError("بالشاشة الكاملة شريط وضع الدراسة لازم يختفي")
+    p.click("#fs-pill [data-f=out]", "اطلع"); p.wait("!document.querySelector('#study[data-fs]') && !document.querySelector('#fs-pill')", 6, "الخروج ما رجّع وضع الدراسة")
+    if not vis("#study .sm-top"): raise TrialError("بعد الخروج شريط وضع الدراسة لازم يرجع")
+    p.click("#study #sm-x", "سد وضع الدراسة"); p.wait("!document.querySelector('#study')", 8, "وضع الدراسة ما انسد")
+    p.js("(async () => { const X = await import('/js/inkpdf.js'), Rd = await import('/js/reader.js'); const b = X.papersPdf([{ t: 'lined', w: 595, h: 842 }, { t: 'blank', w: 595, h: 842 }]); Rd.openPdf({ key: 'trial:fs', title: 'Trial notes', sub: '', subj: 'Trial', load: async () => b }); return 1; })()")
+    p.wait("document.querySelector('.rdr [data-a=fs]') && document.querySelector('.rdr canvas')", 20, "«دفتري» ما انفتح بزر الشاشة الكاملة")
+    p.click(".rdr [data-a=fs]", "⛶ بدفتري"); p.wait("document.querySelector('.rdr[data-fs]') && document.querySelector('#fs-pill.bottom [data-f=undo]')", 6, "«دفتري» ما صار شاشة كاملة")
+    if vis(".rdr .rd-top") or not vis(".rdr .rd-tools"): raise TrialError("بدفتري: الشريط يختفي والأدوات تبقى")
+    p.pump(0.4); p.shot("fs_rdr")
+    p.click("#fs-pill [data-f=out]", "اطلع"); p.wait("!document.querySelector('.rdr[data-fs]') && !document.querySelector('#fs-pill')", 6, "الخروج ما رجّع دفتري")
+    if not vis(".rdr .rd-top"): raise TrialError("بعد الخروج شريط دفتري لازم يرجع")
 
 @journey("land", "📐 بالعرض على امتداد الشاشة: وضع الامتحان (العمود يملي العرض · الحالة بصورة = الكلام جنب الصورة · القوائم عمودين · Spot الجواب والأزرار جنب الصورة وكلها بالشاشة) · التلفون بالعرض الخط 18px · بالطول مثل ما چان · وضع الدراسة (فروع الطفيلي عمودين)")
 def j_land(B, ctx):
