@@ -226,7 +226,9 @@ if PX:
 # 📚 ملف من الطلاب بخانة امتحان (حسن 18/12، tools/exam/xfile.py): xf = {px, id, t, s, by, k, n, np, v, pg{مختبر: صفحة}}
 #   الـ PDF مشفّر بالمستودع (__/c/xf/<id>.bin بمفتاح k) — المفتاح ينحفظ بالحزمة qbank/_px_<px>.xf (يقراها المقبولين بس). السجل العام أرقام بس.
 #   pxo = {px, crc: 0|1}: 🔒 الطالب يختار بأول فتحة: النظام الحالي لو القفل (js/pathx.js modeView)
-import re as _re2
+import re as _re2, subprocess as _sp
+# الـ .bin لازم يكون بالمستودع (الـ checkout هنا بس .github — فنسأل git عنه بدل القرص)
+_bin = lambda p: os.path.exists(p) or _sp.run(["git", "ls-tree", "--name-only", "HEAD", "--", p], capture_output=True, text=True).stdout.strip() == p
 XF, PXO = P.get("xf"), P.get("pxo")
 for _o in [o for o in (XF, PXO) if o]:
     _px = str(_o.get("px") or "")
@@ -239,7 +241,7 @@ for _o in [o for o in (XF, PXO) if o]:
         ok = _re2.match(r"^[a-z0-9]{2,16}$", str(XF.get("id") or "")) and isinstance(XF.get("t"), str) and 0 < len(XF["t"]) <= 120 and isinstance(XF.get("s", ""), str) and len(XF.get("s", "")) <= 30 \
             and isinstance(XF.get("by", ""), str) and len(XF.get("by", "")) <= 80 and len(_k) == 32 and isinstance(XF.get("n"), int) and isinstance(XF.get("np"), int) and 0 < XF["np"] <= 2000 and isinstance(XF.get("v"), int) \
             and isinstance(_pg, dict) and len(_pg) <= 20 and all(_re2.match(r"^[a-z]{2,8}$", str(a)) and isinstance(b, int) and 0 < b <= XF["np"] for a, b in _pg.items()) \
-            and os.path.exists(f"__/c/xf/{XF['id']}.bin")
+            and _bin(f"__/c/xf/{XF['id']}.bin")
         if not ok: print("📚 ملف الطلاب مو سليم — ما انكتب شي"); continue
         L = [x for x in (_ref.get().to_dict() or {}).get("xf") or [] if x.get("id") != XF["id"]] + [{a: XF[a] for a in ("id", "t", "s", "by", "k", "n", "np", "v", "pg") if a in XF}]
         _ref.set({"xf": L[-6:], "updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
