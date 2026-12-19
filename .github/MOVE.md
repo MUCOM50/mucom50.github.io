@@ -1,5 +1,8 @@
 # 🚚 نقل المنصة إلى whitecoatclub.org
 
+> ⚠️ **تحديث 19/12 (حسن):** White Coat Club هي المنصة الأم على `whitecoatclub.org` (مستودع MUCOM50/whitecoatclub)، وMUCOM 50 نسخة الدفعة ← يوم النقل العنوان الجديد **`mucom50.whitecoatclub.org`** بدل `whitecoatclub.org` بكل خطوات المرحلة 1 (سجلات `@` صارت لصفحة White Coat Club). التفاصيل بـ SESSIONS.md 19/12.
+
+
 حسن حجز `whitecoatclub.org` (Porkbun، 18/12). النقل الفعلي **بعد 23/1** (بعد امتحانات نصف السنة)، وأي تغيير بكارت موافقة من حسن.
 نفس الكود ونفس Firebase ونفس الحسابات — يتغيّر العنوان بس. صاحب الخطة: 🏛️ «المنصة» (والأمان والصلاحيات تمر على 🔒).
 
