@@ -65,7 +65,23 @@ const CX = () => (D && D.ctx) || CTX;
 const SK = () => (D && D.skm) || SKM;
 const FL = () => (D && Array.isArray(D.fld) && D.fld.length ? D.fld : FLD);
 const tx = (v) => (Array.isArray(v) ? v.join("; ") : String(v == null ? "" : v));
-const fB = (v, c = "") => (Array.isArray(v) ? `<ul dir="ltr" class="pk-ul ${c}">${v.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p dir="ltr"${c ? ` class="${c}"` : ""}>${esc(v)}</p>`);
+/* 🧾 ترتيب النص بالعرض بس (الكلمات نفسها ما تتغير — م16؛ و🧒 ياخذ النص الأصلي):
+   • سلسلة أسهم (3 خطوات أو أكثر) ← كل خطوة بسطر · • «1. … 2. …» داخل سطر ← قائمة مرقّمة · • المدى «7–10» ما ينكسر بين سطرين */
+const NW = (h) => h.replace(/\d+(?:\.\d+)?\s?[–-]\s?\d+(?:\.\d+)?|\b[A-Za-z0-9]{1,6}-[A-Za-z0-9]{1,6}\b/g, (m) => `<span class="pk-nw">${m}</span>`);   // المدى «7–10» وكلمات مثل LDL-C ما تنكسر بين سطرين (مرة وحدة، بلا تداخل)
+const chain = (s) => { const P = String(s).split(/\s→\s/); return P.length >= 3 ? `<span class="pk-ch">${P.map((x) => `<span>${NW(esc(x))}</span>`).join("")}</span>` : NW(esc(s)); };
+const rich = (s) => {
+  s = String(s == null ? "" : s); const m = s.match(/^(.*?)(?:^|\s)1\.\s(.+)$/s);
+  if (!m || !/\s2\.\s/.test(m[2])) return chain(s);
+  const it = ("1. " + m[2]).split(/\s(?=\d{1,2}\.\s)/).map((x) => x.replace(/^\d{1,2}\.\s/, ""));
+  return `${m[1].trim() ? chain(m[1].trim()) : ""}<ol class="pk-en">${it.map((x) => `<li>${chain(x)}</li>`).join("")}</ol>`;
+};
+// 🔤 جملة عربية بيها إنگليزي/أرقام: كل مقطع لاتيني يتعزل LTR حتى ما يتداخل الترتيب (مثل «37.5–37.7» ما تنقلب)
+const AR = (s) => String(s == null ? "" : s).split(/([\u0600-\u06FF][\u0600-\u06FF\s،؛؟ـ]*[\u0600-\u06FF]|[\u0600-\u06FF])/).map((x, i) => {
+  if (i % 2) return esc(x);
+  const m = x.match(/^([\s—–·:«»),،]*)(.*?)([\s—–·:«»(،]*)$/s);
+  return m && /[A-Za-z0-9]/.test(m[2]) ? `${esc(m[1])}<bdi dir="ltr">${esc(m[2])}</bdi>${esc(m[3])}` : esc(x);
+}).join("");
+const fB = (v, c = "") => (Array.isArray(v) ? `<ul dir="ltr" class="pk-ul ${c}">${v.map((x) => `<li>${rich(x)}</li>`).join("")}</ul>` : ((h) => (h.includes("<ol") ? `<div dir="ltr" class="pk-p${c ? ` ${c}` : ""}">${h}</div>` : `<p dir="ltr"${c ? ` class="${c}"` : ""}>${h}</p>`))(rich(v)));
 const IN = (n) => pl(n, TH() ? "بطاقة" : "حالة");
 const TWX = (h) => h.replace(/المختبرات/g, "الأقسام").replace(/مختبرات/g, "أقسام").replace(/المختبر/g, "القسم").replace(/مختبر/g, "قسم");
 const SPW = () => (TH() ? "شنو هذا؟" : "صور");
@@ -655,7 +671,7 @@ function itemCard(it, n, u, noPq = false) {
     ${TH() ? "" : descBox(it)}
     ${FL().filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f], "px-ans")}</div>`).join("")}
     ${(it.q || []).map(([v, q, a, o]) => `<div class="pk-f pk-qa" data-f="${FC[v] || "q"}"><span dir="ltr">${esc(v)}</span><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr" class="px-ans">${esc(a)}</p>${o ? `<small class="pk-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</small>` : ""}</div>`).join("")}
-    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}${it.pg ? `<p class="pk-pg" dir="ltr">📄 ${esc(it.pg)}</p>` : ""}
+    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${AR(it.fx)}</p>` : ""}${it.pg ? `<p class="pk-pg" dir="ltr">📄 ${esc(it.pg)}</p>` : ""}
     ${xsBox(it)}
     <div class="pk-ia"><button type="button" class="btn sm pk-u ${u ? "on" : ""}" data-u="${esc(it.id)}">${u ? "✓ فهمتها" : "فهمتها؟"}</button>${qsOf(D, it).length ? `<button type="button" class="btn sm ghost" data-go="item:${esc(it.id)}">تمرّن عليها</button>` : ""}${it._h && !noPq ? `<button type="button" class="btn sm ghost" data-go="pqi:${esc(it.id)}">أسئلتها السابقة (${it._h})</button>` : ""}</div></article>`;
 }
@@ -667,9 +683,9 @@ const tableHTML = (tb) => `<div class="pk-tbo ${tb.c.length >= 4 ? "wide" : ""}"
 function bigIdea(t) {
   if (!t.ov && !(t.fl || []).length && !(t.ki || []).length) return "";
   return `<section class="pk-big" data-eli data-eli-id="${esc(`px.${D.id}:t:${t.k}`)}" data-eli-text="${esc([t.ov, ...(t.fl || []), ...(t.ki || []).map(([a, b]) => `${a}: ${b}`)].filter(Boolean).join("\n").slice(0, 1800))}" data-eli-ctx="${esc(`${CX()} · ${t.n}`)}">
-    <h3>الفكرة الكبيرة</h3>${t.ov ? `<p dir="ltr">${esc(t.ov)}</p>` : ""}
-    ${(t.fl || []).length ? `<ol class="pk-fl" dir="ltr">${t.fl.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
-    ${(t.ki || []).length ? `<dl class="pk-ki" dir="ltr">${t.ki.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="px-ans">${esc(b)}</dd></div>`).join("")}</dl>` : ""}</section>`;
+    <h3>الفكرة الكبيرة</h3>${t.ov ? String(t.ov).split(/(?<=[.;])\s+(?=[A-Z])/).map((x) => { const m = x.match(/^([A-Z][\w\s/&()-]{1,38}):\s(.+)$/s); return `<p dir="ltr">${m ? `<b>${esc(m[1])}:</b> ${chain(m[2])}` : chain(x)}</p>`; }).join("") : ""}
+    ${(t.fl || []).length ? `<ol class="pk-fl" dir="ltr">${t.fl.map((s) => `<li>${rich(s)}</li>`).join("")}</ol>` : ""}
+    ${(t.ki || []).length ? `<dl class="pk-ki" dir="ltr">${t.ki.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="px-ans">${rich(b)}</dd></div>`).join("")}</dl>` : ""}</section>`;
 }
 // 🔎 دوّر بالملازم السبعة: اسم حالة أو صفة (Russell، caseous، Auer…) ← الحالة كاملة بمكانها (بالتلفون، صفر قراءات)
 const FOLD = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/['’`]/g, "");
@@ -752,6 +768,7 @@ function bindJump(el) { $$("[data-j]", el).forEach((b) => (b.onclick = () => { c
 const MQ = () => (TH() && Array.isArray(D.mcq) ? D.mcq : []);
 const mqOf = (k) => MQ().filter((q) => !k || q.t === k);
 const mqSrc = (q) => ((D.mps || {})[q.src] || {}).n || "";
+const xWhy = (x) => { const m = String(x).match(/^Handout:\s*"(.*)"$/s); return m ? `<span class="qz-hl">📄 Handout</span>${m[1].split(/\s*[•…]\s*/).filter(Boolean).map((z) => `<span class="qz-hq">${chain(z)}</span>`).join("")}` : rich(x); };
 const mqDone = (L) => { const y = st(D.id).mq || {}; return L.filter((q) => y[q.id] === 1).length; };
 const mqWrong = () => { const y = st(D.id).mq || {}; return MQ().filter((q) => y[q.id] === 0); };
 const mqPick = (L, n = 20) => { const y = st(D.id).mq || {}, r = (q) => (y[q.id] === 0 ? 0 : y[q.id] == null ? 1 : 2);
@@ -787,8 +804,8 @@ function mcqRun(list, title, back, o = {}) {
       <p class="muted small qz-src">${ex ? `<bdi dir="ltr">${i + 1}/${n}</bdi> · ` : ""}<span dir="ltr">${esc(LK(q.t))}</span>${!ex && mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}${q.n ? ` — سؤال ${esc(q.n)}` : ""}` : ""}</p>
       <h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>
       <div class="qz-opts">${q.o.map((t, j) => `<button type="button" class="qz-o ${show ? (j === q.a ? "ok" : j === it.pick ? "bad" : "") : j === it.pick ? "sel" : ""}" data-o="${j}"${show ? " disabled" : ""}><i>${"ABCDE"[j]}</i><span dir="ltr">${esc(t)}</span></button>`).join("")}</div>
-      ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — <span dir="ltr">${"ABCDE"[q.a]}) ${esc(q.o[q.a])}${q.x ? ` · ${esc(q.x)}` : ""}</span></div>
-        ${(q.nt || []).map((t) => `<p class="pk-more" dir="auto">⚠️ ${esc(t)}</p>`).join("")}` : ""}
+      ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b><p class="qz-xa" dir="ltr"><b>${"ABCDE"[q.a]}) ${esc(q.o[q.a])}</b></p>${q.x ? `<p class="qz-xw" dir="ltr">${xWhy(q.x)}</p>` : ""}</div>
+        ${(q.nt || []).map((t) => `<p class="pk-more" dir="rtl">⚠️ ${AR(t)}</p>`).join("")}` : ""}
       <div class="qz-nav"><button type="button" class="btn" id="mq-p"${i ? "" : " disabled"}>→ السابق</button>
         ${i < n - 1 ? `<button type="button" class="btn primary" id="mq-n"${!ex && it.pick == null ? " disabled" : ""}>التالي ←</button>` : `<button type="button" class="btn primary" id="mq-f"${!ex && it.pick == null ? " disabled" : ""}>إنهاء</button>`}</div></div>`, back, false, { focus: true });
     $$("[data-o]", R).forEach((b) => (b.onclick = () => { if (!ex && it.pick != null) return; it.pick = +b.dataset.o; if (!ex) rec(q, it.pick === q.a); keep(); draw(); }));
@@ -806,7 +823,7 @@ function mcqRun(list, title, back, o = {}) {
     view(`${bar(title)}<div class="qz px-mq"><div class="qz-end"><div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
       <h2>${pct >= 85 ? "ممتاز! 🔥" : pct >= 60 ? "زين 👏 كمّل" : "راجع الأقسام الضعيفة وعيد 💪"}</h2><p class="muted"><bdi dir="ltr">${ok}/${n}</bdi> صح${items.some((x) => x.pick == null) ? ` · ${items.filter((x) => x.pick == null).length} بلا جواب` : ""}</p></div>
       ${by.length > 1 ? `<div class="pa-list">${by.map(([t, a, b]) => `<div class="pa-row pk-c"${lcv(t.k)}><span><b dir="ltr">${esc(t.n)}</b></span><em dir="ltr">${a}/${b}</em></div>`).join("")}</div>` : ""}
-      ${bad.length ? `<h3 class="pa-h"><span>الأسئلة اللي فاتتك</span><small>${bad.length}</small></h3>${bad.map((x) => `<div class="pk-sec" dir="ltr"><p><b>${esc(x.q.q)}</b></p><p>${x.pick != null ? `✗ ${"ABCDE"[x.pick]}) ${esc(x.q.o[x.pick])}<br>` : ""}✓ ${"ABCDE"[x.q.a]}) ${esc(x.q.o[x.q.a])}${x.q.x ? ` — ${esc(x.q.x)}` : ""}</p>${(x.q.nt || []).map((t) => `<p class="pk-more" dir="auto">⚠️ ${esc(t)}</p>`).join("")}</div>`).join("")}
+      ${bad.length ? `<h3 class="pa-h"><span>الأسئلة اللي فاتتك</span><small>${bad.length}</small></h3>${bad.map((x) => `<div class="pk-sec" dir="ltr"><p><b>${esc(x.q.q)}</b></p><p>${x.pick != null ? `✗ ${"ABCDE"[x.pick]}) ${esc(x.q.o[x.pick])}<br>` : ""}✓ ${"ABCDE"[x.q.a]}) ${esc(x.q.o[x.q.a])}${x.q.x ? ` — ${esc(x.q.x)}` : ""}</p>${(x.q.nt || []).map((t) => `<p class="pk-more" dir="rtl">⚠️ ${AR(t)}</p>`).join("")}</div>`).join("")}
         <div class="stn-row"><button type="button" class="btn primary" id="mq-ag">🔁 عيد اللي فاتتك</button></div>` : ""}</div>`, back);
     const ag = $("#mq-ag", R); if (ag) ag.onclick = () => mcqRun(bad.map((x) => x.q), title, back);
   };
@@ -833,11 +850,11 @@ function mcqMock() {
    أرقام أسئلة الكتب اللي وصّى بيها الدكتور وملاحظاتنا بس — نص الكتاب ما ينقل (حقوق النشر)، والطالب يحل من نسخته. */
 const SQ = (t) => (t && Array.isArray(t.sq) ? t.sq : []);
 function sqView(k, back = home) {
-  const t = tOf(D, k), row = ([a, b]) => `<li><bdi dir="ltr"><b>${esc(a)}</b></bdi> — <span dir="auto">${esc(b)}</span></li>`;
+  const t = tOf(D, k), row = ([a, b]) => `<li><bdi dir="ltr"><b>${esc(a)}</b></bdi> — <span dir="rtl">${AR(b)}</span></li>`;
   view(`${bar(`📚 حل من المصادر · ${LK(k)}`)}
     <p class="muted small">أرقام الأسئلة بس — حل من نسختك. إذا جواب الكتاب يختلف عن ملزمتكم، الملزمة أصح للامتحان.</p>
     ${SQ(t).map((q) => `<section class="pk-sec pk-sq"><h3 dir="ltr">${esc(q.b)}</h3>
-      ${q.r ? `<p>✅ حل: <b dir="auto">${esc(q.r)}</b>${q.n ? ` · ${pl(q.n, "سؤال")}` : ""}</p>` : ""}
+      ${q.r ? `<p dir="rtl">✅ حل: <b>${AR(q.r)}</b>${q.n ? ` · ${pl(q.n, "سؤال")}` : ""}</p>` : ""}
       ${(q.x || []).length ? `<h4>⏭️ عوف هذني — مو بملازمكم</h4><ul class="pk-sql">${q.x.map(row).join("")}</ul>` : ""}
       ${(q.w || []).length ? `<h4>⚠️ انتبه</h4><ul class="pk-sql">${q.w.map(row).join("")}</ul>` : ""}</section>`).join("")}
     <div class="stn-row"><button class="btn" data-go="learn:${esc(k)}">📖 اقرأ ${LT(t)}</button></div>`, back);
@@ -869,7 +886,7 @@ const askOf = (it) => (TH() ? (tOf(D, it.t) || {}).ask || D.ask || "What is this
 function ansHTML(it, full = false) {
   const F = full ? FL() : FL().filter(([f]) => f !== "p");
   return `<div class="pk-ans" data-eli data-eli-wait data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}" data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CX()} · ${topicOf(D, it).n}`)}">
-    <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f])}</div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}</div>`;
+    <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f])}</div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${AR(it.fx)}</p>` : ""}</div>`;
 }
 const ROUND = 20;
 function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = null, rn = 1 } = {}) {

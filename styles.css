@@ -6438,3 +6438,15 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 .mv-card .mv-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .mv-card .mv-row .btn{flex:1 1 auto;padding:9px 12px;height:auto}
 .mv-box [hidden]{display:none}
+
+/* 🧾 خانة الامتحان: ترتيب النص (سلسلة الأسهم كل خطوة بسطر، «1. 2. 3.» قائمة، المدى ما ينكسر، شرح السؤال بأسطر) — 📚 الدراسة 22/12 */
+.pxapp .pk-ch{display:flex;flex-direction:column;gap:2px;margin:2px 0}
+.pxapp .pk-ch>span{display:block;padding-inline-start:1.15em;position:relative}
+.pxapp .pk-ch>span+span::before{content:"→";position:absolute;inset-inline-start:0;color:var(--pa-acc,var(--accent));font-weight:700}
+.pxapp .pk-en{margin:4px 0 0;padding-inline-start:1.4em;text-align:left}.pxapp .pk-en li{margin:2px 0}.pxapp .pk-en li::marker{color:var(--pa-acc,var(--accent));font-weight:700}
+.pxapp .pk-p{font-size:.92rem;line-height:1.72;text-align:left}
+.pxapp .pk-nw{white-space:nowrap}
+.pxapp .pk-big>p{font-size:1rem;line-height:1.65}.pxapp .pk-big>p+p{margin-top:2px}.pxapp .pk-big>p b{font-family:inherit}
+.pxapp .qz-x .qz-xa{margin:4px 0 0}.pxapp .qz-x .qz-xw{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;color:var(--ink-2)}
+.pxapp .qz-x .qz-hl{font-size:.72rem;font-weight:800;color:var(--pa-acc,var(--accent))}.pxapp .qz-x .qz-hq{display:block;padding-inline-start:10px;border-inline-start:2px solid var(--line)}
+.pxapp .pk-sql bdi,.pxapp .pk-more bdi,.pxapp .stn-fix bdi,.pxapp .pk-sq p bdi{unicode-bidi:isolate}
