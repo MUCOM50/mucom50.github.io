@@ -223,9 +223,9 @@ if PX:
         doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT, **({"past": PA, "ps": PS} if PA else {}), **({"cr": 1} if PX.get("cr") else {})}   # 🔁 cr: «راجع قبل ما تكمل» (📚 الدراسة 17/12)
         if THX:   # 📚 إعدادات الخانة النظرية (js/pathx.js TH): نصوص قصيرة وقوائم صغيرة بس
             _j = lambda v, n: len(json.dumps(v, ensure_ascii=False)) <= n
-            for k, n in (("ctx", 80), ("skm", 30), ("subj", 40), ("ask", 80), ("foot", 300)):
+            for k, n in (("ctx", 80), ("skm", 30), ("subj", 40), ("ask", 80), ("foot", 300), ("pnote", 200)):
                 if _s(PX.get(k), n): doc[k] = PX[k]
-            for k, n in (("fld", 1200), ("mast", 800), ("card", 1200), ("plan", 1200), ("exam", 300), ("lc", 600), ("find", 400), ("lec", 200), ("mcq", 400000)):
+            for k, n in (("fld", 1200), ("mast", 800), ("card", 1200), ("plan", 1200), ("exam", 300), ("lc", 600), ("find", 400), ("lec", 200), ("sh", 2000), ("plans", 3000), ("mcq", 400000)):
                 if isinstance(PX.get(k), (dict, list)) and _j(PX[k], n): doc[k] = PX[k]
             doc["kind"] = "mcq"
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")

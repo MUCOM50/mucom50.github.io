@@ -70,8 +70,9 @@ const IN = (n) => pl(n, TH() ? "بطاقة" : "حالة");
 const TWX = (h) => h.replace(/المختبرات/g, "الأقسام").replace(/مختبرات/g, "أقسام").replace(/المختبر/g, "القسم").replace(/مختبر/g, "قسم");
 const SPW = () => (TH() ? "شنو هذا؟" : "صور");
 const soon = (k) => TH() && !D.items.some((x) => x.t === k);   // قسم بعده ما نزل (ينزل قبل يومه)
-const soonD = (k) => { const p = (D.plan || []).find((x) => (x[1] || []).includes(k)); if (!p) return ""; const d = new Date(`${p[0]}T12:00:00`); return `${DAYS[d.getDay()]} ${dm(d)}`; };
-const soonT = (k) => `🕓 ${LK(k)} ينزل قبل يومه${soonD(k) ? ` (${soonD(k)})` : ""}`;
+const soonD = (k) => { const p = planD().find((x) => (x[1] || []).includes(k)); if (!p) return ""; const d = new Date(`${p[0]}T12:00:00`); return `${DAYS[d.getDay()]} ${dm(d)}`; };
+const soonS = (k) => { const p = planD().find((x) => (x[1] || []).includes(k)); return p && day0(new Date(`${p[0]}T12:00:00`).getTime()) <= day0(Date.now()) ? "ينزل اليوم" : `ينزل قبل يومه${soonD(k) ? ` · ${soonD(k)}` : ""}`; };
+const soonT = (k) => `🕓 ${LK(k)} ${soonS(k)}`;
 const MOK = () => !TH() || !!(D.mcq && D.mcq.length);   // التجريبي: النظري ينزل ويا أسئلة MCQ
 const EXN = () => (D.exam || {}).n || 80;
 const hasCom = () => PAST(D).length > 0 || D.items.some((it) => it.s || it._h);
@@ -116,7 +117,12 @@ function put(id, f) { const x = st(id); f(x); try { localStorage.setItem(SKY(id)
 //   بس للخانات اللي محتواها بيه cr: 1 (الخانات الجديدة؛ خانة الأمراض العملي ما تتغيّر قبل امتحانها). كله بالتلفون: cr{} · sk{}.
 const crOn = () => !!(D && (D.cr || (D.crc && st(D.id).lm === "lock")));   // 🔒 القفل: مفروض بالحزمة (cr)، أو الطالب اختاره (crc + lm — modeView)
 const passed = (x, k) => !!((x.cr || {})[k] || (x.sk || {})[k]);
-function lockOf(k, x = st(D.id)) { if (!crOn()) return ""; const L = D.topics.map((t) => t.k), i = L.indexOf(k); for (let j = 0; j < i; j++) if (!passed(x, L[j])) return L[j]; return ""; }
+function lockOf(k, x = st(D.id)) {
+  if (!crOn() || (TH() && ((x.rv || {})[k] || passed(x, k)))) return "";   // النظري: القسم اللي قريته أو راجعته يبقى مفتوح حتى لو نزل قبله قسم جديد
+  const L = D.topics.map((t) => t.k), i = L.indexOf(k);
+  for (let j = 0; j < i; j++) if (!passed(x, L[j]) && !soon(L[j])) return L[j];   // قسم بعده ما نزل ما يقفل اللي وراه (soon = false بالعملي)
+  return "";
+}
 const tagOf = (D, it) => { const t = topicOf(D, it); return TH(D) ? t.n : `${LT(t)} · ${t.n}`.trim(); };
 function mark(D, q, g) {
   const P = prog(D.id); P[q.id] = { g, at: Date.now() }; setProg(D.id, P);
@@ -161,7 +167,7 @@ const wrongOf = (D, x, P) => Object.values(x.sp).filter((s) => s && s.g === 0).l
 function planOf(D, ex, now = Date.now()) {
   if (!ex) return null;
   if (now >= ex.endAt) return { over: true };
-  if (TH(D) && Array.isArray(D.plan) && D.plan.length) return planTh(D, ex, now);
+  if (TH(D) && planD().length) return planTh(D, ex, now);
   const t0 = day0(now), e0 = day0(ex.at), n = Math.max(0, Math.round((e0 - t0) / DAY)), key = `${t0}|${e0}`;
   let x = st(D.id);
   if (!x.plan || x.plan.k !== key) x = put(D.id, (y) => { y.plan = { k: key, left: ready(D, y, prog(D.id)).L.filter((s) => s.m < MASTER).map((s) => s.k) }; });
@@ -180,16 +186,19 @@ function planOf(D, ex, now = Date.now()) {
 }
 // 🗓️ النظري: أيام الخطة من المحتوى (D.plan = [[YYYY-MM-DD, [أقسام]]]) — قسم يومه فات وما انتقن ينضاف لليوم، وقبل بداية الخطة = أقسام أول يوم («ابدي من هسة»)،
 //   والأيام الفاضية لحد الامتحان مراجعة
+const planD = () => D.plan || [];   // أيام الخطة (تتبدّل حسب اختيار الطالب لمن تنضاف الخيارات)
 function planTh(D, ex, now) {
   const t0 = day0(now), e0 = day0(ex.at), n = Math.max(0, Math.round((e0 - t0) / DAY)), y = st(D.id), P = prog(D.id);
-  const PL = new Map(D.plan.map(([d, ks]) => [day0(new Date(`${d}T12:00:00`).getTime()), (ks || []).filter((k) => tOf(D, k))]));
+  const PD = planD(), dk = (d) => day0(new Date(`${d}T12:00:00`).getTime());
+  const PL = new Map(PD.map(([d, ks]) => [dk(d), (ks || []).filter((k) => tOf(D, k))])), FL0 = new Map(PD.map(([d, , f]) => [dk(d), f || ""]));
   const ok = (k) => labStat(D, k, y, P).m >= MASTER, first = Math.min(...PL.keys());
   const carry = [...PL].filter(([t]) => t < t0).flatMap(([, ks]) => ks).filter((k) => !ok(k) && D.items.some((it) => it.t === k));
+  const spare = [...FL0].find(([t, f]) => f === "spare" && t >= t0);   // د. محمد شاكر: اللي ما خلصته يروح ليوم الاحتياط، مو لليوم الجاي
   const b = new Date(t0), dt = (i) => new Date(b.getFullYear(), b.getMonth(), b.getDate() + i).getTime(), days = [];
   for (let i = 0; i < n; i++) {
     const t = dt(i), pre = i === 0 && t < first; let ks = PL.get(t) || (pre ? PL.get(first) : null) || [];
-    if (i === 0) ks = [...new Set([...carry, ...ks])];
-    days.push({ t, kind: ks.length ? "learn" : "review", labs: ks, both: false, pre });
+    if (carry.length && (spare ? t === spare[0] : i === 0)) ks = [...new Set([...carry, ...ks])];
+    days.push({ t, kind: ks.length ? "learn" : "review", labs: ks, both: false, pre, f: FL0.get(t) || "" });
   }
   days.push({ t: e0, kind: "exam", labs: [] });
   return { days, left: D.topics.map((t) => t.k).filter((k) => !ok(k)), n };
@@ -479,9 +488,9 @@ function home() {
 }
 // «اليوم» من الخطة: مختبرات اليوم بشغلاتها، أو المراجعة
 function todayBlock(td, x, P) {
-  const lead = td.pre ? "ابدي من هسة إذا تريد — هذا قسم أول يوم بالخطة." : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس — لا تبدي شي جديد." : td.kind === "review" ? (MOK() ? "اليوم: مراجعة + امتحان تجريبي كامل." : "اليوم: مراجعة — الجداول وأغلاطك.") : td.both ? "مختبرات اليوم، وبعدها امتحان تجريبي." : "";
+  const lead = td.f === "spare" ? (td.labs.length ? "يوم الاحتياط: كمّل اللي ما خلصته." : "يوم الاحتياط: خلصت كلشي — راجع الجداول وأغلاطك.") : td.pre ? "ابدي من هسة إذا تريد — هذا قسم أول يوم بالخطة." : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس — لا تبدي شي جديد." : td.kind === "review" ? (MOK() ? "اليوم: مراجعة + امتحان تجريبي كامل." : "اليوم: مراجعة — الجداول وأغلاطك.") : td.both ? "مختبرات اليوم، وبعدها امتحان تجريبي." : "";
   const rows = (td.kind === "learn" ? td.labs : []).map((k) => { const s = labStat(D, k, x, P), t = tOf(D, k) || {};
-    return `<button type="button" class="pa-tl pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span><span class="pa-lt"><b dir="ltr">${esc(t.n)}</b><small>${soon(k) ? `🕓 ينزل قبل يومه` : `${s.rv ? "قريته ✓" : "اقرأه"}${s.ns ? ` · ${SPW()} ${s.ks}/${s.ns}` : ""}${s.ne ? ` · Essay ${s.ke}/${s.ne}` : ""}`}</small></span><em>${I.chev}</em></button>`; }).join("");
+    return `<button type="button" class="pa-tl pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span><span class="pa-lt"><b dir="ltr">${esc(t.n)}</b><small>${soon(k) ? `🕓 ${soonS(k)}` : `${s.rv ? "قريته ✓" : "اقرأه"}${s.ns ? ` · ${SPW()} ${s.ks}/${s.ns}` : ""}${s.ne ? ` · Essay ${s.ke}/${s.ne}` : ""}`}</small></span><em>${I.chev}</em></button>`; }).join("");
   return `<section class="pa-sec"><h3 class="pa-h"><span>اليوم</span><small>${DAYS[new Date().getDay()]} <bdi dir="ltr">${dm(Date.now())}</bdi></small></h3>
     ${lead ? `<p class="pa-lede sm">${lead}</p>` : ""}${rows}
     <button type="button" class="pa-link" data-go="plan">خطتي كاملة لحد الامتحان ${I.chev}</button></section>`;
@@ -504,7 +513,7 @@ function studyTab() {
 function labRow(s) {
   const t = tOf(D, s.k) || {}, m = Math.round(s.m * 100), nT = (t.tb || []).length, lk = lockOf(s.k);
   if (soon(s.k)) return `<button type="button" class="pa-lab pk-c" data-go="lab:${s.k}"${lcv(s.k)} style="opacity:.6"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
-    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>ينزل قبل يومه${soonD(s.k) ? ` · ${soonD(s.k)}` : ""}</small></span><em>🕓</em></button>`;
+    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>${soonS(s.k)}</small></span><em>🕓</em></button>`;
   if (lk) return `<button type="button" class="pa-lab pk-c" data-go="lab:${s.k}"${lcv(s.k)} style="opacity:.6"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
     <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>ينفتح بعد مراجعة ${LK(lk)}</small></span><em>🔒</em></button>`;
   return `<button type="button" class="pa-lab pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${s.k}"${lcv(s.k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span>
@@ -1033,23 +1042,23 @@ function planView(back = home) {
   if (!Pl || Pl.over) { view(`${bar("🗓️ خطتي لحد الامتحان")}<div class="empty"><p>${Pl ? "✓ خلص الامتحان — بالتوفيق 🤍" : "الخطة تحتاج موعد الامتحان بالجدول."}</p></div>`, back); return; }
   const y = st(D.id), P = prog(D.id), mastered = ready(D, y, P).L.filter((s) => s.m >= MASTER);
   const labRowP = (k) => { const s = labStat(D, k, y, P), done = s.m >= MASTER;
-    if (soon(k)) return `<button class="px-pl pk-c" data-go="lab:${k}"${lcv(k)} style="opacity:.6"><span class="px-ln">🕓</span><span><b dir="ltr">${esc(s.name)}</b><small><i>ينزل قبل يومه</i></small></span><em>${I.chev}</em></button>`;
+    if (soon(k)) return `<button class="px-pl pk-c" data-go="lab:${k}"${lcv(k)} style="opacity:.6"><span class="px-ln">🕓</span><span><b dir="ltr">${esc(s.name)}</b><small><i>${soonS(k)}</i></small></span><em>${I.chev}</em></button>`;
     return `<button class="px-pl pk-c ${done ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="px-ln">${done ? "✓" : two(s.lab)}</span><span><b dir="ltr">${TH() ? esc(s.name) : `${LT(s)} · ${esc(s.name)}`}</b>
       <small><i class="${s.rv ? "y" : ""}">${s.rv ? "قريته ✓" : "اقرأه"}</i>${s.ns ? `<i class="${s.ks / s.ns >= 0.7 ? "y" : ""}">${SPW()} <bdi dir="ltr">${s.ks}/${s.ns}</bdi></i>` : ""}${s.ne ? `<i class="${s.ke / s.ne >= 0.6 ? "y" : ""}">Essay <bdi dir="ltr">${s.ke}/${s.ne}</bdi></i>` : ""}</small></span><em>${done ? "✓" : I.chev}</em></button>`; };
   const taskRow = (t) => `<button class="px-pl task pk-c ${t.ok ? "ok" : ""}" data-go="${esc(t.go)}"${gcv(t.go)}><span class="px-ln">${t.ok ? "✓" : "•"}</span><span><b>${esc(plain(t.t))}</b>${t.s ? `<small>${esc(t.s)}</small>` : ""}</span><em>${t.ok ? "✓" : I.chev}</em></button>`;
   const card = (dd, i) => {
     const dn = Math.round((day0(dd.t) - day0(now)) / DAY), lbl = dn === 0 ? "اليوم" : dn === 1 ? "باچر" : DAYS[new Date(dd.t).getDay()];
-    const tag = dd.kind === "exam" ? "يوم الامتحان" : dd.kind === "review" ? (MOK() ? "مراجعة وتجريبي" : "مراجعة") : `${dd.pre ? "ابدي من هسة · " : ""}${pl(dd.labs.length, "مختبر")}${dd.both ? " + تجريبي" : ""}`;
+    const tag = dd.f === "spare" ? `يوم احتياط${dd.labs.length ? ` · ${pl(dd.labs.length, "مختبر")}` : ""}` : dd.kind === "exam" ? "يوم الامتحان" : dd.kind === "review" ? (MOK() ? "مراجعة وتجريبي" : "مراجعة") : `${dd.pre ? "ابدي من هسة · " : ""}${pl(dd.labs.length, "مختبر")}${dd.both ? " + تجريبي" : ""}`;
     const body = dd.kind === "learn" ? dd.labs.map(labRowP).join("") + (dd.both ? reviewTasks(D, y, P, dd.t).map(taskRow).join("") : "")
       : dd.kind === "review" ? reviewTasks(D, y, P, dd.t).map(taskRow).join("")
       : `<p class="px-exn">لا تبدي شي جديد يوم الامتحان: ⭐ المهم وأغلاطك بس، واطلع بوقتك.</p>${reviewTasks(D, y, P, dd.t).filter((q) => q.go !== "mock").map(taskRow).join("")}`;
     return `<section class="px-day ${i === 0 ? "now" : ""} ${dd.kind}"><header><b>${lbl}</b><small>${dn <= 1 ? `${DAYS[new Date(dd.t).getDay()]} ` : ""}<bdi dir="ltr">${dm(dd.t)}</bdi></small><em>${tag}</em></header>${body}</section>`;
   };
   view(`${bar("🗓️ خطتي لحد الامتحان")}
-    <div class="px-plh"><p>الامتحان <b>${whenTxt(ex)}</b></p><small>${Pl.n ? `عندك ${Pl.n === 1 ? "يوم واحد" : pl(Pl.n, "يوم")} دراسة قبله` : "الامتحان اليوم"} · الخطة تتعدّل وحدها كل يوم على اللي باقي</small></div>
+    <div class="px-plh"><p>الامتحان <b>${whenTxt(ex)}</b></p><small>${Pl.n ? `عندك ${Pl.n === 1 ? "يوم واحد" : pl(Pl.n, "يوم")} دراسة قبله` : "الامتحان اليوم"} · الخطة تتعدّل وحدها كل يوم على اللي باقي</small>${TH() && D.pnote ? `<small>${esc(D.pnote)}</small>` : ""}</div>
     ${Pl.days.map(card).join("")}
     ${mastered.length ? `<p class="px-mst">✓ متقن: ${mastered.map((s) => `${LT(s)}`).join(" · ")}</p>` : ""}
-    <p class="stn-note">${TH() ? "«متقن» = 80% وأكثر: قريته، فهمت بطاقاته، وعرفتها بـ«شنو هذا؟». كل قسم بيومه من خطتك، واللي يفوت يومه وما انتقن ينتقل لليوم، وآخر يوم قبل الامتحان للمراجعة." : "«متقن» = 80% وأكثر: قريته، فهمت حالاته، وعرفت صوره وأسئلته. المختبرات الباقية تتوزّع حسب حجمها، وآخر يوم قبل الامتحان للمراجعة والتجريبي."}</p>`, back);
+    <p class="stn-note">${TH() ? "«متقن» = 80% وأكثر: قريته، فهمت بطاقاته، وعرفتها بـ«شنو هذا؟». كل قسم بيومه من خطتك، واللي يفوت يومه وما انتقن ينتقل ليوم الاحتياط (أو لليوم إذا ماكو)، وآخر الأيام للمراجعة." : "«متقن» = 80% وأكثر: قريته، فهمت حالاته، وعرفت صوره وأسئلته. المختبرات الباقية تتوزّع حسب حجمها، وآخر يوم قبل الامتحان للمراجعة والتجريبي."}</p>`, back);
   bindGo(R, here);
 }
 
@@ -1085,6 +1094,7 @@ function infoTh(sec = "fmt", back = home) {
     <section class="pk-sec" id="pk-bp"><h3>البلو برنت — كم سؤال من كل قسم</h3>
       <div class="px-sts">${T.slice().sort((a, b) => (b.w || 0) - (a.w || 0)).map((t) => STEP(`data-go="lab:${esc(t.k)}"`, "🧪", `<bdi dir="ltr">${esc(t.n)}</bdi> · ${pl(+t.w || 0, "سؤال")}`, `${Math.round(((+t.w || 0) / tot) * 100)}% من الامتحان${t.bn ? ` · ${esc(t.bn)}` : ""}`, "←")).join("")}</div>
       <p class="muted small">الجاهزية تنحسب بنفس هالأوزان: القسم اللي بيه أسئلة أكثر يأثر أكثر.</p></section>
+    ${D.sh && Array.isArray(D.sh.t) ? `<section class="pk-sec" id="pk-sh"><h3>📌 ${esc(D.sh.by || "")}</h3><ul class="pk-fmt">${D.sh.t.map((l) => `<li><i aria-hidden="true">•</i><span>${esc(l)}</span></li>`).join("")}</ul></section>` : ""}
     <section class="pk-sec" id="pk-mat"><h3>المادة</h3><div class="px-sts">${STEP(`data-go="hand"`, "📄", "الملازم", "ملازم كل الأقسام بـ«دفتري»", "←")}</div></section>`, back);
   bindGo(R, () => infoTh(sec, back));
   const el = $(`#pk-${sec}`, R); if (el && sec !== "fmt") setTimeout(() => el.scrollIntoView({ block: "start" }), 60);
