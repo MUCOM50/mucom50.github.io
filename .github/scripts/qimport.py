@@ -183,6 +183,9 @@ PX = P.get("px")
 if PX:
     import re as _re
     pid, T, IT = str(PX.get("id") or ""), PX.get("topics") or [], PX.get("items") or []
+    # 📚 المادة النظرية (📚 الدراسة 22/12 — kind "mcq"، js/pathx.js): حقول البطاقة من fld (نص أو قائمة)، وجداول أكثر، وإعدادات الخانة (السياق، الخطة، البلو برنت…)
+    THX = PX.get("kind") == "mcq"
+    FK = [str(f[0]) for f in (PX.get("fld") or []) if isinstance(f, list) and len(f) == 2 and _re.match(r"^[a-z]{1,4}$", str(f[0]))] if THX else []
     # صفحة المختبر (خانة الامتحان 15/12): lab · hand · ov · fl[] · ki[[مصطلح، معنى]] · sec[[عنوان، ids]] · tb[{t, c[], r[[]]}] · lk[[id، id]] — كلها اختيارية
     _s = lambda v, n: isinstance(v, str) and len(v) <= n
     _ids = lambda L: isinstance(L, list) and len(L) <= 60 and all(isinstance(i, str) and _re.match(r"^[a-z0-9]{1,8}$", i) for i in L)
@@ -193,11 +196,14 @@ if PX:
         and isinstance(t.get("fl", []), list) and len(t.get("fl", [])) <= 8 and all(_s(x, 300) for x in t.get("fl", [])) \
         and isinstance(t.get("ki", []), list) and len(t.get("ki", [])) <= 12 and all(isinstance(x, list) and len(x) == 2 and _s(x[0], 80) and _s(x[1], 600) for x in t.get("ki", [])) \
         and isinstance(t.get("sec", []), list) and len(t.get("sec", [])) <= 10 and all(isinstance(x, list) and len(x) == 2 and _s(x[0], 80) and _ids(x[1]) for x in t.get("sec", [])) \
-        and isinstance(t.get("tb", []), list) and len(t.get("tb", [])) <= 8 and all(okTb(b) for b in t.get("tb", [])) \
+        and isinstance(t.get("tb", []), list) and len(t.get("tb", [])) <= (24 if THX else 8) and all(okTb(b) for b in t.get("tb", [])) \
+        and (t.get("w") is None or (isinstance(t["w"], int) and 0 <= t["w"] <= 200)) and _s(t.get("ask", ""), 80) and _s(t.get("bn", ""), 120) \
         and isinstance(t.get("lk", []), list) and len(t.get("lk", [])) <= 12 and all(_ids(x) and len(x) == 2 for x in t.get("lk", []))
+    _sl = lambda v: (isinstance(v, str) and len(v) <= 1500) or (THX and isinstance(v, list) and len(v) <= 14 and all(_s(z, 400) and z for z in v))   # نص، أو قائمة (النظري)
     okQ = lambda q: isinstance(q, list) and 3 <= len(q) <= 4 and all(isinstance(z, str) and 0 < len(z) <= 1500 for z in q[:3])
     okI = lambda x: isinstance(x, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(x.get("id") or "")) and isinstance(x.get("n"), str) and 0 < len(x["n"]) <= 120 \
-        and all(isinstance(x.get(k, ""), str) and len(x.get(k, "")) <= 1500 for k in ("i", "g", "m", "c", "x", "p", "tr", "fx")) and all(okQ(q) for q in x.get("q") or []) \
+        and all(isinstance(x.get(k, ""), str) and len(x.get(k, "")) <= 1500 for k in ("i", "g", "m", "c", "p", "tr", "fx")) and all(okQ(q) for q in x.get("q") or []) \
+        and all(_sl(x.get(k, "")) for k in ["x", *FK]) and _s(x.get("pg", ""), 60) \
         and (not x.get("img") or _re.match(r"^data/[a-z0-9]{2,12}/[\w.-]{1,40}\.(?:webp|jpe?g|png)$", str(x["img"]))) and all(x.get(k) is None or (isinstance(x[k], int) and 0 < x[k] < 10000) for k in ("w", "h"))
     # 📜 «أسئلة السنوات» (16/12): past[{id, src, n, t, st?, b[[حرف، فرع]], a[جواب لكل فرع], f (1 = جواب الملف), nt?[], ar?, it?[حالات], o?, img?, w?, h?}] · ps{src: {n, d}}
     PS, PA = PX.get("ps") or {}, PX.get("past") or []
@@ -215,13 +221,20 @@ if PX:
         print("🔬 ملف تمرين الأمراض مو سليم — ما انكتب شي", "" if okPA else "(أسئلة السنوات)")
     else:
         doc = {"id": pid, "title": str(PX.get("title") or "")[:80], "v": int(PX.get("v") or 1), "topics": T, "items": IT, **({"past": PA, "ps": PS} if PA else {}), **({"cr": 1} if PX.get("cr") else {})}   # 🔁 cr: «راجع قبل ما تكمل» (📚 الدراسة 17/12)
+        if THX:   # 📚 إعدادات الخانة النظرية (js/pathx.js TH): نصوص قصيرة وقوائم صغيرة بس
+            _j = lambda v, n: len(json.dumps(v, ensure_ascii=False)) <= n
+            for k, n in (("ctx", 80), ("skm", 30), ("subj", 40), ("ask", 80), ("foot", 300)):
+                if _s(PX.get(k), n): doc[k] = PX[k]
+            for k, n in (("fld", 1200), ("mast", 800), ("card", 1200), ("plan", 1200), ("exam", 300), ("lc", 600), ("find", 400), ("lec", 200), ("mcq", 400000)):
+                if isinstance(PX.get(k), (dict, list)) and _j(PX[k], n): doc[k] = PX[k]
+            doc["kind"] = "mcq"
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             old = db.document(f"qbank/_px_{pid}").get().to_dict() or {}   # 📚 ملفات الطلاب واختيار القفل (xf · crc) يبقون من استيراد لاستيراد
             db.document(f"qbank/_px_{pid}").set({**doc, **{k: old[k] for k in ("xf", "crc", "xs") if k in old}, "updatedAt": firestore.SERVER_TIMESTAMP})
             db.document("config/public").set({"pxv": v}, merge=True)
             db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_set", "target": pid,
-                                        "detail": f"تمرين الأمراض العملي: {len(IT)} حالة · {len(T)} موضوع · {len(PA)} سؤال سنوات", "at": firestore.SERVER_TIMESTAMP})
+                                        "detail": f"{'وضع الامتحان النظري' if THX else 'تمرين الأمراض العملي'}: {len(IT)} {'بطاقة' if THX else 'حالة'} · {len(T)} موضوع · {len(PA)} سؤال سنوات", "at": firestore.SERVER_TIMESTAMP})
             print("🔬 تمرين الأمراض العملي:", len(IT), "حالة ·", len(T), "موضوع ·", len(PA), "سؤال سنوات")
 # 📚 ملف من الطلاب بخانة امتحان (حسن 18/12، tools/exam/xfile.py): xf = {px, id, t, s, by, k, n, np, v, pg{مختبر: صفحة}}
 #   الـ PDF مشفّر بالمستودع (__/c/xf/<id>.bin بمفتاح k) — المفتاح ينحفظ بالحزمة qbank/_px_<px>.xf (يقراها المقبولين بس). السجل العام أرقام بس.
@@ -292,29 +305,41 @@ if SC:
     for op in SC:
         key, sid = str(op.get("key") or ""), subs.get(op.get("subject"))
         if not re.match(r"^\d{4}-\d{2}-\d{2}\|.{2,80}$", key) or not sid: print("🎯 مفتاح أو مادة مو صالحة"); continue
-        kind, sec = op.get("kind") or "practical", str(op.get("section") or "عام")
         allL = [{"id": d.id, **(d.to_dict() or {})} for d in db.collection("lectures").where("subject", "==", sid).stream()]
-        L = sorted([l for l in allL if l.get("kind") == kind and ((l.get("section") or "").strip() or "عام") == sec], key=lambda l: (num(l), l.get("order") or 0))
-        rx = re.compile(op["skip_re"], re.I) if op.get("skip_re") else None
-        skipN, want = set(op.get("skip_n") or []), op.get("ids")
-        inc, rows = [], []
-        for l in L:
-            why = ("not listed" if l["id"] not in want else "") if isinstance(want, list) else \
-                  ("number" if l.get("number") in skipN else ("title" if rx and rx.search(str(l.get("title") or "")) else ""))
-            rows.append({"id": l["id"], "n": l.get("number"), "t": l.get("title"), "files": len(l.get("links") or []), "target": l.get("target"), **({"skip": why} if why else {})})
-            if not why: inc.append(l["id"])
-        miss = [i for i in want if i not in {l["id"] for l in L}] if isinstance(want, list) else []
+        # 📚 أكثر من قسم بنفس الامتحان (📚 الدراسة 22/12 — الأدوية النظري): secs[{section, kind?, ids?, skip_n?, skip_re?}] — بدونها = القسم الواحد مثل قبل
+        SO = [x for x in op["secs"] if isinstance(x, dict)][:12] if isinstance(op.get("secs"), list) and op["secs"] else [op]
         fmt = [{"i": str(f.get("i") or "")[:4], "t": str(f.get("t") or "")[:220]} for f in (op.get("fmt") or []) if isinstance(f, dict) and f.get("t")][:10]
+        pxk = str(op["px"]) if re.match(r"^[a-z0-9]{2,12}$", str(op.get("px") or "")) else ""
+        old = scopes.get(key) if op.get("keep") else None
+        if old and old.get("secs"):   # keep: مادة امتحان موجودة (حددتها الممثلية) تبقى مثل ما هي — ينضاف بس ربط الخانة (px)، وشكل الامتحان إذا ما عنده
+            rep["ops"].append({"key": key, "kept": True, "secs": len(old["secs"]), "dry": bool(op.get("dry"))}); print(f"🎯 مادة الامتحان موجودة ({len(old['secs'])} قسم) — تبقى، وينضاف الربط بس")
+            if op.get("dry"): continue
+            scopes[key] = {**old, **({"px": pxk} if pxk else {}), **({"fmt": fmt} if fmt and not old.get("fmt") else {})}
+            did.append((key, sum(len(x.get("ids") or []) for x in old["secs"]), False)); continue
+        inc, rows, miss, sds = [], [], [], []
+        auto = bool(op.get("auto")) and not isinstance(op.get("ids"), list)
+        for so in SO:
+            kind, sec = so.get("kind") or op.get("kind") or "practical", str(so.get("section") or "عام")
+            L = sorted([l for l in allL if l.get("kind") == kind and ((l.get("section") or "").strip() or "عام") == sec], key=lambda l: (num(l), l.get("order") or 0))
+            rx = re.compile(so["skip_re"], re.I) if so.get("skip_re") else None
+            skipN, want = set(so.get("skip_n") or []), so.get("ids")
+            one = []
+            for l in L:
+                why = ("not listed" if l["id"] not in want else "") if isinstance(want, list) else \
+                      ("number" if l.get("number") in skipN else ("title" if rx and rx.search(str(l.get("title") or "")) else ""))
+                rows.append({"id": l["id"], "c": sec, "n": l.get("number"), "t": l.get("title"), "files": len(l.get("links") or []), "target": l.get("target"), **({"skip": why} if why else {})})
+                if not why: one.append(l["id"])
+            miss += [i for i in want if i not in {l["id"] for l in L}] if isinstance(want, list) else []
+            # ids الحالية تنكتب ويّا القاعدة دائماً: التلفونات اللي على نسخة قديمة تقراها (الجديدة تمشي بالقاعدة)
+            if one: sds.append({"s": sid, "k": kind, "c": sec, "ids": one, **({"xn": sorted(skipN)} if auto and skipN else {}), **({"xre": str(so["skip_re"])[:80]} if auto and so.get("skip_re") else {})})
+            inc += one
         bank = {b: x for b, x in ((S.get(sid) or {}).get("b") or {}).items()}
         rep["ops"].append({"key": key, "rows": rows, "include": len(inc), "missing_ids": miss, "sections": sorted({f'{l.get("kind")}|{(l.get("section") or "").strip() or "عام"}' for l in allL}), "bank": bank, "dry": bool(op.get("dry"))})
-        print(f"🎯 {'تجربة' if op.get('dry') else 'مادة امتحان'}: {len(inc)} من {len(L)} محاضرة · شكل الامتحان {len(fmt)} سطر" + (f" · {len(miss)} معرّف مو موجود" if miss else ""))
+        print(f"🎯 {'تجربة' if op.get('dry') else 'مادة امتحان'}: {len(inc)} محاضرة بـ {len(sds)} قسم · شكل الامتحان {len(fmt)} سطر" + (f" · {len(miss)} معرّف مو موجود" if miss else ""))
         if op.get("dry") or not inc or miss: continue
-        auto = bool(op.get("auto")) and not isinstance(want, list)
-        # ids الحالية تنكتب ويّا القاعدة دائماً: التلفونات اللي على نسخة قديمة تقراها (الجديدة تمشي بالقاعدة)
-        sd = {"s": sid, "k": kind, "c": sec, "ids": inc, **({"xn": sorted(skipN)} if auto and skipN else {}), **({"xre": str(op["skip_re"])[:80]} if auto and op.get("skip_re") else {})}
-        scopes[key] = {"secs": [sd], "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}),
+        scopes[key] = {"secs": sds, "note": str(op.get("note") or "").strip()[:300], **({"fmt": fmt} if fmt else {}),
                        **({"spot": str(op["spot"])} if re.match(r"^[a-z0-9]{2,12}$", str(op.get("spot") or "")) else {}),
-                       **({"px": str(op["px"])} if re.match(r"^[a-z0-9]{2,12}$", str(op.get("px") or "")) else {}), "by": "الممثلية"}
+                       **({"px": pxk} if pxk else {}), "by": "الممثلية"}
         for k in op.get("drop") or []:
             if k != key: scopes.pop(k, None)
         did.append((key, len(inc), auto))

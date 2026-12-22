@@ -569,12 +569,13 @@ export async function renderStudyTab(v) {
     if (k === "arena") return window.__goTab && window.__goTab("qbank");
     if (k === "lab") {
       // 🧫 + محاكي محطات العملي (محادثة المنصة — js/spot.js) إذا امتحان جاي مادته بيها محاكي
-      const [hub, LB, sps, pxa] = await Promise.all([hubP, import("./zlab.js"), import("./spot.js").then((m) => m.activeSpots()).catch(() => []), import("./pathx.js").then((m) => m.activeExam()).catch(() => null)]);   // + 🔬 خانة امتحان الأمراض العملي (محادثة المنصة — js/pathx.js)
+      const [hub, LB, sps, pxa] = await Promise.all([hubP, import("./zlab.js"), import("./spot.js").then((m) => m.activeSpots()).catch(() => []), import("./pathx.js").then((m) => m.activeExam()).catch(() => null)]);   // + 🔬 خانة الامتحان (js/pathx.js)
+      const pxc = pxa ? await import("./pathx.js").then((m) => m.cardOf(pxa.px)).catch(() => null) : null;   // اسمها ووصفها من المحتوى
       if (!hub && !sps.length && !pxa) return LB.detective();
       const { openSheet, closeSheet } = await import("./ui.js");
       const s = openSheet(`<div class="form zx-room"><p class="zx-mk">${zi("lab", 16)} <span>المختبر</span></p><h2>شنو تريد؟</h2>
         ${sps.map((x, i) => `<button class="zx-ro hot" data-l="sp${i}"><b>🧫 ${x.name ? esc(x.name) : `محاكي محطات <bdi dir="ltr">${esc(x.title)}</bdi>`}</b><small>${esc(x.sub || "صور الملازم ومختبرنا · امتحان تجريبي بـ 10 محطات · Oral · Handling")}</small></button>`).join("")}
-        ${pxa ? `<button class="zx-ro hot" data-l="px"><b>🔬 خانة امتحان الأمراض العملي</b><small>شرح الملازم السبعة · Spot · Short essay · بطاقات · امتحان تجريبي بقاعة 3D</small></button>` : ""}
+        ${pxa && pxc ? `<button class="zx-ro hot" data-l="px"><b>${esc(pxc.i)} ${esc(pxc.t)}</b><small>${esc(pxc.s)}</small></button>` : ""}
         <button class="zx-ro" data-l="det"><b>محقق السلايدات</b><small>سلايد حقيقي — حدد الطفيلي والطور واوصف الـ features</small></button>
         ${hub ? `<button class="zx-ro" data-l="hub"><b>${esc(hub.title)}</b><small>المايكروسكوب الحي، التوأم المخادع، دورات الحياة، الأسئلة</small></button>` : ""}</div>`);
       $$("[data-l]", s).forEach((x) => (x.onclick = () => { const l = x.dataset.l; closeSheet(); setTimeout(() => (l === "px" ? import("./pathx.js").then((m) => m.open(pxa.px)) : l === "det" ? LB.detective() : l === "hub" ? import("./examhub.js").then((m) => m.openHub("info")) : import("./spot.js").then((m) => m.openSpot(sps[+l.slice(2)].id))), 220); }));
@@ -645,7 +646,8 @@ export async function renderStudyTab(v) {
     $$("[data-sp]", el).forEach((b) => (b.onclick = () => SPm.openSpot(sp[+b.dataset.sp].id))); }).catch(() => {});
   // 🔬 خانة امتحان الأمراض العملي (محادثة المنصة — js/pathx.js): بطاقة بـ«اليوم» لحد ما يخلص الامتحان (مكانها جنب #zx-spot حتى ما ينمسح)
   import("./pathx.js").then(async (PXm) => { const a = await PXm.activeExam(), el = $("#zx-spot", v); if (!a || !el || !v.isConnected || $("#zx-px", v)) return;
-    el.insertAdjacentHTML("afterend", `<div id="zx-px"><button class="zx-spot" id="zx-pxb"><span>🔬</span><div><b>خانة امتحان الأمراض العملي</b><small>شرح الملازم السبعة · Spot · Short essay · بطاقات · امتحان تجريبي بقاعة 3D</small></div><i>←</i></button></div>`);
+    const c = await PXm.cardOf(a.px).catch(() => null); if (!c || !v.isConnected || $("#zx-px", v)) return;   // اسم الخانة من محتواها (الأمراض العملي، الأدوية…)
+    el.insertAdjacentHTML("afterend", `<div id="zx-px"><button class="zx-spot" id="zx-pxb"><span>${esc(c.i)}</span><div><b>${esc(c.t)}</b><small>${esc(c.s)}</small></div><i>←</i></button></div>`);
     $("#zx-pxb", v).onclick = () => PXm.open(a.px); }).catch(() => {});
   // تشريح الامتحان: امتحان خلص قريب وبعد ما انشرح
   import("./zlab.js").then((LB) => { const pa = LB.pendingAutopsy(L)[0], el = $("#zx-ex", v); if (!pa || !el) return;

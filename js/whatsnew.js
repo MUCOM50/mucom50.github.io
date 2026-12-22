@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "ph1", at: "2026-12-22", i: "💊", t: "💊 خانة امتحان الأدوية (نصف السنة)",
+    d: "بنفس شكل خانة الأمراض: خطة يوم بيوم، كل مفهوم ودوا ببطاقة من ملازمكم، جداول تقارن المتشابه، «شنو هذا؟» تختبر نفسك، و«راجع» بعد كل قسم يفتح اللي بعده. Introduction نازل هسة، وباقي الأقسام تنزل قسم قسم قبل يومها، وأسئلة MCQ والتجريبي بعدين.",
+    b: "افتح الخانة", when: async () => ((await (await import("./pathx.js")).activeExam()) || {}).px === "ph1", go: async () => (await import("./pathx.js")).open("ph1") },
   { id: "fs1", at: "2026-12-18", i: "🖥️", t: "🖥️ شاشة كاملة وانت تقرا",
     d: "بخانة الامتحان ووضع الدراسة و«دفتري» صار زر الشاشة الكاملة فوگ (جنب ✏️): يخفي أشرطة المنصة وشريط المتصفح ويخلي الشرح على كل الشاشة، وزر صغير بالزاوية يطلّعك. بالآيفون شريط Safari يختفي إذا المنصة مضافة للشاشة الرئيسية.",
     b: "افتح الخانة", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "study"); } },
@@ -31,13 +34,13 @@ export const NEW = [
     b: "جرّب اصطاد الفخ", go: async () => (await import("./trap.js")).open() },
   { id: "pxhem", at: "2026-12-16", i: "🩸", t: "Commons: أسئلة هيماتو وملفات جديدة",
     d: "انضاف لـ«أسئلة السنوات» 19 سؤال من مادتكم — منها 11 هيماتو (RBC وWBC): من امتحان گروب B1 (Set B)، وملف Test Yourself، وملف Practical pathology. جواب الملف حرفياً، ووين يختلف عن ملزمتكم مكتوب. وبالخانة صارت رسمة أعراض Turner (ومنها coarctation of aorta) وصورة hydrops fetalis من الملزمة.",
-    b: "افتح Commons", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "com"); } },
+    b: "افتح Commons", when: async () => ((await (await import("./pathx.js")).activeExam()) || {}).px === "path1", go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "com"); } },
   { id: "pxcom", at: "2026-12-16", i: "⭐", t: "Commons بخانة الأمراض العملي — وأزرار أقل",
     d: "صار بخانة الأمراض مكان واحد للـ Commons: أسئلة امتحانات سابقة (الشهري B1 لدفعة 48، والعملي B4، وامتحان گروب B1، وتذكّر الطلاب) وملفات الطلاب بنفس نمط امتحانكم — صورة وفروع A/B — تمرّن عليها وحدة وحدة لو اقراها كلها، والحالات الشائعة (⭐ بالملازم و🔁 اللي نزلت قبل)، والورقتين كاملة بالقاعة. جواب الملف حرفياً، والناقص من ملزمتكم، ووين يختلفون مكتوب. وخففنا الأزرار بالخانة: نفس الطرق بس أرتب.",
-    b: "افتح Commons", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "com"); } },
+    b: "افتح Commons", when: async () => ((await (await import("./pathx.js")).activeExam()) || {}).px === "path1", go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1", "com"); } },
   { id: "pxk2", at: "2026-12-16", i: "🔬", t: "خانة امتحان الأمراض العملي — بشكل جديد",
     d: "صارت تطبيق يملي الشاشة بأربع تبويبات تحت: الرئيسية · ادرس · اختبر · امتحن، وكل شي ينفتح بصفحة كاملة (زر الرجوع يرجّعك خطوة خطوة). بيها شرح الملازم السبعة بصورها، Spot بجولات، Short essay، بطاقات، «قارن وميّز»، خطة لحد الامتحان، وامتحان تجريبي بقاعة 3D.",
-    b: "افتح الخانة", when: async () => !!(await (await import("./pathx.js")).activeExam()), go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1"); } },
+    b: "افتح الخانة", when: async () => ((await (await import("./pathx.js")).activeExam()) || {}).px === "path1", go: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); m.open(a ? a.px : "path1"); } },
   { id: "nvx2", at: "2026-12-15", i: "🗄️", t: "NORVIXO: أضوى، وملفاتك صارت بالأرشيف",
     d: "صار أفتح (رمادي فحمي بدل الأسود)، واسم كل قسم ينكتب بآلة كاتبة ويّا شريط فلم. بالرئيسية «ملف اليوم» (امتحانك الجاي، الجديد، أغلاطك، ووقتك)، وكل جمعة ظرف مختوم بأسبوعك. وبالأرشيف شاشة عرض وآلة كاتبة ومكبّرة، وكل درج يطلّع كارت بملخص قسمه، ودرج «إنجازاتك» بالمحاضرات المختومة RECOVERED.",
     b: "ادخل الأرشيف", go: async () => { const s = await import("./skin.js"); if (s.skinNow() !== "norvixo") { s.setSkin("norvixo"); await s.nvxIntro("full"); } await s.enterArchive(); } },

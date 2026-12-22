@@ -6254,15 +6254,15 @@ html[data-skin=babylon] .pxapp{--pa-acc:var(--accent)}
 .pxapp{--muted:#6A6054;
   --lc-cell:#A63F6E;--lc-infl:#B95A1B;--lc-hemo:#2B5EA0;--lc-gen:#6B4AA3;--lc-neo:#0D766E;--lc-rbc:#B0302A;--lc-wbc:#3D7A2C;
   --tc-read:#2B5EA0;--tc-spot:#0D766E;--tc-essay:#6B4AA3;--tc-com:var(--pa-acc);--tc-quick:#B95A1B;--tc-rev:#B0302A;--tc-cmp:#A63F6E;--tc-doc:#6B5D4C;--tc-exam:#2F6B45;--tc-cards:#8C5A23;
-  --fc-g:#9A5B1E;--fc-m:#8E3A7E;--fc-c:#2B5EA0;--fc-p:#3D7A2C;--fc-x:#0D766E;--fc-tr:#B0302A;--fc-q:#4A4FA0}
+  --fc-g:#9A5B1E;--fc-m:#8E3A7E;--fc-c:#2B5EA0;--fc-p:#3D7A2C;--fc-x:#0D766E;--fc-tr:#B0302A;--fc-q:#4A4FA0;--fc-ci:#A63F6E;--fc-ix:#6B5D4C}
 html[data-skin=norvixo] .pxapp{--muted:#62615C;
   --lc-cell:#8B3A5A;--lc-infl:#A8521E;--lc-hemo:#2F4F7F;--lc-gen:#574985;--lc-neo:#2D6964;--lc-rbc:#C1121F;--lc-wbc:#4E6A2E;
   --tc-read:#2F4F7F;--tc-spot:#2D6964;--tc-essay:#574985;--tc-quick:#9A7420;--tc-rev:#A8521E;--tc-cmp:#8B3A5A;--tc-doc:#5E5D58;--tc-exam:#3A3A3D;--tc-cards:#6E5A3E;
-  --fc-g:#8A5A2B;--fc-m:#7E3A6E;--fc-c:#2F4F7F;--fc-p:#4E6A2E;--fc-x:#2D6964;--fc-tr:#C1121F;--fc-q:#44507A}
+  --fc-g:#8A5A2B;--fc-m:#7E3A6E;--fc-c:#2F4F7F;--fc-p:#4E6A2E;--fc-x:#2D6964;--fc-tr:#C1121F;--fc-q:#44507A;--fc-ci:#8B3A5A;--fc-ix:#5E5D58}
 html[data-skin=babylon] .pxapp{--muted:#6B5843;
   --lc-cell:#8A3D5E;--lc-infl:#B0561F;--lc-hemo:#22427C;--lc-gen:#5E4386;--lc-neo:#1E6F78;--lc-rbc:#A33A22;--lc-wbc:#4E6B2A;
   --tc-read:#9A6A1C;--tc-spot:#1E6F78;--tc-essay:#5E4386;--tc-quick:#B0561F;--tc-rev:#A33A22;--tc-cmp:#8A3D5E;--tc-doc:#6B5843;--tc-exam:#3B2E22;--tc-cards:#7A5A2E;
-  --fc-g:#8A5A22;--fc-m:#7E3A70;--fc-c:#22427C;--fc-p:#4E6B2A;--fc-x:#1E6F78;--fc-tr:#A33A22;--fc-q:#3D4F86}
+  --fc-g:#8A5A22;--fc-m:#7E3A70;--fc-c:#22427C;--fc-p:#4E6B2A;--fc-x:#1E6F78;--fc-tr:#A33A22;--fc-q:#3D4F86;--fc-ci:#8A3D5E;--fc-ix:#6B5843}
 @media (prefers-color-scheme:dark){
   .pxapp{--muted:#A39889}
   html[data-skin=norvixo] .pxapp{--muted:#A3A29D}
@@ -6272,6 +6272,11 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 @media (prefers-color-scheme:dark){.pxapp :is(.pk-c,[data-f],.pq-from){--ct:color-mix(in srgb,var(--c,var(--pa-acc)) 68%,#fff);--cs:color-mix(in srgb,var(--c,var(--pa-acc)) 24%,transparent)}}
 .pxapp [data-f=g]{--c:var(--fc-g)}.pxapp [data-f=m]{--c:var(--fc-m)}.pxapp [data-f=c]{--c:var(--fc-c)}.pxapp [data-f=p]{--c:var(--fc-p)}
 .pxapp [data-f=x]{--c:var(--fc-x)}.pxapp [data-f=tr]{--c:var(--fc-tr)}.pxapp [data-f=q]{--c:var(--fc-q)}
+/* 📚 المادة النظرية (D.fld — حسن 22/12): Definition/Formula/Example للمفاهيم، والدوا: الصنف · MoA · Uses · Adverse effects · Contraindications · Interactions */
+.pxapp [data-f=d]{--c:var(--fc-c)}.pxapp [data-f=f]{--c:var(--fc-m)}.pxapp [data-f=e]{--c:var(--fc-p)}.pxapp [data-f=cl]{--c:var(--fc-q)}.pxapp [data-f=moa]{--c:var(--fc-c)}
+.pxapp [data-f=u]{--c:var(--fc-p)}.pxapp [data-f=ae]{--c:var(--fc-g)}.pxapp [data-f=ci]{--c:var(--fc-ci)}.pxapp [data-f=ix]{--c:var(--fc-ix)}
+.pxapp .pk-ul{margin:0;padding-inline-start:1.1em;font-size:.92rem;line-height:1.66;text-align:left;overflow-wrap:anywhere}.pxapp .pk-ul li+li{margin-top:2px}
+.pxapp .pk-pg{margin:6px 0 0;font-size:.74rem;color:var(--muted);text-align:left}.pxapp .pa-cta:disabled{opacity:.6;cursor:default}
 .pxapp .pq-from.pf{--c:var(--tc-com)}.pxapp .pq-from.ph{--c:var(--tc-read)}
 /* الطرق: أيقونة بلونها، وCommons (المهم) معبّاية */
 .pxapp .pa-row.pk-c>i{border-color:color-mix(in srgb,var(--ct) 34%,transparent);background:var(--cs);color:var(--ct)}

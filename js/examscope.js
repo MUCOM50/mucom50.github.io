@@ -43,7 +43,8 @@ export async function openExamScope(x, fmtWhen) {
   const st = await scopeStatus(x);
   const box = $(".es", b);
   const px = ((await getScopes().catch(() => ({})))[examKey(x)] || {}).px; // 🔬 تمرين الأمراض العملي (js/pathx.js) — يطلع حتى لو بعده ما تحددت المحاضرات
-  const pxBtn = px ? `<button class="es-spot" id="es-px"><i>🔬</i><span><b>تمرين الامتحان العملي</b><small>الـ Commons · Short essay · امتحان تجريبي 12 سؤال</small></span><em>‹</em></button>` : "";
+  const pc = px ? await import("./pathx.js").then((m) => m.cardOf(px)).catch(() => null) : null;   // 📚 اسم الخانة من محتواها (الأمراض العملي، الأدوية…)
+  const pxBtn = px && pc ? `<button class="es-spot" id="es-px"><i>${esc(pc.i)}</i><span><b>${esc(pc.et)}</b><small>${esc(pc.es)}</small></span><em>‹</em></button>` : "";
   const head = `<p class="muted small">مادة الامتحان · Week ${x.week}</p><h2 dir="ltr" style="text-align:start">${esc(x.title)}</h2><p class="muted">${esc(fmtWhen(x))}</p>${pxBtn}`;
   if (!st) {
     box.innerHTML = `${head}<div class="attn-ok">الكادر بعده ما حدد مادة هالامتحان.</div>${isStaff() ? `<button class="btn primary block mt" id="es-edit">✏️ حدد مادة الامتحان</button>` : ""}`;

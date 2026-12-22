@@ -87,11 +87,13 @@ def px_consts():   # CTX وFLD من js/pathx.js نفسه (مو نسخة ثاني
         _PXC.extend([ctx, fld])
     return _PXC
 def px_elt(it, fld):   # = ELT بـ pathx.js
-    L = [f"Image/case: {it['i']}" if it.get("i") else ""] + [f"{l}: {it[f]}" for f, l in fld if it.get(f)]
+    L = [f"Image/case: {it['i']}" if it.get("i") else ""] + [f"{l}: {'; '.join(map(str, it[f])) if isinstance(it[f], list) else it[f]}" for f, l in fld if it.get(f)]   # قائمة = «; » مثل tx بـ pathx.js
     L += [f"{q[0]} — {q[1]} {q[2]}" for q in (it.get("q") or []) if isinstance(q, list) and len(q) >= 3]
     return "\n".join(x for x in L if x)
 def px_items(doc):
     ctx0, fld = px_consts()
+    if isinstance(doc.get("ctx"), str) and doc["ctx"]: ctx0 = doc["ctx"]   # 📚 المادة النظرية (kind mcq): سياقها وحقولها من المحتوى — نفس CX()/FL() بـ pathx.js
+    if isinstance(doc.get("fld"), list) and doc["fld"]: fld = [f for f in doc["fld"] if isinstance(f, list) and len(f) == 2]
     T = {str(t["k"]): t for t in (doc.get("topics") or []) if isinstance(t, dict) and t.get("k") not in (None, "")}
     out = []
     def add(i, ctx, text, img=None):

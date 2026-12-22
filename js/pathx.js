@@ -55,9 +55,30 @@ function itemsOf(D, k) {
 const labNo = (D, k) => (tOf(D, k) || {}).lab || "";
 const spotable = (it) => !!it.i;   // الصورة وحدها (بلا وصف) = للتعلّم بس
 const imgOk = (s) => /^(?:data|__)\/[\w./-]+\.(?:webp|jpe?g|png)$/.test(String(s || ""));
+// 📚 المادة النظرية (D.kind = "mcq" — حسن 22/12: «دخّلها وضع الامتحان: Pharmacology نصف السنة»): نفس الخانة والتبويبات والألوان، والفرق كله من المحتوى —
+//   الأقسام بأسمائها (LT) بدل «Lab N» · البطاقة بحقول المادة (D.fld: نص أو قائمة) · السياق D.ctx · دفتر الأغلاط D.skm · الجاهزية بوزن البلو برنت (t.w)
+//   · الخطة بأيامها (D.plan) · القسم اللي بعده ما نزل = «🕓 ينزل قبل يومه» · وكلمة «مختبر» بنصوص الخانة تصير «قسم» وحدها (TWX بـ view) — فالمحتوى النظري ما بيه «مختبر».
+const TH = (d = D) => !!(d && d.kind === "mcq");
+const LT = (t, d = D) => (TH(d) ? (t && (t.sn || t.name || t.n)) || "" : `Lab ${(t && t.lab) || ""}`);
+const LK = (k, d = D) => LT(tOf(d, k) || { n: k }, d);
+const CX = () => (D && D.ctx) || CTX;
+const SK = () => (D && D.skm) || SKM;
+const FL = () => (D && Array.isArray(D.fld) && D.fld.length ? D.fld : FLD);
+const tx = (v) => (Array.isArray(v) ? v.join("; ") : String(v == null ? "" : v));
+const fB = (v, c = "") => (Array.isArray(v) ? `<ul dir="ltr" class="pk-ul ${c}">${v.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p dir="ltr"${c ? ` class="${c}"` : ""}>${esc(v)}</p>`);
+const IN = (n) => pl(n, TH() ? "بطاقة" : "حالة");
+const TWX = (h) => h.replace(/المختبرات/g, "الأقسام").replace(/مختبرات/g, "أقسام").replace(/المختبر/g, "القسم").replace(/مختبر/g, "قسم");
+const SPW = () => (TH() ? "شنو هذا؟" : "صور");
+const soon = (k) => TH() && !D.items.some((x) => x.t === k);   // قسم بعده ما نزل (ينزل قبل يومه)
+const soonD = (k) => { const p = (D.plan || []).find((x) => (x[1] || []).includes(k)); if (!p) return ""; const d = new Date(`${p[0]}T12:00:00`); return `${DAYS[d.getDay()]} ${dm(d)}`; };
+const soonT = (k) => `🕓 ${LK(k)} ينزل قبل يومه${soonD(k) ? ` (${soonD(k)})` : ""}`;
+const MOK = () => !TH() || !!(D.mcq && D.mcq.length);   // التجريبي: النظري ينزل ويا أسئلة MCQ
+const EXN = () => (D.exam || {}).n || 80;
+const hasCom = () => PAST(D).length > 0 || D.items.some((it) => it.s || it._h);
 
 // كل أسئلة الحالة بأفعال الامتحان
 function qsOf(D, it) {
+  if (TH(D)) return [];   // النظري: MCQ مو Short essay
   const histo = isHisto(D, it), L = [];
   if (it.i) L.push({ v: "Identify", q: histo && it.t !== "gen" ? "Identify the lesion." : "What is the most likely diagnosis?", a: it.n });   // الجينات: مريض/Karyotype مو آفة
   // qa = نفس السؤال بدون اسم الحالة (للحالة المعروضة كصورة/قصة، أو ويا Identify — حتى ما ينكشف الجواب)
@@ -96,12 +117,12 @@ function put(id, f) { const x = st(id); f(x); try { localStorage.setItem(SKY(id)
 const crOn = () => !!(D && (D.cr || (D.crc && st(D.id).lm === "lock")));   // 🔒 القفل: مفروض بالحزمة (cr)، أو الطالب اختاره (crc + lm — modeView)
 const passed = (x, k) => !!((x.cr || {})[k] || (x.sk || {})[k]);
 function lockOf(k, x = st(D.id)) { if (!crOn()) return ""; const L = D.topics.map((t) => t.k), i = L.indexOf(k); for (let j = 0; j < i; j++) if (!passed(x, L[j])) return L[j]; return ""; }
-const tagOf = (D, it) => { const t = topicOf(D, it); return `Lab ${t.lab || ""} · ${t.n}`.trim(); };
+const tagOf = (D, it) => { const t = topicOf(D, it); return TH(D) ? t.n : `${LT(t)} · ${t.n}`.trim(); };
 function mark(D, q, g) {
   const P = prog(D.id); P[q.id] = { g, at: Date.now() }; setProg(D.id, P);
   const mid = "px:" + D.id + ":" + q.id;
   if (g >= 1) MB.right(mid);
-  else MB.add({ id: mid, src: "px", sk: SKM, tag: tagOf(D, q.it), q: `${q.ctx ? q.ctx + "\n" : ""}[${q.v}] ${q.q}`, a: q.a, x: q.it.n });
+  else MB.add({ id: mid, src: "px", sk: SK(), tag: tagOf(D, q.it), q: `${q.ctx ? q.ctx + "\n" : ""}[${q.v}] ${q.q}`, a: q.a, x: q.it.n });
 }
 // Spot / البطاقات: آخر تقييم + كم مرة انشاف
 function gradeItem(D, it, ok, kind = "sp") {
@@ -110,7 +131,7 @@ function gradeItem(D, it, ok, kind = "sp") {
   if (ok) MB.right(mid);
   else {
     const sp = kind === "sp", im = sp && hasImg(it);
-    MB.add({ id: mid, src: "px", sk: SKM, tag: tagOf(D, it), q: sp ? (im && picQ(D, it) || !it.i ? askOf(it) : `${it.i.trim()}${/[.!?)]$/.test(it.i.trim()) ? "" : "."} ${askOf(it)}`) : `${it.n} — Gross · Microscopic · Cause?`, a: sp ? it.n : [it.g, it.m, it.c].filter(Boolean).join(" · ").slice(0, 600), x: it.tr || "", ...(im ? { img: it.img } : {}) });
+    MB.add({ id: mid, src: "px", sk: SK(), tag: tagOf(D, it), q: sp ? (im && picQ(D, it) || !it.i ? askOf(it) : `${it.i.trim()}${/[.!?)]$/.test(it.i.trim()) ? "" : "."} ${askOf(it)}`) : TH(D) ? `${it.n} — ${FL().filter(([f]) => it[f]).map(([, l]) => l).join(" · ")}?` : `${it.n} — Gross · Microscopic · Cause?`, a: sp ? it.n : (TH(D) ? FL().map(([f]) => tx(it[f] || "")) : [it.g, it.m, it.c]).filter(Boolean).join(" · ").slice(0, 600), x: it.tr || "", ...(im ? { img: it.img } : {}) });
   }
 }
 const weakOf = (D) => { const P = prog(D.id); return Object.keys(P).filter((k) => P[k].g < 1); };
@@ -125,12 +146,12 @@ function labStat(D, k, x, P) {
   const rv = !!x.rv[k];
   let w = 10, v = rv ? 10 : 0; const add = (wt, a, b) => { if (b) { w += wt; v += (wt * a) / b; } };
   add(25, nu, I.length); add(40, ks, S1.length); add(25, ke, E.length);
-  return { k, lab: t.lab || 0, name: t.n || k, n: I.length, nu, ns: S1.length, ks, ne: E.length, ke, rv, m: v / w };
+  return { k, lab: t.lab || 0, name: t.n || k, sn: t.sn, n: I.length, nu, ns: S1.length, ks, ne: E.length, ke, rv, m: v / w };
 }
 // الجاهزية = المختبرات (حسب حجمها) 85% + أحسن تجريبي من آخر 3 بـ 15%
 function ready(D, x, P) {
-  const L = D.topics.map((t) => labStat(D, t.k, x, P)), tot = L.reduce((a, s) => a + s.n, 0);
-  const lab = tot ? L.reduce((a, s) => a + s.m * s.n, 0) / tot : 0;
+  const L = D.topics.map((t) => labStat(D, t.k, x, P)), W = (s) => (TH(D) ? +(tOf(D, s.k) || {}).w || 0 : s.n), tot = L.reduce((a, s) => a + W(s), 0);   // النظري: بوزن البلو برنت (t.w = أسئلته)
+  const lab = tot ? L.reduce((a, s) => a + s.m * W(s), 0) / tot : 0;
   const best = Math.max(0, ...(x.m || []).slice(0, 3).map((r) => (r.tot ? r.sc / r.tot : 0)));
   return { pct: Math.round((lab * 0.85 + best * 0.15) * 100), L };
 }
@@ -140,6 +161,7 @@ const wrongOf = (D, x, P) => Object.values(x.sp).filter((s) => s && s.g === 0).l
 function planOf(D, ex, now = Date.now()) {
   if (!ex) return null;
   if (now >= ex.endAt) return { over: true };
+  if (TH(D) && Array.isArray(D.plan) && D.plan.length) return planTh(D, ex, now);
   const t0 = day0(now), e0 = day0(ex.at), n = Math.max(0, Math.round((e0 - t0) / DAY)), key = `${t0}|${e0}`;
   let x = st(D.id);
   if (!x.plan || x.plan.k !== key) x = put(D.id, (y) => { y.plan = { k: key, left: ready(D, y, prog(D.id)).L.filter((s) => s.m < MASTER).map((s) => s.k) }; });
@@ -156,11 +178,28 @@ function planOf(D, ex, now = Date.now()) {
   days.push({ t: e0, kind: "exam", labs: [] });
   return { days, left, n };
 }
+// 🗓️ النظري: أيام الخطة من المحتوى (D.plan = [[YYYY-MM-DD, [أقسام]]]) — قسم يومه فات وما انتقن ينضاف لليوم، وقبل بداية الخطة = أقسام أول يوم («ابدي من هسة»)،
+//   والأيام الفاضية لحد الامتحان مراجعة
+function planTh(D, ex, now) {
+  const t0 = day0(now), e0 = day0(ex.at), n = Math.max(0, Math.round((e0 - t0) / DAY)), y = st(D.id), P = prog(D.id);
+  const PL = new Map(D.plan.map(([d, ks]) => [day0(new Date(`${d}T12:00:00`).getTime()), (ks || []).filter((k) => tOf(D, k))]));
+  const ok = (k) => labStat(D, k, y, P).m >= MASTER, first = Math.min(...PL.keys());
+  const carry = [...PL].filter(([t]) => t < t0).flatMap(([, ks]) => ks).filter((k) => !ok(k) && D.items.some((it) => it.t === k));
+  const b = new Date(t0), dt = (i) => new Date(b.getFullYear(), b.getMonth(), b.getDate() + i).getTime(), days = [];
+  for (let i = 0; i < n; i++) {
+    const t = dt(i), pre = i === 0 && t < first; let ks = PL.get(t) || (pre ? PL.get(first) : null) || [];
+    if (i === 0) ks = [...new Set([...carry, ...ks])];
+    days.push({ t, kind: ks.length ? "learn" : "review", labs: ks, both: false, pre });
+  }
+  days.push({ t: e0, kind: "exam", labs: [] });
+  return { days, left: D.topics.map((t) => t.k).filter((k) => !ok(k)), n };
+}
 // شغلة المختبر الجاية: اقرأه ← صوره ← Short essay ← البطاقات
 function labTask(D, k, x, P) {
-  const s = labStat(D, k, x, P), L = `Lab ${s.lab}`;
-  if (!s.rv) return { t: `📖 اقرأ ${L}: ${s.name}`, go: `learn:${k}` };
-  if (s.ns && s.ks / s.ns < 0.7) return { t: `🔬 اختبر نفسك بصور ${L}`, go: `spot:${k}` };
+  if (soon(k)) return null;   // النظري: القسم بعده ما نزل
+  const s = labStat(D, k, x, P), L = `${LT(s)}`;
+  if (!s.rv) return { t: TH() ? `📖 اقرأ ${L}` : `📖 اقرأ ${L}: ${s.name}`, go: `learn:${k}` };
+  if (s.ns && s.ks / s.ns < 0.7) return { t: TH() ? `🎯 شنو هذا؟ — ${L}` : `🔬 اختبر نفسك بصور ${L}`, go: `spot:${k}` };
   if (s.ne && s.ke / s.ne < 0.6) return { t: `✍️ Short essay ${L}`, go: `essay:${k}` };
   const Q = PAST(D).filter((q) => q.t === k); if (Q.length && Q.filter((q) => (x.pq || {})[q.id]).length < Q.length * 0.6) return { t: `⭐ Commons ${L}: أسئلة السنوات`, go: `com:${k}` };
   if (s.nu < s.n * 0.7) return { t: `🃏 بطاقات ${L}`, go: `cards:${k}` };
@@ -169,27 +208,27 @@ function labTask(D, k, x, P) {
 function reviewTasks(D, x, P, t) {
   const w = wrongOf(D, x, P), nc = D.items.filter((i) => i.s).length;
   return [
-    { t: "🏛️ امتحان تجريبي كامل بالقاعة", s: "12 سؤال على الداتا شو بنص ساعة — إذا تلحق سوّي اثنين", ok: (x.m || []).some((m) => day0(m.at) === t), go: "mock" },
-    { t: "⭐ Commons", s: `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}${pl(nc, "حالة")} شائعة`, ok: day0(Math.max(x.pqAt || 0, x.imp || 0)) === t, go: "com" },
+    { t: TH(D) ? "🏛️ امتحان تجريبي كامل" : "🏛️ امتحان تجريبي كامل بالقاعة", s: TH(D) ? `${EXN()} MCQ بتوزيع البلو برنت ووقت الامتحان` : "12 سؤال على الداتا شو بنص ساعة — إذا تلحق سوّي اثنين", ok: (x.m || []).some((m) => day0(m.at) === t), go: "mock" },
+    { t: "⭐ Commons", s: `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}${IN(nc)} شائعة`, ok: day0(Math.max(x.pqAt || 0, x.imp || 0)) === t, go: "com" },
     { t: "⚖️ قارن وميّز", s: "الجداول و«هاي لو هاي؟» على الأشياء المتشابهة", ok: day0(x.cmp || 0) === t, go: "cmp" },
     { t: "🔁 اللي ما عرفتها", s: w ? `${pl(w, "سؤال")} ترجعلها` : "ماكو شي — كل اللي جربته عرفته 👌", ok: !w || day0(x.wAt || 0) === t, go: "wrong" },
-  ];
+  ].filter((q) => (q.go !== "mock" || MOK()) && (q.go !== "com" || hasCom()));
 }
 function nextOf(D, x, P, ex, now = Date.now()) {
   const run = runOf(D); if (run && run.at && !run.done) return { t: "⏸️ كمّل امتحانك التجريبي — وقته يمشي", go: "mock" };
-  if (!x.info) return { t: "📋 اقرأ شكل الامتحان وشلون تجاوب", go: "info:fmt" };
+  if (!x.info) return { t: TH(D) ? "📋 اقرأ شكل الامتحان والبلو برنت" : "📋 اقرأ شكل الامتحان وشلون تجاوب", go: "info:fmt" };
   const Pl = planOf(D, ex, now);
   if (Pl && !Pl.over) {
     const dd = Pl.days[0];
-    if (dd.kind === "exam") return { t: "⭐ Commons — مراجعة خفيفة", go: "com" };
+    if (dd.kind === "exam") return hasCom() ? { t: "⭐ Commons — مراجعة خفيفة", go: "com" } : { t: "🔁 أغلاطك — مراجعة خفيفة", go: "wrong" };
     if (dd.kind === "learn") for (const k of dd.labs) { const t = labTask(D, k, x, P); if (t) return t; }
     const rv = reviewTasks(D, x, P, dd.t).find((t) => !t.ok); if (rv && (dd.kind === "review" || dd.both)) return rv;
     const nx = Pl.days.find((q, i) => i > 0 && q.kind === "learn");
     if (nx) for (const k of nx.labs) { const t = labTask(D, k, x, P); if (t) return { ...t, t: `${t.t} (تقدّم من خطة باچر)` }; }
   }
-  const s = ready(D, x, P).L.find((q) => q.m < MASTER);
-  if (s) return labTask(D, s.k, x, P) || { t: `ادرس Lab ${s.lab}`, go: `lab:${s.k}` };
-  return { t: "🏛️ امتحان تجريبي بالقاعة", go: "mock" };
+  const s = ready(D, x, P).L.find((q) => q.m < MASTER && !soon(q.k));
+  if (s) return labTask(D, s.k, x, P) || { t: `ادرس ${LT(s)}`, go: `lab:${s.k}` };
+  return MOK() ? { t: "🏛️ امتحان تجريبي بالقاعة", go: "mock" } : { t: "🔁 راجع أغلاطك", go: "wrong" };
 }
 
 /* ---------- الامتحان (الموعد والمادة) ---------- */
@@ -266,6 +305,7 @@ export async function open(id = "path1", to = "") {
   const [d, ex] = await Promise.all([load(id).catch(() => null), examCtx(id).catch(() => null)]);
   if (!R || !R.isConnected) return;
   D = d; EX = ex;
+  if (APP && TH()) APP.setAttribute("aria-label", cardOfD(id, D).t);
   if (!D) { R.innerHTML = `${rootBar()}<div class="empty"><p>${isOff() ? "افتحها مرة وحدة ويا نت حتى تنحفظ بتلفونك." : "المحتوى بعده ما نزل."}</p></div>`; return; }
   to = OLD[to] || to;
   if (D.crc && !D.cr && !st(D.id).lm) return modeView(to);   // 🔒 أول فتحة بعد الاختيار: النظام الحالي لو القفل — ما تنعبر بلا اختيار
@@ -274,7 +314,7 @@ export async function open(id = "path1", to = "") {
 function route(to) {
   const k = String(to || "").split(":")[0];
   if (!to || ROOTS[k]) return tabGo(k || "home");
-  if (k === "mock") { examTab(); return mock(D); }   // القاعة تنفتح فوك تبويب «امتحن»
+  if (k === "mock") { examTab(); return MOK() ? mock(D) : toast("🕓 التجريبي ينزل ويا أسئلة MCQ"); }   // القاعة تنفتح فوك تبويب «امتحن»
   goTo(to, home);
 }
 function stopT() { if (TM) clearInterval(TM); TM = null; }
@@ -290,6 +330,7 @@ function tabGo(k, tap = false) {
 const sigOf = () => { const t = R.firstElementChild && R.firstElementChild.classList.contains("stn-bar") && $(":scope > span", R.firstElementChild); return t ? `${t.textContent}|${[...R.children].slice(1, 3).map((e) => e.tagName + "." + (e.classList[0] || e.id || "")).join(",")}` : ""; };
 function view(html, back = home, dark = false, o = {}) {
   if (!R) return;
+  if (TH()) html = TWX(html);
   stopT(); VN++;
   if (CUR && CUR.root) SCR[CUR.root] = R.scrollTop;
   const was = CUR && !CUR.root && !CUR.f && CUR.sig ? { sig: CUR.sig, top: R.scrollTop } : null;
@@ -329,14 +370,15 @@ function goTo(g, here = home) {
   if (OLD[k]) return goTo(OLD[k] + (a ? `:${a}` : ""), here);
   if (ROOTS[k]) return tabGo(k);
   if (TABOF[k]) setTab(TABOF[k]);
+  if (a && soon(a) && ["lab", "learn", "spot", "cards"].includes(k)) return toast(soonT(a));
   switch (k) {
     case "info": put(D.id, (y) => { y.info = Date.now(); }); return infoView(a || "fmt", here);
     case "plan": return planView(here);
     case "mode": return D.crc && !D.cr ? modeView("", here) : home();
     case "lab": return okT(a) ? (lockOf(a) ? lockView(a, "lab", here) : labPage(a, here)) : home();
     case "learn": return okT(a) ? (lockOf(a) ? lockView(a, "learn", here) : learn(a, here)) : home();
-    case "spot": return spotRun(spotList(a), a === "imp" ? "Spot · المهم" : a ? `Spot · Lab ${labNo(D, a)}` : "Spot", here, { kind: "sp" });
-    case "cards": return spotRun(cardList(a), a ? `بطاقات · Lab ${labNo(D, a)}` : "بطاقات", here, { kind: "fc" });
+    case "spot": return spotRun(spotList(a), a === "imp" ? "Spot · المهم" : a ? `Spot · ${LK(a)}` : "Spot", here, { kind: "sp" });
+    case "cards": return spotRun(cardList(a), a ? `بطاقات · ${LK(a)}` : "بطاقات", here, { kind: "fc" });
     case "essay": return drill({ t: okT(a) ? a : "" }, here);
     case "item": return drill({ item: a }, here);
     case "cmp": put(D.id, (y) => { y.cmp = Date.now(); }); return cmpView(okT(a) ? a : "", here);
@@ -345,16 +387,16 @@ function goTo(g, here = home) {
     case "quick": return quick(here);
     case "wrong": put(D.id, (y) => { y.wAt = Date.now(); }); return wrongView(here);
     case "book": return bookView(here);
-    case "hand": return handouts(here);
+    case "hand": return handouts(here, okT(a) ? a : "");
     case "find": return findView(here);
     case "com": put(D.id, (y) => { y.pqAt = Date.now(); }); return comView(okT(a) ? a : "", here);
     case "more": return moreView(here);
     case "pql": return pastList(okT(a) ? a : "", here);
     case "pqr": { const it = a[0] === "@" ? byId(D, a.slice(1)) : null, k2 = okT(a) ? a : "";
-      return pastRun(pqSort(D, it ? PAST(D).filter((q) => (q.it || []).includes(it.id)) : pastOf(D, k2)), it ? "📜 أسئلتها السابقة" : k2 ? `📜 أسئلة السنوات · Lab ${labNo(D, k2)}` : "📜 أسئلة السنوات", here); }
+      return pastRun(pqSort(D, it ? PAST(D).filter((q) => (q.it || []).includes(it.id)) : pastOf(D, k2)), it ? "📜 أسئلتها السابقة" : k2 ? `📜 أسئلة السنوات · ${LK(k2)}` : "📜 أسئلة السنوات", here); }
     case "pqi": return byId(D, a) ? pastItem(a, here) : comView("", here);
     case "pqp": return PAST(D).some((q) => q.src === a) ? pastPaper(a) : comView("", here);
-    case "mock": return mock(D);
+    case "mock": return MOK() ? mock(D) : toast("🕓 التجريبي ينزل ويا أسئلة MCQ");
     default: return home();
   }
 }
@@ -412,34 +454,34 @@ function cdNum(x, now = Date.now()) {
 
 /* ---------- 🏠 الرئيسية ---------- */
 function home() {
-  const x = st(D.id), P = prog(D.id), r = ready(D, x, P), ex = EX && EX.x, Pl = planOf(D, ex), over = !!(Pl && Pl.over);
+  const x = st(D.id), P = prog(D.id), r = ready(D, x, P), ex = EX && EX.x, Pl = planOf(D, ex), over = !!(Pl && Pl.over), MS = D.mast || {};
   const nx = over ? null : nextOf(D, x, P, ex), td = Pl && !over ? Pl.days[0] : null, run = runOf(D);
   const nI = D.items.length, nS = D.items.filter(spotable).length, kS = r.L.reduce((a, s) => a + s.ks, 0), nU = r.L.reduce((a, s) => a + s.nu, 0), kE = r.L.reduce((a, s) => a + s.ke, 0), nE = r.L.reduce((a, s) => a + s.ne, 0);
   view(`${rootBar()}
     <header class="pa-mast">
-      <p class="pa-kick" dir="ltr">Pathology · Practical exam</p>
-      <h1>الامتحان العملي <em>الأمراض</em></h1>
-      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>المكان يتحدد لاحقاً · الأسئلة على الداتا شو</small></div>${cdNum(ex)}</div>` : ""}
+      <p class="pa-kick" dir="ltr">${MS.k ? esc(MS.k) : "Pathology · Practical exam"}</p>
+      <h1>${MS.h ? `${esc(MS.h)}${MS.e ? ` <em>${esc(MS.e)}</em>` : ""}` : "الامتحان العملي <em>الأمراض</em>"}</h1>
+      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>${MS.s ? esc(MS.s) : "المكان يتحدد لاحقاً · الأسئلة على الداتا شو"}</small></div>${cdNum(ex)}</div>` : ""}
     </header>
     <section class="pa-ready" aria-label="جاهزيتك">
       <div class="pa-rh"><span>جاهزيتك</span><b class="pa-pct" dir="ltr">${r.pct}<small>%</small></b></div>
       <i class="pa-bar"><u style="width:${r.pct}%"></u></i>
-      <div class="pa-figs">${fig3("فهمت", nU, nI, "📖")}${fig3("صور", kS, nS, "🔬")}${fig3("Short essay", kE, nE, "✍️")}</div>
+      <div class="pa-figs">${fig3("فهمت", nU, nI, "📖")}${fig3(SPW(), kS, nS, "🔬")}${TH() ? fig3("متقن", r.L.filter((s) => s.m >= MASTER).length, D.topics.length, "🏛️") : fig3("Short essay", kE, nE, "✍️")}</div>
     </section>
     ${over ? `<p class="pa-over">✓ خلص الامتحان — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button type="button" class="pa-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(plain(nx.t))}</b></span><i>${I.chev}</i></button>`}
     ${run && run.at && !run.done && nx && nx.go !== "mock" ? ROW("mock", "🏛️", "كمّل امتحانك التجريبي", "بالقاعة — وقته يمشي من بديت", "pa-hot") : ""}
-    ${!over && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — التركيز ممكن يكون أكثر عليها`, "pa-hot") : ""}
+    ${!over && hasCom() && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — التركيز ممكن يكون أكثر عليها`, "pa-hot") : ""}
     ${td ? todayBlock(td, x, P) : ""}
     <section class="pa-sec"><h3 class="pa-h"><span>المختبرات</span><button type="button" class="pa-more" data-go="study">كلها ${I.chev}</button></h3>
-      <div class="pa-strip">${r.L.map((s) => { const m = Math.round(s.m * 100); return `<button type="button" data-go="lab:${s.k}" class="pk-c ${s.m >= MASTER ? "ok" : ""}"${lcv(s.k)} aria-label="Lab ${s.lab} · ${m}%"><b dir="ltr">${two(s.lab)}</b><i><u style="height:${Math.max(m, 3)}%"></u></i><small dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</small></button>`; }).join("")}</div></section>
-    <p class="pa-foot">كل المحتوى من الملازم العملية السبعة · ⭐ = شائع (Commons) · ℹ️ = مو مكتوب بالملزمة · ⚠️ = الملازم مختلفة بنقطة</p>`, null, false, { root: "home" });
+      <div class="pa-strip">${r.L.map((s) => { const m = Math.round(s.m * 100); return `<button type="button" data-go="lab:${s.k}" class="pk-c ${s.m >= MASTER ? "ok" : ""}"${lcv(s.k)} aria-label="${LT(s)} · ${m}%"><b dir="ltr">${two(s.lab)}</b><i><u style="height:${Math.max(m, 3)}%"></u></i><small dir="ltr">${soon(s.k) ? "🕓" : s.m >= MASTER ? "✓" : `${m}%`}</small></button>`; }).join("")}</div></section>
+    <p class="pa-foot">${D.foot ? esc(D.foot) : TH() ? "كل المحتوى من ملازم المادة · ℹ️ = مو مكتوب بالملزمة" : "كل المحتوى من الملازم العملية السبعة · ⭐ = شائع (Commons) · ℹ️ = مو مكتوب بالملزمة · ⚠️ = الملازم مختلفة بنقطة"}</p>`, null, false, { root: "home" });
   bindGo(R, home);
 }
 // «اليوم» من الخطة: مختبرات اليوم بشغلاتها، أو المراجعة
 function todayBlock(td, x, P) {
-  const lead = td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس — لا تبدي شي جديد." : td.kind === "review" ? "اليوم: مراجعة + امتحان تجريبي كامل." : td.both ? "مختبرات اليوم، وبعدها امتحان تجريبي." : "";
+  const lead = td.pre ? "ابدي من هسة إذا تريد — هذا قسم أول يوم بالخطة." : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس — لا تبدي شي جديد." : td.kind === "review" ? (MOK() ? "اليوم: مراجعة + امتحان تجريبي كامل." : "اليوم: مراجعة — الجداول وأغلاطك.") : td.both ? "مختبرات اليوم، وبعدها امتحان تجريبي." : "";
   const rows = (td.kind === "learn" ? td.labs : []).map((k) => { const s = labStat(D, k, x, P), t = tOf(D, k) || {};
-    return `<button type="button" class="pa-tl pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span><span class="pa-lt"><b dir="ltr">${esc(t.n)}</b><small>${s.rv ? "قريته ✓" : "اقرأه"}${s.ns ? ` · صور ${s.ks}/${s.ns}` : ""}${s.ne ? ` · Essay ${s.ke}/${s.ne}` : ""}</small></span><em>${I.chev}</em></button>`; }).join("");
+    return `<button type="button" class="pa-tl pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span><span class="pa-lt"><b dir="ltr">${esc(t.n)}</b><small>${soon(k) ? `🕓 ينزل قبل يومه` : `${s.rv ? "قريته ✓" : "اقرأه"}${s.ns ? ` · ${SPW()} ${s.ks}/${s.ns}` : ""}${s.ne ? ` · Essay ${s.ke}/${s.ne}` : ""}`}</small></span><em>${I.chev}</em></button>`; }).join("");
   return `<section class="pa-sec"><h3 class="pa-h"><span>اليوم</span><small>${DAYS[new Date().getDay()]} <bdi dir="ltr">${dm(Date.now())}</bdi></small></h3>
     ${lead ? `<p class="pa-lede sm">${lead}</p>` : ""}${rows}
     <button type="button" class="pa-link" data-go="plan">خطتي كاملة لحد الامتحان ${I.chev}</button></section>`;
@@ -449,28 +491,31 @@ function todayBlock(td, x, P) {
 function studyTab() {
   const x = st(D.id), P = prog(D.id), r = ready(D, x, P), nC = D.items.filter((i) => i.s).length, nT = D.topics.reduce((a, t) => a + (t.tb || []).length, 0);
   view(`${rootBar("ادرس")}
-    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} labs</p><h1>ادرس</h1><p class="pa-lede">كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك.</p>${D.crc && !D.cr ? `<button type="button" class="pa-link pa-lm" data-go="mode">${x.lm === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي"} · بدّل</button>` : ""}</header>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} ${TH() ? "sections" : "labs"}</p><h1>ادرس</h1><p class="pa-lede">${TH() ? "كل قسم بترتيب ملازمه: الفكرة الكبيرة، كل مفهوم أو دوا ببطاقة، وجداول المقارنة — وبعدها اختبر نفسك." : "كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك."}</p>${D.crc && !D.cr ? `<button type="button" class="pa-link pa-lm" data-go="mode">${x.lm === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي"} · بدّل</button>` : ""}</header>
     <div class="pa-index" id="pk-labs">${r.L.map((s) => labRow(s)).join("")}</div>
     <h3 class="pa-h"><span>لكل المختبرات</span></h3>
     <div class="pa-list">
-      ${ROW("com", "⭐", "Commons", `الحالات الشائعة (${nC + D.items.filter((it) => !it.s && it._h).length})${PAST(D).length ? ` + ${pl(PAST(D).length, "سؤال")} سنوات` : ""}`)}
+      ${!hasCom() ? "" : ROW("com", "⭐", "Commons", `الحالات الشائعة (${nC + D.items.filter((it) => !it.s && it._h).length})${PAST(D).length ? ` + ${pl(PAST(D).length, "سؤال")} سنوات` : ""}`)}
       ${ROW("cmp", "⚖️", "قارن وميّز", `${pl(nT, "جدول")} من الملازم + «هاي لو هاي؟»`)}
-      ${ROW("hand", "📄", "الملازم", "السبعة بـ«دفتري» ويّا صورها الأصلية — وبيها البحث")}
+      ${ROW("hand", "📄", "الملازم", TH() ? "ملازم كل الأقسام بـ«دفتري» — والبحث بالبطاقات" : "السبعة بـ«دفتري» ويّا صورها الأصلية — وبيها البحث")}
     </div>`, null, false, { root: "study" });
   bindGo(R, studyTab);
 }
 function labRow(s) {
   const t = tOf(D, s.k) || {}, m = Math.round(s.m * 100), nT = (t.tb || []).length, lk = lockOf(s.k);
+  if (soon(s.k)) return `<button type="button" class="pa-lab pk-c" data-go="lab:${s.k}"${lcv(s.k)} style="opacity:.6"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
+    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>ينزل قبل يومه${soonD(s.k) ? ` · ${soonD(s.k)}` : ""}</small></span><em>🕓</em></button>`;
   if (lk) return `<button type="button" class="pa-lab pk-c" data-go="lab:${s.k}"${lcv(s.k)} style="opacity:.6"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
-    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>ينفتح بعد مراجعة Lab ${labNo(D, lk)}</small></span><em>🔒</em></button>`;
+    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>ينفتح بعد مراجعة ${LK(lk)}</small></span><em>🔒</em></button>`;
   return `<button type="button" class="pa-lab pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${s.k}"${lcv(s.k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span>
-    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>${pl(s.n, "حالة")}${s.ns ? ` · ${s.ks}/${s.ns} صورة` : ""}${nT ? ` · ${pl(nT, "جدول")}` : ""}${s.rv ? " · قريته" : ""}</small><i class="pa-bar"><u style="width:${m}%"></u></i></span>
+    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>${IN(s.n)}${s.ns ? ` · ${s.ks}/${s.ns} ${TH() ? "عرفتها" : "صورة"}` : ""}${nT ? ` · ${pl(nT, "جدول")}` : ""}${s.rv ? " · قريته" : ""}</small><i class="pa-bar"><u style="width:${m}%"></u></i></span>
     <em dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</em></button>`;
 }
 
 /* ---------- 🎯 اختبر: Spot · Short essay · بطاقات · جولة سريعة · «هاي لو هاي؟» · المراجعة ---------- */
 function testTab() {
-  const x = st(D.id), P = prog(D.id), r = ready(D, x, P), wrong = wrongOf(D, x, P), mc = MB.counts(SKM);
+  if (TH()) return testTh();
+  const x = st(D.id), P = prog(D.id), r = ready(D, x, P), wrong = wrongOf(D, x, P), mc = MB.counts(SK());
   const nI = D.items.length, nS = D.items.filter(spotable).length, kS = r.L.reduce((a, s) => a + s.ks, 0), nQ = D.items.reduce((a, it) => a + qsOf(D, it).length, 0), nL = D.topics.reduce((a, t) => a + (t.lk || []).length, 0);
   view(`${rootBar("اختبر")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🔬")}>Test yourself</p><h1>اختبر نفسك</h1><p class="pa-lede">جولات قصيرة على صور الملازم وأسئلة بشكل الامتحان — اللي تغلط بيه يرجعلك لحد ما تتقنه.</p></header>
@@ -487,17 +532,36 @@ function testTab() {
   bindGo(R, testTab);
 }
 
+// 📚 النظري: «شنو هذا؟» (الوصف ← الاسم) والبطاقات هسة، وMCQ بشكل الامتحان بعد ما ندرس أسئلة السنوات (حسن 22/12)
+function testTh() {
+  const x = st(D.id), P = prog(D.id), r = ready(D, x, P), wrong = wrongOf(D, x, P), mc = MB.counts(SK());
+  const nS = D.items.filter(spotable).length, kS = r.L.reduce((a, s) => a + s.ks, 0), nL = D.topics.reduce((a, t) => a + (t.lk || []).length, 0);
+  view(`${rootBar("اختبر")}
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🔬")}>Test yourself</p><h1>اختبر نفسك</h1><p class="pa-lede">جولات قصيرة: تشوف الوصف وتتذكّر شنو هو — اللي تغلط بيه يرجعلك لحد ما تتقنه.</p></header>
+    <button type="button" class="pa-feat pk-c" data-go="spot"${tcv("🔬")}><span class="pa-kick" dir="ltr">Recall</span><b>شنو هذا؟</b><small>${IN(nS)} · الوصف ← تتذكّر الاسم ← تكشف · جولات من 20</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
+    <div class="pa-list">
+      ${hasCom() ? ROW("com", "⭐", "Commons", PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + الشائع` : "الشائع", "pa-hot") : ""}
+      ${STEP("disabled", "✍️", "MCQ بشكل الامتحان", "تنزل بعد ما ندرس أسئلة السنوات — بنفس نمطها", "🕓")}
+      ${ROW("more", "⚡", "تمارين سريعة", `بطاقات · جولة 5 دقايق${nL ? " · «هاي لو هاي؟»" : ""}`)}
+    </div>
+    <h3 class="pa-h"><span>راجع</span></h3>
+    <div class="pa-list">
+      ${ROW("wrong", "🔁", "راجع أغلاطك", [wrong ? `${pl(wrong, "سؤال")} ما عرفته` : "", mc.due ? `${pl(mc.due, "غلطة")} مستحقة بالدفتر` : ""].filter(Boolean).join(" · ") || "اللي ما عرفته + دفتر أغلاطي", wrong || mc.due ? "pa-hot" : "")}
+    </div>`, null, false, { root: "test" });
+  bindGo(R, testTab);
+}
+
 /* ---------- 🏛️ امتحن: الموعد · التجريبي بالقاعة · الخطة · تفاصيل الامتحان · نتائجك ---------- */
 function examTab() {
   const x = st(D.id), ex = EX && EX.x, Pl = planOf(D, ex), run = runOf(D), M = (x.m || []).slice(0, 5), go = !!(run && run.at && !run.done), td = Pl && !Pl.over ? Pl.days[0] : null;
-  const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة" : td.kind === "review" ? "اليوم: مراجعة + تجريبي" : `اليوم: ${td.labs.map((k) => `Lab ${labNo(D, k)}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
+  const teaser = !td ? "" : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة" : td.kind === "review" ? "اليوم: مراجعة + تجريبي" : `اليوم: ${td.labs.map((k) => `${LK(k)}`).join(" · ")}${td.both ? " + تجريبي" : ""}`;
   view(`${rootBar("امتحن")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🏛️")}>The exam</p><h1>امتحن</h1>
-      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>المكان يتحدد لاحقاً · 12 سؤال على الداتا شو</small></div>${cdNum(ex)}</div>` : `<p class="pa-lede">موعد الامتحان بعده ما نزل بالجدول.</p>`}</header>
-    <button type="button" class="pa-cta" data-go="mock"><span class="pa-kick" dir="ltr">Mock exam · 3D hall</span><b>${go ? "كمّل امتحانك التجريبي" : "امتحان تجريبي بالقاعة"}</b><small>${go ? "بالقاعة — وقته يمشي من بديت" : "كأنك بالقاعة والسؤال على الداتا شو: 12 سؤال بنص ساعة، وبالأخير الأجوبة النموذجية و«صحّحلي»"}</small><i>${I.exam}</i></button>
+      ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>${D.mast && D.mast.s ? esc(D.mast.s) : "المكان يتحدد لاحقاً · 12 سؤال على الداتا شو"}</small></div>${cdNum(ex)}</div>` : `<p class="pa-lede">موعد الامتحان بعده ما نزل بالجدول.</p>`}</header>
+    ${!MOK() ? `<button type="button" class="pa-cta" disabled><span class="pa-kick" dir="ltr">Mock exam · ${EXN()} MCQ</span><b>امتحان تجريبي كامل</b><small>🕓 ينزل ويا أسئلة MCQ: ${EXN()} سؤال بتوزيع البلو برنت ووقت الامتحان، والنتيجة تبين بأي قسم راحت الدرجات</small><i>${I.exam}</i></button>` : `<button type="button" class="pa-cta" data-go="mock"><span class="pa-kick" dir="ltr">Mock exam · 3D hall</span><b>${go ? "كمّل امتحانك التجريبي" : "امتحان تجريبي بالقاعة"}</b><small>${go ? "بالقاعة — وقته يمشي من بديت" : "كأنك بالقاعة والسؤال على الداتا شو: 12 سؤال بنص ساعة، وبالأخير الأجوبة النموذجية و«صحّحلي»"}</small><i>${I.exam}</i></button>`}
     <div class="pa-list">
       ${Pl && !Pl.over ? ROW("plan", "🗓️", "خطتي لحد الامتحان", esc(teaser)) : ""}
-      ${ROW("info:fmt", "📝", "تفاصيل الامتحان", `الموعد · شكل الامتحان · شلون تجاوب · المادة (${pl(D.topics.length, "مختبر")})`)}
+      ${ROW("info:fmt", "📝", "تفاصيل الامتحان", `الموعد · شكل الامتحان · ${TH() ? "البلو برنت" : "شلون تجاوب"} · المادة (${pl(D.topics.length, "مختبر")})`)}
     </div>
     ${M.length ? `<h3 class="pa-h"><span>نتائجك التجريبية</span><small>آخر ${M.length}</small></h3><ol class="pa-res">${M.map((m) => `<li><span>${DAYS[new Date(m.at).getDay()]} <bdi dir="ltr">${dm(m.at)}</bdi></span><b dir="ltr">${m.sc}<small>/${m.tot}</small></b></li>`).join("")}</ol>` : ""}`, null, false, { root: "exam" });
   bindGo(R, examTab);
@@ -509,29 +573,30 @@ function labPage(k, back = studyTab) {
   const x = st(D.id), P = prog(D.id), s = labStat(D, k, x, P), t = tOf(D, k), here = () => labPage(k, back), m = Math.round(s.m * 100);
   const L = D.topics.map((q) => q.k), i = L.indexOf(k), nT = (t.tb || []).length, nL = (t.lk || []).length, nC = itemsOf(D, k).filter((it) => it.s).length;
   const PQ = PAST(D).filter((q) => q.t === k), nPq = PQ.length, dPq = PQ.filter((q) => (x.pq || {})[q.id]).length, nC2 = itemsOf(D, k).filter((it) => it.s || it._h).length;
-  view(`${bar(`Lab ${s.lab}`, `<bdi dir="ltr">${m}%</bdi>`)}
+  view(`${bar(`${LT(s)}`, `<bdi dir="ltr">${m}%</bdi>`)}
     <header class="pa-labh px-lh pk-c"${lcv(k)}><p class="pa-no" dir="ltr">${two(s.lab)}</p><h2 dir="ltr">${esc(t.n)}</h2>${t.hand ? `<small class="pk-hand" dir="ltr">${esc(t.hand)}</small>` : ""}
-      <div class="pa-figs">${s.rv ? `<div><b>✓</b><span>قريته</span></div>` : `<div><b>—</b><span>قريته</span></div>`}${fig3("فهمتها", s.nu, s.n, "📖")}${s.ns ? fig3("Spot", s.ks, s.ns, "🔬") : ""}${s.ne ? fig3("Essay", s.ke, s.ne, "✍️") : ""}</div>
+      <div class="pa-figs">${s.rv ? `<div><b>✓</b><span>قريته</span></div>` : `<div><b>—</b><span>قريته</span></div>`}${fig3("فهمتها", s.nu, s.n, "📖")}${s.ns ? fig3(TH() ? "شنو هذا؟" : "Spot", s.ks, s.ns, "🔬") : ""}${s.ne ? fig3("Essay", s.ke, s.ne, "✍️") : ""}</div>
       <i class="pa-bar"><u style="width:${m}%"></u></i></header>
     ${t.ov ? `<p class="pk-ov" dir="ltr">${esc(t.ov)}</p>` : ""}
     <h3 class="pa-h"><span>ادرسه بهالطرق</span></h3>
     <div class="px-sts pa-list">
-      ${STEP(`data-go="learn:${k}"`, "📖", "اقرأ المختبر", `الفكرة الكبيرة + ${pl(s.n, "حالة")} بترتيب الملزمة${nT ? ` + ${pl(nT, "جدول")}` : ""}`, s.rv ? "✓" : "", s.rv ? "" : "hot")}
-      ${s.ns ? STEP(`data-go="spot:${k}"`, "🔬", "اختبرني بالصور", `عرفت ${s.ks} من ${s.ns} · اللي ما عرفتها تجي أول`, s.ks === s.ns ? "✓" : "") : ""}
+      ${STEP(`data-go="learn:${k}"`, "📖", "اقرأ المختبر", `الفكرة الكبيرة + ${IN(s.n)} بترتيب الملزمة${nT ? ` + ${pl(nT, "جدول")}` : ""}`, s.rv ? "✓" : "", s.rv ? "" : "hot")}
+      ${s.ns ? STEP(`data-go="spot:${k}"`, "🔬", TH() ? "شنو هذا؟ — اختبرني بالوصف" : "اختبرني بالصور", `عرفت ${s.ks} من ${s.ns} · اللي ما عرفتها تجي أول`, s.ks === s.ns ? "✓" : "") : ""}
       ${s.ne ? STEP(`data-go="essay:${k}"`, "✍️", "Short essay المختبر", `عرفت ${s.ke} من ${s.ne} حالة`) : ""}
-      ${nPq || nC2 ? STEP(`data-go="com:${k}"`, "⭐", "Commons المختبر", [nPq ? `${pl(nPq, "سؤال")} سنوات · حليت ${dPq}` : "", nC2 ? `${pl(nC2, "حالة")} شائعة` : ""].filter(Boolean).join(" · "), nPq && dPq === nPq ? "✓" : "", nPq && !dPq ? "hot" : "") : ""}
+      ${nPq || nC2 ? STEP(`data-go="com:${k}"`, "⭐", "Commons المختبر", [nPq ? `${pl(nPq, "سؤال")} سنوات · حليت ${dPq}` : "", nC2 ? `${IN(nC2)} شائعة` : ""].filter(Boolean).join(" · "), nPq && dPq === nPq ? "✓" : "", nPq && !dPq ? "hot" : "") : ""}
     </div>
     <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
-    <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ Lab ${labNo(D, L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">Lab ${labNo(D, L[i + 1])} ←</button>` : ""}</div>`, back);
-  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
+    <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ ${LK(L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">${LK(L[i + 1])} ←</button>` : ""}</div>`, back);
+  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; soon(kk) ? toast(soonT(kk)) : lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
   const vn = VN;
-  lecFor(k).then((l) => { const el = $("#pk-ho", R); if (!l || !el || vn !== VN) return; el.outerHTML = `<button type="button" class="pk-c" data-lec="${esc(l.id)}"${tcv("📄")}>${I.doc}<span>الملزمة</span></button>`; bindLec(R); }).catch(() => {});
+  (TH() ? lecsFor(k) : lecFor(k).then((l) => (l ? [l] : []))).then((L) => { const el = $("#pk-ho", R); if (!L.length || !el || vn !== VN) return;   // النظري: القسم بيه أكثر من ملزمة ← صفحة ملازمه
+    el.outerHTML = L.length > 1 ? `<button type="button" class="pk-c" data-go="hand:${esc(k)}"${tcv("📄")}>${I.doc}<span>الملازم (${L.length})</span></button>` : `<button type="button" class="pk-c" data-lec="${esc(L[0].id)}"${tcv("📄")}>${I.doc}<span>الملزمة</span></button>`; bindLec(R); bindGo($(".pa-mini", R), here); }).catch(() => {});
 }
 
 /* ---------- 📖 اقرأ المختبر: الفكرة الكبيرة + كل حالة بترتيب الملزمة + الجداول ---------- */
 const FLD = [["g", "Gross"], ["m", "Microscopic"], ["c", "Cause"], ["p", "ليش؟"], ["x", "Key points"], ["tr", "الفخ"]];
 const lbl = (l) => `<span dir="${/[a-z]/i.test(l) ? "ltr" : "rtl"}">${l}</span>`;
-const ELT = (it) => [it.i ? `Image/case: ${it.i}` : "", ...FLD.filter(([f]) => it[f]).map(([f, l]) => `${l}: ${it[f]}`), ...(it.q || []).map(([v, q, a]) => `${v} — ${q} ${a}`)].filter(Boolean).join("\n");
+const ELT = (it) => [it.i ? `Image/case: ${it.i}` : "", ...FL().filter(([f]) => it[f]).map(([f, l]) => `${l}: ${tx(it[f])}`), ...(it.q || []).map(([v, q, a]) => `${v} — ${q} ${a}`)].filter(Boolean).join("\n");
 function fig(it) { return `<figure class="stn-fig" style="aspect-ratio:${it.w || 4}/${it.h || 3}"><img src="${esc(it.img)}" alt="" decoding="async" loading="lazy"><figcaption class="stn-zoom">⤢</figcaption></figure>`; }
 function bindFig(el) {
   $$(".stn-fig", el).forEach((f) => { const im = $("img", f); f.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom"; z.innerHTML = `<img src="${esc(im.src)}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); };
@@ -542,29 +607,29 @@ const hasImg = (it) => !!(it.img && imgOk(it.img));
 const picQ = (D0, it) => hasImg(it) && (isHisto(D0, it) || !it.cs);
 const descBox = (it, big = false, quiz = false) => {
   const pq = picQ(D, it), hid = pq && (quiz || it.g || it.m);   // بالقراية: الوصف يتكرر ويا Gross/Microscopic فما يطلع
-  const lab = pq ? "وصف الصورة" : isHisto(D, it) ? (it.t === "gen" ? "Patient / karyotype" : "Image") : "Case";
+  const lab = TH() ? "Clue" : pq ? "وصف الصورة" : isHisto(D, it) ? (it.t === "gen" ? "Patient / karyotype" : "Image") : "Case";
   return (hasImg(it) ? fig(it) : "") + (it.i && !hid ? `<p class="pk-img ${big ? "big" : ""}" dir="ltr"><span>${lab}</span>${esc(it.i)}</p>` : "");
 };
 const descLater = (it) => (picQ(D, it) && it.i && !it.g && !it.m ? `<p class="pk-img later" dir="ltr"><span>وصف الصورة</span>${esc(it.i)}</p>` : "");
 function itemCard(it, n, u, noPq = false) {
-  return `<article class="px-li pk-it pk-c"${lcv(it.t)} data-id="${esc(it.id)}" data-eli data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}"${hasImg(it) ? " data-eli-img" : ""} data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
+  return `<article class="px-li pk-it pk-c"${lcv(it.t)} data-id="${esc(it.id)}" data-eli data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}"${hasImg(it) ? " data-eli-img" : ""} data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CX()} · ${topicOf(D, it).n}`)}">
     <p class="stn-kind">${n} · ${esc(topicOf(D, it).n)}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 إجت ×${it._h}</span>` : ""}</p>
     <h4 class="pk-n" dir="ltr">${esc(it.n)}</h4>
-    ${descBox(it)}
-    ${FLD.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}<p dir="ltr" class="px-ans">${esc(it[f])}</p></div>`).join("")}
+    ${TH() ? "" : descBox(it)}
+    ${FL().filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f], "px-ans")}</div>`).join("")}
     ${(it.q || []).map(([v, q, a, o]) => `<div class="pk-f pk-qa" data-f="${FC[v] || "q"}"><span dir="ltr">${esc(v)}</span><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr" class="px-ans">${esc(a)}</p>${o ? `<small class="pk-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</small>` : ""}</div>`).join("")}
-    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}
+    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}${it.pg ? `<p class="pk-pg" dir="ltr">📄 ${esc(it.pg)}</p>` : ""}
     ${xsBox(it)}
     <div class="pk-ia"><button type="button" class="btn sm pk-u ${u ? "on" : ""}" data-u="${esc(it.id)}">${u ? "✓ فهمتها" : "فهمتها؟"}</button>${qsOf(D, it).length ? `<button type="button" class="btn sm ghost" data-go="item:${esc(it.id)}">تمرّن عليها</button>` : ""}${it._h && !noPq ? `<button type="button" class="btn sm ghost" data-go="pqi:${esc(it.id)}">أسئلتها السابقة (${it._h})</button>` : ""}</div></article>`;
 }
 function bindU(el) {
   $$("[data-u]", el).forEach((b) => (b.onclick = () => { const id = b.dataset.u, on = !b.classList.contains("on"); put(D.id, (y) => { if (on) y.u[id] = Date.now(); else delete y.u[id]; }); b.classList.toggle("on", on); b.textContent = on ? "✓ فهمتها" : "فهمتها؟"; }));
 }
-const tableHTML = (tb) => `<div class="pk-tbo ${tb.c.length >= 4 ? "wide" : ""}" data-eli data-eli-text="${esc(`${tb.t}\n${[tb.c.join(" | "), ...tb.r.map((r) => r.join(" | "))].join("\n")}`.slice(0, 1800))}" data-eli-ctx="${esc(CTX)}"><h4 class="pk-tbt" dir="ltr">${esc(tb.t)}</h4><div class="pk-tbw" dir="ltr"><table class="pk-tb" dir="ltr" aria-label="${esc(tb.t)}">
+const tableHTML = (tb) => `<div class="pk-tbo ${tb.c.length >= 4 ? "wide" : ""}" data-eli data-eli-text="${esc(`${tb.t}\n${[tb.c.join(" | "), ...tb.r.map((r) => r.join(" | "))].join("\n")}`.slice(0, 1800))}" data-eli-ctx="${esc(CX())}"><h4 class="pk-tbt" dir="ltr">${esc(tb.t)}</h4><div class="pk-tbw" dir="ltr"><table class="pk-tb" dir="ltr" aria-label="${esc(tb.t)}">
   <thead><tr>${tb.c.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${tb.r.map((r) => `<tr>${r.map((v, j) => (j ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>${tb.c.length >= 4 ? `<div class="pk-rw" dir="ltr">${tb.r.map((r) => `<div class="pk-rc"><b>${esc(r[0])}</b><dl>${tb.c.slice(1).map((h, j) => (r[j + 1] && r[j + 1] !== "—" ? `<dt>${esc(h)}</dt><dd>${esc(r[j + 1])}</dd>` : "")).join("")}</dl></div>`).join("")}</div>` : ""}</div>`;
 function bigIdea(t) {
   if (!t.ov && !(t.fl || []).length && !(t.ki || []).length) return "";
-  return `<section class="pk-big" data-eli data-eli-id="${esc(`px.${D.id}:t:${t.k}`)}" data-eli-text="${esc([t.ov, ...(t.fl || []), ...(t.ki || []).map(([a, b]) => `${a}: ${b}`)].filter(Boolean).join("\n").slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${t.n}`)}">
+  return `<section class="pk-big" data-eli data-eli-id="${esc(`px.${D.id}:t:${t.k}`)}" data-eli-text="${esc([t.ov, ...(t.fl || []), ...(t.ki || []).map(([a, b]) => `${a}: ${b}`)].filter(Boolean).join("\n").slice(0, 1800))}" data-eli-ctx="${esc(`${CX()} · ${t.n}`)}">
     <h3>الفكرة الكبيرة</h3>${t.ov ? `<p dir="ltr">${esc(t.ov)}</p>` : ""}
     ${(t.fl || []).length ? `<ol class="pk-fl" dir="ltr">${t.fl.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
     ${(t.ki || []).length ? `<dl class="pk-ki" dir="ltr">${t.ki.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="px-ans">${esc(b)}</dd></div>`).join("")}</dl>` : ""}</section>`;
@@ -574,20 +639,20 @@ const FOLD = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u
 function findView(back = home) {
   let q0 = ""; try { q0 = sessionStorage.getItem("mucom50.pxq") || ""; } catch {}
   view(`${bar("🔎 دوّر بالملازم")}
-    <div class="pk-fd"><input id="pk-q" class="os-in" type="search" dir="auto" maxlength="60" autocomplete="off" enterkeyhint="search" placeholder="اسم حالة أو صفة… مثلاً Russell، caseous، Auer" value="${esc(q0)}"></div>
-    <div class="chips pk-chips" id="pk-qs">${["granuloma", "necrosis", "thrombus", "Down", "anemia", "leukemia", "metastasis"].map((w) => `<button class="chip" data-w="${w}" dir="ltr">${w}</button>`).join("")}</div>
+    <div class="pk-fd"><input id="pk-q" class="os-in" type="search" dir="auto" maxlength="60" autocomplete="off" enterkeyhint="search" placeholder="${TH() ? "مصطلح أو دوا… مثلاً agonist، half-life" : "اسم حالة أو صفة… مثلاً Russell، caseous، Auer"}" value="${esc(q0)}"></div>
+    <div class="chips pk-chips" id="pk-qs">${(D.find || ["granuloma", "necrosis", "thrombus", "Down", "anemia", "leukemia", "metastasis"]).map((w) => `<button class="chip" data-w="${w}" dir="ltr">${w}</button>`).join("")}</div>
     <p class="muted small" id="pk-qn" aria-live="polite"></p><div class="px-lrn" id="pk-qr"></div>`, back);
   const inp = $("#pk-q", R), out = $("#pk-qr", R), nn = $("#pk-qn", R), x = st(D.id);
-  const IX = D.items.map((it) => [it, FOLD(it.n), FOLD([it.i, ...FLD.map(([f]) => it[f]), ...(it.q || []).map((q) => `${q[1]} ${q[2]}`), topicOf(D, it).n].join(" "))]);
+  const IX = D.items.map((it) => [it, FOLD(it.n), FOLD([it.i, ...FL().map(([f]) => tx(it[f])), ...(it.q || []).map((q) => `${q[1]} ${q[2]}`), topicOf(D, it).n].join(" "))]);
   let tm = 0;
   const run = () => {
     const q = FOLD(inp.value.trim()); try { sessionStorage.setItem("mucom50.pxq", inp.value.trim()); } catch {}
-    if (q.length < 2) { out.innerHTML = ""; nn.textContent = `${D.items.length} حالة بالملازم السبعة — اكتب حرفين أو أكثر`; return; }
+    if (q.length < 2) { out.innerHTML = ""; nn.textContent = TH() ? `${IN(D.items.length)} — اكتب حرفين أو أكثر` : `${D.items.length} حالة بالملازم السبعة — اكتب حرفين أو أكثر`; return; }
     const W = q.split(/\s+/).filter(Boolean);
     const hit = IX.map(([it, n, t]) => { if (!W.every((w) => n.includes(w) || t.includes(w))) return null; return [it, (n.startsWith(q) ? 4 : 0) + (n.includes(q) ? 3 : 0) + W.filter((w) => n.includes(w)).length + (it.s ? 0.5 : 0)]; })
       .filter(Boolean).sort((a, b) => b[1] - a[1] || labNo(D, a[0].t) - labNo(D, b[0].t));
-    nn.textContent = hit.length ? `${hit.length} حالة${hit.length > 12 ? " — هذني أقرب 12" : ""}` : "ماكو حالة بهالكلمة — جرّب كلمة ثانية أو الاسم بالإنگليزي";
-    out.innerHTML = hit.slice(0, 12).map(([it], i) => itemCard(it, `Lab ${labNo(D, it.t)}`, !!x.u[it.id])).join("");
+    nn.textContent = hit.length ? `${TH() ? IN(hit.length) : `${hit.length} حالة`}${hit.length > 12 ? " — هذني أقرب 12" : ""}` : `ماكو ${TH() ? "بطاقة" : "حالة"} بهالكلمة — جرّب كلمة ثانية أو الاسم بالإنگليزي`;
+    out.innerHTML = hit.slice(0, 12).map(([it], i) => itemCard(it, `${LK(it.t)}`, !!x.u[it.id])).join("");
     bindFig(out); bindU(out); bindGo(out, () => findView(back));
   };
   inp.oninput = () => { clearTimeout(tm); tm = setTimeout(run, 160); };
@@ -596,10 +661,10 @@ function findView(back = home) {
   run();
 }
 function learn(k, back = () => labPage(k)) {
-  const t = tOf(D, k), x = st(D.id), L = D.topics.map((q) => q.k), nxt = L[L.indexOf(k) + 1];
+  const t = tOf(D, k), x = st(D.id), L = D.topics.map((q) => q.k), nx0 = L[L.indexOf(k) + 1], nxt = nx0 && !soon(nx0) ? nx0 : "";
   const secs = Array.isArray(t.sec) && t.sec.length ? t.sec : [["", itemsOf(D, k).map((i) => i.id)]];
   let n = 0;
-  view(`${bar(`📖 Lab ${t.lab || ""}`)}
+  view(`${bar(`📖 ${LT(t)}`)}
     <div class="px-lrnh"><h2 dir="ltr">${esc(t.n)}</h2>
       <label class="switch"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأجوبة — اضغط الجواب حتى يبين</span></label></div>
     ${jumpBar(t, secs)}
@@ -616,16 +681,18 @@ function learn(k, back = () => labPage(k)) {
     const f = $("#pk-lrnf", R), y = st(D.id), rv = !!(y.rv || {})[k]; if (!f) return;
     if (crOn()) {   // 🔁 خلصت القراءة ← مراجعة ← ينفتح اللي بعده
       const ok = passed(y, k) && !(y.sk || {})[k], nq = crList(k).length;
-      f.innerHTML = !rv ? `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة Lab ${t.lab || ""} — راجعه</button><p class="muted small">🔁 بعد كل مختبر ${pl(nq, "سؤال")} منه ومن اللي قبله، وإذا جاوبت 70% منها ينفتح اللي بعده.</p>`
-        : !ok ? `<p class="px-ok">✓ قريت Lab ${t.lab || ""}</p><button class="btn primary block" id="pk-cr">🔁 راجع Lab ${t.lab || ""} (${pl(nq, "سؤال")})</button>`
-        : `<p class="px-ok">✓ قريت Lab ${t.lab || ""} وراجعته</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">اختبرني بصوره</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">Lab ${labNo(D, nxt)} ←</button>` : ""}</div>`;
+      f.innerHTML = !rv ? `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة ${LT(t)} — راجعه</button><p class="muted small">🔁 بعد كل مختبر ${pl(nq, "سؤال")} منه ومن اللي قبله، وإذا جاوبت 70% منها ينفتح اللي بعده.</p>`
+        : !ok ? `<p class="px-ok">✓ قريت ${LT(t)}</p><button class="btn primary block" id="pk-cr">🔁 راجع ${LT(t)} (${pl(nq, "سؤال")})</button>`
+        : `<p class="px-ok">✓ قريت ${LT(t)} وراجعته</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">${TH() ? "🎯 شنو هذا؟ — اختبرني" : "اختبرني بصوره"}</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">${LK(nxt)} ←</button>` : ""}</div>`;
+      if (TH()) f.innerHTML = TWX(f.innerHTML);
       bindGo(f, () => labPage(k));
       const b = $("#pk-rv", f); if (b) b.onclick = () => { put(D.id, (z) => { z.rv = { ...(z.rv || {}), [k]: Date.now() }; }); review(k, () => learn(k, back)); };
       const c = $("#pk-cr", f); if (c) c.onclick = () => review(k, () => learn(k, back));
       return;
     }
-    f.innerHTML = rv ? `<p class="px-ok">✓ قريت Lab ${t.lab || ""} — هسة اختبر نفسك</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">اختبرني بصوره</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">Lab ${labNo(D, nxt)} ←</button>` : ""}</div>`
-      : `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة Lab ${t.lab || ""}</button>`;
+    f.innerHTML = rv ? `<p class="px-ok">✓ قريت ${LT(t)} — هسة اختبر نفسك</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">${TH() ? "🎯 شنو هذا؟ — اختبرني" : "اختبرني بصوره"}</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">${LK(nxt)} ←</button>` : ""}</div>`
+      : `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة ${LT(t)}</button>`;
+    if (TH()) f.innerHTML = TWX(f.innerHTML);
     bindGo(f, () => labPage(k));
     const b = $("#pk-rv", f); if (b) b.onclick = () => { put(D.id, (y) => { y.rv = { ...(y.rv || {}), [k]: Date.now() }; }); foot(); };
   };
@@ -645,9 +712,9 @@ function impView(k = "", back = home) {
   const x = st(D.id), here = () => impView(k, back);
   const L = (k ? itemsOf(D, k) : D.topics.flatMap((t) => itemsOf(D, t.k))).filter((it) => it.s || it._h).map((it, i) => [it, i]).sort((a, b) => (b[0]._h || 0) - (a[0]._h || 0) || a[1] - b[1]).map((z) => z[0]);
   let n = 0;
-  view(`${bar(k ? `⭐ الشائع · Lab ${labNo(D, k)}` : "⭐ الحالات الشائعة")}
+  view(`${bar(k ? `⭐ الشائع · ${LK(k)}` : "⭐ الحالات الشائعة")}
     <p class="muted small">حسب التبليغ: «التركيز قد يكون بصورة أكبر على الحالات الشائعة (Common) ضمن كل موضوع» — للتوضيح، مو تأكيد لحالة معيّنة. ⭐ = شائعة بالملزمة · 🔁 = نزلت بأسئلة سابقة (×كم مرة) — الأكثر تكرار أول، وكل وحدة بشرحها كامل.</p>
-    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip pk-c ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}"${lcv(t.k)}>Lab ${t.lab || ""}</button>`).join("")}</div>
+    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip pk-c ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}"${lcv(t.k)}>${LT(t)}</button>`).join("")}</div>
     <div class="stn-row"><button class="btn primary" data-go="spot:imp">اختبرني بصورها</button><label class="switch pk-sw"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأجوبة</span></label></div>
     <div class="px-lrn" id="pk-lrn">${L.map((it) => itemCard(it, ++n, !!x.u[it.id])).join("") || `<p class="muted">ماكو حالات شائعة هنا.</p>`}</div>`, back);
   bindFig(R); bindU(R); bindGo(R, here);
@@ -662,12 +729,12 @@ function spotList(k) {
   const x = st(D.id), L = k === "imp" ? D.items.filter((it) => it.s || it._h) : k ? itemsOf(D, k) : D.items;
   return srsSort(L.filter(spotable), x.sp);
 }
-function cardList(k) { const x = st(D.id), L = k ? itemsOf(D, k) : D.items; return srsSort(L.filter((it) => it.g || it.m || it.c || it.x), x.fc); }
-const askOf = (it) => (isHisto(D, it) && it.t !== "gen" ? "Identify the lesion." : "What is the most likely diagnosis?");
+function cardList(k) { const x = st(D.id), L = k ? itemsOf(D, k) : D.items; return srsSort(L.filter((it) => (TH() ? FL().some(([f]) => it[f]) : it.g || it.m || it.c || it.x)), x.fc); }
+const askOf = (it) => (TH() ? (tOf(D, it.t) || {}).ask || D.ask || "What is this?" : isHisto(D, it) && it.t !== "gen" ? "Identify the lesion." : "What is the most likely diagnosis?");
 function ansHTML(it, full = false) {
-  const F = full ? FLD : FLD.filter(([f]) => f !== "p");
-  return `<div class="pk-ans" data-eli data-eli-wait data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}" data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D, it).n}`)}">
-    <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}<p dir="ltr">${esc(it[f])}</p></div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}</div>`;
+  const F = full ? FL() : FL().filter(([f]) => f !== "p");
+  return `<div class="pk-ans" data-eli data-eli-wait data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}" data-eli-text="${esc(`${it.n}\n${ELT(it)}`.slice(0, 1800))}" data-eli-ctx="${esc(`${CX()} · ${topicOf(D, it).n}`)}">
+    <p class="stn-a" dir="ltr">${esc(it.n)}</p>${F.filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f])}</div>`).join("")}${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${esc(it.fx)}</p>` : ""}</div>`;
 }
 const ROUND = 20;
 function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = null, rn = 1 } = {}) {
@@ -689,7 +756,7 @@ function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = nu
     const it = L[i], left = secs ? Math.max(0, secs - Math.round((Date.now() - t0) / 1000)) : 0;
     view(`${bar(big ? `${title} · جولة ${rn}` : title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
       ${secs ? `<p class="pk-tm" aria-live="off">⏱️ <b dir="ltr">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b></p>` : ""}
-      <article class="px-li pk-sp pk-c"${lcv(it.t)}>${kind === "fc" ? `<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p><h4 class="pk-n big" dir="ltr">${esc(it.n)}</h4><p class="muted small">تذكّر قبل ما تقلب: شكلها بالعين، تحت المجهر، السبب، والفخ.</p>`
+      <article class="px-li pk-sp pk-c"${lcv(it.t)}>${kind === "fc" ? `<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}</p><h4 class="pk-n big" dir="ltr">${esc(it.n)}</h4><p class="muted small">${TH() ? `تذكّر قبل ما تقلب: ${FL().filter(([f]) => it[f]).map(([, l]) => l).join("، ")}.` : "تذكّر قبل ما تقلب: شكلها بالعين، تحت المجهر، السبب، والفخ."}</p>`
         : `${descBox(it, true, true)}<p class="stn-kind">${esc(tagOf(D, it))}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 ×${it._h}</span>` : ""}</p><p class="stn-q" dir="ltr">${esc(askOf(it))}</p>`}
         <div id="pk-a" hidden>${kind === "fc" ? ansHTML(it, true).replace(/<p class="stn-a"[^>]*>.*?<\/p>/, "") : descLater(it) + ansHTML(it)}</div>
       ${kind === "fc" ? "" : `<div class="stn-ans"><textarea class="os-in stn-in" rows="1" dir="ltr" placeholder="Your answer (optional)"></textarea></div>`}
@@ -757,57 +824,57 @@ function gateEnd(title, r, ok, o) {
   view(`${bar(title)}<div class="stn-end">${r.seen ? `<p class="stn-big">${r.right}/${r.seen}</p>` : ""}
     ${ok ? `${r.seen ? `<p>${r.right === r.seen ? "ثابتة ✓" : "عبرت ✓ — اللي غلطت بيها نزلت بدفتر أغلاطك وترجعلك"}</p>` : ""}<p class="px-ok">${o.msg}</p>`
       : `<p>تحتاج ${need(r.seen)} من ${r.seen} حتى ينفتح — يعني المعلومة بعدها ما ثابتة.</p>${r.miss.length ? `<div class="pk-miss"><small>غلطت بهذني (نزلن بدفتر أغلاطك):</small>${r.miss.map((it) => `<span dir="ltr">${esc(it.n)}</span>`).join("")}</div>` : ""}`}
-    <div class="stn-row">${ok ? `${o.go ? `<button class="btn primary" id="pk-gn">📖 Lab ${o.nx} ←</button>` : ""}<button class="btn ghost" id="pk-out">رجوع</button>` : `<button class="btn primary" id="pk-gr">📖 اقرا Lab ${o.rd}</button><button class="btn" id="pk-ga">🔁 مرة ثانية</button>`}</div></div>`, o.back, false, { focus: true });
+    <div class="stn-row">${ok ? `${o.go ? `<button class="btn primary" id="pk-gn">📖 ${o.nx} ←</button>` : ""}<button class="btn ghost" id="pk-out">رجوع</button>` : `<button class="btn primary" id="pk-gr">📖 اقرا ${o.rd}</button><button class="btn" id="pk-ga">🔁 مرة ثانية</button>`}</div></div>`, o.back, false, { focus: true });
   [["#pk-gn", o.go], ["#pk-gr", o.read], ["#pk-ga", o.again], ["#pk-out", () => o.back()]].forEach(([id, f]) => { const b = $(id, R); if (b && f) b.onclick = f; });
 }
 function review(k, after) {
-  const t = tOf(D, k) || {}, title = `🔁 راجع Lab ${t.lab || ""}`;
+  const t = tOf(D, k) || {}, title = `🔁 راجع ${LT(t)}`;
   gate(crList(k), title, after, (r) => {
     const ok = !r.seen || r.right >= need(r.seen);
     if (ok) put(D.id, (y) => { y.cr = { ...(y.cr || {}), [k]: Date.now() }; if (y.sk) delete y.sk[k]; });
-    const L = D.topics.map((q) => q.k), nx = L[L.indexOf(k) + 1], op = nx && !lockOf(nx), wk = (r.miss.find((it) => it.t === k) || r.miss[0] || {}).t || k;
+    const L = D.topics.map((q) => q.k), nx0 = L[L.indexOf(k) + 1], nx = nx0 && !soon(nx0) ? nx0 : "", op = nx && !lockOf(nx), wk = (r.miss.find((it) => it.t === k) || r.miss[0] || {}).t || k;
     gateEnd(title, r, ok, {
-      msg: nx ? (op ? `🔓 Lab ${labNo(D, nx)} انفتح` : `✓ راجعت Lab ${t.lab || ""}`) : "✓ راجعت كل المختبرات",
-      nx: op ? labNo(D, nx) : "", go: op ? () => learn(nx, after) : null,
-      rd: labNo(D, wk), read: () => (wk === k ? after() : learn(wk, after)), again: () => review(k, after), back: after,
+      msg: nx ? (op ? `🔓 ${LK(nx)} انفتح` : `✓ راجعت ${LT(t)}`) : nx0 ? `✓ راجعت ${LT(t)} — ${soonT(nx0).slice(3)}` : "✓ راجعت كل المختبرات",
+      nx: op ? LK(nx) : "", go: op ? () => learn(nx, after) : null,
+      rd: LK(wk), read: () => (wk === k ? after() : learn(wk, after)), again: () => review(k, after), back: after,
     });
   });
 }
 // 🎯 «أعرفها — اختبرني» (مكان القفز — ماكو فتح بلا أسئلة): 6 أسئلة من المختبرات اللي ما راجعها قبله، و70% تفتحها — تنحسب «انفتحت بالاختبار» وترجعلك أول بالمراجعة الجاية
 function testOut(k, to, back) {
-  const L = D.topics.map((q) => q.k), x = st(D.id), m = { ...x.fc, ...x.sp }, P = L.slice(0, L.indexOf(k)).filter((q) => !passed(x, q)), t = tOf(D, k) || {}, title = `🎯 اختبرني — Lab ${t.lab || ""}`;
+  const L = D.topics.map((q) => q.k), x = st(D.id), m = { ...x.fc, ...x.sp }, P = L.slice(0, L.indexOf(k)).filter((q) => !passed(x, q)), t = tOf(D, k) || {}, title = `🎯 اختبرني — ${LT(t)}`;
   const go = () => (to === "learn" ? learn(k, back) : labPage(k, back));
   gate(shuffle(rr(P.map((p) => srsSort(itemsOf(D, p).filter(spotable), m)).filter((g) => g.length), 6)), title, back, (r) => {
     const ok = !r.seen || r.right >= need(r.seen);
     if (ok) put(D.id, (y) => { y.sk = { ...(y.sk || {}) }; P.forEach((q) => { y.sk[q] = Date.now(); }); });
-    gateEnd(title, r, ok, { msg: `🔓 Lab ${t.lab || ""} انفتح`, nx: t.lab || "", go, rd: labNo(D, P[0]), read: () => learn(P[0], back), again: () => testOut(k, to, back), back });
+    gateEnd(title, r, ok, { msg: `🔓 ${LT(t)} انفتح`, nx: LT(t), go, rd: LK(P[0]), read: () => learn(P[0], back), again: () => testOut(k, to, back), back });
   });
 }
 // 🔒 المختبر مقفول: راجع (أو اقرا) اللي قبله — أو «أعرفها — اختبرني»
 function lockView(k, to, back = studyTab) {
   const p = lockOf(k), tp = tOf(D, p) || {}, t = tOf(D, k) || {}, rd = !!(st(D.id).rv || {})[p], go = () => (to === "learn" ? learn(k, back) : labPage(k, back));
-  view(`${bar(`Lab ${t.lab || ""}`)}<div class="stn-end"><p class="stn-big">🔒</p>
-    <p>Lab ${t.lab || ""} ينفتح بعد ما ${rd ? "تراجع" : "تقرا وتراجع"} Lab ${tp.lab || ""}.</p>
+  view(`${bar(`${LT(t)}`)}<div class="stn-end"><p class="stn-big">🔒</p>
+    <p>${LT(t)} ينفتح بعد ما ${rd ? "تراجع" : "تقرا وتراجع"} ${LT(tp)}.</p>
     <p class="muted small">المراجعة أسئلة قصيرة من المختبر ومن اللي قبله، وتعبر إذا جاوبت 70% منها. تعرف اللي قبله؟ «اختبرني» وينفتح هسة.</p>
-    <div class="stn-row"><button class="btn primary" id="pk-crgo">${rd ? `🔁 راجع Lab ${tp.lab || ""}` : `📖 اقرا Lab ${tp.lab || ""}`}</button><button class="btn ghost" id="pk-tst">🎯 أعرفها — اختبرني</button></div></div>`, back, false, { focus: true });
+    <div class="stn-row"><button class="btn primary" id="pk-crgo">${rd ? `🔁 راجع ${LT(tp)}` : `📖 اقرا ${LT(tp)}`}</button><button class="btn ghost" id="pk-tst">🎯 أعرفها — اختبرني</button></div></div>`, back, false, { focus: true });
   $("#pk-crgo", R).onclick = () => (rd ? review(p, () => (lockOf(k) ? lockView(k, to, back) : go())) : learn(p, back));
   $("#pk-tst", R).onclick = () => testOut(k, to, back);
 }
 // ⚡ جولة سريعة: 10 صور (الشائع أكثر) بخمس دقايق
 function quick(back = home) {
   const x = st(D.id), C = D.items.filter((it) => spotable(it) && it.s), O = D.items.filter((it) => spotable(it) && !it.s);
-  const L = shuffle([...srsSort(C, x.sp).slice(0, 7), ...shuffle(O).slice(0, 3)]).slice(0, 10);
+  const a = srsSort(C, x.sp).slice(0, 7), L = shuffle([...a, ...shuffle(O).slice(0, 10 - a.length)]).slice(0, 10);   // الشائع أقل من 7 = نكمل من الباقي
   spotRun(L, "⚡ جولة سريعة", back, { kind: "sp", limit: 10, secs: 300 });
 }
 
 /* ---------- ⚖️ قارن وميّز: الجداول + «هاي لو هاي؟» ---------- */
 function cmpView(k = "", back = home) {
   const T = k ? [tOf(D, k)] : D.topics, nL = T.reduce((a, t) => a + (t.lk || []).length, 0), here = () => cmpView(k, back);
-  view(`${bar(k ? `⚖️ قارن · Lab ${labNo(D, k)}` : "⚖️ قارن وميّز")}
+  view(`${bar(k ? `⚖️ قارن · ${LK(k)}` : "⚖️ قارن وميّز")}
     <p class="muted small">جداول من الملازم نفسها — الفرق بين الأشياء اللي تتشابه بالامتحان.</p>
-    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip pk-c ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}"${lcv(t.k)}>Lab ${t.lab || ""}</button>`).join("")}</div>
+    <div class="chips stn-labs pk-chips"><button class="chip ${k ? "" : "on"}" data-k="">الكل</button>${D.topics.map((t) => `<button class="chip pk-c ${k === t.k ? "on" : ""}" data-k="${esc(t.k)}"${lcv(t.k)}>${LT(t)}</button>`).join("")}</div>
     ${nL ? `<button class="px-st hot" data-go="lk:${esc(k)}"><i aria-hidden="true">🎯</i><span><b>هاي لو هاي؟</b><small>${pl(nL, "زوج")} من الأشياء المتشابهة — تشوف الصورة أو الحالة وتختار، وبعدها يبين الفرق</small></span><em>←</em></button>` : ""}
-    <div class="px-lrn">${T.map((t) => ((t.tb || []).length ? `${k ? "" : `<h3 class="px-h" dir="ltr">Lab ${t.lab || ""} · ${esc(t.n)}</h3>`}${t.tb.map(tableHTML).join("")}` : "")).join("")}</div>`, back);
+    <div class="px-lrn">${T.map((t) => ((t.tb || []).length ? `${k ? "" : `<h3 class="px-h" dir="ltr">${LT(t)} · ${esc(t.n)}</h3>`}${t.tb.map(tableHTML).join("")}` : "")).join("")}</div>`, back);
   bindGo(R, here);
   $$("[data-k]", R).forEach((b) => (b.onclick = () => cmpView(b.dataset.k, back)));
 }
@@ -845,14 +912,14 @@ function wrongView(back = home) {
   const x = st(D.id), P = prog(D.id), sp = D.items.filter((it) => (x.sp[it.id] || {}).g === 0), es = weakOf(D).length, fc = D.items.filter((it) => (x.fc[it.id] || {}).g === 0), pw = PAST(D).filter((q) => ((x.pq || {})[q.id] || { g: 1 }).g < 1), here = () => wrongView(back);
   view(`${bar("🔁 راجع أغلاطك")}
     <div class="px-sts">
-      ${STEP(`data-w="sp" ${sp.length ? "" : "disabled"}`, "🔬", "الصور اللي ما عرفتها", sp.length ? pl(sp.length, "صورة") : "ماكو 👌")}
-      ${STEP(`data-w="es" ${es ? "" : "disabled"}`, "✍️", "أسئلة Short essay اللي ما عرفتها", es ? pl(es, "سؤال") : "ماكو 👌")}
+      ${STEP(`data-w="sp" ${sp.length ? "" : "disabled"}`, "🔬", TH() ? "«شنو هذا؟» اللي ما عرفتها" : "الصور اللي ما عرفتها", sp.length ? pl(sp.length, TH() ? "بطاقة" : "صورة") : "ماكو 👌")}
+      ${TH() ? "" : STEP(`data-w="es" ${es ? "" : "disabled"}`, "✍️", "أسئلة Short essay اللي ما عرفتها", es ? pl(es, "سؤال") : "ماكو 👌")}
       ${STEP(`data-w="fc" ${fc.length ? "" : "disabled"}`, "🃏", "البطاقات اللي ما عرفتها", fc.length ? pl(fc.length, "بطاقة") : "ماكو 👌")}
       ${PAST(D).length ? STEP(`data-w="pq" ${pw.length ? "" : "disabled"}`, "⭐", "أسئلة السنوات اللي ما عرفتها", pw.length ? pl(pw.length, "سؤال") : "ماكو 👌") : ""}
       ${STEP(`data-go="book"`, "📕", "دفتر أغلاطي", "مراجعة متباعدة لكل أغلاطك بالمادة")}
     </div>`, back);
   bindGo(R, here);
-  $$("[data-w]", R).forEach((b) => (b.onclick = () => (b.dataset.w === "sp" ? spotRun(shuffle(sp), "🔁 الصور اللي ما عرفتها", here, { kind: "sp" }) : b.dataset.w === "fc" ? spotRun(shuffle(fc), "🔁 البطاقات اللي ما عرفتها", here, { kind: "fc" }) : b.dataset.w === "pq" ? pastRun(shuffle(pw), "⭐ أسئلة السنوات اللي ما عرفتها", here) : drill({ weak: true }, here))));
+  $$("[data-w]", R).forEach((b) => (b.onclick = () => (b.dataset.w === "sp" ? spotRun(shuffle(sp), TH() ? "🔁 «شنو هذا؟» اللي ما عرفتها" : "🔁 الصور اللي ما عرفتها", here, { kind: "sp" }) : b.dataset.w === "fc" ? spotRun(shuffle(fc), "🔁 البطاقات اللي ما عرفتها", here, { kind: "fc" }) : b.dataset.w === "pq" ? pastRun(shuffle(pw), "⭐ أسئلة السنوات اللي ما عرفتها", here) : drill({ weak: true }, here))));
   void P;
 }
 
@@ -906,17 +973,24 @@ async function openXF(f, page = 0) {
 
 /* ---------- 📄 الملازم («دفتري») ---------- */
 let LECS = null;
-async function lecsAll() {
-  if (LECS) return LECS;
-  const st0 = await import("./state.js"), sb = (await st0.getSubjects()).filter((s) => /^patholog/i.test(s.name || "") && (!s.stage || +s.stage === +st0.currentStage()));
-  const L = (await Promise.all(sb.map((s) => st0.getLecturesOf(s.id).catch(() => [])))).flat().filter((l) => l.kind === "practical");
-  return (LECS = L);
+async function lecsAll() {   // المادة ونوع المحاضرات من المحتوى (D.lec = {s: regex المادة، k: النوع}) — الأصل الأمراض العملي
+  if (LECS && LECS.id === D.id) return LECS.L;
+  const st0 = await import("./state.js"), lc = D.lec || {}, rx = new RegExp(lc.s || "^patholog", "i"), kind = lc.k || "practical";
+  const sb = (await st0.getSubjects()).filter((s) => rx.test(s.name || "") && (!s.stage || +s.stage === +st0.currentStage()));
+  const L = (await Promise.all(sb.map((s) => st0.getLecturesOf(s.id).catch(() => [])))).flat().filter((l) => l.kind === kind);
+  LECS = { id: D.id, L }; return L;
+}
+// النظري: كل ملازم القسم (t.re على قسم المحاضرة أو عنوانها) بترتيبها
+async function lecsFor(k) {
+  const t = tOf(D, k); if (!t) return [];
+  const rx = new RegExp(t.re || t.k, "i"), num = (l) => (typeof l.number === "number" ? l.number : 999);
+  return (await lecsAll()).filter((l) => rx.test(l.section || "") || rx.test(l.title || "")).sort((a, b) => String(a.section || "").localeCompare(String(b.section || "")) || num(a) - num(b) || (a.order || 0) - (b.order || 0));
 }
 async function lecFor(k) { const t = tOf(D, k); if (!t) return null; const rx = new RegExp(t.re || t.k, "i"); return (await lecsAll()).find((l) => rx.test(l.title || "")) || null; }
 async function openLecId(id) { try { (await import("./lectures.js")).openLectureById(id); } catch (e) { console.warn(e); toast("تعذر فتح الملزمة", "err"); } }
 // الملزمة تنفتح بـ«دفتري» مباشرة (صفحة كاملة فوك الخانة، وزر الرجوع يرجّع للخانة)؛ إذا ماكو PDF ينقرا: صفحة المحاضرة
 async function openLecObj(l) {
-  try { const m = await import("./reader.js"), f = (l.links || []).find((x) => x && x.url && m.readable(x.url, x.label || "")); if (f) return m.openHandout(l, f.url, f.label || "", { subjName: "Pathology" }); }
+  try { const m = await import("./reader.js"), f = (l.links || []).find((x) => x && x.url && m.readable(x.url, x.label || "")); if (f) return m.openHandout(l, f.url, f.label || "", { subjName: (D && D.subj) || "Pathology" }); }
   catch (e) { console.warn(e); }
   openLecId(l.id);
 }
@@ -926,18 +1000,31 @@ async function openLec(it) { const l = await lecFor(it.t).catch(() => null); if 
 /* ---------- 📕 دفتر أغلاطي — جوّا الخانة (صفحة كاملة، مو ورقة منبثقة) ---------- */
 function bookView(back = testTab) {
   view(`${bar("📕 دفتر أغلاطي")}<div class="pa-mbk" id="pa-mbk"></div>`, back);
-  const el = $("#pa-mbk", R); if (el) Promise.resolve(MB.render(el, { sk: SKM })).catch((e) => console.warn(e));
+  const el = $("#pa-mbk", R); if (el) Promise.resolve(MB.render(el, { sk: SK() })).catch((e) => console.warn(e));
 }
-async function handouts(back = home) {
+async function handouts(back = home, k = "") {
+  if (TH()) return handTh(back, k);
   view(`${bar("📄 الملازم")}<div class="skel"></div>`, back);
   const vn = VN, L = await Promise.all(D.topics.map(async (t) => [t, await lecFor(t.k).catch(() => null)]));
   if (vn !== VN) return;
   view(`${bar("📄 الملازم")}<p class="muted small">ملازم العملي السبعة تنفتح بـ«دفتري»: بيها الصور الأصلية اللي تطلع بالامتحان، وتكدر تكتب وتأشّر عليها.</p>
     <div class="px-sts">${STEP(`data-go="find"`, "🔎", "دوّر بالملازم", "اسم حالة أو صفة — مثلاً Russell، caseous، Auer", "", "hot")}</div>
-    <div class="px-sts">${L.map(([t, l]) => STEP(l ? `data-lec="${esc(l.id)}"` : "disabled", "📄", `Lab ${t.lab || ""} · ${esc(t.n)}`, l ? esc(l.title || "") : "بعدها ما نزلت بالمحاضرات", l ? "←" : "")).join("")}</div>
+    <div class="px-sts">${L.map(([t, l]) => STEP(l ? `data-lec="${esc(l.id)}"` : "disabled", "📄", `${LT(t)} · ${esc(t.n)}`, l ? esc(l.title || "") : "بعدها ما نزلت بالمحاضرات", l ? "←" : "")).join("")}</div>
     ${(D.xf || []).length ? `<h3 class="pa-h"><span>📚 ملفات من الطلاب</span></h3><div class="px-sts">${D.xf.map((f) => STEP(`data-xf="${esc(f.id)}"`, "📚", esc(f.t), `${esc(f.by || "ملف من عمل طلاب")} · ${f.np} صفحة · ${mbs(f.n)}`, "←")).join("")}</div>
     <p class="muted small">ملف من عمل طلاب، مو الملزمة الرسمية — إذا يختلف ويا الملزمة، الملزمة أصح.</p>` : ""}`, back);
   bindLec(R); bindGo(R, () => handouts(back));
+}
+
+// 📄 النظري: ملازم كل قسم (أو قسم واحد من صفحته)
+async function handTh(back, k) {
+  view(`${bar("📄 الملازم")}<div class="skel"></div>`, back);
+  const vn = VN, T = k ? [tOf(D, k)] : D.topics, L = await Promise.all(T.map(async (t) => [t, await lecsFor(t.k).catch(() => [])]));
+  if (vn !== VN) return;
+  view(`${bar(k ? `📄 ملازم ${LK(k)}` : "📄 الملازم")}<p class="muted small">ملازم المادة تنفتح بـ«دفتري»: تكتب وتأشّر عليها، وتنحفظ بتلفونك.</p>
+    ${k ? "" : `<div class="px-sts">${STEP(`data-go="find"`, "🔎", "دوّر بالبطاقات", "مصطلح أو دوا — يطلعلك ببطاقته", "", "hot")}</div>`}
+    ${L.map(([t, ls]) => `<h3 class="pa-h"><span dir="ltr">${esc(t.n)}</span><small>${ls.length ? pl(ls.length, "ملزمة") : ""}</small></h3>
+      <div class="px-sts">${ls.length ? ls.map((l) => STEP(`data-lec="${esc(l.id)}"`, "📄", `<bdi dir="ltr">${esc(l.title || "")}</bdi>`, `<bdi dir="ltr">${esc(l.section || "")}</bdi>`, "←")).join("") : `<p class="muted small">بعدها ما نزلت بالمحاضرات</p>`}</div>`).join("")}`, back);
+  bindLec(R); bindGo(R, () => handTh(back, k));
 }
 
 /* ---------- 🗓️ الخطة ---------- */
@@ -946,12 +1033,13 @@ function planView(back = home) {
   if (!Pl || Pl.over) { view(`${bar("🗓️ خطتي لحد الامتحان")}<div class="empty"><p>${Pl ? "✓ خلص الامتحان — بالتوفيق 🤍" : "الخطة تحتاج موعد الامتحان بالجدول."}</p></div>`, back); return; }
   const y = st(D.id), P = prog(D.id), mastered = ready(D, y, P).L.filter((s) => s.m >= MASTER);
   const labRowP = (k) => { const s = labStat(D, k, y, P), done = s.m >= MASTER;
-    return `<button class="px-pl pk-c ${done ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="px-ln">${done ? "✓" : two(s.lab)}</span><span><b dir="ltr">Lab ${s.lab} · ${esc(s.name)}</b>
-      <small><i class="${s.rv ? "y" : ""}">${s.rv ? "قريته ✓" : "اقرأه"}</i>${s.ns ? `<i class="${s.ks / s.ns >= 0.7 ? "y" : ""}">صور <bdi dir="ltr">${s.ks}/${s.ns}</bdi></i>` : ""}${s.ne ? `<i class="${s.ke / s.ne >= 0.6 ? "y" : ""}">Essay <bdi dir="ltr">${s.ke}/${s.ne}</bdi></i>` : ""}</small></span><em>${done ? "✓" : I.chev}</em></button>`; };
+    if (soon(k)) return `<button class="px-pl pk-c" data-go="lab:${k}"${lcv(k)} style="opacity:.6"><span class="px-ln">🕓</span><span><b dir="ltr">${esc(s.name)}</b><small><i>ينزل قبل يومه</i></small></span><em>${I.chev}</em></button>`;
+    return `<button class="px-pl pk-c ${done ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="px-ln">${done ? "✓" : two(s.lab)}</span><span><b dir="ltr">${TH() ? esc(s.name) : `${LT(s)} · ${esc(s.name)}`}</b>
+      <small><i class="${s.rv ? "y" : ""}">${s.rv ? "قريته ✓" : "اقرأه"}</i>${s.ns ? `<i class="${s.ks / s.ns >= 0.7 ? "y" : ""}">${SPW()} <bdi dir="ltr">${s.ks}/${s.ns}</bdi></i>` : ""}${s.ne ? `<i class="${s.ke / s.ne >= 0.6 ? "y" : ""}">Essay <bdi dir="ltr">${s.ke}/${s.ne}</bdi></i>` : ""}</small></span><em>${done ? "✓" : I.chev}</em></button>`; };
   const taskRow = (t) => `<button class="px-pl task pk-c ${t.ok ? "ok" : ""}" data-go="${esc(t.go)}"${gcv(t.go)}><span class="px-ln">${t.ok ? "✓" : "•"}</span><span><b>${esc(plain(t.t))}</b>${t.s ? `<small>${esc(t.s)}</small>` : ""}</span><em>${t.ok ? "✓" : I.chev}</em></button>`;
   const card = (dd, i) => {
     const dn = Math.round((day0(dd.t) - day0(now)) / DAY), lbl = dn === 0 ? "اليوم" : dn === 1 ? "باچر" : DAYS[new Date(dd.t).getDay()];
-    const tag = dd.kind === "exam" ? "يوم الامتحان" : dd.kind === "review" ? "مراجعة وتجريبي" : `${pl(dd.labs.length, "مختبر")}${dd.both ? " + تجريبي" : ""}`;
+    const tag = dd.kind === "exam" ? "يوم الامتحان" : dd.kind === "review" ? (MOK() ? "مراجعة وتجريبي" : "مراجعة") : `${dd.pre ? "ابدي من هسة · " : ""}${pl(dd.labs.length, "مختبر")}${dd.both ? " + تجريبي" : ""}`;
     const body = dd.kind === "learn" ? dd.labs.map(labRowP).join("") + (dd.both ? reviewTasks(D, y, P, dd.t).map(taskRow).join("") : "")
       : dd.kind === "review" ? reviewTasks(D, y, P, dd.t).map(taskRow).join("")
       : `<p class="px-exn">لا تبدي شي جديد يوم الامتحان: ⭐ المهم وأغلاطك بس، واطلع بوقتك.</p>${reviewTasks(D, y, P, dd.t).filter((q) => q.go !== "mock").map(taskRow).join("")}`;
@@ -960,8 +1048,8 @@ function planView(back = home) {
   view(`${bar("🗓️ خطتي لحد الامتحان")}
     <div class="px-plh"><p>الامتحان <b>${whenTxt(ex)}</b></p><small>${Pl.n ? `عندك ${Pl.n === 1 ? "يوم واحد" : pl(Pl.n, "يوم")} دراسة قبله` : "الامتحان اليوم"} · الخطة تتعدّل وحدها كل يوم على اللي باقي</small></div>
     ${Pl.days.map(card).join("")}
-    ${mastered.length ? `<p class="px-mst">✓ متقن: ${mastered.map((s) => `Lab ${s.lab}`).join(" · ")}</p>` : ""}
-    <p class="stn-note">«متقن» = 80% وأكثر: قريته، فهمت حالاته، وعرفت صوره وأسئلته. المختبرات الباقية تتوزّع حسب حجمها، وآخر يوم قبل الامتحان للمراجعة والتجريبي.</p>`, back);
+    ${mastered.length ? `<p class="px-mst">✓ متقن: ${mastered.map((s) => `${LT(s)}`).join(" · ")}</p>` : ""}
+    <p class="stn-note">${TH() ? "«متقن» = 80% وأكثر: قريته، فهمت بطاقاته، وعرفتها بـ«شنو هذا؟». كل قسم بيومه من خطتك، واللي يفوت يومه وما انتقن ينتقل لليوم، وآخر يوم قبل الامتحان للمراجعة." : "«متقن» = 80% وأكثر: قريته، فهمت حالاته، وعرفت صوره وأسئلته. المختبرات الباقية تتوزّع حسب حجمها، وآخر يوم قبل الامتحان للمراجعة والتجريبي."}</p>`, back);
   bindGo(R, here);
 }
 
@@ -970,6 +1058,7 @@ const HOW = [["Identify", "شنو هذا؟ اسم الآفة أو الحالة (
   ["Describe", "صف اللي تشوفه — بالهيماتو غالباً", "Describe the blood film"], ["Cause", "السبب — مثلاً", "Nutmeg liver → right\u2011sided heart failure"],
   ["Comment", "علّق على الـ CBC: اقرا الأرقام ← نوع الفقر ← التشخيص ← الفحص اللي يأكده", "Hb · HCT · MCV · MCH → microcytic / macrocytic"]];
 function infoView(sec = "fmt", back = home) {
+  if (TH()) return infoTh(sec, back);
   const ex = EX && EX.x, sc = (EX && EX.sc) || {}, fmt = Array.isArray(sc.fmt) ? sc.fmt : [];
   view(`${bar("📋 تفاصيل الامتحان")}
     ${ex ? `<section class="pk-sec"><h3>الموعد</h3><p>${whenTxt(ex)}</p><p class="muted small">المكان بعده قيد المناقشة: القاعات الدراسية أو قاعة المؤتمرات — يتبلّغ لاحقاً</p></section>` : ""}
@@ -978,8 +1067,26 @@ function infoView(sec = "fmt", back = home) {
       <p>الجواب قصير ومركّز: <b>الاسم + 2–4 علامات مميزة + السبب</b>. 12 سؤال بنص ساعة ≈ دقيقتين ونص للسؤال.</p>
       <p class="pk-ex" dir="ltr"><b>Example —</b> Identify: Caseating granuloma (TB). Microscopic: central caseous necrosis surrounded by epithelioid macrophages, Langhans giant cells (horseshoe nuclei) and a collar of lymphocytes.</p>
       <p class="muted small">⚠️ محاور الأسئلة مبدئية حسب التبليغ («Cause, Gross Identification, Microscopic Description وغيرها»)، وممكن تجي أنواع ثانية (Karyotype، Type of inheritance، Further tests، Comment on CBC…) — كلها موجودة بالتمرين.</p></section>
-    <section class="pk-sec" id="pk-mat"><h3>المادة — ${pl(D.topics.length, "مختبر")}</h3><div class="px-sts">${D.topics.map((t) => STEP(`data-go="lab:${esc(t.k)}"`, "🧪", `Lab ${t.lab || ""} · ${esc(t.n)}`, `${pl(itemsOf(D, t.k).length, "حالة")}${t.hand ? ` · ${esc(t.hand)}` : ""}`, "←")).join("")}</div></section>`, back);
+    <section class="pk-sec" id="pk-mat"><h3>المادة — ${pl(D.topics.length, "مختبر")}</h3><div class="px-sts">${D.topics.map((t) => STEP(`data-go="lab:${esc(t.k)}"`, "🧪", `${LT(t)} · ${esc(t.n)}`, `${IN(itemsOf(D, t.k).length)}${t.hand ? ` · ${esc(t.hand)}` : ""}`, "←")).join("")}</div></section>`, back);
   bindGo(R, () => infoView(sec, back));
+  const el = $(`#pk-${sec}`, R); if (el && sec !== "fmt") setTimeout(() => el.scrollIntoView({ block: "start" }), 60);
+}
+
+// 📋 النظري: الموعد · شكل الامتحان (من «مادة الامتحان» أو D.exam) · البلو برنت (t.w) · المادة
+function infoTh(sec = "fmt", back = home) {
+  const ex = EX && EX.x, sc = (EX && EX.sc) || {}, E = D.exam || {}, n = EXN(), T = D.topics, tot = T.reduce((a, t) => a + (+t.w || 0), 0) || 1, MS = D.mast || {};
+  const fmt = Array.isArray(sc.fmt) && sc.fmt.length ? sc.fmt : [{ i: "📝", t: `${n} MCQ — جواب واحد صح من ${E.opt || 5} خيارات` },
+    ...(E.neg === 0 ? [{ i: "✅", t: "بلا درجة سالبة — لا تترك سؤال بلا جواب" }] : []),
+    ...(E.min ? [{ i: "⏱️", t: `${E.min === 120 ? "ساعتين" : pl(E.min, "دقيقة")} ≈ ${Math.round((E.min / n) * 10) / 10} دقيقة للسؤال` }] : []),
+    ...(E.marks ? [{ i: "📊", t: `الامتحان ${E.marks} درجة من 100` }] : [])];
+  view(`${bar("📋 تفاصيل الامتحان")}
+    ${ex ? `<section class="pk-sec"><h3>الموعد</h3><p>${whenTxt(ex)}</p>${MS.p ? `<p class="muted small">${esc(MS.p)}</p>` : ""}</section>` : ""}
+    <section class="pk-sec" id="pk-fmt"><h3>شكل الامتحان</h3><ul class="pk-fmt">${fmt.map((l) => `<li><i aria-hidden="true">${esc(l.i || "•")}</i><span>${esc(l.t || "")}</span></li>`).join("")}</ul>${sc.note ? `<p class="muted small">${esc(sc.note)}</p>` : ""}</section>
+    <section class="pk-sec" id="pk-bp"><h3>البلو برنت — كم سؤال من كل قسم</h3>
+      <div class="px-sts">${T.slice().sort((a, b) => (b.w || 0) - (a.w || 0)).map((t) => STEP(`data-go="lab:${esc(t.k)}"`, "🧪", `<bdi dir="ltr">${esc(t.n)}</bdi> · ${pl(+t.w || 0, "سؤال")}`, `${Math.round(((+t.w || 0) / tot) * 100)}% من الامتحان${t.bn ? ` · ${esc(t.bn)}` : ""}`, "←")).join("")}</div>
+      <p class="muted small">الجاهزية تنحسب بنفس هالأوزان: القسم اللي بيه أسئلة أكثر يأثر أكثر.</p></section>
+    <section class="pk-sec" id="pk-mat"><h3>المادة</h3><div class="px-sts">${STEP(`data-go="hand"`, "📄", "الملازم", "ملازم كل الأقسام بـ«دفتري»", "←")}</div></section>`, back);
+  bindGo(R, () => infoTh(sec, back));
   const el = $(`#pk-${sec}`, R); if (el && sec !== "fmt") setTimeout(() => el.scrollIntoView({ block: "start" }), 60);
 }
 
@@ -995,13 +1102,13 @@ function pick(L, P, last) {
   return s.slice().sort((a, b) => score(a) - score(b))[0];
 }
 const qCard = (q, n) => `<div class="pxq pk-c" data-q="${esc(q.id)}"${lcv(q.it.t)}><div class="pxq-h"><span class="pxv" dir="ltr" data-f="${FC[q.v] || "q"}">${esc(q.v)}</span><small dir="auto">${esc(n)}${q.it.s ? " · ⭐ شائع" : ""}${q.it._h ? ` · 🔁 إجت ×${q.it._h}` : ""}</small></div>
-  ${q.pic ? fig(q.it) : ""}${q.ctx ? `<p class="pxq-c" dir="ltr" data-eli data-eli-wait data-eli-text="${esc(q.ctx)}" data-eli-ctx="${CTX}">${esc(q.ctx)}</p>` : ""}
-  <p class="pxq-q" dir="ltr" data-eli data-eli-text="${esc(q.q)}" data-eli-ctx="${CTX}">${esc(q.q)}</p>`;
+  ${q.pic ? fig(q.it) : ""}${q.ctx ? `<p class="pxq-c" dir="ltr" data-eli data-eli-wait data-eli-text="${esc(q.ctx)}" data-eli-ctx="${CX()}">${esc(q.ctx)}</p>` : ""}
+  <p class="pxq-q" dir="ltr" data-eli data-eli-text="${esc(q.q)}" data-eli-ctx="${CX()}">${esc(q.q)}</p>`;
 function drill(opt = {}, back = home) {
   let t = opt.t || "", com = !!opt.com, last = "", n = 0, ok = 0;
-  const title = opt.weak ? "📕 اللي ما عرفتها" : opt.item ? "✍️ تمرّن عليها" : t ? `✍️ Short essay · Lab ${labNo(D, t)}` : "✍️ Short essay";
+  const title = opt.weak ? "📕 اللي ما عرفتها" : opt.item ? "✍️ تمرّن عليها" : t ? `✍️ Short essay · ${LK(t)}` : "✍️ Short essay";
   view(`${bar(title)}<div class="pxd">
-    ${opt.item || opt.weak ? "" : `<div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.map((x) => [x.k, `Lab ${x.lab || ""}`])].map(([k, nm]) => `<button class="chip ${k ? "pk-c" : ""} ${k === t ? "on" : ""}" data-t="${esc(k)}"${k ? lcv(k) : ""}>${esc(nm)}</button>`).join("")}</div>
+    ${opt.item || opt.weak ? "" : `<div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.map((x) => [x.k, `${LT(x)}`])].map(([k, nm]) => `<button class="chip ${k ? "pk-c" : ""} ${k === t ? "on" : ""}" data-t="${esc(k)}"${k ? lcv(k) : ""}>${esc(nm)}</button>`).join("")}</div>
     <label class="switch pxc-s"><input type="checkbox" data-com ${com ? "checked" : ""}><i></i><span>⭐ الشائع بس</span></label>`}
     <div class="pxd-s" aria-live="polite"></div><div class="pxd-b"></div></div>`, back, false, { focus: true });
   const box = $(".pxd-b", R);
@@ -1011,7 +1118,7 @@ function drill(opt = {}, back = home) {
     const q = pick(L, prog(D.id), last); last = q.id;
     box.innerHTML = `${qCard(q, tagOf(D, q.it))}<textarea class="pxq-w" rows="3" dir="auto" placeholder="اكتب جوابك (اختياري)…"></textarea>
       <button class="btn primary block" data-rev>اكشف الجواب</button>
-      <div class="pxq-a" hidden><span>Model answer</span><p dir="ltr" data-eli data-eli-wait data-eli-text="${esc(q.a)}" data-eli-ctx="${CTX}">${esc(q.a)}</p>${q.o ? `<p class="pxq-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</p>` : ""}${q.it.tr ? `<p class="pxq-tr" dir="ltr">⚠️ ${esc(q.it.tr)}</p>` : ""}</div>
+      <div class="pxq-a" hidden><span>Model answer</span><p dir="ltr" data-eli data-eli-wait data-eli-text="${esc(q.a)}" data-eli-ctx="${CX()}">${esc(q.a)}</p>${q.o ? `<p class="pxq-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</p>` : ""}${q.it.tr ? `<p class="pxq-tr" dir="ltr">⚠️ ${esc(q.it.tr)}</p>` : ""}</div>
       <div class="pxq-g" hidden><button class="btn sm" data-g="1">✓ عرفته</button><button class="btn sm" data-g="0.5">نص</button><button class="btn sm" data-g="0">✗ ما عرفته</button></div>
       <div class="row-actions tight pxq-f"><button class="btn sm ghost" data-lec>الصورة بالملزمة</button><button class="btn sm ghost" data-skip>تخطّى ←</button></div></div>`;
     bindFig(box);
@@ -1077,7 +1184,7 @@ async function paper(D0, run) {
       const ctx = picQ(D0, it) ? "" : (subs.find((q) => q.ctx) || {}).ctx || it.i || "";
       const qt = (q) => (x.anon && q.qa ? q.qa : q.q);
       return `<li class="pxm-q" data-i="${i}"><div class="pxq-h"><span class="pxv">Q${i + 1}</span><small dir="auto">${esc(topicOf(D0, it).n)} · ${isHisto(D0, it) ? "Histo" : "Hemato"}</small></div>
-        ${it.img && imgOk(it.img) ? fig(it) : ""}${ctx ? `<p class="pxq-c" dir="ltr" data-eli data-eli-wait data-eli-text="${esc(ctx)}" data-eli-ctx="${CTX}">${esc(ctx)}</p>` : ""}
+        ${it.img && imgOk(it.img) ? fig(it) : ""}${ctx ? `<p class="pxq-c" dir="ltr" data-eli data-eli-wait data-eli-text="${esc(ctx)}" data-eli-ctx="${CX()}">${esc(ctx)}</p>` : ""}
         ${subs.map((q, j) => `<div class="pxm-s" data-s="${i}:${j}"><p class="pxq-q" dir="ltr"><b>${String.fromCharCode(97 + j)})</b> ${esc(qt(q))}</p>
           <textarea rows="2" dir="auto" placeholder="جوابك…">${esc(run.A[`${i}:${j}`] || "")}</textarea></div>`).join("")}</li>`; }).join("")}</ol>
     <button class="btn primary block" data-end>سلّم الورقة</button><div class="pxm-r"></div></div>`, examTab, false, { focus: true });
@@ -1097,7 +1204,7 @@ function results(D0, run, QQ, b) {
   const M = run.M || (run.M = {});
   $$(".pxm-s", b).forEach((el) => {
     const [i, j] = el.dataset.s.split(":").map(Number), q = QQ[run.Q[i].sub[j]]; if (!q) return;
-    el.insertAdjacentHTML("beforeend", `<div class="pxq-a"><span>Model answer</span><p dir="ltr" data-eli data-eli-text="${esc(q.a)}" data-eli-ctx="${CTX}">${esc(q.a)}</p>${q.o ? `<p class="pxq-o">ℹ️ مو مكتوب بالملزمة</p>` : ""}</div>
+    el.insertAdjacentHTML("beforeend", `<div class="pxq-a"><span>Model answer</span><p dir="ltr" data-eli data-eli-text="${esc(q.a)}" data-eli-ctx="${CX()}">${esc(q.a)}</p>${q.o ? `<p class="pxq-o">ℹ️ مو مكتوب بالملزمة</p>` : ""}</div>
       <div class="pxq-g"><button class="btn sm" data-m="1">✓ 1</button><button class="btn sm" data-m="0.5">½</button><button class="btn sm" data-m="0">✗ 0</button><small class="pxm-why"></small></div>`);
     $$("[data-m]", el).forEach((x) => (x.onclick = () => { setM(el.dataset.s, +x.dataset.m, ""); }));
   });
@@ -1178,7 +1285,7 @@ function pqMark(D0, q, g) {
   put(D0.id, (y) => { y.pq = y.pq || {}; const o = y.pq[q.id] || { n: 0 }; y.pq[q.id] = { g, at: Date.now(), n: (o.n || 0) + 1 }; });
   const mid = `pxp:${D0.id}:${q.id}`;
   if (g >= 1) MB.right(mid);
-  else MB.add({ id: mid, src: "px", sk: SKM, tag: tagOf(D0, q), q: `${q.st ? q.st + "\n" : ""}${q.b.map(([l, t]) => `${l}) ${t}`).join("\n")}`, a: q.b.map(([l], j) => `${l}) ${q.a[j]}`).join("\n").slice(0, 600), x: `${srcOf(D0, q.src).n} · ${q.n}`, ...(q.img && imgOk(q.img) ? { img: q.img } : {}) });
+  else MB.add({ id: mid, src: "px", sk: SK(), tag: tagOf(D0, q), q: `${q.st ? q.st + "\n" : ""}${q.b.map(([l, t]) => `${l}) ${t}`).join("\n")}`, a: q.b.map(([l], j) => `${l}) ${q.a[j]}`).join("\n").slice(0, 600), x: `${srcOf(D0, q.src).n} · ${q.n}`, ...(q.img && imgOk(q.img) ? { img: q.img } : {}) });
 }
 // السؤال مثل ما ينعرض بالامتحان: الصورة ← النص ← الفروع
 const pqQ = (q) => `${q.img && imgOk(q.img) ? fig(q) : ""}${q.st ? `<p class="pq-st" dir="auto">${esc(q.st)}</p>` : ""}
@@ -1186,14 +1293,14 @@ const pqQ = (q) => `${q.img && imgOk(q.img) ? fig(q) : ""}${q.st ? `<p class="pq
 // الجواب: لكل فرع جوابه، ومنين (الملف حرفياً لو ملزمتكم)، وشنو كالوا الطلاب، والملاحظات، وروابط الحالة بالخانة
 function pqA(D0, q, wait = true, not = "") {
   const txt = `${q.st || ""}\n${q.b.map(([l, t], j) => `${l}) ${t} — ${q.a[j]}`).join("\n")}`.trim().slice(0, 1800), its = (q.it || []).filter((id) => id !== not && byId(D0, id));
-  return `<div class="pq-a" data-eli${wait ? " data-eli-wait" : ""}${q.img && imgOk(q.img) ? ` data-eli-img="${esc(q.img)}"` : ""} data-eli-text="${esc(txt)}" data-eli-ctx="${esc(`${CTX} · ${topicOf(D0, q).n}`)}">
+  return `<div class="pq-a" data-eli${wait ? " data-eli-wait" : ""}${q.img && imgOk(q.img) ? ` data-eli-img="${esc(q.img)}"` : ""} data-eli-text="${esc(txt)}" data-eli-ctx="${esc(`${CX()} · ${topicOf(D0, q).n}`)}">
     <p class="pq-from ${q.f ? "pf" : "ph"}">${q.f ? "جواب الملف — حرفياً" : "الجواب من ملزمتكم"}${q.o ? " · ℹ️ مو بملازمكم السبعة" : ""}</p>
     <dl class="pq-al">${q.b.map(([l], j) => `<div><dt dir="ltr">${esc(l)})</dt><dd dir="auto" class="px-ans">${esc(q.a[j])}</dd></div>`).join("")}</dl>
     ${q.ar ? `<p class="pq-ar px-ans"><small>شنو كالوا الطلاب (تذكّر الامتحان)</small><span dir="rtl">«${esc(q.ar)}»</span></p>` : ""}
     ${(q.nt || []).map((t) => `<p class="pq-nt px-ans ${/^⚠️/.test(t) ? "pqn-w" : /^ℹ️/.test(t) ? "pqn-i" : ""}" dir="rtl">${qx(t)}</p>`).join("")}
     ${its.length ? `<div class="pq-go">${its.map((id) => `<button type="button" class="pa-link" data-go="pqi:${esc(id)}">افتح الحالة: <bdi dir="ltr">${esc(byId(D0, id).n)}</bdi> ${I.chev}</button>`).join("")}</div>` : ""}</div>`;
 }
-const pqChips = (D0, k, A) => `<div class="chips stn-labs pk-chips">${[["", "الكل", A.length], ...D0.topics.map((t) => [t.k, `Lab ${t.lab || ""}`, A.filter((q) => q.t === t.k).length]).filter((x) => x[2])].map(([kk, nm, n]) => `<button class="chip ${kk ? "pk-c" : ""} ${kk === k ? "on" : ""}" data-k="${esc(kk)}"${kk ? lcv(kk) : ""}>${esc(nm)} <small dir="ltr">${n}</small></button>`).join("")}</div>`;
+const pqChips = (D0, k, A) => `<div class="chips stn-labs pk-chips">${[["", "الكل", A.length], ...D0.topics.map((t) => [t.k, `${LT(t)}`, A.filter((q) => q.t === t.k).length]).filter((x) => x[2])].map(([kk, nm, n]) => `<button class="chip ${kk ? "pk-c" : ""} ${kk === k ? "on" : ""}" data-k="${esc(kk)}"${kk ? lcv(kk) : ""}>${esc(nm)} <small dir="ltr">${n}</small></button>`).join("")}</div>`;
 // ⭐ Commons (حسن 16/12: «تعتبر اسئلة سنوات + commons… اريد خانة خاصة لل commons»): أسئلة السنوات + الحالات الشائعة (⭐ الملزمة + 🔁 نزلت سابقاً) + الأوراق الكاملة بالقاعة
 function comView(k = "", back = home) {
   const x = st(D.id), m = x.pq || {}, A = PAST(D), L = pastOf(D, k), here = () => comView(k, back), by = (s) => A.filter((q) => q.src === s).length;
@@ -1202,11 +1309,11 @@ function comView(k = "", back = home) {
   view(`${bar("⭐ Commons")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("⭐")}>The commons</p><h1>Commons</h1>
       <p class="pa-lede">حسب التبليغ: «التركيز قد يكون بصورة أكبر على الحالات الشائعة (Common) ضمن كل موضوع» — للتوضيح، مو تأكيد لحالة معيّنة. هنا كلها بمكان واحد: أسئلة امتحانات سابقة وملفات الطلاب بنفس نمط امتحانكم (صورة وفروع A/B)، والحالات الشائعة بالملازم واللي نزلت قبل.</p></header>
-    <div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.filter((t) => A.some((q) => q.t === t.k) || D.items.some((it) => it.t === t.k && (it.s || it._h))).map((t) => [t.k, `Lab ${t.lab || ""}`])].map(([kk, nm]) => `<button class="chip ${kk ? "pk-c" : ""} ${kk === k ? "on" : ""}" data-k="${esc(kk)}"${kk ? lcv(kk) : ""}>${esc(nm)}</button>`).join("")}</div>
+    <div class="chips stn-labs pk-chips">${[["", "الكل"], ...D.topics.filter((t) => A.some((q) => q.t === t.k) || D.items.some((it) => it.t === t.k && (it.s || it._h))).map((t) => [t.k, `${LT(t)}`])].map(([kk, nm]) => `<button class="chip ${kk ? "pk-c" : ""} ${kk === k ? "on" : ""}" data-k="${esc(kk)}"${kk ? lcv(kk) : ""}>${esc(nm)}</button>`).join("")}</div>
     ${L.length ? `<button type="button" class="pa-feat pk-c" data-go="pqr${k ? ":" + k : ""}"${tcv("⭐")}><span class="pa-kick" dir="ltr">Past questions</span><b>أسئلة السنوات — وحدة وحدة</b><small>${pl(L.length, "سؤال")}: الصورة والفروع ← فكّر ← «اكشف الجواب» ← قيّم نفسك. اللي ما عرفته يرجعلك ويروح لدفتر أغلاطك.</small><i class="pa-bar"><u style="width:${L.length ? Math.round((ok / L.length) * 100) : 0}%"></u></i><em dir="ltr">${ok}/${L.length}</em></button>` : ""}
     <div class="pa-list">
       ${L.length ? ROW(`pql${k ? ":" + k : ""}`, "📖", "اقرأ أسئلة السنوات كلها", `بصورها وأجوبتها وملاحظاتها — وتكدر تخبّي الأجوبة${done ? ` · حليت ${done}` : ""}`) : ""}
-      ${C.length ? ROW(`imp${k ? ":" + k : ""}`, "⭐", "الحالات الشائعة", `${pl(C.length, "حالة")}${nR ? ` · ${nR} منها نزلت بأسئلة سابقة 🔁` : ""} — الأكثر تكرار أول`) : ""}
+      ${C.length ? ROW(`imp${k ? ":" + k : ""}`, "⭐", "الحالات الشائعة", `${IN(C.length)}${nR ? ` · ${nR} منها نزلت بأسئلة سابقة 🔁` : ""} — الأكثر تكرار أول`) : ""}
       ${!k ? PAPERS.filter(by).map((s) => ROW(`pqp:${s}`, "🏛️", `ورقة ${esc(srcOf(D, s).n)}`, `${pl(by(s), "سؤال")} بالقاعة على الداتا شو · ${Math.round(by(s) * 2.5)} دقيقة`)).join("") : ""}
     </div>
     ${A.length ? `<h3 class="pa-h"><span>المصادر</span></h3>
@@ -1221,7 +1328,7 @@ function moreView(back = testTab) {
     <p class="muted small">لمن وقتك قليل: جلسات قصيرة، والغلط يرجعلك.</p>
     <div class="pa-list">
       ${ROW("cards", "🃏", "بطاقات سريعة", `${pl(nI, "بطاقة")} · الاسم ← المواصفات`)}
-      ${ROW("quick", "⚡", "جولة سريعة", "10 صور بخمس دقايق")}
+      ${ROW("quick", "⚡", "جولة سريعة", TH() ? "10 بطاقات «شنو هذا؟» بخمس دقايق" : "10 صور بخمس دقايق")}
       ${nL ? ROW("lk", "🎯", "هاي لو هاي؟", `${pl(nL, "زوج")} من الأشياء المتشابهة`) : ""}
     </div>`, back);
   bindGo(R, () => moreView(back));
@@ -1229,10 +1336,10 @@ function moreView(back = testTab) {
 // 📖 اقرأها كلها (بمختبرها)، و«خبّي الأجوبة»: تدوس الجواب يبين
 function pastList(k = "", back = () => comView(k)) {
   const L = pastOf(D, k), here = () => pastList(k, back); let n = 0, lt = "";
-  view(`${bar(k ? `📜 Lab ${labNo(D, k)}` : "📜 كل أسئلة السنوات", `${L.length}`)}
+  view(`${bar(k ? `📜 ${LK(k)}` : "📜 كل أسئلة السنوات", `${L.length}`)}
     ${pqChips(D, k, PAST(D))}
     <div class="stn-row"><button class="btn primary" data-go="pqr${k ? ":" + k : ""}">تمرّن عليها</button><label class="switch pk-sw"><input type="checkbox" id="pq-hd"><i></i><span>خبّي الأجوبة</span></label></div>
-    <div class="px-lrn pq-lrn" id="pq-lrn">${L.map((q) => { const h = q.t !== lt ? ((lt = q.t), `<h3 class="pa-h pq-lab pk-c"${lcv(q.t)}><span dir="ltr">Lab ${labNo(D, q.t)} · ${esc((tOf(D, q.t) || {}).n || q.t)}</span></h3>`) : "";
+    <div class="px-lrn pq-lrn" id="pq-lrn">${L.map((q) => { const h = q.t !== lt ? ((lt = q.t), `<h3 class="pa-h pq-lab pk-c"${lcv(q.t)}><span dir="ltr">${LK(q.t)} · ${esc((tOf(D, q.t) || {}).n || q.t)}</span></h3>`) : "";
       return `${h}<article class="px-li pq-it pk-c" data-id="${esc(q.id)}"${lcv(q.t)}><p class="stn-kind">${++n} · ${pqTag(D, q)}${q.o ? `<span class="stn-tag">مو بملازمكم</span>` : ""}</p>${pqQ(q)}${pqA(D, q, false)}</article>`; }).join("") || `<p class="muted">ماكو أسئلة هنا.</p>`}</div>`, back);
   bindFig(R); bindGo(R, here);
   $$("[data-k]", R).forEach((b) => (b.onclick = () => pastList(b.dataset.k, back)));
@@ -1253,7 +1360,7 @@ function pastRun(list, title, back) {
     if (i >= L.length) return end();
     const q = L[i];
     view(`${bar(title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
-      <article class="px-li pk-sp pq-q pk-c"${lcv(q.t)}><p class="stn-kind">${pqTag(D, q)} · Lab ${labNo(D, q.t)}${q.o ? `<span class="stn-tag">مو بملازمكم</span>` : ""}</p>
+      <article class="px-li pk-sp pq-q pk-c"${lcv(q.t)}><p class="stn-kind">${pqTag(D, q)} · ${LK(q.t)}${q.o ? `<span class="stn-tag">مو بملازمكم</span>` : ""}</p>
         ${pqQ(q)}<div id="pq-a" hidden>${pqA(D, q)}</div></article>
       <div class="stn-ans"><textarea class="os-in stn-in" rows="2" dir="auto" placeholder="جوابك (اختياري) — A) … B) …"></textarea></div>
       <div class="stn-act" id="pk-act"><button class="btn primary block" id="pq-show">اكشف الجواب</button><button class="btn ghost block" id="pq-skip">التالي</button></div>`, back, false, { focus: true });
@@ -1277,7 +1384,7 @@ function pastRun(list, title, back) {
 function pastItem(id, back = home) {
   const it = byId(D, id), x = st(D.id), L = pastOf(D).filter((q) => (q.it || []).includes(id)), here = () => pastItem(id, back);
   view(`${bar("🔁 الحالة وأسئلتها")}
-    <div class="px-lrn">${itemCard(it, `Lab ${labNo(D, it.t)}`, !!x.u[it.id], true)}</div>
+    <div class="px-lrn">${itemCard(it, `${LK(it.t)}`, !!x.u[it.id], true)}</div>
     ${L.length ? `<h3 class="pa-h"><span>إجت بأسئلة السنوات ×${L.length}</span><button type="button" class="pa-more" data-go="pqr:@${esc(id)}">تمرّن عليها ${I.chev}</button></h3>
       <div class="px-lrn pq-lrn">${L.map((q, i) => `<article class="px-li pq-it pk-c"${lcv(q.t)}><p class="stn-kind">${i + 1} · ${pqTag(D, q)}</p>${pqQ(q)}${pqA(D, q, false, id)}</article>`).join("")}</div>` : ""}`, back);
   bindFig(R); bindU(R); bindGo(R, here);
@@ -1308,7 +1415,7 @@ async function pastSheet(D0, s, run) {
   save();
   view(`${bar(`🏛️ ${srcOf(D0, s).n}`, `<span class="pxm-t" aria-live="off"></span>`)}<div class="pxm">
     <p class="muted small">${pl(L.length, "سؤال")} — نفس الورقة. اكتب جواب قصير لكل فرع، وبالأخير شوف الأجوبة وقيّم نفسك أو خلّي «صحّحلي».</p>
-    <ol class="pxm-l">${L.map((q, i) => `<li class="pxm-q pk-c" data-i="${i}"${lcv(q.t)}><div class="pxq-h"><span class="pxv">Q${i + 1}</span><small dir="auto">${esc((tOf(D0, q.t) || {}).n || q.t)} · Lab ${labNo(D0, q.t)}</small></div>
+    <ol class="pxm-l">${L.map((q, i) => `<li class="pxm-q pk-c" data-i="${i}"${lcv(q.t)}><div class="pxq-h"><span class="pxv">Q${i + 1}</span><small dir="auto">${esc((tOf(D0, q.t) || {}).n || q.t)} · ${LK(q.t)}</small></div>
         ${q.img && imgOk(q.img) ? fig(q) : ""}${q.st ? `<p class="pxq-c" dir="auto">${esc(q.st)}</p>` : ""}
         ${q.b.map(([l, t], j) => `<div class="pxm-s" data-s="${i}:${j}"><p class="pxq-q" dir="auto"><b dir="ltr">${esc(l)})</b> ${esc(t)}</p><textarea rows="2" dir="auto" placeholder="جوابك…">${esc(run.A[`${i}:${j}`] || "")}</textarea></div>`).join("")}</li>`).join("")}</ol>
     <button class="btn primary block" data-end>سلّم الورقة</button><div class="pxm-r"></div></div>`, () => comView(""), false, { focus: true });
@@ -1328,7 +1435,7 @@ function pastRes(D0, s, run, b) {
   $$(".pxm-q", b).forEach((li) => { const q = L[+li.dataset.i]; if (q) li.insertAdjacentHTML("beforeend", pqA(D0, q, false).replace('<dl class="pq-al">', '<dl class="pq-al" hidden>')); });   // الملاحظات تحت السؤال؛ جواب كل فرع تحت فرعه
   $$(".pxm-s", b).forEach((el) => {
     const [i, j] = el.dataset.s.split(":").map(Number), q = L[i]; if (!q) return;
-    el.insertAdjacentHTML("beforeend", `<div class="pxq-a"><span>${q.f ? "جواب الملف" : "من ملزمتكم"}</span><p dir="auto" data-eli data-eli-text="${esc(q.a[j])}" data-eli-ctx="${CTX}">${esc(q.a[j])}</p></div>
+    el.insertAdjacentHTML("beforeend", `<div class="pxq-a"><span>${q.f ? "جواب الملف" : "من ملزمتكم"}</span><p dir="auto" data-eli data-eli-text="${esc(q.a[j])}" data-eli-ctx="${CX()}">${esc(q.a[j])}</p></div>
       <div class="pxq-g"><button class="btn sm" data-m="1">✓ 1</button><button class="btn sm" data-m="0.5">½</button><button class="btn sm" data-m="0">✗ 0</button><small class="pxm-why"></small></div>`);
     $$("[data-m]", el).forEach((x) => (x.onclick = () => setM(el.dataset.s, +x.dataset.m, "")));
   });
@@ -1360,18 +1467,23 @@ export async function activeExam() {
     .map((x) => ({ x, px: (sc[ES.examKey(x)] || {}).px })).find((y) => y.px) || null;
 }
 const peek = (id) => { const k = `${id}|${pv("pxv")}`; return MEM.get(k) || null; };
+// اسم الخانة ووصفها برّا (الرئيسية، الزون، «مادة الامتحان»): من المحتوى (D.card)، والأصل خانة الأمراض العملي
+const CARD0 = { i: "🔬", b: "🔬 امتحان الأمراض العملي", h: "الأمراض العملي", w: "12 Short essay (8 Histo + 4 Hemato) على الداتا شو · المكان يتحدد لاحقاً", t: "خانة امتحان الأمراض العملي", s: "شرح الملازم السبعة · Spot · Short essay · بطاقات · امتحان تجريبي بقاعة 3D", et: "تمرين الامتحان العملي", es: "الـ Commons · Short essay · امتحان تجريبي 12 سؤال" };
+const GEN0 = { i: "🎓", b: "🎓 خانة الامتحان", h: "", w: "", t: "خانة الامتحان", s: "", et: "خانة الامتحان", es: "" };
+const cardOfD = (px, d) => ({ ...(px === "path1" ? CARD0 : GEN0), ...((d && d.card) || {}) });
+export async function cardOf(px) { return cardOfD(px, peek(px) || (await load(px).catch(() => null))); }
 export async function homeCard(el) {
   if (!el || !S.user || S.guest) return;
   try {
     const a = await activeExam(); if (!a || !el.isConnected) return;
-    const d0 = peek(a.px) || (await load(a.px).catch(() => null)), x = a.x, cd = cdOf(x);
+    const d0 = peek(a.px) || (await load(a.px).catch(() => null)), x = a.x, cd = cdOf(x), c = cardOfD(a.px, d0);
     const y = d0 ? st(d0.id) : null, P = d0 ? prog(d0.id) : {}, r = d0 ? ready(d0, y, P) : null, nx = d0 ? nextOf(d0, y, P, x) : null, run = d0 ? runOf(d0) : null, rs = !!(run && run.at && !run.done);
     el.innerHTML = `<article class="px-card pk-card" id="pk-card" tabindex="0" role="button">
-      <div class="px-c-top"><span class="px-badge">🔬 امتحان الأمراض العملي</span>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
-      <h3>خانة الامتحان <span>الأمراض العملي</span></h3>
-      <div class="px-c-when">📅 <b>${whenTxt(x)}</b><small>12 Short essay (8 Histo + 4 Hemato) على الداتا شو · المكان يتحدد لاحقاً</small></div>
+      <div class="px-c-top"><span class="px-badge">${esc(c.b)}</span>${cd ? `<span class="px-cd ${cd.c}">${cd.t}</span>` : ""}</div>
+      <h3>خانة الامتحان <span>${esc(c.h)}</span></h3>
+      <div class="px-c-when">📅 <b>${whenTxt(x)}</b><small>${esc(c.w)}</small></div>
       ${r ? `<div class="px-prog"><div class="px-pbar"><i style="width:${r.pct}%"></i></div><b>جاهزيتك <bdi dir="ltr">${r.pct}%</bdi></b></div>
-        <div class="pk-cl">${r.L.map((s) => `<i title="Lab ${s.lab}" class="${s.m >= MASTER ? "ok" : s.m > 0.05 ? "on" : ""}"><u style="height:${Math.max(8, Math.round(s.m * 100))}%"></u><b>${s.lab}</b></i>`).join("")}</div>` : ""}
+        <div class="pk-cl">${r.L.map((s) => `<i title="${LT(s, d0)}" class="${s.m >= MASTER ? "ok" : s.m > 0.05 ? "on" : ""}"><u style="height:${Math.max(8, Math.round(s.m * 100))}%"></u><b>${s.lab}</b></i>`).join("")}</div>` : ""}
       ${nx ? `<p class="px-c-next">الخطوة الجاية: <b>${esc(nx.t)}</b></p>` : ""}
       <div class="px-c-act"><button class="btn primary" type="button">${rs ? "كمّل الامتحان التجريبي ←" : r && r.pct ? "كمّل التحضير ←" : "افتح خانة الامتحان ←"}</button></div></article>`;
     const go = () => open(a.px, rs || (nx && r && r.pct) ? nx.go : "");
