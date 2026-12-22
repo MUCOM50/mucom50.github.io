@@ -193,7 +193,7 @@ if PX:
         and isinstance(b.get("r"), list) and 1 <= len(b["r"]) <= 12 and all(isinstance(r, list) and len(r) == len(b["c"]) and all(_s(c, 400) for c in r) for r in b["r"])
     # 📚 «حل من المصادر» (📚 الدراسة 22/12 — م26 وافق): sq = [{b كتاب, r الفصول, n عدد، x [[رقم، ليش يعوفه]]، w [[رقم، ملاحظة]]}] — أرقام وملاحظاتنا بس، مو نص الكتاب
     _pr = lambda L, m, a, z: isinstance(L, list) and len(L) <= m and all(isinstance(x, list) and len(x) == 2 and _s(x[0], a) and x[0] and _s(x[1], z) for x in L)
-    okSq = lambda L: isinstance(L, list) and len(L) <= 8 and all(isinstance(q, dict) and _s(q.get("b"), 60) and q.get("b") and _s(q.get("r", ""), 160)
+    okSq = lambda L: isinstance(L, list) and len(L) <= 10 and all(isinstance(q, dict) and _s(q.get("b"), 60) and q.get("b") and _s(q.get("r", ""), 160)
         and isinstance(q.get("n", 0), int) and 0 <= q.get("n", 0) <= 999 and _pr(q.get("x", []), 40, 12, 160) and _pr(q.get("w", []), 20, 12, 400) for q in L)
     okT = lambda t: isinstance(t, dict) and _re.match(r"^[a-z]{2,8}$", str(t.get("k") or "")) and isinstance(t.get("n"), str) and 0 < len(t["n"]) <= 60 and t.get("h") in (0, 1) and len(str(t.get("re") or "")) <= 80 \
         and (t.get("lab") is None or (isinstance(t["lab"], int) and 0 < t["lab"] <= 20)) and _s(t.get("hand", ""), 120) and _s(t.get("ov", ""), 1500) \
