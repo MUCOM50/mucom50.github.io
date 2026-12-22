@@ -311,6 +311,11 @@ if SC:
         fmt = [{"i": str(f.get("i") or "")[:4], "t": str(f.get("t") or "")[:220]} for f in (op.get("fmt") or []) if isinstance(f, dict) and f.get("t")][:10]
         pxk = str(op["px"]) if re.match(r"^[a-z0-9]{2,12}$", str(op.get("px") or "")) else ""
         old = scopes.get(key) if op.get("keep") else None
+        if isinstance(op.get("ex_ids"), list) and not (old and old.get("secs")): print("🎯 ex_ids بلا مادة امتحان موجودة — ما انكتب شي"); continue
+        if old and old.get("secs") and isinstance(op.get("ex_ids"), list):   # ✂️ keep + ex_ids (📚 الدراسة 22/12): تبقى مثل ما هي ناقص محاضرات معيّنة (مثلاً مكان فارغ بلا ملف)
+            xi = {str(i) for i in op["ex_ids"]}; cut = sum(len([i for i in g.get("ids") or [] if i in xi]) for g in old["secs"])
+            old = {**old, "secs": [g for g in ({**g, "ids": [i for i in g.get("ids") or [] if i not in xi]} for g in old["secs"]) if g["ids"] or g.get("xn") or g.get("xre")]}
+            print(f"✂️ انشالت {cut} محاضرة من مادة الامتحان" + (" · بيها قاعدة تلقائية — راجعها" if any(g.get("xn") or g.get("xre") for g in old["secs"]) else ""))
         if old and old.get("secs"):   # keep: مادة امتحان موجودة (حددتها الممثلية) تبقى مثل ما هي — ينضاف بس ربط الخانة (px)، وشكل الامتحان إذا ما عنده
             rep["ops"].append({"key": key, "kept": True, "secs": len(old["secs"]), "dry": bool(op.get("dry"))}); print(f"🎯 مادة الامتحان موجودة ({len(old['secs'])} قسم) — تبقى، وينضاف الربط بس")
             if op.get("dry"): continue
@@ -350,3 +355,19 @@ if SC:
         print("🎯 انكتبت مادة", len(did), "امتحان · المفاتيح هسه:", len(scopes))
     rep["keys_after"] = sorted(scopes)
     json.dump(rep, open(os.path.join(OUT, "scope.json"), "w"), ensure_ascii=False, indent=1, default=str)
+
+# ✏️ عناوين المحاضرات (📚 الدراسة 22/12 — حسن: «صلحلي اخطاء المنصة مال 33 ملزمة»): lecs = [{id, title}] — العنوان بس (≤ 140)
+#   لمحاضرات مرحلتنا، ويرفع lv.<المادة> (نفس state.js bump) حتى التلفونات تجيب القائمة الجديدة. العنوان القديم بسجل العمليات بس.
+LC = [x for x in (P.get("lecs") or []) if isinstance(x, dict)][:60]
+if LC:
+    import re
+    ok, sj = 0, set()
+    for x in LC:
+        lid, t = str(x.get("id") or ""), str(x.get("title") or "").strip()
+        if not re.match(r"^[A-Za-z0-9_-]{6,40}$", lid) or not 2 <= len(t) <= 140: continue
+        r = db.document(f"lectures/{lid}"); d = r.get(); dd = d.to_dict() or {}
+        if not d.exists or dd.get("subject") not in subs.values() or dd.get("title") == t: continue
+        r.update({"title": t}); ok += 1; sj.add(dd["subject"])
+        db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "lecture_title", "target": lid, "detail": f"«{str(dd.get('title') or '')[:80]}» ← «{t[:80]}»", "at": firestore.SERVER_TIMESTAMP})
+    if sj: db.document("config/public").set({"lv": {s_: v for s_ in sj}}, merge=True)
+    print(f"✏️ عناوين المحاضرات: {ok}/{len(LC)}")
