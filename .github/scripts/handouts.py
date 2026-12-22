@@ -27,8 +27,25 @@ def main():
     if not kd.get("k"): sys.exit("ماكو مفتاح محتوى")
     aes = AESGCM(base64.b64decode(kd["k"]))
     rule = {"match": req.get("match") or [], "not": req.get("not") or []}
-    T = DA.targets(aes, {"subjects": [rule], "rest": False})
     os.makedirs("out", exist_ok=True)
+    if req.get("list"):   # 📋 «list»: كل محاضرات المادة (حتى اللي بلا ملف أو ملفها ما ينزل) — بلا روابط: نوع الرابط وهل ينزل وأول بايتاته بس
+        subs = DA.unseal(aes, DA.J("__/c/subs.enc")); low = lambda s: (str(s.get("name", "")) + " " + str(s.get("id", ""))).lower()
+        out, bad = [], 0
+        for s in subs:
+            if not any(str(m).lower() in low(s) for m in rule["match"]) or any(str(x).lower() in low(s) for x in rule["not"]): continue
+            f = DA.J("__/c/lec", __import__("re").sub(r"[^A-Za-z0-9_-]", "_", s["id"]) + ".enc")
+            for l in (DA.unseal(aes, f) if os.path.exists(f) else []):
+                ln = []
+                for x in l.get("links") or []:
+                    u = str((x or {}).get("url", "")); m = DA.DRV.search(u); r = {"label": str((x or {}).get("label", ""))[:40], "drive": bool(m), "host": u.split("/")[2] if u.count("/") > 2 else ""}
+                    if m:
+                        try: b = DA.drive_bytes(m.group(1)); r.update(ok=True, kb=len(b) // 1024, head=b[:8].hex())
+                        except Exception as e: r.update(ok=False, err=str(getattr(e, "code", "") or type(e).__name__)[:20]); bad += 1
+                    ln.append(r)
+                out.append({"subj": s.get("name") or s["id"], **{k: l.get(k) for k in ("id", "title", "section", "kind", "number", "numTo", "order", "date", "target", "hidden")}, "links": ln})
+        json.dump(DA.seal_for(pub, {"list": out}), open("out/000.json", "w"))
+        print(f"📋 {len(out)} محاضرة · روابط درايف ما تنزل {bad}"); return
+    T = DA.targets(aes, {"subjects": [rule], "rest": False})
     n = size = miss = 0
     for subj, lec, fid in T:
         try: pdf = DA.drive_bytes(fid)
