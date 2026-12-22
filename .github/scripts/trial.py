@@ -2147,7 +2147,7 @@ def th_trial(d1, d2):
             "plans": {"pa": {"n": "Trial plan A", "s": "Trial A", "d": [[d1, ["ta"]], [d2, ["tb", "tc"]]]}, "pb": {"n": "Trial plan B", "s": "Trial B", "d": [[d1, ["tb"]], [d2, ["ta", "tc"]]]}},
             "topics": [{"k": "ta", "n": "Trial alpha", "h": 0, "lab": 1, "w": 12, "re": "trial alpha", "ov": "Trial overview alpha.", "ki": [["Trial term", "Trial meaning."]],
                         "sec": [["Trial part", ["a1", "a2", "a3", "a4"]]], "lk": [["a1", "a2"]], "tb": [{"t": "Trial compare", "c": ["Feature", "Trial A", "Trial B"], "r": [["Trial row", "Trial one", "Trial two"]]}]},
-                       {"k": "tb", "n": "Trial beta", "h": 0, "lab": 2, "w": 20, "re": "trial beta", "more": "Trial more — the rest comes later"}, {"k": "tc", "n": "Trial gamma", "h": 0, "lab": 3, "w": 8, "re": "trial gamma"}],
+                       {"k": "tb", "n": "Trial beta", "h": 0, "lab": 2, "w": 20, "re": "trial beta", "more": "Trial more — the rest comes later", "sq": [{"b": "Trial Book 1st", "r": "Trial ch 1–2", "n": 12, "x": [["1.3", "Trial skip — not in handout"]], "w": [["2.4", "Trial warn — handout says otherwise"]]}]}, {"k": "tc", "n": "Trial gamma", "h": 0, "lab": 3, "w": 8, "re": "trial gamma"}],
             "items": [{"id": f"{k}{n}", "t": t, "n": f"Trial drug {k}{n}", "i": f"Trial clue for {k}{n}.", "d": f"Trial definition {k}{n}.", "moa": f"Trial MoA {k}{n}.",
                        "u": [f"Trial use {k}{n} one", f"Trial use {k}{n} two"], "x": [f"Trial point {k}{n}"], "tr": f"Trial trap {k}{n}.", "pg": f"Trial p{n}"} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 5)]}
 
@@ -2219,6 +2219,11 @@ def j_pxth(B, ctx):
     if st != ["Trial gamma", "Trial alpha", "Trial beta"]: raise TrialError(f"«أرتّب بنفسي» ما مشى على الأيام: {st}")
     # 🕓 قسم نازل نصّه (t.more): الملاحظة مكان «✓ خلصت قراءة» — المراجعة بعد ما يكمل
     p.click(f'{A} #pk-labs [data-go="lab:tb"]', "Trial beta"); p.wait(f"document.querySelector('{A} .pa-labh')", 8, "صفحة Trial beta ما انفتحت")
+    # 📚 «حل من المصادر» (t.sq): سطر بصفحة القسم ← صفحة الأرقام (حل · عوف · انتبه) — بلا نص كتاب
+    p.click(f'{A} [data-go="sq:tb"]', "«حل من المصادر»"); p.wait(f"document.querySelector('{A} .pk-sq')", 8, "صفحة «حل من المصادر» ما انفتحت")
+    sq = p.text(f"{A} .pk-sq")
+    if not all(w in sq for w in ("Trial Book 1st", "Trial ch 1–2", "1.3", "Trial skip", "2.4", "Trial warn")): raise TrialError(f"«حل من المصادر» ناقصة: {sq[:160]}")
+    p.shot("th_sq"); p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"learn:tb\"]')", 8, "الرجوع من «حل من المصادر» ما رجّع لصفحة القسم")
     p.click(f'{A} [data-go="learn:tb"]', "«اقرأ القسم» Trial beta"); p.wait(f"document.querySelector('{A} #pk-lrnf .pk-more')", 8, "ملاحظة القسم النازل نصّه (more) ما طلعت")
     if "Trial more" not in p.text(f"{A} #pk-lrnf") or p.js(f"!!document.querySelector('{A} #pk-rv')"): raise TrialError("قسم نازل نصّه: «✓ خلصت قراءة» طلع قبل ما يكمل")
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")

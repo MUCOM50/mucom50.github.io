@@ -419,6 +419,7 @@ function goTo(g, here = home) {
     case "hand": return handouts(here, okT(a) ? a : "");
     case "find": return findView(here);
     case "com": put(D.id, (y) => { y.pqAt = Date.now(); }); return comView(okT(a) ? a : "", here);
+    case "sq": return okT(a) && SQ(tOf(D, a)).length ? sqView(a, here) : home();
     case "more": return moreView(here);
     case "pql": return pastList(okT(a) ? a : "", here);
     case "pqr": { const it = a[0] === "@" ? byId(D, a.slice(1)) : null, k2 = okT(a) ? a : "";
@@ -612,6 +613,7 @@ function labPage(k, back = studyTab) {
       ${STEP(`data-go="learn:${k}"`, "📖", "اقرأ المختبر", `الفكرة الكبيرة + ${IN(s.n)} بترتيب الملزمة${nT ? ` + ${pl(nT, "جدول")}` : ""}`, s.rv ? "✓" : "", s.rv ? "" : "hot")}
       ${s.ns ? STEP(`data-go="spot:${k}"`, "🔬", TH() ? "شنو هذا؟ — اختبرني بالوصف" : "اختبرني بالصور", `عرفت ${s.ks} من ${s.ns} · اللي ما عرفتها تجي أول`, s.ks === s.ns ? "✓" : "") : ""}
       ${s.ne ? STEP(`data-go="essay:${k}"`, "✍️", "Short essay المختبر", `عرفت ${s.ke} من ${s.ne} حالة`) : ""}
+      ${SQ(t).length ? STEP(`data-go="sq:${k}"`, "📄", "حل من المصادر", SQ(t).map((q) => `<bdi dir="ltr">${esc(q.b)}</bdi>${q.n ? ` · ${pl(q.n, "سؤال")}` : ""}`).join(" · ")) : ""}
       ${nPq || nC2 ? STEP(`data-go="com:${k}"`, "⭐", "Commons المختبر", [nPq ? `${pl(nPq, "سؤال")} سنوات · حليت ${dPq}` : "", nC2 ? `${IN(nC2)} شائعة` : ""].filter(Boolean).join(" · "), nPq && dPq === nPq ? "✓" : "", nPq && !dPq ? "hot" : "") : ""}
     </div>
     <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
@@ -738,6 +740,20 @@ function jumpBar(t, secs) {
 function bindJump(el) { $$("[data-j]", el).forEach((b) => (b.onclick = () => { const a = $("#" + b.dataset.j, el); if (a) a.scrollIntoView({ block: "start", behavior: "smooth" }); })); }
 
 /* ---------- ⭐ المهم بس (Commons) ---------- */
+/* ---------- 📚 حل من المصادر (📚 الدراسة 22/12 — م26 وافق): t.sq = [{b, r, n, x[[رقم، ليش]], w[[رقم، ملاحظة]]}] ----------
+   أرقام أسئلة الكتب اللي وصّى بيها الدكتور وملاحظاتنا بس — نص الكتاب ما ينقل (حقوق النشر)، والطالب يحل من نسخته. */
+const SQ = (t) => (t && Array.isArray(t.sq) ? t.sq : []);
+function sqView(k, back = home) {
+  const t = tOf(D, k), row = ([a, b]) => `<li><bdi dir="ltr"><b>${esc(a)}</b></bdi> — <span dir="auto">${esc(b)}</span></li>`;
+  view(`${bar(`📚 حل من المصادر · ${LK(k)}`)}
+    <p class="muted small">أرقام الأسئلة بس — حل من نسختك. إذا جواب الكتاب يختلف عن ملزمتكم، الملزمة أصح للامتحان.</p>
+    ${SQ(t).map((q) => `<section class="pk-sec pk-sq"><h3 dir="ltr">${esc(q.b)}</h3>
+      ${q.r ? `<p>✅ حل: <b dir="auto">${esc(q.r)}</b>${q.n ? ` · ${pl(q.n, "سؤال")}` : ""}</p>` : ""}
+      ${(q.x || []).length ? `<h4>⏭️ عوف هذني — مو بملازمكم</h4><ul class="pk-sql">${q.x.map(row).join("")}</ul>` : ""}
+      ${(q.w || []).length ? `<h4>⚠️ انتبه</h4><ul class="pk-sql">${q.w.map(row).join("")}</ul>` : ""}</section>`).join("")}
+    <div class="stn-row"><button class="btn" data-go="learn:${esc(k)}">📖 اقرأ ${LT(t)}</button></div>`, back);
+  bindGo(R, () => sqView(k, back));
+}
 function impView(k = "", back = home) {
   const x = st(D.id), here = () => impView(k, back);
   const L = (k ? itemsOf(D, k) : D.topics.flatMap((t) => itemsOf(D, t.k))).filter((it) => it.s || it._h).map((it, i) => [it, i]).sort((a, b) => (b[0]._h || 0) - (a[0]._h || 0) || a[1] - b[1]).map((z) => z[0]);
@@ -1096,7 +1112,7 @@ function planView(back = home) {
   const labRowP = (k) => { const s = labStat(D, k, y, P), done = s.m >= MASTER;
     if (soon(k)) return `<button class="px-pl pk-c" data-go="lab:${k}"${lcv(k)} style="opacity:.6"><span class="px-ln">🕓</span><span><b dir="ltr">${esc(s.name)}</b><small><i>${soonS(k)}</i></small></span><em>${I.chev}</em></button>`;
     return `<button class="px-pl pk-c ${done ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="px-ln">${done ? "✓" : two(s.lab)}</span><span><b dir="ltr">${TH() ? esc(s.name) : `${LT(s)} · ${esc(s.name)}`}</b>
-      <small><i class="${s.rv ? "y" : ""}">${s.rv ? "قريته ✓" : "اقرأه"}</i>${s.ns ? `<i class="${s.ks / s.ns >= 0.7 ? "y" : ""}">${SPW()} <bdi dir="ltr">${s.ks}/${s.ns}</bdi></i>` : ""}${s.ne ? `<i class="${s.ke / s.ne >= 0.6 ? "y" : ""}">Essay <bdi dir="ltr">${s.ke}/${s.ne}</bdi></i>` : ""}</small></span><em>${done ? "✓" : I.chev}</em></button>`; };
+      <small><i class="${s.rv ? "y" : ""}">${s.rv ? "قريته ✓" : "اقرأه"}</i>${s.ns ? `<i class="${s.ks / s.ns >= 0.7 ? "y" : ""}">${SPW()} <bdi dir="ltr">${s.ks}/${s.ns}</bdi></i>` : ""}${s.ne ? `<i class="${s.ke / s.ne >= 0.6 ? "y" : ""}">Essay <bdi dir="ltr">${s.ke}/${s.ne}</bdi></i>` : ""}${SQ(tOf(D, k)).map((q) => `<i>📚 <bdi dir="ltr">${esc(q.b)}</bdi>${q.n ? ` · ${q.n}` : ""}</i>`).join("")}</small></span><em>${done ? "✓" : I.chev}</em></button>`; };
   const taskRow = (t) => `<button class="px-pl task pk-c ${t.ok ? "ok" : ""}" data-go="${esc(t.go)}"${gcv(t.go)}><span class="px-ln">${t.ok ? "✓" : "•"}</span><span><b>${esc(plain(t.t))}</b>${t.s ? `<small>${esc(t.s)}</small>` : ""}</span><em>${t.ok ? "✓" : I.chev}</em></button>`;
   const card = (dd, i) => {
     const dn = Math.round((day0(dd.t) - day0(now)) / DAY), lbl = dn === 0 ? "اليوم" : dn === 1 ? "باچر" : DAYS[new Date(dd.t).getDay()];
