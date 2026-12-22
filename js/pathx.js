@@ -787,7 +787,7 @@ function mcqRun(list, title, back, o = {}) {
       <p class="muted small qz-src">${ex ? `<bdi dir="ltr">${i + 1}/${n}</bdi> · ` : ""}<span dir="ltr">${esc(LK(q.t))}</span>${!ex && mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}${q.n ? ` — سؤال ${esc(q.n)}` : ""}` : ""}</p>
       <h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>
       <div class="qz-opts">${q.o.map((t, j) => `<button type="button" class="qz-o ${show ? (j === q.a ? "ok" : j === it.pick ? "bad" : "") : j === it.pick ? "sel" : ""}" data-o="${j}"${show ? " disabled" : ""}><i>${"ABCDE"[j]}</i><span dir="ltr">${esc(t)}</span></button>`).join("")}</div>
-      ${show ? `<div class="qz-x" data-eli data-eli-kind="q" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — <span dir="ltr">${"ABCDE"[q.a]}) ${esc(q.o[q.a])}${q.x ? ` · ${esc(q.x)}` : ""}</span></div>
+      ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — <span dir="ltr">${"ABCDE"[q.a]}) ${esc(q.o[q.a])}${q.x ? ` · ${esc(q.x)}` : ""}</span></div>
         ${(q.nt || []).map((t) => `<p class="pk-more" dir="auto">⚠️ ${esc(t)}</p>`).join("")}` : ""}
       <div class="qz-nav"><button type="button" class="btn" id="mq-p"${i ? "" : " disabled"}>→ السابق</button>
         ${i < n - 1 ? `<button type="button" class="btn primary" id="mq-n"${!ex && it.pick == null ? " disabled" : ""}>التالي ←</button>` : `<button type="button" class="btn primary" id="mq-f"${!ex && it.pick == null ? " disabled" : ""}>إنهاء</button>`}</div></div>`, back, false, { focus: true });

@@ -2237,7 +2237,7 @@ def j_pxmq(B, ctx):
     login(p, "student"); D0 = th_trial(d1, d2); A = "#pxapp"
     D0["mcq"] = [{"id": f"m{k}{n}", "t": t, "q": f"Trial MCQ {k}{n}?", "o": [f"Trial right {k}{n}", f"Trial wrong {k}{n}", "Trial other"], "a": 0, "src": "ty" if n % 2 else "tz", "n": str(n),
                   **({"x": f"Trial why {k}{n}"} if n == 1 else {}), **({"nt": [f"Trial note {k}{n}"]} if n == 2 else {})} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 4)]
-    D0["mps"] = {"ty": {"n": "Trial file Y", "d": "Trial Y"}, "tz": {"n": "Trial file Z"}}
+    D0["mps"] = {"ty": {"n": "Trial file Y", "d": "Trial Y"}, "tz": {"n": "Trial file Z", "ai": 1}}   # ✨ ai: أسئلة كتبها الذكاء الاصطناعي ← data-ai
     seed(p, "qbank/_px_th1", D0)
     p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
     p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} .pa-mast')", 12, "الخانة ما انفتحت بعد الاختيار")
@@ -2261,6 +2261,8 @@ def j_pxmq(B, ctx):
     p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"mcqw\"]')", 8, "«اللي غلطت بيها» ما طلعت بعد الغلط")
     p.click(f'{A} [data-go="mcqs:tz"]', "Trial file Z"); p.wait(f"document.querySelector('{A} .px-mq .qz-src')", 8, "جلسة الملف ما انفتحت")
     if "Trial file Z" not in p.text(f"{A} .qz-src"): raise TrialError("اسم الملف ما طلع بالسؤال")
+    p.js(f"document.querySelector('{A} .qz-o').click(); 1"); p.wait(f"document.querySelector('{A} .qz-x')", 6, "جواب سؤال الملف ما بيّن")
+    if not p.js(f"!!document.querySelector('{A} .qz-x[data-ai]')"): raise TrialError("أسئلة الذكاء الاصطناعي (mps.ai) ما عليها «✨ ذكاء اصطناعي»")
     p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'lab:ta'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-go=\"mcq:ta\"]')", 8, "«MCQ القسم» ما طلع بصفحة القسم")
     # 🏛️ التجريبي: بلا أجوبة لحد التسليم، الوقت، النتيجة بكل قسم
     p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'exam'); return 1; })()"); p.wait(f"document.querySelector('{A} .pa-cta[data-go=\"mock\"]')", 8, "زر التجريبي ما انفتح بـ«امتحن»")
