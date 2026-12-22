@@ -1,0 +1,41 @@
+# 📦 «جيب الملازم» (🎓 وضع الامتحان): ملازم مادة من المنصة ← مختومة بمفتاح محادثة الكتابة العام ← فرع مؤقت `handouts`.
+# يشتغل بس إذا تغيّر الطلب `.github/handouts/request.json` (بيه مفتاح عام بس). قراءة وحدة (config/ckey) + درايف قراءة بس.
+# الفرع المؤقت ثوب واحد بلا تاريخ، والمحادثة تمسحه بعد ما تاخذ الملازم. السجل أرقام بس.
+name: handouts
+on:
+  push:
+    branches: [main]
+    paths: [".github/handouts/request.json"]
+permissions: {}
+concurrency: { group: handouts, cancel-in-progress: false }
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: write }
+    steps:
+      - name: Check secret
+        id: chk
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: if [ -z "$SA" ]; then echo "ok=0" >> $GITHUB_OUTPUT; echo "FIREBASE_SA missing"; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: { python-version: "3.12" }
+      - if: steps.chk.outputs.ok == '1'
+        name: Install locked deps (hash-verified)
+        run: pip install -q --require-hashes --no-deps -r .github/requirements.lock
+      - if: steps.chk.outputs.ok == '1'
+        name: Fetch handouts (sealed for the writer)
+        env: { SA: "${{ secrets.FIREBASE_SA }}" }
+        run: python3 .github/scripts/handouts.py
+      - if: steps.chk.outputs.ok == '1'
+        name: Push sealed files to the temporary branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          D=$(mktemp -d); mv out "$D/out"
+          git checkout -q --orphan handouts-tmp && git rm -rq --cached . && git clean -fdqx -e .git
+          mv "$D/out"/*.json . && git add -- *.json
+          git commit -qm "📦 ملازم مختومة (مؤقت)" && git push -qf origin HEAD:refs/heads/handouts
