@@ -2229,14 +2229,14 @@ def j_pxth(B, ctx):
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
     p.errors("المادة النظرية")
 
-@journey("pxmq", "✍️ MCQ بشكل الامتحان (النظري): «اختبر» ← «MCQ بشكل الامتحان» ← حسب القسم (تدريب: الجواب والشرح بعد كل سؤال، الغلط بدفتر أغلاطي) ← حسب الملف ← «اللي غلطت بيها» ← صفحة القسم: «MCQ القسم» ← «امتحن»: التجريبي (الوقت، بلا أجوبة لحد التسليم، النتيجة بكل قسم والفاتتك) ← «كمّل» بعد الطلعة")
+@journey("pxmq", "✍️ MCQ بشكل الامتحان (النظري): «اختبر» ← «MCQ بشكل الامتحان» ← 🔁 «الأكثر تكراراً» ← حسب القسم (تدريب: الجواب والشرح بعد كل سؤال، الغلط بدفتر أغلاطي) ← حسب الملف ← «اللي غلطت بيها» ← صفحة القسم: «MCQ القسم» ← «امتحن»: التجريبي (الوقت، بلا أجوبة لحد التسليم، النتيجة بكل قسم والفاتتك) ← «كمّل» بعد الطلعة")
 def j_pxmq(B, ctx):
     t0 = datetime.now(BG); d1, d2, d5 = (t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d"), (t0 + timedelta(days=5)).strftime("%Y-%m-%d"))
     X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Theory Exam", "start": d5, "end": d5, "all": True, "s": 9, "e": 11}]}
     p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
     login(p, "student"); D0 = th_trial(d1, d2); A = "#pxapp"
     D0["mcq"] = [{"id": f"m{k}{n}", "t": t, "q": f"Trial MCQ {k}{n}?", "o": [f"Trial right {k}{n}", f"Trial wrong {k}{n}", "Trial other"], "a": 0, "src": "ty" if n % 2 else "tz", "n": str(n),
-                  **({"x": f"Trial why {k}{n}"} if n == 1 else {}), **({"nt": [f"Trial note {k}{n}"]} if n == 2 else {})} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 4)]
+                  **({"x": f"Trial why {k}{n}"} if n == 1 else {}), **({"nt": [f"Trial note {k}{n}"]} if n == 2 else {}), **({"h": 3} if (k, n) == ("b", 2) else {})} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 4)]
     D0["mps"] = {"ty": {"n": "Trial file Y", "d": "Trial Y"}, "tz": {"n": "Trial file Z", "ai": 1}}   # ✨ ai: أسئلة كتبها الذكاء الاصطناعي ← data-ai
     seed(p, "qbank/_px_th1", D0)
     p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
@@ -2259,6 +2259,10 @@ def j_pxmq(B, ctx):
     mb = p.js("(async () => (await import('/js/mistakes.js')).counts('trialth').all || 0)()")
     if not mb: raise TrialError("الغلط ما انضاف لدفتر أغلاطي")
     p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"mcqw\"]')", 8, "«اللي غلطت بيها» ما طلعت بعد الغلط")
+    # 🔁 «الأكثر تكراراً»: السؤال اللي بيه h بس، وشارته «إجت بـ3 ملفات»
+    p.click(f'{A} [data-go="mcqh"]', "«الأكثر تكراراً»"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "جولة «الأكثر تكراراً» ما انفتحت")
+    if "Trial MCQ b2" not in p.text(f"{A} .qz-q") or "3" not in p.text(f"{A} .qz-src .stn-tag.rep") or p.js(f"!!document.querySelector('{A} #mq-n')"): raise TrialError("«الأكثر تكراراً» مو بس السؤال المكرر، أو شارة 🔁 ناقصة")
+    p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"mcqs:tz\"]')", 8, "الرجوع من «الأكثر تكراراً» ما رجّع لصفحة MCQ")
     p.click(f'{A} [data-go="mcqs:tz"]', "Trial file Z"); p.wait(f"document.querySelector('{A} .px-mq .qz-src')", 8, "جلسة الملف ما انفتحت")
     if "Trial file Z" not in p.text(f"{A} .qz-src"): raise TrialError("اسم الملف ما طلع بالسؤال")
     p.js(f"document.querySelector('{A} .qz-o').click(); 1"); p.wait(f"document.querySelector('{A} .qz-x')", 6, "جواب سؤال الملف ما بيّن")

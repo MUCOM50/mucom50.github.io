@@ -441,6 +441,7 @@ function goTo(g, here = home) {
     case "mcqr": return mcqRun(mqPick(MQ(), 20), "✍️ جولة MCQ", here);
     case "mcqs": return mcqRun(MQ().filter((q) => q.src === a), `📜 ${((D.mps || {})[a] || {}).n || "أسئلة السنوات"}`, here);
     case "mcqw": return mcqRun(mqWrong(), "🔁 اللي غلطت بيها", here);
+    case "mcqh": return mcqRun(mqRep(), "🔁 الأكثر تكراراً", here);
     case "more": return moreView(here);
     case "pql": return pastList(okT(a) ? a : "", here);
     case "pqr": { const it = a[0] === "@" ? byId(D, a.slice(1)) : null, k2 = okT(a) ? a : "";
@@ -764,6 +765,7 @@ function bindJump(el) { $$("[data-j]", el).forEach((b) => (b.onclick = () => { c
 /* ---------- ⭐ المهم بس (Commons) ---------- */
 /* ---------- ✍️ MCQ بشكل الامتحان (النظري، 📚 الدراسة 22/12): D.mcq = [{id, t قسم, q, o[], a, x?, nt[]?, src, n}] · D.mps = {src: {n اسم, d وصف}}
    أسئلة السنوات من ملفات الطلاب: نصها مثل الملف (تصحيح إملاء بس) والجواب من الملف أو من الملزمة (م16)؛ الخيارات بترتيب الملف (بلا خلط: «All of the above»).
+   h (2–9): نفس السؤال أو نفس الفكرة إجت بكم ملف أسئلة سابقة (الاستيراد يحسبها) ← «🔁 إجت بملفين» + جولة «الأكثر تكراراً» (mcqh)، وتطلع أكثر بالجولة والتجريبي (mqPick).
    التدريب: الجواب يبين بعد كل سؤال · التجريبي (EXN() سؤال بوزن البلو برنت t.w، وقت D.exam.m): الأجوبة بالأخير ويتحفظ بالتلفون (MK) حتى «كمّل». */
 const MQ = () => (TH() && Array.isArray(D.mcq) ? D.mcq : []);
 const mqOf = (k) => MQ().filter((q) => !k || q.t === k);
@@ -771,14 +773,17 @@ const mqSrc = (q) => ((D.mps || {})[q.src] || {}).n || "";
 const xWhy = (x) => { const m = String(x).match(/^Handout:\s*"(.*)"$/s); return m ? `<span class="qz-hl">📄 Handout</span>${m[1].split(/\s*[•…]\s*/).filter(Boolean).map((z) => `<span class="qz-hq">${chain(z)}</span>`).join("")}` : rich(x); };
 const mqDone = (L) => { const y = st(D.id).mq || {}; return L.filter((q) => y[q.id] === 1).length; };
 const mqWrong = () => { const y = st(D.id).mq || {}; return MQ().filter((q) => y[q.id] === 0); };
+const mqRep = () => MQ().filter((q) => q.h > 1).map((q) => [q, Math.random()]).sort((a, b) => b[0].h - a[0].h || a[1] - b[1]).map((z) => z[0]);
+const repTag = (h) => (h > 1 ? `<span class="stn-tag rep">🔁 إجت ${h === 2 ? "بملفين" : `بـ<bdi dir="ltr">${h}</bdi> ملفات`}</span>` : "");
 const mqPick = (L, n = 20) => { const y = st(D.id).mq || {}, r = (q) => (y[q.id] === 0 ? 0 : y[q.id] == null ? 1 : 2);
-  return L.map((q) => [q, r(q), Math.random()]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, n).map((z) => z[0]); };
+  return L.map((q) => [q, r(q), Math.random() / (1 + 0.5 * Math.max(0, (q.h || 1) - 1))]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, n).map((z) => z[0]); };
 function mcqHome(back = home) {
   const here = () => mcqHome(back), L = MQ(), y = st(D.id).mq || {}, w = mqWrong().length;
   const srcs = Object.keys(D.mps || {}).filter((k) => L.some((q) => q.src === k));
   view(`${bar("✍️ MCQ بشكل الامتحان")}
     <p class="muted small">أسئلة السنوات من ملفاتكم — نصها مثل الملف، والجواب من الملف أو من ملزمتكم. إذا يختلف ويا الملزمة، الملزمة أصح.</p>
     <button type="button" class="pa-feat pk-c" data-go="mcqr"${tcv("📝")}><span class="pa-kick" dir="ltr">${pl(L.length, "سؤال")}</span><b>جولة 20 سؤال</b><small>من كل الأقسام · اللي غلطت بيها وما شفتها تجي أول</small><i class="pa-bar"><u style="width:${L.length ? Math.round((mqDone(L) / L.length) * 100) : 0}%"></u></i></button>
+    ${mqRep().length ? `<div class="pa-list" style="margin-top:12px">${ROW("mcqh", "🔁", "الأكثر تكراراً", `${pl(mqRep().length, "سؤال")} — نفس السؤال أو نفس الفكرة إجت بأكثر من ملف أسئلة سابقة`)}</div>` : ""}
     <h3 class="pa-h"><span>حسب القسم</span></h3>
     <div class="pa-list">${D.topics.filter((t) => mqOf(t.k).length).map((t) => { const Q = mqOf(t.k);
       return `<button type="button" class="pa-row pk-c" data-go="mcq:${esc(t.k)}"${lcv(t.k)}><span><b dir="ltr">${esc(t.n)}</b><small>${pl(Q.length, "سؤال")} · عرفت ${mqDone(Q)}</small></span><em>${I.chev}</em></button>`; }).join("")}</div>
@@ -801,10 +806,10 @@ function mcqRun(list, title, back, o = {}) {
     const it = items[i], q = it.q, show = !ex && it.pick != null, n = items.length;
     view(`${bar(title, ex ? `<span class="pxm-t" dir="ltr">${left()}</span>` : `<bdi dir="ltr">${i + 1}/${n}</bdi>`)}
       <div class="qz px-mq"><div class="bar qz-bar"><i style="width:${((i + (it.pick != null ? 1 : 0)) / n) * 100}%"></i></div>
-      <p class="muted small qz-src">${ex ? `<bdi dir="ltr">${i + 1}/${n}</bdi> · ` : ""}<span dir="ltr">${esc(LK(q.t))}</span>${!ex && mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}${q.n ? ` — سؤال ${esc(q.n)}` : ""}` : ""}</p>
+      <p class="muted small qz-src">${ex ? `<bdi dir="ltr">${i + 1}/${n}</bdi> · ` : ""}<span dir="ltr">${esc(LK(q.t))}</span>${!ex && mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}${q.n ? ` — سؤال ${esc(q.n)}` : ""}` : ""}${ex ? "" : repTag(q.h)}</p>
       <h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>
       <div class="qz-opts">${q.o.map((t, j) => `<button type="button" class="qz-o ${show ? (j === q.a ? "ok" : j === it.pick ? "bad" : "") : j === it.pick ? "sel" : ""}" data-o="${j}"${show ? " disabled" : ""}><i>${"ABCDE"[j]}</i><span dir="ltr">${esc(t)}</span></button>`).join("")}</div>
-      ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b><p class="qz-xa" dir="ltr"><b>${"ABCDE"[q.a]}) ${esc(q.o[q.a])}</b></p>${q.x ? `<p class="qz-xw" dir="ltr">${xWhy(q.x)}</p>` : ""}</div>
+      ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-id="${esc(`px.${D.id}:q:${q.id}`)}" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b><p class="qz-xa" dir="ltr"><b>${"ABCDE"[q.a]}) ${esc(q.o[q.a])}</b></p>${q.x ? `<p class="qz-xw" dir="ltr">${xWhy(q.x)}</p>` : ""}</div>
         ${(q.nt || []).map((t) => `<p class="pk-more" dir="rtl">⚠️ ${AR(t)}</p>`).join("")}` : ""}
       <div class="qz-nav"><button type="button" class="btn" id="mq-p"${i ? "" : " disabled"}>→ السابق</button>
         ${i < n - 1 ? `<button type="button" class="btn primary" id="mq-n"${!ex && it.pick == null ? " disabled" : ""}>التالي ←</button>` : `<button type="button" class="btn primary" id="mq-f"${!ex && it.pick == null ? " disabled" : ""}>إنهاء</button>`}</div></div>`, back, false, { focus: true });
