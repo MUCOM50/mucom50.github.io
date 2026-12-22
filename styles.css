@@ -6342,6 +6342,9 @@ html[data-skin=babylon] .pxapp{--muted:#6B5843;
 .pxapp .pk-xs .btn{margin-top:10px}
 /* 🔒 الاختيار: النظام الحالي لو القفل (pathx.js modeView — حسن 18/12) */
 .pxapp .pa-mode{display:grid;gap:14px;padding:10px 0 30px}
+.pxapp .pa-mer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ct) 30%,var(--line));background:var(--cs)}
+.pxapp .pa-mer b{color:var(--ct);font-size:1rem}.pxapp .pa-mer select{width:auto;min-width:9.5rem;margin:0}
+.pxapp .pk-more{margin:14px 0 4px;padding:12px 14px;border-radius:12px;border:1px dashed var(--line);background:color-mix(in srgb,var(--text) 4%,transparent);font-size:.95rem;line-height:1.7}
 .pxapp .pa-mode h2{margin:6px 0 0;font-size:1.4rem;line-height:1.4}
 .pxapp .pa-mode .pa-lede{margin:0}
 .pxapp .pa-mo{display:grid;gap:6px;text-align:right;padding:16px 16px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card,transparent);color:inherit;font:inherit;cursor:pointer;transition:border-color .2s,transform .12s}

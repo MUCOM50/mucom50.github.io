@@ -186,7 +186,23 @@ function planOf(D, ex, now = Date.now()) {
 }
 // 🗓️ النظري: أيام الخطة من المحتوى (D.plan = [[YYYY-MM-DD, [أقسام]]]) — قسم يومه فات وما انتقن ينضاف لليوم، وقبل بداية الخطة = أقسام أول يوم («ابدي من هسة»)،
 //   والأيام الفاضية لحد الامتحان مراجعة
-const planD = () => D.plan || [];   // أيام الخطة (تتبدّل حسب اختيار الطالب لمن تنضاف الخيارات)
+// 🗓️ «شلون تريد تدرس؟» (حسن 22/12: «نخلي الطالب هو يحدد… خيار هو يرتب دراسته وخيار على نظام د. محمد وخيار نظام المنصة» — م26 وافق):
+//   D.plans = {<مفتاح>: {n, s, d[[يوم، [أقسام]، علامة؟]]}} + «أرتّب بنفسي» (st.my = {قسم: يوم}) — الاختيار st.pc بالتلفون، والأقسام وقفلها تمشي على ترتيب جدوله (orderTopics)
+const planD = () => {
+  if (!D) return [];
+  const y = TH() && D.plans ? st(D.id) : {}, pc = y.pc || "";
+  if (pc === "me") { const by = {}; Object.entries(y.my || {}).forEach(([k, d]) => { if (tOf(D, k) && /^\d{4}-\d\d-\d\d$/.test(d)) (by[d] = by[d] || []).push(k); }); return Object.keys(by).sort().map((d) => [d, by[d]]); }
+  return (pc && D.plans[pc] && D.plans[pc].d) || D.plan || [];
+};
+function orderTopics() {
+  if (!TH() || !D.plans) return;
+  const first = new Map(), base = D._ord || (D._ord = D.topics.map((t) => t.k));
+  planD().forEach(([, ks], i) => (ks || []).forEach((k) => { if (!first.has(k)) first.set(k, i); }));
+  D.topics.sort((a, b) => (first.has(a.k) ? first.get(a.k) : 99) - (first.has(b.k) ? first.get(b.k) : 99) || base.indexOf(a.k) - base.indexOf(b.k));
+  D.topics.forEach((t, i) => { t.lab = i + 1; });
+}
+const planName = () => { const pc = TH() && D.plans ? st(D.id).pc : ""; return pc === "me" ? "خطتي أني" : pc && D.plans[pc] ? D.plans[pc].n : ""; };
+const pnoteOf = () => { const pc = TH() && D.plans ? st(D.id).pc : ""; return pc === "me" ? "خطتك أنت — الأيام الفاضية مراجعة" : pc && D.plans[pc] ? `حسب ${D.plans[pc].n} — ${D.plans[pc].s || ""}` : D.pnote || ""; };
 function planTh(D, ex, now) {
   const t0 = day0(now), e0 = day0(ex.at), n = Math.max(0, Math.round((e0 - t0) / DAY)), y = st(D.id), P = prog(D.id);
   const PD = planD(), dk = (d) => day0(new Date(`${d}T12:00:00`).getTime());
@@ -317,6 +333,8 @@ export async function open(id = "path1", to = "") {
   if (APP && TH()) APP.setAttribute("aria-label", cardOfD(id, D).t);
   if (!D) { R.innerHTML = `${rootBar()}<div class="empty"><p>${isOff() ? "افتحها مرة وحدة ويا نت حتى تنحفظ بتلفونك." : "المحتوى بعده ما نزل."}</p></div>`; return; }
   to = OLD[to] || to;
+  orderTopics();
+  if (TH() && D.plans && !st(D.id).pc) return planPick(to);   // 🗓️ أول فتحة: يختار شلون يدرس — ما تنعبر بلا اختيار
   if (D.crc && !D.cr && !st(D.id).lm) return modeView(to);   // 🔒 أول فتحة بعد الاختيار: النظام الحالي لو القفل — ما تنعبر بلا اختيار
   route(to);
 }
@@ -384,6 +402,8 @@ function goTo(g, here = home) {
     case "info": put(D.id, (y) => { y.info = Date.now(); }); return infoView(a || "fmt", here);
     case "plan": return planView(here);
     case "mode": return D.crc && !D.cr ? modeView("", here) : home();
+    case "pick": return TH() && D.plans ? planPick("", here) : home();
+    case "me": return TH() && D.plans ? planMe("", here) : home();
     case "lab": return okT(a) ? (lockOf(a) ? lockView(a, "lab", here) : labPage(a, here)) : home();
     case "learn": return okT(a) ? (lockOf(a) ? lockView(a, "learn", here) : learn(a, here)) : home();
     case "spot": return spotRun(spotList(a), a === "imp" ? "Spot · المهم" : a ? `Spot · ${LK(a)}` : "Spot", here, { kind: "sp" });
@@ -500,7 +520,7 @@ function todayBlock(td, x, P) {
 function studyTab() {
   const x = st(D.id), P = prog(D.id), r = ready(D, x, P), nC = D.items.filter((i) => i.s).length, nT = D.topics.reduce((a, t) => a + (t.tb || []).length, 0);
   view(`${rootBar("ادرس")}
-    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} ${TH() ? "sections" : "labs"}</p><h1>ادرس</h1><p class="pa-lede">${TH() ? "كل قسم بترتيب ملازمه: الفكرة الكبيرة، كل مفهوم أو دوا ببطاقة، وجداول المقارنة — وبعدها اختبر نفسك." : "كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك."}</p>${D.crc && !D.cr ? `<button type="button" class="pa-link pa-lm" data-go="mode">${x.lm === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي"} · بدّل</button>` : ""}</header>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} ${TH() ? "sections" : "labs"}</p><h1>ادرس</h1><p class="pa-lede">${TH() ? "كل قسم بترتيب ملازمه: الفكرة الكبيرة، كل مفهوم أو دوا ببطاقة، وجداول المقارنة — وبعدها اختبر نفسك." : "كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك."}</p>${TH() && D.plans ? `<button type="button" class="pa-link pa-lm" data-go="pick">🗓️ ${esc(planName() || "اختار جدول")} · بدّل</button>` : ""}${D.crc && !D.cr ? `<button type="button" class="pa-link pa-lm" data-go="mode">${x.lm === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي"} · بدّل</button>` : ""}</header>
     <div class="pa-index" id="pk-labs">${r.L.map((s) => labRow(s)).join("")}</div>
     <h3 class="pa-h"><span>لكل المختبرات</span></h3>
     <div class="pa-list">
@@ -688,6 +708,7 @@ function learn(k, back = () => labPage(k)) {
   $("#pk-hd", R).onchange = (e) => $("#pk-lrn", R).classList.toggle("px-hide", e.target.checked);
   const foot = () => {
     const f = $("#pk-lrnf", R), y = st(D.id), rv = !!(y.rv || {})[k]; if (!f) return;
+    if (t.more && !passed(y, k)) { f.innerHTML = `<p class="pk-more">🕓 ${esc(t.more)}</p>`; return; }   // 📚 قسم نازل نصّه (t.more): المراجعة والتأشير بعد ما يكمل
     if (crOn()) {   // 🔁 خلصت القراءة ← مراجعة ← ينفتح اللي بعده
       const ok = passed(y, k) && !(y.sk || {})[k], nq = crList(k).length;
       f.innerHTML = !rv ? `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة ${LT(t)} — راجعه</button><p class="muted small">🔁 بعد كل مختبر ${pl(nq, "سؤال")} منه ومن اللي قبله، وإذا جاوبت 70% منها ينفتح اللي بعده.</p>`
@@ -950,6 +971,37 @@ function modeView(to = "", back = null) {
   }));
 }
 
+/* ---------- 🗓️ «شلون تريد تدرس؟» (النظري — D.plans) ---------- */
+function planPick(to = "", back = null) {
+  const cur = st(D.id).pc, P = D.plans || {};
+  const days = (d) => (d || []).map(([dd, ks, f]) => { const t = new Date(`${dd}T12:00:00`); return `<li><bdi>${DAYS[t.getDay()]} ${dm(t)}</bdi> · ${(ks || []).length ? `<bdi dir="ltr">${(ks || []).map((k) => esc(LK(k))).join(" + ")}</bdi>` : f === "spare" ? "احتياط" : "مراجعة"}</li>`; }).join("");
+  view(`${back ? bar("شلون تريد تدرس؟") : rootBar("قبل ما تبدي")}<div class="pa-mode">
+    <h2>شلون تريد تدرس؟</h2>
+    <p class="pa-lede">${back ? "تكدر تبدّل وقت ما تريد — اللي قريته وراجعته يبقى مفتوح." : "اختار جدول حتى تبدي — وتكدر تبدّله بعدين من «خطتي»."} الأقسام و«راجع قبل ما تكمل» تمشي على ترتيبه.</p>
+    ${Object.entries(P).map(([k, p]) => `<button type="button" class="pa-mo${cur === k ? " on" : ""}" data-p="${esc(k)}"><b>${esc(p.n)}</b>${p.s ? `<span>${esc(p.s)}</span>` : ""}<ol>${days(p.d)}</ol></button>`).join("")}
+    <button type="button" class="pa-mo${cur === "me" ? " on" : ""}" data-p="me"><b>🗓️ أرتّب بنفسي</b><span>تختار يوم لكل قسم، والخانة تمشي على ترتيبك.</span></button>
+  </div>`, back || close, false, { focus: !back });
+  $$("[data-p]", R).forEach((b) => (b.onclick = () => {
+    const k = b.dataset.p; if (k === "me") return planMe(to, back);
+    put(D.id, (x) => { x.pc = k; x.plan = null; }); orderTopics(); toast(`✓ ${P[k].n}`, "ok");
+    back ? back() : route(to);
+  }));
+}
+function planMe(to = "", back = null) {
+  const my = st(D.id).my || {}, ex = EX && EX.x, b0 = new Date(day0(Date.now())), e0 = ex ? day0(ex.at) : 0, days = [];
+  for (let i = 0; i < 21; i++) { const t = new Date(b0.getFullYear(), b0.getMonth(), b0.getDate() + i).getTime(); if (e0 ? t >= e0 : i >= 8) break; days.push(t); }
+  const iso = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  view(`${bar("🗓️ أرتّب بنفسي")}<div class="pa-mode pa-me">
+    <p class="pa-lede">اختار يوم لكل قسم. الأيام الفاضية تصير مراجعة، والقسم اللي ما حددت يومه يبقى بالآخر.</p>
+    ${D.topics.map((t) => `<label class="pa-mer pk-c"${lcv(t.k)}><b dir="ltr">${esc(t.n)}</b><select class="os-in" data-k="${esc(t.k)}"><option value="">ما حددت</option>${days.map((d) => `<option value="${iso(d)}"${my[t.k] === iso(d) ? " selected" : ""}>${DAYS[new Date(d).getDay()]} ${dm(d)}</option>`).join("")}</select></label>`).join("")}
+    <button type="button" class="btn primary block" id="pa-mesv">✓ احفظ خطتي</button></div>`, back || (() => planPick(to)), false, {});
+  $("#pa-mesv", R).onclick = () => {
+    const m = {}; $$("select[data-k]", R).forEach((x) => { if (x.value) m[x.dataset.k] = x.value; });
+    put(D.id, (x) => { x.pc = "me"; x.my = m; x.plan = null; }); orderTopics(); toast("✓ خطتك انحفظت", "ok");
+    back ? back() : route(to);
+  };
+}
+
 /* ---------- 📚 ملفات من الطلاب (D.xf — حسن 18/12: «ملف مسويه الطلاب… ارفعه لخانة امتحان الامراض») ---------- */
 // الـ PDF مشفّر بالمستودع العام (__/c/xf/<id>.bin، tools/exam/xfile.py) ومفتاحه بالحزمة (يقراها المقبولين بس) — ينفتح بـ«دفتري» وينحفظ بالتلفون
 const ub64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
@@ -1055,7 +1107,7 @@ function planView(back = home) {
     return `<section class="px-day ${i === 0 ? "now" : ""} ${dd.kind}"><header><b>${lbl}</b><small>${dn <= 1 ? `${DAYS[new Date(dd.t).getDay()]} ` : ""}<bdi dir="ltr">${dm(dd.t)}</bdi></small><em>${tag}</em></header>${body}</section>`;
   };
   view(`${bar("🗓️ خطتي لحد الامتحان")}
-    <div class="px-plh"><p>الامتحان <b>${whenTxt(ex)}</b></p><small>${Pl.n ? `عندك ${Pl.n === 1 ? "يوم واحد" : pl(Pl.n, "يوم")} دراسة قبله` : "الامتحان اليوم"} · الخطة تتعدّل وحدها كل يوم على اللي باقي</small>${TH() && D.pnote ? `<small>${esc(D.pnote)}</small>` : ""}</div>
+    <div class="px-plh"><p>الامتحان <b>${whenTxt(ex)}</b></p><small>${Pl.n ? `عندك ${Pl.n === 1 ? "يوم واحد" : pl(Pl.n, "يوم")} دراسة قبله` : "الامتحان اليوم"} · الخطة تتعدّل وحدها كل يوم على اللي باقي</small>${TH() && pnoteOf() ? `<small>${esc(pnoteOf())}</small>` : ""}${TH() && D.plans ? `<button type="button" class="pa-link" data-go="pick">🔁 بدّل الجدول${st(D.id).pc === "me" ? "" : " أو رتّبه بنفسك"}</button>` : ""}</div>
     ${Pl.days.map(card).join("")}
     ${mastered.length ? `<p class="px-mst">✓ متقن: ${mastered.map((s) => `${LT(s)}`).join(" · ")}</p>` : ""}
     <p class="stn-note">${TH() ? "«متقن» = 80% وأكثر: قريته، فهمت بطاقاته، وعرفتها بـ«شنو هذا؟». كل قسم بيومه من خطتك، واللي يفوت يومه وما انتقن ينتقل ليوم الاحتياط (أو لليوم إذا ماكو)، وآخر الأيام للمراجعة." : "«متقن» = 80% وأكثر: قريته، فهمت حالاته، وعرفت صوره وأسئلته. المختبرات الباقية تتوزّع حسب حجمها، وآخر يوم قبل الامتحان للمراجعة والتجريبي."}</p>`, back);

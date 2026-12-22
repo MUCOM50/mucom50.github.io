@@ -2144,13 +2144,14 @@ def th_trial(d1, d2):
             "card": {"i": "💊", "b": "💊 Trial theory exam", "h": "Trial النظري", "w": "Trial 80 MCQ", "t": "Trial خانة النظري", "s": "Trial sub", "et": "Trial theory box", "es": "Trial theory sub"},
             "exam": {"n": 80, "opt": 5, "min": 120, "marks": 20, "neg": 0}, "lc": {"ta": "cell", "tb": "infl", "tc": "hemo"}, "find": ["trial"],
             "plan": [[d1, ["ta"]], [d2, ["tb", "tc"]]],
+            "plans": {"pa": {"n": "Trial plan A", "s": "Trial A", "d": [[d1, ["ta"]], [d2, ["tb", "tc"]]]}, "pb": {"n": "Trial plan B", "s": "Trial B", "d": [[d1, ["tb"]], [d2, ["ta", "tc"]]]}},
             "topics": [{"k": "ta", "n": "Trial alpha", "h": 0, "lab": 1, "w": 12, "re": "trial alpha", "ov": "Trial overview alpha.", "ki": [["Trial term", "Trial meaning."]],
                         "sec": [["Trial part", ["a1", "a2", "a3", "a4"]]], "lk": [["a1", "a2"]], "tb": [{"t": "Trial compare", "c": ["Feature", "Trial A", "Trial B"], "r": [["Trial row", "Trial one", "Trial two"]]}]},
-                       {"k": "tb", "n": "Trial beta", "h": 0, "lab": 2, "w": 20, "re": "trial beta"}, {"k": "tc", "n": "Trial gamma", "h": 0, "lab": 3, "w": 8, "re": "trial gamma"}],
+                       {"k": "tb", "n": "Trial beta", "h": 0, "lab": 2, "w": 20, "re": "trial beta", "more": "Trial more — the rest comes later"}, {"k": "tc", "n": "Trial gamma", "h": 0, "lab": 3, "w": 8, "re": "trial gamma"}],
             "items": [{"id": f"{k}{n}", "t": t, "n": f"Trial drug {k}{n}", "i": f"Trial clue for {k}{n}.", "d": f"Trial definition {k}{n}.", "moa": f"Trial MoA {k}{n}.",
                        "u": [f"Trial use {k}{n} one", f"Trial use {k}{n} two"], "x": [f"Trial point {k}{n}"], "tr": f"Trial trap {k}{n}.", "pg": f"Trial p{n}"} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 5)]}
 
-@journey("pxth", "📚 المادة النظرية بوضع الامتحان (kind mcq): بطاقة الرئيسية باسم الخانة ← الخانة بأسماء الأقسام (ولا «Lab N» ولا «مختبر») والجاهزية بوزن البلو برنت ← «اليوم» من خطة المحتوى ← قسم بعده ما نزل = «🕓 ينزل قبل يومه» (ما ينفتح) ← اقرأ القسم: حقول المادة (القائمة نقاط) بلا الوصف ← «راجع» يفتح القسم اللي بعده ← «اختبر» بلا Short essay (MCQ 🕓) ← «امتحن»: التجريبي 🕓 والبلو برنت")
+@journey("pxth", "📚 المادة النظرية بوضع الامتحان (kind mcq): بطاقة الرئيسية باسم الخانة ← 🗓️ «شلون تريد تدرس؟» أول فتحة (جدولين + «أرتّب بنفسي»، ما تنعبر بلا اختيار) ← الخانة بأسماء الأقسام (ولا «Lab N» ولا «مختبر») والجاهزية بوزن البلو برنت ← «اليوم» من خطة المحتوى ← قسم بعده ما نزل = «🕓 ينزل قبل يومه» (ما ينفتح) ← اقرأ القسم: حقول المادة (القائمة نقاط) بلا الوصف ← «راجع» يفتح القسم اللي بعده ← «اختبر» بلا Short essay (MCQ 🕓) ← «امتحن»: التجريبي 🕓 والبلو برنت ← تبديل الجدول و«أرتّب بنفسي» ← قسم نازل نصّه (more) = ملاحظة مكان «خلصت قراءة»")
 def j_pxth(B, ctx):
     t0 = datetime.now(BG); d1, d2, d5 = (t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d"), (t0 + timedelta(days=5)).strftime("%Y-%m-%d"))
     X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Theory Exam", "start": d5, "end": d5, "all": True, "s": 9, "e": 11}]}
@@ -2161,7 +2162,9 @@ def j_pxth(B, ctx):
     p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
     p.wait("document.querySelector('#pxcard .pk-card') && document.querySelectorAll('#pxcard .pk-cl i').length === 3", 12, "بطاقة الخانة النظرية ما طلعت بالرئيسية (بالأقسام الثلاثة)")
     if "Trial theory exam" not in p.text("#pxcard .px-badge") or "الأمراض" in p.text("#pxcard"): raise TrialError("بطاقة الرئيسية مو باسم الخانة من المحتوى")
-    p.click("#pxcard .pk-card", "بطاقة الخانة"); p.wait(f"document.querySelector('{A} .pa-mast .pa-kick')", 12, "الخانة ما انفتحت")
+    p.click("#pxcard .pk-card", "بطاقة الخانة"); p.wait(f"document.querySelectorAll('{A} [data-p]').length === 3", 12, "«شلون تريد تدرس؟» ما طلعت أول فتحة (جدولين + أرتّب بنفسي)")
+    if p.js(f"!document.querySelector('{A}').classList.contains('focus')"): raise TrialError("شاشة اختيار الجدول طلعت ويّا التبويبات (لازم ما تنعبر بلا اختيار)")
+    p.shot("th_pick"); p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} .pa-mast .pa-kick')", 12, "الخانة ما انفتحت بعد الاختيار")
     def plain_ok(where):   # ولا «Lab N» ولا «مختبر» بالخانة النظرية
         t = p.text(A) or ""
         if re.search(r"\bLab \d", t) or "مختبر" in t: raise TrialError(f"{where}: بقت «Lab N» أو «مختبر» بالنظري")
@@ -2202,6 +2205,22 @@ def j_pxth(B, ctx):
     bp = p.js(f"[...document.querySelectorAll('{A} #pk-bp .pa-row b')].map((b) => b.textContent)")
     if len(bp) != 3 or "Trial beta" not in bp[0]: raise TrialError(f"البلو برنت مو مرتب بالوزن: {bp}")
     plain_ok("تفاصيل الامتحان"); p.shot("th_info")
+    # 🗓️ تبديل الجدول: B يقدّم Trial beta (والقسم اللي انراجع يبقى مفتوح) · «أرتّب بنفسي» = الترتيب على الأيام اللي اختارها
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'study'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-go=\"pick\"]')", 8, "سطر «بدّل» الجدول ما طلع بـ«ادرس»")
+    p.click(f'{A} [data-go="pick"]', "«بدّل»"); p.click(f'{A} [data-p="pb"]', "«Trial plan B»")
+    p.wait(f"document.querySelectorAll('{A} #pk-labs .pa-lab').length === 3", 8, "«ادرس» ما رجعت بعد التبديل")
+    st = p.js(f"[...document.querySelectorAll('{A} #pk-labs .pa-lab')].map((b) => (b.querySelector('b') || {{}}).textContent + (b.textContent.includes('🔒') ? ' 🔒' : ''))")
+    if st[:2] != ["Trial beta", "Trial alpha"]: raise TrialError(f"الترتيب ما مشى على الجدول B (أو القسم المراجَع انقفل): {st}")
+    p.click(f'{A} [data-go="pick"]', "«بدّل»"); p.click(f'{A} [data-p="me"]', "«أرتّب بنفسي»"); p.wait(f"document.querySelectorAll('{A} select[data-k]').length === 3", 6, "أيام «أرتّب بنفسي» ما طلعت")
+    p.js(f"""(() => {{ const S = (k, i) => {{ const s = document.querySelector('{A} select[data-k="' + k + '"]'); s.selectedIndex = i; }}; S('tc', 1); S('ta', 2); S('tb', 3); return 1; }})()""")
+    p.shot("th_me"); p.click(f"{A} #pa-mesv", "«احفظ خطتي»")
+    p.wait(f"document.querySelectorAll('{A} #pk-labs .pa-lab').length === 3", 8, "«ادرس» ما رجعت بعد «احفظ خطتي»")
+    st = p.js(f"[...document.querySelectorAll('{A} #pk-labs .pa-lab b')].map((b) => b.textContent)")
+    if st != ["Trial gamma", "Trial alpha", "Trial beta"]: raise TrialError(f"«أرتّب بنفسي» ما مشى على الأيام: {st}")
+    # 🕓 قسم نازل نصّه (t.more): الملاحظة مكان «✓ خلصت قراءة» — المراجعة بعد ما يكمل
+    p.click(f'{A} #pk-labs [data-go="lab:tb"]', "Trial beta"); p.wait(f"document.querySelector('{A} .pa-labh')", 8, "صفحة Trial beta ما انفتحت")
+    p.click(f'{A} [data-go="learn:tb"]', "«اقرأ القسم» Trial beta"); p.wait(f"document.querySelector('{A} #pk-lrnf .pk-more')", 8, "ملاحظة القسم النازل نصّه (more) ما طلعت")
+    if "Trial more" not in p.text(f"{A} #pk-lrnf") or p.js(f"!!document.querySelector('{A} #pk-rv')"): raise TrialError("قسم نازل نصّه: «✓ خلصت قراءة» طلع قبل ما يكمل")
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
     p.errors("المادة النظرية")
 

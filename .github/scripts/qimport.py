@@ -197,8 +197,8 @@ if PX:
         and isinstance(t.get("ki", []), list) and len(t.get("ki", [])) <= 12 and all(isinstance(x, list) and len(x) == 2 and _s(x[0], 80) and _s(x[1], 600) for x in t.get("ki", [])) \
         and isinstance(t.get("sec", []), list) and len(t.get("sec", [])) <= 10 and all(isinstance(x, list) and len(x) == 2 and _s(x[0], 80) and _ids(x[1]) for x in t.get("sec", [])) \
         and isinstance(t.get("tb", []), list) and len(t.get("tb", [])) <= (24 if THX else 8) and all(okTb(b) for b in t.get("tb", [])) \
-        and (t.get("w") is None or (isinstance(t["w"], int) and 0 <= t["w"] <= 200)) and _s(t.get("ask", ""), 80) and _s(t.get("bn", ""), 120) \
-        and isinstance(t.get("lk", []), list) and len(t.get("lk", [])) <= 12 and all(_ids(x) and len(x) == 2 for x in t.get("lk", []))
+        and (t.get("w") is None or (isinstance(t["w"], int) and 0 <= t["w"] <= 200)) and _s(t.get("ask", ""), 80) and _s(t.get("bn", ""), 120) and _s(t.get("more", ""), 200) \
+        and isinstance(t.get("lk", []), list) and len(t.get("lk", [])) <= (24 if THX else 12) and all(_ids(x) and len(x) == 2 for x in t.get("lk", []))
     _sl = lambda v: (isinstance(v, str) and len(v) <= 1500) or (THX and isinstance(v, list) and len(v) <= 14 and all(_s(z, 400) and z for z in v))   # نص، أو قائمة (النظري)
     okQ = lambda q: isinstance(q, list) and 3 <= len(q) <= 4 and all(isinstance(z, str) and 0 < len(z) <= 1500 for z in q[:3])
     okI = lambda x: isinstance(x, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(x.get("id") or "")) and isinstance(x.get("n"), str) and 0 < len(x["n"]) <= 120 \
