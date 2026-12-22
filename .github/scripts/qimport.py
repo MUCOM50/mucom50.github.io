@@ -230,9 +230,16 @@ if PX:
             _j = lambda v, n: len(json.dumps(v, ensure_ascii=False)) <= n
             for k, n in (("ctx", 80), ("skm", 30), ("subj", 40), ("ask", 80), ("foot", 300), ("pnote", 200)):
                 if _s(PX.get(k), n): doc[k] = PX[k]
-            for k, n in (("fld", 1200), ("mast", 800), ("card", 1200), ("plan", 1200), ("exam", 300), ("lc", 600), ("find", 400), ("lec", 200), ("sh", 2000), ("plans", 3000), ("mcq", 400000)):
+            for k, n in (("fld", 1200), ("mast", 800), ("card", 1200), ("plan", 1200), ("exam", 300), ("lc", 600), ("find", 400), ("lec", 200), ("sh", 2000), ("plans", 3000), ("mcq", 400000), ("mps", 2000)):
                 if isinstance(PX.get(k), (dict, list)) and _j(PX[k], n): doc[k] = PX[k]
             doc["kind"] = "mcq"
+            # ✍️ MCQ (📚 الدراسة 22/12): كل سؤال {id, t قسم، q, o[2–5], a, x?, nt[]?, src, n} — اللي مو سليم ما ينكتب (الباقي يبقى)
+            _okM = lambda q: isinstance(q, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(q.get("id") or "")) and q.get("t") in {t["k"] for t in T} and _s(q.get("q"), 1500) and q.get("q") \
+                and isinstance(q.get("o"), list) and 2 <= len(q["o"]) <= 5 and all(_s(z, 400) and z for z in q["o"]) and isinstance(q.get("a"), int) and 0 <= q["a"] < len(q["o"]) \
+                and _s(q.get("x", ""), 600) and isinstance(q.get("nt", []), list) and len(q.get("nt", [])) <= 3 and all(_s(z, 400) for z in q.get("nt", [])) and _s(q.get("src", ""), 12) and _s(str(q.get("n", "")), 12)
+            if "mcq" in doc and not (isinstance(doc["mcq"], list) and all(_okM(q) for q in doc["mcq"]) and len({q["id"] for q in doc["mcq"]}) == len(doc["mcq"])):
+                print("✍️ أسئلة MCQ مو سليمة — ما انكتبت (باقي الخانة انكتب)"); doc.pop("mcq")
+            if "mcq" in doc: print(f"✍️ MCQ: {len(doc['mcq'])} سؤال")
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             old = db.document(f"qbank/_px_{pid}").get().to_dict() or {}   # 📚 ملفات الطلاب واختيار القفل (xf · crc) يبقون من استيراد لاستيراد

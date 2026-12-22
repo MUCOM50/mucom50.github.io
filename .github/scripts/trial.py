@@ -2229,6 +2229,57 @@ def j_pxth(B, ctx):
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
     p.errors("المادة النظرية")
 
+@journey("pxmq", "✍️ MCQ بشكل الامتحان (النظري): «اختبر» ← «MCQ بشكل الامتحان» ← حسب القسم (تدريب: الجواب والشرح بعد كل سؤال، الغلط بدفتر أغلاطي) ← حسب الملف ← «اللي غلطت بيها» ← صفحة القسم: «MCQ القسم» ← «امتحن»: التجريبي (الوقت، بلا أجوبة لحد التسليم، النتيجة بكل قسم والفاتتك) ← «كمّل» بعد الطلعة")
+def j_pxmq(B, ctx):
+    t0 = datetime.now(BG); d1, d2, d5 = (t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d"), (t0 + timedelta(days=5)).strftime("%Y-%m-%d"))
+    X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Theory Exam", "start": d5, "end": d5, "all": True, "s": 9, "e": 11}]}
+    p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
+    login(p, "student"); D0 = th_trial(d1, d2); A = "#pxapp"
+    D0["mcq"] = [{"id": f"m{k}{n}", "t": t, "q": f"Trial MCQ {k}{n}?", "o": [f"Trial right {k}{n}", f"Trial wrong {k}{n}", "Trial other"], "a": 0, "src": "ty" if n % 2 else "tz", "n": str(n),
+                  **({"x": f"Trial why {k}{n}"} if n == 1 else {}), **({"nt": [f"Trial note {k}{n}"]} if n == 2 else {})} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 4)]
+    D0["mps"] = {"ty": {"n": "Trial file Y", "d": "Trial Y"}, "tz": {"n": "Trial file Z"}}
+    seed(p, "qbank/_px_th1", D0)
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
+    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} .pa-mast')", 12, "الخانة ما انفتحت بعد الاختيار")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'test'); return 1; })()")
+    p.wait(f"document.querySelector('{A} [data-go=\"mcq\"]')", 12, "سطر «MCQ بشكل الامتحان» ما طلع بـ«اختبر»")
+    p.click(f'{A} [data-go="mcq"]', "«MCQ بشكل الامتحان»"); p.wait(f"document.querySelector('{A} [data-go=\"mcq:ta\"]') && document.querySelector('{A} [data-go=\"mcqs:ty\"]')", 8, "صفحة MCQ ناقصة (حسب القسم/الملف)")
+    p.shot("mq_home"); p.click(f'{A} [data-go="mcq:ta"]', "MCQ Trial alpha"); p.wait(f"document.querySelector('{A} .px-mq .qz-o')", 8, "جلسة MCQ ما انفتحت")
+    for _ in range(3):
+        q = p.text(f"{A} .qz-q"); n = q.strip().rstrip("?").split()[-1]
+        p.js(f"[...document.querySelectorAll('{A} .qz-o')].find((b) => b.textContent.includes('Trial wrong')).click(); 1")
+        p.wait(f"document.querySelector('{A} .qz-x')", 6, "الجواب ما بيّن بعد الاختيار (تدريب)")
+        if "Trial right" not in p.text(f"{A} .qz-x") or not p.js(f"!!document.querySelector('{A} .qz-o.ok') && !!document.querySelector('{A} .qz-o.bad')"): raise TrialError("التدريب ما بيّن الصح والغلط")
+        if n.endswith("1") and "Trial why" not in p.text(f"{A} .qz-x"): raise TrialError("شرح السؤال (x) ما طلع")
+        if n.endswith("2") and "Trial note" not in p.text(f"{A} .px-mq"): raise TrialError("ملاحظة الملزمة (nt) ما طلعت")
+        if not p.js(f"!!document.querySelector('{A} .qz-x[data-eli]')"): raise TrialError("🧒 ما إله مكان على شرح السؤال")
+        p.js(f"(document.querySelector('{A} #mq-n') || document.querySelector('{A} #mq-f')).click(); 1"); p.pump(0.3)
+    p.wait(f"document.querySelector('{A} .qz-end')", 6, "نهاية الجولة ما طلعت")
+    if "0/3" not in p.text(f"{A} .qz-end"): raise TrialError(f"النتيجة غلط: {p.text(A + ' .qz-end')[:80]}")
+    mb = p.js("(async () => (await import('/js/mistakes.js')).counts('trialth').all || 0)()")
+    if not mb: raise TrialError("الغلط ما انضاف لدفتر أغلاطي")
+    p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"mcqw\"]')", 8, "«اللي غلطت بيها» ما طلعت بعد الغلط")
+    p.click(f'{A} [data-go="mcqs:tz"]', "Trial file Z"); p.wait(f"document.querySelector('{A} .px-mq .qz-src')", 8, "جلسة الملف ما انفتحت")
+    if "Trial file Z" not in p.text(f"{A} .qz-src"): raise TrialError("اسم الملف ما طلع بالسؤال")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'lab:ta'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-go=\"mcq:ta\"]')", 8, "«MCQ القسم» ما طلع بصفحة القسم")
+    # 🏛️ التجريبي: بلا أجوبة لحد التسليم، الوقت، النتيجة بكل قسم
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'exam'); return 1; })()"); p.wait(f"document.querySelector('{A} .pa-cta[data-go=\"mock\"]')", 8, "زر التجريبي ما انفتح بـ«امتحن»")
+    p.click(f'{A} .pa-cta[data-go="mock"]', "«امتحان تجريبي»"); p.wait(f"document.querySelector('{A} .stn-bar .pxm-t') && document.querySelector('{A} .px-mq .qz-o')", 8, "التجريبي ما انفتح بالوقت")
+    nq = int(p.text(f"{A} .qz-src").split("/")[1].split()[0])
+    if nq != 6: raise TrialError(f"التجريبي ما أخذ كل الأسئلة المتوفرة: {nq}")
+    p.js(f"document.querySelector('{A} .qz-o').click(); 1"); p.pump(0.3)
+    if p.js(f"!!document.querySelector('{A} .qz-x') || !!document.querySelector('{A} .qz-o.ok')"): raise TrialError("التجريبي كشف الجواب قبل التسليم")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'exam'); return 1; })()"); p.wait(f"document.querySelector('{A} .pa-cta[data-go=\"mock\"]')", 8, "«امتحن» ما رجعت")
+    if "كمّل" not in p.text(f"{A} .pa-cta"): raise TrialError("بعد الطلعة من التجريبي ما طلع «كمّل»")
+    p.click(f'{A} .pa-cta[data-go="mock"]', "«كمّل»"); p.wait(f"document.querySelector('{A} .qz-o.sel')", 8, "«كمّل» ما رجّع الجواب المحفوظ")
+    for _ in range(nq - 1):
+        p.js(f"document.querySelector('{A} #mq-n').click(); 1"); p.pump(0.2)
+    p.js(f"document.querySelector('{A} #mq-f').click(); 1"); p.pump(0.2); p.js(f"document.querySelector('{A} #mq-f') && document.querySelector('{A} #mq-f').click(); 1")
+    p.wait(f"document.querySelector('{A} .qz-end')", 6, "تسليم التجريبي ما طلّع النتيجة"); p.shot("mq_mock_end")
+    if p.js(f"document.querySelectorAll('{A} .px-mq .pa-row').length") < 2: raise TrialError("نتيجة التجريبي ما بيها كل قسم")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    p.errors("MCQ النظري")
+
 @journey("fs", "⛶ الشاشة الكاملة (أصغر تجربة: أماكن القراءة): خانة الامتحان ← الزر بالشريط ← الشريط والتبويبات تختفي والزر الصغير يطلع (✏️ منه يفتح الورقة) ← خروج يرجّعها · سد الخانة وهي كاملة يطلّع منها · وضع الدراسة ← الشريط يختفي ← خروج · «دفتري» ← الشريط يختفي والأدوات تبقى والزر الصغير تحت ← خروج")
 def j_fs(B, ctx):
     p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"

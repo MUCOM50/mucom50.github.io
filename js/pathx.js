@@ -226,6 +226,7 @@ function labTask(D, k, x, P) {
   if (!s.rv) return { t: TH() ? `📖 اقرأ ${L}` : `📖 اقرأ ${L}: ${s.name}`, go: `learn:${k}` };
   if (s.ns && s.ks / s.ns < 0.7) return { t: TH() ? `🎯 شنو هذا؟ — ${L}` : `🔬 اختبر نفسك بصور ${L}`, go: `spot:${k}` };
   if (s.ne && s.ke / s.ne < 0.6) return { t: `✍️ Short essay ${L}`, go: `essay:${k}` };
+  { const M0 = mqOf(k); if (M0.length && mqDone(M0) < M0.length * 0.6) return { t: `✍️ MCQ ${L}: أسئلة السنوات`, go: `mcq:${k}` }; }
   const Q = PAST(D).filter((q) => q.t === k); if (Q.length && Q.filter((q) => (x.pq || {})[q.id]).length < Q.length * 0.6) return { t: `⭐ Commons ${L}: أسئلة السنوات`, go: `com:${k}` };
   if (s.nu < s.n * 0.7) return { t: `🃏 بطاقات ${L}`, go: `cards:${k}` };
   return null;
@@ -253,7 +254,7 @@ function nextOf(D, x, P, ex, now = Date.now()) {
   }
   const s = ready(D, x, P).L.find((q) => q.m < MASTER && !soon(q.k));
   if (s) return labTask(D, s.k, x, P) || { t: `ادرس ${LT(s)}`, go: `lab:${s.k}` };
-  return MOK() ? { t: "🏛️ امتحان تجريبي بالقاعة", go: "mock" } : { t: "🔁 راجع أغلاطك", go: "wrong" };
+  return MOK() ? { t: TH(D) ? "🏛️ امتحان تجريبي كامل" : "🏛️ امتحان تجريبي بالقاعة", go: "mock" } : { t: "🔁 راجع أغلاطك", go: "wrong" };
 }
 
 /* ---------- الامتحان (الموعد والمادة) ---------- */
@@ -420,6 +421,10 @@ function goTo(g, here = home) {
     case "find": return findView(here);
     case "com": put(D.id, (y) => { y.pqAt = Date.now(); }); return comView(okT(a) ? a : "", here);
     case "sq": return okT(a) && SQ(tOf(D, a)).length ? sqView(a, here) : home();
+    case "mcq": return !MQ().length ? toast("🕓 أسئلة MCQ بعدها") : a && okT(a) ? mcqRun(mqPick(mqOf(a), 20), `✍️ MCQ · ${LK(a)}`, here) : mcqHome(here);
+    case "mcqr": return mcqRun(mqPick(MQ(), 20), "✍️ جولة MCQ", here);
+    case "mcqs": return mcqRun(MQ().filter((q) => q.src === a), `📜 ${((D.mps || {})[a] || {}).n || "أسئلة السنوات"}`, here);
+    case "mcqw": return mcqRun(mqWrong(), "🔁 اللي غلطت بيها", here);
     case "more": return moreView(here);
     case "pql": return pastList(okT(a) ? a : "", here);
     case "pqr": { const it = a[0] === "@" ? byId(D, a.slice(1)) : null, k2 = okT(a) ? a : "";
@@ -571,7 +576,7 @@ function testTh() {
     <button type="button" class="pa-feat pk-c" data-go="spot"${tcv("🔬")}><span class="pa-kick" dir="ltr">Recall</span><b>شنو هذا؟</b><small>${IN(nS)} · الوصف ← تتذكّر الاسم ← تكشف · جولات من 20</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
     <div class="pa-list">
       ${hasCom() ? ROW("com", "⭐", "Commons", PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + الشائع` : "الشائع", "pa-hot") : ""}
-      ${STEP("disabled", "✍️", "MCQ بشكل الامتحان", "تنزل بعد ما ندرس أسئلة السنوات — بنفس نمطها", "🕓")}
+      ${MQ().length ? ROW("mcq", "✍️", "MCQ بشكل الامتحان", `${pl(MQ().length, "سؤال")} سنوات · عرفت ${mqDone(MQ())}`, "pa-hot") : STEP("disabled", "✍️", "MCQ بشكل الامتحان", "تنزل بعد ما ندرس أسئلة السنوات — بنفس نمطها", "🕓")}
       ${ROW("more", "⚡", "تمارين سريعة", `بطاقات · جولة 5 دقايق${nL ? " · «هاي لو هاي؟»" : ""}`)}
     </div>
     <h3 class="pa-h"><span>راجع</span></h3>
@@ -588,7 +593,7 @@ function examTab() {
   view(`${rootBar("امتحن")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🏛️")}>The exam</p><h1>امتحن</h1>
       ${ex ? `<div class="pa-when"><div><b>${whenTxt(ex)}</b><small>${D.mast && D.mast.s ? esc(D.mast.s) : "المكان يتحدد لاحقاً · 12 سؤال على الداتا شو"}</small></div>${cdNum(ex)}</div>` : `<p class="pa-lede">موعد الامتحان بعده ما نزل بالجدول.</p>`}</header>
-    ${!MOK() ? `<button type="button" class="pa-cta" disabled><span class="pa-kick" dir="ltr">Mock exam · ${EXN()} MCQ</span><b>امتحان تجريبي كامل</b><small>🕓 ينزل ويا أسئلة MCQ: ${EXN()} سؤال بتوزيع البلو برنت ووقت الامتحان، والنتيجة تبين بأي قسم راحت الدرجات</small><i>${I.exam}</i></button>` : `<button type="button" class="pa-cta" data-go="mock"><span class="pa-kick" dir="ltr">Mock exam · 3D hall</span><b>${go ? "كمّل امتحانك التجريبي" : "امتحان تجريبي بالقاعة"}</b><small>${go ? "بالقاعة — وقته يمشي من بديت" : "كأنك بالقاعة والسؤال على الداتا شو: 12 سؤال بنص ساعة، وبالأخير الأجوبة النموذجية و«صحّحلي»"}</small><i>${I.exam}</i></button>`}
+    ${!MOK() ? `<button type="button" class="pa-cta" disabled><span class="pa-kick" dir="ltr">Mock exam · ${EXN()} MCQ</span><b>امتحان تجريبي كامل</b><small>🕓 ينزل ويا أسئلة MCQ: ${EXN()} سؤال بتوزيع البلو برنت ووقت الامتحان، والنتيجة تبين بأي قسم راحت الدرجات</small><i>${I.exam}</i></button>` : TH() ? `<button type="button" class="pa-cta" data-go="mock"><span class="pa-kick" dir="ltr">Mock exam · ${EXN()} MCQ</span><b>${go ? "كمّل امتحانك التجريبي" : "امتحان تجريبي كامل"}</b><small>${go ? "وقته يمشي من بديت" : `${EXN()} سؤال بتوزيع البلو برنت و${((D.exam || {}).min) || 120} دقيقة — الأجوبة والنتيجة بكل قسم بالأخير`}</small><i>${I.exam}</i></button>` : `<button type="button" class="pa-cta" data-go="mock"><span class="pa-kick" dir="ltr">Mock exam · 3D hall</span><b>${go ? "كمّل امتحانك التجريبي" : "امتحان تجريبي بالقاعة"}</b><small>${go ? "بالقاعة — وقته يمشي من بديت" : "كأنك بالقاعة والسؤال على الداتا شو: 12 سؤال بنص ساعة، وبالأخير الأجوبة النموذجية و«صحّحلي»"}</small><i>${I.exam}</i></button>`}
     <div class="pa-list">
       ${Pl && !Pl.over ? ROW("plan", "🗓️", "خطتي لحد الامتحان", esc(teaser)) : ""}
       ${ROW("info:fmt", "📝", "تفاصيل الامتحان", `الموعد · شكل الامتحان · ${TH() ? "البلو برنت" : "شلون تجاوب"} · المادة (${pl(D.topics.length, "مختبر")})`)}
@@ -613,6 +618,7 @@ function labPage(k, back = studyTab) {
       ${STEP(`data-go="learn:${k}"`, "📖", "اقرأ المختبر", `الفكرة الكبيرة + ${IN(s.n)} بترتيب الملزمة${nT ? ` + ${pl(nT, "جدول")}` : ""}`, s.rv ? "✓" : "", s.rv ? "" : "hot")}
       ${s.ns ? STEP(`data-go="spot:${k}"`, "🔬", TH() ? "شنو هذا؟ — اختبرني بالوصف" : "اختبرني بالصور", `عرفت ${s.ks} من ${s.ns} · اللي ما عرفتها تجي أول`, s.ks === s.ns ? "✓" : "") : ""}
       ${s.ne ? STEP(`data-go="essay:${k}"`, "✍️", "Short essay المختبر", `عرفت ${s.ke} من ${s.ne} حالة`) : ""}
+      ${mqOf(k).length ? STEP(`data-go="mcq:${k}"`, "📝", "MCQ القسم", `${pl(mqOf(k).length, "سؤال")} سنوات · عرفت ${mqDone(mqOf(k))}`) : ""}
       ${SQ(t).length ? STEP(`data-go="sq:${k}"`, "📄", "حل من المصادر", SQ(t).map((q) => `<bdi dir="ltr">${esc(q.b)}</bdi>${q.n ? ` · ${pl(q.n, "سؤال")}` : ""}`).join(" · ")) : ""}
       ${nPq || nC2 ? STEP(`data-go="com:${k}"`, "⭐", "Commons المختبر", [nPq ? `${pl(nPq, "سؤال")} سنوات · حليت ${dPq}` : "", nC2 ? `${IN(nC2)} شائعة` : ""].filter(Boolean).join(" · "), nPq && dPq === nPq ? "✓" : "", nPq && !dPq ? "hot" : "") : ""}
     </div>
@@ -740,6 +746,89 @@ function jumpBar(t, secs) {
 function bindJump(el) { $$("[data-j]", el).forEach((b) => (b.onclick = () => { const a = $("#" + b.dataset.j, el); if (a) a.scrollIntoView({ block: "start", behavior: "smooth" }); })); }
 
 /* ---------- ⭐ المهم بس (Commons) ---------- */
+/* ---------- ✍️ MCQ بشكل الامتحان (النظري، 📚 الدراسة 22/12): D.mcq = [{id, t قسم, q, o[], a, x?, nt[]?, src, n}] · D.mps = {src: {n اسم, d وصف}}
+   أسئلة السنوات من ملفات الطلاب: نصها مثل الملف (تصحيح إملاء بس) والجواب من الملف أو من الملزمة (م16)؛ الخيارات بترتيب الملف (بلا خلط: «All of the above»).
+   التدريب: الجواب يبين بعد كل سؤال · التجريبي (EXN() سؤال بوزن البلو برنت t.w، وقت D.exam.m): الأجوبة بالأخير ويتحفظ بالتلفون (MK) حتى «كمّل». */
+const MQ = () => (TH() && Array.isArray(D.mcq) ? D.mcq : []);
+const mqOf = (k) => MQ().filter((q) => !k || q.t === k);
+const mqSrc = (q) => ((D.mps || {})[q.src] || {}).n || "";
+const mqDone = (L) => { const y = st(D.id).mq || {}; return L.filter((q) => y[q.id] === 1).length; };
+const mqWrong = () => { const y = st(D.id).mq || {}; return MQ().filter((q) => y[q.id] === 0); };
+const mqPick = (L, n = 20) => { const y = st(D.id).mq || {}, r = (q) => (y[q.id] === 0 ? 0 : y[q.id] == null ? 1 : 2);
+  return L.map((q) => [q, r(q), Math.random()]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, n).map((z) => z[0]); };
+function mcqHome(back = home) {
+  const here = () => mcqHome(back), L = MQ(), y = st(D.id).mq || {}, w = mqWrong().length;
+  const srcs = Object.keys(D.mps || {}).filter((k) => L.some((q) => q.src === k));
+  view(`${bar("✍️ MCQ بشكل الامتحان")}
+    <p class="muted small">أسئلة السنوات من ملفاتكم — نصها مثل الملف، والجواب من الملف أو من ملزمتكم. إذا يختلف ويا الملزمة، الملزمة أصح.</p>
+    <button type="button" class="pa-feat pk-c" data-go="mcqr"${tcv("📝")}><span class="pa-kick" dir="ltr">${pl(L.length, "سؤال")}</span><b>جولة 20 سؤال</b><small>من كل الأقسام · اللي غلطت بيها وما شفتها تجي أول</small><i class="pa-bar"><u style="width:${L.length ? Math.round((mqDone(L) / L.length) * 100) : 0}%"></u></i></button>
+    <h3 class="pa-h"><span>حسب القسم</span></h3>
+    <div class="pa-list">${D.topics.filter((t) => mqOf(t.k).length).map((t) => { const Q = mqOf(t.k);
+      return `<button type="button" class="pa-row pk-c" data-go="mcq:${esc(t.k)}"${lcv(t.k)}><span><b dir="ltr">${esc(t.n)}</b><small>${pl(Q.length, "سؤال")} · عرفت ${mqDone(Q)}</small></span><em>${I.chev}</em></button>`; }).join("")}</div>
+    ${srcs.length ? `<h3 class="pa-h"><span>حسب الملف</span></h3><div class="pa-list">${srcs.map((k) => { const Q = L.filter((q) => q.src === k), m = D.mps[k];
+      return `<button type="button" class="pa-row pk-c" data-go="mcqs:${esc(k)}"${tcv("📜")}><span><b>${esc(m.n)}</b><small>${pl(Q.length, "سؤال")}${m.d ? ` · ${esc(m.d)}` : ""} · عرفت ${mqDone(Q)}</small></span><em>${I.chev}</em></button>`; }).join("")}</div>` : ""}
+    ${w ? `<div class="pa-list" style="margin-top:12px">${ROW("mcqw", "🔁", "اللي غلطت بيها", pl(w, "سؤال"), "pa-hot")}</div>` : ""}`, back);
+  bindGo(R, here);
+}
+// جلسة MCQ: تدريب (الجواب بعد كل سؤال) أو تجريبي (exam: الوقت يمشي والأجوبة بالأخير)
+function mcqRun(list, title, back, o = {}) {
+  if (!list.length) return toast("ماكو أسئلة هنا");
+  const items = list.map((q) => ({ q, pick: o.picks && o.picks[q.id] != null ? o.picks[q.id] : null })), ex = !!o.exam;
+  let i = 0, tick = 0, over = false;
+  const keep = () => { if (o.save) o.save(Object.fromEntries(items.filter((x) => x.pick != null).map((x) => [x.q.id, x.pick]))); };
+  const rec = (q, ok) => { put(D.id, (y) => { y.mq = { ...(y.mq || {}), [q.id]: ok ? 1 : 0 }; });
+    const mid = `pxq.${D.id}.${q.id}`; if (ok) MB.right(mid); else MB.add({ id: mid, src: "px", sk: SK(), tag: LK(q.t), q: `${q.q}\n${q.o.map((t, j) => `${"ABCDE"[j]}) ${t}`).join("\n")}`, a: `${"ABCDE"[q.a]}) ${q.o[q.a]}`, x: q.x || mqSrc(q) }); };
+  const left = () => { const ms = o.until - Date.now(); return ms <= 0 ? "0:00" : `${Math.floor(ms / 6e4)}:${String(Math.floor((ms % 6e4) / 1000)).padStart(2, "0")}`; };
+  const eliT = (q) => esc(`Q: ${q.q}\n${q.o.map((t, j) => `${"ABCDE"[j]}) ${t}`).join("\n")}\nCorrect answer: ${q.o[q.a]}${q.x ? `\nExplanation: ${q.x}` : ""}`);
+  const draw = () => {
+    const it = items[i], q = it.q, show = !ex && it.pick != null, n = items.length;
+    view(`${bar(title, ex ? `<span class="pxm-t" dir="ltr">${left()}</span>` : `<bdi dir="ltr">${i + 1}/${n}</bdi>`)}
+      <div class="qz px-mq"><div class="bar qz-bar"><i style="width:${((i + (it.pick != null ? 1 : 0)) / n) * 100}%"></i></div>
+      <p class="muted small qz-src">${ex ? `<bdi dir="ltr">${i + 1}/${n}</bdi> · ` : ""}<span dir="ltr">${esc(LK(q.t))}</span>${!ex && mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}${q.n ? ` — سؤال ${esc(q.n)}` : ""}` : ""}</p>
+      <h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>
+      <div class="qz-opts">${q.o.map((t, j) => `<button type="button" class="qz-o ${show ? (j === q.a ? "ok" : j === it.pick ? "bad" : "") : j === it.pick ? "sel" : ""}" data-o="${j}"${show ? " disabled" : ""}><i>${"ABCDE"[j]}</i><span dir="ltr">${esc(t)}</span></button>`).join("")}</div>
+      ${show ? `<div class="qz-x" data-eli data-eli-kind="q" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b> — <span dir="ltr">${"ABCDE"[q.a]}) ${esc(q.o[q.a])}${q.x ? ` · ${esc(q.x)}` : ""}</span></div>
+        ${(q.nt || []).map((t) => `<p class="pk-more" dir="auto">⚠️ ${esc(t)}</p>`).join("")}` : ""}
+      <div class="qz-nav"><button type="button" class="btn" id="mq-p"${i ? "" : " disabled"}>→ السابق</button>
+        ${i < n - 1 ? `<button type="button" class="btn primary" id="mq-n"${!ex && it.pick == null ? " disabled" : ""}>التالي ←</button>` : `<button type="button" class="btn primary" id="mq-f"${!ex && it.pick == null ? " disabled" : ""}>إنهاء</button>`}</div></div>`, back, false, { focus: true });
+    $$("[data-o]", R).forEach((b) => (b.onclick = () => { if (!ex && it.pick != null) return; it.pick = +b.dataset.o; if (!ex) rec(q, it.pick === q.a); keep(); draw(); }));
+    $("#mq-p", R).onclick = () => { i--; draw(); };
+    const nx = $("#mq-n", R); if (nx) nx.onclick = () => { i++; draw(); };
+    const f = $("#mq-f", R); if (f) f.onclick = () => { if (ex && items.some((x) => x.pick == null) && f.dataset.c !== "1") { f.dataset.c = "1"; f.textContent = `بعدك ${items.filter((x) => x.pick == null).length} بلا جواب — اضغط للتسليم`; return; } end(); };
+  };
+  const end = () => {
+    clearInterval(tick); if (over) return; over = true;
+    if (ex) items.forEach((x) => x.pick != null && rec(x.q, x.pick === x.q.a));
+    const ok = items.filter((x) => x.pick === x.q.a).length, n = items.length, pct = Math.round((ok / n) * 100);
+    if (o.onEnd) o.onEnd(ok, n);
+    const by = D.topics.map((t) => { const L = items.filter((x) => x.q.t === t.k); return L.length ? [t, L.filter((x) => x.pick === x.q.a).length, L.length] : null; }).filter(Boolean);
+    const bad = items.filter((x) => x.pick !== x.q.a);
+    view(`${bar(title)}<div class="qz px-mq"><div class="qz-end"><div class="ring big" style="--p:${pct}"><b>${pct}%</b></div>
+      <h2>${pct >= 85 ? "ممتاز! 🔥" : pct >= 60 ? "زين 👏 كمّل" : "راجع الأقسام الضعيفة وعيد 💪"}</h2><p class="muted"><bdi dir="ltr">${ok}/${n}</bdi> صح${items.some((x) => x.pick == null) ? ` · ${items.filter((x) => x.pick == null).length} بلا جواب` : ""}</p></div>
+      ${by.length > 1 ? `<div class="pa-list">${by.map(([t, a, b]) => `<div class="pa-row pk-c"${lcv(t.k)}><span><b dir="ltr">${esc(t.n)}</b></span><em dir="ltr">${a}/${b}</em></div>`).join("")}</div>` : ""}
+      ${bad.length ? `<h3 class="pa-h"><span>الأسئلة اللي فاتتك</span><small>${bad.length}</small></h3>${bad.map((x) => `<div class="pk-sec" dir="ltr"><p><b>${esc(x.q.q)}</b></p><p>${x.pick != null ? `✗ ${"ABCDE"[x.pick]}) ${esc(x.q.o[x.pick])}<br>` : ""}✓ ${"ABCDE"[x.q.a]}) ${esc(x.q.o[x.q.a])}${x.q.x ? ` — ${esc(x.q.x)}` : ""}</p>${(x.q.nt || []).map((t) => `<p class="pk-more" dir="auto">⚠️ ${esc(t)}</p>`).join("")}</div>`).join("")}
+        <div class="stn-row"><button type="button" class="btn primary" id="mq-ag">🔁 عيد اللي فاتتك</button></div>` : ""}</div>`, back);
+    const ag = $("#mq-ag", R); if (ag) ag.onclick = () => mcqRun(bad.map((x) => x.q), title, back);
+  };
+  if (ex && o.until) tick = setInterval(() => { if (!R || !R.isConnected || !$(".px-mq", R)) return clearInterval(tick);   /* طلع من الامتحان: الوقت يبقى يمشي بالمحفوظ، و«كمّل» ترجعه */ const t = $(".pxm-t", R); if (t) t.textContent = left(); if (Date.now() >= o.until) { toast("خلص الوقت ⏱️"); end(); } }, 1000);
+  draw();
+}
+// 🏛️ التجريبي النظري: EXN() سؤال بوزن البلو برنت (t.w) من أسئلة كل قسم (الما شفتها أول)، ووقت D.exam.min دقيقة — يتحفظ بالتلفون
+function mcqMock() {
+  const N = EXN(), mins = +((D.exam || {}).min) || 120, by = Object.fromEntries(MQ().map((q) => [q.id, q]));
+  let run = runOf(D);
+  if (!run || run.done || !Array.isArray(run.ids) || (run.at && Date.now() - run.at > mins * 6e4 + 36e5)) {
+    const W = D.topics.map((t) => [t.k, +t.w || 0]), tot = W.reduce((a, [, w]) => a + w, 0) || 1, ids = [];
+    W.forEach(([k, w]) => mqPick(mqOf(k), Math.round((w / tot) * N)).forEach((q) => ids.push(q.id)));
+    mqPick(MQ().filter((q) => !ids.includes(q.id)), Math.max(0, N - ids.length)).forEach((q) => ids.push(q.id));
+    run = { at: Date.now(), ids: ids.slice(0, N), picks: {}, done: false };
+  }
+  const save = (p) => { run.picks = p || run.picks; try { localStorage.setItem(MK(D.id), JSON.stringify(run)); } catch {} };
+  save();
+  const L = run.ids.map((id) => by[id]).filter(Boolean);
+  mcqRun(L, `🏛️ امتحان تجريبي · ${L.length} سؤال`, examTab, { exam: true, until: run.at + mins * 6e4, picks: run.picks, save,
+    onEnd: (ok, n) => { run.done = true; save(); put(D.id, (y) => { y.m = [{ at: Date.now(), sc: ok, tot: n }, ...(y.m || [])].slice(0, 10); }); } });
+}
 /* ---------- 📚 حل من المصادر (📚 الدراسة 22/12 — م26 وافق): t.sq = [{b, r, n, x[[رقم، ليش]], w[[رقم، ملاحظة]]}] ----------
    أرقام أسئلة الكتب اللي وصّى بيها الدكتور وملاحظاتنا بس — نص الكتاب ما ينقل (حقوق النشر)، والطالب يحل من نسخته. */
 const SQ = (t) => (t && Array.isArray(t.sq) ? t.sq : []);
@@ -1239,6 +1328,7 @@ function getRun(D0) {
 }
 const qmap = (D0) => Object.fromEntries(D0.items.flatMap((it) => qsOf(D0, it)).map((q) => [q.id, q]));
 async function mock(D0) {
+  if (TH(D0)) return mcqMock();
   const run = getRun(D0), QQ = qmap(D0), save = () => { try { localStorage.setItem(MK(D0.id), JSON.stringify(run)); } catch {} };
   save();
   const slides = run.Q.map((x, i) => {
