@@ -11,7 +11,7 @@ import { secSite } from "./site.js";
 const brainMe = () => !!S.profile && (S.profile.pushTest === true || (S.profile.role === "admin" && S.profile.code === "V1"));
 const SECS = () => !isStaff() ? [["match", "طلبات الانضمام"], ["users", "طلاب كروبي"]] : [["ops", "🤖 مساعد الإدارة"], ...(brainMe() ? [["brain", "🧠 العقل"], ["move", "🚚 النقل"]] : []), ["health", "🩺 صحة المنصة"], ["law", "📜 الدستور"], ["match", "طلبات الانضمام"], ["users", "كل الحسابات"], ["roster", "القائمة الرسمية"], ["grades", "الدرجات والنتائج"], ["cards", "معلومات تخصّ كل طالب"], ["subjects", "المواد"], ["drafts", "المسودات والقوالب"], ["santa", "🎅 Secret Santa"], ["fw", "🎆 ألعاب رأس السنة"], ...(isAdmin() ? [["site", "الصفحة العامة"], ["audit", "سجل العمليات"], ["settings", "الإعدادات"]] : [])];
 // سطر يشرح كل قسم بكلام واضح
-const HINT = { move: "نقل بيانات التلفون (دفتري، التقدّم، التحميلات) للعنوان الجديد whitecoatclub.org — هسة تجربة على test.whitecoatclub.org، والنقل الفعلي بعد 23/1. إلك ولأحمد بس.", brain: "عقل المنصة يشوفها كل نص ساعة من GitHub (بلا قراءات Firebase): يصلّح وحده بس اللي يرجع، ويكتب «قائمة التطوير»، ويبلّغك باللي يحتاجك. مجسمه صفحة مستقلة مشفّرة — إلك ولأحمد بس.", law: "القواعد اللي أي إضافة لازم تعبرها قبل ما تنضاف. 🤖 تنفحص وحدها بكل نشر (إذا انكسرت مادة، التحديث ما ينتشر)، و👀 تراجعها الجلسة. يعدّله حسن بس.", fw: "ليلة رأس السنة فوق كلية الطب: وقت البداية والنهاية (الانفجار الجماعي دايماً 12:00)، كم صاروخ أطلقت الدفعة ومن كم طالب، وتحديث قائمة اللاعبين. كلها بـ Realtime Database.", santa: "تشغيل الفعالية، تواريخ السحب والكشف، والميزانية، وأعداد المشاركين بكل مجموعة. محد — ولا الكادر — يشوف منو طلع لمنو.", health: "هل المنصة شغالة زين؟ شكد استهلكنا من الخطة المجانية اليوم؟ وشنو الأخطاء اللي صارت بتلفونات الطلبة (تنكشف وحدها، ويوصلك إشعار على تلفونك).", yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب. ولحساب حسن فوكه «🎛️ المتحكم»: مفاتيح، شريط تنبيه، أتمتة، أوامر مجدولة وتعديل الامتحانات.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
+const HINT = { move: "نقل بيانات التلفون (دفتري، التقدّم، التحميلات) للعنوان الجديد mucom50.whitecoatclub.org — التجربة (test.) مقفولة هسة، والنقل الفعلي بعد 23/1. إلك ولأحمد بس.", brain: "عقل المنصة يشوفها كل نص ساعة من GitHub (بلا قراءات Firebase): يصلّح وحده بس اللي يرجع، ويكتب «قائمة التطوير»، ويبلّغك باللي يحتاجك. مجسمه صفحة مستقلة مشفّرة — إلك ولأحمد بس.", law: "القواعد اللي أي إضافة لازم تعبرها قبل ما تنضاف. 🤖 تنفحص وحدها بكل نشر (إذا انكسرت مادة، التحديث ما ينتشر)، و👀 تراجعها الجلسة. يعدّله حسن بس.", fw: "ليلة رأس السنة فوق كلية الطب: وقت البداية والنهاية (الانفجار الجماعي دايماً 12:00)، كم صاروخ أطلقت الدفعة ومن كم طالب، وتحديث قائمة اللاعبين. كلها بـ Realtime Database.", santa: "تشغيل الفعالية، تواريخ السحب والكشف، والميزانية، وأعداد المشاركين بكل مجموعة. محد — ولا الكادر — يشوف منو طلع لمنو.", health: "هل المنصة شغالة زين؟ شكد استهلكنا من الخطة المجانية اليوم؟ وشنو الأخطاء اللي صارت بتلفونات الطلبة (تنكشف وحدها، ويوصلك إشعار على تلفونك).", yt: "تبحث عن شرح يوتيوب لأي موضوع بالمنهج — فيديوات مختارة للمحاضرة نفسها. تكدر تثبّت الأحسن على المحاضرة من زر ▶ شرح حتى يشوفه الطلاب.", ops: "مساعد ذكي يشوف حالة المنصة: يلخّص اليوم، يكتب ردود الطلبات، يفحص المحتوى، ويسوي أوامر بعد موافقتك. ما ينرسل له أي اسم أو كود طالب. ولحساب حسن فوكه «🎛️ المتحكم»: مفاتيح، شريط تنبيه، أتمتة، أوامر مجدولة وتعديل الامتحانات.", grades: "ترفع نتيجة امتحان، وكل طالب يشوف درجته بس ويا معدل الدفعة.", match: "الناس اللي سجّلوا وينتظرون موافقتك حتى يدخلون المنصة.", users: "كل الحسابات المسجلة: تعدّل الكود أو الكروب أو الحالة.", roster: "ملف أسماء الدفعة الرسمي — منه تنأخذ الأسماء والأكواد عند القبول.", cards: "ترفع ملف (قاعات، سمنارات…) وكل طالب يشوف سطره بس.", subjects: "مواد كل مرحلة اللي تطلع بتبويب المحاضرات.", drafts: "تبليغات محفوظة ما انتشرت بعد، وقوالب جاهزة تعيد استخدامها.", site: "الصفحة اللي يشوفها أي زائر قبل تسجيل الدخول.", audit: "منو سوّى شنو ومتى — للمراجعة.", settings: "المرحلة الحالية، والموافقة على الدخول، وربط التلگرام." };
 let V;
 export async function renderAdmin(v) {
   V = v;
@@ -24,6 +24,7 @@ export async function renderAdmin(v) {
   renderSec();
 }
 const sec = () => $("#sec", V);
+const at = (k) => S.adminSec === k && !!sec();   // بعد أي انتظار: إذا بدّل القسم أو التبويب قبل ما توصل البيانات ← ما نرسم فوق غيره (خلل admin.js:107 من «العقل»)
 function renderSec() {
   const el = sec(); el.innerHTML = `<div class="skel"></div>`;
   el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("enter"), 1600);
@@ -97,7 +98,7 @@ async function secMatch() {
     const ids = new Set(fresh.map((u) => u.uid));
     S.users = S.users.filter((u) => !(u.status === "pending" && !ids.has(u.uid)) && !ids.has(u.uid)).concat(fresh);
   } catch (e) { console.warn("pending", e); }
-  const el = sec();
+  if (!at("match")) return; const el = sec();
   if (!S.roster.length) { el.innerHTML = `<div class="note-card">ارفع القائمة الرسمية أولاً من قسم «القائمة الرسمية» حتى تكدر تقبل الطلبات.</div>`; return; }
   const pend = S.users.filter((u) => u.status === "pending").map((u) => ({ u, m: matchFor(u) }));
   // 🛡️ القبول الجماعي للطلاب بس: سجل بصفة (مساعد/ليدر) ياخذ صلاحيات — لازم يتراجع واحد واحد (أي شخص يعرف اسم زميله يكدر يسجّل بيه)
@@ -153,7 +154,8 @@ function openMatch(u, m) {
 
 /* =================== الطلاب =================== */
 async function secUsers() {
-  try { await ensure(); } catch { sec().innerHTML = `<p class="muted">تعذر تحميل الطلاب</p>`; return; }
+  try { await ensure(); } catch { if (at("users")) sec().innerHTML = `<p class="muted">تعذر تحميل الطلاب</p>`; return; }
+  if (!at("users")) return;
   const u = S.users, c = (f) => u.filter(f).length;
   sec().innerHTML = `<div class="kpis">${[["المسجلين", u.length], ["مقبول", c((x) => x.status === "approved")], ["قيد المراجعة", c((x) => x.status === "pending")], ["A / B", `${c((x) => x.mainGroup === "A")} / ${c((x) => x.mainGroup === "B")}`]].map(([k, v]) => `<div class="kpi"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
     <div class="admin-tools">
@@ -241,7 +243,7 @@ function openUser(uid) {
 
 /* =================== القائمة الرسمية =================== */
 async function secRoster() {
-  await ensure();
+  await ensure(); if (!at("roster")) return;
   const R = S.roster, claimed = R.filter(liveClaim).length;
   sec().innerHTML = `<div class="kpis">${[["بالقائمة", R.length], ["سجّلوا", claimed], ["ما سجّلوا", R.length - claimed], ["النسبة", R.length ? Math.round((claimed / R.length) * 100) + "%" : "—"]].map(([k, v]) => `<div class="kpi"><strong>${v}</strong><span>${k}</span></div>`).join("")}</div>
     <div class="note-card mt">القائمة الرسمية هي المرجع: عند القبول، الاسم والكروب والكود والصفة ينأخذون منها. ارفع ملف Excel أو CSV فيه الأعمدة: الكود، الاسم، الكروب، والصفة.</div>
@@ -363,6 +365,7 @@ async function importRoster(file) {
 /* =================== البطاقات الشخصية =================== */
 async function secCards() {
   const sets = (await S.api.query("personalInfo").catch(() => [])).filter((s) => s.kind !== "grade" && s.kind !== "seminars").sort((a, b) => b.createdAt - a.createdAt);
+  if (!at("cards")) return;
   sec().innerHTML = `<div class="note-card"><strong>شنو هذا القسم؟</strong> ترفع ملف Excel فيه معلومة تختلف من طالب لطالب — مثل <b>قاعة الامتحان</b> أو <b>مجموعة السمنار</b>. (للدرجات استعمل قسم «الدرجات والنتائج».) كل طالب يشوف السطر الخاص بيه بس (حسب كوده) بتبويب «دراستي» تحت «معلومات تخصّك»، ومحد يشوف معلومات غيره.</div>
     <div class="row-actions"><button class="btn primary" id="newc">${icon.plus.replace(/24/g, "16")} رفع ملف جديد</button></div>
     <div class="clist">${sets.map((s) => `<div class="crow"><div><strong>${esc(s.title)}</strong><small>${fmtDate(s.createdAt)} · ${(s.columns || []).map(esc).join("، ")}${s.rowCount != null ? ` · ${s.rowCount} صف` : ""}</small></div>
@@ -431,6 +434,7 @@ async function secSubjects() {
   if (subjStage == null) subjStage = currentStage();
   const list = all.filter((x) => x.stage === subjStage);
   const defs = DEFAULT_SUBJECTS[subjStage] || [];
+  if (!at("subjects")) return;
   sec().innerHTML = `<p class="muted small">مواد كل مرحلة تظهر بتبويب «المحاضرات». مواد المراحل السابقة تبقى كأرشيف للطلاب.</p>
     <div class="seg small mt">${STAGES.map((st) => `<button class="seg-b ${st === subjStage ? "on" : ""}" data-sst="${st}">${STAGE_NAMES[st]}</button>`).join("")}</div>
     <div class="clist">${list.map((x, i) => `<div class="crow static"><div><strong dir="auto">${esc(x.name)}</strong></div>
@@ -468,6 +472,7 @@ async function secSubjects() {
 /* =================== المسودات =================== */
 async function secDrafts() {
   const list = (await S.api.query("drafts").catch(() => [])).sort((a, b) => (a.isTemplate - b.isTemplate) || ((a.publishAt || 9e15) - (b.publishAt || 9e15)));
+  if (!at("drafts")) return;
   sec().innerHTML = `<p class="muted small">المجدولة تنتشر تلقائياً بموعدها إذا مفعّلة الإعدادات المتقدمة (Cloud Functions). بدونها، انشرها من هنا بضغطة.</p>
     <div class="clist">${list.map((d) => `<div class="crow" data-d="${esc(d.id)}"><div><strong>${esc(d.title)}</strong>
       <small>${d.isTemplate ? "قالب" : d.publishAt ? `${icon.clock} ${fmtDateTime(d.publishAt)}${d.publishAt < Date.now() ? " · فات الموعد" : ""}` : "مسودة"} · ${esc(targetLabel(d.target))}</small></div>
@@ -498,6 +503,7 @@ function secBrain(el) {
 }
 async function secAudit() {
   const list = await S.api.query("audit", { orderBy: [["at", "desc"]], limit: 150 }).catch(() => []);
+  if (!at("audit")) return;
   sec().innerHTML = `<p class="muted small">آخر ${list.length} عملية للكادر.</p><ol class="audit">${list.map((a) => `<li><div><strong>${esc(ACT[a.action] || a.action)}</strong> · ${esc(a.actorName || "")}<small>${esc(a.detail || "")}</small></div><time>${fmtDateTime(a.at)}</time></li>`).join("") || `<div class="empty"><p>فارغ</p></div>`}</ol>
     ${list.length ? `<button class="btn mt" id="acsv">تصدير CSV</button>` : ""}`;
   const c = $("#acsv"); if (c) c.onclick = () => downloadCSV(`audit-${today()}.csv`, [["الوقت", "المنفّذ", "العملية", "التفاصيل"], ...list.map((a) => [new Date(a.at).toLocaleString("en-GB"), a.actorName, ACT[a.action] || a.action, a.detail])]);
@@ -511,6 +517,7 @@ async function secLaw() {
     fetch("CONSTITUTION.md", nc).then((r) => (r.ok ? r.text() : "")).catch(() => ""),
     fetch("__/constitution.json", nc).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch("https://api.github.com/repos/MUCOM50/mucom50.github.io/actions/workflows/pages.yml/runs?per_page=1&exclude_pull_requests=true").then((r) => (r.ok ? r.json() : null)).then((j) => j && (j.workflow_runs || [])[0]).catch(() => null)]);
+  if (!at("law")) return;
   if (!md) { el.innerHTML = `<p class="muted pad">ما كدرت أفتح الدستور — يحتاج نت.</p>`; return; }
   const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   const A = new Map(((rep && rep.arts) || []).map((a) => [a.n, a]));
@@ -548,6 +555,7 @@ async function secLaw() {
 async function secSettings() {
   const [pub, priv, ai] = await Promise.all([S.api.get("config/public"), S.api.get("config/private"), S.api.get("config/ai").catch(() => null)]);
   const FBP = (await import("./ai.js")).FB_PRESETS;
+  if (!at("settings")) return;
   sec().innerHTML = `<form id="sf" class="form card-pad">
     <label class="field"><span>المرحلة الحالية للدفعة</span><select name="stage">${STAGES.map((st) => `<option value="${st}" ${st === currentStage() ? "selected" : ""}>${STAGE_NAMES[st]}</option>`).join("")}</select></label>
     <p class="muted small">لما تنتقل الدفعة لمرحلة جديدة غيّرها هنا: التسجيل ياخذها تلقائياً، وتبويب المحاضرات يفتح على موادها، والمراحل القديمة تبقى أرشيف.</p>

@@ -74,7 +74,7 @@
 @media (prefers-color-scheme:dark){.dc-pf button.on{color:#0F1414}}
 .dc-pq{padding:0 12px 12px}
 .dc-note{margin:0 12px 12px;border:1px dashed var(--dc-clay);border-radius:12px;padding:8px 10px;background:var(--dc-clay-soft)}
-.dc-note summary{font-size:13px;font-weight:600;cursor:pointer}
+.dc-note summary{font-size:13px;font-weight:600;cursor:pointer;padding:7px 0;margin:-7px 0}
 .dc-note textarea{width:100%;min-height:70px;margin-top:6px;border:1px solid var(--dc-line);border-radius:10px;padding:8px;font:inherit;font-size:14px;background:var(--dc-card);color:var(--dc-ink);resize:vertical}
 /* ---------- ملف المراجعة والتدريب ---------- */
 .dc-rv{direction:rtl}
@@ -82,7 +82,7 @@
 .dc-sec>h3{display:flex;align-items:center;gap:8px}
 .dc-sec .dc-en{padding:0;font-size:14.5px}
 .dc-rc{border:1px solid var(--dc-line);border-radius:12px;padding:8px 12px;margin:0 0 8px;background:var(--dc-bg)}
-.dc-rc summary{cursor:pointer;font-weight:600;font-size:14.5px;list-style:none}
+.dc-rc summary{cursor:pointer;font-weight:600;font-size:14.5px;list-style:none;padding:7px 0;margin:-7px 0}
 .dc-rc summary::-webkit-details-marker{display:none}
 .dc-rc[open] summary{color:var(--dc-petrol)}
 .dc-rc p{margin:8px 0 2px;font-size:14.5px}

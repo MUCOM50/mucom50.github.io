@@ -1154,7 +1154,7 @@ function marking(M, c, back) {
   if (!M.mk) { M.mk = {}; nos.forEach((n) => { const q = byNo[n], A = M.ans[n] || []; M.mk[n] = q.t === "bench" ? [benchMk(M.br[n])] : q.t === "oral" ? [null] : q.it.q.map((_, i) => (c.write && !String(A[i] || "").trim() ? 0 : null)); }); }
   if (M.sv) M.sv();   // 💾 التصحيح ينحفظ بالتلفون — إذا طلعت ترجع لنفس الورقة
   const sum = () => nos.reduce((a, n) => a + M.mk[n].reduce((b, v) => b + (v || 0), 0), 0), mx = nos.reduce((a, n) => a + mxOf(byNo[n]), 0), left = () => nos.reduce((a, n) => a + M.mk[n].filter((v) => v == null).length, 0);
-  const btns = (n, i, vals) => `<div class="os-btns" role="group">${vals.map(([v, t]) => `<button class="${M.mk[n][i] === v ? "on" : ""} ${v === 0 ? "z" : ""}" data-n="${n}" data-i="${i}" data-v="${v}">${t}</button>`).join("")}</div>`;
+  const btns = (n, i, vals) => `<div class="os-btns" role="group">${vals.map(([v, t]) => `<button class="${M.mk[n][i] === v ? "on" : ""} ${v === 0 ? "z" : ""}" data-n="${n}" data-i="${i}" data-v="${v}" aria-label="${v} من ${Math.max(...vals.map((x) => x[0]))}">${t}</button>`).join("")}</div>`;
   const yours = (n, i) => { const a = String((M.ans[n] || [])[i] || "").trim(), g = M.ai && M.ai.g && M.ai.g[`${n}:${i}`];
     return c.write ? `<p class="os-your" dir="ltr">${a ? esc(a) : "<span class='muted'>— ما كتبت شي</span>"}</p>${g ? `<p class="os-ain ${g.m === 0 ? "no" : g.m >= (g.max || 1) ? "ok" : "half"}" dir="rtl">🤖 <b>${g.m === 0 ? "✗" : g.m >= (g.max || 1) ? "✓" : "½"} <bdi dir="ltr">${g.m}/${g.max || 1}</bdi></b> ${bidiHTML(g.why)}</p>` : ""}` : ""; };
   // 🤖 الفروع اللي كتبها الطالب (الفارغ صفر أصلاً)

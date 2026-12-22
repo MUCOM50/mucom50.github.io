@@ -4,6 +4,16 @@ export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const linkify = (t) => esc(t).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, "<br>");
 
+// 📐 بلا نط (23/12): قسم يتعبّى بعد الرسم يحجز مكانه بآخر ارتفاع شافه هالتلفون (لنفس عرض الشاشة)، ويتركه من يوصل محتواه —
+//   حتى اللي جوّاه ما ينزل تحت إصبع الطالب وهو يدوس. قسم جديد يتعبّى متأخر = hold(el, "اسمه") بالرسم وunhold(el, "اسمه") من يوصل.
+const HK = "mucom50.hold", hkey = (k) => `${k}@${innerWidth}`;
+const holds = () => { try { return JSON.parse(localStorage.getItem(HK) || "{}") || {}; } catch { return {}; } };
+export function hold(el, k) { const h = el ? +holds()[hkey(k)] || 0 : 0; if (h) { el.style.minHeight = h + "px"; el.classList.add("held"); el.hidden = false; } return h; }
+export function unhold(el, k) {
+  if (!el || !el.isConnected) return; el.style.minHeight = ""; el.classList.remove("held");
+  requestAnimationFrame(() => { if (!el.isConnected) return; const H = holds(), h = Math.round(el.getBoundingClientRect().height); if ((H[hkey(k)] || 0) === h) return; if (Object.keys(H).length > 80) for (const x in H) delete H[x]; H[hkey(k)] = h; try { localStorage.setItem(HK, JSON.stringify(H)); } catch {} });
+}
+
 const rtf = new Intl.RelativeTimeFormat("ar-u-nu-latn", { numeric: "auto" });
 export function ago(ms) {
   const s = (ms - Date.now()) / 1000, a = Math.abs(s);

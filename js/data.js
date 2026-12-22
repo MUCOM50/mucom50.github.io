@@ -39,7 +39,7 @@ export function redirectFirst(cfg, env = globalThis) {
   } catch { return false; }
 }
 // يتحدد عند الإقلاع: إعدادات config.js، أو تلقائياً من Firebase Hosting، وإلا وضع تجريبي
-const AUTH_HOSTS = ["mucom50.github.io", "whitecoatclub.org", "www.whitecoatclub.org", "test.whitecoatclub.org"];
+const AUTH_HOSTS = ["mucom50.github.io", "mucom50.whitecoatclub.org", "test.whitecoatclub.org"];
 export let DEMO = true;
 export let CONFIG = null;
 
@@ -52,7 +52,7 @@ async function resolveConfig() {
   }
   // على نطاق Firebase نفسه نخلي الدخول من نفس النطاق (يحل مشاكل Safari/iPhone)
   if (cfg && /\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) cfg.authDomain = location.hostname;
-  // 🚚 العنوان الجديد (whitecoatclub.org والتجربة test.): ملفات الدخول __/auth/ تنشر وياه، فالدخول من نفس العنوان مثل القديم (.github/MOVE.md)
+  // 🚚 العنوان الجديد (mucom50.whitecoatclub.org والتجربة test.): ملفات الدخول __/auth/ تنشر وياه، فالدخول من نفس العنوان مثل القديم (.github/MOVE.md)
   if (cfg && AUTH_HOSTS.includes(location.hostname)) cfg.authDomain = location.hostname;
   return cfg;
 }

@@ -1,5 +1,5 @@
 # 🚚 قالب workflow للمستودع الثاني MUCOM50/www — يتحط هناك بـ .github/workflows/www.yml (هنا قالب بس، ما يشتغل بهالمستودع)
-#   ينشر whitecoatclub.org (هسة test.whitecoatclub.org) بنفس ملفات المنصة، بلا أي سر:
+#   ينشر mucom50.whitecoatclub.org (هسة test.whitecoatclub.org) بنفس ملفات المنصة، بلا أي سر:
 #   كل ربع ساعة يشوف آخر نسخة عبرت الفحص وانشرت بـ MUCOM50/mucom50.github.io (pages ناجح على main)،
 #   وإذا جديدة: يبنيها بنفس خطوات pages.yml (قائمة «بدون نت» + تقرير الدستور)، ويخلي ملف الدخول __/firebase/init.json على عنوانه،
 #   والتجربة (test.) بلا فهرسة، وينشرها، ويكتب رقمها بـ .last (حتى الجدولة ما توگف: GitHub يوكّفها بعد 60 يوم بلا commit).

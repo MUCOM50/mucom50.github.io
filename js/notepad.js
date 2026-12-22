@@ -172,7 +172,7 @@ function ink(sc) {
   const stop = (e) => { if (e.cancelable) e.preventDefault(); };
   sc.addEventListener("touchstart", stop, { passive: false }); sc.addEventListener("touchmove", stop, { passive: false });
   const halt = () => { cancelAnimationFrame(inert); inert = 0; };
-  const glide = (v) => { let t0 = performance.now(); const step = (t) => { const dt = Math.min(32, t - t0); t0 = t; sc.scrollTop -= v * dt; v *= Math.pow(0.94, dt / 16); inert = Math.abs(v) > 0.02 ? requestAnimationFrame(step) : 0; }; inert = requestAnimationFrame(step); };
+  const glide = (v) => { let t0 = performance.now(); const step = (t) => { const dt = Math.min(32, Math.max(0, t - t0)); t0 = Math.max(t0, t); /* t (بداية الإطار) ممكن أقدم من t0 ← الورقة چانت ترجع لورا */ sc.scrollTop -= v * dt; v *= Math.pow(0.94, dt / 16); inert = Math.abs(v) > 0.02 ? requestAnimationFrame(step) : 0; }; inert = requestAnimationFrame(step); };
   const pt = (e) => { const r = c1.getBoundingClientRect(); return [(e.clientX - r.left) / S.k, (e.clientY - r.top) / S.k]; };
   const avg = () => [...T.values()].reduce((a, b) => a + b, 0) / (T.size || 1);
   const pr = (e) => r2(e.pointerType === "pen" ? e.pressure || 0.5 : 0.5);

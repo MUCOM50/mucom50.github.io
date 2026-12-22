@@ -2,6 +2,7 @@
 #  1) كل ملف JS ينقرا بدون خطأ: ملفات التطبيق كـ modules، والسكربتات العادية (frame، boot-guard، sw) كسكربتات
 #  2) كل import يأشّر على ملف موجود، وكل اسم مستورد موجود فعلاً بالملف (هذا نوع العطل اللي يوكّف التطبيق كله)
 #  3) كل ملف تطلبه الصفحات (index.html و hx/index.html) موجود، وماكو كلاسين بنفس الاسم بـ styles.css واحد منهم يغطي الشاشة
+#  3د) 👁️ ألوان النص تنقرا بكل الأشكال (تباين 4.5:1) — حساب بس
 #  4) تشغيل حقيقي بمتصفح Chrome بدون شاشة: الصفحة لازم توصل لواجهة الدخول (تنرسم بالـ JS، فإذا التطبيق ما اشتغل ما تطلع)
 #  5) 📜 فحص الدستور (.github/scripts/constitution.py) — كل مادة 🤖 بـ CONSTITUTION.md
 #  الاستعمال: python3 sitecheck.py <جذر الموقع> [--no-browser]
@@ -130,6 +131,43 @@ if os.path.exists(os.path.join(ROOT, "ink.css")):
         for c in icover:
             if re.search(r"class(?:Name)?\s*=\s*[\"'`][^\"'`]*(?<![\w-])" + re.escape(c) + r"(?![\w-])", t) or re.search(r"classList\.(?:add|toggle)\(\s*[\"']" + re.escape(c) + r"[\"']", t):
                 bad(f"{os.path.relpath(f, ROOT)}: يستعمل الكلاس «{c}» — وهو بـ ink.css طبقة تغطي الشاشة. بدّل الاسم")
+
+# 3د) 👁️ ألوان النص تنقرا (تباين 4.5:1 — 23/12: الرمادي چان 3.2 والذهبي 2.8 بنص الشاشات): الأشكال الثلاثة، فاتح وليلي، والزون، وألوان خانة الامتحان الـ25
+#     حساب بس (بلا متصفح). لون جديد = ينحسب وحده؛ النص الذهبي = var(--gold-t) مو var(--gold/--notice)، والنص على الأحمر = var(--urgent-ink)
+if os.path.exists(os.path.join(ROOT, "styles.css")):
+    css, V, st = re.sub(r"/\*.*?\*/", "", src("styles.css"), flags=re.S), {}, []
+    for m in re.finditer(r"([^{}]*)([{}])", css):
+        if m.group(2) == "{": st.append(m.group(1).split(";")[-1].strip()); continue
+        if not st: continue
+        sel = st.pop(); med = "".join(x for x in st if x.startswith("@")).replace(" ", ""); dk = "prefers-color-scheme:dark" in med
+        if med and not dk: continue
+        for one in (x.strip() for x in sel.split(",")):
+            if re.fullmatch(r"(:root|(html\[data-skin=\w+\] ?)?(\.pxapp|body\.tab-study)?)", one): V.setdefault((one, dk), {}).update(re.findall(r"--([\w-]+)\s*:\s*([^;]+)", m.group(1)))
+    hx = lambda h: tuple(int(("".join(c * 2 for c in h[1:]) if len(h) == 4 else h[1:])[k:k + 2], 16) for k in (0, 2, 4))
+    lum = lambda c: sum(w * (v / 3294.6 if v <= 10.31 else ((v / 255 + .055) / 1.055) ** 2.4) for w, v in zip((.2126, .7152, .0722), c))
+    cr = lambda a, b: (max(lum(a), lum(b)) + .05) / (min(lum(a), lum(b)) + .05)
+    mix = lambda a, b, p: tuple(a[k] * p + b[k] * (1 - p) for k in range(3))
+    CT = [int(x) / 100 for x in re.findall(r"--ct:color-mix\(in srgb,var\(--c,.*?\)\) (\d+)%,#(?:000|fff)\)", css)]   # خانة الامتحان: نص الألوان (فاتح، ليلي)
+    PAIRS = [(t, b) for t in ("ink", "ink-2", "muted", "gold-t", "ok-t", "warn-t", "vio-t", "accent", "urgent", "exams") for b in ("paper", "card")] + [("urgent", "urgent-soft"), ("exams", "exams-soft"), ("accent", "accent-soft"), ("accent-ink", "accent"), ("urgent-ink", "urgent")]
+    for skin in [""] + sorted({m.group(1) for o, _ in V for m in [re.match(r"(html\[data-skin=\w+\])$", o)] if m}):
+        for dark in (False, True):
+            for sc, where in (("", ""), ("body.tab-study", " (الزون)"), (".pxapp", " (خانة الامتحان)")):
+                P = {}
+                for o in [":root", skin] + ([sc, f"{skin} {sc}".strip()] if sc else []):
+                    if o: P.update(V.get((o, False), {})); P.update(V.get((o, True), {}) if dark else {})
+                def val(k, n=0):
+                    v = P.get(k, "").strip(); m = re.match(r"var\(--([\w-]+)", v)
+                    return val(m.group(1), n + 1) if m and n < 6 else hx(v) if re.fullmatch(r"#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})", v) else None
+                nm = f"{(re.search(r'=(.+)]', skin) or [0, 'الذهبي'])[1]}{' الليلي' if dark else ''}{where}"
+                for t, b in PAIRS:
+                    x, y = val(t), val(b)
+                    if x and y and cr(x, y) < 4.5: bad(f"styles.css — {nm}: نص --{t} على --{b} تباينه {cr(x, y):.2f} (لازم 4.5) — ما ينقرا زين")
+                if sc == ".pxapp" and len(CT) == 2:
+                    for k in P:
+                        c = val(k) if re.match(r"(lc|tc|fc)-", k) else None
+                        if c and min(cr(mix(c, (255,) * 3 if dark else (0,) * 3, CT[dark]), g) for b in ("paper", "card") for g in (val(b), mix(c, val(b), .24 if dark else .10))) < 4.5: bad(f"styles.css — {nm}: لون --{k} ككلام صغير ما ينقرا زين (لازم 4.5) — غمّقه{'' if not dark else ' أو فتّحه'}")
+    for f in ("styles.css", "ink.css"):
+        if os.path.exists(os.path.join(ROOT, f)) and re.search(r"(?<![-\w])color:(var\(--notice,#A8803A\)|#888\b)", src(f)): bad(f"{f}: نص بلون ما ينقرا (var(--notice,#A8803A) أو #888) — الذهبي للنص = var(--gold-t)، والرمادي = var(--muted)")
 
 # 4) تشغيل حقيقي
 if "--no-browser" not in sys.argv and not errs:

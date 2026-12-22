@@ -175,8 +175,8 @@ export async function openLecturePage(l, ctx = {}) {
   if (ctx.draft) { draft.body = String(ctx.draft.body || ""); draft.title = String(ctx.draft.title || ""); att = (ctx.draft.att || []).filter((x) => x && typeof x.d === "string").slice(0, MAXI); } // رجعنا من إذن Google
   const fileOn = () => !!draft.file;
   const mfCtl = () => MF.ready()
-    ? `<label class="cmp-b" id="cmp-pl">📎<span>ملف</span><input type="file" id="cmp-pf" accept="${MF.ACCEPT}" hidden></label>`
-    : `<button class="cmp-b" id="cmp-pb" type="button">📎<span>ملف</span></button>`;
+    ? `<label class="cmp-b" aria-label="ملف" id="cmp-pl">📎<span>ملف</span><input type="file" id="cmp-pf" accept="${MF.ACCEPT}" hidden></label>`
+    : `<button class="cmp-b" aria-label="ملف" id="cmp-pb" type="button">📎<span>ملف</span></button>`;
   const fileChip = () => {
     const f = draft.file; if (!f) return "";
     const pc = Math.round((f.p || 0) * 100);
@@ -195,10 +195,10 @@ export async function openLecturePage(l, ctx = {}) {
       <div class="cmp-mf" id="cmp-mf" hidden></div>
       <div class="cmp-pick" id="cmp-pick" hidden></div>
       <div class="cmp-bar">
-        <label class="cmp-b" id="cmp-fl">📷<span>صور</span><input type="file" id="cmp-f" accept="image/*" multiple hidden></label>
-        <button class="cmp-b" id="cmp-nb" type="button">✍️<span>من دفتري</span></button>
+        <label class="cmp-b" aria-label="صور" id="cmp-fl">📷<span>صور</span><input type="file" id="cmp-f" accept="image/*" multiple hidden></label>
+        <button class="cmp-b" aria-label="من دفتري" id="cmp-nb" type="button">✍️<span>من دفتري</span></button>
         ${mfCtl()}
-        <button class="cmp-b" id="cmp-l" type="button">🔗<span>رابط</span></button>
+        <button class="cmp-b" aria-label="رابط" id="cmp-l" type="button">🔗<span>رابط</span></button>
         <button class="btn sm primary cmp-go" id="cmp-go" type="button">نشر</button>
       </div>
       <p class="cmp-who">تطلع باسمك (${esc(myName)}) لكل الدفعة · الكادر يحذف أي شي مو مناسب</p>

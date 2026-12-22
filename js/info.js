@@ -2,7 +2,7 @@
 // بطاقة الطالب + العد التنازلي + يحتاج انتباهك + تقدّمي + المحفوظات + ملاحظاتي + المواعيد + معلومات تخصّك + الاستبيانات
 import { GROUPS, TARGETS, EVENT_TYPES, NOW, ts, ROLES } from "./data.js";
 import { S, vcached, vcGet, vcSet, vcDrop, pv, myList, noteSet, noteDel, newNoteId, isStaff, targetsMe, audienceOf, audit, getUsers, getSubjects, getLecturesIn, getDone, currentStage, visibleAnn, isExpired, isGone, goneAt } from "./state.js";
-import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago } from "./ui.js";
+import { $, $$, esc, toast, openSheet, closeSheet, confirmClick, fmtDay, fmtDateTime, fmtDate, targetLabel, toLocalInput, icon, downloadCSV, today, ago, hold, unhold } from "./ui.js";
 import { setSubject, openLectureById } from "./lectures.js";
 import { renderToday, examsFor, fmtExamWhen } from "./timetable.js";
 import { openExamScope, scopeStatus } from "./examscope.js";
@@ -48,10 +48,11 @@ export async function renderInfo(v) {
     <div class="dd-tiles">${TILES.map((t) => `<button class="dd-t" data-t="${t.k}"><i>${t.ic}</i><b>${t.t}</b><small id="tb-${t.k}"></small></button>`).join("")}</div>
     <p class="dd-safe" id="dd-safe"></p>
   </section>`;
+  for (const [s, k] of [["#attn", "attn"], ["#tt-today", "today"], ["#count", "count"], ["#subs", "subs"]]) hold($(s, v), k);   // 📐 بلا نط (ui.js)
   $("#dd-id", v).onclick = () => { const b = openSheet(`<div class="dd-sheet"><h2>بطاقتي</h2>${idCard()}<p class="muted small">الكود يجيك من الممثلية بعد مطابقة اسمك بالقائمة الرسمية.</p></div>`); };
   $$("[data-t]", v).forEach((b) => (b.onclick = () => openTile(b.dataset.t)));
-  import("./mysubjects.js").then((m) => m.renderSubjects($("#subs", v))).catch((e) => console.error(e));
-  renderToday($("#tt-today", v));
+  import("./mysubjects.js").then((m) => m.renderSubjects($("#subs", v))).catch((e) => console.error(e)).then(() => unhold($("#subs", v), "subs"));
+  Promise.resolve(renderToday($("#tt-today", v))).catch((e) => console.error(e)).then(() => unhold($("#tt-today", v), "today"));
   loadEvents(); // تحسب «أقرب امتحان/موعد» فوك
   safeLine(v);
   // 🔔 يحتاج انتباهك: سطر واحد من أزرار صغيرة — وإذا ماكو شي، ما يطلع
@@ -65,15 +66,16 @@ export async function renderInfo(v) {
     const ab = att.abs.filter((x) => x.st.lvl > 0); if (ab.length) pills.push(`<button data-go="absence" class="bad">⚠️ ${ab.length === 1 ? esc(ab[0].s.name) + ": " + ab[0].n + " غياب" : ab.length + " مواد عليها إنذار"}</button>`);
     if (att.replies.length) pills.push(`<button data-go="tickets">💬 ${att.replies.length === 1 ? "رد جديد على طلبك" : att.replies.length + " ردود جديدة"}</button>`);
     if (att.polls) pills.push(`<button data-go="polls">🗳 ${att.polls === 1 ? "استبيان ينتظرك" : att.polls + " استبيانات تنتظرك"}</button>`);
-    el.hidden = !pills.length; el.innerHTML = pills.join("");
+    el.hidden = !pills.length && !el.style.minHeight; el.innerHTML = pills.join("");
     $$("[data-go]", el).forEach((x) => (x.onclick = () => { const g = x.dataset.go; if (g === "ack") { S.cat = "ack"; go("feed"); } else if (g === "tickets") { seenReplies(att.replies); go("tickets"); } else openTile(g); }));
     badge("grades", att.grades.length); badge("absence", ab.length); badge("tickets", att.replies.length); badge("polls", att.polls);
   };
   att.ack = S.anns.filter((a) => visibleAnn(a) && !isExpired(a) && a.requireAck && !(S.reads.get(a.id) || {}).ack).length;
   drawAttn();
-  loadReplies().then((r) => { att.replies = r || []; drawAttn(); try { localStorage.setItem("mucom50.newReplies", String(att.replies.length)); } catch {} });
-  pollsPending().then((n) => { att.polls = n || 0; drawAttn(); });
-  Promise.all([gradeAlerts().catch(() => []), absenceAlerts().catch(() => [])]).then(([g, a]) => { att.grades = g || []; att.abs = a || []; drawAttn(); });
+  const wait = [loadReplies().then((r) => { att.replies = r || []; drawAttn(); try { localStorage.setItem("mucom50.newReplies", String(att.replies.length)); } catch {} }),
+    pollsPending().then((n) => { att.polls = n || 0; drawAttn(); }),
+    Promise.all([gradeAlerts().catch(() => []), absenceAlerts().catch(() => [])]).then(([g, a]) => { att.grades = g || []; att.abs = a || []; drawAttn(); })];
+  Promise.allSettled(wait).then(() => { const el = $("#attn", v); if (!el) return; el.hidden = !el.innerHTML.trim(); unhold(el, "attn"); });
   // عدّادات صغيرة على المربعات (من التلفون — بدون سيرفر)
   Promise.all([myList("notes").catch(() => []), myList("saved").catch(() => [])]).then(([n, s]) => { const a = $("#tb-notes", v), b = $("#tb-saved", v); if (a && n.length) a.textContent = n.length; if (b && s.length) b.textContent = s.length; });
 }
@@ -129,7 +131,7 @@ async function drawCountdown(list) {
     .map((e) => ({ title: e.title, type: e.type, at: new Date(e.date).setHours(0, 0, 0, 0), endAt: goneAt(e.date), when: fmtDay(e.date) + (e.note ? " · " + e.note : ""), hasTime: false }));
   const all = [...ex, ...evs].sort((a, b) => a.at - b.at);
   const ev = all.find((e) => e.type === "exam") || all[0];
-  if (!ev) { el.innerHTML = ""; return; }
+  if (!ev) { el.innerHTML = ""; unhold(el, "count"); return; }
   let leftTxt = "";
   if (ev.x) scopeStatus(ev.x).then((st) => { if (st) { leftTxt = st.left ? ` · باقيلك ${pl(st.left, "محاضرة")}` : " · خلصتها ✓"; const el2 = $("#cd-left"); if (el2) el2.textContent = leftTxt; } }).catch(() => {});
   const paint = () => {
@@ -146,7 +148,7 @@ async function drawCountdown(list) {
     const cs = $("#cd-scope", box); if (cs) { cs.onclick = () => openExamScope(ev.x, fmtExamWhen); if (leftTxt) $("#cd-left", box).textContent = leftTxt; }
     const cz = $("#cd-zone", box); if (cz) cz.onclick = () => (window.__enterZone ? window.__enterZone(cz) : go("study"));
   };
-  paint(); ticker = setInterval(paint, 30000);
+  paint(); unhold(el, "count"); ticker = setInterval(paint, 30000);
 }
 
 /* ---------- الامتحانات الفصلية ---------- */

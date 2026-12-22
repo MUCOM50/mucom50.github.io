@@ -783,7 +783,7 @@ function row(l, o = {}) {
     <button class="lk-ck ${l.numTo ? "w" : ""}" data-done="${esc(l.id)}" aria-pressed="${dn}" aria-label="${dn ? "إلغاء «خلصتها»" : "تأشير «خلصتها»"}"><span class="n">${l.number ? esc(numLabel(l)) : "•"}</span><span class="c">${I.check}</span></button>
     <div class="lk-tx" data-arc="${esc(arcOf(l))}"><b dir="auto">${esc(l.title)}</b>${meta || tags ? `<small>${tags}${meta ? `<span>${meta}</span>` : ""}</small>` : ""}</div>
     ${f ? (rdOk(l) ? `<button class="lk-pdf" data-rdl="${esc(l.id)}" data-fid="${esc(rdFid(f.url))}" aria-label="افتح الملزمة">${I.book}<span>الملزمة</span></button>`
-      : `<a class="lk-pdf ext" href="${esc(safeHref(f.url))}" target="_blank" rel="noopener" data-ext="${esc(l.id)}">${I.ext}<span>الملف</span></a>`)
+      : `<a class="lk-pdf ext" href="${esc(safeHref(f.url))}" target="_blank" rel="noopener" data-ext="${esc(l.id)}" aria-label="افتح الملف">${I.ext}<span>الملف</span></a>`)
       : `<span class="lk-pdf none">${I.clock}<span>بعده</span></span>`}
   </div>`;
 }

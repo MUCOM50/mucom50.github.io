@@ -1003,9 +1003,9 @@ def j_move(B, ctx):
     if rt != [1, True, True, False]: raise TrialError(f"ملف النسخة ما يرجع نفسه: {rt}")
     as_role(p, "rep"); p.pump(0.4); p.click('[data-tab="admin"]', "الإدارة"); view_ready(p, "الإدارة")
     p.click('[data-sec="move"]', "قسم «🚚 النقل»"); p.wait("document.querySelector('#view [data-mv=test]') && document.querySelector('#view [data-mv=file]')", 10, "قسم النقل ما انفتح")
-    p.js("localStorage.removeItem('mucom50.moved'); 1"); pub(p, {"move": {"on": True, "to": "https://whitecoatclub.org"}})
+    p.js("localStorage.removeItem('mucom50.moved'); 1"); pub(p, {"move": {"on": True, "to": "https://mucom50.whitecoatclub.org"}})
     p.click('[data-tab="feed"]'); p.wait("document.querySelector('.mv-bridge [data-mv=go]')", 10, "شاشة النقل ما طلعت بالقديم بعد التفعيل")
-    if "whitecoatclub.org" not in (p.text(".mv-bridge") or "") and "localhost" not in (p.text(".mv-bridge") or ""): raise TrialError("شاشة النقل بلا العنوان الجديد")
+    if "mucom50.whitecoatclub.org" not in (p.text(".mv-bridge") or "") and "localhost" not in (p.text(".mv-bridge") or ""): raise TrialError("شاشة النقل بلا العنوان الجديد")
     p.shot("move_bridge")
     p.js("localStorage.setItem('mucom50.moved', JSON.stringify({ to: location.origin.replace('127.0.0.1', 'localhost'), at: Date.now() })); document.querySelector('.mv-bridge').remove(); 1")
     p.click('[data-tab="lectures"]'); p.pump(0.3); p.click('[data-tab="feed"]')
@@ -1059,9 +1059,10 @@ def j_brain(B, ctx):
     INK_FIT = """(() => { const b = document.querySelector('#t-ink'), s = b && b.querySelector('span'); if (!b) return 'ok';
       if (!s || getComputedStyle(s).display === 'none') return 'ok'; const r = b.getBoundingClientRect(), t = s.getBoundingClientRect();
       return t.left < r.left - 1 || t.right > r.right + 1 ? 'برّا الزر' : 'ok'; })()"""
-    for w in (360, 411, 430):
+    for w in (360, 390, 411, 430):
         B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, q.sid); q.pump(0.8)
         if q.js(INK_FIT) != "ok": q.shot(f"brain_home_{w}"); raise TrialError(f"«دفتري» طالعة برّا زرها بعرض {w}px")
+        if q.js("[...document.querySelectorAll('.top-tools > *')].some((e) => { const r = e.getBoundingClientRect(); return !!e.offsetParent && (r.left < 0 || r.right > innerWidth || r.width < 30); })"): q.shot(f"brain_home_{w}"); raise TrialError(f"زر من صف الأدوات بالرئيسية طالع برّا الشاشة أو مضغوط بعرض {w}px")
         if w == 411: q.shot("brain_home_411")
     B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}, q.sid); q.pump(0.4)
     q.click('[data-tab="admin"]', "الإدارة"); view_ready(q, "الإدارة"); q.pump(0.3)
@@ -1362,6 +1363,8 @@ def j_babylon(B, ctx):
         # 📷 خامات حقيقية: الهيدر طابوق مزجّج، والبطاقات طين (بالليل بازلت)
         tx = p.js("(() => { const t = getComputedStyle(document.querySelector('.top')).backgroundImage, c = document.querySelector('.card,.qb-card,.lec,.wn-card'); return [t.includes('wall-v2'), c ? getComputedStyle(c).backgroundImage : 'none']; })()")
         if not tx[0]: raise TrialError("الهيدر بـ«بابِلِم» مو طابوق مزجّج (wall-v2)")
+        # 23/12: وضع الدراسة بطاقاته شفافة — ملمس الطين فوگها چان يطلع بلاطات رمادية والكلام ما ينقرا
+        if p.js("(() => { const s = document.createElement('div'); s.id = 'study'; s.innerHTML = '<div class=\\'card\\'>x</div>'; document.body.append(s); const b = getComputedStyle(s.firstChild).backgroundImage; s.remove(); return b; })()") != "none": raise TrialError("ملمس الطين رجع على بطاقات وضع الدراسة الشفافة (بلاطات رمادية)")
         # 🏛️ (14/12) بابل بنظام المنصة المعتاد: الهيدر والشريط والرئيسية يبقون، واسم القسم البابلي صغير تحت اسم المنصة
         if p.js("getComputedStyle(document.querySelector('.shell > .top')).display === 'none' || getComputedStyle(document.querySelector('.shell > .tabs')).display === 'none' || document.body.classList.contains('bab-city')"): raise TrialError("بوضع بابل لازم الهيدر والشريط والرئيسية يبقون (المدينة بس من زرها)")
         sub = "((document.querySelector('.shell > .top .top-center small.bab-sub') || {}).textContent || '')"
@@ -1689,6 +1692,11 @@ def j_admin(B, ctx):
     p.click('[data-sec="law"]', "قسم الدستور")
     p.wait(f"document.querySelectorAll('#view .law-a, #view .law article, #view [data-art]').length >= {arts}", 20, f"صفحة الدستور ما بيها {arts} مادة")
     p.no_scroll("الدستور"); p.shot("admin_law"); p.errors("الإدارة")
+    # 🐞 (23/12 — من «العقل»): قسم بياناته توصل متأخرة ما ينرسم فوق القسم المفتوح، وما يطلع خطأ إذا بدّل التبويب قبلها
+    p.js("(async () => { const { S } = await import('/js/state.js'), q = S.api.query.bind(S.api); S.api.query = (...a) => new Promise((ok) => setTimeout(ok, 500)).then(() => q(...a)); return 1; })()")
+    p.click('[data-sec="match"]', "المطابقة"); p.pump(0.1); p.click('[data-sec="law"]', "الدستور"); p.wait("document.querySelector('#sec .law')", 20, "الدستور ما انفتح"); p.pump(1.6)
+    if not p.js("!!document.querySelector('#sec .law')"): raise TrialError("قسم بياناته وصلت متأخرة انرسم فوق القسم المفتوح")
+    p.click('[data-sec="match"]', "المطابقة"); p.pump(0.1); p.click('[data-tab="feed"]'); p.pump(1.6); p.errors("الإدارة: بدّل التبويب قبل ما تحمّل")
 
 @journey("ctl", "🎛️ «المتحكم» (حسن بس): المفاتيح تخفي بطاقات الرئيسية، شريط تنبيه يختفي 2 الظهر، الأتمتة، أمر مجدول، تعديل امتحان ويرجع، وأمر بالكلام — الأسماء توصل @P بس، كل كارت بدوسة، والمساعد ما يشوفه")
 def j_ctl(B, ctx):
@@ -2176,6 +2184,7 @@ def j_pxth(B, ctx):
     st = p.js(f"[...document.querySelectorAll('{A} #pk-labs .pa-lab')].map((b) => b.textContent.includes('🔒') ? 'lock' : b.textContent.includes('🕓') ? 'soon' : 'open')")
     if st != ["open", "lock", "soon"]: raise TrialError(f"حالة الأقسام غلط (مفتوح · مقفول · ينزل): {st}")
     plain_ok("ادرس"); p.shot("th_study")
+    if p.js(f"new Set([...document.querySelectorAll('{A} #pk-labs .pa-lab .pa-no')].map((e) => getComputedStyle(e).color)).size") != 3: raise TrialError("أقسام النظري لازم كل وحدة بلونها (lc من المحتوى، وإلا حسب الترتيب)")
     p.click(f'{A} #pk-labs [data-go="lab:tc"]', "القسم اللي بعده ما نزل")
     p.wait("(document.querySelector('#toast') || {}).innerText && document.querySelector('#toast').innerText.includes('ينزل قبل يومه')", 6, "«🕓 ينزل قبل يومه» ما طلع")
     if p.js(f"!!document.querySelector('{A} .pa-labh')"): raise TrialError("قسم بعده ما نزل انفتح")

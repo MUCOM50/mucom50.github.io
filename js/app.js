@@ -3,7 +3,7 @@ import { initNet, isOff, needNet, orLocal } from "./net.js";
 import { funShell, renderFun } from "./fun.js";
 import { APP, vapidKey, STAGES } from "./config.js";
 import { S, isGuest, needMember, watchContentWrites, isStaff, isAcademic, isAdmin, canPost, canManage, isExpired, expAt, visibleAnn, audienceOf, audit, getUsers, currentStage, isGone } from "./state.js";
-import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons } from "./ui.js";
+import { $, $$, esc, linkify, ago, fmtDate, toast, icon, openSheet, closeSheet, confirmClick, targetLabel, cleanName, nameKey, linkButtons, hold, unhold } from "./ui.js";
 // كود الإدارة (النشر + لوحة الإدارة) ينزل بس لما يحتاجه الكادر — الطالب ما يحمّله بأول فتحة
 const openCompose = (...a) => import("./compose.js").then((m) => m.openCompose(...a));
 const kickPush = (...a) => import("./compose.js").then((m) => m.kickPush(...a));
@@ -111,8 +111,8 @@ setInterval(pressBar, 30e3);
       let pub = null; try { pub = await orLocal(S.api.get("config/public"), pub0 ? 8000 : 20000, null); } catch (e) { console.warn("config/public", e); }
       if (!pub || !S.user || S.user.uid !== myUid) return;
       lsSet("mucom50.pub", pub);
-      const was = JSON.stringify(S.pub); S.pub = pub;
-      if (S.profile !== undefined && was !== JSON.stringify(pub)) render();
+      const was = canon(S.pub); S.pub = pub;
+      if (S.profile !== undefined && was !== canon(pub)) render();
     })();
     const p0 = lsGet(pk);
     if (p0 && p0.status) { S.profile = p0; startFeed(); render(); } // آخر نسخة من ملفه: المنصة تنفتح فوراً والسيرفر يحدّثها بعد ثواني
@@ -121,7 +121,9 @@ setInterval(pressBar, 30e3);
         if (!p && (isOff() || (meta && meta.fromCache))) { const c = lsGet(pk); if (c) p = c; } // 📴 النسخة المحفوظة بدل ما يطلعله التسجيل
         tries = 0; S.bootErr = false;
         const prev = S.profile;
-        S.profile = p; lsSet(pk, p); brainKey(p);
+        // ⚡ ملفه نفس المحفوظ والشاشة مرسومة ← ما نعيد رسم المنصة كلها (23/12: چانت تنرسم مرتين بكل فتحة، والبطاقات تنط)
+        const same = !!(prev && p && canon(prev) === canon(p) && $(".shell"));
+        S.profile = p; lsSet(pk, p); brainKey(p); if (same) return;
         if (p && (!prev || prev.role !== p.role || prev.status !== p.status || prev.code !== p.code)) startFeed();
         render();
         if (p && !prev) import("./diag.js").then((m) => m.flush()).catch(() => {}); // مشاكل الدخول المحفوظة ← صفحة الصحة
@@ -454,7 +456,7 @@ function viewShell() {
       <div class="top-center"><img class="logo-img" src="icons/logo-160.webp" alt="" width="62" height="62"><div><strong>${esc(APP.name)}</strong><small>${esc(APP.subtitle)}</small></div></div>
       <div class="top-tools">
         <button class="tool top-back" id="t-back" aria-label="رجوع" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>رجوع</span></button>
-        ${S.guest ? "" : `<button class="tool" id="t-search">${icon.search}<span>البحث</span></button>
+        ${S.guest ? "" : `<button class="tool" id="t-search" aria-label="البحث">${icon.search}<span>البحث</span></button>
         <button class="tool ai-tool gem" id="t-ai" aria-label="المساعد الذكي — Gemini" title="المساعد الذكي (Gemini)"><img class="gem-logo" src="${GEMINI_LOGO}" alt="Gemini" width="24" height="24" decoding="async" referrerpolicy="no-referrer"></button>${p.status === "approved" || isStaff() ? `<a class="tool hx-tool" id="t-hx" href="hx/" aria-label="Hx50 — تدريب الهستري"><img src="hx/logo.png" alt="Hx50" height="15"></a>` : ""}<button class="tool ink-tool" id="t-ink" aria-label="دفتري — الكتابة على الملازم والدفاتر" title="دفتري">${INK_LOGO}<span>دفتري</span></button>${p.status === "approved" || isStaff() ? `<a class="tool brain-tool" id="t-brain" href="brain/" aria-label="عقل المنصة" title="عقل المنصة">${BRAIN_IC}</a>` : ""}`}
         <button class="tool top-help" id="t-help" aria-label="تعليمات">؟</button>
         <button class="tool top-ref" id="t-ref" aria-label="تحديث"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
@@ -751,6 +753,8 @@ function brainKey(p) {
   const k = p && (p.pushTest === true || (p.role === "admin" && p.code === "V1")) && p.brainKey;
   if (typeof k === "string" && /^[A-Za-z0-9_-]{43}$/.test(k)) try { if (localStorage.getItem("mucom50.brainKey") !== k) localStorage.setItem("mucom50.brainKey", k); } catch {}
 }
+// نفس المحتوى بأي ترتيب حقول (autoRun يكتبه auto.py كل نص ساعة، وما يطلع للطالب)
+function canon(o) { return JSON.stringify(o, (k, v) => (k === "autoRun" ? undefined : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); }
 function updateBadge() {
   const b = $("#badge"); if (!b) return;
   const n = S.anns.filter((a) => visibleAnn(a) && isCurrent(a) && !knownAnn(a)).length;
@@ -787,8 +791,10 @@ function renderFeed() {
     ${S.guest ? "" : `<div id="cont"></div>${ctlOff("fun") ? "" : `<div class="fun-sep"><span>استراحة قصيرة ☕</span></div>
     ${funShell()}`}`}</section>`;
   if (S.guest) { const gl = $("#gh-login"); if (gl) gl.onclick = exitGuest; }
-  else { bindNotifBanner(); if (!ctlOff("fun")) renderFun();
-    Promise.allSettled([import("./spot.js").then((m) => m.hubCard($("#prcard"))), import("./pathx.js").then((m) => m.homeCard($("#pxcard"))), import("./examhub.js").then((m) => m.hubCard($("#hubcard"))), import("./seminars.js").then((m) => m.semCard($("#semcard"))), import("./whatsnew.js").then((m) => m.card($("#newcard")))]).then(nowStrip); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
+  else { bindNotifBanner(); const st = $("#nowstrip"); hold(st, "ns"); st.dataset.wait = 1; if (hold($("#nsdots"), "nsd")) st.dataset.many = 1; if (!ctlOff("fun")) renderFun();
+    // البطاقات تطلع بترتيبها: اللي قبلها بعده يحمّل؟ تنطره — حتى ما تنط لصفحة تحت الإصبع
+    const put = (id, p) => { const x = $(id); x.dataset.w = 1; x.hidden = true; return p.then((f) => f(x)).catch((e) => console.warn(id, e)).then(() => { delete x.dataset.w; nowStrip(); }); };
+    Promise.allSettled([put("#prcard", import("./spot.js").then((m) => m.hubCard)), put("#pxcard", import("./pathx.js").then((m) => m.homeCard)), put("#hubcard", import("./examhub.js").then((m) => m.hubCard)), put("#semcard", import("./seminars.js").then((m) => m.semCard)), put("#newcard", import("./whatsnew.js").then((m) => m.card))]).then(() => setTimeout(() => nowStrip(true), 400)); } // 🧫 خانة الامتحان العملي (spot.js) أول البطاقات
   $("#q").oninput = (e) => { S.q = e.target.value; renderFeedList(); };
   // البحث يدوّر بكل التبليغات (الحالية والسابقة)
   $("#fh-q").onclick = () => { const f = $("#fsearch"); f.hidden = !f.hidden; if (!f.hidden) { S.arch = true; renderFeedList(); $("#q").focus(); } else if (S.q) { S.q = ""; $("#q").value = ""; renderFeedList(); } };
@@ -806,8 +812,9 @@ function renderFeed() {
 let SEASON = 0;
 async function season(view) {
   const box = view && $("#season", view); if (!box) return;
-  const my = ++SEASON; box.innerHTML = "";
+  const my = ++SEASON; hold(box, "season"); box.innerHTML = "";
   if (!ctlOff("xmas")) await import("./xmas.js").then((m) => m.feed(view)).catch(() => null); // كارت الأعياد أول، حتى الشارات تعرف وين تروح
+  if (my === SEASON) unhold(box, "season");
   if (my !== SEASON || S.guest || !box.isConnected) return;
   if (!ctlOff("santa")) import("./santa.js").then((m) => m.homeCard(view)).catch(() => {}); // بس وقت الفعالية
   const d = new Date(); if (!ctlOff("fw") && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1))) import("./fireworks.js").then((m) => m.homeCard(view)).catch(() => {}); // 31/12 لحد 2 الظهر 1/1
@@ -815,11 +822,11 @@ async function season(view) {
 addEventListener("season", () => { const v = $("#view"); if (S.tab === "feed" && v && $(".feed #season", v)) season(v); }); // نص الليل، إعدادات الزينة، باب/كرة/Santa تغيّرت ← نعيد رسمه (صفر قراءات)
 // «مهم هسة»: البطاقات المؤقتة (امتحان، سمنار…) بشريط أفقي مدمج حتى التبليغات تطلع بالشاشة الأولى
 addEventListener("nowstrip", () => nowStrip());   // بطاقة تبدّلت (مثلاً «🆕 شنو الجديد» انشافت) ← نعيد ترتيب الشريط
-function nowStrip() {
-  const st = $("#nowstrip"), dots = $("#nsdots"); if (!st) return;
-  const items = $$(".ns-i", st).filter((x) => x.innerHTML.trim()); $$(".ns-i", st).forEach((x) => (x.hidden = !x.innerHTML.trim()));
-  st.hidden = !items.length; st.classList.toggle("one", items.length === 1);
-  if (!dots) return; dots.innerHTML = items.length > 1 ? items.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : "";
+function nowStrip(done) {   // done = كل البطاقات خلصت تحميل ← المكان المحجوز (ui.js hold) ينترك
+  const st = $("#nowstrip"), dots = $("#nsdots"); if (!st) return; if (done) delete st.dataset.wait;
+  let go = true; const items = $$(".ns-i", st).filter((x) => { if (x.dataset.w) go = false; x.hidden = !go || !x.innerHTML.trim(); return !x.hidden; });
+  st.hidden = !items.length && !(st.dataset.wait && st.classList.contains("held")); st.classList.toggle("one", items.length === 1 && !(st.dataset.wait && st.dataset.many)); if (!st.dataset.wait) unhold(st, "ns");
+  if (!dots) return; dots.innerHTML = items.length > 1 ? items.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""; if (!st.dataset.wait) unhold(dots, "nsd");
   st.onscroll = () => { const w = st.firstElementChild ? items[0].offsetWidth : 1, i = Math.round(Math.abs(st.scrollLeft) / (w + 10)); $$("i", dots).forEach((d, j) => d.classList.toggle("on", j === i)); };
 }
 // شريط تفعيل الإشعارات — يطلع بالصفحة الرئيسية لحد ما الطالب يفعّلها

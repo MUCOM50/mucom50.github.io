@@ -1,4 +1,4 @@
-// 🚚 النقل للعنوان الجديد whitecoatclub.org (حسن 18/12: «حجز الدومين… أداة نقل بيانات الطلاب (دفتري، التقدّم، التحميلات بالتلفون)»)
+// 🚚 النقل للعنوان الجديد mucom50.whitecoatclub.org (19/12: whitecoatclub.org نفسه صار صفحة White Coat Club — موقع ثاني، فما ينوثق بيه هنا) (حسن 18/12: «حجز الدومين… أداة نقل بيانات الطلاب (دفتري، التقدّم، التحميلات بالتلفون)»)
 //    بيانات الطالب اللي بالتلفون مربوطة بالعنوان — بالعنوان الجديد تبدي فارغة. هنا تنتقل كلها من القديم للجديد:
 //      • القواعد المحلية IndexedDB «mucom50-*» (دفتري والدفاتر، صفحات الملازم، المنجم…)
 //      • التقدّم والإعدادات localStorage «mucom50.*» (بلا جلسة الدخول ولا الرموز: SKIP)
@@ -8,9 +8,10 @@
 //    ولا شي ينرسل لـ Firebase أو لأي سيرفر (م2، م3)، وصفر قراءات (م10). ما يكتب فوق شي موجود بالجديد (add بس).
 //    الصفحة المقابلة /move/ (بالقديم ترسل، بالجديد تستلم) · نايم لحد config/public.move.on (بعد 23/1) · الخطة .github/MOVE.md · رحلة `move`.
 export const OLD = "https://mucom50.github.io";
-export const NEW = "https://whitecoatclub.org";
+export const NEW = "https://mucom50.whitecoatclub.org";
 export const TEST = "https://test.whitecoatclub.org";
-const NEWS = [NEW, "https://www.whitecoatclub.org", TEST];
+const TEST_OPEN = false;   // 🔒 التجربة مقفولة من 19/12 (طلب حسن — سجلها منشال من dns.json بـ MUCOM50/www) — true وقت التجهيز للنقل بعد 23/1
+const NEWS = [NEW, TEST];   // عناويننا بس — بيانات الطالب ما تنرسل لغيرهن
 // 🧪 بالجهاز بس (trial.py): 127.0.0.1 = القديم · localhost = الجديد (نفس السيرفر، عنوانين)
 const H = location.hostname, LOOP = H === "127.0.0.1" || H === "localhost";
 const dev = (h) => `http://${h}:${location.port}`;
@@ -359,8 +360,8 @@ export function card() {
 export function secMove(el) {
   const old = onOld(), mv = moved(), mi = (() => { try { return JSON.parse(localStorage.getItem("mucom50.movedIn") || "null"); } catch { return null; } })();
   el.innerHTML = `<div class="card-pad">
-    <p>العنوان الجديد <b dir="ltr">whitecoatclub.org</b>. النقل الفعلي بعد 23/1 (الخطة: <span dir="ltr">.github/MOVE.md</span>). هنا تجربة على <b dir="ltr">test.whitecoatclub.org</b> — تنسخ بس، ما تمسح شي.</p>
-    ${old ? `<button class="btn primary block mt" data-mv="test">🧪 جرّب النقل للنسخة التجريبية</button>
+    <p>العنوان الجديد <b dir="ltr">mucom50.whitecoatclub.org</b>. النقل الفعلي بعد 23/1 (الخطة: <span dir="ltr">.github/MOVE.md</span>). التجربة على <b dir="ltr">test.whitecoatclub.org</b> تنسخ بس، ما تمسح شي${TEST_OPEN ? "" : " — <b>مقفولة هسة</b> (طلبك 19/12)، وتنفتح وقت التجهيز للنقل"}.</p>
+    ${old ? `<button class="btn primary block mt" data-mv="test"${TEST_OPEN ? "" : " disabled"}>🧪 جرّب النقل للنسخة التجريبية</button>
     <button class="btn block mt" data-mv="file">📦 جهّز ملف النسخة</button>` : `<button class="btn primary block mt" data-mv="pull">⬇️ اسحب من النسخة الحالية (mucom50.github.io)</button>
     <button class="btn block mt" data-mv="load">📁 رجّع من ملف نسخة</button>`}
     <p class="mv-st small mt" aria-live="polite">${old && mv ? "آخر تجربة: " + said(mv.c || { rows: 0, ls: 0, files: 0 }) : !old && mi ? "آخر استلام: " + said(mi.c || { rows: 0, ls: 0, files: 0 }) : ""}</p>

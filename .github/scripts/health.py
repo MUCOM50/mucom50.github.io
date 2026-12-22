@@ -125,6 +125,9 @@ for wf, label, maxmin, *mf in WATCH:
         done = [r for r in runs if r.get("status") == "completed"]
         if not done: continue   # workflow جديد ما خلص ولا تشغيل بعد: لا تنبيه كاذب
         okr = [r for r in done if r.get("conclusion") == "success"]
+        # 🔔 ops-watch: كل تشغيلة ~5:40 ساعة، والساعيّة اللي تنتظر وراها تنلغي ← آخر 8 ممكن كلها «ملغية» وهو شغّال (إنذار كاذب 22/12) ← نسأل عن آخر نجاح مباشرة
+        if not okr: okr = gh(f"actions/workflows/{wf}/runs?status=success&per_page=1&exclude_pull_requests=true").get("workflow_runs", [])
+        live = wf == "ops-watch.yml" and any(r.get("status") == "in_progress" for r in runs)   # يسمع هسة = شغّال، مهما كان عمر آخر نجاح
         last_ok = datetime.fromisoformat(okr[0]["updated_at"].replace("Z", "+00:00")) if okr else None
         fails = 0
         for r in done:
@@ -133,7 +136,8 @@ for wf, label, maxmin, *mf in WATCH:
         if wf == "pages.yml": dep_at = last_ok   # 🧠 وقت آخر نشر (تصليح 3)
         age = int((now - last_ok).total_seconds() / 60) if last_ok else None
         msg = (f"آخر نجاح قبل {age} دقيقة" if age is not None and age < 120 else f"آخر نجاح قبل {age // 60} ساعة" if age is not None else "ماكو تشغيل ناجح بعد") + (f" · {fails} فشل متتالي" if fails else "")
-        chk(f"wf:{wf}", last_ok is not None and age <= maxmin and fails < (mf[0] if mf else 2), f"{label}: {msg}" + (" — آخر تحديث بيه خطأ وما انتشر" if fails and mf else ""))
+        if live: msg = "يسمع هسة · " + msg
+        chk(f"wf:{wf}", (live or (last_ok is not None and age <= maxmin)) and fails < (mf[0] if mf else 2), f"{label}: {msg}" + (" — آخر تحديث بيه خطأ وما انتشر" if fails and mf else ""))
     except Exception as e:
         print("gh check", wf, e)
 def fetch(u): return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mucom50-health"}), timeout=20).read().decode("utf-8", "replace")

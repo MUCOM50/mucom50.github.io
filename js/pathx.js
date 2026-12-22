@@ -313,7 +313,7 @@ function shell() {
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
   document.body.appendChild(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
   R = $("#pxk", APP);
-  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np") && D) NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: () => D && NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }) }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
+  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
@@ -340,13 +340,15 @@ function teardown() {
   if (a) { a.classList.remove("on"); setTimeout(() => a.remove(), 260); }
   setTimeout(() => dispatchEvent(new Event("navchange")), 0);
 }
+let NPW = false;   // ✏️ انداست والمحتوى بعده يحمّل ← الورقة تنفتح أول ما يوصل (23/12: چانت الدوسة تضيع)
+const pad = () => (D ? NP.toggle({ id: "px." + D.id, title: D.title || "وضع الامتحان" }) : (NPW = true));
 export async function open(id = "path1", to = "") {
   const fresh = !APP;
   shell();
   if (fresh || !D || D.id !== id) { CUR = null; STK = []; R.innerHTML = `${rootBar()}<div class="pa-load"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`; }
   const [d, ex] = await Promise.all([load(id).catch(() => null), examCtx(id).catch(() => null)]);
   if (!R || !R.isConnected) return;
-  D = d; EX = ex;
+  D = d; EX = ex; if (NPW) { NPW = false; if (D) pad(); }
   if (APP && TH()) APP.setAttribute("aria-label", cardOfD(id, D).t);
   if (!D) { R.innerHTML = `${rootBar()}<div class="empty"><p>${isOff() ? "افتحها مرة وحدة ويا نت حتى تنحفظ بتلفونك." : "المحتوى بعده ما نزل."}</p></div>`; return; }
   to = OLD[to] || to;
@@ -486,7 +488,10 @@ const ico = (e) => I[EMI[e]] || I[e] || esc(e);
 // 🎨 (حسن 16/12: «الخانة صايرة كلها لون واحد وممبينه التفاصيل زين»): لون لكل طريقة ولكل مختبر ولكل حقل — المتغيرات بـ styles.css (.pxapp) ولكل شكل (NORVIXO، بابل) والليلي نسخته
 const TC = { "📖": "read", "🧪": "read", "🔬": "spot", "▶️": "spot", "✍️": "essay", "⭐": "com", "📜": "com", "⚡": "quick", "🔁": "rev", "📕": "rev", "⚖️": "cmp", "🎯": "cmp", "📄": "doc", "🔎": "doc", "🏛️": "exam", "📝": "exam", "📋": "exam", "🗓️": "exam", "🃏": "cards" };
 const tcv = (e) => (TC[e] ? ` style="--c:var(--tc-${TC[e]})"` : "");
-const lcv = (k) => ` style="--c:var(--lc-${esc(k)},var(--pa-acc))"`;
+const LCK = ["cell", "infl", "hemo", "gen", "neo", "rbc", "wbc"];   // ألوان الباثو السبعة (--lc-* بـ styles.css بالأشكال الثلاثة)
+/* لون القسم: من المحتوى (lc)، أو باسمه (مختبرات الباثو)، وإلا حسب ترتيبه — حتى ولا خانة تصير لون واحد (حسن 16/12) */
+const lck = (k) => { if (LCK.includes(k)) return k; const c = D && D.lc && D.lc[k]; return LCK.includes(c) ? c : LCK[Math.max(0, D ? D.topics.findIndex((t) => t.k === k) : 0) % 7]; };
+const lcv = (k) => ` style="--c:var(--lc-${lck(k)},var(--pa-acc))"`;
 const FC = { Gross: "g", Microscopic: "m", Describe: "m", Cause: "c", "ليش؟": "p", "Key points": "x", "الفخ": "tr" };   // باقي أفعال الأسئلة (Identify، Explain…) = q
 const GOC = { com: "⭐", pqr: "⭐", pql: "⭐", imp: "⭐", spot: "🔬", essay: "✍️", learn: "📖", lab: "📖", quick: "⚡", more: "⚡", wrong: "🔁", book: "🔁", cmp: "⚖️", lk: "🎯", hand: "📄", find: "🔎", mock: "🏛️", plan: "🗓️", info: "📝", cards: "🃏" };
 const gcv = (go) => tcv(GOC[String(go || "").split(":")[0]]);

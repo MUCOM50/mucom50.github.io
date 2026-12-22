@@ -2,8 +2,8 @@
    كل الأسماء تبدي بـ rd- أو lib- (ولا اسم عام) حتى ما تتصادم ويا المنصة — وفحص البوابة (3ب) يشيك هالملف هم. */
 
 /* ---------- صفحة «دفتري» المستقلة بس (html.ink-app) — نفس ألوان المنصة بدون styles.css ---------- */
-html.ink-app{--ink:#2E2822;--ink-2:#4E463D;--muted:#8A8073;--line:#E4DDD0;--paper:#F1ECE3;--card:#F8F4EC;--general-soft:#EAE3D6;--accent:#8C6A2E;--accent-ink:#FFFFFF;--accent-soft:#EDE2CC;--gold:#A8803A;--urgent:#A9483B;--font:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;--safe-b:env(safe-area-inset-bottom,0px);color-scheme:light;-webkit-text-size-adjust:100%}
-@media (prefers-color-scheme:dark){html.ink-app{--ink:#E4DCCF;--ink-2:#C2B8A8;--muted:#968C7E;--line:#3A342C;--paper:#1E1B17;--card:#26221D;--general-soft:#2E2923;--accent:#CFA35A;--accent-soft:#3A3020;--gold:#C9A061;--accent-ink:#1E1B17;--urgent:#E08E80;color-scheme:dark}}
+html.ink-app{--ink:#2E2822;--ink-2:#4E463D;--muted:#6B6256;--line:#E4DDD0;--paper:#F1ECE3;--card:#F8F4EC;--general-soft:#EAE3D6;--accent:#785821;--accent-ink:#FFFFFF;--accent-soft:#EDE2CC;--gold:#A8803A;--gold-t:#7A5A20;--ok-t:#1E6B3A;--urgent:#9C3F33;--urgent-ink:#fff;--font:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;--safe-b:env(safe-area-inset-bottom,0px);color-scheme:light;-webkit-text-size-adjust:100%}
+@media (prefers-color-scheme:dark){html.ink-app{--ink:#E4DCCF;--ink-2:#C2B8A8;--muted:#A89E8F;--line:#3A342C;--paper:#1E1B17;--card:#26221D;--general-soft:#2E2923;--accent:#CFA35A;--accent-soft:#3A3020;--gold:#C9A061;--gold-t:#C9A061;--ok-t:#7CC79B;--accent-ink:#1E1B17;--urgent:#E08E80;--urgent-ink:#241512;color-scheme:dark}}
 /* :where = بدون وزن، حتى ستايل «دفتري» نفسه (‎.lib-sc‎ وغيرها) يغلبها */
 :where(html.ink-app) *{box-sizing:border-box;margin:0;padding:0}
 :where(html.ink-app) body{font-family:var(--font);background:var(--paper);color:var(--ink);line-height:1.6;font-size:16px;min-height:100dvh;-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -17,7 +17,7 @@ html.ink-app .btn{display:inline-flex;align-items:center;justify-content:center;
 html.ink-app .btn.primary{background:#3A3129;border-color:#3A3129;color:#F6F1E8;min-height:48px}
 html.ink-app .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 html.ink-app .btn.block{width:100%}
-html.ink-app .lnk{color:var(--gold);font-weight:700}
+html.ink-app .lnk{color:var(--gold-t);font-weight:700}
 .ink-ns{padding:48px 20px;text-align:center;color:var(--muted)}
 
 /* ---------- المحرّر ---------- */
@@ -168,7 +168,7 @@ html.ink-app .lnk{color:var(--gold);font-weight:700}
 .lib-warn{background:var(--accent-soft);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:.85rem}
 .lib-none{text-align:center;color:var(--muted);padding:30px}
 .lib-foot{margin-top:26px;text-align:center;font-size:.78rem;color:var(--muted)}
-.lib-foot .lnk{font:inherit;font-weight:700;color:var(--gold,var(--accent));background:none;border:0;cursor:pointer;padding:0 2px}
+.lib-foot .lnk{font:inherit;font-weight:700;color:var(--gold-t,var(--accent));background:none;border:0;cursor:pointer;padding:10px 4px;margin:-10px 0}
 .lib-in{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);margin:2px 0 6px}
 @media (min-width:700px){.lib-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:22px 18px}}
 
@@ -194,5 +194,5 @@ body:has(.rdr) .hlp-pop,body:has(.rdl) .hlp-pop{display:none!important}
 .rd-card span{display:flex;flex-direction:column;gap:3px;min-width:0}
 .rd-card b{font-size:.86rem;line-height:1.5;overflow-wrap:anywhere}.rd-card small{font-size:.8rem;color:var(--ink-2,#555);line-height:1.5;overflow-wrap:anywhere}
 .rd-cft{font-size:.7rem;color:var(--muted,#888)}
-.rd-cmsg{margin:6px 0;font-size:.84rem}.rd-cmsg.ok{color:#15803d;font-weight:700}
+.rd-cmsg{margin:6px 0;font-size:.84rem}.rd-cmsg.ok{color:var(--ok-t,#15803d);font-weight:700}
 .eli-ft .eli-cards{white-space:nowrap}
