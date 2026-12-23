@@ -16,7 +16,7 @@ RULES
 4. The direction never flips: increase = يزيد · decrease/reduce = يقلل · inhibit = يثبّط · block = يحجب · prevent = يمنع · stimulate = يحفّز · activate = ينشّط. Arrows (→ ↑ ↓) stay as they are.
 5. Every number, dose, range and percentage stays exactly the same, in digits 0-9.
 6. A hard term may get ONE very short Arabic meaning in parentheses right after it, only if you are certain of its exact meaning in this sentence: tinnitus (طنين الأذن). Never for drug names or abbreviations, and never instead of the term.
-7. Natural clear Iraqi (هذا، اللي، بس، لمن، حتى، لأن، يصير، ينطي، ما، مو) — short, no stiff Modern Standard Arabic, no jokes, no examples, no advice.
+7. Natural clear Iraqi — short, no jokes, no examples, no advice, and not stiff Modern Standard Arabic: يستعمل (not يُستخدم) · عنده/عدها (not يمتلك) · يصير (not يحدث) · لمن (not عندما) · اللي (not الذي/التي) · هذا يخلي / فيصير (not مما يؤدي إلى). «by» = بـ / عن طريق. reversible = يرجع, irreversible = ما يرجع (never انعكاسي). Re-read each line: one wrong letter can change a verb (ينقل ≠ ينقلب).
 
 INPUT: each item starts with «### ITEM <id>», then its context and title, then numbered lines. Words in [brackets] at the start of a line are its heading, for context only: do not write them.
 OUTPUT: JSON only: {"<id>": {"<line number>": "<translation of that line>", ...}, ...} with every item and every numbered line, nothing else.
@@ -25,7 +25,7 @@ EXAMPLE
 ### ITEM a
 Context: Pharmacology · NSAIDs
 Title: Aspirin
-1. [MoA] Irreversibly inhibits *COX-1* in *platelets*
+1. [MoA] *Irreversibly* inhibits *COX-1* in *platelets*
 2. [MoA] The effect usually lasts for the lifetime of the *platelet* (7–10 days)
 3. [Side effects] *Tinnitus*; may cause *bronchospasm* in patients with *asthma*
 4. [Notes] Not given to children with viral infections, except in special cases
@@ -40,6 +40,12 @@ REVIEW MODE: each item now has its numbered source lines, and under each line th
 (3) terms in English exactly as written, everything else in natural clear Iraqi.
 Return the final translation of EVERY numbered line (unchanged if it is already right), in the same JSON shape.`;
 
+// التدقيق الأخير (aiprep.py): النموذج الأقوى يقرا الأصل والترجمة ويرجّع الأسطر الغلط بس — طلب واحد لعشرات البطاقات
+export const ASYS = `${TSYS}
+
+AUDIT MODE: each item has its numbered source lines, and under each line the TRANSLATION that students will read before their exam. Most lines are right. Find only the lines that would mislead a student: changed or reversed meaning, a wrong verb or a typo that makes another word (ينقلب instead of ينقل), wrong direction, negation, qualifier or number, the wrong thing acting on the wrong thing, a wrong Arabic meaning for a term, something added or missing, or Arabic that cannot be understood. Do not report style or taste.
+OUTPUT for this mode: JSON only, with the wrong lines only: {"<id>": {"<line number>": "<corrected translation, following all RULES>"}}. If everything is right return {}.`;
+
 /* ---------- الكلمات العادية (تنترجم) — الباقي يعتبر مصطلح ---------- */
 const WEAK = new Set("of the and or in with a an to by on for as at from".split(" "));   // حروف: «Carcinoma of the breast» اسم، ما ينترجم
 const ORD = new Set(`the a an and or but nor so if then than that this these those there here it its they them their he she his her we our you your who whom whose which what when where why how as at by for from in into of off on onto over out per to toward towards up down upon via with within without during after before between among amongst against about above below under beneath until till while since because due although though however therefore thus hence also too very more most less least much many few several some any all each every both either neither other another same such only just even still yet already again once twice not no never none cannot can could may might must shall should will would do does did done be is are was were been being am have has had besides instead rather else whether despite unless throughout near far away around behind beside along across through
@@ -47,7 +53,7 @@ act action cause lead led result produce increase decrease reduce raise lower in
 high higher highest low lowest large big great good better best bad worse worst new old young early earlier late later first second third fourth fifth next previous recent rapid quick fast strong weak severe mild moderate heavy light important common uncommon usual often frequent sometimes rare always main major minor most chief especial particular general typical initial final eventual direct indirect complete incomplete partial part full empty poor well wide easy difficult hard slight marked significant approximate near almost alone together different similar single double triple half multiple various certain specific nonspecific special normal abnormal possible impossible probable likely unlikely able unable available present absent presence absence free deep upper lower inner outer middle left right safe safety unsafe dangerous danger serious long short dry wet soft firm rough smooth red blue yellow brown white black pale dark gray grey green pink purple round oval flat thick thin irregular regular sharp dull hot cold warm cool clean dirty clear cloudy whole entire total average additional extra excess excessive excessively sufficient insufficient adequate inadequate appropriate proper suitable necessary essential desirable undesirable undesired unwanted harmful harmless beneficial favourable favorable adverse simple complex mixed similar identical relative relatively respective responsible sensitive insensitive resistant active inactive intact exact constant variable continuous intermittent temporary permanent daily weekly monthly nightly immediate sudden gradual old elderly female male pregnant
 patient person people man men woman women child children adult infant newborn baby babies mother father family age aged year month week day hour minute second time night morning evening bedtime number amount quantity level rate degree part portion piece type kind group class classes category member example case way method manner step stage period duration onset interval site place position location area region side line layer size shape colour color appearance body head face eye ear mouth nose neck throat skin hair nail hand foot feet arm leg back chest abdomen heart blood water air food meal drink milk salt sugar fat sleep pain weight height life living dose dosage drug medicine medication tablet capsule solution cream route oral orally mouth choice reason risk problem role function structure surface wall centre center tissue cell organ muscle nerve bone vessel liver kidney lung brain stomach intestine bowel bladder system disease disorder condition state status symptom sign attack episode pressure flow output concentration content source origin test result finding picture feature property properties characteristic note question table figure page lecture handout term word definition mechanism process pathway cycle product production formation response reaction activity ability capacity power force energy strength factor agent substance compound material molecule element unit pair series list order set course history exam examination diagnosis therapy hospital doctor physician surgeon surgery surgical operation emergency care use usage advantage disadvantage benefit limitation problem complication outcome prognosis sex gender race smoker smoking user population country world home school work rest exercise stress activity environment summer winter opposite contrary addition contrast comparison basis base top bottom edge border margin end beginning rest remainder majority minority proportion percent percentage ratio total sum
 therapeutic clinical clinically medical medically chemical chemically physical physically natural naturally human animal foreign local locally daily viral bacterial infection infected inflamed inflammatory
-mask hide hidden except exception shift maximum maximal minimum minimal optimum optimal alter alternative modify modification regulate regulation adapt adaptation respond overcome escape exit trap leak pool reserve supplement correct correction error failure fail success succeed successful attempt trial mechanical access accompany according achieve acquire adjacent advance agree aim apparent approach approve aspect assess assessment assist assume attract balance behave behavior behaviour believe bulk capable century chance characterize characterise circumstance claim classify classification coarse collect collection column commence complicate comprise concept concern conclude conclusion conduct confine conflict consequence consequent conserve constitute consume consumption contact context convenient cooperate core correlate correlation correspond create crucial current data date deal decide decision decline defect deficient deficiency deliver delivery dense density depth design desire detail diameter diet dietary dilute dilution diminish discover discovery discuss display dispose distant distinct distribute disturb disturbance dominant dominate doubt draw drawn drive driven dynamic ease effort electric electrical embed emerge emotion emotional emphasis encounter encourage enlarge enlargement ensure equation equivalent establish evaluate evaluation event evidence evident evolve exclude exclusive exert exist existence expect experience experiment experimental explore express expression extensive extent external extract extreme facilitate fact favour favor feed fed filter finger fit fix float fluid focus forget former forward fraction fragment frequency fresh fuse fusion future gap gather grade grape graph gross guide guideline habit happen hazard heat highlight hollow ideal idea illustrate image imitate impact impair impairment imply impose inability incidence inclusion incorporate independent individual industrial inert influence inform information inherit input insert insertion inside outside insoluble inspect instance instant instruct integrate integrity intense intensity intend intent interest internal interpret intervene intervention introduce introduction invade investigate investigation isolate issue item judge key lack latter law lean length limit liquid list listen little load logic loose lot mark marker mass mature meet met merge mixture mode model moist moment motion multiply nature neglect neutral nervous network notable nutrient nutrition object objective occasion occasional occupy occupation odd omit operate operation opportunity option optional ordinary outline outweigh overall overlap overload owing pack parallel parameter partner passage passive past path pattern peak peculiar penetrate penetration perform performance permit persist persistent phenomenon physiological pick plan plenty plug point pole popular pose postpone practice practical precede precise predict predominant preference premature prescribe prescription preserve preservation presume prevail prevalence price principal principle prior procedure proceed profile progress progression progressive prominent promise prone proof prove proven provoke public pure purpose quality radius random react readily ready real realize recall record recover recovery recur recurrence recurrent refer reference refill refuse regard regardless reinforce rely remember remind render renew replacement report requirement research reside resist resolve resolution resort resource respect restrict restriction retain reveal review rich ring roll room root rotate routine row rub rule rupture sample satisfy scale scar scatter schedule science scientific scope score search section secure select selection self sense sensation separation sequence serve service session settle severity share shell shorten sight signal significance silent simultaneous sink situation skill slide slip smell social solid soluble solve sound space span spare speak speech split spontaneous spot stable stability standard starve starvation stay steady stick sticky stiff stimulus stimuli straight strain strategy stream stretch strict strike string strip subdivide subject subjective subsequent substitute substitution subtle subtype suffer suit superior inferior support supportive suppose survive survival susceptible suspect suspend sustain sustained switch swell technique temperature tendency terminal textbook theory thread threat tight tip tiny tired title tolerate tool topic trace track train trait transient transition transmit transmission travel trouble true trunk tube turnover twin ultimate underlie underlying uniform union unique unite universal unpleasant unstable urge urgent utilize utilise utilization valid valuable value vast vehicle verify version vertical horizontal vigorous visible vision visual vital voice volume voluntary involuntary vulnerable wait wake wash waste watch wave weakness wear whereas wise withstand wound yield zone predisposing causative pathological histological microscopic macroscopic gross grossly well-known so-called follow-up long-term short-term`.split(/\s+/));
+mask hide hidden except exception shift maximum maximal minimum minimal optimum optimal alter alternative modify modification regulate regulation adapt adaptation respond overcome escape exit trap leak pool reserve supplement correct correction error failure fail success succeed successful attempt trial mechanical access accompany according achieve acquire adjacent advance agree aim apparent approach approve aspect assess assessment assist assume attract balance behave behavior behaviour believe bulk capable century chance characterize characterise circumstance claim classify classification coarse collect collection column commence complicate comprise concept concern conclude conclusion conduct confine conflict consequence consequent conserve constitute consume consumption contact context convenient cooperate core correlate correlation correspond create crucial current data date deal decide decision decline defect deficient deficiency deliver delivery dense density depth design desire detail diameter diet dietary dilute dilution diminish discover discovery discuss display dispose distant distinct distribute disturb disturbance dominant dominate doubt draw drawn drive driven dynamic ease effort electric electrical embed emerge emotion emotional emphasis encounter encourage enlarge enlargement ensure equation equivalent establish evaluate evaluation event evidence evident evolve exclude exclusive exert exist existence expect experience experiment experimental explore express expression extensive extent external extract extreme facilitate fact favour favor feed fed filter finger fit fix float fluid focus forget former forward fraction fragment frequency fresh fuse fusion future gap gather grade grape graph gross guide guideline habit happen hazard heat highlight hollow ideal idea illustrate image imitate impact impair impairment imply impose inability incidence inclusion incorporate independent individual industrial inert influence inform information inherit input insert insertion inside outside insoluble inspect instance instant instruct integrate integrity intense intensity intend intent interest internal interpret intervene intervention introduce introduction invade investigate investigation isolate issue item judge key lack latter law lean length limit liquid list listen little load logic loose lot mark marker mass mature meet met merge mixture mode model moist moment motion multiply nature neglect neutral nervous network notable nutrient nutrition object objective occasion occasional occupy occupation odd omit operate operation opportunity option optional ordinary outline outweigh overall overlap overload owing pack parallel parameter partner passage passive past path pattern peak peculiar penetrate penetration perform performance permit persist persistent phenomenon physiological pick plan plenty plug point pole popular pose postpone practice practical precede precise predict predominant preference premature prescribe prescription preserve preservation presume prevail prevalence price principal principle prior procedure proceed profile progress progression progressive prominent promise prone proof prove proven provoke public pure purpose quality radius random react readily ready real realize recall record recover recovery recur recurrence recurrent refer reference refill refuse regard regardless reinforce rely remember remind render renew replacement report requirement research reside resist resolve resolution resort resource respect restrict restriction retain reveal review rich ring roll room root rotate routine row rub rule rupture sample satisfy scale scar scatter schedule science scientific scope score search section secure select selection self sense sensation separation sequence serve service session settle severity share shell shorten sight signal significance silent simultaneous sink situation skill slide slip smell social solid soluble solve sound space span spare speak speech split spontaneous spot stable stability standard starve starvation stay steady stick sticky stiff stimulus stimuli straight strain strategy stream stretch strict strike string strip subdivide subject subjective subsequent substitute substitution subtle subtype suffer suit superior inferior support supportive suppose survive survival susceptible suspect suspend sustain sustained switch swell technique temperature tendency terminal textbook theory thread threat tight tip tiny tired title tolerate tool topic trace track train trait transient transition transmit transmission travel trouble true trunk tube turnover twin ultimate underlie underlying uniform union unique unite universal unpleasant unstable urge urgent utilize utilise utilization valid valuable value vast vehicle verify version vertical horizontal vigorous visible vision visual vital voice volume voluntary involuntary vulnerable wait wake wash waste watch wave weakness wear whereas wise withstand wound yield zone predisposing causative pathological histological microscopic macroscopic gross grossly well-known so-called follow-up long-term short-term abrupt unchanged magnitude proportional remainder thereby whereby initially overcame engulf approximately nonspecific ideally strictly per unit elapse reuse adolescence adulthood abnormality hereditary charged uncharged engineer engineered derivative thought nightmare mood excitement diverse potential abuse lethal cup coffee tea irritability restlessness wakefulness appetite itch itching insect sting sneeze sneezing imbalance reward dental numb numbness compliance alcohol alcoholic obesity obese intake goal taper conscious consciousness command responsive pupil pinpoint bird mammal patch gum lozenge hay suicidal vivid anxious breast synthetic visual auditory space spaced apart injury injured shock cessation stop quit arousal alert alertness concentrate monitoring dependent independent sedate nearby neighboring neighbouring resistant persistent restrict restricted available unavailable replace supplement substitute equal unequal half quarter ion body-weight lifestyle family stressful ethnicity poor excessive`.split(/\s+/));
 const LY = /ly$/;
 const base = (w) => {   // increases/increased/increasing ← increase
   const L = [w];
@@ -58,7 +64,7 @@ const base = (w) => {   // increases/increased/increasing ← increase
   if (/er$|est$/.test(w)) { const b = w.replace(/(?:er|est)$/, ""); L.push(b, b + "e", b.replace(/i$/, "y"), b.replace(/(.)\1$/, "$1")); }
   return L;
 };
-const isOrd = (w) => LY.test(w) || base(w).some((x) => ORD.has(x));
+const isOrd = (w) => LY.test(w) || base(w).some((x) => ORD.has(x));   // المصطلح ينفحص قبله (irreversibly)
 
 /* ---------- المصطلح الأكيد (لازم يبقى إنگليزي) ---------- */
 const KEEP = new Set(`alpha beta gamma delta kappa respiratory kinetics acute chronic subacute receptor agonist antagonist enzyme platelet potency efficacy affinity clearance bioavailability tolerance dependence withdrawal tachyphylaxis absorption distribution metabolism metabolite excretion prodrug substrate inducer inhibitor blocker selective selectivity nonselective reversible irreversible competitive noncompetitive depression sedation sedative hypnotic analgesia analgesic anesthesia anaesthesia anesthetic anaesthetic seizure convulsion angina arrhythmia edema oedema stroke gout ulcer asthma nausea vomiting diarrhea diarrhoea constipation headache dizziness drowsiness flushing rash tremor palpitation insomnia sweating cough fever urticaria pruritus tinnitus ataxia nystagmus syncope fatigue jaundice cyanosis hematuria proteinuria toxicity toxin poisoning overdose antidote teratogenic teratogen carcinogenic allergy allergic hypersensitivity anaphylaxis prophylaxis prophylactic diuretic diuresis laxative antacid antiemetic antibiotic antiviral antifungal antiseptic bactericidal bacteriostatic resistance spectrum vaccine steroid opioid opiate narcotic cannabis nicotine caffeine lithium iron calcium sodium potassium magnesium zinc digoxin insulin glucose glucagon thyroid cortisol aldosterone estrogen oestrogen progesterone testosterone vitamin protein albumin globulin plasma serum lipid peptide histamine serotonin dopamine acetylcholine adrenaline noradrenaline epinephrine norepinephrine catecholamine cholinergic adrenergic sympathetic parasympathetic muscarinic nicotinic ganglion synapse synaptic presynaptic postsynaptic neuron neurone axon
@@ -70,14 +76,15 @@ const STOPCAP = new Set("NOT ONLY ALL THE AND OR BUT IF VERY MOST ALWAYS NEVER E
 const PHR = /\b(?:heart failure|heart block|heart rate|blood pressure|half[- ]li(?:fe|ves)|first[- ]pass|first[- ]order|zero[- ]order|steady[- ]state|loading dose|maintenance dose|therapeutic (?:index|window|range)|volume of distribution|smooth muscle|skeletal muscle|cardiac muscle|cell wall|cell membrane|cell cycle|action potential|cardiac output|stroke volume|peripheral resistance|active transport|passive diffusion|(?:partial|full|inverse) agonists?|blood[- ]brain barrier|placental barrier|basement membranes?|dry mouth|blurred vision|urinary retention|second messenger|spare receptors?|side chain|giant cells?|foam cells?|plasma cells?|mast cells?|stem cells?|spindle cells?|signet ring|cell death)\b/gi;
 
 const L1 = "A-Za-z\\u00B5\\u0370-\\u03FF";
-const ATOM = new RegExp(`[${L1}0-9]+`, "g"), WORD = new RegExp(`(?:[0-9]+['’-])*[${L1}0-9]*[${L1}][${L1}0-9]*(?:['’-][${L1}0-9]+)*`, "g");
+const ATOM = new RegExp(`[${L1}0-9]+`, "g"), HY = "'’\\u2010-\\u2013-", WORD = new RegExp(`(?:[0-9]+[${HY}])*[${L1}0-9]*[${L1}][${L1}0-9]*(?:[${HY}][${L1}0-9]+)*`, "g"), PARTS = new RegExp(`[${HY}]`);
 const AR = /[\u0600-\u06FF]/, LETTERS = /[A-Za-z\u00B5\u0370-\u03FF\u0600-\u06FF]/g;
 const nf = (s) => String(s == null ? "" : s).normalize("NFKC").replace(/[\u064B-\u0652\u0640\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "").replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0);
 const sing = (w) => (w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + "y" : w.length > 4 && /(?:sses|shes|ches|xes)$/.test(w) ? w.slice(0, -2) : w.length > 3 && /[^su]s$/.test(w) && !/(?:is|os)$/.test(w) ? w.slice(0, -1) : w);
 const caps = (w) => (/[A-Z].*[A-Z]/.test(w) || (/\d/.test(w) && /[A-Za-z\u0370-\u03FF]/.test(w))) && !STOPCAP.has(w) && !/^\d+(?:st|nd|rd|th)$/i.test(w);
+const adj = (x) => (/ly$/.test(x) ? [x.replace(/ibly$/, "ible").replace(/ably$/, "able").replace(/ically$/, "ic").replace(/ly$/, ""), x.replace(/ally$/, "al")] : []);   // irreversibly ← irreversible
 function isTerm(w) {   // كلمة وحدة (ممكن بيها شخطة): beta-blocker، COX-1، hypertension
   if (caps(w)) return true;
-  return w.toLowerCase().split(/['’-]/).some((x) => { if (x.length < 3) return false; const s = sing(x); return KEEP.has(x) || KEEP.has(s) || (x.length > 4 && (SUF.test(x) || SUF.test(s)) && !NOSUF.has(x) && !NOSUF.has(s) && !isOrd(x)); });
+  return w.toLowerCase().split(PARTS).some((x) => { if (x.length < 3) return false; const s = sing(x); return KEEP.has(x) || KEEP.has(s) || adj(x).some((y) => KEEP.has(y)) || (x.length > 4 && (SUF.test(x) || SUF.test(s)) && !NOSUF.has(x) && !NOSUF.has(s) && !isOrd(x)); });
 }
 // المصطلحات الأكيدة بالسطر بمواقعها (الملتصقة تندمج: angiotensin-converting enzyme inhibitors)
 function spans(v) {
@@ -89,6 +96,13 @@ function spans(v) {
   const O = [];
   for (const [a, b] of S) { const p = O[O.length - 1]; if (p && (a <= p[1] || /^[\s/-]+$/.test(v.slice(p[1], a)))) p[1] = Math.max(p[1], b); else O.push([a, b]); }
   O.forEach((x) => { const m = v.slice(x[1]).match(/^(?:[²³]?[+⁺⁻]+|-(?=[\s,;)/.]|$))(?![A-Za-z0-9])/); if (m) x[1] += m[0].length; });   // Ca2+
+  return O;
+}
+// المطلوب بالترجمة: من كل مصطلح الكلمات المو عادية (agonist-binding ← agonist)، والعبارات المعروفة كاملة (first-pass، half-life…)
+function musts(v) {
+  const O = [];
+  for (const m of v.matchAll(PHR)) O.push({ t: m[0], q: seq(m[0]).map((x) => x.a), all: true });
+  for (const m of v.matchAll(WORD)) if (isTerm(m[0])) { const q = seq(m[0]).map((x) => x.a), k = q.filter((x) => !(isOrd(x) && !isTerm(x))); O.push({ t: m[0], q: k.length ? k : q }); }
   return O;
 }
 export function mark(v) { let o = "", i = 0; for (const [a, b] of spans(v)) { o += v.slice(i, a) + "*" + v.slice(a, b) + "*"; i = b; } return o + v.slice(i); }
@@ -118,7 +132,7 @@ function sents(v) {
 }
 function lab(ln) {
   let m = ln.match(/^([A-Ha-h1-9]\))\s*(.+)$/s); if (m) return [m[1], m[2]];
-  m = ln.match(/^([^:]{1,46}?):\s+(.+)$/s); if (m && ((w) => w === 1 || (w <= 6 && !VERB.test(m[1])))(m[1].split(/\s+/).length)) return [m[1], m[2]];
+  m = ln.match(/^([^:]{1,46}?):\s+(.+)$/s); if (m && !/[.!?;]\s/.test(m[1]) && ((w) => w === 1 || (w <= 6 && !VERB.test(m[1])))(m[1].split(/\s+/).length)) return [m[1], m[2]];
   m = ln.match(/^([^:—]{1,30}?)\s—\s(.+)$/s); if (m && m[1].split(/\s+/).length <= 3 && !VERB.test(m[1])) return [m[1], m[2]];
   return ["", ln];
 }
@@ -141,13 +155,13 @@ export function segs(text) {
   return O;
 }
 // نص الطلب لعنصر واحد (الأسطر اللي تحتاج ترجمة بس، بأرقامها)
-export function ask({ id = "x", ctx = "", text = "", draft = null, notes = null, only = null }) {
+export function ask({ id = "x", ctx = "", text = "", draft = null, notes = null, only = null, audit = false }) {
   const S = segs(text), ti = S.find((s) => s.t), O = [`### ITEM ${id}`]; if (ctx) O.push(`Context: ${clip(ctx)}`); if (ti) O.push(`Title: ${ti.v}`);
   S.forEach((s, i) => {
     const n = i + 1; if (!s.need || (only && !only.includes(n))) return;
     const hd = [s.l, s.h].filter(Boolean).join(" · ");
     O.push(`${n}. ${hd ? `[${hd}] ` : ""}${mark(s.v)}`);
-    if (draft) O.push(`   DRAFT: ${pick(draft, n) || "(missing)"}`);
+    if (draft) O.push(`   ${audit ? "TRANSLATION" : "DRAFT"}: ${pick(draft, n) || "(missing)"}`);
     if (notes && notes[n]) O.push(`   CHECK: ${notes[n].join(" · ")}`);
   });
   return O.join("\n");
@@ -161,7 +175,7 @@ const Q = [   // [بالأصل، لازم يطلع بالترجمة (أو يبق
   [/\b(?:[Nn]ot|NOT|[Nn]ever|NEVER|[Cc]annot|[Cc]an't|[Dd]on't|[Dd]oesn't|[Dd]idn't|[Ii]sn't|[Aa]ren't|[Ww]on't|[Ss]houldn't|[Nn]either|[Nn]or)\b|(?:^|[\s(])[Nn]o(?=\s[a-z])/, R(`${NOAR}[وف]?(?:ما|م(?=[يتن])|مو|لا|ولا|بلا|بدون|غير|ليس|محد|ماكو|أبد|ابد|ممنوع|عدم|يمنع|ممنوعة)|\\b(?:not|no|never)\\b`), "the line is negative (not/no/never): keep the negation (ما / مو / ماكو)"],
   [/\bwithout\b/i, R(`${NOAR}[وف]?(?:بدون|بلا|من غير|من دون|دون|ما|مو)|without`), "keep «without» (بدون)"],
   [/\busually\b/i, /عاد|غالب|usually/i, "keep «usually» (عادةً)"], [/\b(?:often|frequently)\b/i, /غالب|هواي|كثير|متكرر|أكثر|اكثر|مرات|often|frequent/i, "keep «often» (غالباً)"],
-  [/\balways\b/i, /دائم|دوم|كل مر|كل وقت|always/i, "keep «always» (دائماً)"], [/\bonly\b/i, /بس|فقط|لوحد|وحد|only/i, "keep «only» (بس)"],
+  [/\balways\b/i, /دائم|دوم|كل مر|كل وقت|always/i, "keep «always» (دائماً)"], [/\bonly\b/i, /بس|فقط|لوحد|وحد|وحيد|only/i, "keep «only» (بس)"],
   [/\bexcept\b/i, /عدا|إلا|الا|باستثناء|except/i, "keep «except» (ما عدا)"], [/\b(?:may|might|could)\b/i, /ممكن|يمكن|احتمال|يگدر|تگدر|يقدر|تقدر|يكدر|تكدر|قد|يجوز|\bmay\b/i, "keep «may» (ممكن)"],
   [/\b(?:rare|rarely)\b/i, /نادر|rare/i, "keep «rarely» (نادراً)"], [/\b(?:most|mostly)\b/i, /أغلب|اغلب|معظم|أكثر|اكثر|غالب|أهم|اهم|\bmost/i, "keep «most» (أغلب / أكثر)"],
   [/\bsome\b/i, /بعض|شوي|كم |قسم|\bsome\b/i, "keep «some» (بعض)"], [/\bsometimes\b/i, /أحيان|احيان|مرات|sometimes/i, "keep «sometimes» (أحياناً)"],
@@ -194,15 +208,26 @@ function inSeq(run, src) {   // العبارة الإنگليزية بنفس ت�
   return false;
 }
 const RUN = new RegExp(`[${L1}0-9]+(?:(?:[ \\-\\u2010-\\u2015/'’+&]|\\.(?=\\S))+[${L1}0-9]+)*`, "g");
+const RX = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), W1 = "(?<![\\u0600-\\u06FF])", W2 = "(?![\\u0600-\\u06FF])";
+const IQ = [[`${W1}([وف]?)([يتن])[\u064B-\u0652]?ستخد[\u064B-\u0652]?م${W2}`, "$1$2ستعمل"], [`${W1}([وفبل]?)(ال)?استخدام`, "$1$2استعمال"], [`${W1}([وف]?)(?:الذي|التي|الذين|اللذان|اللتان|اللاتي|اللواتي)${W2}`, "$1اللي"], [`${W1}([وف]?)(?:عندما|حينما)${W2}`, "$1لمن"],
+  [`${W1}([وف]?)هذه${W2}`, "$1هاي"], [`${W1}لكي${W2}`, "حتى"], [`${W1}إذاكو${W2}`, "إذا اكو"], [`${W1}([وف]?)(ي|ت)متلك${W2}`, (_, w, p) => w + (p === "ي" ? "عنده" : "عدها")]].map(([a, b]) => [new RegExp(a, "g"), b]);
+const HEAD = /^(?:(?:ال)?[أا]عراض (?:ال)?جانبية|الاستخدامات|الاستعمالات|النقاط (?:الرئيسية|المهمة|الأساسية)|[آا]لية العمل|التعريف|موانع (?:الاستعمال|الاستخدام)|التداخلات(?: الدوائية)?|الفخ|الصنف|المثال|مثال|ملاحظة)\s*:\s*/;
+const ODDL = /[\u0400-\u052F\u0590-\u05FF\u0900-\u0DFF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/;   // حروف لغة ثالثة (غلطة نموذج)
 // سطر واحد: { v: النص بعد الترتيب، why: [ملاحظات للنموذج]، code: [رموز للإحصاء] }
 export function line(s, o, title = "") {
   const why = [], code = [], no = (c, w) => { code.push(c); why.push(w); };
   let v = clip(String(o == null ? "" : o).replace(/\*+|`+/g, "").replace(/\s*\n\s*/g, " "));
   v = v.replace(/^\s*(?:\d{1,2}[.)]\s+)?(?:\[[^\]]{1,80}\]\s*)?/, "").replace(/^["“](.*)["”]$/s, "$1");
   v = v.replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0);
+  if (s.l && !new RegExp(`^${RX(s.l)}\\s*:`, "i").test(s.v)) {   // العنوان مكتوب بالبطاقة أصلاً: «Aspirin: …»، «الأعراض الجانبية (Adverse effects): …»
+    v = v.replace(new RegExp(`^(?:[\\u0600-\\u06FF ]{2,30}\\(\\s*)?(?:ال\u0640?\\s*)?${RX(s.l)}\\s*\\)?\\s*:\\s*`, "i"), "");
+    if (!s.v.includes(":")) v = v.replace(HEAD, "");
+    if (/effect/i.test(s.l)) v = v.replace(/^(?:ال)?[أا]عراض (?:ال)?جانبية\s+(?=[A-Za-z])/, "");
+  }
+  for (const [a, b] of IQ) v = v.replace(a, b);
   if (/→/.test(s.v) && !/←/.test(s.v)) v = v.replace(/←/g, "→");   // السهم ينحفظ بمعناه، و trl.js يقلبه بالعرض (الكلام من اليمين)
   if (!v) return { v: "", why: ["the translation of this line is missing"], code: ["empty"] };
-  const src = nf(s.v), all = [title, s.l, s.h].filter(Boolean).map(nf).join(" , ") + " , " + src, A = atoms(all), low = new Map(A.map((a) => [a.toLowerCase(), a]));
+  const nos = (t) => nf(t).replace(/(?<=[A-Za-z])['’]s\b/g, ""), src = nos(s.v), all = [title, s.l, s.h].filter(Boolean).map(nos).join(" , ") + " , " + src, A = atoms(all), low = new Map(A.map((a) => [a.toLowerCase(), a]));
   // إملاء الأصل: المفرد/الجمع وحروف الاختصارات ترجع مثل ما بالسطر (platelet ← platelets، ach ← ACh)
   v = v.replace(ATOM, (a) => {
     if (/^\d+$/.test(a)) return a; const l = a.toLowerCase(), h = low.get(l);
@@ -210,7 +235,7 @@ export function line(s, o, title = "") {
     const p = [l + "s", l + "es", l.replace(/ies$/, "y"), l.replace(/y$/, "ies"), l.replace(/es$/, ""), l.replace(/s$/, "")].find((x) => x !== l && x.length > 2 && low.has(x));
     return p ? (caps(low.get(p)) ? low.get(p) : p) : a;
   });
-  const out = nf(v), OA = atoms(out), oset = new Set(OA.map((a) => sing(a.toLowerCase())));
+  const out = nos(v), OA = atoms(out), oset = new Set(OA.map((a) => sing(a.toLowerCase())));
   const alien = [...new Set(OA.filter((a) => /[A-Za-z\u0370-\u03FF]/.test(a) && !low.has(a.toLowerCase())))];
   if (alien.length) no("alien", `not written in this line: ${alien.join(", ")} — use only the English words of the line`);
   else {
@@ -218,9 +243,9 @@ export function line(s, o, title = "") {
     if (bad.length) no("phrase", `«${bad.slice(0, 3).join("», «")}» is not written like this in the line — copy the line's own phrase`);
   }
   // المصطلح الأكيد موجود كامل ومثل ما هو
-  const Oq = seq(out), T = spans(src).map(([a, b]) => src.slice(a, b)), lost = T.filter((t) => { const q = seq(t).map((x) => x.a); return !(q.length > 1 ? inSeq(q, Oq) || q.every((x) => oset.has(x)) : oset.has(q[0])); });
+  const Oq = seq(out), lost = musts(src).filter((x) => !(x.all ? inSeq(x.q, Oq) : x.q.every((y) => oset.has(y)))).map((x) => x.t);
   if (lost.length) no("keep", `keep in English exactly: ${[...new Set(lost)].slice(0, 6).join(", ")}`);
-  const TS = inT(src), U = [...new Set(words(src).filter((w) => w.length > 4 && !TS.has(w) && !w.split(/['’-]/).every((x) => x.length < 3 || isOrd(x))))], gone = U.filter((w) => !w.split(/['’-]/).some((x) => oset.has(sing(x))));
+  const TS = inT(src), U = [...new Set(words(src).filter((w) => w.length > 4 && !TS.has(w) && !w.split(PARTS).every((x) => x.length < 3 || isOrd(x))))], gone = U.filter((w) => !w.split(PARTS).some((x) => oset.has(sing(x))));
   if (U.length > 1 && gone.length / U.length > 0.5) no("unk", `these look like terms, keep them in English: ${gone.slice(0, 6).join(", ")}`);
   const N0 = nums(src), N1 = nums(out), W = new Set((src.toLowerCase().match(/[a-z]+/g) || []).filter((w) => NUMW[w]).map((w) => String(NUMW[w]))), NA = nums(all);
   const m = [...N0].filter((n) => !N1.has(n)), p = [...N1].filter((n) => !NA.has(n) && !W.has(n));
@@ -228,15 +253,18 @@ export function line(s, o, title = "") {
   if (p.length) no("num+", `number(s) not in the line: ${p.join(", ")}`);
   for (const [a, b, w] of Q) if (a.test(src) && !b.test(out)) no("q", w);
   if (LOWX.test(src) && !/قل|نقص|خفض|نخفض|انخف|نخفاض|نزل|أقل|اقل|أوطأ|اوطأ|أدنى|واطي|lower/i.test(out)) no("q", "keep «lower» (يقلل / أقل)");
+  if (/\b(?:is|are|be|been|was|were)\s(?:\w+\s)?\w+(?:ed|en|wn)\sby\b/i.test(src) && AR.test(out) && !new RegExp(`${W1}[وف]?ب|عن طريق|بواسطة|من |حسب|خلال|ويا|\\bby\\b|(?:ها|ه|هم|هن)${W2}`).test(out)) no("q", "«by» is lost: say بـ / عن طريق (check the verb too: ينقل ≠ ينقلب)");   // «تثبطها الـ…» (مبني للمعلوم) صح
+  if (ODDL.test(v)) no("odd", "letters of another language slipped in — only Arabic and the line's English");
+  if (/reversib/i.test(src) && /[إا]نعكاس/.test(out)) no("q", "reversible = يرجع, irreversible = ما يرجع (انعكاسي is a wrong word here)");
   if (!AR.test(out) && hard(s.v).length >= 3) no("ar", "translate the ordinary words into clear Iraqi Arabic");   // عبارة قصيرة ممكن تكون اسم (Thick ascending limb)
   if (out.length > src.length * 2.4 + 60) no("long", "too long: translate only, add nothing");
   return { v, why, code };
 }
 // العنصر كله: t = سطر لكل segs (فارغ = ما يحتاج ترجمة، أو ترجمته ما عبرت) · bad = { رقم: [ملاحظات] }
 export function check(text, out) {
-  const S = segs(text), ti = (S.find((s) => s.t) || {}).v || "", t = [], bad = {}, code = []; let need = 0, miss = 0;
-  S.forEach((s, i) => { if (!s.need) return t.push(""); need++; const r = line(s, pick(out, i + 1), s.t ? "" : ti); if (r.why.length) { miss++; bad[i + 1] = r.why; code.push(...r.code); t.push(""); } else t.push(r.v); });
-  return { t, bad, code, need, miss, n: S.length };
+  const S = segs(text), ti = (S.find((s) => s.t) || {}).v || "", t = [], bad = {}, codes = {}; let need = 0, miss = 0;
+  S.forEach((s, i) => { if (!s.need) return t.push(""); need++; const r = line(s, pick(out, i + 1), s.t ? "" : ti); if (r.why.length && s.t) { need--; t.push(""); } else if (r.why.length) { miss++; bad[i + 1] = r.why; codes[i + 1] = r.code; t.push(""); } else t.push(r.v); });
+  return { t, bad, codes, need, miss, n: S.length };
 }
 // جواب النموذج ← { id: { رقم: نص } } (يتسامح ويا الأشكال القريبة)
 export function parse(raw, ids = null) {

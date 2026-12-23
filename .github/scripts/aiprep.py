@@ -288,7 +288,7 @@ def alt_store(v, it, m, reviewed):
 
 # ---------- 🌐 «ترجملي»: مسودة ← فحص بالكود (المصطلحات، الأرقام، النفي والتقييد، الاتجاه) ← مراجعة ويا ملاحظات الفحص ← فحص ثاني، سطر سطر ----------
 #   اللي ما يعبر بالمرتين ينحفظ فارغ (الطالب يشوف السطر الإنگليزي نفسه، مو ترجمة غلط). بطاقة ثلث أسطرها أو أكثر ما عبر = ما تنحفظ.
-TR = {}
+TR, TRJ = {}, {}
 def tr_tool(op, items=None, raw=None):   # js/trcheck.js بـ Node (بلا npm)؛ بيئة بلا أسرار، والخطأ بلا تفاصيل بالسجل العام
     r = subprocess.run(["node", os.path.join(ROOT, ".github/scripts/trtool.mjs"), os.path.join(ROOT, "js/trcheck.js")], input=json.dumps({"op": op, "items": items or [], "raw": raw}, ensure_ascii=False),
                        capture_output=True, text=True, encoding="utf-8", timeout=90, env={"PATH": os.environ.get("PATH", "")})
@@ -301,31 +301,104 @@ def tr_items(doc):   # البطاقات والأقسام اللي بيها كل�
     its = px_items(doc, full=True)
     if doc.get("kind") == "mcq": its = [{**it, "text": re.sub(r"^Image/case: .*\n?", "", it["text"], count=1, flags=re.M)} for it in its]   # لمحة «شنو هذا؟» مو من البطاقة (نفس textOf بـ trl.js)
     S = tr_tool("segs", [{"id": it["id"], "text": it["text"]} for it in its]) if its else {}
-    return [{**it, "img": None} for it in its if (S.get(it["id"]) or {}).get("need")]
-def tr_run(G, b, ML, total):
-    P = lambda extra=None: [{"text": x} for x in tr_tool("ask", [{"id": it["id"], "ctx": it["ctx"], "text": it["text"], **((extra or {}).get(it["id"]) or {})} for it in b]).values()]
+    return [{**it, "img": None, "n": S[it["id"]]["n"]} for it in its if (S.get(it["id"]) or {}).get("need")]
+def tr_recheck(items, cur):   # المخزون يعبر من الفحص الحالي: اللي ما يعبر هسة (قاعدة جديدة أو نص تبدّل) يفرغ سطره وينعاد — بس هو
+    old = [it for it in items if isinstance((cur.get(it["id"]) or {}).get("t"), list) and cur[it["id"]].get("h") == it["h"]]
+    C = tr_tool("check", [{"id": it["id"], "text": it["text"]} for it in old], {it["id"]: cur[it["id"]]["t"] for it in old}) if old else {}
+    for it in old:
+        x = cur[it["id"]]; c = C[it["id"]]
+        if len(x["t"]) != it["n"]: it["redo"] = 1; continue
+        it["have"], it["bad"] = c["t"], c["bad"]
+        if c["miss"] > x.get("x", 0): it["redo"] = 1
+    return old
+def tr_run(G, b, ML, total):   # مسودة ← فحص ← مراجعة ويا ملاحظات الفحص ← فحص. بطاقة بيها أسطر عابرة من قبل: نطلب الناقص بس
     I, T = tr_info(), [{"id": it["id"], "text": it["text"]} for it in b]
-    d1, m1 = G.call(P(), I["sys"], think=1024, models=ML)
-    if not isinstance(d1, dict): return None, None, None
+    P = lambda extra: [{"text": x} for x in tr_tool("ask", [{"id": it["id"], "ctx": it["ctx"], "text": it["text"], **({"only": sorted(map(int, it["bad"]))} if it.get("have") else {}), **extra.get(it["id"], {})} for it in b]).values()]
+    d1, m1 = G.call(P({}), I["sys"], think=1024, models=ML)
+    if not isinstance(d1, dict): return None
     c1 = tr_tool("check", T, d1)
     d2, m2 = G.call(P({k: {"draft": x.get("out") or {}, "notes": x["bad"]} for k, x in c1.items()}), I["rsys"], think=1024, models=ML)
     c2 = tr_tool("check", T, d2) if isinstance(d2, dict) else {}
-    why, out = total.setdefault("tr", {}), {}
+    at, why, M, out = (lambda L, i: L[i] if i < len(L) else ""), total.setdefault("tr", {}), {}, {}
+    for it in b:   # اللي عابر من قبل ← المراجَع ← المسودة اللي عبرت
+        z, h = (c2.get(it["id"]) or {}).get("t") or [], it.get("have") or []
+        M[it["id"]] = [at(h, i) or at(z, i) or x for i, x in enumerate(c1[it["id"]]["t"])]
+    F = tr_tool("check", T, M)
     for it in b:
-        a, z = c1[it["id"]], c2.get(it["id"]) or {"t": [], "code": []}
-        t = [(z["t"][i] if i < len(z["t"]) else "") or x for i, x in enumerate(a["t"])]   # المراجَع أول، وإذا ما عبر المسودة اللي عبرت
-        miss = a["need"] - sum(1 for x in t if x)
-        for c in z["code"] if z["t"] else a["code"]: why[c] = why.get(c, 0) + 1
-        why["lines"] = why.get("lines", 0) + a["need"]; why["miss"] = why.get("miss", 0) + miss
-        out[it["id"]] = {"t": t, "x": miss, "ok": a["need"] > 0 and miss * 3 <= a["need"], "rev": bool(z["t"]) and any(z["t"]), "fix": bool(z["t"]) and z["t"] != a["t"]}
-    return out, m1, m2
-def batches(need, mode):   # الترجمة: دفعات حسب طول النص (الجواب بطول النص تقريباً)؛ الباقي 8 عناصر
-    if mode != "tr": return [need[i:i + BATCH] for i in range(0, len(need), BATCH)]
+        a, z, f = c1[it["id"]], c2.get(it["id"]) or {}, F[it["id"]]; ask = [int(n) - 1 for n in it["bad"]] if it.get("have") else range(f["n"])
+        for n in ask:   # 📊 سبب رفض كل سطر بقى إنگليزي (أرقام بس)
+            if str(n + 1) in f["bad"]:
+                cs = (z.get("codes") or a.get("codes") or {}).get(str(n + 1), ["?"]); src = z if isinstance(z.get("out"), dict) else a
+                for c in cs: why[c] = why.get(c, 0) + 1
+                TRJ.setdefault(it["id"], {})[str(n + 1)] = {"c": cs, "o": str((src.get("out") or {}).get(str(n + 1), ""))[:400] if isinstance(src.get("out"), dict) else ""}
+        why["lines"] = why.get("lines", 0) + (len(it["bad"]) if it.get("have") else f["need"]); why["miss"] = why.get("miss", 0) + f["miss"]
+        out[it["id"]] = {"t": f["t"], "x": f["miss"], "ok": f["need"] > 0 and f["miss"] * 3 <= f["need"], "r": any(z.get("t") or []), "m": m2 if any(z.get("t") or []) else m1, "fix": bool(z) and z.get("t") != a["t"]}
+    return out
+# 🔎 التدقيق: حصة النموذج الأقوى ~20 طلب باليوم — فما يترجم من جديد: يقرا عشرات البطاقات بطلب واحد ويرجّع الأسطر الغلط بس (المعنى، الفعل، الخطأ الإملائي)
+def tr_audit(G, b, out, ML, total):
+    T = [{"id": it["id"], "text": it["text"]} for it in b]
+    d, _ = G.call([{"text": x} for x in tr_tool("ask", [{**t, "ctx": it["ctx"], "draft": out[it["id"]]["t"], "audit": True} for t, it in zip(T, b)]).values()], tr_info()["asys"], think=6144, models=ML)
+    if not isinstance(d, dict): return None
+    n, C = 0, tr_tool("check", T, d)
+    for it in b:
+        c, o = C[it["id"]], out[it["id"]]; o["a"] = 1
+        for k in (c.get("out") if isinstance(c.get("out"), dict) else {}):
+            i = int(k) - 1 if str(k).isdigit() else -1
+            if 0 <= i < len(o["t"]) and o["t"][i] and c["t"][i] != o["t"][i]: o["t"][i] = c["t"][i]; n += 1   # تصحيح المدقق إذا عبر الفحص، وإلا السطر يبقى إنگليزي
+    for k, f in tr_tool("check", T, {it["id"]: out[it["id"]]["t"] for it in b}).items():
+        out[k].pop("x", None)
+        if f["miss"]: out[k]["x"] = f["miss"]
+    w = total.setdefault("tr", {}); w["audited"] = w.get("audited", 0) + len(b); w["aud_fix"] = w.get("aud_fix", 0) + n
+    return n
+def tr_batches(need, size, most):   # حسب طول النص (الجواب بطوله تقريباً)
     B, n = [], 0
     for it in need:
-        if B and len(B[-1]) < 12 and n + len(it["text"]) <= 6500: B[-1].append(it); n += len(it["text"])
+        if B and len(B[-1]) < most and n + len(it["text"]) <= size: B[-1].append(it); n += len(it["text"])
         else: B.append([it]); n = len(it["text"])
     return B
+def tr_group(db, G, gid, items, total, t0, v, force, budget, now, log, vers, phase, dry):   # new = يترجم الناقص (الخفيف أول — الأقوى للتدقيق) · up = التدقيق
+    ref = db.document(f"qbank/_eli_{gid}"); cdoc = ref.get().to_dict() or {}; cur = cdoc.get("items") or {}
+    if cdoc.get("v") is not None: vers[gid] = cdoc["v"]
+    tv, H = tr_info()["tv"], {it["id"]: it["h"] for it in items}
+    out = {k: x for k, x in cur.items() if isinstance(x, dict) and isinstance(x.get("t"), list) and x.get("h") == H.get(k)}   # نص تبدّل = ترجمته تنشال (م16)
+    tr_recheck([it for it in items if (out.get(it["id"]) or {}).get("g") == tv], out)
+    if phase == "new":
+        need = [it for it in items if force or it["id"] not in out or it.get("redo") or out[it["id"]].get("g") != tv]
+        total["items"] += len(items); total["kept"] += len(items) - len(need); log(f"[{gid}] items={len(items)} need={len(need)}")
+        B = tr_batches(need, 6500, 12); ML = sorted(G.models, key=lambda m: not LITE.search(m))
+    else:
+        need = [it for it in items if it["id"] in out and not out[it["id"]].get("a") and not it.get("redo")]
+        B = tr_batches(need, 24000, 45); ML = [m for m in G.models if not LITE.search(m)]
+        if need: log(f"[{gid}] audit={len(need)}")
+    changed, stop = len(out) != len(cur), False
+    if dry: B, changed = [], False
+    for bn, b in enumerate(B, 1):
+        if now() - t0 > budget: log("time budget reached — the rest continues next run"); stop = True; break
+        if not [m for m in ML if m not in G.out]: log("  waits for the model quota — next run"); break
+        if phase == "new":
+            if force:
+                for it in b: it.pop("have", None)
+            r, nv = tr_run(G, b, ML, total), v
+            if not r: total["fail"] += len(b); log(f"  batch {bn}: no answer"); continue
+            ok = 0
+            for it in b:
+                x = r[it["id"]]
+                if not x["ok"]: total["fail"] += 1; continue
+                ok += 1; total["rev_fix"] += x["fix"]; total["lite"] += bool(LITE.search(x["m"] or ""))
+                out[it["id"]] = {"t": x["t"], "h": it["h"], "m": x["m"], "g": tv, **({"x": x["x"]} if x["x"] else {}), **({"r": 1} if x["r"] else {})}
+            total["new"] += ok; log(f"  batch {bn}: ok={ok}/{len(b)}")
+            if not ok: continue   # ولا بطاقة عبرت: لا كتابة ولا رقم نسخة جديد
+        else:
+            n = tr_audit(G, b, out, ML, total)
+            if n is None: log(f"  audit {bn}: no answer"); continue
+            nv = v if n else vers.get(gid, v); log(f"  audit {bn}: cards={len(b)} fixed={n}")   # ماكو تصليح = رقم النسخة ما يتغيّر (الطلاب ما ينزّلون الوثيقة من جديد)
+        if len(json.dumps({"items": out}, ensure_ascii=False).encode("utf-8")) > 950_000: log(f"  [{gid}] too big for one document — the rest waits (split needed)"); break
+        ref.set({"v": nv, "at": v, "items": out}); changed = True; vers[gid] = nv
+    if changed and not B: ref.set({"v": v, "at": v, "items": out}); vers[gid] = v
+    if TRJ:   # المرفوض وسببه ← وثيقة لحالها ما يفتحها ولا تلفون (نضبط الفحص منها بالمراجعة المختومة)
+        db.document(f"qbank/_eli_trj.{gid[3:]}").set({"at": v, "items": dict(list(TRJ.items())[:300])}); TRJ.clear()
+    STATS[gid] = stat_of(items, out)
+    return out, changed, stop
 
 # ---------- مجموعة وحدة (محاكي أو حزمة): الناقص أول، وأول بأول، والأضعف يترقّى بالأقوى بس ----------
 STATS = {}   # 📊 تغطية كل مجموعة ← qbank/_eli_stats (خريطة تغطية البنك للكادر): {n, t جاهز, lite خفيف, r متراجع, skip, bad}
@@ -341,11 +414,11 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
     cdoc = ref.get().to_dict() or {}
     cur = cdoc.get("items") or {}
     if vers is not None and cdoc.get("v") is not None: vers[gid] = cdoc["v"]
-    live, gmin = {it["id"] for it in items}, tr_info()["tv"] if mode == "tr" else GV
+    live = {it["id"] for it in items}
     skipped = lambda it: (cur.get(it["id"]) or {}).get("skip") and cur[it["id"]].get("h") == it["h"]   # «ما يصير إله بديل» لنفس النص
     need = [it for it in items if not (not force and skipped(it)) and (force or not (cur.get(it["id"]) or {}).get("t") or cur[it["id"]].get("h") != it["h"]
             or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r")
-            or (mode != "spot" and (cur.get(it["id"]) or {}).get("g", 1) < gmin))]   # 🔒 شرح البنك القديم (قبل قاعدة المصطلحات) = ترقية
+            or (mode != "spot" and (cur.get(it["id"]) or {}).get("g", 1) < GV))]   # 🔒 شرح البنك القديم (قبل قاعدة المصطلحات) = ترقية
     need.sort(key=lambda it: (bool((cur.get(it["id"]) or {}).get("t")), it["kind"] != "station"))   # الناقص أول، والمحطات أول
     n_all = len(need)
     isup = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"]   # عنده شرح لنفس النص = ترقية بس
@@ -365,9 +438,7 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
         nn = [it for it in need if it["id"] not in out]
         if nn: log(f"  [{gid}] too big for one document — {len(nn)} new items wait (split needed)"); need = [it for it in need if it["id"] in out]
     changed, stop = False, False
-    # 🌐 ترقية الترجمة (ليلة ورا ليلة) ما ترفع رقم النسخة إلا كل 3 أيام: وثيقتها جبيرة، وكل رقم جديد = كل الطلاب ينزّلوها من جديد (حصة النقل المجانية)
-    nv = cdoc["v"] if mode == "tr" and phase == "up" and isinstance(cdoc.get("v"), int) and v - cdoc["v"] < 3 * 86_400_000 else v
-    for bn, b in enumerate(batches(need, mode), 1):
+    for bn, b in enumerate([need[i:i + BATCH] for i in range(0, len(need), BATCH)], 1):
         if now() - t0 > budget: log("time budget reached — the rest continues next run"); stop = True; break
         only_up = all(upg(it) for it in b)
         if only_up and not [m for m in STRONG if m not in G.out]: log("  upgrades wait for a stronger model (quota) — next run"); break
@@ -379,10 +450,6 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
             good = [it for it in b if ok_out(draft.get(it["id"]))]
             fin, m2 = (G.call(parts_for(good, review=draft), REV_SYS, think=1024, models=ML) if good else (None, None))
             fin = norm_map(fin) if fin else None
-        elif mode == "tr":
-            draft, m1, m2 = tr_run(G, b, ML, total)
-            if not draft: total["fail"] += len(b); log(f"  batch {bn}: no answer"); continue
-            good, fin = [it for it in b if draft[it["id"]]["ok"]], m2
         elif mode == "alt":
             draft, m1 = G.call(alt_parts(b), ALT_SYS, think=1024, models=ML)
             if not draft: total["fail"] += len(b); log(f"  batch {bn}: no answer"); continue
@@ -407,10 +474,6 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
                 if okr and r != draft[it["id"]]: fixed += 1
                 m = m2 if okr else m1
                 out[it["id"]] = {"t": t, "h": it["h"], "m": m, **({"r": 1} if okr else {})}
-            elif mode == "tr":
-                r, o = draft[it["id"]], cur.get(it["id"]) or {}; m = m2 if r["rev"] else m1; fixed += r["fix"]
-                if o.get("t") and o.get("h") == it["h"] and o.get("g") == gmin and o.get("x", 0) < r["x"]: out[it["id"]] = {**o, "m": m}   # الترقية طلعت أضعف: القديمة تبقى
-                else: out[it["id"]] = {"t": r["t"], "h": it["h"], "m": m, "g": gmin, **({"x": r["x"]} if r["x"] else {}), **({"r": 1} if r["rev"] else {})}
             elif mode == "alt":
                 r = (fin or {}).get(it["id"])
                 if fin and isinstance(r, dict) and r.get("skip"): out[it["id"]] = {"skip": 1, "h": it["h"], "m": m2}; total["skip"] = total.get("skip", 0) + 1; rskip += 1; continue
@@ -431,10 +494,10 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
             out = prev; log(f"  [{gid}] too big for one document — the rest of this bundle waits (split needed)"); break
         total["new"] += len(good) - rskip; total["fail"] += len(b) - len(good) - sum(1 for it in b if (out.get(it["id"]) or {}).get("skip") and it not in good); total["rev_fix"] += fixed
         log(f"  batch {bn}: ok={len(good)}/{len(b)} reviewed={'yes' if fin else 'no'} fixed={fixed}")
-        ref.set({"v": nv, "at": v, "items": out}); changed = True                # أول بأول (إذا وقف بالنص ما يضيع شي)
-        if vers is not None: vers[gid] = nv
-    if not changed and len(out) != len(cur) and not dry: ref.set({"v": nv, "at": v, "items": out}); changed = True
-    if changed and vers is not None: vers[gid] = nv
+        ref.set({"v": v, "at": v, "items": out}); changed = True                # أول بأول (إذا وقف بالنص ما يضيع شي)
+        if vers is not None: vers[gid] = v
+    if not changed and len(out) != len(cur) and not dry: ref.set({"v": v, "at": v, "items": out}); changed = True
+    if changed and vers is not None: vers[gid] = v
     STATS[gid] = stat_of(items, out)
     return out, changed, stop
 
@@ -504,12 +567,13 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
     outs, stop, new_done = {}, False, False
     try:
         for phase in (("new",) if dry else ("new", "up")):
-            for gid, its, mode in groups:
+            for gid, its, mode in (groups if phase == "new" else sorted(groups, key=lambda g: g[2] != "tr")):   # التدقيق 🌐 أول ما ياخذ من النموذج الأقوى (طلبات قليلة ومرة وحدة)
                 try:
                     if callable(its): its = its()
                     if not its: continue
                     if gid in STALE and phase != "new": continue
-                    out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force and gid not in STALE, budget, now, log, vers, "stale" if gid in STALE else phase, dry)
+                    if mode == "tr": out, ch, stop = tr_group(db, G, gid, its, total, t0, v, force, budget, now, log, vers, phase, dry)
+                    else: out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force and gid not in STALE, budget, now, log, vers, "stale" if gid in STALE else phase, dry)
                 except Exception as e:   # مجموعة وحدة تعطّلت: تنكتب بالسجل (بدون تفاصيل) والباقي يكمل — تنعاد الليلة الجاية
                     log(f"[{gid}] error: {type(e).__name__} — skipped (next run retries)"); total["err"] = total.get("err", 0) + 1; continue
                 changed |= ch; outs[gid] = out
