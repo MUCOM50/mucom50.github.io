@@ -233,7 +233,7 @@ function flagOpen(b) {
   box.querySelector(".eli-fgo").onclick = async (e) => {
     if (needNet("البلاغ")) return;
     e.target.disabled = true;
-    const note = box.querySelector("textarea").value.trim(), what = /^tr\./.test(b.dataset.g) ? "🌐 الترجمة" : { eli: "🧒 الشرح المبسّط", ox: "«🔎 ليش؟»", alt: "«🔁 السؤال الثاني»" }[b.dataset.src] || "شرح الذكاء الاصطناعي";
+    const note = box.querySelector("textarea").value.trim(), what = /^tr\./.test(b.dataset.g) ? "🌐 الترجمة" : /^zb\./.test(b.dataset.g) ? "🧈 الزبدة" : { eli: "🧒 الشرح المبسّط", ox: "«🔎 ليش؟»", alt: "«🔁 السؤال الثاني»" }[b.dataset.src] || "شرح الذكاء الاصطناعي";
     try {
       await S.api.add("questions", { kind: "report", src: b.dataset.src, report: `👎 ${what} غلط${note ? `: ${note}` : ""}`.slice(0, 500), qid: b.dataset.id.slice(0, 40), bid: b.dataset.g.slice(0, 200),
         q: (b.dataset.q || "—").slice(0, 300), uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, status: "pending", createdAt: NOW });

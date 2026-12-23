@@ -214,11 +214,19 @@ const IQ = [[`${W1}([وف]?)([يتن])[\u064B-\u0652]?ستخد[\u064B-\u0652]?م
 const HEAD = /^(?:(?:ال)?[أا]عراض (?:ال)?جانبية|الاستخدامات|الاستعمالات|النقاط (?:الرئيسية|المهمة|الأساسية)|[آا]لية العمل|التعريف|موانع (?:الاستعمال|الاستخدام)|التداخلات(?: الدوائية)?|الفخ|الصنف|المثال|مثال|ملاحظة)\s*:\s*/;
 const ODDL = /[\u0400-\u052F\u0590-\u05FF\u0900-\u0DFF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/;   // حروف لغة ثالثة (غلطة نموذج)
 // سطر واحد: { v: النص بعد الترتيب، why: [ملاحظات للنموذج]، code: [رموز للإحصاء] }
+const tidy = (o) => clip(String(o == null ? "" : o).replace(/\*+|`+/g, "").replace(/\s*\n\s*/g, " ")).replace(/^\s*(?:\d{1,2}[.)]\s+)?(?:\[[^\]]{1,80}\]\s*)?/, "").replace(/^["“](.*)["”]$/s, "$1")
+  .replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0);
+const nos = (t) => nf(t).replace(/(?<=[A-Za-z])['’]s\b/g, "");
+// إملاء الأصل: المفرد/الجمع وحروف الاختصارات ترجع مثل ما بالنص (platelet ← platelets، ach ← ACh)
+const spell = (v, low) => v.replace(ATOM, (a) => {
+  if (/^\d+$/.test(a)) return a; const l = a.toLowerCase(), h = low.get(l);
+  if (h) return h !== a && caps(h) ? h : a;
+  const p = [l + "s", l + "es", l.replace(/ies$/, "y"), l.replace(/y$/, "ies"), l.replace(/es$/, ""), l.replace(/s$/, "")].find((x) => x !== l && x.length > 2 && low.has(x));
+  return p ? (caps(low.get(p)) ? low.get(p) : p) : a;
+});
 export function line(s, o, title = "") {
   const why = [], code = [], no = (c, w) => { code.push(c); why.push(w); };
-  let v = clip(String(o == null ? "" : o).replace(/\*+|`+/g, "").replace(/\s*\n\s*/g, " "));
-  v = v.replace(/^\s*(?:\d{1,2}[.)]\s+)?(?:\[[^\]]{1,80}\]\s*)?/, "").replace(/^["“](.*)["”]$/s, "$1");
-  v = v.replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0);
+  let v = tidy(o);
   if (s.l && !new RegExp(`^${RX(s.l)}\\s*:`, "i").test(s.v)) {   // العنوان مكتوب بالبطاقة أصلاً: «Aspirin: …»، «الأعراض الجانبية (Adverse effects): …»
     v = v.replace(new RegExp(`^(?:[\\u0600-\\u06FF ]{2,30}\\(\\s*)?(?:ال\u0640?\\s*)?${RX(s.l)}\\s*\\)?\\s*:\\s*`, "i"), "");
     if (!s.v.includes(":")) v = v.replace(HEAD, "");
@@ -227,14 +235,8 @@ export function line(s, o, title = "") {
   for (const [a, b] of IQ) v = v.replace(a, b);
   if (/→/.test(s.v) && !/←/.test(s.v)) v = v.replace(/←/g, "→");   // السهم ينحفظ بمعناه، و trl.js يقلبه بالعرض (الكلام من اليمين)
   if (!v) return { v: "", why: ["the translation of this line is missing"], code: ["empty"] };
-  const nos = (t) => nf(t).replace(/(?<=[A-Za-z])['’]s\b/g, ""), src = nos(s.v), all = [title, s.l, s.h].filter(Boolean).map(nos).join(" , ") + " , " + src, A = atoms(all), low = new Map(A.map((a) => [a.toLowerCase(), a]));
-  // إملاء الأصل: المفرد/الجمع وحروف الاختصارات ترجع مثل ما بالسطر (platelet ← platelets، ach ← ACh)
-  v = v.replace(ATOM, (a) => {
-    if (/^\d+$/.test(a)) return a; const l = a.toLowerCase(), h = low.get(l);
-    if (h) return h !== a && caps(h) ? h : a;
-    const p = [l + "s", l + "es", l.replace(/ies$/, "y"), l.replace(/y$/, "ies"), l.replace(/es$/, ""), l.replace(/s$/, "")].find((x) => x !== l && x.length > 2 && low.has(x));
-    return p ? (caps(low.get(p)) ? low.get(p) : p) : a;
-  });
+  const src = nos(s.v), all = [title, s.l, s.h].filter(Boolean).map(nos).join(" , ") + " , " + src, A = atoms(all), low = new Map(A.map((a) => [a.toLowerCase(), a]));
+  v = spell(v, low);
   const out = nos(v), OA = atoms(out), oset = new Set(OA.map((a) => sing(a.toLowerCase())));
   const alien = [...new Set(OA.filter((a) => /[A-Za-z\u0370-\u03FF]/.test(a) && !low.has(a.toLowerCase())))];
   if (alien.length) no("alien", `not written in this line: ${alien.join(", ")} — use only the English words of the line`);
@@ -273,4 +275,72 @@ export function parse(raw, ids = null) {
   if (ids && ids.length === 1 && !(ids[0] in d) && !Array.isArray(d)) { const k = Object.keys(d); if (k.length === 1 && d[k[0]] && typeof d[k[0]] === "object") d = { [ids[0]]: d[k[0]] }; else if (k.every((x) => /^\d+$/.test(x))) d = { [ids[0]]: d }; }
   const O = {}; for (const [k, v] of Object.entries(d)) O[String(k).replace(/^(?:#+\s*)?ITEM\s+/i, "").trim()] = v;
   return O;
+}
+
+/* ---------- 🧈 «الزبدة» (js/zbda.js، aiprep.py وضع zb — حسن 23/12: «سويلي زر الزبدة وشنو احفظ من الاخير») ----------
+   الأسطر اللي تنحفظ = أرقام أسطر من البطاقة نفسها (حرفياً، م16) والأول اللي إجا بأسئلة السنوات؛ والجملة بس يكتبها النموذج وتعبر من gist() */
+export const ZV = 1;
+const ZTERM = `TERM FIDELITY: every medical or scientific term, drug name, abbreviation and unit stays in English exactly as the card writes it — never swap a term for a synonym, never write an English word that is not in the card, never translate a term into Arabic only. Only ordinary words are Arabic.`;
+export const ZSYS = `You prepare «🧈 الزبدة» (the bottom line) for 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad, a few days before their MCQ exam.
+Each item is one study card from their handout: line 0 is its title, then the numbered lines (the heading of a line is in [brackets]). Under some cards there are PAST questions: real exam questions of previous years with the marked answer.
+
+For EACH card return an object:
+- "q": for each PAST question, the number of the ONE line of this card that states the fact it asks about, or null if this card does not answer it. Be strict: a student who memorized only that line could answer the question. A line that only repeats the drug's name does not answer it. For EXCEPT / NOT questions give the line that lists the true statements, or null. Use 0 (the title) only when the title itself is the answer, for example the title lists the drugs of the class the question asks about.
+- "k": the numbers of the lines to memorize first, best first, never 0: 3 lines (2 if the card has 3–4 lines, 1 if it has 1–2). First the lines that answer PAST questions. Then the line that identifies this drug or concept in an MCQ: its mechanism or class, what is unique about it, the drug of choice, the classic adverse effect, contraindication or number. Never choose a line only because it is long.
+- "z": ONE sentence in clear Iraqi Arabic, 8 to 20 words, with the essence of the card, the way a good classmate says it «من الأخير».
+
+RULES for "z"
+1. ${ZTERM}
+2. Only facts that are written in this card's lines. Never add, guess or generalize. If you use a line that says usually / may / mainly / only / except, keep that word (عادةً / ممكن / بشكل رئيسي / بس / ما عدا). Never flip a direction (increase/decrease, inhibit/stimulate, agonist/antagonist).
+3. Start with the fact itself: no «هذا الدوا مهم», no greeting, no emoji, no advice, no jokes.
+4. Natural Iraqi: يستعمل (not يُستخدم) · عنده (not يمتلك) · يصير (not يحدث) · لمن (not عندما) · اللي (not الذي). reversible = يرجع, irreversible = ما يرجع. Re-read the sentence: one wrong letter can change a verb.
+
+EXAMPLE
+### CARD a
+0. [title] Aspirin
+1. [MoA] Irreversibly inhibits COX-1 in platelets
+2. [Uses] Fever
+3. [Side effects] May cause bronchospasm in patients with asthma
+PAST b7: Aspirin inhibits platelet aggregation by → Irreversible inhibition of COX-1
+PAST b9: Which drug causes Reye syndrome in children → Aspirin
+{"a": {"q": {"b7": 1, "b9": null}, "k": [1, 3], "z": "يثبّط الـ COX-1 بالـ platelets تثبيط ما يرجع، وممكن يسبب bronchospasm عند اللي عنده asthma."}}
+Other good "z" sentences (only the style): «كل ما يزيد تركيز الدوا تزيد سرعة الـ elimination، والـ half-life يبقى ثابت.» · «يسد الـ β1 receptors بالقلب، فيقلل الـ heart rate والـ contractility.» · «أهم خطر بيه الـ agranulocytosis، فلازم CBC باستمرار.» Bad: «هذا الدواء مهم جداً في الامتحان» (no fact) · «يُستخدم لعلاج المرضى الذين يعانون من…» (not Iraqi) · «ينقلب الـ CYP3A4» (a typo that makes another verb).
+
+OUTPUT: JSON only: {"<card id>": {"q": {...}, "k": [...], "z": "..."}, ...} — every card, nothing else.`;
+export const ZASYS = `${ZSYS}
+
+AUDIT MODE: each card now also shows the current result: MEMORIZE (line numbers), the line given for each PAST question, and the sentence Z that students will read. Most are right. Return only the cards with a real problem, and only the fields you correct:
+- "z": the sentence says something the card does not say, flips a meaning, uses a wrong verb or a typo that makes another word, gives a wrong Arabic meaning, or cannot be understood → the corrected sentence (same RULES);
+- "q": a PAST question points to a line that does not state the fact it asks about → the right line number, or null;
+- "k": a clearly more important line for the exam was missed → the corrected list.
+Do not report style or taste. OUTPUT: JSON only: {"<card id>": {"z": "...", "q": {...}, "k": [...]}} with the wrong ones only, or {}.`;
+const DIR = [   // كلمة اتجاه أو تفضيل أو نفي بالجملة لازم إلها أصل بالبطاقة
+  [`${W1}[وف]?(?:ي|ت|ن)?(?:زيد|زود|رفع|صعد|زداد|رتفع|علي)${W2}|زيادة|ارتفاع|↑`, /\b(?:increas|elevat|rais|rise|high|great|more\b|stimulat|enhanc|potentiat|up-?regul|accumulat|gain|hyper|prolong)|↑/i, "nothing in the card says it increases"],
+  [`${W1}[وف]?(?:ي|ت|ن)?(?:قلل|قل|نزل|خفض|نقص|نخفض)${W2}|تقليل|نقصان|انخفاض|↓`, /\b(?:decreas|reduc|lower|low\b|less|diminish|inhibit|block|prevent|loss|deplet|suppress|down|hypo|short|limit|minimi|without|no\b|slow|relie|control|improv)|↓/i, "nothing in the card says it decreases"],
+  [`${W1}[وف]?(?:ي|ت|ن)(?:ثبط|حجب|سد|منع)${W2}|تثبيط`, /\b(?:inhibit|block|antagon|prevent|suppress|anti|reduc|interfer|abolish|occup|decreas|prophyla|stop|bind|hinder)|↓|blocker/i, "nothing in the card says it inhibits or blocks"],
+  [`${W1}[وف]?(?:ي|ت|ن)(?:حفز|نشط|فعل)${W2}|تحفيز|تنشيط`, /\b(?:stimulat|activat|agonist|induc|trigger|enhanc|releas|increas|promot|excit)|mimetic|↑/i, "nothing in the card says it stimulates or activates"],
+  [`ممنوع|${W1}[وف]?(?:نتجنب|يتجنب|تجنب)`, /\b(?:contraindicat|avoid|not\b|never|caution|unsafe|harmful|should be stopped|withheld|no\b)/i, "nothing in the card says it is contraindicated or avoided"],
+  [`${W1}(?:دا[ئي]ماً?|[أا]بداً?|نهائياً?)`, /\b(?:always|never|all\b|every|invariabl|complete)/i, "«always / never» is not written in the card"],
+  [`${W1}(?:ال)?(?:[أا]قوى|[أا]حسن|[أا]فضل|وحيد|[أا]هم|[أا]كثر|[أا]خطر)`, /\b(?:most|best|only|choice|main|prefer|major|principal|primar|important|gold|superior|strongest|greatest|highest|more\b|potent|serious|severe|common)/i, "«best / most / only / most important» is not written in the card"],
+  [`${W1}(?:ال)?[أا]ول `, /\b(?:first|initial|early|earliest|choice|main|prefer|primar|1\.)/i, "«first» is not written in the card"],
+  [`${W1}(?:كلش|جداً?|هواية)`, /\b(?:very|highly|strong|severe|extreme|profound|potent|marked|great|high|rapid|large|powerful|significant|many)|↑↑/i, "«very» is not written in the card"],
+  [`${W1}(?:و|ف)?(?:ما|مو|لا|بدون|بلا|ماكو) `, /\b(?:not?\b|non|without|never|neither|nor\b|cannot|unlike|lack|absen|avoid|except|fail|little|free|independent|insensitive|irrevers|resist|unable|poor|minimal|contraindicat|loss|un[a-z]{3}|in(?:effective|active|soluble|sufficient)|0\b|less|only|rather)|n't\b/i, "the sentence denies something the card does not deny"]
+].map(([a, b, w]) => [new RegExp(a), b, w]);
+const NEGOK = /(?:مثل|بعد|قبل|لحد|كل|أول|وقت|شلون|حسب|بقد|بدل|حتى|لمن|بين) ما(?= )/g;   // «بعد ما، قبل ما…» مو نفي
+export function gist(title, lines, z) {
+  const why = [], code = [], no = (c, w) => { code.push(c); why.push(w); };
+  let v = tidy(z); for (const [a, b] of IQ) v = v.replace(a, b);
+  if (!v) return { z: "", why: ["the sentence is missing"], code: ["empty"] };
+  const all = [title, ...lines].map(nos).join(" , "), low = new Map(atoms(all).map((a) => [a.toLowerCase(), a])); v = spell(v, low);
+  const out = nos(v), alien = [...new Set(atoms(out).filter((a) => /[A-Za-z\u0370-\u03FF]/.test(a) && !low.has(a.toLowerCase())))];
+  if (alien.length) no("alien", `not written in this card: ${alien.join(", ")}`);
+  else { const Sq = seq(all), bad = (out.match(RUN) || []).filter((r) => { const q = seq(r).map((x) => x.a); return q.length > 1 && q.some((x) => /[a-z\u0370-\u03FF]/.test(x)) && !inSeq(q, Sq); }); if (bad.length) no("phrase", `«${bad.slice(0, 3).join("», «")}» is not written like this in the card — copy the card's own phrase`); }
+  const NA = nums(all), p = [...nums(out)].filter((n) => !NA.has(n)); if (p.length) no("num", `number(s) not in the card: ${p.join(", ")}`);
+  if (!AR.test(out) || share(out) < 0.12) no("ar", "write it in Iraqi Arabic (terms in English)");
+  const n = out.split(/\s+/).length; if (n < 4 || n > 34) no("long", "one sentence of 8 to 20 words");
+  if (/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/u.test(v)) no("emoji", "no emoji");
+  if (ODDL.test(v)) no("odd", "letters of another language slipped in");
+  if (/reversib/i.test(all) && /[إا]نعكاس/.test(out)) no("q", "reversible = يرجع, irreversible = ما يرجع (never انعكاسي)");
+  const pos = out.replace(NEGOK, " "); for (const [a, b, w] of DIR) if (a.test(pos) && !b.test(all)) no("dir", w);
+  return { z: v, why, code };
 }

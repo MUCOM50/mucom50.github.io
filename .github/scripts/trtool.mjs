@@ -7,5 +7,7 @@ if (q.op === "info") Object.assign(O, { tv: T.TV, sys: T.TSYS, rsys: T.RSYS, asy
 else if (q.op === "segs") for (const x of I) { const s = T.segs(x.text); O[x.id] = { n: s.length, need: s.filter((y) => y.need).length }; }
 else if (q.op === "ask") for (const x of I) O[x.id] = T.ask(x);
 else if (q.op === "check") { const P = T.parse(q.raw, I.map((x) => x.id)); for (const x of I) O[x.id] = { ...T.check(x.text, P[x.id]), out: P[x.id] == null ? null : P[x.id] }; }
+else if (q.op === "zinfo") Object.assign(O, { zv: T.ZV, sys: T.ZSYS, asys: T.ZASYS });   // 🧈 «الزبدة»
+else if (q.op === "gist") for (const x of I) O[x.id] = T.gist(x.title, x.lines, x.z);
 else throw new Error("op");
 process.stdout.write(JSON.stringify(O));

@@ -7,7 +7,7 @@
 import { toast } from "./ui.js";
 
 const SCOPE = ".pxapp";
-const SKIP = ".eli-go, .eli-card, .trl-card, .eli-row, .spk-go, [data-eli-skip], button, svg, script, style, figure, img, input, textarea, select, audio, video, [hidden], [aria-hidden=true]";
+const SKIP = ".eli-go, .eli-card, .trl-card, .zb, .zb-go, .eli-row, .spk-go, [data-eli-skip], button, svg, script, style, figure, img, input, textarea, select, audio, video, [hidden], [aria-hidden=true]";
 const BLOCK = /^(P|LI|DIV|H[1-6]|OL|UL|ARTICLE|SECTION|DETAILS|SUMMARY|TABLE|TR|TD|TH|BLOCKQUOTE|FIGCAPTION|DD|DT)$/;
 const PLAY = `<span aria-hidden="true">🔊</span><em>اقرالي</em>`, STOP = `<span aria-hidden="true">⏹</span><em>وگّف</em>`;   // بالتلفون أيقونة بس (الكلمة لقارئ الشاشة) حتى الصف يساع «🌐 ترجملي» — وبالتابلت الكلمة تبين
 const HL = () => typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function";

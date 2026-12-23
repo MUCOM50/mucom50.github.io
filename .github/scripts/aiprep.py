@@ -14,7 +14,8 @@
 #  • الضغط: طلب كل 12 ثانية بالكثير (يبقى مجال للطلاب)؛ 429 = ننتظر بالضبط اللي Google تقوله؛ خلص حد اليوم = النموذج اللي بعده،
 #    واللي إجا من نموذج أضعف ينعاد بالأقوى بالليالي الجاية. اللي ما تغيّر نصه وانراجع ما ينعاد.
 #  • السجل عام: أرقام بس — ولا نص ولا جواب ولا مفتاح ينطبع. Gemini ياخذ محتوى الدراسة بس (ولا اسم ولا درجة).
-import os, re, sys, json, time, base64, hashlib, subprocess, urllib.request, urllib.error
+import os, re, sys, json, math, time, base64, hashlib, subprocess, urllib.request, urllib.error
+from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BATCH, PACE, BUDGET = 8, 12.0, 46 * 60          # عناصر بالطلب · ثواني بين الطلبات · وقت التشغيل الأقصى
@@ -400,6 +401,181 @@ def tr_group(db, G, gid, items, total, t0, v, force, budget, now, log, vers, pha
     STATS[gid] = stat_of(items, out)
     return out, changed, stop
 
+# ---------- 🧈 «الزبدة» (js/zbda.js، حسن 23/12): شنو أحفظ من الأخير — للمادة النظرية (kind mcq) ----------
+#   الأسطر = أرقام أسطر البطاقة نفسها (حرفياً، م16): اللي جاوبت سؤال سنوات أول (🔁)، بعدين اللي يختاره النموذج، بعدين اللي عليه سؤال «بنمط الدكاترة».
+#   النموذج يربط كل سؤال سنوات بسطره (والكود يتأكد إن السطر بيه كلمات الجواب)، ويكتب جملة وحدة تعبر من gist() بـ trcheck.js. والأقوى يدقّق.
+#   الناتج: qbank/_eli_zb.px.<id> = { items: { <بطاقة>: { z, k: [[سطر، بدايته، كم مرة إجا]], q: { <سؤال>: سطر } } }, top: { <قسم>: [[بطاقة، سطر، بدايته، كم مرة إجا]] } } — القسم على قد وزنه بالامتحان
+#   🔎 ما يطلع للطلاب إلا بعد المراجعة: الرقم ينكتب بـ config/public.eliq بس إذا المجموعة بـ prep.json ← "show" (وبعدها ok = 1 وتتحدّث وحدها).
+#   تصليحات المراجعة: prep.json ← "fix" (مختوم بمفتاح qimport لأن المستودع عام): { <مجموعة>: { <بطاقة>: { z | nz: 1 (بلا جملة) | k: [أسطر] | q: { <سؤال>: سطر أو null } } } }
+ZB_ON = {"ph1"}   # أصغر تجربة (م26): الأدوية بس — بعد مراجعة 30/12 تتعمّم أو تنشال
+ZST = set("the a an of in and or to is are was be with by on for from as at that this which following all except not one it its has have can may most more than used use drug drugs causes cause caused effect effects true false correct incorrect about regarding include includes including would patient patients what who when how does do due".split())
+SUBS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁺", "0123456789+")
+def zb_tok(x): return [re.sub(r"(?<=[a-z]{3})s$", "", w) for w in re.findall(r"[a-z0-9α-ω]+", str(x).lower().translate(SUBS)) if w not in ZST and (len(w) > 2 or re.search(r"\d|[α-ω]", w))]
+def zb_lines(it, fld):   # = linesOf بـ pathx.js (نفس الترتيب والأرقام)
+    L = [(l, str(x)) for f, l in fld if it.get(f) for x in (it[f] if isinstance(it[f], list) else [it[f]])]
+    return L + [(str(q[0]), f"{q[1]} {q[2]}") for q in (it.get("q") or []) if isinstance(q, list) and len(q) >= 3]
+def zb_items(doc):
+    fld = [f for f in (doc.get("fld") or px_consts()[1]) if isinstance(f, list) and len(f) == 2]
+    C = [{"id": str(it["id"]), "t": it.get("t"), "n": str(it.get("n", "")), "L": zb_lines(it, fld)} for it in doc.get("items") or [] if isinstance(it, dict) and it.get("id")]
+    for c in C: c["w"] = [set(zb_tok(x)) for _, x in c["L"]]; c["nw"] = set(zb_tok(c["n"])); c["all"] = set().union(c["nw"], *c["w"]); c["past"], c["pat"] = [], Counter()
+    df = Counter(w for c in C for w in c["all"]); idf = lambda w: math.log((len(C) + 1) / (df.get(w, 0) + .5)); mps = doc.get("mps") or {}
+    for q in doc.get("mcq") or []:
+        o, a = q.get("o") or [], q.get("a")
+        if not isinstance(a, int) or not 0 <= a < len(o): continue
+        if (mps.get(q.get("src")) or {}).get("ai"):   # أسئلة بنمط الدكاترة: شرحها اقتباس من الملزمة ← سطره
+            for part in re.split(r"\s*[•…]\s*", re.sub(r'^Handout:\s*"?|"$', "", str(q.get("x") or ""))):
+                w = set(zb_tok(part))
+                if len(w) < 2: continue
+                sc, c, i = max(((len(w & lw) / len(w) + .2 * len(w & lw) / max(1, len(lw)) + (.05 if c["t"] == q.get("t") else 0), ci, i) for ci, c in enumerate(C) for i, lw in enumerate(c["w"])), default=(0, 0, 0))
+                if sc >= .82: C[c]["pat"][i + 1] += 1
+            continue
+        neg = re.search(r"\b(except|not|false|incorrect|wrong|least)\b", str(q.get("q", "")), re.I)
+        Aw = set(zb_tok(" ".join(x for i, x in enumerate(o) if i != a) if neg else o[a]))   # كلمات الجواب أهم، والكلمة اللي ما بيها ولا بطاقة (عمر المريض، العملية…) ما تنحسب
+        Q = {w: idf(w) * (2 if w in Aw and not neg else 1) for w in Aw | set(zb_tok(q.get("q", ""))) if df.get(w)}; tot = sum(Q.values())
+        if not tot: continue
+        R = []
+        for i, c in enumerate(C):
+            own = len(Aw & c["nw"]) / max(1, len(Aw)) >= .5 and not neg   # الجواب هو اسم البطاقة (حتى لو السؤال محسوب على قسم ثاني)
+            if q.get("t") and c["t"] != q["t"] and not own: continue
+            sc = sum(v for w, v in Q.items() if w in c["all"]) + 2 * sum(v for w, v in Q.items() if w in c["nw"]) / max(1, len(c["nw"])) + (.3 * tot if own else 0)
+            if sc >= .3 * tot: R.append((sc, -i))
+        for sc, i in sorted(R, reverse=True)[:3]:
+            if len(C[-i]["past"]) < 12: C[-i]["past"].append({"id": str(q["id"]), "q": str(q.get("q", "")), "a": str(o[a]), "o": [str(x) for x in o] if neg else None, "h": q["h"] if isinstance(q.get("h"), int) else 1, "Q": Q, "tot": tot})
+    C = [c for c in C if len(c["L"]) >= 3 or (c["L"] and c["past"])]
+    for c in C: c["h"] = hashlib.sha1("␞".join([c["n"], *[x for _, x in c["L"]], *[q["id"] for q in c["past"]]]).encode("utf-8")).hexdigest()[:16]
+    return C
+def zb_fit(c, q, n):   # قوة ربط السؤال بالسطر: كلماته النادرة اللي بالسطر أو باسم البطاقة (0 = العنوان نفسه جواب: «شنو من هالصنف؟»)
+    if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= len(c["L"]) or (n == 0 and len(c["nw"] & set(q["Q"])) < 2): return 0
+    lw = c["w"][n - 1] if n else c["nw"]; return sum(v for w, v in q["Q"].items() if w in lw) / q["tot"] + .4 * sum(v for w, v in q["Q"].items() if w in c["nw"]) / q["tot"] if any(w in lw for w in q["Q"]) or any(w in c["nw"] for w in q["Q"]) else 0
+zb_own = lambda c, q: .5 * len(c["nw"] & set(q["Q"])) / max(1, len(c["nw"]))   # بطاقة الموضوع نفسه (اسمها بالسؤال) قبل بطاقة تذكره بس
+def zb_ask(c, cur=None, notes=None, audit=False):
+    L = [f"### CARD {c['id']}", f"0. [title] {c['n']}"] + [f"{i}. [{l}] {x}" for i, (l, x) in enumerate(c["L"], 1)]
+    for q in c["past"]: L.append(f"PAST {q['id']}: {q['q']}" + (f" (options: {' | '.join(q['o'])})" if q["o"] else "") + f" → {q['a']}" + (f"   [line now: {(cur or {}).get('q', {}).get(q['id'], 'null')}]" if audit else ""))
+    if audit: L += [f"MEMORIZE: {', '.join(str(k[0]) for k in cur.get('k') or [])}", f"Z: {cur.get('z') or '(missing)'}"]
+    if notes: L += [f"YOUR LAST Z: {(cur or {}).get('z') or ''}", f"CHECK: {' · '.join(notes)} — write a corrected \"z\" (and return \"q\" and \"k\" as before)"]
+    return "\n".join(L)
+def zb_take(c, d, old=None):   # جواب النموذج ← أسطر صحيحة: الأسئلة المربوطة فعلاً، والحفظ (السنوات أول)
+    d = d if isinstance(d, dict) else {}; q = {}
+    for x in c["past"]:
+        n = (d.get("q") or {}).get(x["id"]) if isinstance(d.get("q"), dict) else None; n = int(n) if isinstance(n, str) and n.isdigit() else n
+        if zb_fit(c, x, n) >= .2: q[x["id"]] = n
+    for i, n in ((old or {}).get("fq") or {}).items():   # ربط المراجعة (‎-1 = هالبطاقة ما تجاوبه) فوك النموذج
+        if n < 0: q.pop(i, None)
+        else: q[i] = n
+    k = []
+    for n in d.get("k") if isinstance(d.get("k"), list) else []:
+        n = int(n) if isinstance(n, str) and n.isdigit() else n
+        if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= len(c["L"]) and n not in k: k.append(n)
+    return q, k
+zb_txt = lambda c, n: c["L"][n - 1][1] if n else c["n"]
+def zb_done(C, out):   # بعد كل الدفعات: ترتيب الحفظ بكل بطاقة، وكل سؤال ينحسب لسطر واحد بقائمة القسم (الأقوى ربط) حتى ما يتكرر
+    # كم مرة إجا السطر = عدد أسئلته، أو h (نفس الفكرة بكم ملف) إذا أكبر — h مكتوب على كل سؤال بالمجموعة فما ينجمع
+    B = {c["id"]: c for c in C}; best, times = {}, lambda D: Counter({n: max(len(L), max(L)) for n, L in D.items()})
+    for i, x in out.items():
+        c = B[i]; P = {y["id"]: y for y in c["past"]}; own = {}
+        for qid, n in (x.get("q") or {}).items():
+            q = P.get(qid); f = zb_fit(c, q, n) + zb_own(c, q) if q else 0
+            if not q: continue
+            own.setdefault(n, []).append(max(1, q["h"]))
+            if f > best.get(qid, (0,))[0]: best[qid] = (f, i, n, max(1, q["h"]))
+        own = times(own); N, k0 = len(c["L"]), x.get("k0") or []; mx = 1 if N < 3 else 2 if N < 5 else 3
+        A = [n for n, _ in sorted(own.items(), key=lambda t: (-t[1], t[0]))]; K = k0 if x.get("mk") else A[:4] + [n for n in k0 if n not in A] + [n for n, _ in c["pat"].most_common() if n not in A and n not in k0]
+        x["k"] = [[n, zb_txt(c, n)[:24], *([own[n]] if own[n] else [])] for n in K[:max(mx, min(4, len(A)))]]; x["_own"] = own
+    hit = {}
+    for _, i, n, h in best.values(): hit.setdefault((i, n), []).append(h)
+    return times(hit)
+def zb_top(doc, C, out, hit):
+    top = {}
+    for t in doc.get("topics") or []:
+        k = t.get("k"); w = t.get("w") if isinstance(t.get("w"), (int, float)) else 14; size, per, L = max(12, min(30, round(w * 1.4))), Counter(), []
+        R = [(3 * hit[(c["id"], n)] + min(3, c["pat"][n]) + (.6 if (out[c["id"]].get("k") or [[0]])[0][0] == n else 0), -ci, c, n) for ci, c in enumerate(C) if c["t"] == k and c["id"] in out for n in range(0, len(c["L"]) + 1) if hit[(c["id"], n)] or c["pat"][n]]
+        for sc, _, c, n in sorted(R, key=lambda r: r[:2], reverse=True):
+            if len(L) >= size: break
+            if per[c["id"]] >= (3 if sum(h for (i, _), h in hit.items() if i == c["id"]) >= 4 else 2): continue
+            h = out[c["id"]]["_own"][n]; per[c["id"]] += 1; L.append([c["id"], n, zb_txt(c, n)[:24], *([h] if h else [])])
+        if L: top[str(k)] = [json.dumps(x, ensure_ascii=False) for x in L]   # Firestore ما ياخذ قائمة داخل قائمة
+    return top
+def zb_group(db, G, gid, doc, total, t0, v, force, budget, now, log, vers, phase, dry, show=(), fix=None):
+    if not ZB: ZB.update(tr_tool("zinfo"))
+    ref = db.document(f"qbank/_eli_{gid}"); cdoc = ref.get().to_dict() or {}; cur = cdoc.get("items") or {}
+    ok, fresh = bool(cdoc.get("ok")) or gid in show, gid in show and not cdoc.get("ok")
+    if ok and cdoc.get("v") is not None: vers[gid] = cdoc["v"]
+    C = zb_items(doc); H = {c["id"]: c["h"] for c in C}
+    out = {k: {**x, "k": [json.loads(y) if isinstance(y, str) else y for y in x.get("k") or []]} for k, x in cur.items() if isinstance(x, dict) and x.get("h") == H.get(k) and x.get("g") == ZB["zv"]}
+    if phase == "new":
+        need = [c for c in C if force or c["id"] not in out or not (out[c["id"]].get("z") or out[c["id"]].get("nz"))]; ML = sorted(G.models, key=lambda m: not LITE.search(m)); size, most = 7000, 12
+        total["items"] += len(C); total["kept"] += len(C) - len(need); log(f"[{gid}] items={len(C)} need={len(need)} past={len({q['id'] for c in C for q in c['past']})}")
+    else:
+        need = [c for c in C if c["id"] in out and not out[c["id"]].get("a")]; ML = [m for m in G.models if not LITE.search(m)]; size, most = 26000, 45
+        if need: log(f"[{gid}] audit={len(need)}")
+    B, n = [], 0
+    for c in need:
+        w = sum(len(x) for _, x in c["L"]) + sum(len(q["q"]) + len(q["a"]) + 30 for q in c["past"])
+        if B and len(B[-1]) < most and n + w <= size: B[-1].append(c); n += w
+        else: B.append([c]); n = w
+    changed, stop, W = len(out) != len(cur), False, total.setdefault("zb", {})
+    nk = lambda d: {re.sub(r"^(?:#+\s*)?CARD\s+", "", str(k).strip(), flags=re.I): x for k, x in d.items()} if isinstance(d, dict) else {}
+    G1 = lambda b, D: tr_tool("gist", [{"id": c["id"], "title": c["n"], "lines": [x for _, x in c["L"]], "z": str((D.get(c["id"]) or {}).get("z") or "") if isinstance(D.get(c["id"]), dict) else ""} for c in b])
+    def save(bump):
+        hit = zb_done(C2 := [c for c in C if c["id"] in out], out); top = zb_top(doc, C2, out, hit); nv = v if bump else cdoc.get("v") or v
+        ref.set({"v": nv, "at": v, **({"ok": 1} if ok else {}), "items": {i: {**{k: y for k, y in x.items() if k != "_own"}, "k": [json.dumps(y, ensure_ascii=False) for y in x["k"]]} for i, x in out.items()}, "top": top})
+        cdoc["v"] = nv
+        if ok: vers[gid] = nv
+        W["asked_lines"], W["top"] = len(hit), sum(map(len, top.values()))
+    F0 = {i: f for i, f in ((fix or {}).get(gid) or {}).items() if i in out and isinstance(f, dict)} if phase == "new" and not dry else {}
+    if F0:   # 🔎 تصليحات المراجعة (الجملة تعبر من نفس الفحص)
+        BC = {c["id"]: c for c in C}; Z = [BC[i] for i, f in F0.items() if f.get("z")]; g = G1(Z, {i: f for i, f in F0.items()}) if Z else {}
+        for i, f in F0.items():
+            o = out[i]
+            if f.get("z"):
+                if g[i]["why"]: W["fix_bad"] = W.get("fix_bad", 0) + 1; log(f"  fix rejected: {'+'.join(g[i]['code'])}")
+                else: o.update({"z": g[i]["z"], "a": 1, "m": "review"}); o.pop("nz", None)
+            if f.get("nz"): o.pop("z", None); o["nz"] = 1
+            if isinstance(f.get("q"), dict): o["fq"] = {**(o.get("fq") or {}), **{str(k): n if isinstance(n, int) and 0 <= n <= len(BC[i]["L"]) else -1 for k, n in f["q"].items() if any(y["id"] == str(k) for y in BC[i]["past"])}}; o["q"] = zb_take(BC[i], {"q": o.get("q")}, o)[0]
+            if f.get("k"): o["k0"] = [n for n in f["k"] if isinstance(n, int) and 1 <= n <= len(BC[i]["L"])]; o["mk"] = 1
+            if f.get("a"): o["a"] = 1
+        W["fix"] = len(F0); need = [c for c in need if not (out.get(c["id"]) or {}).get("nz") and not (out.get(c["id"]) or {}).get("z")] if not force else need
+        B, n = [], 0
+        for c in need: B.append([c]) if not B or len(B[-1]) >= most else B[-1].append(c)
+    if (F0 or fresh) and out: save(True); changed = True
+    for bn, b in enumerate([] if dry else B, 1):
+        if now() - t0 > budget: log("time budget reached — the rest continues next run"); stop = True; break
+        if not [m for m in ML if m not in G.out]: log("  waits for the model quota — next run"); break
+        fixed = 0
+        if phase == "new":
+            d, m = G.call([{"text": "\n\n".join(zb_ask(c) for c in b)}], ZB["sys"], think=1024, models=ML); d = nk(d)
+            if not d: total["fail"] += len(b); log(f"  batch {bn}: no answer"); continue
+            g = G1(b, d); bad = [c for c in b if isinstance(d.get(c["id"]), dict) and g[c["id"]]["why"]]
+            if bad:   # الجملة اللي ما عبرت: مرة ثانية ويا السبب
+                d2, _ = G.call([{"text": "\n\n".join(zb_ask(c, cur={"z": d[c["id"]].get("z")}, notes=g[c["id"]]["why"]) for c in bad)}], ZB["sys"], think=1024, models=ML); d2 = nk(d2); g2 = G1(bad, d2)
+                for c in bad:
+                    if not g2[c["id"]]["why"]: g[c["id"]] = g2[c["id"]]; W["retry"] = W.get("retry", 0) + 1
+                    else:
+                        for x in g2[c["id"]]["code"]: W[x] = W.get(x, 0) + 1
+            for c in b:
+                if not isinstance(d.get(c["id"]), dict): total["fail"] += 1; continue
+                old = out.get(c["id"]) or {}; q, k0 = zb_take(c, d[c["id"]], old); z = "" if g[c["id"]]["why"] else g[c["id"]]["z"]
+                if old.get("mk"): k0 = old["k0"]
+                out[c["id"]] = {**{k: old[k] for k in ("fq", "mk") if old.get(k)}, **({"z": z} if z else {}), "k0": k0, "q": q, "h": c["h"], "g": ZB["zv"], "m": m}; total["new"] += 1; W["noz"] = W.get("noz", 0) + (not z); total["lite"] += bool(LITE.search(m or ""))
+            log(f"  batch {bn}: cards={len(b)} resent={len(bad)}")
+        else:
+            d, m = G.call([{"text": "\n\n".join(zb_ask(c, cur=out[c["id"]], audit=True) for c in b)}], ZB["asys"], think=6144, models=ML)
+            if not isinstance(d, dict): log(f"  audit {bn}: no answer"); continue
+            d = nk(d); F = [c for c in b if isinstance(d.get(c["id"]), dict)]; g = G1([c for c in F if d[c["id"]].get("z")], d) if any(d[c["id"]].get("z") for c in F) else {}
+            for c in F:
+                x, o = d[c["id"]], out[c["id"]]; q, k0 = zb_take(c, {"q": {**o.get("q", {}), **(x.get("q") if isinstance(x.get("q"), dict) else {})}, "k": (None if o.get("mk") else x.get("k")) or o.get("k0")}, o)
+                if x.get("z") and x["z"] != o.get("z"):   # المدقق گال الجملة غلط: تصحيحه إذا عبر الفحص، وإلا تنشال
+                    o.pop("z", None)
+                    if not g[c["id"]]["why"]: o["z"] = g[c["id"]]["z"]
+                    fixed += 1
+                if q != o.get("q") or k0 != o.get("k0"): fixed += 1
+                o["q"], o["k0"] = q, k0
+            for c in b: out[c["id"]]["a"] = 1
+            W["audited"] = W.get("audited", 0) + len(b); W["aud_fix"] = W.get("aud_fix", 0) + fixed; log(f"  audit {bn}: cards={len(b)} fixed={fixed}")
+        save(phase == "new" or fixed > 0); changed = True
+    return out, changed, stop
+ZB = {}
+
 # ---------- مجموعة وحدة (محاكي أو حزمة): الناقص أول، وأول بأول، والأضعف يترقّى بالأقوى بس ----------
 STATS = {}   # 📊 تغطية كل مجموعة ← qbank/_eli_stats (خريطة تغطية البنك للكادر): {n, t جاهز, lite خفيف, r متراجع, skip, bad}
 
@@ -515,14 +691,14 @@ def _finish(db, vers, v, changed, log):
         if STATS: db.document("qbank/_eli_stats").set({"at": v, "g": {k.replace(".", "~"): x for k, x in STATS.items()}}, merge=True)
     except Exception as e: log(f"stats: {type(e).__name__}")
 
-def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, bank=True, alt=True, dry=False):
+def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, bank=True, alt=True, dry=False, show=None, fix=None):
     t0, total = now(), {"items": 0, "new": 0, "kept": 0, "fail": 0, "rev_fix": 0, "lite": 0, "doubt": 0}
     STATS.clear()
     v = int(now() * 1000); changed = False
     vers = {}   # رقم نسخة كل مجموعة ← config/public.eliq: التلفون يعيد قراءة بس المجموعة اللي تغيّرت (مو كلشي كل ليلة)
     # المجموعات: 1) خانات الامتحان العملي (أقرب امتحان) — المحاكيات الفعّالة من «مادة الامتحان» · 2) 📝 كل حزمة ببنك الأسئلة + أوراق الامتحانات السابقة (شرح كل خيار)
     scopes = (db.document("site/examScope").get().to_dict() or {}).get("scopes") or {}
-    sids = sorted({str(x.get("spot")) for x in scopes.values() if isinstance(x, dict) and x.get("spot")} | set(x for x in (only or []) if not x.startswith(("qb.", "px.", "alt.", "tr."))))
+    sids = sorted({str(x.get("spot")) for x in scopes.values() if isinstance(x, dict) and x.get("spot")} | set(x for x in (only or []) if not x.startswith(("qb.", "px.", "alt.", "tr.", "zb."))))
     if only: sids = [x for x in sids if x in only]
     groups = []
     for sid in sids:
@@ -537,15 +713,16 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
         doc = db.document(f"qbank/_spot_{sid}").get().to_dict() or {}
         if doc: groups.append((sid, items_of(doc, sid), "spot")); STALE.add(sid)
     # 🎓 «وضع الامتحان» (pathx.js): اللي بـ«مادة الامتحان» (scope.px) أول وكامل؛ واللي امتحانه خلص وبعده بالمنصة (data/<id>) يتجدد بس إذا نصه تبدّل
-    pxs = {str(x.get("px")) for x in scopes.values() if isinstance(x, dict) and x.get("px")} | {re.sub(r"^(?:tr\.)?px\.", "", x) for x in (only or []) if re.match(r"(?:tr\.)?px\.", x)}
+    pxs = {str(x.get("px")) for x in scopes.values() if isinstance(x, dict) and x.get("px")} | {re.sub(r"^(?:(?:tr|zb)\.)?px\.", "", x) for x in (only or []) if re.match(r"(?:(?:tr|zb)\.)?px\.", x)}
     dirs = {d for d in (os.listdir(dd) if os.path.isdir(dd) else []) if os.path.isdir(os.path.join(dd, d))}
     for pid in sorted(pxs) + sorted(dirs - pxs):
-        if not re.fullmatch(r"[a-z0-9]{2,12}", pid) or (only and not {"px." + pid, "tr.px." + pid} & set(only)): continue
+        if not re.fullmatch(r"[a-z0-9]{2,12}", pid) or (only and not {"px." + pid, "tr.px." + pid, "zb.px." + pid} & set(only)): continue
         doc = db.document(f"qbank/_px_{pid}").get().to_dict() or {}
         its = px_items(doc) if doc and (not only or "px." + pid in only) else []
         if its:
             groups.append(("px." + pid, its, "spot"))
             if pid not in pxs: STALE.add("px." + pid)
+        if doc and pid in pxs and pid in ZB_ON and doc.get("kind") == "mcq" and (not only or "zb.px." + pid in only): groups.append(("zb.px." + pid, doc, "zb"))   # 🧈 الزبدة (المادة النظرية — أصغر تجربة)
         if doc and pid in pxs and (not only or "tr.px." + pid in only):   # 🌐 ترجمة نفس البطاقات (بعد 🧒 مالها، وقبل البنك)
             try: groups.append(("tr.px." + pid, tr_items(doc), "tr"))
             except Exception as e: log(f"[tr.px.{pid}] {type(e).__name__} — skipped")
@@ -567,12 +744,13 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
     outs, stop, new_done = {}, False, False
     try:
         for phase in (("new",) if dry else ("new", "up")):
-            for gid, its, mode in (groups if phase == "new" else sorted(groups, key=lambda g: g[2] != "tr")):   # التدقيق 🌐 أول ما ياخذ من النموذج الأقوى (طلبات قليلة ومرة وحدة)
+            for gid, its, mode in (groups if phase == "new" else sorted(groups, key=lambda g: {"zb": 0, "tr": 1}.get(g[2], 2))):   # التدقيق 🧈 و🌐 أول ما ياخذ من النموذج الأقوى (طلبات قليلة ومرة وحدة)
                 try:
                     if callable(its): its = its()
                     if not its: continue
                     if gid in STALE and phase != "new": continue
-                    if mode == "tr": out, ch, stop = tr_group(db, G, gid, its, total, t0, v, force, budget, now, log, vers, phase, dry)
+                    if mode == "zb": out, ch, stop = zb_group(db, G, gid, its, total, t0, v, force, budget, now, log, vers, phase, dry, show or (), fix)
+                    elif mode == "tr": out, ch, stop = tr_group(db, G, gid, its, total, t0, v, force, budget, now, log, vers, phase, dry)
                     else: out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force and gid not in STALE, budget, now, log, vers, "stale" if gid in STALE else phase, dry)
                 except Exception as e:   # مجموعة وحدة تعطّلت: تنكتب بالسجل (بدون تفاصيل) والباقي يكمل — تنعاد الليلة الجاية
                     log(f"[{gid}] error: {type(e).__name__} — skipped (next run retries)"); total["err"] = total.get("err", 0) + 1; continue
@@ -617,4 +795,16 @@ if __name__ == "__main__":
     # mode: "stats" = عدّ التغطية بس (بدون أي طلب ذكاء اصطناعي) — يصير بس لتشغيلة الـ push نفسها، وتشغيلة الليل المجدولة تبقى عادية
     dry = req.get("mode") == "stats" and os.environ.get("GITHUB_EVENT_NAME", "push") == "push"
     if dry: print("mode: stats only (no AI calls)")
-    run(db, G, only=req.get("only") or None, force=bool(req.get("force")), dry=dry)
+    fix = None
+    if isinstance(req.get("fix"), dict) and req["fix"].get("c"):   # 🔎 تصليحات «الزبدة» بعد المراجعة: مختومة بنفس مفتاح qimport (المستودع عام)
+        try:
+            from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+            from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+            from cryptography.hazmat.primitives import hashes
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            i, E, D64 = json.loads(os.environ["SA"]), req["fix"], base64.b64decode
+            k = X25519PrivateKey.from_private_bytes(hashlib.sha256(("mucom50-qimport-v1:" + i["private_key_id"] + i["private_key"]).encode()).digest()).exchange(X25519PublicKey.from_public_bytes(D64(E["epk"])))
+            fix = json.loads(AESGCM(HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"mucom50-qimport").derive(k)).decrypt(D64(E["n"]), D64(E["c"]), b"mucom50-qimport"))
+            print("fix:", {g: len(x) for g, x in fix.items()})
+        except Exception as e: print(f"fix: {type(e).__name__} — ignored")
+    run(db, G, only=req.get("only") or None, force=bool(req.get("force")), dry=dry, show=req.get("show") or (), fix=fix)

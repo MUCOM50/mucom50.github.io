@@ -22,8 +22,10 @@ let DBP = null;
 const idb = () => DBP || (DBP = new Promise((res, rej) => { const r = indexedDB.open("mucom50-trl", 1); r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => res(r.result); r.onerror = () => { DBP = null; rej(r.error); }; }));
 const tx = (mode, fn) => idb().then((d) => new Promise((res) => { const t = d.transaction("k", mode), q = fn(t.objectStore("k")); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => res(null); })).catch(() => null);
 const MEM = new Map(), INF = new Map();
-const ver = (g) => +(((S.pub && S.pub.eliq) || {})[g.replace(/\./g, "~")]) || 0;
-async function group(g) {   // الجاهز لمادة: الذاكرة ← التلفون ← قراءة وحدة (وبس إذا رقمها تبدّل)
+export const ver = (g) => +(((S.pub && S.pub.eliq) || {})[g.replace(/\./g, "~")]) || 0;
+export const forget = () => MEM.clear();   // رحلة zbda: مثل فتح الصفحة من جديد (المحفوظ بالتلفون يبقى)
+export const peek = (g) => MEM.get(g) || null;   // 🧈 zbda.js: اللي بالذاكرة هسة (بلا انتظار)
+export async function group(g) {   // الجاهز لمادة: الذاكرة ← التلفون ← قراءة وحدة (وبس إذا رقمها تبدّل)
   const v = ver(g), m = MEM.get(g);
   if (m && (m.v === v || isOff())) return m;
   if (INF.has(g)) return INF.get(g);
@@ -32,7 +34,8 @@ async function group(g) {   // الجاهز لمادة: الذاكرة ← ال�
     if (c && (c.v === v || isOff())) { MEM.set(g, c); return c; }
     if (!v || isOff() || !S.api) return c || null;
     let r; try { r = await S.api.get("qbank/_eli_" + g); } catch { return c || null; }   // خطأ شبكة: النسخة القديمة إذا اكو (تنفحص قبل ما تطلع)
-    const d = { v, items: (r && r.items) || {} }; MEM.set(g, d); tx("readwrite", (s) => s.put(d, "g:" + g));
+    const d = { v, items: (r && r.items) || {}, ...(r && r.top ? { top: r.top } : {}) }; MEM.set(g, d);   // top = زبدة الأقسام 🧈
+    tx("readwrite", (s) => s.put(d, "g:" + g));
     return d;
   })();
   INF.set(g, run); try { return await run; } finally { INF.delete(g); }
@@ -83,7 +86,7 @@ async function make(req, text, C, onWait) {
 /* ---------- الشكل ---------- */
 const NAME = { "image/case": "الوصف", q: "السؤال", explanation: "الشرح", "model answer": "الجواب" };
 // «A → B» بسطر عربي لازم يصير ← (وإلا يقرا بالعكس)؛ اللي بين كلمتين إنگليزي (جوّه bdi) يبقى
-const rtl = (t) => bidiHTML(t).split(/(<bdi[\s\S]*?<\/bdi>)/).map((x, i) => (i % 2 ? x : x.replace(/[→←]/g, (c) => (c === "→" ? "←" : "→")))).join("");
+export const rtl = (t) => bidiHTML(t).split(/(<bdi[\s\S]*?<\/bdi>)/).map((x, i) => (i % 2 ? x : x.replace(/[→←]/g, (c) => (c === "→" ? "←" : "→")))).join("");
 const lbl = (l) => { const t = NAME[l.toLowerCase()] || l.replace(/^([A-Ha-h1-9])\)$/, "$1"); return `<b class="trl-l"><bdi>${esc(t)}</bdi>${/[)\]:؟?]$/.test(t) ? "" : ":"}</b>`; };
 function bodyHTML(text, r, C) {
   const G = []; let ti = "";

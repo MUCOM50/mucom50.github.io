@@ -4901,6 +4901,34 @@ html.trl-new .trl-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .px-dark :is(.trl-go,.trl-card){--tr-b:rgba(45,212,191,.15);--tr-i:#86E5D9;--tr-c:rgba(45,212,191,.08);--tr-l:rgba(94,234,212,.22);--tr-x:#E3F5F2;--tr-m:#9FC4BE;--tr-s:#0F766E;--tr-si:#fff}
 html[data-skin=norvixo] :is(.trl-go,.trl-card){--tr-b:var(--accent-soft);--tr-i:var(--ink);--tr-c:var(--card);--tr-l:var(--line);--tr-x:var(--ink);--tr-m:var(--muted);--tr-s:var(--ink);--tr-si:var(--paper)}
 html[data-skin=norvixo] .trl-go>span{filter:grayscale(1)}
+/* 🧈 «الزبدة» — شنو أحفظ من الأخير (js/zbda.js، بوضع الامتحان): الزر بسطر البطاقة الأول، بطاقتها، وصفحة القسم */
+.zb-go,.zb,.zb-p{--zb-b:#FFE9A8;--zb-i:#6B4E00;--zb-c:#FFF8E1;--zb-l:#F0DFA6;--zb-x:#33290C;--zb-m:#6F5B22;--zb-s:#7A5A00;--zb-si:#fff}
+.zb-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.zb-h>.stn-kind{flex:1;min-width:0}
+.zb-go{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;padding:5px 12px 5px 11px;border:0;border-radius:999px;background:var(--zb-b);color:var(--zb-i);font:inherit;font-size:.8rem;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;direction:rtl;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
+.zb-go>span{font-size:1.02rem;line-height:1}
+.zb-go:active{transform:scale(.96)}
+.zb-go.on{background:var(--zb-s);color:var(--zb-si)}
+.zb{padding:12px 14px 10px;border-radius:14px;background:var(--zb-c);border:1px solid var(--zb-l);color:var(--zb-x);direction:rtl;text-align:right;animation:eliIn .22s ease}
+.zb-t{display:block;font-size:.8rem;color:var(--zb-s)}
+.zb-z{margin:4px 0 8px;font-size:.98rem;line-height:1.85}.zb-z bdi{font-weight:700}
+.zb-z[data-ai]::after{margin-top:4px;color:var(--zb-m)}
+.zb-l{margin:0;padding:0;list-style:none;counter-reset:zb}
+.zb-l>li{counter-increment:zb;display:grid;grid-template-columns:24px minmax(0,1fr);gap:9px;padding:10px 0;border-top:1px solid var(--zb-l);direction:ltr;text-align:left;align-items:start}
+.zb-l>li::before{content:counter(zb);width:24px;height:24px;border-radius:50%;background:var(--zb-s);color:var(--zb-si);font-size:.76rem;font-weight:800;display:grid;place-items:center}
+.zb-v{font-size:.95rem;line-height:1.55;overflow-wrap:anywhere}
+.zb-h1{display:block;margin-top:3px;font-size:.76rem;font-weight:800;color:var(--zb-s);direction:rtl;text-align:left}
+.zb-f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--zb-l);font-size:.72rem;line-height:1.5;color:var(--zb-m)}
+.zb-u{margin:6px 0 2px;color:var(--zb-m)}
+.zb .eli-wait{color:var(--zb-m)}.zb .eli-wait i{background:var(--zb-s)}
+.zb-s{margin:0;font-size:.86rem;line-height:1.7;color:var(--muted)}
+.zb-p>li{padding:13px 0;border-top-color:var(--line)}.zb-p>li:first-child{border-top:0}
+.zb-p .zb-v{color:var(--ink)}.zb-p .zb-h1{color:var(--zb-s)}
+.zb-n{position:relative;display:block;max-width:100%;margin:0 0 2px;padding:0;border:0;background:none;color:var(--zb-s);font:inherit;font-size:.8rem;font-weight:800;line-height:1.4;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+@media (prefers-color-scheme:light){html[data-skin=babylon] :is(.zb-go,.zb,.zb-p){--zb-b:#F0D592;--zb-i:#523A06;--zb-c:#FBEFCF;--zb-l:#DCC486;--zb-x:#2E2210;--zb-m:#654E1D;--zb-s:#74520F}}
+@media (prefers-color-scheme:dark){.zb-go,.zb,.zb-p{--zb-b:rgba(250,204,21,.16);--zb-i:#F8DE8E;--zb-c:rgba(250,204,21,.07);--zb-l:rgba(250,204,21,.22);--zb-x:#F6EFD9;--zb-m:#D2C391;--zb-s:#F2CF63;--zb-si:#2A2005}}
+html[data-skin=norvixo] :is(.zb-go,.zb,.zb-p){--zb-b:var(--accent-soft);--zb-i:var(--ink);--zb-c:var(--card);--zb-l:var(--line);--zb-x:var(--ink);--zb-m:var(--muted);--zb-s:var(--ink);--zb-si:var(--paper)}
+html[data-skin=norvixo] .zb-go>span{filter:grayscale(1)}
 #eli-chip{position:fixed;z-index:56;display:inline-flex;align-items:center;gap:6px;padding:9px 15px 9px 14px;border:0;border-radius:999px;background:#5B21B6;color:#fff;font:inherit;font-size:.86rem;font-weight:800;box-shadow:0 8px 22px rgba(76,29,149,.35);cursor:pointer;direction:rtl;animation:eliIn .16s ease}
 #eli-chip[hidden]{display:none}
 #eli-chip>span{font-size:1.05rem;line-height:1}
@@ -6178,6 +6206,7 @@ html[data-skin=babylon] .pxapp{--pa-acc:var(--accent);--pa-acct:var(--accent)}
 .pxapp .pk-jump{margin:0;padding:2px 0 4px}
 .pxapp .pk-anc,.pxapp .pk-sec,.pxapp .pk-it,.pxapp .px-h,.pxapp .px-sec{scroll-margin-top:calc(72px + var(--safe-t))}   /* القفزة توكف العنوان تحت الشريط اللاصق مو وراه */
 .pxapp .pk-jump button{border-radius:999px;background:none;font-weight:700}
+.pxapp .zb-tabs{margin:12px 0 2px}.pxapp .zb-tabs button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .pxapp .px-lrnf{padding-top:16px}
 .pxapp .px-ok{color:var(--pa-acct)}
 .pxapp .pk-tbo{gap:8px;padding:18px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
@@ -6300,15 +6329,15 @@ html[data-skin=babylon] .pxapp{--pa-acc:var(--accent);--pa-acct:var(--accent)}
    العنصر الملوّن = .pk-c (أو [data-f] أو .pq-from) ويا --c ← --ct (النص والتعبئة) و--cs (خلفية خفيفة). ‏82%/55% بـ --ct = كل الـ25 لون ينقرون ككلام صغير (4.5:1) بالأشكال الستة (23/12) — لون جديد ينفحص نفس الشي. والنص الرمادي أغمق شوية حتى التفاصيل تنقرا */
 .pxapp{--muted:#6A6054;
   --lc-cell:#A63F6E;--lc-infl:#B95A1B;--lc-hemo:#2B5EA0;--lc-gen:#6B4AA3;--lc-neo:#0D766E;--lc-rbc:#B0302A;--lc-wbc:#3D7A2C;
-  --tc-read:#2B5EA0;--tc-spot:#0D766E;--tc-essay:#6B4AA3;--tc-com:var(--pa-acct);--tc-quick:#B95A1B;--tc-rev:#B0302A;--tc-cmp:#A63F6E;--tc-doc:#6B5D4C;--tc-exam:#2F6B45;--tc-cards:#8C5A23;
+  --tc-read:#2B5EA0;--tc-spot:#0D766E;--tc-essay:#6B4AA3;--tc-com:var(--pa-acct);--tc-quick:#B95A1B;--tc-rev:#B0302A;--tc-cmp:#A63F6E;--tc-doc:#6B5D4C;--tc-exam:#2F6B45;--tc-cards:#8C5A23;--tc-zb:#8A6400;
   --fc-g:#9A5B1E;--fc-m:#8E3A7E;--fc-c:#2B5EA0;--fc-p:#3D7A2C;--fc-x:#0D766E;--fc-tr:#B0302A;--fc-q:#4A4FA0;--fc-ci:#A63F6E;--fc-ix:#6B5D4C}
 html[data-skin=norvixo] .pxapp{--muted:#62615C;
   --lc-cell:#8B3A5A;--lc-infl:#A8521E;--lc-hemo:#2F4F7F;--lc-gen:#574985;--lc-neo:#2D6964;--lc-rbc:#C1121F;--lc-wbc:#4E6A2E;
-  --tc-read:#2F4F7F;--tc-spot:#2D6964;--tc-essay:#574985;--tc-quick:#9A7420;--tc-rev:#A8521E;--tc-cmp:#8B3A5A;--tc-doc:#5E5D58;--tc-exam:#3A3A3D;--tc-cards:#6E5A3E;
+  --tc-read:#2F4F7F;--tc-spot:#2D6964;--tc-essay:#574985;--tc-quick:#9A7420;--tc-rev:#A8521E;--tc-cmp:#8B3A5A;--tc-doc:#5E5D58;--tc-exam:#3A3A3D;--tc-cards:#6E5A3E;--tc-zb:#7A6420;
   --fc-g:#8A5A2B;--fc-m:#7E3A6E;--fc-c:#2F4F7F;--fc-p:#4E6A2E;--fc-x:#2D6964;--fc-tr:#C1121F;--fc-q:#44507A;--fc-ci:#8B3A5A;--fc-ix:#5E5D58}
 html[data-skin=babylon] .pxapp{--muted:#65533F;
   --lc-cell:#8A3D5E;--lc-infl:#B0561F;--lc-hemo:#22427C;--lc-gen:#5E4386;--lc-neo:#1E6F78;--lc-rbc:#A33A22;--lc-wbc:#4E6B2A;
-  --tc-read:#936417;--tc-spot:#1E6F78;--tc-essay:#5E4386;--tc-quick:#B0561F;--tc-rev:#A33A22;--tc-cmp:#8A3D5E;--tc-doc:#6B5843;--tc-exam:#3B2E22;--tc-cards:#7A5A2E;
+  --tc-read:#936417;--tc-spot:#1E6F78;--tc-essay:#5E4386;--tc-quick:#B0561F;--tc-rev:#A33A22;--tc-cmp:#8A3D5E;--tc-doc:#6B5843;--tc-exam:#3B2E22;--tc-cards:#7A5A2E;--tc-zb:#856014;
   --fc-g:#8A5A22;--fc-m:#7E3A70;--fc-c:#22427C;--fc-p:#4E6B2A;--fc-x:#1E6F78;--fc-tr:#A33A22;--fc-q:#3D4F86;--fc-ci:#8A3D5E;--fc-ix:#6B5843}
 @media (prefers-color-scheme:dark){
   .pxapp{--muted:#A39889}
@@ -6348,8 +6377,8 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 .pxapp .chip.pk-c.on{background:var(--ct);border-color:var(--ct);color:var(--paper)}
 .pxapp .chip.pk-c.on::before{background:var(--paper)}
 /* الحالة: سطر المختبر بلونه، وكل حقل (Gross · Microscopic · Cause · ليش؟ · Key points · الفخ · الأسئلة) بشارة بلونه */
-.pxapp .pk-c>.stn-kind{color:var(--ct);font-weight:800;font-size:.74rem}
-.pxapp .pk-c>.stn-kind::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:7px;border-radius:50%;background:var(--ct);vertical-align:0}
+.pxapp :is(.pk-c,.zb-h)>.stn-kind{color:var(--ct);font-weight:800;font-size:.74rem}
+.pxapp :is(.pk-c,.zb-h)>.stn-kind::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:7px;border-radius:50%;background:var(--ct);vertical-align:0}
 .pxapp .pk-f[data-f]{gap:6px}
 .pxapp .pk-f[data-f]>span,.pxapp .pk-f[data-f]>span[dir=ltr]{align-self:flex-end;padding:3px 9px;border-radius:5px;background:var(--cs);color:var(--ct);font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;line-height:1.5}
 .pxapp .pk-f[data-f]>span[dir=rtl]{letter-spacing:0;font-size:.78rem}
@@ -6414,6 +6443,7 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
   .pxapp .px-li>.stn-fig img{max-height:calc(100dvh - 172px)}
   .pxapp .pk-it:not(:has(>.stn-fig)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;row-gap:10px}
   .pxapp .pk-it:not(:has(>.stn-fig))>:not(.pk-f){grid-column:1/-1}
+  .pxapp .zb-p{columns:2;column-gap:36px}.pxapp .zb-p>li{break-inside:avoid}
   .pxapp .pa-list,.pxapp .px-sts,.pxapp .pa-index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
   .pxapp .stn-act .btn.block{width:min(100%,560px);margin-inline:auto}
   #study .sm-stage>*{max-width:min(100%,1400px)}
@@ -6504,6 +6534,7 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 .tq::after{content:"";position:absolute;inset:-6px -2px}
 .lnk::after{content:"";position:absolute;inset:-10px -5px}
 .sk-tog button::after{content:"";position:absolute;inset:-9px 0}
-.rx::after,.eli-go::before,.spk-go::before,.trl-go::before,.pxapp .pa-lm::after{content:"";position:absolute;inset:-6px 0}
+.rx::after,.eli-go::before,.spk-go::before,.trl-go::before,.zb-go::before,.pxapp .pa-lm::after{content:"";position:absolute;inset:-6px 0}
+.zb-n::before{content:"";position:absolute;inset:-10px 0}
 :is(.qz-oall,.rv-ai,.bm-wmi)>summary,.zx-more,.qz-rc,.eli-x,.trl-x,.pxapp .pa-link{position:relative}
 :is(.qz-oall,.rv-ai,.bm-wmi)>summary::after,.zx-more::after,.qz-rc::after,.eli-x::after,.trl-x::after,.pxapp .pa-link::after{content:"";position:absolute;inset:-8px -6px}
