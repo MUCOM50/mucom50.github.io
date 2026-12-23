@@ -27,7 +27,7 @@ const okLs = (k) => /^mucom50\./.test(k) && !SKIP_LS.test(k);
 const okDb = (n) => /^mucom50/.test(n || "");
 const okCache = (n) => /^mucom50/.test(n) && !/^mucom50-v\d+$/.test(n) && n !== "mucom50-xo-v1";   // xo = خطوط ومكتبة Firebase: تنجاب من جديد
 const EXEC = /(java|ecma)script|text\/html|text\/css|svg|xml|wasm/i, EXEC_URL = /\.(m?js|html?|css|svg|wasm)(\?|#|$)/i;
-const KNOWN_DB = ["mucom50-reader", "mucom50-ai", "mucom50-mine"];
+const KNOWN_DB = ["mucom50-reader", "mucom50-ai", "mucom50-mine", "mucom50-trl"];
 const MAGIC = "WCC1";
 export const fmt = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
 const iosApp = () => navigator.standalone === true;

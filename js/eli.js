@@ -69,7 +69,7 @@ function keep(k, v, lo = false) {
     try { localStorage.setItem(CK, JSON.stringify(o)); return; } catch { ks = ks.slice(0, Math.floor(ks.length / 2)); }
   }
 }
-function quota() {
+export function quota() {   // نفس الحد لـ«🌐 ترجملي» (trl.js)
   const d = new Date().toDateString(); let q = {}; try { q = JSON.parse(localStorage.getItem(QK) || "{}"); } catch {}
   if (q.d !== d) q = { d, n: 0 };
   return { left: DAILY - q.n, use: () => { q.n++; try { localStorage.setItem(QK, JSON.stringify(q)); } catch {} } };
@@ -233,7 +233,7 @@ function flagOpen(b) {
   box.querySelector(".eli-fgo").onclick = async (e) => {
     if (needNet("البلاغ")) return;
     e.target.disabled = true;
-    const note = box.querySelector("textarea").value.trim(), what = { eli: "🧒 الشرح المبسّط", ox: "«🔎 ليش؟»", alt: "«🔁 السؤال الثاني»" }[b.dataset.src] || "شرح الذكاء الاصطناعي";
+    const note = box.querySelector("textarea").value.trim(), what = /^tr\./.test(b.dataset.g) ? "🌐 الترجمة" : { eli: "🧒 الشرح المبسّط", ox: "«🔎 ليش؟»", alt: "«🔁 السؤال الثاني»" }[b.dataset.src] || "شرح الذكاء الاصطناعي";
     try {
       await S.api.add("questions", { kind: "report", src: b.dataset.src, report: `👎 ${what} غلط${note ? `: ${note}` : ""}`.slice(0, 500), qid: b.dataset.id.slice(0, 40), bid: b.dataset.g.slice(0, 200),
         q: (b.dataset.q || "—").slice(0, 300), uid: S.user.uid, authorName: S.profile.officialName || S.profile.name, status: "pending", createdAt: NOW });
@@ -298,7 +298,7 @@ export async function doubts() { const d = await preDoc("doubt").catch(() => nul
 const BLOCK = /^(P|LI|DIV|H[1-6]|OL|UL|ARTICLE|SECTION|DETAILS|SUMMARY|TR|BLOCKQUOTE|FIGCAPTION|DD|DT)$/;
 function textOf(el) {
   const c = el.cloneNode(true);
-  c.querySelectorAll(".eli-go, .eli-card, [data-eli-skip], button, svg, script, style, figure, img, input, textarea, select, audio, video").forEach((x) => x.remove());
+  c.querySelectorAll(".eli-go, .eli-card, .trl-card, [data-eli-skip], button, svg, script, style, figure, img, input, textarea, select, audio, video").forEach((x) => x.remove());
   c.querySelectorAll("*").forEach((x) => { if (BLOCK.test(x.tagName)) x.append("\n"); else if (x.tagName === "BR") x.replaceWith("\n"); });
   return clip(c.textContent);
 }
@@ -309,7 +309,7 @@ function headCtx(el) { // أقرب عنوان قبله (بنفس الخانة) �
   }
   return "";
 }
-function reqOf(el) {
+export function reqOf(el) {
   const cx = el.closest("[data-eli-ctx]");
   const img = el.hasAttribute("data-eli-img") ? (el.dataset.eliImg || (el.querySelector("img") || {}).src || "") : "";
   return { id: el.dataset.eliId || "", a: el.dataset.eliA != null && el.dataset.eliA !== "" ? +el.dataset.eliA : null, text: el.dataset.eliText || textOf(el), ctx: (cx && cx.dataset.eliCtx) || headCtx(el), img: img ? { url: img } : null, kind: el.dataset.eliKind || "" };
@@ -337,7 +337,7 @@ function toggle(go) {
 
 /* ---------- تحديد أي كلام إنگليزي ← «🧒 اشرحلي» ---------- */
 let chip = null, selT = 0, selReq = null, rafS = 0;
-const NO_SEL = "input, textarea, select, [contenteditable=''], [contenteditable='true'], [data-noeli], .eli-card, .eli-pop, #eli-chip, .rdr, .gr-d";
+const NO_SEL = "input, textarea, select, [contenteditable=''], [contenteditable='true'], [data-noeli], .eli-card, .trl-card, .eli-pop, #eli-chip, .rdr, .gr-d";
 function selNow() {
   const s = getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
   const t = s.toString().replace(/\s+/g, " ").trim();
@@ -396,7 +396,7 @@ export function init() {
     e.preventDefault(); e.stopPropagation();
     if (t.classList.contains("eli-go")) return toggle(t);
     const card = t.closest(".eli-card");
-    if (t.classList.contains("eli-x")) { const pv = card.previousElementSibling, go = pv && (pv.classList.contains("eli-row") ? pv.querySelector(":scope > .eli-go") : pv); if (go && go.classList.contains("eli-go")) go.classList.remove("on"); card.remove(); return; }
+    if (t.classList.contains("eli-x")) { const go = card.parentElement && card.parentElement.querySelector(":scope > .eli-go, :scope > .eli-row > .eli-go"); if (go) go.classList.remove("on"); card.remove(); return; }
     fill(card, card._req, { force: true });
   }, true);
   document.addEventListener("selectionchange", onSel);

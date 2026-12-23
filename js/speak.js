@@ -7,9 +7,9 @@
 import { toast } from "./ui.js";
 
 const SCOPE = ".pxapp";
-const SKIP = ".eli-go, .eli-card, .eli-row, .spk-go, [data-eli-skip], button, svg, script, style, figure, img, input, textarea, select, audio, video, [hidden], [aria-hidden=true]";
+const SKIP = ".eli-go, .eli-card, .trl-card, .eli-row, .spk-go, [data-eli-skip], button, svg, script, style, figure, img, input, textarea, select, audio, video, [hidden], [aria-hidden=true]";
 const BLOCK = /^(P|LI|DIV|H[1-6]|OL|UL|ARTICLE|SECTION|DETAILS|SUMMARY|TABLE|TR|TD|TH|BLOCKQUOTE|FIGCAPTION|DD|DT)$/;
-const PLAY = `<span aria-hidden="true">🔊</span>اقرالي`, STOP = `<span aria-hidden="true">⏹</span>وگّف`;
+const PLAY = `<span aria-hidden="true">🔊</span><em>اقرالي</em>`, STOP = `<span aria-hidden="true">⏹</span><em>وگّف</em>`;   // بالتلفون أيقونة بس (الكلمة لقارئ الشاشة) حتى الصف يساع «🌐 ترجملي» — وبالتابلت الكلمة تبين
 const HL = () => typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function";
 let MO = null, CUR = null;
 
@@ -115,17 +115,18 @@ function play(btn) {
 // الخانات عمود (flex column)، فـ 🧒 ينلف بصف (.eli-row) و🔊 قبله بنفس الصف — eli.js يعرف الصف (toggle والكارت بعده)
 function add(go) {
   if (!go.closest(SCOPE) || !go.parentElement) return;
-  const p = go.previousElementSibling; if (p && p.classList.contains("spk-go")) return;
-  let row = go.parentElement;
+  let row = go.parentElement; if (row.querySelector(":scope > .spk-go")) return;
   if (!row.classList.contains("eli-row")) { row = document.createElement("div"); row.className = "eli-row"; go.replaceWith(row); row.appendChild(go); }
   const b = document.createElement("button"); b.type = "button"; b.className = "spk-go"; b.setAttribute("aria-pressed", "false"); b.innerHTML = PLAY;
-  row.insertBefore(b, go);
+  row.insertBefore(b, row.firstChild);
 }
 function css() {
   if (document.getElementById("spk-css")) return;
   const s = document.createElement("style"); s.id = "spk-css";
   s.textContent = `.spk-go{display:inline-flex;width:auto;max-width:max-content;justify-self:start;align-self:flex-start;align-items:center;gap:6px;margin:10px 0 2px;padding:5px 12px 5px 11px;border:1px solid color-mix(in srgb,currentColor 24%,transparent);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:.8rem;font-weight:800;line-height:1.2;cursor:pointer;direction:rtl;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
-.spk-go>span{font-size:1.02rem;line-height:1}.spk-go:active{transform:scale(.96)}
+.spk-go>span{font-size:1.02rem;line-height:1}.spk-go>em{font-style:normal}
+@media (max-width:699px){.spk-go{gap:0;min-width:42px;justify-content:center}.spk-go>em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+.spk-go:active{transform:scale(.96)}
 .spk-go.on{background:color-mix(in srgb,var(--pa-acc,#c9a227) 22%,transparent);border-color:var(--pa-acc,#c9a227)}
 ::highlight(spk){background-color:color-mix(in srgb,var(--pa-acc,#c9a227) 32%,transparent);color:inherit}
 .spk-on{background:color-mix(in srgb,var(--pa-acc,#c9a227) 12%,transparent);border-radius:8px}`;

@@ -714,7 +714,7 @@ export async function openReview() {
       const L = "ABCDE";
       box.innerHTML = Array.isArray(x.o) && typeof x.a === "number" && x.a0 != null   // 🔁 سؤال ثاني
         ? `<p dir="ltr"><b>${esc(x.t)}</b></p>${x.o.map((o, i) => `<p dir="ltr" class="${i === x.a ? "ok" : ""}">${L[i]}) ${esc(o)}</p>`).join("")}${x.x ? E.bodyHTML(x.x) : ""}`
-        : `${E.bodyHTML(x.t || "")}${Array.isArray(x.o) ? x.o.map((o, i) => o ? `<p class="${i === x.a ? "ok" : ""}"><b>${L[i]}:</b> ${E.bidiHTML(o)}</p>` : "").join("") : ""}${x.k ? `<p>🪤 ${E.bidiHTML(x.k)}</p>` : ""}`;
+        : `${Array.isArray(x.t) ? x.t.filter(Boolean).map((l) => `<p>${E.bidiHTML(l)}</p>`).join("") /* 🌐 ترجمة: سطر لكل قطعة */ : E.bodyHTML(x.t || "")}${Array.isArray(x.o) ? x.o.map((o, i) => o ? `<p class="${i === x.a ? "ok" : ""}"><b>${L[i]}:</b> ${E.bidiHTML(o)}</p>` : "").join("") : ""}${x.k ? `<p>🪤 ${E.bidiHTML(x.k)}</p>` : ""}`;
     }));
     $$("[data-wipe]", b).forEach((x) => confirmClick(x, async () => {
       const q = list.find((y) => y.id === x.dataset.wipe); if (!q || needNet("مسح الشرح")) return;

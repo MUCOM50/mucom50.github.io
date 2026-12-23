@@ -27,7 +27,7 @@ COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
-    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/notepad.js": "npad", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/trl.js": "trl", "js/trcheck.js": "trl", "js/notepad.js": "npad", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/fullscreen.js": "fs", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
@@ -209,6 +209,8 @@ def fake_ai(rq):
     if "flashcards" in body and "Extracted text" in txt:   # 🃏 بطاقات من الملزمة
         t = json.dumps([{"q": f"Trial card question {i}?", "a": f"Trial card answer {i}."} for i in (1, 2, 3)])
         return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
+    if "This is a translation, not an explanation" in body:   # 🌐 ترجملي
+        t = fake_trl(txt); return (200, "text/event-stream", sse(t)) if "streamGenerateContent" in url else (200, "application/json", jres(t))
     if "CTL-v1" in body:   # 🎛️ المتحكم: أوامر مخترعة — الأسماء توصل @P بس، والـ id والـ k من لقطة الحالة
         try: plain = "\n".join(_strs(json.loads(body)))
         except Exception: plain = body
@@ -2410,7 +2412,7 @@ def j_speak(B, ctx):
     p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
     G = f"{A} .pk-big .spk-go"
     p.wait(f"document.querySelector('{G}')", 12, "زر 🔊 ما طلع جنب 🧒")
-    bad = p.js(f"""[...document.querySelectorAll('{A} .eli-go')].filter((g) => g.offsetParent).map((g) => {{ const s = g.previousElementSibling; if (!g.parentElement.classList.contains('eli-row') || !s || !s.classList.contains('spk-go')) return 'ماكو 🔊'; const a = s.getBoundingClientRect(), b = g.getBoundingClientRect(); return Math.abs(a.top - b.top) > 4 ? 'مو بنفس السطر' : ''; }}).filter(Boolean)""")
+    bad = p.js(f"""[...document.querySelectorAll('{A} .eli-go')].filter((g) => g.offsetParent).map((g) => {{ const s = g.parentElement.firstElementChild; if (!g.parentElement.classList.contains('eli-row') || !s || !s.classList.contains('spk-go')) return 'ماكو 🔊'; const a = s.getBoundingClientRect(), b = g.getBoundingClientRect(); return Math.abs(a.top - b.top) > 4 ? 'مو بنفس السطر' : ''; }}).filter(Boolean)""")
     if bad: raise TrialError(f"🔊 جنب 🧒: {bad}")
     p.no_scroll("🔊"); p.shot("spk_row")
     p.js("(() => { window.__hold = true; return 1; })()"); p.click(G, "🔊 اقرالي")
@@ -2441,6 +2443,96 @@ def j_speak(B, ctx):
     p.wait("document.querySelector('#spkx .eli-go')", 6, "🧒 ما طلع برّا الخانة"); p.pump(0.3)
     if p.js("!!document.querySelector('#spkx .spk-go')"): raise TrialError("🔊 طلع برّا وضع الامتحان (أصغر تجربة = الخانة بس)")
     p.errors("اقرالي")
+
+# 🌐 «ترجملي» (🏛️ المنصة 23/12، م26): محتوى مخترع — «trialolol/trialase» مو أدوية
+TRL_G = "Trialolol usually decreases trialase in platelets by 25%"
+TRL_OK = {TRL_G: "الـ Trialolol عادةً يقلل الـ trialase بالـ platelets بنسبة 25%", "Not given with trialmycin": "ما ينطي ويا trialmycin",
+          "The effect lasts 7–10 days": "التأثير يبقى 7–10 أيام", "May cause trialemia in children": "ممكن يسبب trialemia عند الأطفال",
+          "Which drug is given first?": "يا دوا ينطي أول؟", "It is given before surgery": "ينطي قبل العملية", "It stops the trial attack": "يوگّف الـ trial attack", "Blocks trialase in the liver → low trialemia": "يحجب الـ trialase بالكبد → trialemia قليلة"}
+TRL_BAD = {"The effect lasts 7–10 days": "التأثير يبقى 7–12 يوم", "May cause trialemia in children": "ممكن يسبب trialosis عند الأطفال"}   # رقم غلط · مصطلح متبدّل
+TRL_NEVER = {"Contraindicated in trialosis with low trialase": "ينطي بالحالات الشديدة"}   # غلط بالمرتين ← السطر يبقى إنگليزي
+def fake_trl(txt):
+    again = "rejected by the automatic CHECK" in txt; out = {}
+    for n, l in re.findall(r"^(\d+)\. (?:\[[^\]]*\] )?(.*)$", txt, re.M):
+        l = l.replace("*", "").strip(); out[n] = TRL_NEVER.get(l) or (None if again else TRL_BAD.get(l)) or TRL_OK.get(l, "تجربة")
+    return json.dumps({"x": out}, ensure_ascii=False)
+@journey("trl", "🌐 «ترجملي» بوضع الامتحان: 🔊 🌐 🧒 بسطر واحد (360/390) ← بطاقة جاهزة تطلع فوراً (قراءة وحدة، ولا ذكاء اصطناعي) والمصطلحات إنگليزي ← بطاقة مو جاهزة: مصطلح متبدّل ورقم غلط ينرفضون وينعادون، وتنحفظ ← سطر ما يعبر يبقى إنگليزي ← 🧒 و🌐 سوا وكل وحدة تنسد لحالها ← «خبّي الأجوبة» ← جدول وMCQ ← بدون نت ← برّا الخانة ماكو ← فحص المصطلحات (trcheck)")
+def j_trl(B, ctx):
+    p = Page(B, ctx); login(p, "student"); A = "#pxapp"
+    t0 = datetime.now(BG); D0 = th_trial(t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")); D0["id"] = "tr7"; D0.pop("plans")
+    I = [{"id": "a1", "n": "Trialolol", "moa": TRL_G, "u": ["Trialemia", "Not given with trialmycin"]}, {"id": "a2", "n": "Trialcillin", "moa": "The effect lasts 7–10 days", "u": ["May cause trialemia in children"]},
+         {"id": "a3", "n": "Trialazole", "moa": ["It is given before surgery", "Blocks trialase in the liver → low trialemia"], "u": ["It stops the trial attack", "Contraindicated in trialosis with low trialase"]}, {"id": "a4", "n": "Trialidine", "u": ["Trialemia", "Trialosis"]}]
+    D0["items"] = [{"t": "ta", "i": "Trial clue that is not on the card.", **x} for x in I]; D0["topics"][0]["sec"] = [["Trial part", ["a1", "a2", "a3", "a4"]]]
+    D0["mcq"] = [{"id": "q1", "t": "ta", "q": "Which drug is given first?", "o": ["Trialolol", "Trialcillin"], "a": 0, "x": "It is given before surgery", "src": "ty"}]; D0["mps"] = {"ty": {"n": "Trial file Y", "d": "Trial Y"}}
+    seed(p, "qbank/_px_tr7", D0)
+    seed(p, "qbank/_eli_tr.px.tr7", {"v": 5, "items": {"i:a1": {"t": ["", TRL_OK[TRL_G], "", TRL_OK["Not given with trialmycin"]], "h": "x", "m": "trial", "g": 1, "r": 1}}})
+    pub(p, {"eliq": {"tr~px~tr7": 5}})
+    p.js("(async () => { const { S } = await import('/js/state.js'), g = S.api.get.bind(S.api); window.__rd = []; S.api.get = (x) => { __rd.push(x); return g(x); }; (await import('/js/pathx.js')).open('tr7', 'learn:ta'); return 1; })()")
+    C = lambda i: f"{A} #pk-lrn [data-id={i}]"
+    p.wait(f"document.querySelectorAll('{A} #pk-lrn .pk-it .trl-go').length === 4", 12, "زر 🌐 ما طلع بالبطاقات")
+    for w in (360, 390):   # الصف سطر واحد بترتيبه: 🔊 🌐 🧒
+        p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.3); p.no_scroll(f"صف 🌐 {w}px")
+        bad = p.js(f"""[...document.querySelectorAll('{A} .eli-row')].filter((r) => r.offsetParent).map((r) => {{ const k = [...r.children].map((x) => x.className.split(' ')[0]).join(' '), y = [...r.children].map((x) => Math.round(x.getBoundingClientRect().top));
+            return k !== 'spk-go trl-go eli-go' ? k : Math.max(...y) - Math.min(...y) > 3 ? 'سطرين ' + y : ''; }}).filter(Boolean)[0] || ''""")
+        if bad: raise TrialError(f"صف 🔊 🌐 🧒 بعرض {w}: {bad}")
+    p.shot("trl_row"); n0 = len(p.ai_calls)
+    # جاهزة للدفعة: فوراً، بلا ذكاء اصطناعي، وقراءة وحدة
+    p.click(C("a1") + " .trl-go", "🌐 ترجملي"); p.wait(f"(document.querySelector('{C('a1')} .trl-b') || {{}}).textContent.includes('عادةً يقلل')", 3, "الترجمة الجاهزة ما طلعت")
+    t = p.text(C("a1") + " .trl-card") or ""
+    if "Trialemia" not in t or "ما ينطي ويا trialmycin" not in t or "مثل ما بالنص" not in t or "جاهزة" not in t or "Trial clue" in t: raise TrialError(f"بطاقة الترجمة الجاهزة ناقصة: {t[:200]}")
+    if not p.js(f"[...document.querySelectorAll('{C('a1')} .trl-b bdi[dir=ltr]')].some((b) => b.textContent.includes('trialase')) && !!document.querySelector('{C('a1')} .trl-card .eli-flag')"): raise TrialError("المصطلحات مو معزولة أو ماكو «👎 غلط؟»")
+    if len(p.ai_calls) != n0: raise TrialError("الترجمة الجاهزة راحت للذكاء الاصطناعي")
+    p.no_scroll("بطاقة 🌐"); p.shot("trl_ready")
+    # مو جاهزة: الغلط ينرفض وينعاد
+    p.click(C("a2") + " .trl-go", "🌐 (مو جاهزة)"); p.wait(f"(document.querySelector('{C('a2')} .trl-b') || {{}}).textContent.includes('7–10 أيام')", 12, "الترجمة الجديدة ما طلعت مضبوطة")
+    t = p.text(C("a2") + " .trl-card") or ""
+    if "trialosis" in t or "7–12" in t or "trialemia" not in t: raise TrialError(f"مصطلح متبدّل أو رقم غلط عبر الفحص: {t[:200]}")
+    if len(p.ai_calls) != n0 + 2: raise TrialError(f"المرفوض ما انعاد مرة وحدة ({len(p.ai_calls) - n0} طلب)")
+    if not all("Trialcillin" in x and "KEEP every medical" in x for x in p.ai_posts[-2:]) or "Trial clue" in p.ai_posts[-2]: raise TrialError("طلب الترجمة: التعليمات أو النص غلط")
+    p.shot("trl_new"); p.click(C("a2") + " .trl-x", "✕")
+    if p.js(f"!!document.querySelector('{C('a2')} .trl-card') || document.querySelector('{C('a2')} .trl-go').classList.contains('on')"): raise TrialError("✕ ما سد الترجمة")
+    p.click(C("a2") + " .trl-go", "🌐 مرة ثانية"); p.wait(f"(document.querySelector('{C('a2')} .trl-b') || {{}}).textContent.includes('7–10 أيام')", 4, "المحفوظ ما فتح")
+    if len(p.ai_calls) != n0 + 2: raise TrialError("اللي انترجم قبل انطلب مرة ثانية")
+    # سطر ما يعبر بالمرتين ← إنگليزي، والباقي مترجم
+    p.click(C("a3") + " .trl-go", "🌐 (سطر ما يعبر)"); p.wait(f"document.querySelector('{C('a3')} .trl-en')", 12, "السطر اللي ما عبر ما بقى إنگليزي")
+    t = p.text(C("a3") + " .trl-card") or ""
+    if "Contraindicated in trialosis" not in t or "الشديدة" in t or "قبل العملية" not in t or "بقى بالإنگليزي" not in t: raise TrialError(f"السطر المرفوض: {t[:240]}")
+    if "بالكبد ← trialemia" not in t: raise TrialError(f"سهم «يؤدي إلى» لازم ينقلب بالسطر العربي (وإلا يقرا بالعكس): {t[:240]}")
+    p.shot("trl_line"); n1 = len(p.ai_calls)
+    p.click(C("a4") + " .trl-go", "🌐 (كله مصطلحات)"); p.wait(f"(document.querySelector('{C('a4')} .trl-b') || {{}}).textContent.includes('مصطلحات')", 4, "كارت كله مصطلحات بلا رسالة")
+    if len(p.ai_calls) != n1: raise TrialError("كارت كله مصطلحات راح للذكاء الاصطناعي")
+    # 🧒 و🌐 سوا، وكل وحدة تنسد لحالها
+    p.click(C("a1") + " .eli-go", "🧒"); p.wait(f"document.querySelector('{C('a1')} .eli-card') && document.querySelector('{C('a1')} .trl-card')", 6, "🧒 سد الترجمة أو ما فتح")
+    p.shot("trl_both"); p.click(C("a1") + " .eli-card .eli-x", "✕ الشرح")
+    if p.js(f"!!document.querySelector('{C('a1')} .eli-card') || document.querySelector('{C('a1')} .eli-go').classList.contains('on') || !document.querySelector('{C('a1')} .trl-card')"): raise TrialError("✕ الشرح لازم يسد الشرح بس")
+    p.click(C("a1") + " .trl-go", "🌐 يسد")
+    if p.js(f"!!document.querySelector('{C('a1')} .trl-card')"): raise TrialError("الدوسة الثانية ما سدت الترجمة")
+    rd = [x for x in p.js("window.__rd") if "_eli_tr." in x]
+    if rd != ["qbank/_eli_tr.px.tr7"]: raise TrialError(f"قراءات الترجمة الجاهزة لازم وحدة: {rd}")
+    p.js("(() => { const c = document.querySelector('#pxapp #pk-hd'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()")
+    if p.js(f"[...document.querySelectorAll('{A} #pk-lrn .trl-go, {A} #pk-lrn .trl-card')].some((b) => b.offsetParent)"): raise TrialError("🌐 بان ويا «خبّي الأجوبة»")
+    p.js("(() => { const c = document.querySelector('#pxapp #pk-hd'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()")
+    # MCQ: الجواب ما ينكشف قبل، وبعده السؤال ينترجم
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr7', 'mcq:ta'); return 1; })()"); p.wait(f"document.querySelector('{A} .px-mq .qz-o')", 8, "سؤال MCQ ما طلع")
+    if p.js(f"!!document.querySelector('{A} .trl-go')"): raise TrialError("🌐 طلع قبل جواب الـ MCQ")
+    p.js(f"document.querySelector('{A} .qz-o').click(); 1"); p.wait(f"document.querySelector('{A} .qz-x .trl-go')", 6, "🌐 ما طلع بعد الجواب"); p.click(f"{A} .qz-x .trl-go", "🌐 السؤال")
+    p.wait(f"(document.querySelector('{A} .qz-x .trl-b') || {{}}).textContent.includes('يا دوا ينطي أول؟')", 12, "ترجمة السؤال ما طلعت"); p.shot("trl_mcq")
+    # بدون نت: الجاهز والمحفوظ يفتحون، والجديد يگول ليش
+    p.js("(async () => { (await import('/js/pathx.js')).open('tr7', 'learn:ta'); return 1; })()"); p.wait(f"document.querySelector('{C('a1')} .trl-go')", 8, "القسم ما انفتح مرة ثانية")
+    p.offline(True); p.js("window.dispatchEvent(new Event('offline')); 1"); p.pump(0.3)
+    p.click(C("a1") + " .trl-go", "🌐 بدون نت"); p.wait(f"(document.querySelector('{C('a1')} .trl-b') || {{}}).textContent.includes('عادةً يقلل')", 4, "الجاهز ما فتح بدون نت")
+    p.click(f"{A} .pk-big .trl-go", "🌐 مو محفوظ بدون نت"); p.wait(f"/نت|مصطلحات/.test((document.querySelector('{A} .pk-big .trl-b') || {{}}).textContent)", 5, "بدون نت بلا رسالة")
+    p.offline(False); p.js("window.dispatchEvent(new Event('online')); 1")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    p.js("(() => { document.body.insertAdjacentHTML('beforeend', '<p data-eli id=\"trlx\">Trial outside text.</p>'); return 1; })()"); p.wait("document.querySelector('#trlx .eli-go')", 6, "🧒 ما طلع برّا الخانة"); p.pump(0.3)
+    if p.js("!!document.querySelector('#trlx .trl-go')"): raise TrialError("🌐 طلع برّا وضع الامتحان (أصغر تجربة = الخانة بس)")
+    # 🔒 م16: الفحص نفسه — [السطر، الترجمة، المتوقع]
+    V = [[TRL_G, TRL_OK[TRL_G], ""], [TRL_G, "الـ Trialolol يقلل الـ trialase بالـ platelets بنسبة 25%", "q"], [TRL_G, "الـ Trialolol عادةً يزيد الـ trialase بالـ platelets بنسبة 25%", "q"], [TRL_G, "الـ Trialolol عادةً يقلل الـ trialase بالـ platelets بنسبة 20%", "num"],
+         [TRL_G, "الـ Trialolol عادةً يقلل الـ trialose بالـ platelets بنسبة 25%", "alien"], [TRL_G, "الدوا عادةً يقلل الإنزيم بالصفيحات بنسبة 25%", "keep"], ["Not given with trialmycin", "ينطي ويا trialmycin", "q"],
+         ["The basic trial stain colours trialase red", "الـ basic stain يلوّن الـ trialase بالأحمر", "phrase"], ["Given to trial patients except with trialemia", "ينطي للـ trial patients ويا trialemia", "q"], ["It is only given before surgery", "ينطي بعد العملية", "q"]]
+    bad = p.js(f"(async () => {{ const T = await import('/js/trcheck.js'); return {json.dumps(V, ensure_ascii=False)}.map(([a, b, w]) => {{ const c = T.line({{ v: a }}, b).code.map((x) => x.replace(/[+-]$/, '')); return (w ? c.includes(w) : !c.length) ? '' : `${{w || 'ok'}} ← ${{c.join('+') || 'ok'}}: ${{b}}`; }}).filter(Boolean); }})()")
+    if bad: raise TrialError(f"فحص الترجمة: {bad}")
+    p.errors("ترجملي")
 
 # 🔁 «راجع قبل ما تكمل» (📚 الدراسة 17/12، م26): خانة بيها cr: 1 — نفس محتوى tr1 المخترع
 @journey("pxcr", "🔁 «راجع قبل ما تكمل» بوضع الامتحان (cr: 1): Lab 2–7 مقفولة ← 🔒 (بلا قفز مجاني) ← اقرا Lab 1 ← مراجعة اختيار من 4 تتصحح وحدها: أقل من 70% يبقى مقفول ← «مرة ثانية» ← 🔓 Lab 2 · «أعرفها — اختبرني» على Lab 5: الغلط يبقيه مقفول ويدلّه على Lab 2، والصح يفتحه · خانة بلا cr ما تتغيّر")

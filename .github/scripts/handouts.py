@@ -10,7 +10,7 @@
   الـ workflow يدزّها لفرع مؤقت `handouts` (ثوب واحد بلا تاريخ)، والمحادثة تمسحه بعد ما تاخذها.
 - السجل: عدد وحجم وطرق التنزيل بس — ولا عنوان ولا رابط ولا نص.
 """
-import os, sys, json, base64
+import os, re, sys, json, base64
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import decode_auto as DA
 
@@ -23,8 +23,16 @@ def main():
     from firebase_admin import credentials, firestore
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["SA"])))
-    kd = firestore.client().document("config/ckey").get().to_dict() or {}
-    if not kd.get("k"): sys.exit("ماكو مفتاح محتوى")
+    os.makedirs("out", exist_ok=True)
+    kd = {} if req.get("docs") else (firestore.client().document("config/ckey").get().to_dict() or {})
+    if not kd.get("k") and not req.get("docs"): sys.exit("ماكو مفتاح محتوى")
+    if req.get("docs"):   # 🔎 «docs»: مراجعة محتوى وضع الامتحان وشرحه/ترجمته الجاهزة (_px_… و_eli_…) — وثائق دراسة بس، مختومة، والسجل عدد بس
+        out = {}
+        for d in list(req["docs"])[:6]:
+            if not re.fullmatch(r"_(?:px|eli)_[\w.]{1,60}", str(d)): sys.exit("وثيقة مو مسموحة")
+            out[d] = firestore.client().document("qbank/" + d).get().to_dict() or {}
+        json.dump(DA.seal_for(pub, {"docs": json.loads(json.dumps(out, default=str))}), open("out/000.json", "w"))
+        print(f"🔎 {len(out)} وثيقة · فارغة {sum(1 for x in out.values() if not x)}"); return
     aes = AESGCM(base64.b64decode(kd["k"]))
     rule = {"match": req.get("match") or [], "not": req.get("not") or []}
     os.makedirs("out", exist_ok=True)
