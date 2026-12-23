@@ -81,7 +81,11 @@ const rich = (s) => {
 const AR = (s) => String(s == null ? "" : s).split(/([\u0600-\u06FF][\u0600-\u06FF\s،؛؟ـ]*[\u0600-\u06FF]|[\u0600-\u06FF])/).map((x, i) => {
   if (i % 2) return esc(x);
   const m = x.match(/^([\s—–·:«»),،]*)(.*?)([\s—–·:«»(،]*)$/s);
-  return m && /[A-Za-z0-9]/.test(m[2]) ? `${esc(m[1])}<bdi dir="ltr">${esc(m[2])}</bdi>${esc(m[3])}` : esc(x);
+  if (!m || !/[A-Za-z0-9]/.test(m[2])) return esc(x);
+  let [, p, c, q] = m; const n = (z, ch) => z.split(ch).length - 1;   // «…» يبقى سوا داخل نفس العزل حتى ما ينقلب
+  if (n(c, "«") > n(c, "»") && q.includes("»")) { const k = q.indexOf("»") + 1; c += q.slice(0, k); q = q.slice(k); }
+  if (n(c, "»") > n(c, "«") && p.includes("«")) { const k = p.lastIndexOf("«"); c = p.slice(k) + c; p = p.slice(0, k); }
+  return `${esc(p)}<bdi dir="ltr">${esc(c)}</bdi>${esc(q)}`;
 }).join("");
 const fB = (v, c = "") => (Array.isArray(v) ? `<ul dir="ltr" class="pk-ul ${c}">${v.map((x) => `<li>${rich(x)}</li>`).join("")}</ul>` : ((h) => (h.includes("<ol") ? `<div dir="ltr" class="pk-p${c ? ` ${c}` : ""}">${h}</div>` : `<p dir="ltr"${c ? ` class="${c}"` : ""}>${h}</p>`))(rich(v)));
 const IN = (n) => pl(n, TH() ? "بطاقة" : "حالة");
@@ -815,7 +819,7 @@ function toItem(it, back) {   // البطاقة بمكانها بصفحة قسم
 const MQ = () => (TH() && Array.isArray(D.mcq) ? D.mcq : []);
 const mqOf = (k) => MQ().filter((q) => !k || q.t === k);
 const mqSrc = (q) => ((D.mps || {})[q.src] || {}).n || "";
-const xWhy = (x) => { const m = String(x).match(/^Handout:\s*"(.*)"$/s); return m ? `<span class="qz-hl">📄 Handout</span>${m[1].split(/\s*[•…]\s*/).filter(Boolean).map((z) => `<span class="qz-hq">${chain(z)}</span>`).join("")}` : rich(x); };
+const xWhy = (x) => { const m = String(x).match(/^Handout:\s*"(.*)"$/s); return m ? `<span class="qz-hl">📄 Handout</span>${m[1].split(/\s*[•…]\s*/).filter(Boolean).map((z) => `<span class="qz-hq">${chain(z)}</span>`).join("")}` : `<span class="qz-xb">${rich(x)}</span>`; };
 const mqDone = (L) => { const y = st(D.id).mq || {}; return L.filter((q) => y[q.id] === 1).length; };
 const mqWrong = () => { const y = st(D.id).mq || {}; return MQ().filter((q) => y[q.id] === 0); };
 const mqRep = () => MQ().filter((q) => q.h > 1).map((q) => [q, Math.random()]).sort((a, b) => b[0].h - a[0].h || a[1] - b[1]).map((z) => z[0]);
@@ -854,7 +858,7 @@ function mcqRun(list, title, back, o = {}) {
       <p class="muted small qz-src">${ex ? `<bdi dir="ltr">${i + 1}/${n}</bdi> · ` : ""}<span dir="ltr">${esc(LK(q.t))}</span>${!ex && mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}${q.n ? ` — سؤال ${esc(q.n)}` : ""}` : ""}${ex ? "" : repTag(q.h)}</p>
       <h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>
       <div class="qz-opts">${q.o.map((t, j) => `<button type="button" class="qz-o ${show ? (j === q.a ? "ok" : j === it.pick ? "bad" : "") : j === it.pick ? "sel" : ""}" data-o="${j}"${show ? " disabled" : ""}><i>${"ABCDE"[j]}</i><span dir="ltr">${esc(t)}</span></button>`).join("")}</div>
-      ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-id="${esc(`px.${D.id}:q:${q.id}`)}" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b><p class="qz-xa" dir="ltr"><b>${"ABCDE"[q.a]}) ${esc(q.o[q.a])}</b></p>${q.x ? `<p class="qz-xw" dir="ltr">${xWhy(q.x)}</p>` : ""}</div>
+      ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-id="${esc(`px.${D.id}:q:${q.id}`)}" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b><p class="qz-xa" dir="ltr"><b>${"ABCDE"[q.a]}) ${esc(q.o[q.a])}</b></p>${q.x ? `<div class="qz-xw" dir="ltr">${xWhy(q.x)}</div>` : ""}</div>
         ${(q.nt || []).map((t) => `<p class="pk-more" dir="rtl">⚠️ ${AR(t)}</p>`).join("")}` : ""}
       <div class="qz-nav"><button type="button" class="btn" id="mq-p"${i ? "" : " disabled"}>→ السابق</button>
         ${i < n - 1 ? `<button type="button" class="btn primary" id="mq-n"${!ex && it.pick == null ? " disabled" : ""}>التالي ←</button>` : `<button type="button" class="btn primary" id="mq-f"${!ex && it.pick == null ? " disabled" : ""}>إنهاء</button>`}</div></div>`, back, false, { focus: true });
