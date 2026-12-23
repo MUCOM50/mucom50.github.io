@@ -316,7 +316,7 @@ AUDIT MODE: each card now also shows the current result: MEMORIZE (line numbers)
 Do not report style or taste. OUTPUT: JSON only: {"<card id>": {"z": "...", "q": {...}, "k": [...]}} with the wrong ones only, or {}.`;
 const DIR = [   // كلمة اتجاه أو تفضيل أو نفي بالجملة لازم إلها أصل بالبطاقة
   [`${W1}[وف]?(?:ي|ت|ن)?(?:زيد|زود|رفع|صعد|زداد|رتفع|علي)${W2}|زيادة|ارتفاع|↑`, /\b(?:increas|elevat|rais|rise|high|great|more\b|stimulat|enhanc|potentiat|up-?regul|accumulat|gain|hyper|prolong)|↑/i, "nothing in the card says it increases"],
-  [`${W1}[وف]?(?:ي|ت|ن)?(?:قلل|قل|نزل|خفض|نقص|نخفض)${W2}|تقليل|نقصان|انخفاض|↓`, /\b(?:decreas|reduc|lower|low\b|less|diminish|inhibit|block|prevent|loss|deplet|suppress|down|hypo|short|limit|minimi|without|no\b|slow|relie|control|improv)|↓/i, "nothing in the card says it decreases"],
+  [`${W1}[وف]?(?:ي|ت|ن)?(?:قلل|قل|نزل|خفض|نقص|نخفض)${W2}|تقليل|نقصان|انخفاض|↓`, /\b(?:decreas|reduc|lower|low\b|less|diminish|inhibit|block|prevent|loss|deplet|suppress|down|hypo|short|limit|minimi|without|no\b|slow|relie|control|improv|fall|half)|↓/i, "nothing in the card says it decreases"],
   [`${W1}[وف]?(?:ي|ت|ن)(?:ثبط|حجب|سد|منع)${W2}|تثبيط`, /\b(?:inhibit|block|antagon|prevent|suppress|anti|reduc|interfer|abolish|occup|decreas|prophyla|stop|bind|hinder)|↓|blocker/i, "nothing in the card says it inhibits or blocks"],
   [`${W1}[وف]?(?:ي|ت|ن)(?:حفز|نشط|فعل)${W2}|تحفيز|تنشيط`, /\b(?:stimulat|activat|agonist|induc|trigger|enhanc|releas|increas|promot|excit)|mimetic|↑/i, "nothing in the card says it stimulates or activates"],
   [`ممنوع|${W1}[وف]?(?:نتجنب|يتجنب|تجنب)`, /\b(?:contraindicat|avoid|not\b|never|caution|unsafe|harmful|should be stopped|withheld|no\b)/i, "nothing in the card says it is contraindicated or avoided"],
@@ -329,7 +329,7 @@ const DIR = [   // كلمة اتجاه أو تفضيل أو نفي بالجمل�
 const NEGOK = /(?:مثل|بعد|قبل|لحد|كل|أول|وقت|شلون|حسب|بقد|بدل|حتى|لمن|بين) ما(?= )/g;   // «بعد ما، قبل ما…» مو نفي
 export function gist(title, lines, z) {
   const why = [], code = [], no = (c, w) => { code.push(c); why.push(w); };
-  let v = tidy(z); for (const [a, b] of IQ) v = v.replace(a, b);
+  let v = tidy(z).replace(/(?<=[\u0621-\u064A])\u0640+(?=[\u0621-\u064A])/g, ""); for (const [a, b] of IQ) v = v.replace(a, b);   // «مالتـه» ← «مالته»
   if (!v) return { z: "", why: ["the sentence is missing"], code: ["empty"] };
   const all = [title, ...lines].map(nos).join(" , "), low = new Map(atoms(all).map((a) => [a.toLowerCase(), a])); v = spell(v, low);
   const out = nos(v), alien = [...new Set(atoms(out).filter((a) => /[A-Za-z\u0370-\u03FF]/.test(a) && !low.has(a.toLowerCase())))];

@@ -487,12 +487,13 @@ def zb_done(C, out):   # بعد كل الدفعات: ترتيب الحفظ بك�
 def zb_top(doc, C, out, hit):
     top = {}
     for t in doc.get("topics") or []:
-        k = t.get("k"); w = t.get("w") if isinstance(t.get("w"), (int, float)) else 14; size, per, L = max(12, min(30, round(w * 1.4))), Counter(), []
+        k = t.get("k"); w = t.get("w") if isinstance(t.get("w"), (int, float)) else 14; size, per, L = max(20, min(30, round(w * 1.4))), Counter(), []   # ~20 سطر، والقسم الأثقل بالامتحان أكثر
         R = [(3 * hit[(c["id"], n)] + min(3, c["pat"][n]) + (.6 if (out[c["id"]].get("k") or [[0]])[0][0] == n else 0), -ci, c, n) for ci, c in enumerate(C) if c["t"] == k and c["id"] in out for n in range(0, len(c["L"]) + 1) if hit[(c["id"], n)] or c["pat"][n]]
         for sc, _, c, n in sorted(R, key=lambda r: r[:2], reverse=True):
             if len(L) >= size: break
             if per[c["id"]] >= (3 if sum(h for (i, _), h in hit.items() if i == c["id"]) >= 4 else 2): continue
             h = out[c["id"]]["_own"][n]; per[c["id"]] += 1; L.append([c["id"], n, zb_txt(c, n)[:24], *([h] if h else [])])
+        L.sort(key=lambda x: -(x[3] if len(x) > 3 else 0))   # الأكثر تكراراً بالسنوات أول
         if L: top[str(k)] = [json.dumps(x, ensure_ascii=False) for x in L]   # Firestore ما ياخذ قائمة داخل قائمة
     return top
 def zb_group(db, G, gid, doc, total, t0, v, force, budget, now, log, vers, phase, dry, show=(), fix=None):
@@ -515,7 +516,7 @@ def zb_group(db, G, gid, doc, total, t0, v, force, budget, now, log, vers, phase
         else: B.append([c]); n = w
     changed, stop, W = len(out) != len(cur), False, total.setdefault("zb", {})
     nk = lambda d: {re.sub(r"^(?:#+\s*)?CARD\s+", "", str(k).strip(), flags=re.I): x for k, x in d.items()} if isinstance(d, dict) else {}
-    G1 = lambda b, D: tr_tool("gist", [{"id": c["id"], "title": c["n"], "lines": [x for _, x in c["L"]], "z": str((D.get(c["id"]) or {}).get("z") or "") if isinstance(D.get(c["id"]), dict) else ""} for c in b])
+    G1 = lambda b, D: tr_tool("gist", [{"id": c["id"], "title": c["n"], "lines": [f"{l}: {x}" for l, x in c["L"]], "z": str((D.get(c["id"]) or {}).get("z") or "") if isinstance(D.get(c["id"]), dict) else ""} for c in b])
     def save(bump):
         hit = zb_done(C2 := [c for c in C if c["id"] in out], out); top = zb_top(doc, C2, out, hit); nv = v if bump else cdoc.get("v") or v
         ref.set({"v": nv, "at": v, **({"ok": 1} if ok else {}), "items": {i: {**{k: y for k, y in x.items() if k != "_own"}, "k": [json.dumps(y, ensure_ascii=False) for y in x["k"]]} for i, x in out.items()}, "top": top})
@@ -775,6 +776,16 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
     log(f"done: {json.dumps(total)} | gemini: {json.dumps(G.stats)} | {int(now() - t0)}s")
     return total
 
+def open_fix(E, sa):   # 🔎 تصليحات «الزبدة» بعد المراجعة: مختومة بنفس مفتاح qimport (المستودع عام) — tools/exam/seal.py نفس الختم
+    from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    i, D64 = json.loads(sa), base64.b64decode
+    priv = X25519PrivateKey.from_private_bytes(hashlib.sha256(("mucom50-qimport-v1:" + i["private_key_id"] + i["private_key"]).encode()).digest())
+    key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"mucom50-qimport").derive(priv.exchange(X25519PublicKey.from_public_bytes(D64(E["epk"]))))
+    return json.loads(AESGCM(key).decrypt(D64(E["n"]), D64(E["c"]), b"mucom50-qimport"))
+
 if __name__ == "__main__":
     import firebase_admin
     from firebase_admin import credentials, firestore
@@ -796,15 +807,7 @@ if __name__ == "__main__":
     dry = req.get("mode") == "stats" and os.environ.get("GITHUB_EVENT_NAME", "push") == "push"
     if dry: print("mode: stats only (no AI calls)")
     fix = None
-    if isinstance(req.get("fix"), dict) and req["fix"].get("c"):   # 🔎 تصليحات «الزبدة» بعد المراجعة: مختومة بنفس مفتاح qimport (المستودع عام)
-        try:
-            from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
-            from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-            from cryptography.hazmat.primitives import hashes
-            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-            i, E, D64 = json.loads(os.environ["SA"]), req["fix"], base64.b64decode
-            k = X25519PrivateKey.from_private_bytes(hashlib.sha256(("mucom50-qimport-v1:" + i["private_key_id"] + i["private_key"]).encode()).digest()).exchange(X25519PublicKey.from_public_bytes(D64(E["epk"])))
-            fix = json.loads(AESGCM(HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"mucom50-qimport").derive(k)).decrypt(D64(E["n"]), D64(E["c"]), b"mucom50-qimport"))
-            print("fix:", {g: len(x) for g, x in fix.items()})
+    if isinstance(req.get("fix"), dict) and req["fix"].get("c"):
+        try: fix = open_fix(req["fix"], os.environ["SA"]); print("fix:", {g: len(x) for g, x in fix.items()})
         except Exception as e: print(f"fix: {type(e).__name__} — ignored")
     run(db, G, only=req.get("only") or None, force=bool(req.get("force")), dry=dry, show=req.get("show") or (), fix=fix)
