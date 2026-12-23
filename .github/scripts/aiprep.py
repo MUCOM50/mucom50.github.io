@@ -806,6 +806,7 @@ if __name__ == "__main__":
     # mode: "stats" = عدّ التغطية بس (بدون أي طلب ذكاء اصطناعي) — يصير بس لتشغيلة الـ push نفسها، وتشغيلة الليل المجدولة تبقى عادية
     dry = req.get("mode") == "stats" and os.environ.get("GITHUB_EVENT_NAME", "push") == "push"
     if dry: print("mode: stats only (no AI calls)")
+    if req.get("until") and time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600)) >= str(req["until"]): req["only"] = []; print("only: expired — all groups")   # أولوية مؤقتة: من هاليوم كلشي يرجع لترتيبه
     fix = None
     if isinstance(req.get("fix"), dict) and req["fix"].get("c"):
         try: fix = open_fix(req["fix"], os.environ["SA"]); print("fix:", {g: len(x) for g, x in fix.items()})

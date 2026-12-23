@@ -2529,7 +2529,7 @@ def j_trl(B, ctx):
     # 🔒 م16: الفحص نفسه — [السطر، الترجمة، المتوقع]
     V = [[TRL_G, TRL_OK[TRL_G], ""], [TRL_G, "الـ Trialolol يقلل الـ trialase بالـ platelets بنسبة 25%", "q"], [TRL_G, "الـ Trialolol عادةً يزيد الـ trialase بالـ platelets بنسبة 25%", "q"], [TRL_G, "الـ Trialolol عادةً يقلل الـ trialase بالـ platelets بنسبة 20%", "num"],
          [TRL_G, "الـ Trialolol عادةً يقلل الـ trialose بالـ platelets بنسبة 25%", "alien"], [TRL_G, "الدوا عادةً يقلل الإنزيم بالصفيحات بنسبة 25%", "keep"], ["Not given with trialmycin", "ينطي ويا trialmycin", "q"],
-         ["The basic trial stain colours trialase red", "الـ basic stain يلوّن الـ trialase بالأحمر", "phrase"], ["Given to trial patients except with trialemia", "ينطي للـ trial patients ويا trialemia", "q"], ["It is only given before surgery", "ينطي بعد العملية", "q"]]
+         ["The basic trial stain colours trialase red", "الـ basic stain يلوّن الـ trialase بالأحمر", "phrase"], ["Given to trial patients except with trialemia", "ينطي للـ trial patients ويا trialemia", "q"], ["It is only given before surgery", "ينطي بعد العملية", "q"], ["It relaxes the trial muscle", "يسوي ارترخاء بالـ trial muscle", "slip"], ["It relaxes the trial muscle", "يرخي الـ trial muscle", ""]]
     bad = p.js(f"(async () => {{ const T = await import('/js/trcheck.js'); return {json.dumps(V, ensure_ascii=False)}.map(([a, b, w]) => {{ const c = T.line({{ v: a }}, b).code.map((x) => x.replace(/[+-]$/, '')); return (w ? c.includes(w) : !c.length) ? '' : `${{w || 'ok'}} ← ${{c.join('+') || 'ok'}}: ${{b}}`; }}).filter(Boolean); }})()")
     if bad: raise TrialError(f"فحص الترجمة: {bad}")
     p.errors("ترجملي")

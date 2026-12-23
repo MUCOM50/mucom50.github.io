@@ -213,6 +213,9 @@ const IQ = [[`${W1}([وف]?)([يتن])[\u064B-\u0652]?ستخد[\u064B-\u0652]?م
   [`${W1}([وف]?)هذه${W2}`, "$1هاي"], [`${W1}لكي${W2}`, "حتى"], [`${W1}إذاكو${W2}`, "إذا اكو"], [`${W1}([وف]?)(ي|ت)متلك${W2}`, (_, w, p) => w + (p === "ي" ? "عنده" : "عدها")]].map(([a, b]) => [new RegExp(a, "g"), b]);
 const HEAD = /^(?:(?:ال)?[أا]عراض (?:ال)?جانبية|الاستخدامات|الاستعمالات|النقاط (?:الرئيسية|المهمة|الأساسية)|[آا]لية العمل|التعريف|موانع (?:الاستعمال|الاستخدام)|التداخلات(?: الدوائية)?|الفخ|الصنف|المثال|مثال|ملاحظة)\s*:\s*/;
 const ODDL = /[\u0400-\u052F\u0590-\u05FF\u0900-\u0DFF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/;   // حروف لغة ثالثة (غلطة نموذج)
+// 🔤 زلات حرف انشافت بالترجمة الحقيقية (23/12: «مبطات» بدل «مثبطات»، «ضعفنا» بدل «ضاعفنا»، «رقابة تنافسية»…): السطر اللي بيه وحدة منها ما يعبر ← يبقى إنگليزي وينعاد بالليل
+const SLIP = /(?:^|[^\u0621-\u064A])[وف]?(?:ال|بال|لل|[بلك])?(ارترخاء|استررخاء|أرجان|بقاة|ذابة|طففرة|كبيد|تصصبغ|تققل|رقابة|ديخضعون|مبط|مبطات|ميثبت|منموصي|يصيردها|يقبر|ضضعف|مطال|لاج|تبتيضها|تمتصت|يحبط|ودلس|ماستارين|ضعفنا|معملات|هناكو|دنية|حالاتية|همزين|هبوط ضعيف|عصارة الشوكية)(?![\u0621-\u064A])/;
+const slip = (t) => (String(t).replace(/[\u064B-\u0652\u0670]/g, "").match(SLIP) || [])[1] || "";
 // سطر واحد: { v: النص بعد الترتيب، why: [ملاحظات للنموذج]، code: [رموز للإحصاء] }
 const tidy = (o) => clip(String(o == null ? "" : o).replace(/\*+|`+/g, "").replace(/\s*\n\s*/g, " ")).replace(/^\s*(?:\d{1,2}[.)]\s+)?(?:\[[^\]]{1,80}\]\s*)?/, "").replace(/^["“](.*)["”]$/s, "$1")
   .replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0);
@@ -257,6 +260,7 @@ export function line(s, o, title = "") {
   if (LOWX.test(src) && !/قل|نقص|خفض|نخفض|انخف|نخفاض|نزل|أقل|اقل|أوطأ|اوطأ|أدنى|واطي|lower/i.test(out)) no("q", "keep «lower» (يقلل / أقل)");
   if (/\b(?:is|are|be|been|was|were)\s(?:\w+\s)?\w+(?:ed|en|wn)\sby\b/i.test(src) && AR.test(out) && !new RegExp(`${W1}[وف]?ب|عن طريق|بواسطة|من |حسب|خلال|ويا|\\bby\\b|(?:ها|ه|هم|هن)${W2}`).test(out)) no("q", "«by» is lost: say بـ / عن طريق (check the verb too: ينقل ≠ ينقلب)");   // «تثبطها الـ…» (مبني للمعلوم) صح
   if (ODDL.test(v)) no("odd", "letters of another language slipped in — only Arabic and the line's English");
+  if (slip(v)) no("slip", `«${slip(v)}» is a misspelled or wrong Arabic word — write the correct one`);
   if (/reversib/i.test(src) && /[إا]نعكاس/.test(out)) no("q", "reversible = يرجع, irreversible = ما يرجع (انعكاسي is a wrong word here)");
   if (!AR.test(out) && hard(s.v).length >= 3) no("ar", "translate the ordinary words into clear Iraqi Arabic");   // عبارة قصيرة ممكن تكون اسم (Thick ascending limb)
   if (out.length > src.length * 2.4 + 60) no("long", "too long: translate only, add nothing");
@@ -340,6 +344,7 @@ export function gist(title, lines, z) {
   const n = out.split(/\s+/).length; if (n < 4 || n > 34) no("long", "one sentence of 8 to 20 words");
   if (/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/u.test(v)) no("emoji", "no emoji");
   if (ODDL.test(v)) no("odd", "letters of another language slipped in");
+  if (slip(v)) no("slip", `«${slip(v)}» is a misspelled or wrong Arabic word here`);
   if (/reversib/i.test(all) && /[إا]نعكاس/.test(out)) no("q", "reversible = يرجع, irreversible = ما يرجع (never انعكاسي)");
   const pos = out.replace(NEGOK, " "); for (const [a, b, w] of DIR) if (a.test(pos) && !b.test(all)) no("dir", w);
   return { z: v, why, code };
