@@ -1,6 +1,6 @@
 // 🧈 «الزبدة» — شنو أحفظ من الأخير (🏛️ المنصة، حسن 23/12: «سويلي زر الزبدة وشنو احفظ من الاخير» — م26 أصغر تجربة:
 //    المادة النظرية بوضع الامتحان بس (الأدوية ph1)، والمراجعة بعد امتحان 30/12: كم سؤال جوابه چان بالزبدة؟)
-//  • زر بأعلى كل بطاقة ← جملة «من الأخير» + 2–4 أسطر تنحفظ أول · وصفحة لكل قسم بأهم أسطره (ليلة الامتحان).
+//  • زر بصف «ترجملي» و«اشرحلي ببساطة» وبطاقته تحتهم مثلهم (حسن 23/12: «تصير زر مثل الترجمة واشرحلي ببساطة») ← جملة «من الأخير» + 2–4 أسطر تنحفظ أول · وصفحة لكل قسم بأهم أسطره (ليلة الامتحان).
 //  • 🔒 م16: الأسطر من البطاقة نفسها حرفياً — التجهيز (aiprep.py وضع zb) يخزن رقم السطر وبدايته بس، والتلفون يعرض السطر من المحتوى؛
 //    سطر تبدّل بعد التجهيز ما يطلع. الجملة وحدها من الذكاء الاصطناعي، وتعبر من gist() بـ trcheck.js قبل ما تنخزن.
 //  • الترتيب: اللي جاوب سؤال سنوات أول (🔁)، بعدين اللي عليه سؤال بنمط الدكاترة. وما نگول «راح تجي» — ولا مكان.
@@ -33,13 +33,15 @@ export function top(D, k) {   // أهم أسطر القسم: [{it, n, t, h}]
 
 const BADGE = (h, n = 1) => (h ? `<small class="zb-h1">🔁 إجت بأسئلة السنوات${h > 1 ? ` <bdi dir="ltr">×${h}</bdi>` : ""}${n ? "" : " — العنوان نفسه جواب"}</small>` : "");
 // الزر: الجاهز بالذاكرة = البطاقات اللي إلها زبدة بس؛ بعده ما وصل = البطاقات بـ 3 أسطر أو أكثر (كلها إلها)
-export const pill = (D, it) => (on(D) && (peek(G(D)) ? of(D, it) : linesOf(it).length >= 3) ? `<button type="button" class="zb-go" aria-expanded="false"><span aria-hidden="true">🧈</span>الزبدة</button>` : "");
-const cardHTML = (D, it, x) => `<b class="zb-t">🧈 من الأخير</b>${x.z ? `<div class="zb-z px-ans" data-ai>${rtl(x.z)}</div>` : ""}
+export const pill = (D, it) => (on(D) && (peek(G(D)) ? of(D, it) : linesOf(it).length >= 3) ? `<button type="button" class="zb-go" aria-expanded="false"><span aria-hidden="true">🧈</span>الزبدة وشنو أحفظ</button>` : "");
+// بصف 🔊 🌐 🧒 مال البطاقة (trl.js extra)
+export const addTo = (row, D, it) => { if (it && !row.querySelector(":scope > .zb-go")) row.insertAdjacentHTML("beforeend", pill(D, it)); };
+const cardHTML = (D, it, x) => `<div class="zb-hd"><b class="zb-t">🧈 من الأخير</b><button type="button" class="zb-x" aria-label="سد الزبدة">✕</button></div>${x.z ? `<div class="zb-z px-ans" data-ai>${rtl(x.z)}</div>` : ""}
     ${x.R.length ? `<ol class="zb-l">${x.R.map((r) => `<li><div><div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>${BADGE(r.h, r.n)}</div></li>`).join("")}</ol>` : ""}
     <div class="zb-f"><span>الأسطر من البطاقة حرفياً. ابدي بيهن، والباقي بالبطاقة.</span>${flagHTML("eli", G(D), it.id, `${x.z} ‖ ${x.R.map((r) => r.t).join(" ‖ ")}`)}</div>`;
 export async function toggle(b, D, it) {   // دوسة تفتح ودوسة تسد — والبطاقة تحتها تبقى مثل ما هي
-  const art = b.closest("article"), h = art && art.querySelector(".pk-n"); if (!art || !h || !it) return;
-  const ex = art.querySelector(":scope > .zb"); if (ex) { ex.remove(); b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); return; }
+  const art = b.closest("article"), h = art && art.querySelector(":scope > .eli-row"); if (!h || !it) return;
+  const ex = art.querySelector(":scope > .zb"); if (ex) { ex.remove(); b = h.querySelector(".zb-go") || b; b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); return; }
   const el = document.createElement("div"); el.className = "zb"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "الزبدة"); el.dataset.eliSkip = "";
   h.insertAdjacentElement("afterend", el); b.classList.add("on"); b.setAttribute("aria-expanded", "true");
   if (!peek(G(D))) { el.innerHTML = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أجيبها…</span></p>`; await load(D); if (!el.isConnected) return; }

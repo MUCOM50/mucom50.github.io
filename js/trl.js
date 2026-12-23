@@ -153,7 +153,9 @@ function add(go) {   // بنفس صف 🧒 (وإذا ماكو 🔊 بالجها�
   if (row.querySelector(":scope > .trl-go")) return;
   const b = document.createElement("button"); b.type = "button"; b.className = "trl-go"; b.setAttribute("aria-expanded", "false");
   b.innerHTML = `<span aria-hidden="true">🌐</span>ترجملي`; row.insertBefore(b, go);
+  extra.forEach((f) => f(row));
 }
+export const extra = [];   // أزرار ثانية بنفس الصف بعد 🧒 (🧈 zbda.js — يسجّلها pathx)
 let MO = null;
 export function init() {   // يشتغل من تنفتح الخانة (pathx) — مرة وحدة
   if (MO || !document.body) return;

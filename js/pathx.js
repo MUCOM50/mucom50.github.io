@@ -20,7 +20,7 @@ import { isOff } from "./net.js";
 import * as MB from "./mistakes.js";
 import * as SPK from "./speak.js";
 import * as TRL from "./trl.js";   // 🌐 «ترجملي» جنب 🧒 (أصغر تجربة: الخانة بس — حسن 23/12)
-import * as ZB from "./zbda.js";   // 🧈 «الزبدة» بأعلى البطاقة + صفحة لكل قسم (أصغر تجربة: الأدوية — حسن 23/12)
+import * as ZB from "./zbda.js";   // 🧈 «الزبدة» بصف 🧒 + صفحة لكل قسم (أصغر تجربة: الأدوية — حسن 23/12)
 import * as FS from "./fullscreen.js";   // ⛶ «الشاشة الكاملة» (أصغر تجربة: أماكن القراءة)
 import * as NP from "./notepad.js";   // ✏️ «ورقة الملاحظات» من «دفتري» (أصغر تجربة: الخانة ووضع الدراسة)   // 🔊 «اقرالي» جنب 🧒 (أصغر تجربة: الخانة بس)
 
@@ -310,13 +310,13 @@ const EMO = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF
 const plain = (t) => String(t || "").replace(EMO, "");
 function shell() {
   if (APP && APP.isConnected) return;
-  APP = document.createElement("div"); APP.id = "pxapp"; APP.className = "pxapp"; SPK.init(); TRL.init(); ZB.use({ fl: FL, rich });
+  APP = document.createElement("div"); APP.id = "pxapp"; APP.className = "pxapp"; SPK.init(); TRL.init(); ZB.use({ fl: FL, rich }); if (!TRL.extra.length) TRL.extra.push((row) => { const ar = row.parentElement; if (D && ar && ar.matches("article.pk-it[data-id]")) ZB.addTo(row, D, byId(D, ar.dataset.id)); });
   APP.setAttribute("role", "dialog"); APP.setAttribute("aria-modal", "true"); APP.setAttribute("aria-label", "خانة امتحان الأمراض العملي");
   APP.innerHTML = `<main class="stn pxk pa-main" id="pxk"></main>
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
   document.body.appendChild(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
   R = $("#pxk", APP);
-  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } const zg = e.target.closest(".zb-go"); if (zg && D) { const ar = zg.closest("[data-id]"); if (ar) ZB.toggle(zg, D, byId(D, ar.dataset.id)); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
+  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } const zg = e.target.closest(".zb-go, .zb-x"); if (zg && D) { const ar = zg.closest("[data-id]"); if (ar) ZB.toggle(zg, D, byId(D, ar.dataset.id)); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
@@ -682,7 +682,7 @@ const descBox = (it, big = false, quiz = false) => {
 const descLater = (it) => (picQ(D, it) && it.i && !it.g && !it.m ? `<p class="pk-img later" dir="ltr"><span>وصف الصورة</span>${esc(it.i)}</p>` : "");
 function itemCard(it, n, u, noPq = false) {
   return `<article class="px-li pk-it pk-c"${lcv(it.t)} data-id="${esc(it.id)}" data-eli data-eli-id="${esc(`px.${D.id}:i:${it.id}`)}"${hasImg(it) ? " data-eli-img" : ""} ${ET(`${it.n}\n${ELT(it)}`)} data-eli-ctx="${esc(`${CX()} · ${topicOf(D, it).n}`)}">
-    ${((k, z) => (z ? `<div class="zb-h">${k}${z}</div>` : k))(`<p class="stn-kind">${n} · ${esc(topicOf(D, it).n)}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 إجت ×${it._h}</span>` : ""}</p>`, ZB.pill(D, it))}
+    <p class="stn-kind">${n} · ${esc(topicOf(D, it).n)}${it.s ? `<span class="stn-tag imp">⭐ شائع</span>` : ""}${it._h ? `<span class="stn-tag rep">🔁 إجت ×${it._h}</span>` : ""}</p>
     <h4 class="pk-n" dir="ltr">${esc(it.n)}</h4>
     ${TH() ? "" : descBox(it)}
     ${FL().filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f], "px-ans")}</div>`).join("")}

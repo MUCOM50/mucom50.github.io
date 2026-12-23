@@ -4901,15 +4901,17 @@ html.trl-new .trl-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .px-dark :is(.trl-go,.trl-card){--tr-b:rgba(45,212,191,.15);--tr-i:#86E5D9;--tr-c:rgba(45,212,191,.08);--tr-l:rgba(94,234,212,.22);--tr-x:#E3F5F2;--tr-m:#9FC4BE;--tr-s:#0F766E;--tr-si:#fff}
 html[data-skin=norvixo] :is(.trl-go,.trl-card){--tr-b:var(--accent-soft);--tr-i:var(--ink);--tr-c:var(--card);--tr-l:var(--line);--tr-x:var(--ink);--tr-m:var(--muted);--tr-s:var(--ink);--tr-si:var(--paper)}
 html[data-skin=norvixo] .trl-go>span{filter:grayscale(1)}
-/* 🧈 «الزبدة» — شنو أحفظ من الأخير (js/zbda.js، بوضع الامتحان): الزر بسطر البطاقة الأول، بطاقتها، وصفحة القسم */
+/* 🧈 «الزبدة» — شنو أحفظ من الأخير (js/zbda.js، بوضع الامتحان): الزر بصف 🔊 🌐 🧒، بطاقته تحت الصف، وصفحة القسم */
 .zb-go,.zb,.zb-p{--zb-b:#FFE9A8;--zb-i:#6B4E00;--zb-c:#FFF8E1;--zb-l:#F0DFA6;--zb-x:#33290C;--zb-m:#6F5B22;--zb-s:#7A5A00;--zb-si:#fff}
-.zb-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.zb-h>.stn-kind{flex:1;min-width:0}
-.zb-go{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;padding:5px 12px 5px 11px;border:0;border-radius:999px;background:var(--zb-b);color:var(--zb-i);font:inherit;font-size:.8rem;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;direction:rtl;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
+.px-hide .zb{display:none!important}
+.zb-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.zb-x{position:relative;flex:none;width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--zb-m);font:inherit;font-size:.85rem;cursor:pointer}
+.zb-x::after{content:"";position:absolute;inset:-6px}
+.zb-go{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;margin:10px 0 2px;padding:6px 13px 6px 12px;border:0;border-radius:999px;background:var(--zb-b);color:var(--zb-i);font:inherit;font-size:.8rem;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;direction:rtl;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
 .zb-go>span{font-size:1.02rem;line-height:1}
 .zb-go:active{transform:scale(.96)}
 .zb-go.on{background:var(--zb-s);color:var(--zb-si)}
-.zb{padding:12px 14px 10px;border-radius:14px;background:var(--zb-c);border:1px solid var(--zb-l);color:var(--zb-x);direction:rtl;text-align:right;animation:eliIn .22s ease}
+.zb{margin:8px 0 4px;padding:11px 14px 10px;border-radius:14px;background:var(--zb-c);border:1px solid var(--zb-l);color:var(--zb-x);direction:rtl;text-align:right;animation:eliIn .22s ease}
 .zb-t{display:block;font-size:.8rem;color:var(--zb-s)}
 .zb-z{margin:4px 0 8px;font-size:.98rem;line-height:1.85}.zb-z bdi{font-weight:700}
 .zb-z[data-ai]::after{margin-top:4px;color:var(--zb-m)}
@@ -6377,8 +6379,8 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 .pxapp .chip.pk-c.on{background:var(--ct);border-color:var(--ct);color:var(--paper)}
 .pxapp .chip.pk-c.on::before{background:var(--paper)}
 /* الحالة: سطر المختبر بلونه، وكل حقل (Gross · Microscopic · Cause · ليش؟ · Key points · الفخ · الأسئلة) بشارة بلونه */
-.pxapp :is(.pk-c,.zb-h)>.stn-kind{color:var(--ct);font-weight:800;font-size:.74rem}
-.pxapp :is(.pk-c,.zb-h)>.stn-kind::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:7px;border-radius:50%;background:var(--ct);vertical-align:0}
+.pxapp .pk-c>.stn-kind{color:var(--ct);font-weight:800;font-size:.74rem}
+.pxapp .pk-c>.stn-kind::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:7px;border-radius:50%;background:var(--ct);vertical-align:0}
 .pxapp .pk-f[data-f]{gap:6px}
 .pxapp .pk-f[data-f]>span,.pxapp .pk-f[data-f]>span[dir=ltr]{align-self:flex-end;padding:3px 9px;border-radius:5px;background:var(--cs);color:var(--ct);font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;line-height:1.5}
 .pxapp .pk-f[data-f]>span[dir=rtl]{letter-spacing:0;font-size:.78rem}

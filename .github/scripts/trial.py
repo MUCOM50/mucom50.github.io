@@ -2545,7 +2545,7 @@ def zb_trial():
         "a2": {"k": [k(4, "Trial use a2 two", 1)]}, "a3": {"z": "الـ Trial point a3 هو الأساس هنا.", "k": [k(0, "Trial drug a3", 3), k(1, "Trial definition a3.")]}, "b1": {"z": "الـ Trial MoA b1 أول شي.", "k": [k(2, "Trial MoA b1.")]}},
         "top": {"ta": [json.dumps(x) for x in (["a2", 4, "Trial use a2 two", 3], ["a1", 2, "Trial MoA a1."], ["a1", 6, "Changed line"], ["a4", 5, "Trial point a4"], ["a3", 0, "Trial drug a3", 2])], "tb": [json.dumps(["b1", 2, "Trial MoA b1."])]}}
     return D0, Z
-@journey("zbda", "🧈 «الزبدة» بوضع الامتحان النظري: مادة ما تجهّزت = لا زر ولا قراءة ← الزر بأعلى البطاقة (360/390) ← جملة + أسطر من البطاقة حرفياً ويا «🔁 إجت بأسئلة السنوات»، والسطر اللي تبدّل ما يطلع ← دوسة ثانية تسد ← «خبّي الأجوبة» ← زبدة القسم: الأول اللي إجا، الإخفاء، اسم البطاقة يفتحها والرجوع لنفس المكان ← القسم المقفول 🔒 وليلة الامتحان ينفتح ← قراءة وحدة وبدون نت ← العملي ما بيه ← فحص الجملة (gist)")
+@journey("zbda", "🧈 «الزبدة» بوضع الامتحان النظري: مادة ما تجهّزت = لا زر ولا قراءة ← الزر بصف 🔊 🌐 🧒 وبطاقته تحته (360/390) ← جملة + أسطر من البطاقة حرفياً ويا «🔁 إجت بأسئلة السنوات»، والسطر اللي تبدّل ما يطلع ← دوسة ثانية تسد ← «خبّي الأجوبة» ← زبدة القسم: الأول اللي إجا، الإخفاء، اسم البطاقة يفتحها والرجوع لنفس المكان ← القسم المقفول 🔒 وليلة الامتحان ينفتح ← قراءة وحدة وبدون نت ← العملي ما بيه ← فحص الجملة (gist)")
 def j_zbda(B, ctx):
     A = "#pxapp"; D0, Z = zb_trial(); t0 = datetime.now(BG)
     def page(days):
@@ -2566,6 +2566,8 @@ def j_zbda(B, ctx):
     for w in (360, 390):
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.25); p.no_scroll(f"زر 🧈 {w}px")
         if p.js(f"[...document.querySelectorAll('{A} .zb-go')].some((b) => {{ const r = b.getBoundingClientRect(); return r.height > 40 || r.left < 0 || r.right > innerWidth; }})"): raise TrialError(f"زر 🧈 مكسور أو برّا الشاشة بعرض {w}")
+    k = p.js(f"[...document.querySelector('{C('a1')} > .eli-row').children].map((x) => x.className.split(' ')[0]).join(' ')")
+    if k != "spk-go trl-go eli-go zb-go": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
     p.click(C("a1") + " .zb-go", "🧈 الزبدة"); p.wait(f"document.querySelectorAll('{C('a1')} .zb .zb-l li').length === 2", 4, "بطاقة الزبدة: سطرين (الثالث تبدّل نصه بالمحتوى فما يطلع)")
     t = p.text(C("a1") + " .zb") or ""
     if [x for x in ("من الأخير", "Trial use a1 one", "Trial MoA a1.", "×2", "حرفياً", "غلط؟") if x not in t] or "old line" in t or t.index("Trial use a1 one") > t.index("Trial MoA a1."): raise TrialError(f"بطاقة الزبدة ناقصة أو مو بترتيبها: {t[:220]}")
@@ -2573,15 +2575,15 @@ def j_zbda(B, ctx):
     if p.js(f"(async () => (await import('/js/speak.js')).parts(document.querySelector('{C('a1')}')).some((x) => x.r && x.r.startContainer.parentElement.closest('.zb')))()"): raise TrialError("🔊 دا يقرا الزبدة ويا البطاقة (تنقرا مرتين)")
     p.no_scroll("بطاقة 🧈"); p.shot("zb_card"); p.click(C("a1") + " .zb-go", "🧈 يسد")
     if p.js(f"!!document.querySelector('{C('a1')} .zb') || document.querySelector('{C('a1')} .zb-go').classList.contains('on')"): raise TrialError("الدوسة الثانية ما سدت الزبدة")
+    p.click(C("a1") + " .zb-go", "🧈"); p.wait(f"(document.querySelector('{C('a1')} > .eli-row') || {{}}).nextElementSibling.classList.contains('zb')", 4, "بطاقة 🧈 مو تحت الصف"); p.click(C("a1") + " .zb-x", "✕")
+    if p.js(f"!!document.querySelector('{C('a1')} .zb') || document.querySelector('{C('a1')} .zb-go').classList.contains('on')"): raise TrialError("✕ ما سد الزبدة")
     p.click(C("a2") + " .zb-go", "🧈 (بلا جملة)"); p.wait(f"document.querySelectorAll('{C('a2')} .zb li').length === 1 && !document.querySelector('{C('a2')} .zb-z')", 4, "بطاقة بلا جملة: السطر وحده")
     p.click(C("a3") + " .zb-go", "🧈 (العنوان جواب)"); p.wait(f"document.querySelectorAll('{C('a3')} .zb li').length === 2", 4, "بطاقة عنوانها جواب سؤال")
     if "العنوان نفسه جواب" not in p.text(C("a3") + " .zb li"): raise TrialError("سؤال جوابه عنوان البطاقة ما انكتب عليه")
     hide = lambda v: p.js(f"(() => {{ const c = document.querySelector('{A} #pk-hd'); c.checked = {v}; c.dispatchEvent(new Event('change', {{ bubbles: true }})); return 1; }})()")
     blur = lambda q: p.js(f"getComputedStyle(document.querySelector(`{q}`)).filter")
     hide("true"); p.pump(0.3)
-    if "blur" not in blur(C("a2") + " .zb-v"): raise TrialError("«خبّي الأجوبة» ما يخفي أسطر الزبدة")
-    p.click(C("a2") + " .zb-v", "السطر المخفي"); p.pump(0.3)
-    if "blur" in blur(C("a2") + " .zb-v"): raise TrialError("السطر ما بان بعد الضغطة")
+    if p.js(f"[...document.querySelectorAll('{A} #pk-lrn .zb-go, {A} #pk-lrn .zb')].some((b) => b.offsetParent)"): raise TrialError("🧈 بان ويا «خبّي الأجوبة» (لازم يختفي مثل 🧒 و🌐)")
     hide("false")
     # 📄 زبدة القسم
     go(p, "lab:ta"); p.wait(f"document.querySelector('{A} #pk-zb')", 8, "«زبدة القسم» مو بصفحة القسم"); p.click(f"{A} #pk-zb", "🧈 زبدة القسم"); p.wait(f"document.querySelectorAll('{A} .zb-p li').length === 4", 8, "زبدة القسم: 4 أسطر (الخامس تبدّل)")
