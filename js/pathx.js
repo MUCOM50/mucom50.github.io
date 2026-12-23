@@ -70,7 +70,9 @@ const tx = (v) => (Array.isArray(v) ? v.join("; ") : String(v == null ? "" : v))
 /* 🧾 ترتيب النص بالعرض بس (الكلمات نفسها ما تتغير — م16؛ و🧒 ياخذ النص الأصلي):
    • سلسلة أسهم (3 خطوات أو أكثر) ← كل خطوة بسطر · • «1. … 2. …» داخل سطر ← قائمة مرقّمة · • المدى «7–10» ما ينكسر بين سطرين */
 const NW = (h) => h.replace(/\d+(?:\.\d+)?\s?[–-]\s?\d+(?:\.\d+)?|\b[A-Za-z0-9]{1,6}-[A-Za-z0-9]{1,6}\b/g, (m) => `<span class="pk-nw">${m}</span>`);   // المدى «7–10» وكلمات مثل LDL-C ما تنكسر بين سطرين (مرة وحدة، بلا تداخل)
-const chain = (s) => { const P = String(s).split(/\s→\s/); return P.length >= 3 ? `<span class="pk-ch">${P.map((x) => `<span>${NW(esc(x))}</span>`).join("")}</span>` : NW(esc(s)); };
+const chain1 = (s) => { const P = String(s).split(/\s→\s/); return P.length >= 3 ? `<span class="pk-ch">${P.map((x) => `<span>${NW(esc(x))}</span>`).join("")}</span>` : NW(esc(s)); };
+// «Ligand → binding opens · Voltage → change opens» = شغلتين جنب بعض، مو سلسلة وحدة: كل وحدة بسطرها
+const chain = (s) => { const S = String(s).split(/\s·\s/); return S.length > 1 && S.some((x) => /\s→\s/.test(x)) ? `<span class="pk-sg">${S.map((x) => `<span>${chain1(x)}</span>`).join("")}</span>` : chain1(s); };
 const rich = (s) => {
   s = String(s == null ? "" : s); const m = s.match(/^(.*?)(?:^|\s)1\.\s(.+)$/s);
   if (!m || !/\s2\.\s/.test(m[2])) return chain(s);

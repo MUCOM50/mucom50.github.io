@@ -141,13 +141,14 @@ async function gen(r, k, { onText, onWait }) {
 
 /* ---------- الشكل ---------- */
 // المصطلحات الإنگليزية جوّه الكلام العربي: كل وحدة معزولة (bdi) حتى الترتيب ما يتلخبط
-const LAT = /[A-Za-z0-9µμα-ωΑ-Ω][A-Za-z0-9µμα-ωΑ-Ω .,'’\-\/()%°+=:×→–]*[A-Za-z0-9µμα-ωΑ-Ω)%°]|[A-Za-z0-9µμα-ωΑ-Ω]/g;
+const LAT = /[A-Za-z0-9µμα-ωΑ-Ω][A-Za-z0-9µμα-ωΑ-Ω .,'’\-\/()%°+=:×→–⁰¹²³⁴-⁹⁺⁻₀-₉₊₋]*[A-Za-z0-9µμα-ωΑ-Ω)%°⁰¹²³⁴-⁹⁺⁻₀-₉₊₋]|[A-Za-z0-9µμα-ωΑ-Ω]/g;
 export const bidiHTML = (s) => bidi(String(s || ""));
-const LAT2 = /[A-Za-z0-9µμα-ωΑ-Ω][A-Za-z0-9µμα-ωΑ-Ω .,'’\-\/%°+=:×→–]*[A-Za-z0-9µμα-ωΑ-Ω%°]|[A-Za-z0-9µμα-ωΑ-Ω]/g;
+const LAT2 = /[A-Za-z0-9µμα-ωΑ-Ω][A-Za-z0-9µμα-ωΑ-Ω .,'’\-\/%°+=:×→–⁰¹²³⁴-⁹⁺⁻₀-₉₊₋]*[A-Za-z0-9µμα-ωΑ-Ω%°⁰¹²³⁴-⁹⁺⁻₀-₉₊₋]|[A-Za-z0-9µμα-ωΑ-Ω]/g;
 const iso = (t) => `<bdi dir="ltr">${esc(t)}</bdi>`;
 const isoRun = (t) => { if ((t.match(/\(/g) || []).length === (t.match(/\)/g) || []).length) return iso(t);   // «(aureus ضد…» ← القوس برّا
   let out = "", last = 0; for (const m of t.matchAll(LAT2)) { out += esc(t.slice(last, m.index)) + iso(m[0]); last = m.index + m[0].length; } return out + esc(t.slice(last)); };
-function bidi(s) { let out = "", last = 0; for (const m of s.matchAll(LAT)) { out += esc(s.slice(last, m.index)) + isoRun(m[0]); last = m.index + m[0].length; } return out + esc(s.slice(last)); }
+function bidi(s) { let out = "", last = 0; for (const m of s.matchAll(LAT)) { out += esc(s.slice(last, m.index).replace(/ـ\s+$/, "ـ\u00A0")) + isoRun(m[0]);   // «الـ» تبقى لازگة بالمصطلح (ما تنكسر بين سطرين)
+    last = m.index + m[0].length; } return out + esc(s.slice(last)); }
 const KIND = [["💡", "i"], ["🍎", "l"], ["🧠", "m"], ["⚠️", "w"], ["⚠", "w"], ["🤔", "u"]];
 export function bodyHTML(t) {
   return String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean).map((ln) => {

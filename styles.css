@@ -4913,7 +4913,7 @@ html[data-skin=norvixo] .trl-go>span{filter:grayscale(1)}
 .zb-go.on{background:var(--zb-s);color:var(--zb-si)}
 .zb{margin:8px 0 4px;padding:11px 14px 10px;border-radius:14px;background:var(--zb-c);border:1px solid var(--zb-l);color:var(--zb-x);direction:rtl;text-align:right;animation:eliIn .22s ease}
 .zb-t{display:block;font-size:.8rem;color:var(--zb-s)}
-.zb-z{margin:4px 0 8px;font-size:.98rem;line-height:1.85}.zb-z bdi{font-weight:700}
+.zb-z{margin:4px 0 8px;font-size:.98rem;line-height:1.85}.zb-z bdi{font-weight:600;font-size:.94em}
 .zb-z[data-ai]::after{margin-top:4px;color:var(--zb-m)}
 .zb-l{margin:0;padding:0;list-style:none;counter-reset:zb}
 .zb-l>li{counter-increment:zb;display:grid;grid-template-columns:24px minmax(0,1fr);gap:9px;padding:10px 0;border-top:1px solid var(--zb-l);direction:ltr;text-align:left;align-items:start}
@@ -6520,7 +6520,7 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 
 /* 🧾 خانة الامتحان: ترتيب النص (سلسلة الأسهم كل خطوة بسطر، «1. 2. 3.» قائمة، المدى ما ينكسر، شرح السؤال بأسطر) — 📚 الدراسة 22/12 */
 .pxapp .pk-ch{display:flex;flex-direction:column;gap:2px;margin:2px 0}
-.pxapp .pk-ch>span{display:block;padding-inline-start:1.15em;position:relative}
+.pxapp .pk-ch>span{display:block;position:relative}.pxapp .pk-ch>span+span{padding-inline-start:1.15em}.pxapp .pk-sg{display:flex;flex-direction:column;gap:6px}.pxapp .pk-sg>span{display:block}
 .pxapp .pk-ch>span+span::before{content:"→";position:absolute;inset-inline-start:0;color:var(--pa-acc,var(--accent));font-weight:700}
 .pxapp .pk-en{margin:4px 0 0;padding-inline-start:1.4em;text-align:left}.pxapp .pk-en li{margin:2px 0}.pxapp .pk-en li::marker{color:var(--pa-acc,var(--accent));font-weight:700}
 .pxapp .pk-p{font-size:.92rem;line-height:1.72;text-align:left}
