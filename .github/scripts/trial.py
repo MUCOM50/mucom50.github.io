@@ -2645,7 +2645,7 @@ def j_zbda(B, ctx):
     p.click(C("a1") + " .zb-go", "🧈 الزبدة"); p.wait(f"document.querySelectorAll('{C('a1')} .zb .zb-l li').length === 2", 4, "بطاقة الزبدة: سطرين (الثالث تبدّل نصه بالمحتوى فما يطلع)")
     t = p.text(C("a1") + " .zb") or ""
     if [x for x in ("من الأخير", "Trial use a1 one", "Trial MoA a1.", "×2", "حرفياً", "غلط؟") if x not in t] or "old line" in t or t.index("Trial use a1 one") > t.index("Trial MoA a1."): raise TrialError(f"بطاقة الزبدة ناقصة أو مو بترتيبها: {t[:220]}")
-    if not p.js(f"[...document.querySelectorAll('{C('a1')} .zb-v')].every((v) => document.querySelector('{C('a1')} .pk-f:not(.zb *)') && [...document.querySelectorAll('{C('a1')} .pk-f')].some((f) => f.textContent.includes(v.textContent))) && !!document.querySelector('{C('a1')} .zb-z[data-ai] bdi')"): raise TrialError("أسطر الزبدة مو نفس أسطر البطاقة، أو الجملة بلا علامة الذكاء الاصطناعي")
+    if not p.js(f"[...document.querySelectorAll('{C('a1')} .zb-v')].every((v) => document.querySelector('{C('a1')} .pk-f:not(.zb *)') && [...document.querySelectorAll('{C('a1')} .pk-f')].some((f) => f.textContent.includes(v.textContent))) && !document.querySelector('{C('a1')} .zb-z')"): raise TrialError("أسطر الزبدة مو نفس أسطر البطاقة، أو رجعت الجملة المخلوطة")
     if p.js(f"(async () => (await import('/js/speak.js')).parts(document.querySelector('{C('a1')}')).some((x) => x.r && x.r.startContainer.parentElement.closest('.zb')))()"): raise TrialError("🔊 دا يقرا الزبدة ويا البطاقة (تنقرا مرتين)")
     p.no_scroll("بطاقة 🧈"); p.shot("zb_card"); p.click(C("a1") + " .zb-go", "🧈 يسد")
     if p.js(f"!!document.querySelector('{C('a1')} .zb') || document.querySelector('{C('a1')} .zb-go').classList.contains('on')"): raise TrialError("الدوسة الثانية ما سدت الزبدة")

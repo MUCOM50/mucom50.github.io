@@ -7,7 +7,7 @@
 //  • الجاهز: qbank/_eli_zb.px.<id> — قراءة وحدة لكل مادة وتنحفظ بالتلفون (نفس تخزين trl.js، يشتغل بدون نت). مادة ما تجهّزت = لا زر ولا قراءة.
 import { esc } from "./ui.js";
 import { flagHTML } from "./eli.js";
-import { group, peek, ver, rtl } from "./trl.js";
+import { group, peek, ver } from "./trl.js";
 
 let FL = () => [], RICH = esc;   // حقول البطاقة وترتيب النص — من pathx.js (use) حتى الأسطر تطلع بنفس شكلها بالبطاقة
 export const use = (o) => { FL = o.fl; RICH = o.rich; };
@@ -24,7 +24,7 @@ const rows = (it, K) => { const L = linesOf(it), at = (n) => (n ? (L[n - 1] || [
   return (K || []).map((x) => { try { return typeof x === "string" ? JSON.parse(x) : x; } catch { return null; } }).filter((x) => x && String(at(x[0]) || "").startsWith(x[1])).map(([n, , h]) => ({ n, t: at(n), h: h || 0 })); };
 export function of(D, it) {   // زبدة البطاقة (من اللي بالذاكرة)، أو null
   const d = peek(G(D)), x = d && d.items && d.items[it.id]; if (!x) return null;
-  const R = rows(it, x.k); return R.length || x.z ? { z: x.z || "", R } : null;
+  const R = rows(it, x.k); return R.length ? { R } : null;   // الجملة (z) ما تطلع — حسن 24/12: «ما يعجبني تداخل العربي والإنگليزي»
 }
 export function top(D, k) {   // أهم أسطر القسم: [{it, n, t, h}]
   const d = peek(G(D)), by = new Map(D.items.map((it) => [it.id, it]));
@@ -36,9 +36,9 @@ const BADGE = (h, n = 1) => (h ? `<small class="zb-h1">🔁 إجت بأسئلة 
 export const pill = (D, it) => (on(D) && (peek(G(D)) ? of(D, it) : linesOf(it).length >= 3) ? `<button type="button" class="zb-go" aria-expanded="false"><span aria-hidden="true">🧈</span>الزبدة وشنو أحفظ</button>` : "");
 // بصف 🔊 🌐 🧒 مال البطاقة (trl.js extra)
 export const addTo = (row, D, it) => { if (it && !row.querySelector(":scope > .zb-go")) row.insertAdjacentHTML("beforeend", pill(D, it)); };
-const cardHTML = (D, it, x) => `<div class="zb-hd"><b class="zb-t">🧈 من الأخير</b><button type="button" class="zb-x" aria-label="سد الزبدة">✕</button></div>${x.z ? `<div class="zb-z px-ans" data-ai>${rtl(x.z)}</div>` : ""}
+const cardHTML = (D, it, x) => `<div class="zb-hd"><b class="zb-t">🧈 من الأخير</b><button type="button" class="zb-x" aria-label="سد الزبدة">✕</button></div>
     ${x.R.length ? `<ol class="zb-l">${x.R.map((r) => `<li><div><div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>${BADGE(r.h, r.n)}</div></li>`).join("")}</ol>` : ""}
-    <div class="zb-f"><span>الأسطر من البطاقة حرفياً. ابدي بيهن، والباقي بالبطاقة.</span>${flagHTML("eli", G(D), it.id, `${x.z} ‖ ${x.R.map((r) => r.t).join(" ‖ ")}`)}</div>`;
+    <div class="zb-f"><span>الأسطر من البطاقة حرفياً. ابدي بيهن، والباقي بالبطاقة.</span>${flagHTML("eli", G(D), it.id, x.R.map((r) => r.t).join(" ‖ "))}</div>`;
 export async function toggle(b, D, it) {   // دوسة تفتح ودوسة تسد — والبطاقة تحتها تبقى مثل ما هي
   const art = b.closest("article"), h = art && art.querySelector(":scope > .eli-row"); if (!h || !it) return;
   const ex = art.querySelector(":scope > .zb"); if (ex) { ex.remove(); b = h.querySelector(".zb-go") || b; b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); return; }
