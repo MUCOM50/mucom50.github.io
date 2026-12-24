@@ -241,6 +241,28 @@ if PX:
             if "mcq" in doc and not (isinstance(doc["mcq"], list) and all(_okM(q) for q in doc["mcq"]) and len({q["id"] for q in doc["mcq"]}) == len(doc["mcq"])):
                 print("✍️ أسئلة MCQ مو سليمة — ما انكتبت (باقي الخانة انكتب)"); doc.pop("mcq")
             if "mcq" in doc: print(f"✍️ MCQ: {len(doc['mcq'])} سؤال")
+            # 📡 «رادار الامتحان» (📚 الدراسة 24/12): an = {v, ord[], src{}, n{}, sec{}, rep[], L[], C[], cq[]} — مراجع لأسطر البطاقات (رقم السطر + بدايته)
+            #    وأرقام أسئلة الخانة بس (ولا نص سؤال ولا جواب)، ≤ 200 ألف حرف. اللي مو سليم ما ينكتب (الباقي يبقى)
+            AN = PX.get("an")
+            if AN is not None:
+                MI = {q["id"] for q in doc.get("mcq", [])}
+                _in = lambda L, S: isinstance(L, list) and all(isinstance(x, str) and x in S for x in L)
+                def _okAn(A):
+                    try:
+                        ok = isinstance(A.get("ord"), list) and len(A["ord"]) <= 8 and isinstance(A.get("src"), dict) and all(_s(v, 40) for v in A["src"].values()) \
+                            and isinstance(A.get("rep", []), list) and len(A.get("rep", [])) <= 12 \
+                            and all(isinstance(r, dict) and _s(r.get("t"), 120) and _s(r.get("d"), 900) and _s(r.get("i", ""), 8) and _in(r.get("ex", []), MI) for r in A.get("rep", [])) \
+                            and isinstance(A.get("L"), list) and 0 < len(A["L"]) <= 60
+                        for l in A["L"]:
+                            ok = ok and isinstance(l, dict) and _re.match(r"^[a-z0-9]{1,6}$", str(l.get("k") or "")) and l.get("s") in TK and _s(l.get("t"), 80) and _s(l.get("a"), 80) \
+                                and isinstance(l.get("ln", []), list) and len(l.get("ln", [])) <= 40 \
+                                and all(isinstance(e, list) and len(e) == 5 and e[0] in IDS and isinstance(e[1], int) and 0 <= e[1] < 80 and _s(e[2], 40) and e[3] in ("q", "c") for e in l.get("ln", [])) \
+                                and _in([x[0] for x in l.get("pq", [])], MI) and _in(l.get("zq", []), MI) and _in(l.get("mq", []), MI) \
+                                and all(isinstance(r, list) and r and r[0] in IDS for r in (l.get("mx") or {}).get("r", []))
+                        return bool(ok and all(isinstance(c, list) and len(c) == 5 and c[1] in IDS for c in A.get("C", [])) and _in(A.get("cq", []), MI))
+                    except Exception: return False
+                if isinstance(AN, dict) and _j(AN, 200000) and _okAn(AN): doc["an"] = AN; print(f"📡 الرادار: {len(AN['L'])} محاضرة · {len(AN.get('C') or [])} مرشح")
+                else: print("📡 الرادار مو سليم — ما انكتب (باقي الخانة انكتب)")
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             old = db.document(f"qbank/_px_{pid}").get().to_dict() or {}   # 📚 ملفات الطلاب واختيار القفل (xf · crc) يبقون من استيراد لاستيراد

@@ -2182,6 +2182,7 @@ def j_pxth(B, ctx):
     if "شنو هذا؟" not in p.text(f"{A} .pa-figs") or "Short essay" in p.text(A): raise TrialError("أرقام الجاهزية مو بشكل النظري")
     if "Trial alpha" not in p.text(f"{A} .pa-tl"): raise TrialError("«اليوم» ما طلع من خطة المحتوى")
     plain_ok("الرئيسية"); p.no_scroll("رئيسية الخانة النظرية"); p.shot("th_home")
+    if p.js(f"!!document.querySelector('{A} [data-go=\"anat\"]')"): raise TrialError("«رادار الامتحان» طلع بمادة ما إلها تحليل (an)")
     p.click(f'{A} [data-pt="study"]', "تبويب «ادرس»"); p.wait(f"document.querySelectorAll('{A} #pk-labs .pa-lab').length === 3", 8, "أقسام «ادرس» ما طلعت")
     st = p.js(f"[...document.querySelectorAll('{A} #pk-labs .pa-lab')].map((b) => b.textContent.includes('🔒') ? 'lock' : b.textContent.includes('🕓') ? 'soon' : 'open')")
     if st != ["open", "lock", "soon"]: raise TrialError(f"حالة الأقسام غلط (مفتوح · مقفول · ينزل): {st}")
@@ -2296,6 +2297,79 @@ def j_pxmq(B, ctx):
     if p.js(f"document.querySelectorAll('{A} .px-mq .pa-row').length") < 2: raise TrialError("نتيجة التجريبي ما بيها كل قسم")
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
     p.errors("MCQ النظري")
+
+@journey("radar", "📡 «رادار الامتحان» (النظري، أصغر تجربة: الأدوية): صف بالرئيسية و«ادرس» وصفحة القسم ← التقرير (الأولى مفتوحة + «جرّب أمثلتها») ← خريطة الحرارة (نقطة لكل امتحان، «ماكو دليل») ← صفحة المحاضرة: الخلاصة حرفياً من البطاقة (سطر تبدّل ما يطلع) ويا 🔁/🎯 وسببها، «خبّي الأسطر» ← زوايا السؤال (الخلية تفتح أسطر حقلها وأسئلتها و«حلّها») ← شلون انسألت (الجواب مغبّش) ← جولة المحاضرة (السنوات أول) ← المرشحات وجولتها ← رادار القسم ← القسم المقفول 🔒 (مثل الزبدة: مرشحاته وجولته ما تطلع) ← 360px بلا خروج عن الشاشة")
+def j_radar(B, ctx):
+    t0 = datetime.now(BG); d1, d2, d5 = (t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d"), (t0 + timedelta(days=5)).strftime("%Y-%m-%d"))
+    X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Theory Exam", "start": d5, "end": d5, "all": True, "s": 9, "e": 11}]}
+    p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
+    login(p, "student"); D0 = th_trial(d1, d2); A = "#pxapp"
+    D0["mcq"] = [{"id": f"m{k}{n}", "t": t, "q": f"Trial MCQ {k}{n}?", "o": [f"Trial right {k}{n}", f"Trial wrong {k}{n}", "Trial other"], "a": 0, "src": "ty", "n": str(n)} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 4)]
+    D0["mps"] = {"ty": {"n": "Trial file Y", "d": "Trial Y"}}
+    # أسطر البطاقة (d · moa · u×2 · x · tr): 3 = «Trial use a1 one» · 4 = «Trial use a2 two» · 2 = «Trial MoA b1.» — والسطر «Trial WRONG» ما يطابق بطاقته فما يطلع
+    D0["an"] = {"v": 1, "ord": ["ty", "tz"], "src": {"ty": "Trial exam Y", "tz": "Trial exam Z", "zs": "Trial files"}, "n": {"all": 9, "real": 6, "oos": 1, "files": 3, "a": 5, "b": 3},
+        "sec": {"ta": {"p": 40, "q": 2}, "tb": {"p": 60, "q": 3}},
+        "rep": [{"i": "🧭", "t": "Trial finding one", "d": "Trial detail one."}, {"i": "🔥", "t": "Trial finding two", "d": "Trial detail two.", "ex": ["ma1", "mb2"]}, {"i": "🕳️", "t": "Trial cold", "d": "Trial cold detail.", "go": ["l3"]}],
+        "L": [{"k": "l1", "s": "ta", "t": "Trial lecture one", "a": "Trial محاضرة 1", "q": 2, "b": 1, "e": ["ty", "tz"], "g": {"use": 2},
+               "ln": [["a1", 3, "Trial use a1 one", "q", ["ty", "zs"]], ["a2", 4, "Trial use a2 two", "c", "aw"], ["a3", 2, "Trial WRONG", "c", "w"]],
+               "mx": {"c": ["d", "moa", "u", "x"], "r": [["a1", [1, 1, 3, 1], {"2": ["ma1"]}], ["a2", [1, 1, 1, 0]]]}, "pq": [["ma1", "ty"]], "zq": ["ma2"], "mq": ["ma1", "ma2", "ma3"]},
+              {"k": "l2", "s": "tb", "t": "Trial lecture two", "a": "Trial محاضرة 2", "q": 3, "b": 2, "e": ["ty"], "g": {"moa": 1}, "ln": [["b1", 2, "Trial MoA b1", "c", "h"]], "mx": {"c": [], "r": []}, "pq": [["mb1", "ty"]], "zq": [], "mq": ["mb1", "mb2"]},
+              {"k": "l3", "s": "tb", "t": "Trial lecture three", "a": "Trial محاضرة 3", "q": 0, "b": 0, "e": [], "g": {}, "ln": [], "mx": {"c": [], "r": []}, "pq": [], "zq": [], "mq": []}],
+        "C": [["l1", "a2", 4, "Trial use a2 two", "aw"], ["l2", "b1", 2, "Trial MoA b1", "h"], ["l1", "a3", 2, "Trial WRONG", "w"]], "cq": ["ma2", "mb1"]}
+    seed(p, "qbank/_px_th1", D0); sc = {"scopes": {f"{d5}|Trial Theory Exam": {"secs": [], "note": "", "px": "th1"}}}   # الامتحان الفعّال = الخطة والقفل (مثل pxth)
+    seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
+    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"anat\"]')", 12, "صف «رادار الامتحان» ما طلع بالرئيسية")
+    go = lambda g: p.js(f"(async () => {{ (await import('/js/pathx.js')).open('th1', '{g}'); return 1; }})()")
+    go("study"); p.wait(f"document.querySelector('{A} #pk-labs') && document.querySelector('{A} .pa-list [data-go=\"anat\"]')", 8, "صف «رادار الامتحان» ما طلع بـ«ادرس»")
+    p.click(f'{A} .pa-list [data-go="anat"]', "«رادار الامتحان»"); p.wait(f"document.querySelectorAll('{A} .an-r').length === 3", 8, "التقرير ما طلع (3 نتائج)")
+    if p.js(f"document.querySelectorAll('{A} .an-r[open]').length") != 2: raise TrialError("أول نتيجتين لازم مفتوحات")
+    if p.js(f"document.querySelectorAll('{A} .an-sec').length") != 2 or p.js(f"document.querySelectorAll('{A} .an-ht').length") != 3: raise TrialError("خريطة الحرارة ناقصة (قسمين، 3 محاضرات)")
+    h = p.js(f"(() => {{ const r = document.querySelector('{A} .an-ht[data-go=\"anl:l1\"]'), c = document.querySelector('{A} .an-ht[data-go=\"anl:l3\"]'); return {{ on: r.querySelectorAll('.an-dots i.on').length, n: r.querySelectorAll('.an-dots i').length, cold: c.classList.contains('cold'), t: c.textContent }}; }})()")
+    if h["on"] != 2 or h["n"] != 2 or not h["cold"] or "ماكو دليل" not in h["t"]: raise TrialError(f"نقاط الامتحانات أو «ماكو دليل» غلط: {h}")
+    p.shot("an_home"); p.click(f'{A} [data-go="anr:1"]', "«جرّب أمثلتها»"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "أمثلة النتيجة ما انفتحت جولة")
+    if "Trial MCQ a1" not in p.text(f"{A} .qz-q") or "1/2" not in p.text(f"{A} .stn-bar"): raise TrialError("أمثلة النتيجة مو بترتيبها")
+    p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} .an-ht[data-go=\"anl:l1\"]')", 8, "الرجوع من الأمثلة ما رجّع للرادار")
+    p.click(f'{A} .an-ht[data-go="anl:l1"]', "Trial محاضرة 1"); p.wait(f"document.querySelector('{A} .an-lh') && document.querySelector('{A} .an-l')", 8, "صفحة المحاضرة ما انفتحت")
+    L = p.js(f"[...document.querySelectorAll('{A} .an-l > li')].map((li) => [li.className, li.textContent])")
+    if len(L) != 2 or any("Trial WRONG" in t for _, t in L): raise TrialError(f"الخلاصة لازم سطرين حرفيين بس (السطر المتبدّل ما يطلع): {L}")
+    if L[0][0] != "q" or "Trial use a1 one" not in L[0][1] or "Trial exam Y" not in L[0][1] or "Trial files" not in L[0][1]: raise TrialError(f"سطر 🔁 ومصادره غلط: {L[0]}")
+    if L[1][0] != "c" or "نفس البطاقة انسألت من زاوية ثانية" not in L[1][1] or "كلمة قوية بالملزمة" not in L[1][1]: raise TrialError(f"سطر 🎯 وسببه غلط: {L[1]}")
+    p.js(f"document.querySelector('{A} #an-hd').click(); 1"); p.pump(0.2)
+    if not p.js(f"!!document.querySelector('{A} .an-l.px-hide')"): raise TrialError("«خبّي الأسطر» ما خبّى")
+    if p.js(f"document.querySelectorAll('{A} .an-mr').length") != 2 or not p.js(f"!!document.querySelector('{A} .an-c.s3[data-f=\"u\"]')"): raise TrialError("زوايا السؤال ناقصة (صفين، ● بالاستعمال)")
+    p.click(f'{A} .an-c.s3', "خلية ● الاستعمال"); p.wait(f"!document.querySelector('{A} #an-cx').hidden", 6, "الخلية ما فتحت تفاصيلها")
+    cx = p.text(f"{A} #an-cx")
+    if "Trial use a1 one" not in cx or "Trial use a1 two" not in cx or "Trial MCQ a1" not in cx: raise TrialError(f"تفاصيل الخلية ناقصة: {cx[:120]}")
+    p.click(f"{A} #an-cxr", "«حلّها»"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "«حلّها» ما فتح الجولة")
+    if "Trial MCQ a1" not in p.text(f"{A} .qz-q"): raise TrialError("«حلّها» مو على سؤال الخلية")
+    p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} .an-pq')", 8, "الرجوع من «حلّها» ما رجّع للمحاضرة")
+    if p.js(f"document.querySelectorAll('{A} .an-pq .an-q').length") != 2 or "Trial exam Y" not in p.text(f"{A} .an-pq") or "Trial files" not in p.text(f"{A} .an-pq"): raise TrialError("«شلون انسألت» ناقص أو بلا اسم الامتحان")
+    if "blur" not in p.js(f"getComputedStyle(document.querySelector('{A} .an-qa')).filter"): raise TrialError("جواب «شلون انسألت» مكشوف قبل الضغط")
+    p.js(f"document.querySelector('{A} .an-qa').click(); 1"); p.pump(0.3)
+    if "blur" in p.js(f"getComputedStyle(document.querySelector('{A} .an-qa')).filter"): raise TrialError("الضغط ما كشف الجواب")
+    p.shot("an_lec"); p.click(f'{A} [data-go="anq:l1"]', "«امتحنّي على هالمحاضرة»"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "جولة المحاضرة ما انفتحت")
+    if "Trial MCQ a1" not in p.text(f"{A} .qz-q") or "1/3" not in p.text(f"{A} .stn-bar"): raise TrialError("جولة المحاضرة لازم تبدي بأسئلة السنوات")
+    p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} .an-lh')", 8, "الرجوع من الجولة ما رجّع للمحاضرة")
+    go("anc"); p.wait(f"document.querySelector('{A} .an-l') && document.querySelector('{A} .an-lk')", 8, "صفحة المرشحات ما انفتحت")
+    C = p.js(f"[...document.querySelectorAll('{A} .an-l > li')].map((li) => li.textContent)")
+    if len(C) != 1 or any("Trial WRONG" in t for t in C) or "Trial use a2 two" not in C[0]: raise TrialError(f"المرشحات غلط (حرفية، والقسم المقفول ما يطلع): {C}")
+    if "🔒" not in p.text(f"{A} .stn-note"): raise TrialError("ملاحظة مرشحات الأقسام المقفولة ما طلعت")
+    p.click(f'{A} [data-go="ancq"]', "«امتحنّي على المرشحات»"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "جولة المرشحات ما انفتحت")
+    if "Trial MCQ a2" not in p.text(f"{A} .qz-q") or p.js(f"!!document.querySelector('{A} #mq-n')"): raise TrialError("جولة المرشحات لازم بس سؤال القسم المفتوح")
+    go("anl:l2"); p.wait(f"!document.querySelector('{A} .an-lh') && document.querySelector('{A}').textContent.includes('🔒')", 8, "محاضرة بقسم مقفول انفتحت (لازم 🔒 مثل الزبدة)")
+    go("lab:ta"); p.wait(f"document.querySelector('{A} [data-go=\"anx:ta\"]')", 8, "«رادار القسم» ما طلع بصفحة القسم")
+    if "قسم" not in p.text(f"{A} [data-go=\"anx:ta\"]"): raise TrialError("«رادار القسم» لازم يقول قسم بالنظري")
+    p.click(f'{A} [data-go="anx:ta"]', "«رادار القسم»"); p.wait(f"document.querySelector('{A} .an-sec .an-ht')", 8, "رادار القسم ما انفتح")
+    if p.js(f"document.querySelectorAll('{A} .an-ht').length") != 1 or "Trial use a2 two" not in p.text(f"{A} .an-l"): raise TrialError("رادار القسم مو بمحاضراته ومرشحاته")
+    for w in (360, 390):
+        B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.6)
+        go("anl:l1"); p.wait(f"document.querySelector('{A} .an-mx')", 8, "صفحة المحاضرة ما رجعت")
+        o = p.js(f"(() => {{ const m = document.querySelector('{A} .an-mx'), r = document.querySelector('{A}'); return [m.scrollWidth - m.clientWidth, r.scrollWidth - r.clientWidth]; }})()")
+        if o[0] > 1 or o[1] > 1: raise TrialError(f"زوايا السؤال تطلع برّا الشاشة بـ{w}px: {o}")
+    p.shot("an_390"); B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.4)
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    p.errors("رادار الامتحان")
 
 @journey("fs", "⛶ الشاشة الكاملة (أصغر تجربة: أماكن القراءة): خانة الامتحان ← الزر بالشريط ← الشريط والتبويبات تختفي والزر الصغير يطلع (✏️ منه يفتح الورقة) ← خروج يرجّعها · سد الخانة وهي كاملة يطلّع منها · وضع الدراسة ← الشريط يختفي ← خروج · «دفتري» ← الشريط يختفي والأدوات تبقى والزر الصغير تحت ← خروج")
 def j_fs(B, ctx):
