@@ -6493,6 +6493,18 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 .pxapp .an-why{display:block;margin-top:5px;direction:rtl;text-align:right;font-size:.76rem;font-weight:800;line-height:1.65;color:var(--pa-acct)}
 .pxapp .an-l>li.q .an-why{color:color-mix(in srgb,var(--tc-rev) 82%,#000)}
 @media (prefers-color-scheme:dark){.pxapp .an-l>li.q .an-why{color:color-mix(in srgb,var(--tc-rev) 55%,#fff)}}
+/* 🔑 «إذا إجاك… شنو تختار» (📚 الدراسة 26/12, pathx.js ikHome/ikLecView): الدلالة إنگليزي بسطر لحاله، و«اختار» والسطر الحرفي، و«شلون تحفظها» عربي بسطر لحاله */
+.pxapp .ik-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:6px 0 10px;font-size:.84rem;color:var(--muted)}.pxapp .ik-top b{font-size:1.05rem;color:var(--ink)}
+.pxapp .ik-l{margin:6px 0 0;padding:0;list-style:none}
+.pxapp .ik-r{position:relative;padding:12px 14px 12px 12px;margin:0 0 10px;border:1px solid var(--line);border-inline-start:4px solid var(--pa-acc);border-radius:12px;background:var(--card)}
+.pxapp .ik-r.q{border-inline-start-color:var(--tc-rev)}
+.pxapp .ik-k{margin:0 0 2px;font-size:.72rem;font-weight:800;letter-spacing:.02em;color:var(--pa-acct)}
+.pxapp .ik-c{margin:0 0 10px;font-size:.98rem;font-weight:800;line-height:1.5;color:var(--ink);text-align:left}
+.pxapp .ik-a{padding-top:9px;border-top:1px dashed var(--line)}
+.pxapp .ik-p{margin:0 0 6px;font-size:1.06rem;font-weight:900;line-height:1.45;color:var(--ok-t);text-align:left}
+.pxapp .ik-t{margin:0 0 8px;font-size:.84rem;line-height:1.6;color:var(--muted);text-align:left}
+.pxapp .ik-m{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--pa-acc) 9%,transparent);font-size:.86rem;line-height:1.75;color:var(--ink)}
+.pxapp .ik-s{display:block;margin-top:8px;font-size:.76rem;font-weight:800;color:var(--muted)}.pxapp .ik-s .zb-n{color:var(--muted);font-size:.76rem}
 .pxapp .an-lk{padding:0;border:0;border-bottom:1px solid currentColor;background:none;color:inherit;font:inherit;cursor:pointer}
 .pxapp .an-mx{margin-top:8px;direction:ltr}
 .pxapp .an-mh,.pxapp .an-mr{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),38px);align-items:center;column-gap:2px}

@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "ik1", at: "2026-12-26", i: "🔑", t: "🔑 إذا إجاك… شنو تختار — الأدوية",
+    d: "راجعنا الملازم كلها من أول ملزمة لآخر ملزمة: لكل محاضرة الكلمة اللي تدلّك بالسؤال، والجواب اللي تختاره من الملزمة حرفياً، وطريقة تحفظه بيها — وجولة أسئلة عليها.",
+    b: "افتحها", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "ph1"); }, go: async () => { const m = await import("./pathx.js"); m.open("ph1", "ikh"); } },
   { id: "pt1", at: "2026-12-26", i: "🎯", t: "🎯 أشّر واشرح — بخانة الامتحان",
     d: "علگت بكلمة أو جملة؟ تحت كل بطاقة صار زر 🎯: تطلعلك دائرة تحرّكها بإصبعك لأول كلمة ما فاهمها، وبعدين تسحبها لآخر كلمة — ويطلعلك شرح بسيط بالعراقي لهالجزء بالذات.",
     b: "افتح الخانة", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "ph1"); }, go: async () => { const m = await import("./pathx.js"); m.open("ph1", "study"); } },

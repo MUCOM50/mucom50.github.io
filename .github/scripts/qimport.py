@@ -263,6 +263,28 @@ if PX:
                     except Exception: return False
                 if isinstance(AN, dict) and _j(AN, 200000) and _okAn(AN): doc["an"] = AN; print(f"📡 الرادار: {len(AN['L'])} محاضرة · {len(AN.get('C') or [])} مرشح")
                 else: print("📡 الرادار مو سليم — ما انكتب (باقي الخانة انكتب)")
+            # 🔑 «إذا إجاك… شنو تختار» (📚 الدراسة 26/12): ik = {v, L: {<محاضرة الرادار>: [{c دلالة, p اختيار, l [بطاقة, سطر, بدايته], m شلون تحفظها, h?}]}}
+            #    «اختار» لازم جزء حرفي من سطر البطاقة (م16)، و«شلون تحفظها» عربي بلا حرف إنگليزي. اللي مو سليم ما ينكتب (الباقي يبقى)
+            IK = PX.get("ik")
+            if IK is not None and "an" in doc:
+                AK, IBY = {l["k"] for l in doc["an"]["L"]}, {x["id"]: x for x in IT}
+                def _ikLine(it, n):
+                    L = [str(it.get("n") or it["id"])] + [str(x) for f in FK for x in (it.get(f) if isinstance(it.get(f), list) else [it.get(f)] if it.get(f) else [])] \
+                        + [f"{q[1]} {q[2]}" for q in (it.get("q") or []) if isinstance(q, list) and len(q) >= 3]
+                    return L[n] if isinstance(n, int) and 0 <= n < len(L) else None
+                def _okIk(K):
+                    try:
+                        if not (isinstance(K.get("L"), dict) and 0 < len(K["L"]) <= 60 and set(K["L"]) <= AK): return False
+                        for R in K["L"].values():
+                            if not (isinstance(R, list) and 0 < len(R) <= 30): return False
+                            for r in R:
+                                it = IBY.get((r.get("l") or [None])[0]); t = it and _ikLine(it, r["l"][1])
+                                if not (t and _s(r.get("c"), 160) and _s(r.get("p"), 120) and r["p"] in t and t.startswith(str(r["l"][2])) and _s(r.get("m"), 300)
+                                        and not _re.search(r"[A-Za-z]", r["m"]) and r.get("h", 1) == 1): return False
+                        return True
+                    except Exception: return False
+                if isinstance(IK, dict) and _j(IK, 120000) and _okIk(IK): doc["ik"] = IK; print(f"🔑 إذا إجاك: {sum(len(v) for v in IK['L'].values())} قاعدة")
+                else: print("🔑 «إذا إجاك» مو سليم — ما انكتب (باقي الخانة انكتب)")
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             old = db.document(f"qbank/_px_{pid}").get().to_dict() or {}   # 📚 ملفات الطلاب واختيار القفل (xf · crc) يبقون من استيراد لاستيراد

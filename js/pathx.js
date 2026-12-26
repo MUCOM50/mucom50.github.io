@@ -312,7 +312,7 @@ const whenTxt = (x) => (x ? [`${DAYS[new Date(x.at).getDay()]} <bdi dir="ltr">${
 let D = null, R = null, EX = null, VN = 0, TM = null, APP = null, OV = null, CLOSING = false, TAB = "home", CUR = null, STK = [], FWD = false;
 const SCR = {}, OLD = { drill: "essay", weak: "wrong", labs: "study", past: "com" };   // روابط قديمة (بطاقة الرئيسية القديمة، «شنو الجديد»)
 const TABS = [["home", "الرئيسية"], ["study", "ادرس"], ["test", "اختبر"], ["exam", "امتحن"]];
-const TABOF = { lab: "study", learn: "study", cmp: "study", hand: "study", find: "study", zb: "study", zi: "study", anat: "study", anx: "study", anl: "study", anc: "study", wrong: "test", book: "test", more: "test", plan: "exam", info: "exam" };   // Commons وصفحاتها تنفتح من أكثر من تبويب: التبويب يبقى نفسه
+const TABOF = { lab: "study", learn: "study", cmp: "study", hand: "study", find: "study", zb: "study", zi: "study", anat: "study", anx: "study", anl: "study", anc: "study", ikh: "study", ikl: "study", wrong: "test", book: "test", more: "test", plan: "exam", info: "exam" };   // Commons وصفحاتها تنفتح من أكثر من تبويب: التبويب يبقى نفسه
 const two = (n) => String(n || 0).padStart(2, "0");
 const EMO = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]️?‍?)+\s*/u;
 const plain = (t) => String(t || "").replace(EMO, "");
@@ -456,6 +456,9 @@ function goTo(g, here = home) {
     case "anx": return AN() && okT(a) ? (zbLock(a) ? lockView(a, "lab", here) : anSec(a, here)) : home();   // 🔒 القفل نفسه مال «الزبدة»: بأيام الدراسة القسم المقفول يبقى مقفول
     case "anl": { const l = anL(a); return l ? (zbLock(l.s) ? lockView(l.s, "lab", here) : anLec(a, here)) : home(); }
     case "anc": return AN() ? anCand(here) : home();
+    case "ikh": return IK() ? ikHome(here) : home();
+    case "ikl": { const l = ikLec(a); return l && IK() ? (zbLock(l.s) ? lockView(l.s, "lab", here) : ikLecView(a, here)) : home(); }
+    case "ikr": { if (!IK()) return home(); if (!a) return ikRun(ikAll(), "🔑 إذا إجاك… شنو تختار", here); const l = ikLec(a); return l && zbLock(l.s) ? lockView(l.s, "lab", here) : ikRun(ikR(a).map((r) => ({ ...r, s: l.s })), `🔑 ${l ? l.a : ""}`, here); }
     case "anq": { const l = anL(a); return l && zbLock(l.s) ? lockView(l.s, "lab", here) : l ? mcqRun(mqIds(l.mq).slice(0, 25), `✍️ ${l.a}`, here) : home(); }
     case "ancq": return AN() ? mcqRun(anSort(mqIds(AN().cq).filter((q) => (!a || q.t === a) && !zbLock(q.t))).slice(0, 20), "🎯 أسئلة المرشحات", here) : home();
     case "anr": { const r = AN() && AN().rep[+a]; return r && mqIds(r.ex).length ? mcqRun(mqIds(r.ex), plain(r.t), here) : home(); }
@@ -506,8 +509,9 @@ const I = {
   play: IC('<path d="M8.4 5.6v12.8l10-6.4z"/>'),
   past: IC('<rect x="6.4" y="5.4" width="11.2" height="14.8" rx="1.6"/><path d="M9.2 3.6h8.6a2 2 0 0 1 2 2v11.6"/><path d="M9 10.2h6M9 13.4h6M9 16.6h3.8"/>'),
   radar: IC('<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12l6-5.8"/><circle cx="8.4" cy="14.8" r="1.1" fill="currentColor" stroke="none"/>'),   // 📡 «رادار الامتحان»
+  key: IC('<circle cx="8" cy="15" r="4.2"/><path d="M11 12l8.5-8.5M16 6.5l2.5 2.5M14 8.5l2 2"/>'),   // 🔑 «إذا إجاك… شنو تختار»
 };
-const EMI = { "📖": "study", "🔬": "scope", "✍️": "pen", "🃏": "cards", "⚖️": "scale", "⭐": "star", "📄": "doc", "📕": "mark", "🔁": "redo", "🎯": "twins", "🗓️": "cal", "🏛️": "exam", "⚡": "bolt", "🔎": "search", "📝": "info", "🧪": "flask", "▶️": "play", "📋": "info", "📜": "past", "🧈": "butter", "📡": "radar" };
+const EMI = { "🔑": "key", "📖": "study", "🔬": "scope", "✍️": "pen", "🃏": "cards", "⚖️": "scale", "⭐": "star", "📄": "doc", "📕": "mark", "🔁": "redo", "🎯": "twins", "🗓️": "cal", "🏛️": "exam", "⚡": "bolt", "🔎": "search", "📝": "info", "🧪": "flask", "▶️": "play", "📋": "info", "📜": "past", "🧈": "butter", "📡": "radar" };
 const ico = (e) => I[EMI[e]] || I[e] || esc(e);
 // 🎨 (حسن 16/12: «الخانة صايرة كلها لون واحد وممبينه التفاصيل زين»): لون لكل طريقة ولكل مختبر ولكل حقل — المتغيرات بـ styles.css (.pxapp) ولكل شكل (NORVIXO، بابل) والليلي نسخته
 const TC = { "📖": "read", "🧪": "read", "🔬": "spot", "▶️": "spot", "✍️": "essay", "⭐": "com", "📜": "com", "⚡": "quick", "🔁": "rev", "📕": "rev", "⚖️": "cmp", "🎯": "cmp", "📄": "doc", "🔎": "doc", "🏛️": "exam", "📝": "exam", "📋": "exam", "🗓️": "exam", "🃏": "cards", "🧈": "zb", "📡": "com" };
@@ -517,7 +521,7 @@ const LCK = ["cell", "infl", "hemo", "gen", "neo", "rbc", "wbc"];   // ألوا�
 const lck = (k) => { if (LCK.includes(k)) return k; const c = D && D.lc && D.lc[k]; return LCK.includes(c) ? c : LCK[Math.max(0, D ? D.topics.findIndex((t) => t.k === k) : 0) % 7]; };
 const lcv = (k) => ` style="--c:var(--lc-${lck(k)},var(--pa-acc))"`;
 const FC = { Gross: "g", Microscopic: "m", Describe: "m", Cause: "c", "ليش؟": "p", "Key points": "x", "الفخ": "tr" };   // باقي أفعال الأسئلة (Identify، Explain…) = q
-const GOC = { com: "⭐", pqr: "⭐", pql: "⭐", imp: "⭐", spot: "🔬", essay: "✍️", learn: "📖", lab: "📖", quick: "⚡", more: "⚡", wrong: "🔁", book: "🔁", cmp: "⚖️", lk: "🎯", hand: "📄", find: "🔎", mock: "🏛️", plan: "🗓️", info: "📝", cards: "🃏", zb: "🧈", anat: "📡", anx: "📡", anl: "📡", anc: "📡" };
+const GOC = { com: "⭐", pqr: "⭐", pql: "⭐", imp: "⭐", spot: "🔬", essay: "✍️", learn: "📖", lab: "📖", quick: "⚡", more: "⚡", wrong: "🔁", book: "🔁", cmp: "⚖️", lk: "🎯", hand: "📄", find: "🔎", mock: "🏛️", plan: "🗓️", info: "📝", cards: "🃏", zb: "🧈", anat: "📡", anx: "📡", anl: "📡", anc: "📡", ikh: "🔑", ikl: "🔑", ikr: "🔑" };
 const gcv = (go) => tcv(GOC[String(go || "").split(":")[0]]);
 const ROW = (go, ic, b, sm, cls = "", em = "") => `<button type="button" class="pa-row pk-c ${cls}" data-go="${esc(go)}"${tcv(ic)}><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${em || I.chev}</em></button>`;
 const STEP = (attr, ic, b, sm, em = "", cls = "") => `<button type="button" class="pa-row px-st pk-c ${cls}" ${attr}${tcv(ic)}><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${!em || em === "←" ? I.chev : em}</em></button>`;
@@ -553,6 +557,7 @@ function home() {
     ${run && run.at && !run.done && nx && nx.go !== "mock" ? ROW("mock", "🏛️", "كمّل امتحانك التجريبي", "بالقاعة — وقته يمشي من بديت", "pa-hot") : ""}
     ${!over && hasCom() && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — التركيز ممكن يكون أكثر عليها`, "pa-hot") : ""}
     ${!over && AN() ? ROW("anat", "📡", "رادار الامتحان", `شلون يسألون، ووين تتركز الأسئلة، ومرشحات كل محاضرة — من ${pl(AN().n ? AN().n.all || 0 : 0, "سؤال")} سنوات`, "pa-hot") : ""}
+    ${!over && IK() ? ROW("ikh", "🔑", "إذا إجاك… شنو تختار", `${pl(ikN(), "قاعدة")} من كل الملازم: الكلمة اللي تدلّك بالسؤال ← الجواب ← شلون تحفظه`) : ""}
     ${td ? todayBlock(td, x, P) : ""}
     <section class="pa-sec"><h3 class="pa-h"><span>المختبرات</span><button type="button" class="pa-more" data-go="study">كلها ${I.chev}</button></h3>
       <div class="pa-strip">${r.L.map((s) => { const m = Math.round(s.m * 100); return `<button type="button" data-go="lab:${s.k}" class="pk-c ${s.m >= MASTER ? "ok" : ""}"${lcv(s.k)} aria-label="${LT(s)} · ${m}%"><b dir="ltr">${two(s.lab)}</b><i><u style="height:${Math.max(m, 3)}%"></u></i><small dir="ltr">${soon(s.k) ? "🕓" : s.m >= MASTER ? "✓" : `${m}%`}</small></button>`; }).join("")}</div></section>
@@ -578,6 +583,7 @@ function studyTab() {
     <h3 class="pa-h"><span>لكل المختبرات</span></h3>
     <div class="pa-list">
       ${AN() ? ROW("anat", "📡", "رادار الامتحان", "خلاصة كل محاضرة ومرشحاتها وزوايا أسئلتها — من أسئلة السنوات") : ""}
+      ${IK() ? ROW("ikh", "🔑", "إذا إجاك… شنو تختار", "الكلمة اللي تدلّك بالسؤال ← الجواب حرفياً من الملزمة ← شلون تحفظه") : ""}
       ${!hasCom() ? "" : ROW("com", "⭐", "Commons", `الحالات الشائعة (${nC + D.items.filter((it) => !it.s && it._h).length})${PAST(D).length ? ` + ${pl(PAST(D).length, "سؤال")} سنوات` : ""}`)}
       ${ROW("cmp", "⚖️", "قارن وميّز", `${pl(nT, "جدول")} من الملازم + «هاي لو هاي؟»`)}
       ${ROW("hand", "📄", "الملازم", TH() ? "ملازم كل الأقسام بـ«دفتري» — والبحث بالبطاقات" : "السبعة بـ«دفتري» ويّا صورها الأصلية — وبيها البحث")}
@@ -919,7 +925,7 @@ function anLec(k, back = anHome) {
     ${LN.length ? `<h3 class="pa-h"><span>📌 الخلاصة</span><small>${nq ? `🔁 ${nq} انسأل · ` : ""}🎯 ${LN.length - nq} مرشح</small></h3>${anHide()}<ol class="an-l">${LN.map(([e, x]) => anLine(e, x)).join("")}</ol>` : ""}
     ${anMx(l)}
     ${PQ.length ? `<h3 class="pa-h"><span>📝 شلون انسألت</span><small>${pl(PQ.length, "سؤال")}</small></h3><div class="an-pq px-hide">${PQ.map(([q, c]) => anQ(q, c)).join("")}</div><p class="stn-note">الجواب مغبّش — اضغطه حتى يبين.</p>` : ""}
-    ${M.length ? `<div class="stn-row"><button class="btn primary" data-go="anq:${esc(k)}">✍️ امتحنّي على هالمحاضرة (${Math.min(25, M.length)})</button></div>` : ""}
+    ${M.length || ikR(k).length ? `<div class="stn-row">${M.length ? `<button class="btn primary" data-go="anq:${esc(k)}">✍️ امتحنّي على هالمحاضرة (${Math.min(25, M.length)})</button>` : ""}${ikR(k).length ? `<button class="btn" data-go="ikl:${esc(k)}">🔑 إذا إجاك… (${ikR(k).length})</button>` : ""}</div>` : ""}
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="anl:${esc(S[i - 1].k)}">→ ${esc(S[i - 1].a)}</button>` : "<span></span>"}${i < S.length - 1 ? `<button type="button" class="pa-link" data-go="anl:${esc(S[i + 1].k)}">${esc(S[i + 1].a)} ←</button>` : ""}</div>`, back);
   anBind(here); anMxBind(l, here);
 }
@@ -932,6 +938,52 @@ function anCand(back = anHome) {
     ${anHide()}<ol class="an-l">${L.map(([e, x, l]) => anLine(e, x, anLk(l))).join("")}</ol>${L0.length > L.length ? `<p class="stn-note">🔒 ${pl(L0.length - L.length, "مرشح")} بأقسام بعدها مقفولة — تنفتح من تقرا القسم اللي قبلها.</p>` : ""}
     ${cq.length ? `<div class="stn-row"><button class="btn primary" data-go="ancq">✍️ امتحنّي على المرشحات (${Math.min(20, cq.length)})</button></div>` : ""}`, back);
   anBind(here);
+}
+
+/* ---------- 🔑 «إذا إجاك… شنو تختار» (حسن 26/12: «تراجع الملازم كلها… تطلع لي إذا إجاك شنو تختار… طريقة الحفظ» — م26 أصغر تجربة: الأدوية، مراجعة 31/12)
+   D.ik = {v, L: {<محاضرة الرادار k>: [{c دلالة السؤال (إنگليزي مثل ما يجي بالسؤال), p اللي تختاره (جزء حرفي من السطر), l [بطاقة, سطر, بدايته], m شلون تحفظها (عربي بس), h 1 = انسأل}]}}
+   🔒 م16: السطر يطلع من البطاقة حرفياً (aLine — إذا تبدّل ما يطلع)، و«اختار» لازم جزء منه؛ «شلون تحفظها» طريقة تذكّر مكتوب عليها إنها مو من الملزمة. نفس قفل الزبدة والرادار. */
+const IK = () => (TH() && D.ik && D.ik.L && Object.keys(D.ik.L).length ? D.ik : null);
+const ikLec = (k) => { const A = AN(); return (A && A.L.find((l) => l.k === k)) || null; };
+const ikR = (k) => ((IK() || {}).L || {})[k] ? IK().L[k].map((r, n) => ({ ...r, n, k, x: aLine(r.l) })).filter((r) => r.x && r.x.t.includes(r.p)) : [];
+const ikAll = () => { const A = AN(); return A ? A.L.flatMap((l) => (zbLock(l.s) ? [] : ikR(l.k).map((r) => ({ ...r, s: l.s })))) : []; };
+const ikN = () => ikAll().length;
+const ikCard = (r) => `<li class="ik-r${r.h ? " q" : ""}"><p class="ik-k">إذا إجاك</p><p class="ik-c" dir="ltr">${esc(r.c)}</p>
+  <div class="ik-a px-ans"><p class="ik-k">اختار</p><p class="ik-p" dir="ltr">${esc(r.p)}</p><p class="ik-t" dir="ltr">${rich(r.x.t)}</p><p class="ik-m">🧠 <b>شلون تحفظها:</b> ${esc(r.m)}</p></div>
+  <small class="ik-s"><button type="button" class="zb-n" data-go="zi:${esc(r.x.it.id)}" dir="ltr">${esc(r.x.it.n)}</button>${r.h ? " · 🔁 إجت بأسئلة السنوات" : ""}</small></li>`;
+const ikQ = (r, P) => {   // سؤال الجولة: الدلالة ← اختار من «اختار» مال قواعد ثانية بنفس المحاضرة (وبعدين نفس القسم)
+  const own = r.p.toLowerCase(), ok = (q) => q && q.toLowerCase() !== own && !own.includes(q.toLowerCase()) && !q.toLowerCase().includes(own);
+  const wc = (t) => t.split(/\s+/).length, W = wc(r.p), sc = (z) => (z.x.f === r.x.f ? 2 : 0) + (z.k === r.k ? 2 : z.s === r.s ? 1 : 0) + (Math.abs(wc(z.p) - W) <= 1 ? 1 : 0) + Math.random() * 0.9;   // نفس الحقل (دوا ↔ دوا) ونفس المحاضرة وطول قريب
+  const pool = P.filter((z) => z !== r).map((z) => [z.p, sc(z)]).sort((a, b) => b[1] - a[1]).map((z) => z[0]);
+  const D3 = []; for (const q of pool) { if (D3.length >= 3) break; if (ok(q) && !D3.some((d) => d.toLowerCase() === q.toLowerCase())) D3.push(q); }
+  const o = shuffle([r.p, ...D3]);
+  return { id: `ik.${r.k}.${r.n}`, t: r.s, q: r.c, o, a: o.indexOf(r.p), x: `Handout: "${r.x.t}"`, nt: [`🧠 شلون تحفظها: ${r.m}`], src: "ik" };
+};
+const ikRun = (L, title, back) => { const P = ikAll(); return L.length ? mcqRun(anSort(L.map((r) => ikQ(r, P))).slice(0, 20), title, back) : toast("ماكو قواعد مفتوحة هنا بعد"); };
+function ikHome(back = home) {
+  const A = AN(); if (!IK() || !A) return home();
+  put(D.id, (y) => { y.ikAt = Date.now(); });
+  const here = () => ikHome(back), all = ikAll(), nh = all.filter((r) => r.h).length, nl = A.L.filter((l) => zbLock(l.s)).reduce((a, l) => a + ikR(l.k).length, 0);
+  view(`${bar("🔑 إذا إجاك… شنو تختار")}
+    <p class="pa-lede sm">من كل الملازم: <b>شنو الكلمة اللي تدلّك بالسؤال ← شنو تختار ← شلون تحفظها</b>. «اختار» من الملزمة حرفياً، و«شلون تحفظها» طريقة تذكّر (مو من الملزمة). الجواب مغبّش — تذكّره وبعدين اضغطه.</p>
+    <div class="ik-top"><b>${pl(all.length, "قاعدة")}</b><span>🔁 ${nh} منها إجت بأسئلة السنوات</span>${nl ? `<span>🔒 ${pl(nl, "قاعدة")} تنفتح من تقرا قسمها</span>` : ""}</div>
+    <div class="stn-row"><button class="btn primary" data-go="ikr">🎮 جولة: الدلالة ← اختار (${Math.min(20, all.length)})</button></div>
+    ${D.topics.map((t) => { const L = A.L.filter((l) => l.s === t.k && ikR(l.k).length); if (!L.length) return "";
+      return `<section class="an-sec pk-c"${lcv(t.k)}><div class="an-sh"><b dir="ltr">${esc(t.n)}</b><small>${pl(L.reduce((a, l) => a + ikR(l.k).length, 0), "قاعدة")}</small></div>
+        ${L.map((l) => { const R0 = ikR(l.k), h = R0.filter((r) => r.h).length; return `<button type="button" class="an-ht" data-go="ikl:${esc(l.k)}"><span><b>${esc(l.a)}</b><small dir="ltr">${esc(l.t)}</small></span><em>${zbLock(l.s) ? "🔒 " : ""}${pl(R0.length, "قاعدة")}${h ? ` · 🔁 ${h}` : ""}</em></button>`; }).join("")}</section>`; }).join("")}`, back);
+  bindGo(R, here);
+}
+function ikLecView(k, back = ikHome) {
+  const l = ikLec(k), L = ikR(k); if (!l || !L.length) return ikHome(back);
+  const here = () => ikLecView(k, back), S = AN().L.filter((x) => x.s === l.s && ikR(x.k).length), i = S.indexOf(l);
+  view(`${bar(`🔑 ${l.a}`)}
+    <header class="an-lh pk-c"${lcv(l.s)}><p class="pa-kick" dir="ltr">${esc(LK(l.s))} · ${esc(l.t)}</p><h2>إذا إجاك… شنو تختار</h2><p class="an-g">${pl(L.length, "قاعدة")}${L.some((r) => r.h) ? ` · 🔁 ${L.filter((r) => r.h).length} إجت بأسئلة السنوات` : ""}</p></header>
+    <label class="switch an-sw"><input type="checkbox" id="ik-sh"><i></i><span>اكشف كل الأجوبة</span></label>
+    <ol class="ik-l px-hide">${L.map(ikCard).join("")}</ol>
+    <div class="stn-row"><button class="btn primary" data-go="ikr:${esc(k)}">🎮 جولة على هالمحاضرة (${Math.min(20, L.length)})</button>${anL(k) ? `<button class="btn" data-go="anl:${esc(k)}">📡 رادارها</button>` : ""}</div>
+    <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="ikl:${esc(S[i - 1].k)}">→ ${esc(S[i - 1].a)}</button>` : "<span></span>"}${i < S.length - 1 ? `<button type="button" class="pa-link" data-go="ikl:${esc(S[i + 1].k)}">${esc(S[i + 1].a)} ←</button>` : ""}</div>`, back);
+  const sh = $("#ik-sh", R); if (sh) sh.onchange = (e) => { const o = $(".ik-l", R); if (o) o.classList.toggle("px-hide", !e.target.checked); };
+  bindGo(R, here);
 }
 
 /* ---------- ⭐ المهم بس (Commons) ---------- */
@@ -982,7 +1034,7 @@ function mcqRun(list, title, back, o = {}) {
       <h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>
       <div class="qz-opts">${q.o.map((t, j) => `<button type="button" class="qz-o ${show ? (j === q.a ? "ok" : j === it.pick ? "bad" : "") : j === it.pick ? "sel" : ""}" data-o="${j}"${show ? " disabled" : ""}><i>${"ABCDE"[j]}</i><span dir="ltr">${esc(t)}</span></button>`).join("")}</div>
       ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-id="${esc(`px.${D.id}:q:${q.id}`)}" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b><p class="qz-xa" dir="ltr"><b>${"ABCDE"[q.a]}) ${esc(q.o[q.a])}</b></p>${q.x ? `<div class="qz-xw" dir="ltr">${xWhy(q.x)}</div>` : ""}</div>
-        ${(q.nt || []).map((t) => `<p class="pk-more" dir="rtl">⚠️ ${AR(t)}</p>`).join("")}` : ""}
+        ${(q.nt || []).map((t) => `<p class="pk-more" dir="rtl">${/^🧠/.test(t) ? "" : "⚠️ "}${AR(t)}</p>`).join("")}` : ""}
       <div class="qz-nav"><button type="button" class="btn" id="mq-p"${i ? "" : " disabled"}>→ السابق</button>
         ${i < n - 1 ? `<button type="button" class="btn primary" id="mq-n"${!ex && it.pick == null ? " disabled" : ""}>التالي ←</button>` : `<button type="button" class="btn primary" id="mq-f"${!ex && it.pick == null ? " disabled" : ""}>إنهاء</button>`}</div></div>`, back, false, { focus: true });
     $$("[data-o]", R).forEach((b) => (b.onclick = () => { if (!ex && it.pick != null) return; it.pick = +b.dataset.o; if (!ex) rec(q, it.pick === q.a); keep(); draw(); }));
