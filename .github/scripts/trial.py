@@ -1170,7 +1170,9 @@ def j_whatsnew(B, ctx):
     if p.count("#sheet-root .wn-i.st"): raise TrialError("أدوات الكادر طلعت للطالب")
     p.no_scroll("ورقة الجديد"); p.shot("new_sheet"); close_sheet(p)
     # كل زر يفتح أداته (الورقة تنسد أول، والأداة تبقى مفتوحة)
+    live = set(p.js("(async () => (await (await import('/js/whatsnew.js')).current()).map((x) => x.id))()") or [])
     def tryit(gid, cond, what):
+        if gid not in live: return   # الأداة عتقت (أكثر من 14 يوم عن أحدث أداة) — ما تطلع بالورقة أصلاً
         p.wait("!document.querySelector('#sheet-root .sheet')", 6, "الورقة اللي قبلها ما انسدت")   # لا نضغط زر بورقة دا تنسد
         p.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p.wait(f"document.querySelector('#sheet-root.open [data-go=\"{gid}\"]')", 8, f"زر {what} ما طلع بالورقة")
         p.click(f'#sheet-root.open [data-go="{gid}"]', what); p.wait(cond, 10, f"زر {what} ما فتح أداته"); p.pump(0.5)
@@ -2388,6 +2390,70 @@ def j_radar(B, ctx):
     p.shot("an_390"); B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.4)
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
     p.errors("رادار الامتحان")
+
+@journey("night", "🌙 «ليلة الامتحان» (النظري، أصغر تجربة: الأدوية): صف بالرئيسية و«ادرس» ← الصفحة: المحطات بترتيب وزن القسم (الأثقل أول) والتقدّم ← المحطة: 🔁 اللي انسأل و🎯 المرشحات (حرفية — السطر المتبدّل ما يطلع) و🔑 المفاتيح ← أسئلة سريعة (السنوات + «بنمط المصادر العالمية» ويا شرحه من الملزمة) ← «✓ خلصت» تودّي للجاية وتنحسب ← «راجع غلطك» ← ⚡ High yield (حرفي + فلتر النوع) ← الامتحان الأخير بوقت ← 360px")
+def j_night(B, ctx):
+    t0 = datetime.now(BG); d1, d2, d5 = (t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d"), (t0 + timedelta(days=5)).strftime("%Y-%m-%d"))
+    X = {"title": "Trial exams", "note": "", "exams": [{"week": 1, "title": "Trial Theory Exam", "start": d5, "end": d5, "all": True, "s": 9, "e": 11}]}
+    p = Page(B, ctx); B.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": FETCH_EXAMS_JS % json.dumps(X, ensure_ascii=False)}, p.sid)
+    login(p, "student"); D0 = th_trial(d1, d2); A = "#pxapp"
+    D0["mcq"] = [{"id": "pa1", "t": "ta", "q": "Trial past A1?", "o": ["Trial right A1", "Trial wrong A1"], "a": 0, "src": "ty", "n": "1"},
+                 {"id": "pb1", "t": "tb", "q": "Trial past B1?", "o": ["Trial right B1", "Trial wrong B1"], "a": 0, "src": "ty", "n": "2"},
+                 {"id": "in001", "t": "ta", "q": "Trial global A1?", "o": ["Trial right G1", "Trial wrong G1"], "a": 0, "x": 'Handout: "Trial use a1 one"', "src": "in", "n": "1"}]
+    D0["mps"] = {"ty": {"n": "Trial exam Y"}, "in": {"n": "بنمط المصادر العالمية"}}
+    D0["an"] = {"v": 1, "ord": ["ty"], "src": {"ty": "Trial exam Y"}, "n": {}, "sec": {"ta": {"p": 30, "q": 1}, "tb": {"p": 70, "q": 1}}, "rep": [],
+        "L": [{"k": "l1", "s": "ta", "t": "Trial lecture one", "a": "Trial محاضرة 1", "q": 1, "b": 0, "e": ["ty"], "g": {}, "ln": [["a1", 3, "Trial use a1 one", "q", ["ty"]], ["a1", 4, "Trial WRONG", "q", ["ty"]]], "mx": {"c": [], "r": []}, "pq": [], "zq": [], "mq": ["pa1"]},
+              {"k": "l2", "s": "tb", "t": "Trial lecture two", "a": "Trial محاضرة 2", "q": 1, "b": 0, "e": ["ty"], "g": {}, "ln": [], "mx": {"c": [], "r": []}, "pq": [], "zq": [], "mq": ["pb1"]}],
+        "C": [["l1", "a2", 4, "Trial use a2 two", "gw"], ["l2", "b1", 2, "Trial MoA b1", "g"]], "cq": ["in001"]}
+    D0["ik"] = {"v": 1, "L": {"l1": [{"c": "Trial cue one?", "p": "use a1 one", "l": ["a1", 3, "Trial use a1 one"], "m": "تجربة تذكّر"}]}}
+    D0["nt"] = {"v": 1, "q": {"l1": ["in001"]}, "hy": {"l1": [["a1", 3, "Trial use a1 one", "qd"], ["a1", 4, "Trial WRONG", "x"], ["a2", 4, "Trial use a2 two", "a"]], "l2": [["b1", 2, "Trial MoA b1", "o"]]}}
+    seed(p, "qbank/_px_th1", D0); sc = {"scopes": {f"{d5}|Trial Theory Exam": {"secs": [], "note": "", "px": "th1"}}}
+    seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
+    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"nt\"]')", 12, "صف «ليلة الامتحان» ما طلع بالرئيسية")
+    go = lambda g: p.js(f"(async () => {{ (await import('/js/pathx.js')).open('th1', '{g}'); return 1; }})()")
+    go("study"); p.wait(f"document.querySelector('{A} .pa-list [data-go=\"nt\"]')", 8, "صف «ليلة الامتحان» ما طلع بـ«ادرس»")
+    p.click(f'{A} .pa-list [data-go="nt"]', "«ليلة الامتحان»"); p.wait(f"document.querySelector('{A} .nt-hero')", 8, "صفحة «ليلة الامتحان» ما انفتحت")
+    o = p.js(f"[...document.querySelectorAll('{A} [data-go^=\"nts:\"]')].map((b) => b.dataset.go)")
+    if o[0] != "nts:l2" or "nts:l1" not in o: raise TrialError(f"المحطات لازم بترتيب وزن القسم (tb 70% أول): {o}")
+    if "0/2" not in p.text(f"{A} .nt-n"): raise TrialError("عدّاد المحطات غلط")
+    p.shot("nt_home"); go("nts:l1"); p.wait(f"document.querySelector('{A} .an-lh')", 8, "المحطة ما انفتحت")
+    t = p.text(A)
+    if "Trial WRONG" in t or "Trial use a1 one" not in t or "Trial use a2 two" not in t or "🎯 المرشحات" not in t or "🔁 اللي انسأل" not in t or "🔑" not in t: raise TrialError("المحطة: اللي انسأل والمرشحات والمفاتيح ناقصة، أو السطر المتبدّل طلع")
+    if "المصادر العالمية" not in t: raise TrialError("سبب المرشح «المصادر العالمية» ما طلع")
+    p.shot("nt_st"); p.click(f"{A} #nt-q", "أسئلة سريعة"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "الأسئلة السريعة ما انفتحت")
+    seen = set()
+    for _ in range(2):
+        q = p.text(f"{A} .qz-q"); seen.add(q)
+        p.js(f"[...document.querySelectorAll('{A} .qz-o')].find((b) => /wrong/.test(b.textContent)).click(); 1"); p.wait(f"document.querySelector('{A} .qz-x')", 6, "الجواب ما انكشف")
+        if "global" in q and ("Handout" not in p.text(f"{A} .px-mq") or "بنمط المصادر العالمية" not in p.text(f"{A} .px-mq")): raise TrialError("سؤال «بنمط المصادر العالمية» لازم وياه اسمه وسطر الملزمة")
+        nb = p.js(f"(() => {{ const b = [...document.querySelectorAll('{A} .px-mq button')].find((x) => /التالي|النتيجة/.test(x.textContent)); if (b) {{ b.click(); return 1; }} return 0; }})()"); p.pump(0.4)
+    if seen != {"Trial past A1?", "Trial global A1?"}: raise TrialError(f"الأسئلة السريعة لازم السنوات + «بنمط المصادر العالمية» مال المحاضرة: {seen}")
+    go("nts:l1"); p.wait(f"document.querySelector('{A} #nt-ok')", 8, "رجوع للمحطة"); p.click(f"{A} #nt-ok", "✓ خلصت")
+    p.wait(f"document.querySelector('{A} #nt-ok') && /🏁/.test(document.querySelector('{A} #nt-ok').textContent) === false || true", 2, "")
+    go("nt"); p.wait(f"document.querySelector('{A} .nt-n')", 8, "الصفحة ما رجعت")
+    if "1/2" not in p.text(f"{A} .nt-n") or "✓" not in p.text(f'{A} [data-go="nts:l1"]'): raise TrialError("«✓ خلصت» ما انحسبت")
+    if not p.js(f"!!document.querySelector('{A} [data-go=\"ntw\"]')"): raise TrialError("«راجع غلطك من المحطات» ما طلع بعد الغلط")
+    p.click(f'{A} [data-go="ntw"]', "راجع غلطك"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "«راجع غلطك» ما انفتح")
+    # ⚡ High yield MCQ points: حرفي (السطر المتبدّل ما يطلع) ومقسّم حسب النوع، وفلتر النوع يخبّي الباقي
+    go("nt"); p.wait(f"document.querySelector('{A} [data-go=\"nthy\"]')", 8, "صف «High yield» ما طلع")
+    p.click(f'{A} [data-go="nthy"]', "High yield"); p.wait(f"document.querySelector('{A} .hy-l')", 8, "صفحة High yield ما انفتحت")
+    hy = p.js(f"[...document.querySelectorAll('{A} .hy-i')].map((li) => [li.dataset.y, li.textContent])")
+    if len(hy) != 3 or any("Trial WRONG" in t for _, t in hy) or not any("💊" in t for _, t in hy): raise TrialError(f"High yield غلط: {hy}")
+    p.js(f"document.querySelector('{A} [data-hy=\"a\"]').click(); 1"); p.pump(0.2)
+    vis = p.js(f"[...document.querySelectorAll('{A} .hy-i')].filter((li) => !li.hidden).map((li) => li.dataset.y)")
+    if vis != ["a"]: raise TrialError(f"فلتر النوع ما اشتغل: {vis}")
+    p.shot("nt_hy")
+    go("ntf"); p.wait(f"document.querySelector('{A} .px-mq .qz-q') && document.querySelector('{A} .pxm-t')", 8, "الامتحان الأخير ما انفتح بوقته")
+    if p.js(f"document.querySelectorAll('{A} .qz-o').length") < 2: raise TrialError("الامتحان الأخير بلا خيارات")
+    for w in (360, 390):
+        B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.5)
+        go("nts:l1"); p.wait(f"document.querySelector('{A} .an-lh')", 8, "المحطة ما رجعت")
+        x = p.js(f"(() => {{ const r = document.querySelector('{A}'); return r.scrollWidth - r.clientWidth; }})()")
+        if x > 1: raise TrialError(f"المحطة تطلع برّا الشاشة بـ{w}px: {x}")
+    B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.4)
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    p.errors("ليلة الامتحان")
 
 @journey("ikx", "🔑 «إذا إجاك… شنو تختار» (النظري، أصغر تجربة: الأدوية): صف بالرئيسية و«ادرس» وزر بصفحة محاضرة الرادار ← الصفحة: عدد القواعد والأقسام ← المحاضرة: «إذا إجاك» إنگليزي و«اختار» حرفي من سطر البطاقة (سطر تبدّل أو اختيار مو منه ما يطلع) و«شلون تحفظها» عربي بلا حرف إنگليزي، الجواب مغبّش لحد الضغط و«اكشف كل الأجوبة» ← الجولة (الدلالة ← اختار، والتذكّر بعد الجواب) ← القسم الثاني مفتوح (بلا قفل) ← 360px بلا خروج عن الشاشة")
 def j_ikx(B, ctx):

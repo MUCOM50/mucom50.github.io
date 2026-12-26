@@ -301,7 +301,7 @@ const whenTxt = (x) => (x ? [`${DAYS[new Date(x.at).getDay()]} <bdi dir="ltr">${
 let D = null, R = null, EX = null, VN = 0, TM = null, APP = null, OV = null, CLOSING = false, TAB = "home", CUR = null, STK = [], FWD = false;
 const SCR = {}, OLD = { drill: "essay", weak: "wrong", labs: "study", past: "com" };   // روابط قديمة (بطاقة الرئيسية القديمة، «شنو الجديد»)
 const TABS = [["home", "الرئيسية"], ["study", "ادرس"], ["test", "اختبر"], ["exam", "امتحن"]];
-const TABOF = { lab: "study", learn: "study", cmp: "study", hand: "study", find: "study", zb: "study", zi: "study", anat: "study", anx: "study", anl: "study", anc: "study", ikh: "study", ikl: "study", wrong: "test", book: "test", more: "test", plan: "exam", info: "exam" };   // Commons وصفحاتها تنفتح من أكثر من تبويب: التبويب يبقى نفسه
+const TABOF = { lab: "study", learn: "study", cmp: "study", hand: "study", find: "study", zb: "study", zi: "study", anat: "study", anx: "study", anl: "study", anc: "study", ikh: "study", ikl: "study", nt: "study", nts: "study", nthy: "study", wrong: "test", book: "test", more: "test", plan: "exam", info: "exam" };   // Commons وصفحاتها تنفتح من أكثر من تبويب: التبويب يبقى نفسه
 const two = (n) => String(n || 0).padStart(2, "0");
 const EMO = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]️?‍?)+\s*/u;
 const plain = (t) => String(t || "").replace(EMO, "");
@@ -443,6 +443,11 @@ function goTo(g, here = home) {
     case "anx": return AN() && okT(a) ? anSec(a, here) : home();
     case "anl": { const l = anL(a); return l ? anLec(a, here) : home(); }
     case "anc": return AN() ? anCand(here) : home();
+    case "nt": return NT() ? ntHome(here) : home();
+    case "nts": return NT() && ntL(a) ? ntSt(a, here) : home();
+    case "ntw": return NT() ? ntWrong(here) : home();
+    case "nthy": return NT() && NT().hy ? ntHy(a, here) : home();
+    case "ntf": return NT() ? ntFinal(here) : home();
     case "ikh": return IK() ? ikHome(here) : home();
     case "ikl": { const l = ikLec(a); return l && IK() ? ikLecView(a, here) : home(); }
     case "ikr": { if (!IK()) return home(); if (!a) return ikRun(ikAll(), "🔑 إذا إجاك… شنو تختار", here); const l = ikLec(a); return ikRun(ikR(a).map((r) => ({ ...r, s: l.s })), `🔑 ${l ? l.a : ""}`, here); }
@@ -496,19 +501,20 @@ const I = {
   play: IC('<path d="M8.4 5.6v12.8l10-6.4z"/>'),
   past: IC('<rect x="6.4" y="5.4" width="11.2" height="14.8" rx="1.6"/><path d="M9.2 3.6h8.6a2 2 0 0 1 2 2v11.6"/><path d="M9 10.2h6M9 13.4h6M9 16.6h3.8"/>'),
   radar: IC('<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12l6-5.8"/><circle cx="8.4" cy="14.8" r="1.1" fill="currentColor" stroke="none"/>'),   // 📡 «رادار الامتحان»
+  moon: IC('<path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/><path d="M16 3.6l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" fill="currentColor" stroke="none"/>'),   // 🌙 «ليلة الامتحان»
   key: IC('<circle cx="8" cy="15" r="4.2"/><path d="M11 12l8.5-8.5M16 6.5l2.5 2.5M14 8.5l2 2"/>'),   // 🔑 «إذا إجاك… شنو تختار»
 };
-const EMI = { "🔑": "key", "📖": "study", "🔬": "scope", "✍️": "pen", "🃏": "cards", "⚖️": "scale", "⭐": "star", "📄": "doc", "📕": "mark", "🔁": "redo", "🎯": "twins", "🗓️": "cal", "🏛️": "exam", "⚡": "bolt", "🔎": "search", "📝": "info", "🧪": "flask", "▶️": "play", "📋": "info", "📜": "past", "🧈": "butter", "📡": "radar" };
+const EMI = { "🌙": "moon", "🔑": "key", "📖": "study", "🔬": "scope", "✍️": "pen", "🃏": "cards", "⚖️": "scale", "⭐": "star", "📄": "doc", "📕": "mark", "🔁": "redo", "🎯": "twins", "🗓️": "cal", "🏛️": "exam", "⚡": "bolt", "🔎": "search", "📝": "info", "🧪": "flask", "▶️": "play", "📋": "info", "📜": "past", "🧈": "butter", "📡": "radar" };
 const ico = (e) => I[EMI[e]] || I[e] || esc(e);
 // 🎨 (حسن 16/12: «الخانة صايرة كلها لون واحد وممبينه التفاصيل زين»): لون لكل طريقة ولكل مختبر ولكل حقل — المتغيرات بـ styles.css (.pxapp) ولكل شكل (NORVIXO، بابل) والليلي نسخته
-const TC = { "📖": "read", "🧪": "read", "🔬": "spot", "▶️": "spot", "✍️": "essay", "⭐": "com", "📜": "com", "⚡": "quick", "🔁": "rev", "📕": "rev", "⚖️": "cmp", "🎯": "cmp", "📄": "doc", "🔎": "doc", "🏛️": "exam", "📝": "exam", "📋": "exam", "🗓️": "exam", "🃏": "cards", "🧈": "zb", "📡": "com" };
+const TC = { "🌙": "rev", "📖": "read", "🧪": "read", "🔬": "spot", "▶️": "spot", "✍️": "essay", "⭐": "com", "📜": "com", "⚡": "quick", "🔁": "rev", "📕": "rev", "⚖️": "cmp", "🎯": "cmp", "📄": "doc", "🔎": "doc", "🏛️": "exam", "📝": "exam", "📋": "exam", "🗓️": "exam", "🃏": "cards", "🧈": "zb", "📡": "com" };
 const tcv = (e) => (TC[e] ? ` style="--c:var(--tc-${TC[e]})"` : "");
 const LCK = ["cell", "infl", "hemo", "gen", "neo", "rbc", "wbc"];   // ألوان الباثو السبعة (--lc-* بـ styles.css بالأشكال الثلاثة)
 /* لون القسم: من المحتوى (lc)، أو باسمه (مختبرات الباثو)، وإلا حسب ترتيبه — حتى ولا خانة تصير لون واحد (حسن 16/12) */
 const lck = (k) => { if (LCK.includes(k)) return k; const c = D && D.lc && D.lc[k]; return LCK.includes(c) ? c : LCK[Math.max(0, D ? D.topics.findIndex((t) => t.k === k) : 0) % 7]; };
 const lcv = (k) => ` style="--c:var(--lc-${lck(k)},var(--pa-acc))"`;
 const FC = { Gross: "g", Microscopic: "m", Describe: "m", Cause: "c", "ليش؟": "p", "Key points": "x", "الفخ": "tr" };   // باقي أفعال الأسئلة (Identify، Explain…) = q
-const GOC = { com: "⭐", pqr: "⭐", pql: "⭐", imp: "⭐", spot: "🔬", essay: "✍️", learn: "📖", lab: "📖", quick: "⚡", more: "⚡", wrong: "🔁", book: "🔁", cmp: "⚖️", lk: "🎯", hand: "📄", find: "🔎", mock: "🏛️", plan: "🗓️", info: "📝", cards: "🃏", zb: "🧈", anat: "📡", anx: "📡", anl: "📡", anc: "📡", ikh: "🔑", ikl: "🔑", ikr: "🔑" };
+const GOC = { com: "⭐", pqr: "⭐", pql: "⭐", imp: "⭐", spot: "🔬", essay: "✍️", learn: "📖", lab: "📖", quick: "⚡", more: "⚡", wrong: "🔁", book: "🔁", cmp: "⚖️", lk: "🎯", hand: "📄", find: "🔎", mock: "🏛️", plan: "🗓️", info: "📝", cards: "🃏", zb: "🧈", anat: "📡", anx: "📡", anl: "📡", anc: "📡", ikh: "🔑", ikl: "🔑", ikr: "🔑", nt: "🌙", nts: "🌙", ntw: "🌙", ntf: "🌙", nthy: "⚡" };
 const gcv = (go) => tcv(GOC[String(go || "").split(":")[0]]);
 const ROW = (go, ic, b, sm, cls = "", em = "") => `<button type="button" class="pa-row pk-c ${cls}" data-go="${esc(go)}"${tcv(ic)}><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${em || I.chev}</em></button>`;
 const STEP = (attr, ic, b, sm, em = "", cls = "") => `<button type="button" class="pa-row px-st pk-c ${cls}" ${attr}${tcv(ic)}><i aria-hidden="true">${ico(ic)}</i><span><b>${b}</b>${sm ? `<small>${sm}</small>` : ""}</span><em>${!em || em === "←" ? I.chev : em}</em></button>`;
@@ -543,6 +549,7 @@ function home() {
     ${over ? `<p class="pa-over">✓ خلص الامتحان — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button type="button" class="pa-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(plain(nx.t))}</b></span><i>${I.chev}</i></button>`}
     ${run && run.at && !run.done && nx && nx.go !== "mock" ? ROW("mock", "🏛️", "كمّل امتحانك التجريبي", "بالقاعة — وقته يمشي من بديت", "pa-hot") : ""}
     ${!over && hasCom() && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — التركيز ممكن يكون أكثر عليها`, "pa-hot") : ""}
+    ${!over && NT() ? ROW("nt", "🌙", "ليلة الامتحان — مراجعة شاملة", `${pl(ntOrd().length, "محطة")} · اللي انسأل + المرشحات + المفاتيح + أسئلة سريعة — ${ntDone()}/${ntOrd().length} خلصت`, "pa-hot") : ""}
     ${!over && AN() ? ROW("anat", "📡", "رادار الامتحان", `شلون يسألون، ووين تتركز الأسئلة، ومرشحات كل محاضرة — من ${pl(AN().n ? AN().n.all || 0 : 0, "سؤال")} سنوات`, "pa-hot") : ""}
     ${!over && IK() ? ROW("ikh", "🔑", "إذا إجاك… شنو تختار", `${pl(ikN(), "قاعدة")} من كل الملازم: الكلمة اللي تدلّك بالسؤال ← الجواب ← شلون تحفظه`) : ""}
     ${td ? todayBlock(td, x, P) : ""}
@@ -570,6 +577,8 @@ function studyTab() {
     <h3 class="pa-h"><span>لكل المختبرات</span></h3>
     <div class="pa-list">
       ${AN() ? ROW("anat", "📡", "رادار الامتحان", "خلاصة كل محاضرة ومرشحاتها وزوايا أسئلتها — من أسئلة السنوات") : ""}
+      ${NT() ? ROW("nt", "🌙", "ليلة الامتحان — مراجعة شاملة", "محطة لكل محاضرة بترتيب وزنها بالامتحان، وبالأخير امتحان أخير 40 سؤال") : ""}
+      ${NT() && NT().hy ? ROW("nthy", "⚡", "High yield MCQ points", "نقاط الـ MCQ من كل الملازم حرفياً — مقسّمة حسب النوع") : ""}
       ${IK() ? ROW("ikh", "🔑", "إذا إجاك… شنو تختار", "الكلمة اللي تدلّك بالسؤال ← الجواب حرفياً من الملزمة ← شلون تحفظه") : ""}
       ${!hasCom() ? "" : ROW("com", "⭐", "Commons", `الحالات الشائعة (${nC + D.items.filter((it) => !it.s && it._h).length})${PAST(D).length ? ` + ${pl(PAST(D).length, "سؤال")} سنوات` : ""}`)}
       ${ROW("cmp", "⚖️", "قارن وميّز", `${pl(nT, "جدول")} من الملازم + «هاي لو هاي؟»`)}
@@ -820,7 +829,7 @@ const anSort = (L) => { const y = st(D.id).mq || {}, r = (q) => (y[q.id] === 0 ?
 const AS = (c) => ((AN() || {}).src || {})[c] || c;
 const ANG = { cl: "صنف", moa: "آلية", u: "استعمال", ae: "جانبي", ci: "ممنوع", ix: "تداخل", d: "تعريف", x: "نقاط", f: "قانون", e: "مثال", tr: "فخ" };
 const ANGL = { use: "الاستعمال", concept: "المفهوم", moa: "الآلية", ae: "الأعراض الجانبية", cls: "التعرّف على الدوا", ci: "مضاد الاستطباب", ix: "التداخلات", anti: "الترياق" };
-const ANR = { a: "نفس البطاقة انسألت من زاوية ثانية", w: "كلمة قوية بالملزمة", h: "محاضرة تنسأل بأغلب الامتحانات", o: "ماكو عليها دليل، وهي بمادة امتحانكم" };
+const ANR = { a: "نفس البطاقة انسألت من زاوية ثانية", w: "كلمة قوية بالملزمة", h: "محاضرة تنسأل بأغلب الامتحانات", o: "ماكو عليها دليل، وهي بمادة امتحانكم", g: "المصادر العالمية تسأل عنها كثير" };
 const anDots = (e) => { const A = AN(), E = e || []; return `<span class="an-dots" role="img" aria-label="${E.length} من ${A.ord.length} امتحانات">${A.ord.map((c) => `<i class="${E.includes(c) ? "on" : ""}"></i>`).join("")}</span>`; };
 const anHide = () => `<label class="switch an-sw"><input type="checkbox" id="an-hd"><i></i><span>خبّي الأسطر — تذكّرها وبعدين اضغط السطر</span></label>`;
 const anLine = (e, x, more = "") => `<li class="${e[3] === "q" ? "q" : "c"}"><div><button type="button" class="zb-n" data-go="zi:${esc(x.it.id)}" dir="ltr">${esc(x.it.n)}${x.l ? ` · ${esc(x.l)}` : ""}</button><div class="zb-v px-ans" dir="ltr">${rich(x.t)}</div>
@@ -955,6 +964,92 @@ function ikLecView(k, back = ikHome) {
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="ikl:${esc(S[i - 1].k)}">→ ${esc(S[i - 1].a)}</button>` : "<span></span>"}${i < S.length - 1 ? `<button type="button" class="pa-link" data-go="ikl:${esc(S[i + 1].k)}">${esc(S[i + 1].a)} ←</button>` : ""}</div>`, back);
   const sh = $("#ik-sh", R); if (sh) sh.onchange = (e) => { const o = $(".ik-l", R); if (o) o.classList.toggle("px-hide", !e.target.checked); };
   bindGo(R, here);
+}
+
+/* ---------- 🌙 «ليلة الامتحان» — مراجعة شاملة ومرشحات (حسن 27/12: «مراجعة شاملة للمادة… معتمدة على اسئلة السنوات وتحليلك… وتوافق دراسة ال mcq» — م26 وافق، أصغر تجربة: الأدوية، مراجعة 31/12)
+   D.nt = {v, q: {<محاضرة الرادار>: [أرقام MCQ]}} (أسئلة «بنمط المصادر العالمية» src "in" — نص جديد من عندنا وجوابه سطر الملزمة حرفياً بـ x، م16).
+   محطة لكل محاضرة بترتيب وزن قسمها بالامتحان (an.sec.p) ثم الأكثر انسأل: 🔁 اللي انسأل (ln) · 🎯 المرشحات (an.C) · 🔑 المفاتيح (ik) · ✍️ أسئلة سريعة (السنوات + nt).
+   الغلط يرجع بـ«راجع غلطك»، والختام امتحان أخير 40 سؤال بوزن الأقسام (60 دقيقة). كله بالتلفون (ntd · NFK)، ولا قراءة زايدة. */
+const NT = () => (TH() && D.nt && D.nt.q && AN() ? D.nt : null);
+const ntL = (k) => (AN() ? AN().L.find((l) => l.k === k) : null);
+const ntOrd = () => { const A = AN(); if (!A) return []; const S = A.sec || {}, si = (s) => D.topics.findIndex((t) => t.k === s);
+  return A.L.map((l, i) => [l, i]).sort((a, b) => ((S[b[0].s] || {}).p || 0) - ((S[a[0].s] || {}).p || 0) || si(a[0].s) - si(b[0].s) || (b[0].q || 0) - (a[0].q || 0) || a[1] - b[1]).map((z) => z[0]); };
+const ntDone = () => { const y = st(D.id).ntd || {}; return ntOrd().filter((l) => y[l.k]).length; };
+const ntQs = (k) => { const l = ntL(k); if (!l) return []; const m = new Map(); [...mqIds(l.mq), ...mqIds((NT().q || {})[k])].forEach((q) => m.set(q.id, q)); return [...m.values()]; };
+const ntPick = (k) => { const P = ntQs(k), past = mqPick(P.filter((q) => q.src !== "in"), 2), rest = mqPick(P.filter((q) => !past.includes(q)), 5 - past.length); return shuffle([...past, ...rest]); };
+const ntCs = (k) => ((AN() || {}).C || []).filter((c) => c[0] === k).map((c) => [[c[1], c[2], c[3], "c", c[4]], aLine([c[1], c[2], c[3]])]).filter((z) => z[1]);
+const ntAsk = (l) => (l.ln || []).filter((e) => e[3] === "q").map((e) => [e, aLine(e)]).filter((z) => z[1]);
+function ntHome(back = home) {
+  const O = ntOrd(), y = st(D.id).ntd || {}, nx = O.find((l) => !y[l.k]), here = () => ntHome(back), S = (AN() || {}).sec || {};
+  const W = ntWrongQs().length, done = O.filter((l) => y[l.k]).length, fr = ntRun();
+  view(`${bar("🌙 ليلة الامتحان")}
+    <header class="nt-hero"><p class="pa-kick">مراجعة شاملة · ${pl(O.length, "محطة")}</p><h2>المادة كلها بليلة وحدة</h2>
+      <p class="pa-lede sm">محطة لكل محاضرة، مرتبة حسب وزن قسمها بالامتحان. بكل محطة: <b>اللي انسأل بالسنوات</b> حرفياً من الملزمة، و<b>المرشحات</b> ويا سبب كل وحدة، و<b>مفاتيح «إذا إجاك»</b>، و<b>أسئلة سريعة</b> من السنوات ومن «بنمط المصادر العالمية». المرشح مو توقّع — هو الأقوى دليل.</p>
+      <i class="pa-bar"><u style="width:${O.length ? Math.round((done / O.length) * 100) : 0}%"></u></i><small class="nt-n">${done}/${O.length} محطة خلصت</small></header>
+    <div class="stn-row">${nx ? `<button class="btn primary" data-go="nts:${esc(nx.k)}">${done ? "كمّل" : "ابدي"}: ${esc(nx.a)} ←</button>` : `<button class="btn primary" data-go="ntf">🏁 الامتحان الأخير ←</button>`}</div>
+    <div class="pa-list">
+      ${NT().hy ? ROW("nthy", "⚡", "High yield MCQ points", `${pl(ntHyN(), "نقطة")} من كل الملازم: الدوا الأول · الترياق · الممنوع · أشيع وأخطر عرض · الوحيد والاستثناء · واللي انسأل`) : ""}
+      ${W ? ROW("ntw", "🔁", "راجع غلطك من المحطات", pl(W, "سؤال"), "pa-hot") : ""}
+      ${ROW("ntf", "🌙", fr && fr.at && !fr.done ? "كمّل الامتحان الأخير" : "🏁 الامتحان الأخير — 40 سؤال", "بوزن الأقسام · 60 دقيقة · من السنوات والمرشحات و«بنمط المصادر العالمية»")}
+    </div>
+    ${D.topics.map((t) => { const L = O.filter((l) => l.s === t.k); if (!L.length) return "";
+      return `<section class="an-sec pk-c"${lcv(t.k)}><div class="an-sh"><b dir="ltr">${esc(t.n)}</b><small>${S[t.k] && S[t.k].p ? `~${S[t.k].p}% من أسئلة السنوات` : ""}</small></div>
+        ${L.map((l) => `<button type="button" class="an-ht${y[l.k] ? " nt-ok" : ""}" data-go="nts:${esc(l.k)}"><span><b>${y[l.k] ? "✓ " : ""}${esc(l.a)}</b><small dir="ltr">${esc(l.t)}</small></span><em>${l.q ? pl(l.q, "سؤال") : "ماكو دليل"}</em></button>`).join("")}</section>`; }).join("")}`, back);
+  bindGo(R, here);
+}
+function ntSt(k, back = ntHome) {
+  const O = ntOrd(), i = O.findIndex((l) => l.k === k), l = O[i]; if (!l) return ntHome(back);
+  const here = () => ntSt(k, back), Aq = ntAsk(l), C = ntCs(k), K = (typeof ikR === "function" ? ikR(k) : []).slice(0, 8), Q = ntQs(k), nx = O[i + 1];
+  view(`${bar(`🌙 ${i + 1}/${O.length}`)}
+    <header class="an-lh pk-c"${lcv(l.s)}><p class="pa-kick" dir="ltr">${esc(LK(l.s))} · ${esc(l.t)}</p><h2>${esc(l.a)}</h2><p class="an-g">${l.q ? `${pl(l.q, "سؤال")} سنوات من هالمحاضرة` : "ماكو أسئلة سنوات عليها — ركّز على المرشحات"}</p></header>
+    ${anHide()}
+    ${Aq.length ? `<h3 class="pa-h"><span>🔁 اللي انسأل</span><small>${pl(Aq.length, "سطر")}</small></h3><ol class="an-l">${Aq.map(([e, x]) => anLine(e, x, "")).join("")}</ol>` : ""}
+    ${C.length ? `<h3 class="pa-h"><span>🎯 المرشحات</span><small>${pl(C.length, "نقطة")}</small></h3><ol class="an-l">${C.map(([e, x]) => anLine(e, x, "")).join("")}</ol>` : ""}
+    ${K.length ? `<h3 class="pa-h"><span>🔑 إذا إجاك… شنو تختار</span><small>${pl(K.length, "مفتاح")}</small></h3><ol class="ik-l px-hide">${K.map(ikCard).join("")}</ol>` : ""}
+    <div class="stn-row">${Q.length ? `<button class="btn primary" id="nt-q">✍️ ${pl(Math.min(5, Q.length), "سؤال")} سريع</button>` : ""}<button class="btn" id="nt-ok">${nx ? `✓ خلصت — ${esc(nx.a)} ←` : "✓ خلصت — 🏁 الامتحان الأخير ←"}</button></div>
+    <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="nts:${esc(O[i - 1].k)}">→ ${esc(O[i - 1].a)}</button>` : "<span></span>"}<button type="button" class="pa-link" data-go="nt">كل المحطات</button></div>
+    ${(NT().hy || {})[k] ? `<div class="stn-row"><button class="btn sm" data-go="nthy:${esc(k)}">⚡ High yield مال هالمحاضرة</button></div>` : ""}`, back);
+  const q = $("#nt-q", R); if (q) q.onclick = () => mcqRun(ntPick(k), `🌙 ${l.a}`, here);
+  $("#nt-ok", R).onclick = () => { put(D.id, (y) => { y.ntd = { ...(y.ntd || {}), [k]: Date.now() }; }); nx ? ntSt(nx.k, back) : ntFinal(back); };
+  anBind(here);
+}
+// ⚡ «High yield MCQ points» (حسن 27/12): nt.hy = {محاضرة: [[بطاقة، سطر، بدايته، نوع]]} — السطر من البطاقة حرفياً (aLine، م16)، والنوع q انسأل · d الدوا الأول · a ترياق/عكس · x ممنوع/تجنّب · s أشيع/أخطر عرض · o الوحيد/الاستثناء · c مرشح
+const HYT = { q: "🔁 انسأل", d: "💊 الدوا الأول", a: "🧪 ترياق وعكس", x: "⛔ ممنوع وتجنّب", s: "⚠️ أشيع وأخطر عرض", o: "⭐ الوحيد والاستثناء", c: "🎯 مرشح" };
+const ntHyL = (k) => (((NT() || {}).hy || {})[k] || []).map((e) => [e, aLine(e)]).filter((z) => z[1]);
+const ntHyN = () => ntOrd().reduce((a, l) => a + ntHyL(l.k).length, 0);
+function ntHy(k = "", back = ntHome) {
+  const O = ntOrd().filter((l) => !k || l.k === k), here = () => ntHy(k, back), one = !!k;
+  const row = ([e, x]) => { const y = [...String(e[3])]; return `<li class="hy-i" data-y="${esc(y.join(" "))}"><div><button type="button" class="zb-n" data-go="zi:${esc(x.it.id)}" dir="ltr">${esc(x.it.n)}${x.l ? ` · ${esc(x.l)}` : ""}</button><div class="zb-v px-ans" dir="ltr">${rich(x.t)}</div><small class="hy-t">${y.map((c) => HYT[c]).filter(Boolean).join(" · ")}</small></div></li>`; };
+  const body = O.map((l) => { const L = ntHyL(l.k); if (!L.length) return "";
+    return `${one ? "" : `<h3 class="pa-h pk-c"${lcv(l.s)}><span>${esc(l.a)}</span><small dir="ltr">${esc(l.t)}</small></h3>`}<ol class="an-l hy-l">${L.map(row).join("")}</ol>`; }).join("");
+  const l1 = one ? ntL(k) : null;
+  view(`${bar(one ? `⚡ ${l1 ? l1.a : ""}` : "⚡ High yield MCQ points")}
+    <p class="pa-lede sm">النقاط اللي تنسأل بالـ MCQ من كل الملازم — <b>حرفياً من الملزمة</b>، ومقسّمة حسب نوع السؤال اللي تجاوبه. اختار نوع، واضغط اسم البطاقة تفتحها كاملة.</p>
+    <nav class="hy-f pk-jump" aria-label="النوع"><button type="button" class="on" data-hy="">الكل</button>${Object.entries(HYT).map(([c, t]) => `<button type="button" data-hy="${c}">${t}</button>`).join("")}</nav>
+    ${anHide()}${body || `<div class="empty"><p>ماكو نقاط هنا.</p></div>`}`, back);
+  $$("[data-hy]", R).forEach((b) => (b.onclick = () => { const c = b.dataset.hy; $$("[data-hy]", R).forEach((x) => x.classList.toggle("on", x === b));
+    $$(".hy-i", R).forEach((li) => { li.hidden = !!c && !li.dataset.y.split(" ").includes(c); });
+    $$(".hy-l", R).forEach((ol) => { const h = ol.previousElementSibling; const any = [...ol.children].some((li) => !li.hidden); ol.hidden = !any; if (h && h.classList.contains("pa-h")) h.hidden = !any; }); }));
+  anBind(here);
+}
+const ntWrongQs = () => { const y = st(D.id).mq || {}, ids = new Set(ntOrd().flatMap((l) => ntQs(l.k).map((q) => q.id))); return MQ().filter((q) => ids.has(q.id) && y[q.id] === 0); };
+const ntWrong = (back = ntHome) => { const L = ntWrongQs(); return L.length ? mcqRun(shuffle(L).slice(0, 25), "🔁 غلطك من المحطات", back) : toast("ماكو غلط — عاشت إيدك 👏"); };
+const NFK = () => `${MK(D.id)}.nt`, NFN = 40, NFM = 60;
+const ntRun = () => { try { return JSON.parse(localStorage.getItem(NFK()) || "null"); } catch { return null; } };
+function ntFinal(back = ntHome) {   // 🏁 40 سؤال بوزن الأقسام من: المرشحات (cq) + المحطات + الأكثر تكراراً — اللي غلطت بيها وما شفتها أول (mqPick)
+  const by = Object.fromEntries(MQ().map((q) => [q.id, q])), A = AN() || {}, S = A.sec || {};
+  let run = ntRun();
+  if (!run || run.done || !Array.isArray(run.ids) || (run.at && Date.now() - run.at > NFM * 6e4 + 36e5)) {
+    const pool = new Map(); [...mqIds(A.cq || []), ...ntOrd().flatMap((l) => ntQs(l.k)), ...mqRep()].forEach((q) => q && pool.set(q.id, q));
+    const P = [...pool.values()], W = D.topics.map((t) => [t.k, (S[t.k] || {}).p || +t.w || 0]), tot = W.reduce((a, [, w]) => a + w, 0) || 1, ids = [];
+    W.forEach(([k, w]) => mqPick(P.filter((q) => q.t === k), Math.round((w / tot) * NFN)).forEach((q) => ids.push(q.id)));
+    mqPick(P.filter((q) => !ids.includes(q.id)), Math.max(0, NFN - ids.length)).forEach((q) => ids.push(q.id));
+    run = { at: Date.now(), ids: shuffle(ids.slice(0, NFN)), picks: {}, done: false };
+  }
+  const save = (p) => { run.picks = p || run.picks; try { localStorage.setItem(NFK(), JSON.stringify(run)); } catch {} };
+  save();
+  mcqRun(run.ids.map((id) => by[id]).filter(Boolean), `🏁 الامتحان الأخير · ${run.ids.length} سؤال`, back, { exam: true, until: run.at + NFM * 6e4, picks: run.picks, save,
+    onEnd: () => { run.done = true; save(); } });
 }
 
 /* ---------- ⭐ المهم بس (Commons) ---------- */

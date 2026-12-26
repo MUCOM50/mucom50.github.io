@@ -285,6 +285,14 @@ if PX:
                     except Exception: return False
                 if isinstance(IK, dict) and _j(IK, 120000) and _okIk(IK): doc["ik"] = IK; print(f"🔑 إذا إجاك: {sum(len(v) for v in IK['L'].values())} قاعدة")
                 else: print("🔑 «إذا إجاك» مو سليم — ما انكتب (باقي الخانة انكتب)")
+            # 🌙 «ليلة الامتحان» (📚 الدراسة 27/12): nt = {v, q: {<محاضرة الرادار>: [أرقام أسئلة MCQ]}, hy: {<محاضرة>: [[بطاقة، سطر، بدايته، نوع]]}} — أسئلة المحطة السريعة (الرقم لازم موجود بـ mcq) و⚡ High yield MCQ points
+            NT = PX.get("nt")
+            if NT is not None and "an" in doc:
+                AK2, MI2 = {l["k"] for l in doc["an"]["L"]}, {q["id"] for q in doc.get("mcq", [])}
+                ok = isinstance(NT, dict) and isinstance(NT.get("q"), dict) and set(NT["q"]) <= AK2 and all(isinstance(v, list) and len(v) <= 40 and set(v) <= MI2 for v in NT["q"].values()) \
+                    and isinstance(NT.get("hy", {}), dict) and set(NT.get("hy", {})) <= AK2 and all(isinstance(v, list) and len(v) <= 20 and all(isinstance(e, list) and len(e) == 4 and e[0] in IDS and isinstance(e[1], int) and 0 < e[1] < 80 and _s(e[2], 40) and _re.match(r"^[qdaxsoc]{1,2}$", str(e[3])) for e in v) for v in NT.get("hy", {}).values())   # ⚡ High yield: [بطاقة، سطر، بدايته، نوع]
+                if ok and _j(NT, 60000): doc["nt"] = NT; print(f"🌙 ليلة الامتحان: {len(NT['q'])} محطة")
+                else: print("🌙 «ليلة الامتحان» مو سليمة — ما انكتبت (باقي الخانة انكتب)")
         if len(json.dumps(doc, ensure_ascii=False)) > 900000: print("🔬 تمرين الأمراض كبير جداً — ما انكتب")
         else:
             old = db.document(f"qbank/_px_{pid}").get().to_dict() or {}   # 📚 ملفات الطلاب واختيار القفل (xf · crc) يبقون من استيراد لاستيراد

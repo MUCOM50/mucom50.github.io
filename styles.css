@@ -6501,6 +6501,14 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 .pxapp .an-why{display:block;margin-top:5px;direction:rtl;text-align:right;font-size:.76rem;font-weight:800;line-height:1.65;color:var(--pa-acct)}
 .pxapp .an-l>li.q .an-why{color:color-mix(in srgb,var(--tc-rev) 82%,#000)}
 @media (prefers-color-scheme:dark){.pxapp .an-l>li.q .an-why{color:color-mix(in srgb,var(--tc-rev) 55%,#fff)}}
+/* 🌙 «ليلة الامتحان» (📚 الدراسة 27/12, pathx.js ntHome/ntSt) */
+.pxapp .nt-hero{margin:4px 0 12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--pa-acc) 10%,var(--card)),var(--card))}
+.pxapp .nt-hero h2{margin:2px 0 6px;font-size:1.3rem;line-height:1.35}.pxapp .nt-hero .pa-bar{margin-top:10px}
+.pxapp .nt-n{display:block;margin-top:5px;font-size:.78rem;font-weight:800;color:var(--muted)}
+.pxapp .an-ht.nt-ok b{color:var(--ok-t)}
+.pxapp .hy-f{display:flex;gap:6px;overflow-x:auto;margin:6px 0 10px;padding-bottom:4px}.pxapp .hy-f button{flex:none;min-height:38px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:.8rem;font-weight:800;white-space:nowrap}
+.pxapp .hy-f button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pxapp .hy-t{display:block;margin-top:3px;font-size:.74rem;font-weight:800;color:var(--pa-acct)}
 /* 🔑 «إذا إجاك… شنو تختار» (📚 الدراسة 26/12, pathx.js ikHome/ikLecView): الدلالة إنگليزي بسطر لحاله، و«اختار» والسطر الحرفي، و«شلون تحفظها» عربي بسطر لحاله */
 .pxapp .ik-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:6px 0 10px;font-size:.84rem;color:var(--muted)}.pxapp .ik-top b{font-size:1.05rem;color:var(--ink)}
 .pxapp .ik-l{margin:6px 0 0;padding:0;list-style:none}
