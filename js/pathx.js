@@ -787,7 +787,7 @@ async function zbView(k, back = home) {
       <div class="px-lrnh"><h2>🧈 زبدة <bdi dir="ltr">${esc(LT(t))}</bdi></h2><p class="zb-s">${L.length ? `شنو أحفظ من الأخير — أهم ${pl(L.length, "سطر")}${ask ? "، واللي إجا بأسئلة السنوات أول" : ""}. هاي البداية، والامتحان من الملزمة كلها.` : ""}</p>
         ${L.length ? `<label class="switch"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأسطر — تذكّرها وبعدين اضغط السطر</span></label>` : ""}</div>
       ${T.length > 1 ? `<nav class="pk-jump zb-tabs" aria-label="الأقسام">${T.map((q) => `<button type="button" data-zk="${esc(q.k)}" class="${q.k === k ? "on" : ""}" ${q.k === k ? `aria-current="page"` : ""} dir="ltr">${esc(LT(q))}</button>`).join("")}</nav>` : ""}
-      <div id="pk-lrn">${L.length ? ZB.list(L) : `<div class="empty"><p>${isOff() ? "📶 الزبدة تحتاج نت أول مرة، وبعدها تبقى بتلفونك." : "🕓 زبدة هذا القسم بعدها دا تتجهّز."}</p></div>`}</div>
+      <div id="pk-lrn">${L.length ? ZB.list(L, D) : `<div class="empty"><p>${isOff() ? "📶 الزبدة تحتاج نت أول مرة، وبعدها تبقى بتلفونك." : "🕓 زبدة هذا القسم بعدها دا تتجهّز."}</p></div>`}</div>
       ${L.length ? `<p class="stn-note">الأسطر من بطاقات القسم حرفياً — اضغط اسم البطاقة تفتحها كاملة. الاختيار: الأسطر اللي جاوبت أسئلة السنوات من ملفاتكم أول، وبعدها اللي عليها أسئلة بنفس نمطها.</p>` : ""}
       ${nx ? `<div class="pa-pn"><span></span><button type="button" class="pa-link" data-zk="${esc(nx.k)}">زبدة ${esc(LT(nx))} ←</button></div>` : ""}`, back);
     const h = $("#pk-hd", R); if (h) h.onchange = (e) => $("#pk-lrn", R).classList.toggle("px-hide", e.target.checked);

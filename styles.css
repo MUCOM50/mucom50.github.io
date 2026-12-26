@@ -4945,6 +4945,13 @@ html[data-skin=norvixo] .trl-go>span{filter:grayscale(1)}
 .zb-s{margin:0;font-size:.86rem;line-height:1.7;color:var(--muted)}
 .zb-p>li{padding:13px 0;border-top-color:var(--line)}.zb-p>li:first-child{border-top:0}
 .zb-p .zb-v{color:var(--ink)}.zb-p .zb-h1{color:var(--zb-s)}
+/* 🔁 السؤال نفسه تحت «إجت بأسئلة السنوات» (27/12): مسكّر، ينفتح بدوسة */
+.zb-qd{margin-top:3px}.zb-qd>summary{cursor:pointer;list-style:none;display:inline-block;min-height:38px;padding:9px 0 4px;text-decoration:underline dotted;text-underline-offset:3px}.zb-qd>summary::-webkit-details-marker{display:none}
+.zb-qs{margin:2px 0 4px;padding:0;list-style:none;display:grid;gap:6px}
+.zb-qs li{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--zb-s) 8%,transparent);border:1px solid color-mix(in srgb,var(--zb-s) 22%,transparent)}
+.zb-qq{margin:0 0 4px;font-size:.86rem;line-height:1.55;color:var(--ink);text-align:left;white-space:pre-line}
+.zb-qa{margin:0;font-size:.84rem;font-weight:800;color:var(--ok-t);text-align:left}
+.zb-qs small{display:block;margin-top:3px;font-size:.72rem;color:var(--muted)}
 .zb-n{position:relative;display:block;max-width:100%;margin:0 0 2px;padding:0;border:0;background:none;color:var(--zb-s);font:inherit;font-size:.8rem;font-weight:800;line-height:1.4;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 @media (prefers-color-scheme:light){html[data-skin=babylon] :is(.zb-go,.zb,.zb-p){--zb-b:#F0D592;--zb-i:#523A06;--zb-c:#FBEFCF;--zb-l:#DCC486;--zb-x:#2E2210;--zb-m:#654E1D;--zb-s:#74520F}}
 @media (prefers-color-scheme:dark){.zb-go,.zb,.zb-p{--zb-b:rgba(250,204,21,.16);--zb-i:#F8DE8E;--zb-c:rgba(250,204,21,.07);--zb-l:rgba(250,204,21,.22);--zb-x:#F6EFD9;--zb-m:#D2C391;--zb-s:#F2CF63;--zb-si:#2A2005}}

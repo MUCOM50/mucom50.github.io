@@ -2728,9 +2728,10 @@ def zb_trial():
     d = lambda n: (datetime.now(BG) + timedelta(days=n)).strftime("%Y-%m-%d")
     D0 = th_trial(d(0), d(1)); D0["id"] = "tz1"; D0["plan"] = [[d(0), ["ta"]], [d(1), ["tb"]]]; D0.pop("plans"); D0["topics"] = D0["topics"][:2]; D0["topics"][0]["n"] = "Trial alpha long section name"
     for t in D0["topics"]: t.pop("more", None); t.pop("sq", None)
+    D0["mcq"] = [{"id": "zq1", "t": "ta", "q": "Trial past question one?", "o": ["Trial right one", "Trial wrong one"], "a": 0, "src": "ty", "n": "1"}]; D0["mps"] = {"ty": {"n": "Trial exam Y"}}
     k = lambda n, p, h=0: json.dumps([n, p] + ([h] if h else []))
     Z = {"v": 5, "ok": 1, "items": {
-        "a1": {"z": "الـ Trial drug a1 يسد الـ Trial MoA، ويا Trial trap.", "k": [k(3, "Trial use a1 one", 2), k(2, "Trial MoA a1."), k(5, "An old line that changed")]},
+        "a1": {"z": "الـ Trial drug a1 يسد الـ Trial MoA، ويا Trial trap.", "k": [k(3, "Trial use a1 one", 2), k(2, "Trial MoA a1."), k(5, "An old line that changed")], "q": {"zq1": 3, "gone9": 3}},
         "a2": {"k": [k(4, "Trial use a2 two", 1)]}, "a3": {"z": "الـ Trial point a3 هو الأساس هنا.", "k": [k(0, "Trial drug a3", 3), k(1, "Trial definition a3.")]}, "b1": {"z": "الـ Trial MoA b1 أول شي.", "k": [k(2, "Trial MoA b1.")]}},
         "top": {"ta": [json.dumps(x) for x in (["a2", 4, "Trial use a2 two", 3], ["a1", 2, "Trial MoA a1."], ["a1", 6, "Changed line"], ["a4", 5, "Trial point a4"], ["a3", 0, "Trial drug a3", 2])], "tb": [json.dumps(["b1", 2, "Trial MoA b1."])]}}
     return D0, Z
@@ -2757,11 +2758,14 @@ def j_zbda(B, ctx):
         if p.js(f"[...document.querySelectorAll('{A} .zb-go')].some((b) => {{ const r = b.getBoundingClientRect(); return r.height > 40 || r.left < 0 || r.right > innerWidth; }})"): raise TrialError(f"زر 🧈 مكسور أو برّا الشاشة بعرض {w}")
     k = p.js(f"[...document.querySelector('{C('a1')} > .eli-row').children].map((x) => x.className.split(' ')[0]).join(' ')")
     if k != "spk-go trl-go eli-go zb-go pt-go": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
-    p.click(C("a1") + " .zb-go", "🧈 الزبدة"); p.wait(f"document.querySelectorAll('{C('a1')} .zb .zb-l li').length === 2", 4, "بطاقة الزبدة: سطرين (الثالث تبدّل نصه بالمحتوى فما يطلع)")
+    p.click(C("a1") + " .zb-go", "🧈 الزبدة"); p.wait(f"document.querySelectorAll('{C('a1')} .zb .zb-l > li').length === 2", 4, "بطاقة الزبدة: سطرين (الثالث تبدّل نصه بالمحتوى فما يطلع)")
     t = p.text(C("a1") + " .zb") or ""
     if [x for x in ("من الأخير", "Trial use a1 one", "Trial MoA a1.", "×2", "حرفياً", "غلط؟") if x not in t] or "old line" in t or t.index("Trial use a1 one") > t.index("Trial MoA a1."): raise TrialError(f"بطاقة الزبدة ناقصة أو مو بترتيبها: {t[:220]}")
     if not p.js(f"[...document.querySelectorAll('{C('a1')} .zb-v')].every((v) => document.querySelector('{C('a1')} .pk-f:not(.zb *)') && [...document.querySelectorAll('{C('a1')} .pk-f')].some((f) => f.textContent.includes(v.textContent))) && !document.querySelector('{C('a1')} .zb-z')"): raise TrialError("أسطر الزبدة مو نفس أسطر البطاقة، أو رجعت الجملة المخلوطة")
     if p.js(f"(async () => (await import('/js/speak.js')).parts(document.querySelector('{C('a1')}')).some((x) => x.r && x.r.startContainer.parentElement.closest('.zb')))()"): raise TrialError("🔊 دا يقرا الزبدة ويا البطاقة (تنقرا مرتين)")
+    # 🔁 السؤال نفسه تحت «إجت بأسئلة السنوات» (حسن 27/12): مسكّر أول، وينفتح بدوسة، حرفي ويا جوابه ومصدره (والسؤال اللي مو بالمحتوى ما يطلع)
+    qd = p.js(f"(() => {{ const d = document.querySelectorAll('{C('a1')} .zb .zb-qd'); if (d.length !== 1 || d[0].open) return null; d[0].querySelector('summary').click(); return [d[0].open, d[0].querySelectorAll('.zb-qs li').length, d[0].textContent]; }})()")
+    if not qd or not qd[0] or qd[1] != 1 or not all(w in qd[2] for w in ("Trial past question one?", "✓ Trial right one", "Trial exam Y", "شوف السؤال")): raise TrialError(f"السؤال تحت «إجت بأسئلة السنوات» ما طلع صح: {qd}")
     p.no_scroll("بطاقة 🧈"); p.shot("zb_card"); p.click(C("a1") + " .zb-go", "🧈 يسد")
     if p.js(f"!!document.querySelector('{C('a1')} .zb') || document.querySelector('{C('a1')} .zb-go').classList.contains('on')"): raise TrialError("الدوسة الثانية ما سدت الزبدة")
     p.click(C("a1") + " .zb-go", "🧈"); p.wait(f"(document.querySelector('{C('a1')} > .eli-row') || {{}}).nextElementSibling.classList.contains('zb')", 4, "بطاقة 🧈 مو تحت الصف"); p.click(C("a1") + " .zb-x", "✕")
@@ -2775,18 +2779,18 @@ def j_zbda(B, ctx):
     if p.js(f"[...document.querySelectorAll('{A} #pk-lrn .zb-go, {A} #pk-lrn .zb')].some((b) => b.offsetParent)"): raise TrialError("🧈 بان ويا «خبّي الأجوبة» (لازم يختفي مثل 🧒 و🌐)")
     hide("false")
     # 📄 زبدة القسم
-    go(p, "lab:ta"); p.wait(f"document.querySelector('{A} #pk-zb')", 8, "«زبدة القسم» مو بصفحة القسم"); p.click(f"{A} #pk-zb", "🧈 زبدة القسم"); p.wait(f"document.querySelectorAll('{A} .zb-p li').length === 4", 8, "زبدة القسم: 4 أسطر (الخامس تبدّل)")
+    go(p, "lab:ta"); p.wait(f"document.querySelector('{A} #pk-zb')", 8, "«زبدة القسم» مو بصفحة القسم"); p.click(f"{A} #pk-zb", "🧈 زبدة القسم"); p.wait(f"document.querySelectorAll('{A} .zb-p > li').length === 4", 8, "زبدة القسم: 4 أسطر (الخامس تبدّل)")
     t = p.text(f"{A} #pxk") or ""
     if [x for x in ("شنو أحفظ من الأخير", "Trial use a2 two", "×3", "الملزمة كلها", "Trial drug a4") if x not in t] or "مختبر" in t or "راح تجي" in t or not (t.index("Trial use a2 two") < t.index("Trial MoA a1.") < t.index("Trial point a4")): raise TrialError(f"صفحة زبدة القسم: {t[:260]}")
     p.no_scroll("زبدة القسم"); p.shot("zb_sec"); hide("true"); p.pump(0.3)
-    if p.js(f"document.querySelectorAll('{A} .zb-p li:nth-child(4) .zb-v').length"): raise TrialError("سطر العنوان انكتب مرتين بزبدة القسم")
+    if p.js(f"document.querySelectorAll('{A} .zb-p > li:nth-child(4) .zb-v').length"): raise TrialError("سطر العنوان انكتب مرتين بزبدة القسم")
     if "blur" not in blur(f"{A} .zb-p .zb-v") or "blur" in blur(f"{A} .zb-p .zb-n"): raise TrialError("الإخفاء: السطر يختفي واسم البطاقة يبقى")
     p.shot("zb_hide"); hide("false")
-    p.js(f"document.querySelector('{A} .zb-p li:nth-child(3) .zb-n').scrollIntoView({{ block: 'center' }}); 1"); p.pump(0.2); y0 = p.js(f"document.querySelector('{A} #pxk').scrollTop")
-    p.click(f"{A} .zb-p li:nth-child(3) .zb-n", "اسم البطاقة"); p.wait(f"document.querySelector('{C('a4')}')", 6, "البطاقة ما انفتحت"); p.pump(0.5)
+    p.js(f"document.querySelector('{A} .zb-p > li:nth-child(3) .zb-n').scrollIntoView({{ block: 'center' }}); 1"); p.pump(0.2); y0 = p.js(f"document.querySelector('{A} #pxk').scrollTop")
+    p.click(f"{A} .zb-p > li:nth-child(3) .zb-n", "اسم البطاقة"); p.wait(f"document.querySelector('{C('a4')}')", 6, "البطاقة ما انفتحت"); p.pump(0.5)
     r = p.js(f"(() => {{ const r = document.querySelector('{C('a4')}').getBoundingClientRect(); return [Math.round(r.top), innerHeight]; }})()")
     if not -5 <= r[0] <= r[1] * 0.6: raise TrialError(f"البطاقة انفتحت بس مو بمكانها ({r})")
-    p.click(f"{A} .stn-back", "رجوع"); p.wait(f"document.querySelectorAll('{A} .zb-p li').length === 4", 6, "الرجوع ما رجع للزبدة"); p.pump(0.4)
+    p.click(f"{A} .stn-back", "رجوع"); p.wait(f"document.querySelectorAll('{A} .zb-p > li').length === 4", 6, "الرجوع ما رجع للزبدة"); p.pump(0.4)
     if abs(p.js(f"document.querySelector('{A} #pxk').scrollTop") - y0) > 8: raise TrialError("الرجوع من البطاقة ما رجع لنفس المكان")
     # 🔓 بلا قفل (حسن 27/12): القسم الثاني ينفتح بيوم الدراسة هم
     if "🔒" in (p.text(f"{A} .zb-tabs") or ""): raise TrialError("القفل انشال: ولا 🔒 بأقسام الزبدة")
@@ -2794,7 +2798,7 @@ def j_zbda(B, ctx):
     if rd() != ["qbank/_eli_zb.px.tz1"]: raise TrialError(f"قراءات الزبدة لازم وحدة: {rd()}")
     if len(p.ai_calls) != n0: raise TrialError("الزبدة راحت للذكاء الاصطناعي من التلفون")
     # بدون نت: الذاكرة تنمسح (تحديث الصفحة) والمحفوظ بالتلفون يفتح
-    p.offline(True); p.js("window.dispatchEvent(new Event('offline')); 1"); p.js("(async () => { (await import('/js/trl.js')).forget(); return 1; })()"); go(p, "zb:ta"); p.wait(f"document.querySelectorAll('{A} .zb-p li').length === 4", 8, "الزبدة ما فتحت بدون نت")
+    p.offline(True); p.js("window.dispatchEvent(new Event('offline')); 1"); p.js("(async () => { (await import('/js/trl.js')).forget(); return 1; })()"); go(p, "zb:ta"); p.wait(f"document.querySelectorAll('{A} .zb-p > li').length === 4", 8, "الزبدة ما فتحت بدون نت")
     p.offline(False); p.js("window.dispatchEvent(new Event('online')); 1")
     # العملي (مو mcq): ولا زر
     seed(p, "qbank/_px_tr9", {**PX_TRIAL, "id": "tr9"}); pub(p, {"eliq": {"zb~px~tz1": 5, "zb~px~tr9": 5}}); p.js("(async () => { (await import('/js/pathx.js')).open('tr9', 'learn:' + 'cell'); return 1; })()"); p.wait(f"document.querySelector('{A} .pk-it')", 10, "خانة العملي ما انفتحت")

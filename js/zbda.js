@@ -22,22 +22,30 @@ export const prefetch = async (ids) => { for (const id of ids || []) if (has(id)
 const linesOf = (it) => [...FL().flatMap(([f, l]) => (it[f] ? (Array.isArray(it[f]) ? it[f] : [it[f]]).map((x) => [l, String(x)]) : [])), ...(it.q || []).filter((q) => Array.isArray(q) && q.length >= 3).map((q) => [q[0], `${q[1]} ${q[2]}`])];
 const rows = (it, K) => { const L = linesOf(it), at = (n) => (n ? (L[n - 1] || [])[1] : it.n);   // 0 = العنوان نفسه جواب («شنو من هالصنف؟»)
   return (K || []).map((x) => { try { return typeof x === "string" ? JSON.parse(x) : x; } catch { return null; } }).filter((x) => x && String(at(x[0]) || "").startsWith(x[1])).map(([n, , h]) => ({ n, t: at(n), h: h || 0 })); };
+// 🔁 الأسئلة نفسها (حسن 27/12: «من نكول اجه باسئلة السنوات غير لازم نذكر السؤال»): المخزون q = {رقم سؤال: رقم سطر} ← السؤال من D.mcq حرفياً (م16)
+let MQ = null;
+const qsOf = (D, id, n) => { const x = ((peek(G(D)) || {}).items || {})[id], Q = (x && x.q) || {}; if (!MQ || MQ.D !== D) MQ = { D, m: new Map((D.mcq || []).map((q) => [String(q.id), q])) };
+  return Object.keys(Q).filter((k) => Q[k] === n).map((k) => MQ.m.get(k)).filter(Boolean); };
+const srcN = (D, q) => ((D.mps || {})[q.src] || {}).n || "";
+const QS = (D, qs) => (qs && qs.length ? `<ol class="zb-qs" data-noeli>${qs.map((q) => `<li><p class="zb-qq" dir="ltr">${esc(q.q)}</p><p class="zb-qa px-ans" dir="ltr">✓ ${esc((q.o || [])[q.a] ?? "")}</p>${srcN(D, q) ? `<small>${esc(srcN(D, q))}</small>` : ""}</li>`).join("")}</ol>` : "");
 export function of(D, it) {   // زبدة البطاقة (من اللي بالذاكرة)، أو null
   const d = peek(G(D)), x = d && d.items && d.items[it.id]; if (!x) return null;
-  const R = rows(it, x.k); return R.length ? { R } : null;   // الجملة (z) ما تطلع — حسن 24/12: «ما يعجبني تداخل العربي والإنگليزي»
+  const R = rows(it, x.k).map((r) => ({ ...r, qs: qsOf(D, it.id, r.n) })); return R.length ? { R } : null;   // الجملة (z) ما تطلع — حسن 24/12: «ما يعجبني تداخل العربي والإنگليزي»
 }
 export function top(D, k) {   // أهم أسطر القسم: [{it, n, t, h}]
   const d = peek(G(D)), by = new Map(D.items.map((it) => [it.id, it]));
-  return ((d && d.top && d.top[k]) || []).map((s) => { try { const [id, ...x] = JSON.parse(s), it = by.get(id), r = it && rows(it, [x])[0]; return r ? { it, ...r } : null; } catch { return null; } }).filter(Boolean);
+  return ((d && d.top && d.top[k]) || []).map((s) => { try { const [id, ...x] = JSON.parse(s), it = by.get(id), r = it && rows(it, [x])[0]; return r ? { it, ...r, qs: qsOf(D, id, r.n) } : null; } catch { return null; } }).filter(Boolean);
 }
 
-const BADGE = (h, n = 1) => (h ? `<small class="zb-h1">🔁 إجت بأسئلة السنوات${h > 1 ? ` <bdi dir="ltr">×${h}</bdi>` : ""}${n ? "" : " — العنوان نفسه جواب"}</small>` : "");
+const BADGE = (h, n = 1, D = null, qs = null) => { if (!h && !(qs && qs.length)) return "";
+  const t = `🔁 إجت بأسئلة السنوات${h > 1 ? ` <bdi dir="ltr">×${h}</bdi>` : ""}${n ? "" : " — العنوان نفسه جواب"}`;
+  return qs && qs.length ? `<details class="zb-qd"><summary class="zb-h1">${t} · شوف ${qs.length > 1 ? "الأسئلة" : "السؤال"}</summary>${QS(D, qs)}</details>` : `<small class="zb-h1">${t}</small>`; };
 // الزر: الجاهز بالذاكرة = البطاقات اللي إلها زبدة بس؛ بعده ما وصل = البطاقات بـ 3 أسطر أو أكثر (كلها إلها)
 export const pill = (D, it) => (on(D) && (peek(G(D)) ? of(D, it) : linesOf(it).length >= 3) ? `<button type="button" class="zb-go" aria-expanded="false"><span aria-hidden="true">🧈</span>الزبدة وشنو أحفظ</button>` : "");
 // بصف 🔊 🌐 🧒 مال البطاقة (trl.js extra)
 export const addTo = (row, D, it) => { if (it && !row.querySelector(":scope > .zb-go")) row.insertAdjacentHTML("beforeend", pill(D, it)); };
 const cardHTML = (D, it, x) => `<div class="zb-hd"><b class="zb-t">🧈 من الأخير</b><button type="button" class="zb-x" aria-label="سد الزبدة">✕</button></div>
-    ${x.R.length ? `<ol class="zb-l">${x.R.map((r) => `<li><div><div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>${BADGE(r.h, r.n)}</div></li>`).join("")}</ol>` : ""}
+    ${x.R.length ? `<ol class="zb-l">${x.R.map((r) => `<li><div><div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>${BADGE(r.h, r.n, D, r.qs)}</div></li>`).join("")}</ol>` : ""}
     <div class="zb-f"><span>الأسطر من البطاقة حرفياً. ابدي بيهن، والباقي بالبطاقة.</span>${flagHTML("eli", G(D), it.id, x.R.map((r) => r.t).join(" ‖ "))}</div>`;
 export async function toggle(b, D, it) {   // دوسة تفتح ودوسة تسد — والبطاقة تحتها تبقى مثل ما هي
   const art = b.closest("article"), h = art && art.querySelector(":scope > .eli-row"); if (!h || !it) return;
@@ -49,4 +57,4 @@ export async function toggle(b, D, it) {   // دوسة تفتح ودوسة تس�
   el.innerHTML = x ? cardHTML(D, it, x) : `<p class="zb-u">${peek(G(D)) ? "هاي البطاقة قصيرة — كلها زبدة 🙂" : "📶 الزبدة تحتاج نت أول مرة، وبعدها تبقى بتلفونك."}</p>`;
 }
 // صفحة القسم: السطر ينقرا (أو ينضغط إذا «خبّي الأسطر»)، واسم البطاقة يفتحها
-export const list = (L) => `<ol class="zb-l zb-p">${L.map((r) => `<li><div><button type="button" class="zb-n" data-go="zi:${esc(r.it.id)}" dir="ltr">${esc(r.it.n)}</button>${r.n ? `<div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>` : ""}${BADGE(r.h, r.n)}</div></li>`).join("")}</ol>`;
+export const list = (L, D = null) => `<ol class="zb-l zb-p">${L.map((r) => `<li><div><button type="button" class="zb-n" data-go="zi:${esc(r.it.id)}" dir="ltr">${esc(r.it.n)}</button>${r.n ? `<div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>` : ""}${BADGE(r.h, r.n, D, r.qs)}</div></li>`).join("")}</ol>`;
