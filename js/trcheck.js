@@ -1,24 +1,22 @@
 // 🌐 «ترجملي» — تعليمات الترجمة + الفحص (حسن 23/12: «زر للترجمة مع الحفاظ على المصطلحات الانجليزية»)
 // ملف بلا ولا import: نفسه يشتغل بالتلفون (trl.js) وبالتجهيز الليلي (aiprep.py ← trtool.mjs) — القاعدة بمكان واحد.
 //  • segs: النص (بطاقة، قسم، سؤال، جدول) ← أسطر مرقّمة. السطر اللي كله مصطلحات ما يترجم (يبقى مثل ما هو).
-//  • المصطلح الأكيد ينحاط بـ *…* بالطلب حتى ينّسخ مثل ما هو (م16).
-//  • check: كل سطر لحاله — ولا كلمة إنگليزية مو بالسطر، ولا مصطلح أكيد ضايع أو متبدّل، ولا رقم زايد أو ناقص،
+//  • المصطلح الأكيد ينحاط بـ *…* بالطلب حتى ينترجم بمقابله العربي الطبي بالضبط (عربي خالص، 26/12).
+//  • check: كل سطر لحاله — ولا حرف إنگليزي، ولا رقم زايد أو ناقص،
 //    ولا نفي أو تقييد (usually، only، except…) أو اتجاه (↑/↓، inhibit/stimulate) ضايع. اللي ما يعبر يطلع بنصه الإنگليزي، مو بترجمته.
-export const TV = 1;   // نسخة القواعد (تغيير بالتعليمات أو التقطيع = رقم أعلى)
+export const TV = 2;   // نسخة القواعد (تغيير بالتعليمات أو التقطيع = رقم أعلى) · 2 = عربي خالص (حسن 26/12: «الترجمة سويها عربية خالصة بدون اي مصطلح انجليزي» — استثناء م16 بجدول الدستور)
 
 export const TSYS = `You are «🌐 ترجملي» inside MUCOM 50, the study platform of 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
-The students' handouts and exams are in English. A student opens the translation to understand the English sentence itself. Translate each numbered line into clear Iraqi Arabic and KEEP every medical and scientific term in English. This is a translation, not an explanation: same meaning, same amount of information, nothing added, nothing left out.
+The students' handouts and exams are in English. A student opens the translation to understand the English sentence itself. Translate each numbered line COMPLETELY into clear Iraqi Arabic: the translation must not contain a single English (Latin) letter — not even for the terms. This is a translation, not an explanation: same meaning, same amount of information, nothing added, nothing left out.
 
 RULES
-1. TERM FIDELITY. Text between *stars* is a term: copy it exactly in English (without the stars), never translate it, never shorten it, never swap it for a synonym or a «similar» word. Terms without stars also stay in English: drug names and classes, diseases, symptoms and signs, organisms, cells, enzymes, receptors, mediators, hormones, tests, stains, mechanisms, abbreviations, units and symbols. Never write an English word that is not in that line or in its card title.
-2. Only the ordinary words become Arabic: verbs, connectors, common adjectives and everyday nouns. Join them to the terms naturally: الـ receptor، بالـ liver، للـ patients.
-3. Qualifiers keep their exact strength: usually = عادةً · often = غالباً · most = أغلب · some = بعض · sometimes = أحياناً · may/can = ممكن · rarely = نادراً · always = دائماً · only = بس · except = ما عدا · mainly = بشكل رئيسي · not/no = ما/مو/ماكو · never = أبداً ما · without = بدون · at least = على الأقل · more than = أكثر من · less than = أقل من · before = قبل · after = بعد · first = أول.
-4. The direction never flips: increase = يزيد · decrease/reduce = يقلل · inhibit = يثبّط · block = يحجب · prevent = يمنع · stimulate = يحفّز · activate = ينشّط. Arrows (→ ↑ ↓) stay as they are.
-5. Every number, dose, range and percentage stays exactly the same, in digits 0-9.
-6. A hard term may get ONE very short Arabic meaning in parentheses right after it, only if you are certain of its exact meaning in this sentence: tinnitus (طنين الأذن). Never for drug names or abbreviations, and never instead of the term.
-7. Natural clear Iraqi — short, no jokes, no examples, no advice, and not stiff Modern Standard Arabic: يستعمل (not يُستخدم) · عنده/عدها (not يمتلك) · يصير (not يحدث) · لمن (not عندما) · اللي (not الذي/التي) · هذا يخلي / فيصير (not مما يؤدي إلى). «by» = بـ / عن طريق. reversible = يرجع, irreversible = ما يرجع (never انعكاسي). Re-read each line: one wrong letter can change a verb (ينقل ≠ ينقلب).
+1. EVERY WORD IN ARABIC, TERMS TOO. Text between *stars* is a term: translate it with its exact standard Arabic medical equivalent, the one Arabic medical dictionaries use (receptor = مستقبل · platelets = الصفائح الدموية · asthma = الربو · inflammation = الالتهاب · enzyme = إنزيم · liver = الكبد · bronchospasm = تشنج القصبات · hypertension = ارتفاع ضغط الدم · tinnitus = طنين الأذن). Never a vaguer, wider or «similar» word and never another concept: basic ≠ simple · acidic ≠ acid-fast · agonist (ناهض) ≠ antagonist (مضاد) · inhibitor = مثبط · blocker = حاصر. Drug names, organisms and brand names: write them in Arabic letters as they are pronounced (aspirin = أسبرين · propranolol = بروبرانولول · E. coli = إي كولاي). Abbreviations: in Arabic letters as pronounced (COX-1 = كوكس-1 · ACE = إيه سي إي · GABA = گابا · NSAIDs = مضادات الالتهاب غير الستيرويدية). Units in Arabic: mg = ملغم · ml = مل · kg = كغم · mmHg = ملم زئبق. Greek letters in Arabic: α = ألفا · β = بيتا · γ = گاما. If a term has no known Arabic name, write it in Arabic letters as it is pronounced — never in English letters.
+2. Qualifiers keep their exact strength: usually = عادةً · often = غالباً · most = أغلب · some = بعض · sometimes = أحياناً · may/can = ممكن · rarely = نادراً · always = دائماً · only = بس · except = ما عدا · mainly = بشكل رئيسي · not/no = ما/مو/ماكو · never = أبداً ما · without = بدون · at least = على الأقل · more than = أكثر من · less than = أقل من · before = قبل · after = بعد · first = أول.
+3. The direction never flips: increase = يزيد · decrease/reduce = يقلل · inhibit = يثبّط · block = يحجب · prevent = يمنع · stimulate = يحفّز · activate = ينشّط. Arrows (→ ↑ ↓) stay as they are.
+4. Every number, dose, range and percentage stays exactly the same, in digits 0-9.
+5. Natural clear Iraqi — short, no jokes, no examples, no advice, and not stiff Modern Standard Arabic: يستعمل (not يُستخدم) · عنده/عدها (not يمتلك) · يصير (not يحدث) · لمن (not عندما) · اللي (not الذي/التي) · هذا يخلي / فيصير (not مما يؤدي إلى). «by» = بـ / عن طريق. reversible = يرجع, irreversible = ما يرجع (never انعكاسي). Re-read each line: one wrong letter can change a verb (ينقل ≠ ينقلب) or a term (مثبطات ≠ مبطات).
 
-INPUT: each item starts with «### ITEM <id>», then its context and title, then numbered lines. Words in [brackets] at the start of a line are its heading, for context only: do not write them.
+INPUT: each item starts with «### ITEM <id>», then its context and title, then numbered lines. Words in [brackets] at the start of a line are its heading, for context only: do not write them. The last lines may be only a heading (a field, a table column or a row name, often a drug name): translate them too.
 OUTPUT: JSON only: {"<id>": {"<line number>": "<translation of that line>", ...}, ...} with every item and every numbered line, nothing else.
 
 EXAMPLE
@@ -29,7 +27,7 @@ Title: Aspirin
 2. [MoA] The effect usually lasts for the lifetime of the *platelet* (7–10 days)
 3. [Side effects] *Tinnitus*; may cause *bronchospasm* in patients with *asthma*
 4. [Notes] Not given to children with viral infections, except in special cases
-{"a": {"1": "يثبّط الـ COX-1 بالـ platelets تثبيط ما يرجع (irreversibly)", "2": "التأثير عادةً يبقى طول عمر الـ platelet (7–10 أيام)", "3": "tinnitus (طنين الأذن)؛ وممكن يسبب bronchospasm عند المرضى اللي عدهم asthma", "4": "ما ينطي للأطفال اللي عدهم viral infections، ما عدا بحالات خاصة"}}`;
+{"a": {"1": "يثبّط إنزيم كوكس-1 بالصفائح الدموية تثبيط ما يرجع", "2": "التأثير عادةً يبقى طول عمر الصفيحة الدموية (7–10 أيام)", "3": "طنين الأذن؛ وممكن يسبب تشنج القصبات عند المرضى اللي عدهم ربو", "4": "ما ينطي للأطفال اللي عدهم التهابات فيروسية، ما عدا بحالات خاصة"}}`;
 
 // المراجعة (بالليل): المسودة + ملاحظات الفحص ← النسخة النهائية
 export const RSYS = `${TSYS}
@@ -37,13 +35,13 @@ export const RSYS = `${TSYS}
 REVIEW MODE: each item now has its numbered source lines, and under each line the DRAFT translation; some lines also have a «CHECK» note from an automatic program (a missing number, a word that is not in the line, a lost term or qualifier). For every line:
 (1) fix what the CHECK note says;
 (2) compare the draft with the source yourself: same facts, same direction (increase/decrease, inhibit/stimulate, before/after), same negation, same qualifiers, the right thing acts on the right thing; nothing added, nothing dropped;
-(3) terms in English exactly as written, everything else in natural clear Iraqi.
+(3) everything in natural clear Iraqi Arabic with no English letter at all; every term with its exact Arabic medical equivalent (not a vaguer or similar word).
 Return the final translation of EVERY numbered line (unchanged if it is already right), in the same JSON shape.`;
 
 // التدقيق الأخير (aiprep.py): النموذج الأقوى يقرا الأصل والترجمة ويرجّع الأسطر الغلط بس — طلب واحد لعشرات البطاقات
 export const ASYS = `${TSYS}
 
-AUDIT MODE: each item has its numbered source lines, and under each line the TRANSLATION that students will read before their exam. Most lines are right. Find only the lines that would mislead a student: changed or reversed meaning, a wrong verb or a typo that makes another word (ينقلب instead of ينقل), wrong direction, negation, qualifier or number, the wrong thing acting on the wrong thing, a wrong Arabic meaning for a term, something added or missing, or Arabic that cannot be understood. Do not report style or taste.
+AUDIT MODE: each item has its numbered source lines, and under each line the TRANSLATION that students will read before their exam. Most lines are right. Find only the lines that would mislead a student: changed or reversed meaning, a wrong verb or a typo that makes another word (ينقلب instead of ينقل), wrong direction, negation, qualifier or number, the wrong thing acting on the wrong thing, a term translated with a wrong, vaguer or different Arabic word, an English word left in the line, something added or missing, or Arabic that cannot be understood. Do not report style or taste.
 OUTPUT for this mode: JSON only, with the wrong lines only: {"<id>": {"<line number>": "<corrected translation, following all RULES>"}}. If everything is right return {}.`;
 
 /* ---------- الكلمات العادية (تنترجم) — الباقي يعتبر مصطلح ---------- */
@@ -114,7 +112,7 @@ const EN = (v) => (v.match(/[A-Za-z]/g) || []).length, share = (v) => { const L 
 const words = (v) => (v.toLowerCase().match(WORD) || []).filter((w) => /[a-z]/.test(w));
 const inT = (v) => new Set(spans(v).flatMap(([a, b]) => words(v.slice(a, b))));   // كلمات داخل المصطلحات
 const hard = (v) => { const S = inT(v); return words(v).filter((w) => isOrd(w) && !WEAK.has(w) && !S.has(w)); };   // كلمات عادية تنترجم
-const needs = (v) => EN(v) >= 3 && share(v) <= 0.25 && (hard(v).length > 0 || words(v).length > 8);
+const needs = (v) => EN(v) >= 3 && share(v) <= 0.25;   // عربي خالص: حتى السطر اللي كله مصطلحات ينترجم
 function split(v) {   // «; » و • برّا الأقواس
   const O = []; let d = 0, a = 0;
   for (let i = 0; i < v.length; i++) {
@@ -143,7 +141,7 @@ export function segs(text) {
   if (L.length > 2 && L.slice(1).every((x) => x.includes(" | "))) {   // جدول: العنوان، الأعمدة، الصفوف
     const H = L[1].split(" | ").map(clip); add("", 0, L[0], { t: 1 });
     L.slice(2).forEach((r) => { const c = r.split(" | ").map(clip); c.slice(1).forEach((v, j) => { if (v && !/^[—–-]$/.test(v)) add(c[0], j, v, { h: H[j + 1] || "" }); }); });
-    return O;
+    return labs(O);
   }
   L.forEach((ln, i) => {
     let [l, v] = lab(ln);
@@ -152,6 +150,16 @@ export function segs(text) {
     if (!i && !l && L.length > 1 && v.length <= 110) return add("", 0, v, { t: 1 });
     split(v).forEach((x, b) => add(l, b, x));
   });
+  return labs(O);
+}
+// عربي خالص (26/12): العناوين (حقل البطاقة، عمود الجدول، اسم الصف) هم تنترجم — المعروفة من LBL، والباقي أسطر بآخر القائمة (lab: 1)
+export const LBL = { definition: "التعريف", class: "الصنف", moa: "آلية العمل", mechanism: "آلية العمل", "mechanism of action": "آلية العمل", uses: "الاستعمالات", "therapeutic uses": "الاستعمالات العلاجية", "clinical uses": "الاستعمالات السريرية",
+  "adverse effects": "الأعراض الجانبية", "side effects": "الأعراض الجانبية", contraindications: "موانع الاستعمال", interactions: "التداخلات الدوائية", "drug interactions": "التداخلات الدوائية", formula: "المعادلة", "key points": "النقاط المهمة", example: "مثال", examples: "أمثلة",
+  notes: "ملاحظات", note: "ملاحظة", pharmacokinetics: "الحرائك الدوائية", toxicity: "السمية", "image/case": "الوصف", q: "السؤال", question: "السؤال", explanation: "الشرح", "model answer": "الجواب", "correct answer": "الجواب الصح", answer: "الجواب", cause: "السبب", gross: "الشكل العياني", microscopic: "الشكل المجهري", drug: "الدوا", drugs: "الأدوية", effect: "التأثير", effects: "التأثيرات", feature: "الميزة", features: "الميزات" };
+const labKey = (l) => String(l || "").replace(/^([A-Ha-h1-9])\)$/, "").trim();
+function labs(O) {
+  const seen = new Set();
+  for (const s of O.slice()) for (const l of [s.l, s.h]) { const k = labKey(l); if (k && EN(k) >= 2 && !AR.test(k) && !LBL[k.toLowerCase()] && !seen.has(k)) { seen.add(k); O.push({ l: "", b: 0, v: k, need: true, lab: 1 }); } }
   return O;
 }
 // نص الطلب لعنصر واحد (الأسطر اللي تحتاج ترجمة بس، بأرقامها)
@@ -243,29 +251,20 @@ export function line(s, o, title = "") {
   const src = nos(s.v), all = [title, s.l, s.h].filter(Boolean).map(nos).join(" , ") + " , " + src, A = atoms(all), low = new Map(A.map((a) => [a.toLowerCase(), a]));
   v = spell(v, low);
   const out = nos(v), OA = atoms(out), oset = new Set(OA.map((a) => sing(a.toLowerCase())));
-  const alien = [...new Set(OA.filter((a) => /[A-Za-z\u0370-\u03FF]/.test(a) && !low.has(a.toLowerCase())))];
-  if (alien.length) no("alien", `not written in this line: ${alien.join(", ")} — use only the English words of the line`);
-  else {
-    const Sq = seq(all), bad = (out.match(RUN) || []).map((r) => r.trim()).filter((r) => { const q = seq(r).map((x) => x.a); return q.length > 1 && q.some((x) => /[a-z\u0370-\u03FF]/.test(x)) && !inSeq(q, Sq); });
-    if (bad.length) no("phrase", `«${bad.slice(0, 3).join("», «")}» is not written like this in the line — copy the line's own phrase`);
-  }
-  // المصطلح الأكيد موجود كامل ومثل ما هو
-  const Oq = seq(out), lost = musts(src).filter((x) => !(x.all ? inSeq(x.q, Oq) : x.q.every((y) => oset.has(y)))).map((x) => x.t);
-  if (lost.length) no("keep", `keep in English exactly: ${[...new Set(lost)].slice(0, 6).join(", ")}`);
-  const TS = inT(src), U = [...new Set(words(src).filter((w) => w.length > 4 && !TS.has(w) && !w.split(PARTS).every((x) => x.length < 3 || isOrd(x))))], gone = U.filter((w) => !w.split(PARTS).some((x) => oset.has(sing(x))));
-  if (U.length > 1 && gone.length / U.length > 0.5) no("unk", `these look like terms, keep them in English: ${gone.slice(0, 6).join(", ")}`);
-  const N0 = nums(src), N1 = nums(out), W = new Set((src.toLowerCase().match(/[a-z]+/g) || []).filter((w) => NUMW[w]).map((w) => String(NUMW[w]))), NA = nums(all);
+  const en = [...new Set(OA.filter((a) => /[A-Za-z\u0370-\u03FF]/.test(a)))];
+  if (en.length) no("en", `no English letters at all — write these in Arabic too (the exact Arabic medical term, or in Arabic letters as pronounced): ${en.slice(0, 6).join(", ")}`);
+  const N0 = nums(src.replace(/[A-Za-z\u0370-\u03FF]+\d+[+⁺⁻²³]*|\d+(?=[A-Za-z\u0370-\u03FF])/g, " ")), N1 = nums(out), W = new Set((src.toLowerCase().match(/[a-z]+/g) || []).filter((w) => NUMW[w]).map((w) => String(NUMW[w]))), NA = nums(all);
   const m = [...N0].filter((n) => !N1.has(n)), p = [...N1].filter((n) => !NA.has(n) && !W.has(n));
   if (m.length) no("num-", `missing number(s): ${m.join(", ")} — keep them as digits`);
   if (p.length) no("num+", `number(s) not in the line: ${p.join(", ")}`);
   for (const [a, b, w] of Q) if (a.test(src) && !b.test(out)) no("q", w);
   if (LOWX.test(src) && !/قل|نقص|خفض|نخفض|انخف|نخفاض|نزل|أقل|اقل|أوطأ|اوطأ|أدنى|واطي|lower/i.test(out)) no("q", "keep «lower» (يقلل / أقل)");
   if (/\b(?:is|are|be|been|was|were)\s(?:\w+\s)?\w+(?:ed|en|wn)\sby\b/i.test(src) && AR.test(out) && !new RegExp(`${W1}[وف]?ب|عن طريق|بواسطة|من |حسب|خلال|ويا|\\bby\\b|(?:ها|ه|هم|هن)${W2}`).test(out)) no("q", "«by» is lost: say بـ / عن طريق (check the verb too: ينقل ≠ ينقلب)");   // «تثبطها الـ…» (مبني للمعلوم) صح
-  if (ODDL.test(v)) no("odd", "letters of another language slipped in — only Arabic and the line's English");
+  if (ODDL.test(v)) no("odd", "letters of another language slipped in — Arabic only");
   if (slip(v)) no("slip", `«${slip(v)}» is a misspelled or wrong Arabic word — write the correct one`);
   if (/reversib/i.test(src) && /[إا]نعكاس/.test(out)) no("q", "reversible = يرجع, irreversible = ما يرجع (انعكاسي is a wrong word here)");
-  if (!AR.test(out) && hard(s.v).length >= 3) no("ar", "translate the ordinary words into clear Iraqi Arabic");   // عبارة قصيرة ممكن تكون اسم (Thick ascending limb)
-  if (out.length > src.length * 2.4 + 60) no("long", "too long: translate only, add nothing");
+  if (!AR.test(out)) no("ar", "translate the line into clear Iraqi Arabic");
+  if (out.length > src.length * 3 + 80) no("long", "too long: translate only, add nothing");
   return { v, why, code };
 }
 // العنصر كله: t = سطر لكل segs (فارغ = ما يحتاج ترجمة، أو ترجمته ما عبرت) · bad = { رقم: [ملاحظات] }

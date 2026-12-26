@@ -1,6 +1,6 @@
 // Service worker: يخزن واجهة التطبيق (كل الملفات — المنصة تفتح بدون نت)، ويستقبل الإشعارات (FCM) إذا مفعّلة
 // 📴 بدون نت: كل ملفات JS بـ SHELL (sitecheck يتأكد إن ماكو ملف ناقص)، وصور العملي (data/) تنحفظ بـ OFF وتتحدّث بالخلفية
-const CACHE = "mucom50-v466";
+const CACHE = "mucom50-v467";
 const XCACHE = "mucom50-xo-v1"; // خطوط Google ومكتبة Firebase: نخزنها حتى Hx50 تنفتح بدون نت
 const OFF = "mucom50-off-v1"; // 📴 محتوى الدراسة الثقيل (صور العملي وملفاته): يبقى بين التحديثات
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/"; // نفس FB_VER بـ data.js — نخزن المكتبة حتى المنصة تفتح بدون نت حتى لو المخزن انمسح

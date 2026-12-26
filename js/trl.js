@@ -1,5 +1,5 @@
 // 🌐 «ترجملي» (🏛️ المنصة، حسن 23/12: «زر للترجمة مع الحفاظ على المصطلحات الانجليزية قرب زر اشرحلي ببساطة» — م26 أصغر تجربة:
-//    بوضع الامتحان بس، مراجعة 23/1). يترجم نفس الكلام سطر سطر للعراقي، والمصطلحات تبقى إنگليزي مثل ما هي (م16).
+//    بوضع الامتحان بس، مراجعة 23/1). يترجم نفس الكلام سطر سطر للعراقي — من 26/12 عربي خالص حتى المصطلحات (حسن: «بدون اي مصطلح انجليزي»؛ استثناء م16).
 //  • مكانه: بصف 🧒 («.eli-row»)، قبله — بمراقب خاص بهذا الملف، وما يشتغل إلا داخل الخانة (SCOPE). يختفي وين يختفي 🧒.
 //  • الجاهز للدفعة أول (aiprep.py بالليل ← qbank/_eli_tr.px.<id>): قراءة وحدة لكل مادة، تنحفظ بالتلفون (IndexedDB) وتفتح فوراً وبدون نت.
 //    مادة ما تجهّزت (ماكو رقمها بـ config/public.eliq) = ولا قراءة.
@@ -84,22 +84,23 @@ async function make(req, text, C, onWait) {
 }
 
 /* ---------- الشكل ---------- */
-const NAME = { "image/case": "الوصف", q: "السؤال", explanation: "الشرح", "model answer": "الجواب" };
 // «A → B» بسطر عربي لازم يصير ← (وإلا يقرا بالعكس)؛ اللي بين كلمتين إنگليزي (جوّه bdi) يبقى
 export const rtl = (t) => bidiHTML(t).split(/(<bdi[\s\S]*?<\/bdi>)/).map((x, i) => (i % 2 ? x : x.replace(/[→←]/g, (c) => (c === "→" ? "←" : "→")))).join("");
-const lbl = (l) => { const t = NAME[l.toLowerCase()] || l.replace(/^([A-Ha-h1-9])\)$/, "$1"); return `<b class="trl-l"><bdi>${esc(t)}</bdi>${/[)\]:؟?]$/.test(t) ? "" : ":"}</b>`; };
+const lbl = (l, C, M) => { const t = C.LBL[l.toLowerCase()] || M[l] || l.replace(/^([A-Ha-h1-9])\)$/, "$1"); return `<b class="trl-l"><bdi>${esc(t)}</bdi>${/[)\]:؟?]$/.test(t) ? "" : ":"}</b>`; };
 function bodyHTML(text, r, C) {
-  const G = []; let ti = "";
-  C.segs(text).forEach((s, i) => {
+  const G = [], SG = C.segs(text), M = {}; let ti = "";
+  SG.forEach((s, i) => { if (s.lab && r.t[i]) M[s.v] = r.t[i]; });   // عناوين مترجمة (عربي خالص)
+  SG.forEach((s, i) => {
     const t = r.t[i] || "";
+    if (s.lab) return;
     if (s.t) { if (AR.test(t)) ti = t; return; }
     let g = G[G.length - 1]; if (!g || g.l !== s.l) G.push((g = { l: s.l, B: [] }));
     let b = g.B[g.B.length - 1]; if (!b || b.b !== s.b || b.h !== (s.h || "")) g.B.push((b = { b: s.b, h: s.h || "", P: [] }));
     b.P.push(t ? rtl(t) : AR.test(s.v) ? bidiHTML(s.v) : `<bdi dir="ltr"${s.need ? ` class="trl-en"` : ""}>${esc(s.v)}</bdi>`);
   });
-  const one = (b) => (b.h ? `<span class="trl-h"><bdi>${esc(b.h)}</bdi>:</span> ` : "") + b.P.join(" ");
+  const one = (b) => (b.h ? `<span class="trl-h"><bdi>${esc(C.LBL[b.h.toLowerCase()] || M[b.h] || b.h)}</bdi>:</span> ` : "") + b.P.join(" ");
   return (ti ? `<p class="trl-t">${rtl(ti)}</p>` : "") + G.map((g) => {
-    const head = g.l ? lbl(g.l) + " " : "";
+    const head = g.l ? lbl(g.l, C, M) + " " : "";
     return g.B.length === 1 ? `<p class="trl-p">${head}${one(g.B[0])}</p>` : `<div class="trl-p">${head}<ul>${g.B.map((b) => `<li>${one(b)}</li>`).join("")}</ul></div>`;
   }).join("");
 }
@@ -112,7 +113,7 @@ const MSG = {
   nokey: "الترجمة مو مفعّلة بعد — بلّغ الممثلية.",
   emg: "⏸️ الذكاء الاصطناعي موقوف مؤقتاً بسبب ضغط على المنصة — الترجمة الجاهزة تبقى تفتح، والجديدة جرّبها بعد شوية.",
   empty: "ماكو كلام هنا يترجم.",
-  weak: "ما طلعت ترجمة مضبوطة (المصطلحات أو الأرقام ما طابقت النص) — اقرا النص الأصلي أو جرّب 🧒."
+  weak: "ما طلعت ترجمة مضبوطة (الأرقام أو المعنى ما طابق النص) — اقرا النص الأصلي أو جرّب 🧒."
 };
 async function fill(card, req, force = false) {
   const b = card.querySelector(".trl-b"), ft = card.querySelector(".trl-ft"), tok = (card._tok = {}), live = () => card._tok === tok && card.isConnected;
@@ -121,10 +122,10 @@ async function fill(card, req, force = false) {
   try {
     const r = await translate(req, { force, onWait: ({ ms }) => { if (live()) b.innerHTML = WAIT(`⏳ ضغط على الذكاء الاصطناعي — دورك بعد ~${Math.max(1, Math.round(ms / 1000))} ثانية…`); } });
     clearTimeout(w); if (!live()) return;
-    if (r.none) { b.innerHTML = `<p class="trl-p">كله مصطلحات — ماكو كلام عادي يترجم. إذا تريد معناها دوس 🧒.</p>`; return; }
+    if (r.none) { b.innerHTML = `<p class="trl-p">ماكو كلام إنگليزي يترجم هنا.</p>`; return; }
     b.innerHTML = bodyHTML(req.text, r, await checker()); ft.hidden = false;
     const i = String(req.id || "").indexOf(":");
-    ft.innerHTML = `<small>${r.miss ? `<b>${r.miss === 1 ? "سطر بقى بالإنگليزي — ترجمته ما عبرت الفحص" : `${r.miss === 2 ? "سطرين بقوا" : `${r.miss} أسطر بقت`} بالإنگليزي — ترجمتهم ما عبرت الفحص`}</b>` : `<b class="ok">✓ المصطلحات والأرقام مثل ما بالنص</b>`}${r.pre ? `⚡ ترجمة جاهزة${r.rev ? " وتراجعت" : ""} (ذكاء اصطناعي)` : "✨ ذكاء اصطناعي"} — إذا تختلف ويا الملزمة، الملزمة أصح</small>
+    ft.innerHTML = `<small>${r.miss ? `<b>${r.miss === 1 ? "سطر بقى بالإنگليزي — ترجمته ما عبرت الفحص" : `${r.miss === 2 ? "سطرين بقوا" : `${r.miss} أسطر بقت`} بالإنگليزي — ترجمتهم ما عبرت الفحص`}</b>` : `<b class="ok">✓ الأرقام والنفي والاتجاه مثل ما بالنص</b>`}${r.pre ? `⚡ ترجمة جاهزة${r.rev ? " وتراجعت" : ""} (ذكاء اصطناعي)` : "✨ ذكاء اصطناعي"} — إذا تختلف ويا الملزمة، الملزمة أصح</small>
       <span>${r.pre ? flagHTML("eli", "tr." + req.id.slice(0, i), req.id.slice(i + 1), req.text) : `<button type="button" class="trl-re">🔄 ترجمة ثانية</button>`}</span>`;
   } catch (e) {
     clearTimeout(w); if (!live()) return;
