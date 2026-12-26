@@ -22,7 +22,8 @@ import * as SPK from "./speak.js";
 import * as TRL from "./trl.js";   // 🌐 «ترجملي» جنب 🧒 (أصغر تجربة: الخانة بس — حسن 23/12)
 import * as ZB from "./zbda.js";   // 🧈 «الزبدة» بصف 🧒 + صفحة لكل قسم (أصغر تجربة: الأدوية — حسن 23/12)
 import * as FS from "./fullscreen.js";   // ⛶ «الشاشة الكاملة» (أصغر تجربة: أماكن القراءة)
-import * as NP from "./notepad.js";   // ✏️ «ورقة الملاحظات» من «دفتري» (أصغر تجربة: الخانة ووضع الدراسة)   // 🔊 «اقرالي» جنب 🧒 (أصغر تجربة: الخانة بس)
+import * as NP from "./notepad.js";
+import * as PT from "./pointx.js";   // 🎯 «أشّر واشرح» بصف 🧒 (أصغر تجربة: الخانة — حسن 26/12)   // ✏️ «ورقة الملاحظات» من «دفتري» (أصغر تجربة: الخانة ووضع الدراسة)   // 🔊 «اقرالي» جنب 🧒 (أصغر تجربة: الخانة بس)
 
 const TTL = 30 * 864e5, MEM = new Map(), DAY = 864e5, MASTER = 0.8, SKM = "pathology";
 const CTX = "Pathology practical";
@@ -317,7 +318,7 @@ const EMO = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF
 const plain = (t) => String(t || "").replace(EMO, "");
 function shell() {
   if (APP && APP.isConnected) return;
-  APP = document.createElement("div"); APP.id = "pxapp"; APP.className = "pxapp"; SPK.init(); TRL.init(); ZB.use({ fl: FL, rich }); if (!TRL.extra.length) TRL.extra.push((row) => { const ar = row.parentElement; if (D && ar && ar.matches("article.pk-it[data-id]")) ZB.addTo(row, D, byId(D, ar.dataset.id)); });
+  APP = document.createElement("div"); APP.id = "pxapp"; APP.className = "pxapp"; SPK.init(); TRL.init(); ZB.use({ fl: FL, rich }); if (!TRL.extra.length) TRL.extra.push((row) => { const ar = row.parentElement; if (D && ar && ar.matches("article.pk-it[data-id]")) ZB.addTo(row, D, byId(D, ar.dataset.id)); }); if (!TRL.extra.includes(PT.addTo)) TRL.extra.push(PT.addTo);
   APP.setAttribute("role", "dialog"); APP.setAttribute("aria-modal", "true"); APP.setAttribute("aria-label", "خانة امتحان الأمراض العملي");
   APP.innerHTML = `<main class="stn pxk pa-main" id="pxk"></main>
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
@@ -343,7 +344,7 @@ function reg() { OV = onBack; overlay(OV); }
 function closeApp() { if (!APP) return; if (OV) { CLOSING = true; ovBack(OV); } else teardown(); }
 export function close() { closeApp(); }
 function teardown() {
-  CLOSING = false; OV = null; stopT(); VN++; CUR = null; STK = []; SPK.stop(); NP.hide();
+  CLOSING = false; OV = null; stopT(); VN++; CUR = null; STK = []; SPK.stop(); NP.hide(); PT.stop();
   const a = APP; APP = null; R = null;
   document.body.classList.remove("pxapp-on");
   if (!document.querySelector("#sheet-root.open")) { document.body.classList.remove("locked"); if (!document.body.classList.contains("study-on")) document.documentElement.classList.remove("locked"); }

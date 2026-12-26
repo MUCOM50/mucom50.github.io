@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "pt1", at: "2026-12-26", i: "🎯", t: "🎯 أشّر واشرح — بخانة الامتحان",
+    d: "علگت بكلمة أو جملة؟ تحت كل بطاقة صار زر 🎯: تطلعلك دائرة تحرّكها بإصبعك لأول كلمة ما فاهمها، وبعدين تسحبها لآخر كلمة — ويطلعلك شرح بسيط بالعراقي لهالجزء بالذات.",
+    b: "افتح الخانة", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "ph1"); }, go: async () => { const m = await import("./pathx.js"); m.open("ph1", "study"); } },
   { id: "an1", at: "2026-12-24", i: "🔬", t: "📡 رادار الامتحان — الأدوية",
     d: "بخانة الأدوية صار «رادار الامتحان»: درسنا 357 سؤال سنوات من 12 ملف وربطنا كل سؤال بمحاضرته وسطره بالملزمة. تلگه شلون يسألون ووين تتركز الأسئلة، وصفحة لكل محاضرة بيها الخلاصة حرفياً من الملزمة (🔁 اللي انسأل و🎯 المرشح وليش)، وجدول زوايا السؤال، وأسئلتها الحقيقية، وجولة أسئلة عليها. المرشح مو توقّع — هو أقوى دليل عندنا، والامتحان من الملزمة كلها.",
     b: "افتح الرادار", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "ph1"); }, go: async () => { const m = await import("./pathx.js"); m.open("ph1", "anat"); } },

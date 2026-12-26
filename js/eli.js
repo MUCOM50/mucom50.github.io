@@ -368,10 +368,10 @@ function onSel() { clearTimeout(selT); selT = setTimeout(() => { const x = selNo
 function onScroll() { if (!chip || chip.hidden || rafS) return; rafS = requestAnimationFrame(() => { rafS = 0; const x = selNow(); if (x) chipAt(x.r); else chipOff(); }); }
 
 // لوحة تحت (فوق أي ورقة مفتوحة، بدون ما تسدها)
-export function pop(req) {
+export function pop(req, o = {}) {   // o.src = اللي ينكتب فوگ الشرح بدل النص (🎯 «أشّر واشرح»: الجزء المأشّر بس)
   closePop(true);
   const p = document.createElement("div"); p.id = "eli-pop"; p.className = "eli-pop";
-  p.innerHTML = `<div class="eli-scr"></div><div class="eli-pp" role="dialog" aria-modal="true" aria-label="الشرح المبسّط"><p class="eli-src" dir="auto">${esc(req.text.length > 260 ? req.text.slice(0, 260) + "…" : req.text)}</p>${shell({ own: true })}</div>`;
+  p.innerHTML = `<div class="eli-scr"></div><div class="eli-pp" role="dialog" aria-modal="true" aria-label="الشرح المبسّط"><p class="eli-src" dir="auto">${esc(o.src || (req.text.length > 260 ? req.text.slice(0, 260) + "…" : req.text))}</p>${shell({ own: true })}</div>`;
   document.body.appendChild(p);
   requestAnimationFrame(() => p.classList.add("open"));
   const card = p.querySelector(".eli-card");

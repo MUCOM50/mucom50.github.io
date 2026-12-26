@@ -27,7 +27,7 @@ COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
-    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/trl.js": "trl", "js/trcheck.js": "trl", "js/zbda.js": "zbda", "js/notepad.js": "npad", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/trl.js": "trl", "js/trcheck.js": "trl", "js/zbda.js": "zbda", "js/notepad.js": "npad", "js/pointx.js": "ptx", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/fullscreen.js": "fs", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
@@ -2549,8 +2549,8 @@ def j_trl(B, ctx):
     p.wait(f"document.querySelectorAll('{A} #pk-lrn .pk-it .trl-go').length === 4", 12, "زر 🌐 ما طلع بالبطاقات")
     for w in (360, 390):   # الصف سطر واحد بترتيبه: 🔊 🌐 🧒
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.3); p.no_scroll(f"صف 🌐 {w}px")
-        bad = p.js(f"""[...document.querySelectorAll('{A} .eli-row')].filter((r) => r.offsetParent).map((r) => {{ const k = [...r.children].map((x) => x.className.split(' ')[0]).join(' '), y = [...r.children].map((x) => Math.round(x.getBoundingClientRect().top));
-            return k !== 'spk-go trl-go eli-go' ? k : Math.max(...y) - Math.min(...y) > 3 ? 'سطرين ' + y : ''; }}).filter(Boolean)[0] || ''""")
+        bad = p.js(f"""[...document.querySelectorAll('{A} .eli-row')].filter((r) => r.offsetParent).map((r) => {{ const k = [...r.children].map((x) => x.className.split(' ')[0]).join(' '), y = [...r.children].filter((x) => !x.classList.contains('pt-go')).map((x) => Math.round(x.getBoundingClientRect().top));   // 🎯 يجوز ينزل لسطر ثاني بالتلفون الضيق
+            return k !== 'spk-go trl-go eli-go pt-go' ? k : Math.max(...y) - Math.min(...y) > 3 ? 'سطرين ' + y : ''; }}).filter(Boolean)[0] || ''""")
         if bad: raise TrialError(f"صف 🔊 🌐 🧒 بعرض {w}: {bad}")
     p.shot("trl_row"); n0 = len(p.ai_calls)
     # جاهزة للدفعة: فوراً، بلا ذكاء اصطناعي، وقراءة وحدة
@@ -2611,6 +2611,48 @@ def j_trl(B, ctx):
     if bad: raise TrialError(f"فحص الترجمة: {bad}")
     p.errors("ترجملي")
 
+# 🎯 «أشّر واشرح» (📚 26/12، م26 أصغر تجربة: الخانة): محتوى مخترع
+@journey("ptx", "🎯 «أشّر واشرح» بخانة الامتحان: زر 🎯 بصف 🧒 ← الدائرة تطلع ← تحريكها لكلمة (السهم فوگ الإصبع) = الكلمة تتأشّر ← سحبها لكلمة ثانية = الجزء كله ← شرح 🧒 للجزء بالذات ويا جملته (طلب واحد) ← ✕ يطلّع ← تنسد ويا الخانة ← 360px")
+def j_ptx(B, ctx):
+    p = Page(B, ctx); login(p, "student"); A = "#pxapp"
+    t0 = datetime.now(BG); D0 = th_trial(t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")); D0["id"] = "pt1"; D0.pop("plans", None)
+    D0["items"][0]["moa"] = "Trial drug a1 blocks the trialase pump in the trial cells"
+    seed(p, "qbank/_px_pt1", D0)
+    p.js("(async () => { (await import('/js/pathx.js')).open('pt1', 'learn:ta'); return 1; })()")
+    C = f"{A} #pk-lrn [data-id=a1]"
+    p.wait(f"document.querySelector('{C} .pt-go')", 12, "زر 🎯 ما طلع بصف 🧒")
+    for w in (360, 390):
+        B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.3); p.no_scroll(f"صف 🎯 {w}px")
+    p.js(f"document.querySelector('{C}').scrollIntoView({{block: 'start'}}); document.querySelector('{A} #pxk').scrollTop -= 70; 1"); p.pump(0.3)
+    p.click(f"{C} .pt-go", "🎯 أشّر"); p.wait("document.querySelector('#ptx.on .pt-mk') && document.querySelector('#ptx .pt-msg').textContent.includes('أول كلمة')", 4, "الدائرة ما طلعت")
+    def wpos(word):   # مركز كلمة بالشاشة
+        return p.js(f"""(() => {{ const w = {json.dumps(word)}, it = document.createTreeWalker(document.querySelector('{C}'), NodeFilter.SHOW_TEXT); let n;
+            while ((n = it.nextNode())) {{ const i = n.data.indexOf(w); if (i >= 0) {{ const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + w.length); const q = r.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }} }} return null; }})()""")
+    def drag(to):
+        mk = p.js("(() => { const m = document.querySelector('#ptx .pt-mk').getBoundingClientRect(); return [m.left, m.top]; })()")
+        x, y = mk; tx, ty = to[0], to[1] + 46
+        mv = lambda t, a, b: B.cdp.call("Input.dispatchMouseEvent", {"type": t, "x": a, "y": b, "button": "left", "buttons": 1 if t != "mouseReleased" else 0, "clickCount": 1}, p.sid)
+        mv("mousePressed", x, y)
+        for k in range(1, 9): mv("mouseMoved", x + (tx - x) * k / 8, y + (ty - y) * k / 8); p.pump(0.03)
+        mv("mouseReleased", tx, ty); p.pump(0.3)
+    a = wpos("trialase"); p.js(f"document.querySelector('{A} #pxk').scrollTop += {a[1] if a else 0} - innerHeight / 2; 1"); p.pump(0.3); a = wpos("trialase"); b = wpos("pump")
+    if not a or not b: raise TrialError("كلمات التجربة ما بانت بالبطاقة")
+    drag(a)
+    if not p.js("document.querySelectorAll('#ptx .pt-hl i').length >= 1 && !document.querySelector('#ptx .pt-ex').hidden"): raise TrialError("الكلمة ما تأشّرت بعد ما شلت الدائرة عليها")
+    p.shot("ptx_word"); n0 = len(p.ai_calls)
+    drag(b)
+    p.wait("document.querySelector('#eli-pop .eli-src') && !document.querySelector('#ptx')", 6, "الشرح ما انفتح بعد التأشير")
+    src = p.text("#eli-pop .eli-src") or ""
+    if "trialase pump" not in src or "Trial drug a1 blocks" in src: raise TrialError(f"فوگ الشرح لازم الجزء المأشّر بس: {src}")
+    p.wait(f"{len(p.ai_calls)} > {n0}", 8, "الشرح ما انطلب")
+    if len(p.ai_calls) - n0 != 1 or "does not understand it: «trialase pump»" not in p.ai_posts[-1] or "Sentence: Trial drug a1 blocks the trialase pump" not in p.ai_posts[-1]: raise TrialError("طلب الشرح لازم واحد، بالجزء وجملته")
+    p.shot("ptx_pop"); p.js("document.querySelector('#eli-pop .eli-scr').click(); 1"); p.pump(0.4)
+    p.click(f"{C} .pt-go", "🎯 مرة ثانية"); p.wait("document.querySelector('#ptx.on')", 4, "الدائرة ما طلعت مرة ثانية")
+    p.click("#ptx .pt-x", "✕"); p.wait("!document.querySelector('#ptx')", 4, "✕ ما طلّع من التأشير")
+    p.click(f"{C} .pt-go", "🎯 وبعدين تنسد الخانة"); p.wait("document.querySelector('#ptx.on')", 4, "الدائرة ما طلعت")
+    p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp') && !document.querySelector('#ptx')", 6, "الدائرة بقت بعد ما انسدت الخانة")
+    p.errors("أشّر واشرح")
+
 # 🧈 «الزبدة» (🏛️ المنصة 23/12، م26): محتوى مخترع — الأسطر من البطاقة حرفياً، والجملة من الجاهز
 def zb_trial():
     d = lambda n: (datetime.now(BG) + timedelta(days=n)).strftime("%Y-%m-%d")
@@ -2644,7 +2686,7 @@ def j_zbda(B, ctx):
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.25); p.no_scroll(f"زر 🧈 {w}px")
         if p.js(f"[...document.querySelectorAll('{A} .zb-go')].some((b) => {{ const r = b.getBoundingClientRect(); return r.height > 40 || r.left < 0 || r.right > innerWidth; }})"): raise TrialError(f"زر 🧈 مكسور أو برّا الشاشة بعرض {w}")
     k = p.js(f"[...document.querySelector('{C('a1')} > .eli-row').children].map((x) => x.className.split(' ')[0]).join(' ')")
-    if k != "spk-go trl-go eli-go zb-go": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
+    if k != "spk-go trl-go eli-go zb-go pt-go": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
     p.click(C("a1") + " .zb-go", "🧈 الزبدة"); p.wait(f"document.querySelectorAll('{C('a1')} .zb .zb-l li').length === 2", 4, "بطاقة الزبدة: سطرين (الثالث تبدّل نصه بالمحتوى فما يطلع)")
     t = p.text(C("a1") + " .zb") or ""
     if [x for x in ("من الأخير", "Trial use a1 one", "Trial MoA a1.", "×2", "حرفياً", "غلط؟") if x not in t] or "old line" in t or t.index("Trial use a1 one") > t.index("Trial MoA a1."): raise TrialError(f"بطاقة الزبدة ناقصة أو مو بترتيبها: {t[:220]}")
