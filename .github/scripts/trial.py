@@ -2483,7 +2483,7 @@ def j_ikx(B, ctx):
     R = p.js(f"[...document.querySelectorAll('{A} .ik-r')].map((li) => [li.className, li.querySelector('.ik-c').textContent, li.querySelector('.ik-p').textContent, li.querySelector('.ik-t').textContent, li.querySelector('.ik-m').textContent])")
     if len(R) != 2 or any("WRONG" in r[1] or "NOPICK" in r[1] for r in R): raise TrialError(f"لازم قاعدتين بس (السطر المتبدّل والاختيار اللي مو منه ما يطلعون): {R}")
     if R[0][2] != "use a1 one" or "Trial use a1 one" not in R[0][3] or "q" in R[0][0].split() or "q" not in R[1][0].split(): raise TrialError(f"«اختار» أو السطر الحرفي أو 🔁 غلط: {R}")
-    if any(re.search(r"[A-Za-z]", r[4].split(":", 1)[-1]) for r in R): raise TrialError("«شلون تحفظها» بيها حرف إنگليزي")
+    if not all(re.search(r"[\u0600-\u06FF]", r[4].split(":", 1)[-1]) for r in R): raise TrialError("«شلون تحفظها» فارغة أو بلا كلام عراقي")   # المصطلح إنگليزي (حسن 27/12: «التعريب مرفوض»)
     if p.js(f"getComputedStyle(document.querySelector('{A} .ik-c')).direction") != "ltr" or p.js(f"getComputedStyle(document.querySelector('{A} .ik-m')).direction") != "rtl": raise TrialError("الدلالة لازم LTR والتذكّر RTL (بلا خلط)")
     if "blur" not in p.js(f"getComputedStyle(document.querySelector('{A} .ik-a')).filter"): raise TrialError("الجواب مكشوف قبل الضغط")
     p.js(f"document.querySelector('{A} .ik-a').click(); 1"); p.pump(0.3)
@@ -2658,18 +2658,17 @@ def j_speak(B, ctx):
 
 # 🌐 «ترجملي» (🏛️ المنصة 23/12، م26): محتوى مخترع — «trialolol/trialase» مو أدوية
 TRL_G = "Trialolol usually decreases trialase in platelets by 25%"
-TRL_OK = {TRL_G: "الترايالولول عادةً يقلل الترايالیز بالصفائح الدموية بنسبة 25%", "Not given with trialmycin": "ما ينطي ويا الترايالمايسين",
-          "The effect lasts 7–10 days": "التأثير يبقى 7–10 أيام", "May cause trialemia in children": "ممكن يسبب ترايالیميا عند الأطفال",
-          "Which drug is given first?": "يا دوا ينطي أول؟", "It is given before surgery": "ينطي قبل العملية", "It stops the trial attack": "يوگّف نوبة التجربة", "Blocks trialase in the liver → low trialemia": "يحجب الترايالیز بالكبد → ترايالیميا قليلة",
-          "Trialolol": "ترايالولول", "Trialemia": "ترايالیميا", "Trialosis": "ترايالوسيس", "Trialidine": "ترايالیدين"}
-TRL_BAD = {"The effect lasts 7–10 days": "التأثير يبقى 7–12 يوم", "May cause trialemia in children": "ممكن يسبب trialemia عند الأطفال"}   # رقم غلط · كلمة إنگليزي بقت (عربي خالص — 26/12)
+TRL_OK = {TRL_G: "الـ Trialolol عادةً يقلل الـ trialase بالـ platelets بنسبة 25%", "Not given with trialmycin": "ما ينطي ويا trialmycin",
+          "The effect lasts 7–10 days": "التأثير يبقى 7–10 أيام", "May cause trialemia in children": "ممكن يسبب trialemia عند الأطفال",
+          "Which drug is given first?": "يا دوا ينطي أول؟", "It is given before surgery": "ينطي قبل العملية", "It stops the trial attack": "يوگّف الـ trial attack", "Blocks trialase in the liver → low trialemia": "يحجب الـ trialase بالكبد → trialemia قليلة"}
+TRL_BAD = {"The effect lasts 7–10 days": "التأثير يبقى 7–12 يوم", "May cause trialemia in children": "ممكن يسبب trialosis عند الأطفال"}   # رقم غلط · مصطلح متبدّل
 TRL_NEVER = {"Contraindicated in trialosis with low trialase": "ينطي بالحالات الشديدة"}   # غلط بالمرتين ← السطر يبقى إنگليزي
 def fake_trl(txt):
     again = "rejected by the automatic CHECK" in txt; out = {}
     for n, l in re.findall(r"^(\d+)\. (?:\[[^\]]*\] )?(.*)$", txt, re.M):
         l = l.replace("*", "").strip(); out[n] = TRL_NEVER.get(l) or (None if again else TRL_BAD.get(l)) or TRL_OK.get(l, "تجربة")
     return json.dumps({"x": out}, ensure_ascii=False)
-@journey("trl", "🌐 «ترجملي» بوضع الامتحان: 🔊 🌐 🧒 بسطر واحد (360/390) ← بطاقة جاهزة تطلع فوراً (قراءة وحدة، ولا ذكاء اصطناعي) وعربي خالص بلا ولا حرف إنگليزي (حسن 26/12) ← بطاقة مو جاهزة: كلمة إنگليزي بقت ورقم غلط ينرفضون وينعادون، وتنحفظ ← سطر ما يعبر يبقى إنگليزي ← 🧒 و🌐 سوا وكل وحدة تنسد لحالها ← «خبّي الأجوبة» ← جدول وMCQ ← بدون نت ← برّا الخانة ماكو ← فحص المصطلحات (trcheck)")
+@journey("trl", "🌐 «ترجملي» بوضع الامتحان: 🔊 🌐 🧒 بسطر واحد (360/390) ← بطاقة جاهزة تطلع فوراً (قراءة وحدة، ولا ذكاء اصطناعي) والمصطلحات إنگليزي ← بطاقة مو جاهزة: مصطلح متبدّل ورقم غلط ينرفضون وينعادون، وتنحفظ ← سطر ما يعبر يبقى إنگليزي ← 🧒 و🌐 سوا وكل وحدة تنسد لحالها ← «خبّي الأجوبة» ← جدول وMCQ ← بدون نت ← برّا الخانة ماكو ← فحص المصطلحات (trcheck)")
 def j_trl(B, ctx):
     p = Page(B, ctx); login(p, "student"); A = "#pxapp"
     t0 = datetime.now(BG); D0 = th_trial(t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")); D0["id"] = "tr7"; D0.pop("plans")
@@ -2678,7 +2677,7 @@ def j_trl(B, ctx):
     D0["items"] = [{"t": "ta", "i": "Trial clue that is not on the card.", **x} for x in I]; D0["topics"][0]["sec"] = [["Trial part", ["a1", "a2", "a3", "a4"]]]
     D0["mcq"] = [{"id": "q1", "t": "ta", "q": "Which drug is given first?", "o": ["Trialolol", "Trialcillin"], "a": 0, "x": "It is given before surgery", "src": "ty"}]; D0["mps"] = {"ty": {"n": "Trial file Y", "d": "Trial Y"}}
     seed(p, "qbank/_px_tr7", D0)
-    seed(p, "qbank/_eli_tr.px.tr7", {"v": 5, "items": {"i:a1": {"t": [TRL_OK["Trialolol"], TRL_OK[TRL_G], TRL_OK["Trialemia"], TRL_OK["Not given with trialmycin"]], "h": "x", "m": "trial", "g": 2, "r": 1}}})
+    seed(p, "qbank/_eli_tr.px.tr7", {"v": 5, "items": {"i:a1": {"t": ["", TRL_OK[TRL_G], "", TRL_OK["Not given with trialmycin"]], "h": "x", "m": "trial", "g": 3, "r": 1}}})
     pub(p, {"eliq": {"tr~px~tr7": 5}})
     p.js("(async () => { const { S } = await import('/js/state.js'), g = S.api.get.bind(S.api); window.__rd = []; S.api.get = (x) => { __rd.push(x); return g(x); }; (await import('/js/pathx.js')).open('tr7', 'learn:ta'); return 1; })()")
     C = lambda i: f"{A} #pk-lrn [data-id={i}]"
@@ -2692,16 +2691,16 @@ def j_trl(B, ctx):
     # جاهزة للدفعة: فوراً، بلا ذكاء اصطناعي، وقراءة وحدة
     p.click(C("a1") + " .trl-go", "🌐 ترجملي"); p.wait(f"(document.querySelector('{C('a1')} .trl-b') || {{}}).textContent.includes('عادةً يقلل')", 3, "الترجمة الجاهزة ما طلعت")
     t = p.text(C("a1") + " .trl-card") or ""
-    if "ترايالیميا" not in t or "ما ينطي ويا الترايالمايسين" not in t or "مثل ما بالنص" not in t or "جاهزة" not in t or "Trial clue" in t: raise TrialError(f"بطاقة الترجمة الجاهزة ناقصة: {t[:200]}")
-    if p.js(f"/[A-Za-z]/.test(document.querySelector('{C('a1')} .trl-b').textContent) || !document.querySelector('{C('a1')} .trl-card .eli-flag')"): raise TrialError("الترجمة بيها حرف إنگليزي (لازم عربي خالص) أو ماكو «👎 غلط؟»")
+    if "Trialemia" not in t or "ما ينطي ويا trialmycin" not in t or "مثل ما بالنص" not in t or "جاهزة" not in t or "Trial clue" in t: raise TrialError(f"بطاقة الترجمة الجاهزة ناقصة: {t[:200]}")
+    if not p.js(f"[...document.querySelectorAll('{C('a1')} .trl-b bdi[dir=ltr]')].some((b) => b.textContent.includes('trialase')) && !!document.querySelector('{C('a1')} .trl-card .eli-flag')"): raise TrialError("المصطلحات مو معزولة أو ماكو «👎 غلط؟»")
     if len(p.ai_calls) != n0: raise TrialError("الترجمة الجاهزة راحت للذكاء الاصطناعي")
     p.no_scroll("بطاقة 🌐"); p.shot("trl_ready")
     # مو جاهزة: الغلط ينرفض وينعاد
     p.click(C("a2") + " .trl-go", "🌐 (مو جاهزة)"); p.wait(f"(document.querySelector('{C('a2')} .trl-b') || {{}}).textContent.includes('7–10 أيام')", 12, "الترجمة الجديدة ما طلعت مضبوطة")
     t = p.text(C("a2") + " .trl-card") or ""
-    if "trial" in t.lower() or "7–12" in t or "ترايالیميا" not in t: raise TrialError(f"كلمة إنگليزي أو رقم غلط عبر الفحص: {t[:200]}")
+    if "trialosis" in t or "7–12" in t or "trialemia" not in t: raise TrialError(f"مصطلح متبدّل أو رقم غلط عبر الفحص: {t[:200]}")
     if len(p.ai_calls) != n0 + 2: raise TrialError(f"المرفوض ما انعاد مرة وحدة ({len(p.ai_calls) - n0} طلب)")
-    if not all("Trialcillin" in x and "COMPLETELY into clear Iraqi Arabic" in x for x in p.ai_posts[-2:]) or "Trial clue" in p.ai_posts[-2]: raise TrialError("طلب الترجمة: التعليمات أو النص غلط")
+    if not all("Trialcillin" in x and "KEEP every medical" in x for x in p.ai_posts[-2:]) or "Trial clue" in p.ai_posts[-2]: raise TrialError("طلب الترجمة: التعليمات أو النص غلط")
     p.shot("trl_new"); p.click(C("a2") + " .trl-x", "✕")
     if p.js(f"!!document.querySelector('{C('a2')} .trl-card') || document.querySelector('{C('a2')} .trl-go').classList.contains('on')"): raise TrialError("✕ ما سد الترجمة")
     p.click(C("a2") + " .trl-go", "🌐 مرة ثانية"); p.wait(f"(document.querySelector('{C('a2')} .trl-b') || {{}}).textContent.includes('7–10 أيام')", 4, "المحفوظ ما فتح")
@@ -2710,10 +2709,10 @@ def j_trl(B, ctx):
     p.click(C("a3") + " .trl-go", "🌐 (سطر ما يعبر)"); p.wait(f"document.querySelector('{C('a3')} .trl-en')", 12, "السطر اللي ما عبر ما بقى إنگليزي")
     t = p.text(C("a3") + " .trl-card") or ""
     if "Contraindicated in trialosis" not in t or "الشديدة" in t or "قبل العملية" not in t or "بقى بالإنگليزي" not in t: raise TrialError(f"السطر المرفوض: {t[:240]}")
-    if "بالكبد ← ترايالیميا" not in t: raise TrialError(f"سهم «يؤدي إلى» لازم ينقلب بالسطر العربي (وإلا يقرا بالعكس): {t[:240]}")
+    if "بالكبد ← trialemia" not in t: raise TrialError(f"سهم «يؤدي إلى» لازم ينقلب بالسطر العربي (وإلا يقرا بالعكس): {t[:240]}")
     p.shot("trl_line"); n1 = len(p.ai_calls)
-    p.click(C("a4") + " .trl-go", "🌐 (كله مصطلحات)"); p.wait(f"(document.querySelector('{C('a4')} .trl-b') || {{}}).textContent.includes('ترايالوسيس')", 12, "كارت كله مصطلحات ما انترجم للعربي")
-    if len(p.ai_calls) != n1 + 1 or p.js(f"/[A-Za-z]/.test(document.querySelector('{C('a4')} .trl-b').textContent)"): raise TrialError("كارت كله مصطلحات: لازم ينترجم كله للعربي بطلب واحد")
+    p.click(C("a4") + " .trl-go", "🌐 (كله مصطلحات)"); p.wait(f"(document.querySelector('{C('a4')} .trl-b') || {{}}).textContent.includes('مصطلحات')", 4, "كارت كله مصطلحات بلا رسالة")
+    if len(p.ai_calls) != n1: raise TrialError("كارت كله مصطلحات راح للذكاء الاصطناعي")
     # 🧒 و🌐 سوا، وكل وحدة تنسد لحالها
     p.click(C("a1") + " .eli-go", "🧒"); p.wait(f"document.querySelector('{C('a1')} .eli-card') && document.querySelector('{C('a1')} .trl-card')", 6, "🧒 سد الترجمة أو ما فتح")
     p.shot("trl_both"); p.click(C("a1") + " .eli-card .eli-x", "✕ الشرح")
@@ -2740,14 +2739,13 @@ def j_trl(B, ctx):
     p.js("(() => { document.body.insertAdjacentHTML('beforeend', '<p data-eli id=\"trlx\">Trial outside text.</p>'); return 1; })()"); p.wait("document.querySelector('#trlx .eli-go')", 6, "🧒 ما طلع برّا الخانة"); p.pump(0.3)
     if p.js("!!document.querySelector('#trlx .trl-go')"): raise TrialError("🌐 طلع برّا وضع الامتحان (أصغر تجربة = الخانة بس)")
     # 🔒 م16: الفحص نفسه — [السطر، الترجمة، المتوقع]
-    V = [[TRL_G, TRL_OK[TRL_G], ""], [TRL_G, "الترايالولول يقلل الترايالیز بالصفائح الدموية بنسبة 25%", "q"], [TRL_G, "الترايالولول عادةً يزيد الترايالیز بالصفائح الدموية بنسبة 25%", "q"], [TRL_G, "الترايالولول عادةً يقلل الترايالیز بالصفائح الدموية بنسبة 20%", "num"],
-         [TRL_G, "الـ Trialolol عادةً يقلل الترايالیز بالصفائح الدموية بنسبة 25%", "en"], ["Not given with trialmycin", "ينطي ويا الترايالمايسين", "q"],
-         ["Given to trial patients except with trialemia", "ينطي لمرضى التجربة ويا الترايالیميا", "q"], ["It is only given before surgery", "ينطي بعد العملية", "q"], ["It relaxes the trial muscle", "يسوي ارترخاء بعضلة التجربة", "slip"], ["It relaxes the trial muscle", "يرخي عضلة التجربة", ""]]
+    V = [[TRL_G, TRL_OK[TRL_G], ""], [TRL_G, "الـ Trialolol يقلل الـ trialase بالـ platelets بنسبة 25%", "q"], [TRL_G, "الـ Trialolol عادةً يزيد الـ trialase بالـ platelets بنسبة 25%", "q"], [TRL_G, "الـ Trialolol عادةً يقلل الـ trialase بالـ platelets بنسبة 20%", "num"],
+         [TRL_G, "الـ Trialolol عادةً يقلل الـ trialose بالـ platelets بنسبة 25%", "alien"], [TRL_G, "الدوا عادةً يقلل الإنزيم بالصفيحات بنسبة 25%", "keep"], ["Not given with trialmycin", "ينطي ويا trialmycin", "q"],
+         ["The basic trial stain colours trialase red", "الـ basic stain يلوّن الـ trialase بالأحمر", "phrase"], ["Given to trial patients except with trialemia", "ينطي للـ trial patients ويا trialemia", "q"], ["It is only given before surgery", "ينطي بعد العملية", "q"], ["It relaxes the trial muscle", "يسوي ارترخاء بالـ trial muscle", "slip"], ["It relaxes the trial muscle", "يرخي الـ trial muscle", ""]]
     bad = p.js(f"(async () => {{ const T = await import('/js/trcheck.js'); return {json.dumps(V, ensure_ascii=False)}.map(([a, b, w]) => {{ const c = T.line({{ v: a }}, b).code.map((x) => x.replace(/[+-]$/, '')); return (w ? c.includes(w) : !c.length) ? '' : `${{w || 'ok'}} ← ${{c.join('+') || 'ok'}}: ${{b}}`; }}).filter(Boolean); }})()")
     if bad: raise TrialError(f"فحص الترجمة: {bad}")
     p.errors("ترجملي")
 
-# 🎯 «أشّر واشرح» (📚 26/12، م26 أصغر تجربة: الخانة): محتوى مخترع
 @journey("ptx", "🎯 «أشّر واشرح» بخانة الامتحان: زر 🎯 بصف 🧒 ← الدائرة تطلع ← تحريكها لكلمة (السهم فوگ الإصبع) = الكلمة تتأشّر ← سحبها لكلمة ثانية = الجزء كله ← شرح 🧒 للجزء بالذات ويا جملته (طلب واحد) ← ✕ يطلّع ← تنسد ويا الخانة ← 360px")
 def j_ptx(B, ctx):
     p = Page(B, ctx); login(p, "student"); A = "#pxapp"

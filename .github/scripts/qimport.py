@@ -264,7 +264,7 @@ if PX:
                 if isinstance(AN, dict) and _j(AN, 200000) and _okAn(AN): doc["an"] = AN; print(f"📡 الرادار: {len(AN['L'])} محاضرة · {len(AN.get('C') or [])} مرشح")
                 else: print("📡 الرادار مو سليم — ما انكتب (باقي الخانة انكتب)")
             # 🔑 «إذا إجاك… شنو تختار» (📚 الدراسة 26/12): ik = {v, L: {<محاضرة الرادار>: [{c دلالة, p اختيار, l [بطاقة, سطر, بدايته], m شلون تحفظها, h?}]}}
-            #    «اختار» لازم جزء حرفي من سطر البطاقة (م16)، و«شلون تحفظها» عربي بلا حرف إنگليزي. اللي مو سليم ما ينكتب (الباقي يبقى)
+            #    «اختار» لازم جزء حرفي من سطر البطاقة (م16)، و«شلون تحفظها» عراقي والمصطلح إنگليزي (بلا تعريب — 27/12). اللي مو سليم ما ينكتب (الباقي يبقى)
             IK = PX.get("ik")
             if IK is not None and "an" in doc:
                 AK, IBY = {l["k"] for l in doc["an"]["L"]}, {x["id"]: x for x in IT}
@@ -280,7 +280,7 @@ if PX:
                             for r in R:
                                 it = IBY.get((r.get("l") or [None])[0]); t = it and _ikLine(it, r["l"][1])
                                 if not (t and _s(r.get("c"), 160) and _s(r.get("p"), 120) and r["p"] in t and t.startswith(str(r["l"][2])) and _s(r.get("m"), 300)
-                                        and not _re.search(r"[A-Za-z]", r["m"]) and r.get("h", 1) == 1): return False
+                                        and r.get("h", 1) == 1): return False
                         return True
                     except Exception: return False
                 if isinstance(IK, dict) and _j(IK, 120000) and _okIk(IK): doc["ik"] = IK; print(f"🔑 إذا إجاك: {sum(len(v) for v in IK['L'].values())} قاعدة")
