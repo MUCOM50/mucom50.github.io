@@ -13,8 +13,9 @@
   try {
     var v = localStorage.getItem("mucom50.skin");
     if (v === "plum") { v = "norvixo"; localStorage.setItem("mucom50.skin", v); }
-    if (!/^\/(index\.html)?$/.test(location.pathname) || (v !== "norvixo" && v !== "babylon")) return;
+    if (!(v === "glass" ? /^\/(write\/)?(index\.html)?$/ : /^\/(index\.html)?$/).test(location.pathname) || (v !== "norvixo" && v !== "babylon" && v !== "glass")) return;
     document.documentElement.setAttribute("data-skin", v);
+    if (v === "glass") return;   // 🫧 بلا خط زايد
     var l = document.createElement("link"); l.rel = "stylesheet"; l.id = "f-skin";
     l.href = v === "norvixo" ? "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
       : "https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&display=swap";

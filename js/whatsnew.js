@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "gls", at: "2026-12-26", i: "🫧", t: "🫧 «زجاج» — شكل رابع للمنصة",
+    d: "كل المنصة تصير زجاج بارز: البطاقات والأزرار والشريط السفلي والزون وخانة الامتحان و«دفتري»، بالنهاري والليلي. تختاره من زر الأشكال بالرئيسية أو بحسابك، وترجع لشكلك القديم بنفس الزر.",
+    b: "جرّب «زجاج»", go: async () => (await import("./skin.js")).setSkin("glass") },
   { id: "ik1", at: "2026-12-26", i: "🔑", t: "🔑 إذا إجاك… شنو تختار — الأدوية",
     d: "راجعنا الملازم كلها من أول ملزمة لآخر ملزمة: لكل محاضرة الكلمة اللي تدلّك بالسؤال، والجواب اللي تختاره من الملزمة حرفياً، وطريقة تحفظه بيها — وجولة أسئلة عليها.",
     b: "افتحها", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "ph1"); }, go: async () => { const m = await import("./pathx.js"); m.open("ph1", "ikh"); } },

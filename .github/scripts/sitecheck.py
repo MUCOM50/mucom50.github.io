@@ -107,7 +107,7 @@ if os.path.exists(os.path.join(ROOT, "sw.js")):
 # 3ب) تعارض أسماء الكلاسات بـ styles.css (عطل 7/12: جذر القارئ «.rd» چان طبقة بحجم الشاشة، ونفس الاسم لشارة «النص كامل» بالتبليغات ← دائرة رمادية فوق الرئيسية)
 #     إذا كلاس وحده (‎.x‎) يغطي الشاشة (position fixed/absolute + inset/top…:0)، وبنفس الوقت اكو قاعدة ‎.y .x‎ تستهدفه بسياق ثاني ← غالباً شغلتين بنفس الاسم
 CSS_OK = {("lx-top", ".preview-frame .lx-top"), ("zp", ".img-zoom .zp"), ("sl-slide", ".sc-eye .sl-slide")}   # راجعناهن: نفس الشي بمكان ثاني، مو تعارض
-CSS_FILES = [f for f in ["styles.css", "ink.css"] if os.path.exists(os.path.join(ROOT, f))]   # ink.css: «دفتري» (يتحمّل فوق المنصة)
+CSS_FILES = [f for f in ["styles.css", "ink.css", "glass.css"] if os.path.exists(os.path.join(ROOT, f))]   # ink.css: «دفتري» (يتحمّل فوق المنصة)
 if CSS_FILES:
     css = re.sub(r"/\*.*?\*/", "", "\n".join(src(f) for f in CSS_FILES), flags=re.S)
     rules = re.findall(r"([^{}]+)\{([^{}]*)\}", css)
@@ -144,7 +144,7 @@ if os.path.exists(os.path.join(ROOT, "ink.css")):
 # 3د) 👁️ ألوان النص تنقرا (تباين 4.5:1 — 23/12: الرمادي چان 3.2 والذهبي 2.8 بنص الشاشات): الأشكال الثلاثة، فاتح وليلي، والزون، وألوان خانة الامتحان الـ25
 #     حساب بس (بلا متصفح). لون جديد = ينحسب وحده؛ النص الذهبي = var(--gold-t) مو var(--gold/--notice)، والنص على الأحمر = var(--urgent-ink)
 if os.path.exists(os.path.join(ROOT, "styles.css")):
-    css, V, st = re.sub(r"/\*.*?\*/", "", src("styles.css"), flags=re.S), {}, []
+    css, V, st = re.sub(r"/\*.*?\*/", "", src("styles.css") + (src("glass.css") if os.path.exists(os.path.join(ROOT, "glass.css")) else ""), flags=re.S), {}, []
     for m in re.finditer(r"([^{}]*)([{}])", css):
         if m.group(2) == "{": st.append(m.group(1).split(";")[-1].strip()); continue
         if not st: continue
@@ -166,6 +166,8 @@ if os.path.exists(os.path.join(ROOT, "styles.css")):
                     if o: P.update(V.get((o, False), {})); P.update(V.get((o, True), {}) if dark else {})
                 def val(k, n=0):
                     v = P.get(k, "").strip(); m = re.match(r"var\(--([\w-]+)", v)
+                    q = re.fullmatch(r"rgba\((\d+),(\d+),(\d+),([\d.]+)\)", v)   # 🫧 الزجاج شفاف: اللون ينحسب فوق الخلفية
+                    if q and k != "paper" and val("paper"): return mix(tuple(int(q.group(x)) for x in (1, 2, 3)), val("paper"), float(q.group(4)))
                     return val(m.group(1), n + 1) if m and n < 6 else hx(v) if re.fullmatch(r"#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})", v) else None
                 nm = f"{(re.search(r'=(.+)]', skin) or [0, 'الذهبي'])[1]}{' الليلي' if dark else ''}{where}"
                 for t, b in PAIRS:

@@ -1,0 +1,264 @@
+/* ===================== 🫧 «زجاج» — html[data-skin=glass] (حسن 26/12: «كل شي يصير زجاج… يعني فد شي 3D») =====================
+   ملف لحاله وكله تحت html[data-skin=glass]: الأشكال الثلاثة الباقيات ما يتغيّر بيهن ولا سطر.
+   المادة بمكان واحد: --g3 (لوح) · --g3s (زر) · --g3t (زر ملوّن) = حافة تلمع من فوك ويسار، سُمك من جوّا، ضو راجع من تحت، وظل.
+   العدسة الحقيقية (انكسار الضو) بـ js/glassfx.js للأشياء العايمة بس، وبمتصفح كروم؛ غيره = ضباب وحواف.
+   --card هنا شفاف: أي بطاقة خلفيتها var(--card) تصير زجاج وحدها، وشي عايم لازم ما يبين وراه = var(--solid). */
+html[data-skin=glass]{
+  --paper:#E6EDF8;--ink:#0D1119;--ink-2:#2B3240;--muted:#475063;--line:rgba(52,70,110,.16);
+  --accent:#004FB3;--accent-ink:#fff;--accent-soft:rgba(0,99,220,.13);--gold:#0A66D6;--gold-t:#004AA8;--notice:#0A66D6;--general-soft:rgba(86,108,150,.13);--general:#3A4252;
+  --urgent:#B3152A;--urgent-ink:#fff;--urgent-soft:rgba(232,48,72,.13);--exams:#7A4100;--exams-soft:rgba(255,159,10,.2);--lectures:#4236B4;--lectures-soft:rgba(94,92,230,.14);
+  --ok-t:#0C5828;--warn-t:#863704;--vio-t:#5222A8;
+  --card:rgba(255,255,255,.44);--gl:rgba(255,255,255,.34);--gl2:rgba(255,255,255,.66);--solid:#F1F6FD;
+  --rim:#fff;--rim2:rgba(255,255,255,.55);--deep:rgba(40,70,130,.2);--sheen:rgba(255,255,255,.62);--glow:rgba(255,255,255,.85);
+  --drop:0 18px 34px -18px rgba(26,52,110,.5),0 3px 8px -2px rgba(26,52,110,.14);
+  --tint:linear-gradient(180deg,#2F82EC,#0A5BC8 52%,#0056C4);
+  --r:26px;--r-sm:16px;
+  --g3:inset 1.6px 1.6px 1px -.8px var(--rim),inset -1.4px -1.4px 1px -.8px var(--rim),inset 0 0 0 1px var(--rim2),inset 5px 7px 12px -8px var(--deep),inset -5px -9px 16px -9px var(--glow),var(--drop);
+  --g3s:inset 1.3px 1.3px .8px -.6px var(--rim),inset -1.1px -1.1px .8px -.6px var(--rim),inset 0 0 0 .8px var(--rim2),inset 3px 4px 7px -5px var(--deep),inset -2px -5px 8px -5px var(--glow),0 7px 14px -9px rgba(20,44,96,.5);
+  --g3t:inset 1.3px 1.5px 1px -.5px rgba(255,255,255,.9),inset -1px -1.2px 1px -.5px rgba(255,255,255,.55),inset 0 9px 12px -9px rgba(255,255,255,.6),inset 0 -9px 14px -9px rgba(120,190,255,.8),0 10px 20px -10px rgba(0,72,180,.75);
+  --g3i:linear-gradient(155deg,var(--sheen),transparent 38%,transparent 66%,color-mix(in srgb,var(--sheen) 60%,transparent));
+  --shadow:var(--g3);
+  --font:"IBM Plex Sans Arabic",-apple-system,system-ui,sans-serif;
+  /* الزون ووضع الدراسة: نفس المادة بالغامق */
+  --z-bg:#070B15;--z-bg2:#0B1120;--z-surface:rgba(255,255,255,.075);--z-surface2:rgba(255,255,255,.1);--z-line:rgba(255,255,255,.13);--z-glow:rgba(60,110,210,.3);
+  --z-ink:#F3F6FC;--z-ink2:#D3DAE8;--z-muted:#C0C9DA;--z-gold:#86BEFF;--z-gold-hi:#E2F0FF;--z-gold-lo:#3E7FD0;--z-gold-soft:rgba(120,180,255,.16);
+  --z-gold-grad:linear-gradient(180deg,#CFE5FF,#8CC2FF 48%,#6FB0FB);
+}
+@media (prefers-color-scheme:dark){html[data-skin=glass]{
+  --paper:#070B15;--ink:#F5F7FC;--ink-2:#D6DCE8;--muted:#C2CADA;--line:rgba(255,255,255,.13);
+  --accent:#8CC2FF;--accent-ink:#05152B;--accent-soft:rgba(96,164,255,.19);--gold:#7DB9FF;--gold-t:#96C8FF;--notice:#5AA7FF;--general-soft:rgba(255,255,255,.1);--general:#CDD4E2;
+  --urgent:#FFA39D;--urgent-ink:#2A0808;--urgent-soft:rgba(255,92,92,.18);--exams:#FFC870;--exams-soft:rgba(255,172,56,.17);--lectures:#C3BFFF;--lectures-soft:rgba(134,130,255,.2);
+  --ok-t:#8AE3AA;--warn-t:#FFBC8F;--vio-t:#D3C3FF;
+  --card:rgba(255,255,255,.062);--gl:rgba(150,180,235,.12);--gl2:rgba(180,205,255,.22);--solid:#141B2B;
+  --rim:rgba(255,255,255,.62);--rim2:rgba(255,255,255,.14);--deep:rgba(0,0,0,.42);--sheen:rgba(255,255,255,.1);--glow:rgba(170,200,255,.16);
+  --drop:0 18px 34px -18px rgba(0,0,0,.85),0 3px 8px -2px rgba(0,0,0,.4);
+}}
+/* 🌌 أماكن غامقة دايماً (الزون، وضع الدراسة، المختبر) حتى بالنهاري */
+html[data-skin=glass] :is(body.tab-study,#study:not(.th-light,.th-sepia),.slab,.zp,.xmhub,.pxhall,.px-hero,.px-card,.px-dist,.px-myc){--gl-wall:var(--gl-night);--card:rgba(255,255,255,.062);--gl:rgba(150,180,235,.12);--gl2:rgba(180,205,255,.22);--solid:#141B2B;
+  --rim:rgba(255,255,255,.62);--rim2:rgba(255,255,255,.14);--deep:rgba(0,0,0,.42);--sheen:rgba(255,255,255,.1);--glow:rgba(170,200,255,.16);
+  --drop:0 18px 34px -18px rgba(0,0,0,.85),0 3px 8px -2px rgba(0,0,0,.4);
+  --g3:inset 1.6px 1.6px 1px -.8px var(--rim),inset -1.4px -1.4px 1px -.8px var(--rim),inset 0 0 0 1px var(--rim2),inset 5px 7px 12px -8px var(--deep),inset -5px -9px 16px -9px var(--glow),var(--drop);
+  --g3s:inset 1.3px 1.3px .8px -.6px var(--rim),inset -1.1px -1.1px .8px -.6px var(--rim),inset 0 0 0 .8px var(--rim2),inset 3px 4px 7px -5px var(--deep),inset -2px -5px 8px -5px var(--glow),0 7px 14px -9px rgba(0,0,0,.7);
+  --g3i:linear-gradient(155deg,var(--sheen),transparent 38%,transparent 66%,color-mix(in srgb,var(--sheen) 60%,transparent));--shadow:var(--g3)}
+
+html[data-skin=glass]{--gl-wall:var(--gl-day)}
+/* 🔮 الخلفية: كرات زجاج ملوّنة ثابتة (CSS بس، بلا حركة ولا صورة) — البطاقات تمشي فوكاهن فيبين الزجاج زجاج */
+html[data-skin=glass]{background:var(--paper)}html[data-skin=glass] body{background:none!important}
+html[data-skin=glass]:has(body.tab-study){background:#070B15}
+html[data-skin=glass] body::before{content:"";position:fixed;inset:0;height:100lvh;z-index:-1;pointer-events:none;background:var(--gl-wall)}
+@media (prefers-color-scheme:dark){html[data-skin=glass]{--gl-wall:var(--gl-night)}}
+html[data-skin=glass]{--gl-day:
+  radial-gradient(circle at 34% 28%,rgba(255,255,255,.85) 0,rgba(255,255,255,0) 34%) calc(100% + 130px) 10px/330px 330px no-repeat,
+  radial-gradient(circle,rgba(150,200,255,.62) 0,rgba(140,193,252,.6) 46%,rgba(190,221,255,.5) 60%,transparent 70%) calc(100% + 130px) 10px/330px 330px no-repeat,
+  radial-gradient(circle at 36% 28%,rgba(255,255,255,.85) 0,rgba(255,255,255,0) 34%) -170px 38%/360px 360px no-repeat,
+  radial-gradient(circle,rgba(208,194,255,.62) 0,rgba(196,180,250,.58) 46%,rgba(224,214,255,.5) 60%,transparent 70%) -170px 38%/360px 360px no-repeat,
+  radial-gradient(circle at 34% 28%,rgba(255,255,255,.85) 0,rgba(255,255,255,0) 34%) calc(100% + 120px) 74%/290px 290px no-repeat,
+  radial-gradient(circle,rgba(255,214,194,.66) 0,rgba(255,200,178,.6) 46%,rgba(255,228,214,.5) 60%,transparent 70%) calc(100% + 120px) 74%/290px 290px no-repeat,
+  radial-gradient(circle at 36% 26%,rgba(255,255,255,.85) 0,rgba(255,255,255,0) 34%) -110px calc(100% + 130px)/400px 400px no-repeat,
+  radial-gradient(circle,rgba(168,232,224,.62) 0,rgba(150,224,215,.58) 46%,rgba(200,243,237,.5) 60%,transparent 70%) -110px calc(100% + 130px)/400px 400px no-repeat,
+  radial-gradient(90vmax 60vmax at 80% 0,#DCEAFF,transparent 70%),radial-gradient(80vmax 60vmax at 0 100%,#E0F4F2,transparent 70%),linear-gradient(180deg,#EEF4FD,#E3EBF8);--gl-night:
+  radial-gradient(circle at 34% 28%,rgba(200,222,255,.1) 0,rgba(200,222,255,0) 34%) calc(100% + 130px) 10px/330px 330px no-repeat,
+  radial-gradient(circle,rgba(19,47,100,0.5) 0,rgba(21,52,109,0.48) 46%,rgba(36,75,144,0.34) 60%,transparent 70%) calc(100% + 130px) 10px/330px 330px no-repeat,
+  radial-gradient(circle at 36% 28%,rgba(200,222,255,.1) 0,rgba(200,222,255,0) 34%) -170px 38%/360px 360px no-repeat,
+  radial-gradient(circle,rgba(41,27,91,0.48) 0,rgba(45,31,101,0.46) 46%,rgba(70,52,139,0.32) 60%,transparent 70%) -170px 38%/360px 360px no-repeat,
+  radial-gradient(circle at 34% 28%,rgba(200,222,255,.1) 0,rgba(200,222,255,0) 34%) calc(100% + 120px) 74%/290px 290px no-repeat,
+  radial-gradient(circle,rgba(72,29,42,0.42) 0,rgba(78,32,47,0.4) 46%,rgba(111,52,68,0.27) 60%,transparent 70%) calc(100% + 120px) 74%/290px 290px no-repeat,
+  radial-gradient(circle at 36% 26%,rgba(200,222,255,.1) 0,rgba(200,222,255,0) 34%) -110px calc(100% + 130px)/400px 400px no-repeat,
+  radial-gradient(circle,rgba(8,54,59,0.46) 0,rgba(9,60,65,0.45) 46%,rgba(22,91,93,0.3) 60%,transparent 70%) -110px calc(100% + 130px)/400px 400px no-repeat,
+  radial-gradient(90vmax 60vmax at 80% 0,#0D1C3A,transparent 70%),linear-gradient(180deg,#090F1D,#060912)}
+html[data-skin=glass] body.tab-study{--gl-wall:var(--gl-night)}
+
+/* 🧊 الألواح: كل مكان خلفيته var(--card) (نفس قائمة بابل) */
+html[data-skin=glass] :where(.btn-google,.seg-b.on,.chip,.who,.search,.cat,.card,.kpi,.facts div,.note-card,.pick-row,.card-pad,.ev,.pcard,.poll,.opt,.tk,.chip-check,.lec,.l-ann,.l-feats li,.l-person,.l-contacts a,.wsteps i,.fbtn,.lp-tabs,.like,.cd,.attn-row,.attn-ok,.sp,.mini,.nb.off,.subj-card,.kind-card,.lsec,.mp-list span,.lmap div,.lbtn,.ic-btn,.sr,.ai-lec,.ai-rev,.tt-card,.ex,.cm,.ch-replying,.qb-card,.qb-topic,.qz-o,.qr,.rvq,.gq,.es-g,.ab,.fact-h i,.fact-a,.nw,.gr-sum div,.gr,.gr-fg,.jump button,.md,.up-r input,.wd-row span,.lnk-row,.qa,.prog.v2,.ytc,.yt-q a,.arch,.arch-s,.pp-row,.pp-sec,.lai-t,.lai-out,.fc-b,.ys-card,.ys-row,.ys-free,.hlp-s,.gh-c,.lrow,.om.ai,.aiq-l,.aiq-bar,.aiq-chosen span,.aiq-o,.who-tabs button,.who-list .who-g,.me-stats div,.me-quick button,.me-set,.si-dest,.tg-n,.hb-tabs,.hb-sec,.hb-p,.hb-tick,.hb-form,.hb-grid figure,.hb-tc,.hb-opts button,.hb-wr>div,.hb-rvi,.hb-grade button,.ss-it,.ss-card,.ss-mg,.hb-stg,.hb-scope button,.hb-fcard,.hb-keys,.sem-card,.sem-q,.sem-it,.sem-topics,.sem-adm,.sem-rules,.sem-sched,.ms.sk,.ms-hic,.ms-st,.ms-g,.ms-sycard,.fh-q,.sm-ib,.sm-btn,.sm-seg,.sm-ready,.sm-pt,.sm-tools button,.sm-mode,.sm-br,.sm-aib button,.sm-opts button,.sm-qr,.sm-note textarea,.sm-brk .sm-kv,.hl-card,.hb-file,.sm-th.sm-more,.sm-lab4 button,.sl-x,.sl-seg,.sl-btn,.sl-time,.sl-ctl,.sl-stg button,.sl-rev,.sl-list>div,.sl-grid button,.sl-chain,.sl-tiles button,.sl-count,.sl-weak button,.sl-sess button,.st-kv div,.st-up button,.st-opts button,.st-how,.st-path button,.st-sec,.st-empty,.st-tools button,.sx-tile,.sx-up button,.sx-tools button,.sx-how,.st-prog,.hello-tk,.tk-entry,.zx-room .zx-ro,.zc .zr-ch button,.zc-pl li,.zv-a,.zv-in textarea,.zk-seq li,.zg-kv div,.zg-xp div,.zg-bd div,.zd-o button,.zd-vs>div,.zdt select,.zln-i,.amb-g button,.isl-opts button,.sl-modes button,.sc-rc,.dd-id,.dd-t,.mbk-kv div,.mbk-f button,.mbk-none,.mbk-ib,.mbk-o button,.mbk-a,.zev-qs details,.zev-err,.xm-kind button,.lps,.lpt,.cmp,.sf-card,.lpage.v2 .contrib,.lk-stages button,.lk-search,.lk-sub,.lk-rc,.lk-nw,.lk-kinds button.on,.lk-chips button,.lk-group,.lk-fxb,.lk-rs,.es-fmt,.stn-mode,.stn-back,.stn-sum,.stn-card,.stn-li,.stn-st,.stn-rest,.stn-box,.stn-vids,.px-fixl p,.stn-gi,.px-qk button,.px-rx,.px-w,.px-lab,.px-lh,.px-st,.px-day,.px-pl small i,.px-sec,.bn-tm,.bn-o,.bn-a,.bn-log,.bn-md,.bn-score,.bn-ph,.bn-chk li,.bn-ask,.os-mk,.os-btns button,.bn-pad,.os-ff,.bn-ff,.ann-prev,.fh-back,.cont button,.offp-chips span,.offp-row,.eli-pop>.eli-pp,.ai-all,.law-a,.qz-ox,.qz-alto button,.qs-pick,.qs-q,.stn-mic,.eli-fbox textarea,.wn-card,.wn-i,.hlp-new,.qcv-sum>div,.qcv-s,.qb-weak,.pk-big,.pk-tbo,.pk-sec,.pk-opt){background-image:var(--g3i);box-shadow:var(--g3s);border-color:transparent}
+html[data-skin=glass] :is(.card,.card-pad,.wn-card,.qb-card,.subj-card,.lsec,.pcard,.poll,.ev,.hb-card,.sem-card,.px-card,.nb,.note-card,.ai-lec,.ai-rev,.lk-group,.gh-c,.hello-tk,.ann-prev,.ann-none){border-color:transparent;box-shadow:var(--g3)}
+html[data-skin=glass] :is(.card,.wn-card,.qb-card,.subj-card,.kind-card,.lk-nw,.lec,.btn,.chip,.cat,.tool,.fab,.top-me,.tq,.hello-tk){transition:transform .28s cubic-bezier(.3,1.7,.5,1),box-shadow .2s}
+html[data-skin=glass] :is(.btn,.chip,.cat,.tool,.fab,.top-me,.tq,.hello-tk):active{transform:scale(1.05)}
+html[data-skin=glass] :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){background:var(--gl);border-color:transparent;box-shadow:inset 1px 2px 5px var(--deep),inset -1px -1px .8px -.4px var(--rim),inset 0 0 0 .8px var(--rim2)}
+html[data-skin=glass] :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea):focus{box-shadow:inset 1px 2px 5px var(--deep),0 0 0 3px var(--accent-soft),0 0 0 1.5px var(--accent)}
+
+/* الهيدر: بلا شريط — ضباب يذوب، والأزرار حبّات زجاج */
+html[data-skin=glass] .top{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-skin=glass] .top::before{content:"";position:absolute;inset:0 0 -22px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 58%,transparent) 60%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);-webkit-mask:linear-gradient(#000 74%,transparent);mask:linear-gradient(#000 74%,transparent)}
+html[data-skin=glass] .top :is(.top-me,.top-admin,.top-code,.tq,.top-tools>*,.top-tools>.hx-tool,.top-tools>#t-ai.gem,.top-tools>.ink-tool,.top-tools>.top-ref,.top-tools>.top-back){background:var(--g3i),var(--gl);border:0;border-radius:999px;color:var(--ink);box-shadow:var(--g3s)}
+html[data-skin=glass] .top :is(.tool,.tq,.top-me,.top-admin) :is(span,small,b){color:inherit}
+html[data-skin=glass] .top .top-me .tm-av{border-radius:50%;background:var(--tint);color:#fff;box-shadow:var(--g3t)}
+html[data-skin=glass] .top :is(.top-admin,.top-me).on{background:var(--tint);color:#fff}
+@media (prefers-color-scheme:dark){html[data-skin=glass] .hx-tool img{filter:brightness(2.4) saturate(.6)}}
+
+/* الشريط السفلي: كبسولة عايمة، والمختار فقاعة */
+@media (max-width:1023.9px),(hover:none),(pointer:coarse){
+html[data-skin=glass] .tabs{inset-inline:12px;bottom:calc(10px + var(--safe-b));max-width:520px;margin-inline:auto;padding:5px;gap:0;align-items:stretch;border:0;border-radius:999px;background:var(--g3i),color-mix(in srgb,var(--solid) 62%,transparent);-webkit-backdrop-filter:blur(9px) saturate(1.8);backdrop-filter:blur(9px) saturate(1.8);box-shadow:var(--g3)}
+html[data-skin=glass] .tabs button{border-radius:999px;color:var(--ink-2);padding:8px 2px 7px;gap:2px;justify-content:center;transition:background .25s,transform .28s cubic-bezier(.3,1.7,.5,1)}
+html[data-skin=glass] .tabs button::before{display:none}
+html[data-skin=glass] .tabs button.on,html[data-skin=glass] .tabs button.on:not(.home){color:var(--accent);background:var(--g3i),var(--gl2);box-shadow:var(--g3s)}
+html[data-skin=glass] .tabs button:active{transform:scale(1.07)}
+html[data-skin=glass] .tabs5 button.home{flex:1 1 0;max-width:120px}
+html[data-skin=glass] .tabs5 button.home span{color:inherit}
+html[data-skin=glass] .tabs5 button.home .home-o{width:24px;height:24px;margin:0;background:none!important;box-shadow:none!important;transform:none!important;filter:none!important;color:inherit}
+html[data-skin=glass] .tabs5 button.home svg{stroke:currentColor;width:24px;height:24px}
+html[data-skin=glass] .tabs5 button.home .badge{top:-8px}
+html[data-skin=glass] .shell{padding-bottom:calc(108px + var(--safe-b))}
+}
+html[data-skin=glass] body.xmas .home-o::after{display:none!important}
+
+/* الأزرار */
+html[data-skin=glass] .btn{border-radius:999px;border-color:transparent;background:var(--g3i),var(--gl);box-shadow:var(--g3s)}
+html[data-skin=glass] :is(.btn.primary,.fab,.chip.on,.cat.on,.nb .btn.primary){background:var(--tint);border-color:transparent;color:#fff;box-shadow:var(--g3t)}
+html[data-skin=glass] .btn.primary-soft{background:var(--g3i),var(--accent-soft);color:var(--accent)}
+html[data-skin=glass] :is(.fab,.chip,.cat){border-radius:999px}
+html[data-skin=glass] .seg{background:var(--gl);border-radius:999px;box-shadow:inset 1px 2px 5px var(--deep),inset 0 0 0 .8px var(--rim2)}
+html[data-skin=glass] .seg-b{border-radius:999px}html[data-skin=glass] .seg-b.on{background:var(--g3i),var(--gl2);box-shadow:var(--g3s)}
+html[data-skin=glass] .sk-tog{background:var(--g3i),var(--gl);border:0;box-shadow:var(--g3s)}
+html[data-skin=glass] .sk-tog button.on{background:var(--g3i),var(--gl2);color:var(--ink);box-shadow:var(--g3s)}
+
+/* الأوراق والعايمات: زجاج أسمك (الكلام فوكاه لازم ينقرا) */
+html[data-skin=glass] #sheet-root .scrim{background:rgba(10,20,44,.22)}
+@media (prefers-color-scheme:dark){html[data-skin=glass] #sheet-root .scrim{background:rgba(0,0,0,.46)}}
+html[data-skin=glass] #sheet-root .sheet{border:0;border-radius:36px;background:var(--g3i),color-mix(in srgb,var(--solid) 76%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);box-shadow:var(--g3)}
+@media (max-width:759.9px){html[data-skin=glass] #sheet-root .sheet{inset-inline:7px;bottom:7px}}
+html[data-skin=glass] :is(#toast,.hlp-pop,.eli-pop>.eli-pp){border:0;color:var(--ink);background:var(--g3i),color-mix(in srgb,var(--solid) 91%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:var(--g3)}
+html[data-skin=glass] .hlp-pop{border-radius:28px;bottom:calc(96px + var(--safe-b))}html[data-skin=glass] .hlp-pop :is(p,b,small,h3,span,div){color:inherit}
+html[data-skin=glass] .hlp-pop .btn.primary{color:#fff}
+html[data-skin=glass] .nb{background:var(--g3i),var(--card);color:var(--ink);border:0;border-radius:var(--r)}
+html[data-skin=glass] .nb :is(p,small,span,b,h3,div){color:inherit}html[data-skin=glass] .nb .btn:not(.primary){color:var(--ink)}
+
+/* 🎨 أماكن چانت بألوان ثابتة (بني/أخضر/ذهبي) ← زجاج ملوّن بنفس المعنى */
+html[data-skin=glass] :is(.qb-ai,.qb-ai.imp,.qb-card.daily,.xm-mb,.xm-card,.xf-b,.sn-home,.lk-next,.lk-cont,.me-hero,.chip-r,.zx-ms,.zev,.isl-hero,.st-entry,.sx-hubc,.zx-tabs){color:var(--ink);background:var(--g3i),linear-gradient(135deg,color-mix(in srgb,var(--tn,#4C9BFF) 26%,transparent),color-mix(in srgb,var(--tn,#4C9BFF) 9%,transparent)),var(--card);border:0;box-shadow:var(--g3)}
+html[data-skin=glass] :is(.qb-ai,.qb-card.daily,.xm-mb,.xm-card,.xf-b,.sn-home,.lk-next,.lk-cont) :is(p,small,span,b,h3){color:inherit}
+html[data-skin=glass] .qb-ai.imp,html[data-skin=glass] #q-ai{--tn:#9B7BFF}html[data-skin=glass] .qb-card.daily{--tn:#FF8A5C}html[data-skin=glass] :is(.xm-mb,.xm-card){--tn:#27C08A}html[data-skin=glass] :is(.zx-tabs,.chip-r){--tn:transparent}
+html[data-skin=glass] .xm-mb>em{background:var(--tint);color:#fff;border-radius:999px;box-shadow:var(--g3t)}
+html[data-skin=glass] :is(.avatar,.avatar.lg,.avatar.xs){color:#fff;background:var(--tint);box-shadow:var(--g3t)}
+html[data-skin=glass] .lk-stages .on{background:var(--tint);color:#fff;box-shadow:var(--g3t)}
+html[data-skin=glass] .cd-num{background:none}html[data-skin=glass] .cd-num>div{background:var(--gl);box-shadow:var(--g3s);border-radius:20px}
+html[data-skin=glass] :is(.zx-go,.zx-tabs .on){color:#06162B;box-shadow:var(--g3s)}
+html[data-skin=glass] .zx-mark b{background:linear-gradient(180deg,#fff,#A9D2FF 60%,#7DB9FF);-webkit-background-clip:text;background-clip:text}html[data-skin=glass] .zx-mark small{color:#B9DAFF}html[data-skin=glass] .zx-mark::before{background:radial-gradient(closest-side,rgba(120,180,255,.22),transparent)}
+html[data-skin=glass] .zx-b{background:var(--g3i),var(--gl);border:0;box-shadow:var(--g3s);color:#EAF2FF}
+html[data-skin=glass] body.tab-study .tabs button[data-tab=study].on{color:#A9D2FF}html[data-skin=glass] body.tab-study .tabs button[data-tab=study].on svg{filter:none}
+html[data-skin=glass] :is(.search,.lk-search,.wd-in,.ai-in) :is(input,select){background:none!important;box-shadow:none!important}
+
+/* 🖼️ الشاشات الكاملة (وضع الامتحان، دفتري، DECODE، الدراسة، الأعياد): نفس الخلفية وراها */
+html[data-skin=glass] :is(.pxapp,.rdl,.dc,.rdr,#study:not(.th-light,.th-sepia),.xmhub){background:var(--gl-wall),var(--paper)}
+html[data-skin=glass] :is(.xmhub,.px-hero,.pxhall .pxh-hud){--ink:#F5F7FC;--ink-2:#D6DCE8;--muted:#C2CADA;--line:rgba(255,255,255,.13);--accent:#8CC2FF;--gold:#7DB9FF;--gold-t:#96C8FF;--ok-t:#8AE3AA;--warn-t:#FFBC8F;--vio-t:#D3C3FF;--urgent:#FFA39D;color:var(--ink)}
+html[data-skin=glass] #study:is(.th-light){--card:rgba(255,255,255,.5);background:var(--gl-day),#E6EDF8}
+
+/* 🎓 وضع الامتحان */
+html[data-skin=glass] .pxapp{--muted:#475063;--pa-acc:var(--accent);--pa-acct:var(--accent)}
+@media (prefers-color-scheme:dark){html[data-skin=glass] .pxapp{--muted:#C2CADA}}
+html[data-skin=glass] .pxapp .stn-bar{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 90%,transparent) 62%,transparent);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5);-webkit-mask:linear-gradient(#000 82%,transparent);mask:linear-gradient(#000 82%,transparent);padding-bottom:16px}
+html[data-skin=glass] .pxapp :is(.stn-back,.pa-x,.pa-np,.pa-fs,.stn-bar button){border:0;background:var(--g3i),var(--gl);box-shadow:var(--g3s)}
+html[data-skin=glass] .pxapp .pa-tabs{border:0;background:var(--g3i),color-mix(in srgb,var(--solid) 62%,transparent);-webkit-backdrop-filter:blur(9px) saturate(1.8);backdrop-filter:blur(9px) saturate(1.8);box-shadow:var(--g3)}
+@media (max-width:999.9px),(orientation:portrait){html[data-skin=glass] .pxapp .pa-tabs{inset-inline:12px;bottom:calc(10px + var(--safe-b));max-width:520px;margin-inline:auto;padding:5px;border-radius:999px}html[data-skin=glass] .pxapp #pxk{padding-bottom:calc(var(--pa-tabh) + 58px + var(--safe-b))}html[data-skin=glass] .pxapp.focus #pxk{padding-bottom:calc(34px + var(--safe-b))}}
+@media (orientation:landscape) and (min-width:1000px){html[data-skin=glass] .pxapp .pa-tabs button{border-radius:24px;padding:12px 0}}
+html[data-skin=glass] .pxapp .pa-tabs button{border-radius:999px;padding:8px 0 7px;color:var(--ink-2)}
+html[data-skin=glass] .pxapp .pa-tabs button.on{color:var(--accent);background:var(--g3i),var(--gl2);box-shadow:var(--g3s)}html[data-skin=glass] .pxapp .pa-tabs button.on::before{display:none}
+html[data-skin=glass] .pxapp :is(.px-li,.pk-big,.pa-feat,.pa-cta,.pa-next,.pk-img){padding:18px;border:0;border-radius:26px;background:var(--g3i),var(--card);box-shadow:var(--g3)}
+html[data-skin=glass] .pxapp .pk-img{padding:12px 14px;border-radius:18px;box-shadow:var(--g3s)}
+html[data-skin=glass] .pxapp :is(.px-li,.pk-big){margin-block:7px}
+html[data-skin=glass] .pxapp :is(.pa-row,.pa-lab,.pa-tl){padding:13px 14px;margin-block:5px;border:0;border-radius:22px;background:var(--g3i),var(--card);box-shadow:var(--g3s)}
+html[data-skin=glass] .pxapp :is(.pa-next,.pa-cta){color:var(--ink);background:var(--g3i),linear-gradient(135deg,color-mix(in srgb,#4C9BFF 34%,transparent),color-mix(in srgb,#4C9BFF 12%,transparent)),var(--card)}
+html[data-skin=glass] .pxapp .pa-cta small{color:var(--ink-2)}html[data-skin=glass] .pxapp .pa-cta .pa-kick{color:var(--accent)}html[data-skin=glass] .pxapp .pa-cta>i{color:var(--accent)}html[data-skin=glass] .pxapp .pa-next small{opacity:1;color:var(--ink-2)}
+html[data-skin=glass] .pxapp .pa-next>i{border:0;background:var(--tint);color:#fff;box-shadow:var(--g3t)}
+html[data-skin=glass] .pxapp :is(.pa-index,.pa-h,.px-h){border-color:transparent}
+html[data-skin=glass] .pxapp .pa-row>i{border:0;box-shadow:var(--g3s);background-color:var(--cs,var(--gl))}
+html[data-skin=glass] .pxapp .pa-strip i{border-radius:12px;box-shadow:var(--g3s)}
+html[data-skin=glass] .pxapp :is(.stn-fig){border:0;border-radius:20px;box-shadow:var(--g3)}
+html[data-skin=glass] .pxapp .btn.primary{background:var(--tint);border-color:transparent;color:#fff}
+html[data-skin=glass] .pxapp :is(#pk-act,.pxd .pxq-g),html[data-skin=glass] .pxk :is(#pk-act,.pxd .pxq-g){background:color-mix(in srgb,var(--solid) 93%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 1.4px 1px -.6px var(--rim)}
+html[data-skin=glass] .pxapp .px-li :is(#pk-act,.pxd .pxq-g){margin-inline:-18px;padding-inline:18px}
+html[data-skin=glass] :is(.pk-opt.ok,.pxapp .pk-opt.ok){background:var(--g3i),color-mix(in srgb,#1FB765 26%,var(--card));color:var(--ok-t);border-color:transparent;box-shadow:var(--g3s),inset 0 0 0 1.5px color-mix(in srgb,#1FB765 60%,transparent)}
+html[data-skin=glass] :is(.pk-opt.no,.pxapp .pk-opt.no){background:var(--g3i),color-mix(in srgb,#F0425A 18%,var(--card));border-color:transparent;box-shadow:var(--g3s),inset 0 0 0 1.5px color-mix(in srgb,#F0425A 55%,transparent)}
+html[data-skin=glass] .pxapp .pk-jump button{border:0;background:var(--g3i),var(--gl);box-shadow:var(--g3s)}
+html[data-skin=glass] :is(.pxapp .zb-tabs button.on,.pxapp .pk-jump button.on,.lk-chips button.on,.os-tot,.om.me,.ai-ic,.rd-chip.on,.dc-tabs button.on,.who-tabs button.on){background:var(--tint);color:#fff;border-color:transparent;box-shadow:var(--g3t)}
+html[data-skin=glass] .os-tot :is(b,span,small){color:inherit}html[data-skin=glass] .lk-chips button.on b{opacity:1}
+html[data-skin=glass] #ptx .pt-bar{color:var(--ink);background:var(--g3i),color-mix(in srgb,var(--solid) 80%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);box-shadow:var(--g3);border-radius:24px;bottom:calc(var(--pa-tabh,62px) + 28px + var(--safe-b,0px))}
+html[data-skin=glass] #ptx .pt-bar button{color:var(--ink);background:var(--g3i),var(--gl);box-shadow:var(--g3s)}
+@media (max-width:380px){html[data-skin=glass] .pxapp :is(.px-li,.pk-big){padding:16px 10px;margin-inline:-10px}html[data-skin=glass] .pxapp .px-li :is(#pk-act,.pxd .pxq-g){margin-inline:-10px;padding-inline:10px}}
+html[data-skin=glass] :is(.msg.user,.om.me){background:var(--tint);color:#fff;box-shadow:var(--g3t)}html[data-skin=glass] .msg.model{background:var(--g3i),var(--card);border-color:transparent;box-shadow:var(--g3s)}
+html[data-skin=glass] .xm-mk{background:var(--tint);color:#fff;box-shadow:var(--g3t)}
+html[data-skin=glass] .dc-qo .ok{background:var(--g3i),color-mix(in srgb,#1FB765 24%,var(--card));border-color:transparent}
+html[data-skin=glass] .stn-act .btn:not(.primary){color:var(--ink)}html[data-skin=glass] .stn-act .btn.ok{color:var(--ok-t);background:var(--g3i),color-mix(in srgb,#1FB765 24%,var(--card))}
+html[data-skin=glass] :is(.px-card,.px-hero,.px-dist,.px-myc){--gold:#FFE7B8;--gold-t:#FFE7B8;--notice:#FFE7B8;--sheen:rgba(255,255,255,.07)}
+html[data-skin=glass] :is(.px-brand,.px-eb,.px-me small,.px-g small,.px-dh small,.px-tb b,.px-g.par small,.px-en,.px-me em,.px-me em bdi,.px-next small){color:#FFEBC4;opacity:1}html[data-skin=glass] .px-g.par small{color:#B9F5E3}
+html[data-skin=glass] .px-cd:not(.hot,.now){background:rgba(6,12,30,.42);color:#FFF1D2}
+/* أزرار الشرح والترجمة والزبدة: حبّات زجاج بلونها */
+html[data-skin=glass] :is(.eli-go,.trl-go,.zb-go,.spk-go,.pt-go,.eli-re,.eli-fgo){border:0;box-shadow:var(--g3s)}
+html[data-skin=glass] :is(.eli-go,.eli-re):not(.on){background:var(--g3i),color-mix(in srgb,#8B5CF6 20%,var(--card));color:var(--vio-t)}
+html[data-skin=glass] :is(.eli-card,.trl-card,.zb){border:0;border-radius:24px;box-shadow:var(--g3)}
+html[data-skin=glass] :is(.trl-go,.trl-card){--tr-b:color-mix(in srgb,#14B8A6 20%,var(--card));--tr-c:color-mix(in srgb,#14B8A6 9%,var(--card))}
+html[data-skin=glass] :is(.zb-go,.zb,.zb-p){--zb-b:color-mix(in srgb,#F5B400 28%,var(--card));--zb-c:color-mix(in srgb,#F5C84B 14%,var(--card))}
+html[data-skin=glass] .eli-card{background:var(--g3i),color-mix(in srgb,#8B5CF6 9%,var(--card))}
+
+/* 🔬 خانة العملي والقاعة */
+html[data-skin=glass] .px-hero{border:0;border-radius:30px;margin:-14px -8px 6px;color:#F5F7FC;background:var(--g3i),linear-gradient(150deg,#1D4C9E,#38277E 60%,#0E4654);box-shadow:var(--g3)}
+html[data-skin=glass] :is(.px-me,.px-myc,.px-next){border:0;color:#F5F7FC;background:rgba(255,255,255,.09);box-shadow:var(--g3s)}
+html[data-skin=glass] :is(.px-myc,.px-card,.px-dist){border:0;color:#F5F7FC;background:var(--g3i),linear-gradient(150deg,#1D4C9E,#38277E 60%,#0E4654);box-shadow:var(--g3)}
+html[data-skin=glass] :is(.px-card,.px-hero) .btn.primary{background:linear-gradient(180deg,#fff,#D9E9FF);color:#06224F}
+html[data-skin=glass] .px-dd{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.2);border-radius:18px}html[data-skin=glass] .px-g{background:rgba(8,14,34,.34);border-color:rgba(255,255,255,.28)}
+html[data-skin=glass] .pxhall .pxh-sheet{background:var(--g3i),#1A2233;--card:rgba(255,255,255,.09);--ink:#F5F7FC;--ink-2:#D6DCE8;--muted:#C2CADA;--line:rgba(255,255,255,.13);--accent:#8CC2FF;--gold:#7DB9FF;--gold-t:#96C8FF;--ok-t:#8AE3AA;--warn-t:#FFBC8F;--vio-t:#D3C3FF;--urgent:#FFA39D;color:var(--ink);box-shadow:var(--g3);border-radius:30px 30px 0 0}
+html[data-skin=glass] .pxhall .pxh-hud button{background:var(--g3i),rgba(120,150,210,.22);border:0;box-shadow:var(--g3s)}
+
+/* 📚 DECODE ودفتري */
+html[data-skin=glass] .dc{--dc-bg:transparent;--dc-card:var(--card);--dc-ink:var(--ink);--dc-muted:var(--muted);--dc-line:var(--line);--dc-petrol:var(--accent);--dc-petrol-soft:var(--accent-soft);--dc-sage-soft:var(--general-soft);--dc-clay:var(--warn-t);--dc-clay-soft:rgba(255,150,90,.16);color:var(--ink)}
+html[data-skin=glass] :is(.dc-top,.dc-tabs,.lib-top,.rd-top,.rd-tw){border-color:transparent;background:color-mix(in srgb,var(--solid) 58%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);box-shadow:inset 0 -1.2px 1px -.6px var(--rim)}
+html[data-skin=glass] :is(.dc-ban,.dc-pg,.dc-sec,.dc-key,.dc-clin,.dc-ext,.dc-trap,.dc-mech,.dc-rc,.dc-due,.lib-new){border-color:transparent;background-image:var(--g3i);box-shadow:var(--g3s)}
+html[data-skin=glass] .dc-ban.auto,html[data-skin=glass] .dc-ban.warn{background:var(--g3i),color-mix(in srgb,#F5C84B 20%,var(--card));color:var(--ink)}
+html[data-skin=glass] .dc-tabs button:not(.on){border:0;background:var(--g3i),var(--gl);box-shadow:var(--g3s)}
+html[data-skin=glass] :is(.dc-i,.rd-i,.rd-t):active{background:var(--gl2)}
+html[data-skin=glass] :is(.rd-t,.rd-fw).on{background:var(--tint);color:#fff;box-shadow:var(--g3t)}html[data-skin=glass] .rd-fw.on i{background:#fff}
+html[data-skin=glass] .rd-t[data-t=eli]:not(.on){background:color-mix(in srgb,#8B5CF6 20%,var(--card))}
+html[data-skin=glass] :is(.rd-pop,.rd-sb,.rd-player,.rd-fb,.rd-pgs){border:0;background:var(--g3i),var(--solid);box-shadow:var(--g3)}
+html[data-skin=glass] .rd-pg{color:var(--ink);background:var(--g3i),color-mix(in srgb,var(--solid) 82%,transparent);box-shadow:var(--g3s)}
+html[data-skin=glass] .np{border:0;background:var(--g3i),color-mix(in srgb,var(--solid) 88%,transparent);box-shadow:var(--g3)}html[data-skin=glass] .np-sc{background:var(--general-soft)}
+
+/* متفرقات */
+html[data-skin=glass] :is(.ctl-c,.os-your,.qz-x,.evb-file,.evb-file.due,.lk-kinds,.stn-act .btn){background:var(--g3i),var(--gl);border-color:transparent;box-shadow:var(--g3s)}
+html[data-skin=glass] .stn-act .btn.primary{background:var(--tint);box-shadow:var(--g3t)}
+html[data-skin=glass] :is(.lk-pdf.gold,.lk-go){background:var(--tint);color:#fff;border-color:transparent;box-shadow:var(--g3t)}
+html[data-skin=glass] .new-pill{background:var(--tint);color:#fff}
+html[data-skin=glass].is-off .net-bar{border-radius:22px;color:var(--ink);background:var(--g3i),color-mix(in srgb,#FFB020 22%,var(--card));box-shadow:var(--g3s)}
+html[data-skin=glass] .qz-cfm.bad{background:var(--g3i),color-mix(in srgb,#F0425A 18%,var(--card));box-shadow:var(--g3s)}
+html[data-skin=glass] .hlp-pop small{color:var(--ink-2)}html[data-skin=glass] .hlp-pop .btn.ghost{color:var(--ink)}
+html[data-skin=glass] .lk-dot,html[data-skin=glass] .badge{box-shadow:inset 0 1px 1px rgba(255,255,255,.6),0 3px 8px -3px rgba(160,20,40,.7)}
+
+html[data-skin=glass] .snd-g button{border:0;background:var(--g3i),var(--card);box-shadow:var(--g3s)}html[data-skin=glass] .snd-g button.on{background:var(--tint);color:#fff;box-shadow:var(--g3t)}html[data-skin=glass] .snd-g button.on small{color:#fff}
+html[data-skin=glass] :is(.snd-g button small,.snd-sec small,.ctl-c small,.eli-flag){color:var(--ink-2)}
+html[data-skin=glass] #study :is(.snd-g button small,.snd-sec small){color:#E3EAF6}
+html[data-skin=glass] .zx-mk em{background:rgba(6,12,30,.4);color:#D8EBFF}
+html[data-skin=glass] .rd-eli{border:0;color:var(--ink);background:var(--g3i),var(--solid);box-shadow:var(--g3)}
+@media (prefers-color-scheme:dark){html[data-skin=glass] :is(.tabs button.on,.tabs button.on:not(.home),.pxapp .pa-tabs button.on){color:#CFE6FF;background:rgba(150,190,255,.2)}}
+html[data-skin=glass] body.tab-study .tabs button.on{color:#CFE6FF;background:rgba(150,190,255,.2)}
+
+/* 🚪 صفحة الدخول */
+html[data-skin=glass] .lx{--g:var(--accent);--g2:var(--ink);--gi:var(--accent);--bg:transparent;--bg2:var(--card);--tx:var(--ink);--tx2:var(--ink-2);--ln:var(--line);background:none}
+html[data-skin=glass] .lx-hero::before,html[data-skin=glass] .lx-pat{background:none}
+html[data-skin=glass] .lx-hero h1{background:linear-gradient(180deg,var(--ink) 20%,var(--accent));-webkit-background-clip:text;background-clip:text}
+html[data-skin=glass] .lx-crest img{filter:drop-shadow(0 16px 30px rgba(30,70,150,.35))}
+html[data-skin=glass] .lx-ring{border:0;inset:-16px;background:var(--g3i),var(--card);box-shadow:var(--g3)}html[data-skin=glass] .lx-ring::after{border-color:var(--line)}
+html[data-skin=glass] .lx-cta{background:var(--tint);color:#fff;box-shadow:var(--g3t)}html[data-skin=glass] .lx-cta.ghost,html[data-skin=glass] :is(.lx-in,.lx-contacts a,.lx-notice){background:var(--g3i),var(--gl);color:var(--ink);border:0;box-shadow:var(--g3s)}
+html[data-skin=glass] :is(.lx-person,.lx-empty,.lx .l-ann){border:0;background:var(--g3i),var(--card);box-shadow:var(--g3s);border-radius:22px}
+html[data-skin=glass] .lx-person>span{background:var(--tint);color:#fff}
+html[data-skin=glass] .lx-feats li{padding:16px 18px;margin-top:10px;border:0;border-radius:24px;background:var(--g3i),var(--card);box-shadow:var(--g3s)}
+html[data-skin=glass] .lx-lost{color:var(--ink);background:var(--g3i),color-mix(in srgb,#FFB020 18%,var(--card));border:0;box-shadow:var(--g3s)}
+html[data-skin=glass] .lx-top .sk-tog{background:var(--g3i),var(--gl)}html[data-skin=glass] .lx-top .sk-tog button.on{background:var(--g3i),var(--gl2);color:var(--ink)}
+html[data-skin=glass] :is(.splash){background:var(--gl-wall),var(--paper)}html[data-skin=glass] .splash :is(.sp-name,.sp-sub,.sp-uni){color:var(--ink)}
+html[data-skin=glass] #study .snd-g button.on{background:var(--tint)!important}html[data-skin=glass] #study .snd-g button.on :is(b,small){color:#fff}
+html[data-skin=glass] .xm-lg{color:var(--exams)}html[data-skin=glass] .zx-mk span{color:#B9DAFF}
+@media (prefers-color-scheme:light){html[data-skin=glass] :is(.zb-go,.zb,.zb-p){--zb-i:#5E4400}html[data-skin=glass] :is(.zb-h1 bdi,.zb-n){color:#5E4400}}
+@media (prefers-color-scheme:dark){html[data-skin=glass] .pxapp :is(.pk-f>span,.stn-kind,.pa-kick,.stn-tag,.pxv,.pxq-h small){color:color-mix(in srgb,var(--ct,var(--accent)) 58%,#fff)}html[data-skin=glass] .wn-badge{color:#CFE6FF}html[data-skin=glass] .lk-mono{color:color-mix(in srgb,var(--sc,#8CC2FF) 40%,#fff)}}
+html[data-skin=glass] .pxapp :is(.pk-c,[data-f],.pq-from){--ct:color-mix(in srgb,var(--c,var(--pa-acct)) 66%,#000);--cs:color-mix(in srgb,var(--c,var(--pa-acc)) 12%,transparent)}
+@media (prefers-color-scheme:dark){html[data-skin=glass] .pxapp :is(.pk-c,[data-f],.pq-from){--ct:color-mix(in srgb,var(--c,var(--pa-acct)) 34%,#fff);--cs:color-mix(in srgb,var(--c,var(--pa-acc)) 22%,transparent)}html[data-skin=glass] .eli-card{--muted:#CFC7E6}html[data-skin=glass] .eli-re{color:#E6DCFF}html[data-skin=glass] :is(.tabs,.pxapp .pa-tabs){background:var(--g3i),color-mix(in srgb,var(--solid) 82%,transparent)}}
+@media (prefers-color-scheme:light){html[data-skin=glass] .eli-m b{color:#0B5A54}}
+/* 🧱 شي يطلع فوك كلام ثاني = زجاج سميك ما يبين وراه (var(--card) شفاف) */
+html[data-skin=glass] :is(.lp-tabs,.ops-f,.aiq-bar,.who-list .who-g,.hb-tabs,.dtabs,#fs-pill,.dc-orig){border-color:transparent;background:var(--g3i),color-mix(in srgb,var(--solid) 92%,transparent)}
+html[data-skin=glass] :is(.sm-pop,.snd-pop,.fc-b,.lk-menu,#ptx .pt-ring){border:0;background:var(--g3i),var(--solid)!important;box-shadow:var(--g3)}
+html[data-skin=glass] #study:is(.th-light,.th-sepia) :is(.sm-pop,.snd-pop){background:var(--bg2)!important}
+html[data-skin=glass] :is(.pk-tb tbody th,.pxapp .pk-tb tbody th,.pk-tb thead th,.hb-ktw tbody th){background:color-mix(in srgb,var(--accent) 9%,var(--solid))}
+/* حلقات التقدّم: وسطها لازم مصمت (الحلقة conic-gradient وراه) */
+html[data-skin=glass] :is(.ring::before,.ring.sm::before,.ring.lk-ring::before,.fo-ring::before){background:var(--solid)}
+html[data-skin=glass] :is(.ft-ring>div,.gr-ring>div,.ms-ring span,.zx-rg b,.sm-big span,.stn-rot i){background:var(--solid)}
+html[data-skin=glass] .pxapp :is(.pa-mode,.pa-me,.pa-mer){border:0;background:var(--g3i),var(--card);box-shadow:var(--g3s)}html[data-skin=glass] .px-pl small i{border-radius:9px}
+/* تلفون ثقيل (glassfx.js يقيس أول تمريرة): بلا ضباب — نفس الشكل والحواف */
+html[data-skin=glass][data-gl=lite] :is(.tabs,.top,.pa-tabs,.stn-bar,#toast,.hlp-pop,.pt-bar,#pk-act,.pxq-g,.dc-top,.dc-tabs,.rd-top,.rd-tw,.lib-top),html[data-skin=glass][data-gl=lite] #sheet-root .sheet,html[data-skin=glass][data-gl=lite] .top::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-skin=glass][data-gl=lite] :is(.tabs,.pa-tabs){background:var(--g3i),color-mix(in srgb,var(--solid) 90%,transparent)}
+html[data-skin=glass][data-gl=lite] #sheet-root .sheet{background:var(--g3i),color-mix(in srgb,var(--solid) 97%,transparent)}
+@media (prefers-reduced-transparency:reduce){html[data-skin=glass]{--card:color-mix(in srgb,var(--solid) 92%,transparent)}html[data-skin=glass] #sheet-root .sheet{background:var(--solid)}}

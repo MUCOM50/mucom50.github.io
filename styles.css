@@ -5182,10 +5182,11 @@ html[data-skin=norvixo] .zb-go>span{filter:grayscale(1)}
    النهار: جدار جص فاتح، وكل بطاقة لوح طين (ملمس حقيقي يندمج بـ overlay ويا لون البطاقة)، والأزرار الرئيسية طابوق لازورد مزجّج،
    والهيدر والشريط السفلي جدار طابوق مزجّج بشريط وردات — مثل بوابة عشتار. الليل: بازلت (مثل مسلّة حمورابي) وذهب.
    الخامات بـ img/bab/ (تنخزن أول مرة؛ أي تغيير = اسم جديد)، وتنحمّل بس بهذا الشكل. الذهبي والبنفسجي ما يتغيّرون. */
+.sk-tog .sw.gl{background:radial-gradient(circle at 32% 28%,#fff 0 14%,rgba(255,255,255,0) 40%),linear-gradient(145deg,#BFE0FF,#7FB4F7 45%,#C3AEFF 78%,#FFC9B0);box-shadow:inset 0 0 0 1px rgba(255,255,255,.95),0 0 0 .6px rgba(40,60,100,.45)}
 .sk-tog .sw.b{background:radial-gradient(circle,#F1D79A 0 24%,transparent 26%),linear-gradient(160deg,#2A55B4,#16326F);box-shadow:inset 0 0 0 1.5px rgba(241,215,154,.65)}
 /* بالتحية (بالأشكال اللي بيها رسمة): الأزرار غير المختارة لون بس، حتى يكفي المكان */
-html[data-skin] .sk-tog.in-hello button:not(.on){padding:6px 8px}
-html[data-skin] .sk-tog.in-hello button:not(.on) span{display:none}
+.sk-tog.in-hello button:not(.on){padding:6px 8px}   /* 4 أشكال (26/12): اسم المختار بس، حتى ما تنزاح «طلباتي» برّا الشاشة */
+.sk-tog.in-hello button:not(.on) span{display:none}
 html[data-skin=babylon]{
   --paper:#ECE3D2;--card:#F6EFE2;--ink:#2B2117;--ink-2:#4B3C2C;--muted:#65533F;--line:#E0D3BA;
   --general-soft:#EBE1CE;--general:#4B3C2C;

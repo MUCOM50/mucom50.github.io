@@ -1,13 +1,13 @@
-// 🎞️🏛️ شكل المنصة: «ذهبي» (الأصلي) أو «NORVIXO» (أسود وأبيض وأحمر قليل: مقدمة سينمائية وأرشيف 3D — nvx*.js) أو «بابِلِم» (بابل: لازورد مزجّج، وبوابة عشتار 3D بالدخول)
+// 🎞️🏛️ شكل المنصة: «ذهبي» (الأصلي) أو «NORVIXO» (أسود وأبيض وأحمر قليل: مقدمة سينمائية وأرشيف 3D — nvx*.js) أو «بابِلِم» (بابل: لازورد مزجّج، وبوابة عشتار 3D بالدخول) أو «زجاج» (glass.css + glassfx.js — 26/12)
 // («البنفسجي» انشال 15/12 بطلب حسن — اللي چان مختاره ينتقل لـ NORVIXO: frame.js وsetSkin)
 // الاختيار ينحفظ بالتلفون بس (localStorage) — صفر قراءة/كتابة بالسيرفر. frame.js يطبّقه قبل ما الصفحة تنرسم حتى ما ترمش.
-const K = "mucom50.skin", SEEN = "mucom50.skin.seen", SEEN_N = "mucom50.skin.seenN", GATE = "mucom50.bab.gate", NGATE = "mucom50.nvx.intro";
+const K = "mucom50.skin", SEEN = "mucom50.skin.seen", SEEN_N = "mucom50.skin.seenG", GATE = "mucom50.bab.gate", NGATE = "mucom50.nvx.intro";
 const FONTS = {
   norvixo: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap",
   babylon: "https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&display=swap",
 };
-const THEME = { norvixo: ["#F3F2EE", "#18181B"], babylon: ["#173575", "#0A1330"] };   // NORVIXO: نفس لون الهيدر (فاتح/فحمي — 15/12 «أفتح درجة»)
-export const skinNow = () => { const v = document.documentElement.getAttribute("data-skin"); return v === "norvixo" || v === "babylon" ? v : "gold"; };
+const THEME = { glass: ["#E6EDF8", "#070B15"], norvixo: ["#F3F2EE", "#18181B"], babylon: ["#173575", "#0A1330"] };   // NORVIXO: نفس لون الهيدر (فاتح/فحمي — 15/12 «أفتح درجة»)
+export const skinNow = () => { const v = document.documentElement.getAttribute("data-skin"); return v === "norvixo" || v === "babylon" || v === "glass" ? v : "gold"; };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 
 function font() {
@@ -15,6 +15,8 @@ function font() {
   let l = document.getElementById("f-skin"); if (l && l.getAttribute("href") === want) return;
   l?.remove(); l = document.createElement("link"); l.rel = "stylesheet"; l.id = "f-skin"; l.href = want; document.head.appendChild(l);
 }
+// 🫧 «زجاج»: ألوانه ومادته بـ glass.css (كله تحت html[data-skin=glass])، والعدسة glassfx.js تتحمّل لمن ينختار بس
+const fx = (go) => { if (go || window.__gfx) { window.__gfx = 1; import("./glassfx.js").then((m) => (skinNow() === "glass" ? m.start() : m.stop())).catch(() => {}); } };
 // لون شريط التلفون (فوك) يمشي ويا الشكل
 function meta() {
   const t = THEME[skinNow()];
@@ -28,18 +30,18 @@ function sync() {
   document.querySelectorAll(".sk-tog [data-skin]").forEach((b) => { const on = b.dataset.skin === v; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
   if (ls(SEEN_N)) document.querySelectorAll(".sk-new").forEach((x) => x.remove());
 }
-export function initSkin() { font(); meta(); }
+export function initSkin() { font(); meta(); if (skinNow() === "glass") fx(1); }
 
 export function setSkin(v) {
   if (v === "plum") v = "norvixo";   // البنفسجي انشال (15/12)
-  if (v !== "norvixo" && v !== "babylon") v = "gold";
-  ls(SEEN, "1"); if (v === "norvixo") ls(SEEN_N, "1");
+  if (v !== "norvixo" && v !== "babylon" && v !== "glass") v = "gold";
+  ls(SEEN, "1"); if (v === "glass") ls(SEEN_N, "1");
   if (v === skinNow()) return sync();
   const apply = () => {
     const d = document.documentElement;
     if (v === "gold") d.removeAttribute("data-skin"); else d.setAttribute("data-skin", v);
     ls(K, v);
-    font(); meta(); sync(); fillArt();
+    font(); meta(); sync(); fillArt(); fx(v === "glass");
     document.dispatchEvent(new CustomEvent("mucom50:skin", { detail: v }));
   };
   // انتقال ناعم بين الأشكال (إذا المتصفح يدعمه، وبدون حركة لمن مفعّل «تقليل الحركة»)
@@ -83,7 +85,7 @@ export function skinToggle(cls = "") {
   const v = skinNow(), fresh = !ls(SEEN_N);
   const b = (k, sw, tx, extra = "") => `<button type="button" role="radio" aria-checked="${v === k}" aria-label="${tx}" title="${tx}" data-skin="${k}" class="${v === k ? "on" : ""}"><i class="sw ${sw}"></i><span>${tx}</span>${extra}</button>`;
   return `<div class="sk-tog ${cls}" role="radiogroup" aria-label="شكل المنصة">`
-    + b("gold", "g", "ذهبي") + b("norvixo", "n", "NORVIXO", fresh ? `<b class="sk-new">جديد</b>` : "") + b("babylon", "b", "بابِلِم") + `</div>`;
+    + b("gold", "g", "ذهبي") + b("norvixo", "n", "NORVIXO") + b("babylon", "b", "بابِلِم") + b("glass", "gl", "زجاج", fresh ? `<b class="sk-new">جديد</b>` : "") + `</div>`;
 }
 export function bindSkinToggle(root = document) {
   root.querySelectorAll(".sk-tog [data-skin]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setSkin(b.dataset.skin); }));
@@ -93,7 +95,7 @@ export function bindSkinToggle(root = document) {
 
 // الرسومات تنحمل بس بالوضع اللي يحتاجها (الذهبي ما يحمّل ولا بايت زايد)
 export async function fillArt(root = document) {
-  const v = skinNow(); if (v === "gold") return;
+  const v = skinNow(); if (v === "gold" || v === "glass") return;
   const els = [...root.querySelectorAll("[data-art]")].filter((el) => el.dataset.done !== v); if (!els.length) return;
   if (v === "babylon") {
     // 📷 صور حقيقية: صفحة الدخول = بوابة عشتار (Raimond Spekking، CC BY-SA 4.0)، «ماكو تبليغات» = لوح تمرين بابلي (المتروبوليتان، CC0).

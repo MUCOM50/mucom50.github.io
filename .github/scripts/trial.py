@@ -25,7 +25,7 @@ W, H = 390, 844
 # ملف ← الرحلة اللي تمرّ بيه (أو «load» = ينفتح بس برحلة «كل ملف ينفتح»). م21 يفشل إذا ملف JS ما مذكور هنا.
 COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
-    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
+    "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/glassfx.js": "glass", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
     "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/trl.js": "trl", "js/trcheck.js": "trl", "js/zbda.js": "zbda", "js/notepad.js": "npad", "js/pointx.js": "ptx", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
@@ -1187,6 +1187,7 @@ def j_whatsnew(B, ctx):
     tryit("bab2", "document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", "«ادخل المدينة»")   # 🏛️ المدينة من «شنو الجديد» (الشكل بابل والبوابة انشافت اليوم)
     p.click('#bab-city [data-bc="exit"]', "«رجوع للمنصة»"); p.wait("!document.body.classList.contains('bab-city')", 8, "«رجوع للمنصة» ما سدّ المدينة")
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
+    tryit("gls", "document.documentElement.dataset.skin === 'glass'", "«🫧 جرّب زجاج»"); p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     tryit("nvx", "document.documentElement.dataset.skin === 'norvixo' && document.querySelector('.nvx-intro')", "«🎞️ جرّب NORVIXO»")
     if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")
     p.wait("!document.querySelector('.nvx-intro')", 8, "مقدمة NORVIXO ما انسدت")
@@ -1228,6 +1229,33 @@ def j_whatsnew(B, ctx):
     p2.wait("(document.querySelector('#sheet-root.open #cmp input[name=title]') || {}).value === '🆕 أدوات جديدة بالمنصة' && document.querySelector('#sheet-root #cmp textarea[name=body]').value.includes('«ليش؟» لكل خيار')", 10, "مسودة التبليغ ما انفتحت بالأدوات الجديدة")
     if "📋" in (p2.js("document.querySelector('#sheet-root #cmp textarea[name=body]').value") or ""): raise TrialError("أدوات الكادر دخلت بتبليغ الطلاب")
     p2.errors("شنو الجديد (الممثل)")
+
+@journey("glass", "🫧 «زجاج» (الشكل الرابع، 26/12): الزر بالرئيسية ← البطاقات شفافة وحوافها تلمع، الشريط كبسولة عايمة بعدسة، بلا تمرير عرضي بكل الخانات (360) ← ورقة وشكل خفيف للتلفون الثقيل ← ينحفظ ويرجع بعد الفتح ← الرجوع للذهبي ينظف كلشي (نهاري وليلي)")
+def j_glass(B, ctx):
+    for dark in (False, True):
+        p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
+        p.click('.hello .sk-tog [data-skin="glass"]', "«زجاج»")
+        p.wait("document.documentElement.dataset.skin === 'glass' && localStorage.getItem('mucom50.skin') === 'glass'", 5, "«زجاج» ما تطبّق"); p.pump(0.8)
+        g = p.js("""(() => { const c = document.querySelector('.card, .wn-card'), t = document.querySelector('.tabs'), s = getComputedStyle(c), q = getComputedStyle(t), r = t.getBoundingClientRect(), a = (x) => { const v = (x.match(/[\\d.]+/g) || []).map(Number); return v.length > 3 ? v[3] : 1; };
+          return { a: a(s.backgroundColor), sh: s.boxShadow.split('inset').length - 1, l: r.left, b: innerHeight - r.bottom, bf: q.backdropFilter, w: getComputedStyle(document.body, '::before').backgroundImage.length, tc: document.querySelector('meta[name=theme-color]').content }; })()""")
+        if g["a"] > .8 or g["sh"] < 4: raise TrialError(f"البطاقة مو زجاج: {g}")
+        if g["l"] < 6 or g["b"] < 6: raise TrialError(f"الشريط السفلي مو كبسولة عايمة: {g}")
+        if "url(" not in g["bf"]: raise TrialError(f"عدسة الشريط ما اشتغلت: {g['bf']}")
+        if g["w"] < 200: raise TrialError("خلفية الزجاج ما طلعت")
+        for t in TABS:
+            p.click(f'[data-tab="{t}"]'); view_ready(p, f"زجاج — {t}"); p.pump(0.3); p.no_scroll(f"زجاج — {t}")
+            if t == "feed" or not dark: p.shot(f"glass_{t}{'_dk' if dark else ''}")
+        p.js("(async () => { const ui = await import('/js/ui.js'); ui.openSheet('<p id=tr-gl>Trial glass</p>'); return 1; })()"); p.wait("document.querySelector('#sheet-root.open #tr-gl')", 4, "الورقة ما انفتحت بالزجاج"); p.pump(0.4)
+        if "blur" not in (p.js("getComputedStyle(document.querySelector('#sheet-root .sheet')).backdropFilter") or ""): raise TrialError("الورقة بلا ضباب")
+        close_sheet(p)
+        p.js("document.documentElement.dataset.gl = 'lite'; 1")
+        if p.js("getComputedStyle(document.querySelector('.tabs')).backdropFilter") != "none": raise TrialError("الشكل الخفيف بعده بيه ضباب")
+        p.js("delete document.documentElement.dataset.gl; 1"); p.errors("زجاج")
+        if not dark:
+            p.js("location.reload(); 1"); p.pump(1.2); p.wait("document.documentElement.dataset.skin === 'glass' && document.querySelector('.tabs, .lx')", 15, "«زجاج» ما بقى بعد إعادة الفتح"); p.pump(1); p.shot("glass_land"); login(p, "student")
+        p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية")
+        p.click('.hello .sk-tog [data-skin="gold"]', "«ذهبي»"); p.wait("!document.documentElement.dataset.skin", 5, "ما رجع للذهبي"); p.pump(0.4)
+        if p.js("getComputedStyle(document.querySelector('.tabs')).backdropFilter.includes('url(') || getComputedStyle(document.body, '::before').content !== 'none' && !document.body.classList.contains('xmas')"): raise TrialError("الرجوع للذهبي خلّى شي من الزجاج")
 
 @journey("norvixo", "🎞️ «NORVIXO»: المقدمة (الحلقة وN، وسؤال الصوت)، اسم القسم الأرشيفي ينكتب بآلة كاتبة وشريط فلم بين الأقسام، «اللحظة الأولى» بمصادرها، «ملف اليوم»، «ملفّك ينكشف»، رقم أرشيف المحاضرة وختم RECOVERED، «استرجع قبل لا تشوف» و«نهاية البكرة»، قاعة الأرشيف 3D (شاشة العرض، كارت الدرج، إنجازاتك، ملف اليوم/الأسبوع ولوحة الأدلة من الطاولة)، ظرف الأسبوع يوم الجمعة، الرجوع للذهبي، والنقل من البنفسجي")
 def j_norvixo(B, ctx):
@@ -1350,11 +1378,11 @@ def j_norvixo(B, ctx):
     p.wait("document.documentElement.dataset.skin === 'norvixo' && localStorage.getItem('mucom50.skin') === 'norvixo'", 15, "اللي چان على البنفسجي ما انتقل لـ NORVIXO")
     p.errors("النقل من البنفسجي")
 
-@journey("babylon", "🏛️ «بابِلِم»: 3 أشكال، الدخول من البوابة، المنصة بنظامها المعتاد واسم كل قسم البابلي تحتها (دوسته = معناه بمصادره)، مدينة بابل 3D من زر الرئيسية (الأماكن تفتح الأقسام، أسهم التحرك والتقريب، «رجوع للمنصة»، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
+@journey("babylon", "🏛️ «بابِلِم»: 4 أشكال، الدخول من البوابة، المنصة بنظامها المعتاد واسم كل قسم البابلي تحتها (دوسته = معناه بمصادره)، مدينة بابل 3D من زر الرئيسية (الأماكن تفتح الأقسام، أسهم التحرك والتقريب، «رجوع للمنصة»، «الألواح»)، التقويم البابلي، بطاقات بمصادر، السماء الحقيقية، ومرة باليوم بدون أيام الامتحانات")
 def j_babylon(B, ctx):
     for dark in (False, True):
         p = Page(B, B.new_ctx() if dark else ctx, dark=dark); login(p, "student")
-        if p.count('.hello .sk-tog [data-skin]') != 3: raise TrialError("زر شكل المنصة لازم بيه 3 خيارات")
+        if p.count('.hello .sk-tog [data-skin]') != 4: raise TrialError("زر شكل المنصة لازم بيه 4 خيارات")
         p.click('.hello .sk-tog [data-skin="babylon"]', "«بابِلِم»")
         p.wait("document.documentElement.dataset.skin === 'babylon' && localStorage.getItem('mucom50.skin') === 'babylon'", 5, "وضع «بابِلِم» ما تطبّق")
         p.wait("document.querySelector('.bab-gate')", 5, "الدخول من بوابة عشتار ما طلع")
