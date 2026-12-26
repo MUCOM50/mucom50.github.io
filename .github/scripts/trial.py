@@ -27,7 +27,7 @@ COVER = {
     "js/app.js": "tabs", "js/state.js": "tabs", "js/data.js": "tabs", "js/ui.js": "tabs", "js/net.js": "offline", "js/config.js": "tabs",
     "js/session.js": "load", "js/site.js": "tabs", "js/skin.js": "tabs", "js/glassfx.js": "glass", "js/skinart.js": "load", "js/nvx.js": "norvixo", "js/nvxfx.js": "norvixo", "js/nvxdata.js": "norvixo", "js/nvxarch.js": "norvixo", "js/nvxfile.js": "norvixo", "js/evidence.js": "bank", "js/babylon.js": "babylon", "js/babtex.js": "babylon", "js/babdata.js": "babylon", "js/babcal.js": "babylon", "js/babcity.js": "babylon", "js/babshell.js": "babylon", "js/babplan.js": "babylon", "js/bablife.js": "babylon", "js/babfx.js": "babylon", "js/babsky.js": "babylon", "js/babui.js": "babylon", "js/help.js": "tabs", "js/static.js": "tabs",
     "js/lectures.js": "lectures", "js/lecture.js": "load", "js/mysubjects.js": "tabs", "js/info.js": "tabs", "js/tickets.js": "tickets",
-    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/trl.js": "trl", "js/trcheck.js": "trl", "js/zbda.js": "zbda", "js/notepad.js": "npad", "js/pointx.js": "ptx", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
+    "js/qbank.js": "bank", "js/qsnap.js": "snap", "js/mistakes.js": "bank", "js/trap.js": "trap", "js/speak.js": "speak", "js/trl.js": "trl", "js/eli3.js": "e3", "js/trcheck.js": "trl", "js/zbda.js": "zbda", "js/notepad.js": "npad", "js/pointx.js": "ptx", "js/inkdraw.js": "reader", "js/papers.js": "bank", "js/eli.js": "bank", "js/contrib.js": "load", "js/aiq.js": "load",
     "js/spot.js": "ospe", "js/bench.js": "load", "js/examhub.js": "load", "js/examscope.js": "load", "js/hub-para2.js": "load", "js/hub-para2-q18.js": "load",
     "js/ai.js": "ospe", "js/aibrain.js": "load", "js/aiproviders.js": "ospe", "js/opsai.js": "ctl", "js/ctl.js": "ctl", "js/pathx.js": "px", "js/fullscreen.js": "fs", "js/pxhall.js": "px", "js/lecai.js": "load",
     "js/offline.js": "offline", "js/vault.js": "load", "js/admin.js": "admin", "js/health.js": "admin", "js/compose.js": "announce", "js/whatsnew.js": "whatsnew", "js/upload.js": "load",
@@ -2655,6 +2655,44 @@ def j_speak(B, ctx):
     p.wait("document.querySelector('#spkx .eli-go')", 6, "🧒 ما طلع برّا الخانة"); p.pump(0.3)
     if p.js("!!document.querySelector('#spkx .spk-go')"): raise TrialError("🔊 طلع برّا وضع الامتحان (أصغر تجربة = الخانة بس)")
     p.errors("اقرالي")
+
+# 🧒×3 «ثلاث شروحات جاهزة» (📚 27/12، م26 أصغر تجربة: الأدوية): محتوى مخترع
+def e3_shard(k):
+    h = 0
+    for ch in k: h = (h * 31 + ord(ch)) % 1000003
+    return h % 6
+@journey("e3", "🧒×3 ثلاث شروحات جاهزة لكل فقرة: ما انراجعت = الشرح الواحد وولا قراءة ← بعد المراجعة: ١ نقطة نقطة · ٢ بالتشبيه · ٣ بعين الامتحان فوراً بلا ذكاء اصطناعي ← كل نقطة سطر إنگليزي حرفي وتحته عربي بلا حرف إنگليزي ← الاختيار ينحفظ ← «🔄» الواحد بعده ← 360px")
+def j_e3(B, ctx):
+    p = Page(B, ctx); login(p, "student"); A = "#pxapp"
+    t0 = datetime.now(BG); D0 = th_trial(t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")); D0["id"] = "e37"; D0.pop("plans")
+    D0["items"] = [{"t": "ta", "id": "a1", "n": "Trialolol", "moa": "Trialolol blocks trialase", "u": ["Trial attack", "Not given with trialmycin"]}]; D0["topics"][0]["sec"] = [["Trial part", ["a1"]]]
+    seed(p, "qbank/_px_e37", D0)
+    X = {"a": "1\tblocks trialase\tيسد هالشي فيوگف شغله\n2\tTrial attack\tينطونه وقت النوبة حتى تهدى\n3\tNot given\tممنوع يجتمع ويا هذا الدوا",
+         "b": "1\tblocks trialase\tمثل قفل على الباب ما يخلي أحد يفوت\n2\tTrial attack\tمثل مطفاية وقت الحريق\n3\tNot given with trialmycin\tمثل دوائين يتعاركون",
+         "c": "1\tTrialolol blocks trialase\tإذا السؤال يگول شنو يسد، اختار هذا\n2\tTrial attack\tالفخ: يحطون نوبة ثانية\n3\tNot given with trialmycin\tإذا الخيار يگول يجتمع وياه = غلط", "h": "x", "g": 1, "m": "trial"}
+    s = e3_shard("i:a1"); seed(p, f"qbank/_eli_x3.px.e37.{s}", {"v": 5, "ok": 1, "items": {"i:a1": X}})
+    seed(p, "qbank/_eli_px.e37", {"v": 5, "items": {"i:a1": {"t": "💡 الفكرة: شرح واحد قديم", "h": "x"}}})
+    p.js("(async () => { const { S } = await import('/js/state.js'), g = S.api.get.bind(S.api); window.__rd = []; S.api.get = (x) => { __rd.push(x); return g(x); }; return 1; })()")
+    pub(p, {"eliq": {"px~e37": 5}})
+    p.js("(async () => { (await import('/js/pathx.js')).open('e37', 'learn:ta'); return 1; })()")
+    C = f"{A} #pk-lrn [data-id=a1]"
+    p.wait(f"!!document.querySelector('{C} .eli-go')", 12, "زر 🧒 ما طلع")
+    p.click(C + " .eli-go", "🧒 قبل المراجعة"); p.wait(f"(document.querySelector('{C} .eli-card') || {{}}).textContent?.includes('شرح واحد قديم')", 5, "قبل المراجعة لازم الشرح الواحد")
+    if p.js(f"!!document.querySelector('{C} .e3-tabs')") or p.js("__rd.some((x) => x.includes('_eli_x3'))"): raise TrialError("الثلاث طلعت (أو انقرت) قبل المراجعة")
+    p.click(C + " .eli-go", "سد 🧒")
+    pub(p, {"eliq": {"px~e37": 5, f"x3~px~e37~{s}": 5}}); n0 = len(p.ai_calls)
+    p.click(C + " .eli-go", "🧒 بعد المراجعة"); p.wait(f"document.querySelectorAll('{C} .e3-t').length === 3", 5, "الثلاث شروحات ما طلعت")
+    if len(p.ai_calls) != n0: raise TrialError("الشرح الجاهز راح للذكاء الاصطناعي")
+    if p.js("__rd.filter((x) => x.includes('_eli_x3')).length") != 1: raise TrialError("لازم قراءة وحدة للجزء")
+    R = p.js(f"[...document.querySelectorAll('{C} .e3-p')].map((x) => [x.querySelector('.e3-en').textContent, getComputedStyle(x.querySelector('.e3-en')).direction, x.querySelector('.e3-ar').textContent])")
+    if len(R) != 3 or any(r[1] != "ltr" or re.search(r"[A-Za-z]", r[2]) for r in R) or R[0][0] != "blocks trialase": raise TrialError(f"شكل النقاط غلط: {R}")
+    if "⚡ ثلاث شروحات" not in (p.text(C + " .eli-ft") or ""): raise TrialError("سطر «إذا يختلف ويا الملزمة» ناقص")
+    p.click(f"{C} .e3-t[data-k=c]", "٣ بعين الامتحان"); p.wait(f"(document.querySelector('{C} .e3-b') || {{}}).textContent?.includes('الفخ')", 3, "التبويب ٣ ما تبدّل")
+    if p.js(f"document.querySelector('{C} .e3-t[data-k=c]').getAttribute('aria-selected')") != "true": raise TrialError("التبويب المختار ما تأشّر")
+    p.click(C + " .eli-go", "سد"); p.click(C + " .eli-go", "فتح ثاني")
+    p.wait(f"(document.querySelector('{C} .e3-b') || {{}}).textContent?.includes('الفخ')", 3, "الاختيار ما انحفظ")
+    p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": 360, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.3); p.no_scroll("🧒×3 360px")
+    p.shot("e3")
 
 # 🌐 «ترجملي» (🏛️ المنصة 23/12، م26): محتوى مخترع — «trialolol/trialase» مو أدوية
 TRL_G = "Trialolol usually decreases trialase in platelets by 25%"

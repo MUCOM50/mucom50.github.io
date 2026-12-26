@@ -14,7 +14,7 @@
 #  • الضغط: طلب كل 12 ثانية بالكثير (يبقى مجال للطلاب)؛ 429 = ننتظر بالضبط اللي Google تقوله؛ خلص حد اليوم = النموذج اللي بعده،
 #    واللي إجا من نموذج أضعف ينعاد بالأقوى بالليالي الجاية. اللي ما تغيّر نصه وانراجع ما ينعاد.
 #  • السجل عام: أرقام بس — ولا نص ولا جواب ولا مفتاح ينطبع. Gemini ياخذ محتوى الدراسة بس (ولا اسم ولا درجة).
-import os, re, sys, json, math, time, base64, hashlib, subprocess, urllib.request, urllib.error
+import unicodedata, os, re, sys, json, math, time, base64, hashlib, subprocess, urllib.request, urllib.error
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -575,6 +575,117 @@ def zb_group(db, G, gid, doc, total, t0, v, force, budget, now, log, vers, phase
             W["audited"] = W.get("audited", 0) + len(b); W["aud_fix"] = W.get("aud_fix", 0) + fixed; log(f"  audit {bn}: cards={len(b)} fixed={fixed}")
         save(phase == "new" or fixed > 0); changed = True
     return out, changed, stop
+# ---------- 🧒×3 «ثلاث شروحات جاهزة لكل فقرة» (📚 27/12، حسن: «اريدهن تجهزلي ٣ شروحات لكل فقرة… متترك شي او نقطة بدون متشرحها… ما اريد الكلام مخربط او متداخل» — م26 أصغر تجربة: الأدوية بس، مراجعة 31/12) ----------
+#   كل بطاقة (i:<id>) وكل قسم (t:<k>) ← 3 شروحات: a نقطة نقطة · b بالتشبيه · c بعين الامتحان. كل شرح = نقاط [رقم السطر، جزء حرفي من السطر (إنگليزي)، شرح عراقي بلا ولا حرف إنگليزي]
+#   الفحص (بلا ذكاء اصطناعي): الجزء من السطر نفسه حرفياً (م16) · العربي بلا لاتيني ولا رقم مو بالسطر · كل سطر بالبطاقة إله نقطة بكل شرح (ماكو نقطة تنترك). اللي ما يعبر مرتين = يبقى 🧒 الواحد القديم
+#   الناتج: qbank/_eli_x3.px.<id>.<0-5> (مقسوم على 6 حتى ما يعبر حد الوثيقة) = { v, ok?, items: { <i:id | t:k>: { a, b, c (أسطر "رقم\tالجزء\tالشرح"), h, g, m } } } — js/eli3.js يقراه
+#   🔎 ما يطلع للطلاب إلا بعد مراجعة المحادثة: prep.json ← "show": ["x3.px.<id>"] (نفس الزبدة)
+X3_ON, X3V, X3N = {"ph1"}, 1, 6
+X3_SYS = """You write THREE ready explanations for one paragraph (a study card) of a medical student's handout, for 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
+Each card comes as «### CARD <id>» then numbered lines «<n>. [<label>] <text>» (line 0 = the title).
+For EACH card write three explanations:
+  "a" = point by point: what each line means and why (the mechanism / the reason), so the student truly understands it.
+  "b" = by analogy: the same points, each with a short everyday-life analogy that is scientifically faithful (not misleading).
+  "c" = through the exam's eyes: for each point, how an MCQ asks about it, the trap or the confusing option, and what to choose.
+Each explanation is a list of points [n, "fragment", "arabic"]:
+  n = the line number the point is about (1..N; 0 only for the title).
+  fragment = words COPIED EXACTLY from that line (the key phrase or the whole line) — never reworded, never translated.
+  arabic = 1 or 2 short sentences in natural Baghdadi Iraqi Arabic (max 35 words) explaining that fragment.
+STRICT RULES:
+  - EVERY line 1..N must have at least one point in EACH of a, b and c — leave no line and no idea unexplained.
+  - The arabic text contains NO Latin letters at all and does NOT translate or transliterate any medical term into Arabic (no Arabic names for drugs, diseases, receptors, enzymes or classes). The English term is already in the fragment above it — refer to it as «هذا»، «هالدوا»، «هالشي» or describe what it does in everyday words.
+  - No facts beyond the card (except certain basic background); never invent numbers — a number in arabic must appear in that line; keep every qualifier (usually, often, only, except, not, first-line…) with the same meaning.
+  - Short, clear, no filler, no repetition between points.
+Reply with JSON only: {"<id>": {"a": [[n, "fragment", "arabic"], ...], "b": [...], "c": [...]}, ...} — include every card id."""
+X3_HAS_LAT = re.compile(r"[A-Za-z]")
+def x3_n(t): return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(t)).translate(SUBS).lower().replace("’", "'").replace("“", '"').replace("”", '"')).strip(" .,;:-–—\"'«»()")
+def x3_items(doc):
+    fld = [f for f in (doc.get("fld") or px_consts()[1]) if isinstance(f, list) and len(f) == 2]
+    out = []
+    for t in doc.get("topics") or []:
+        if not isinstance(t, dict) or t.get("k") in (None, ""): continue
+        L = [("Overview", str(t["ov"]))] if t.get("ov") else []
+        L += [("Flow", str(x)) for x in t.get("fl") or [] if x] + [(str(a[0]), str(a[1])) for a in t.get("ki") or [] if isinstance(a, list) and len(a) >= 2]
+        if L: out.append({"id": f"t:{t['k']}", "n": str(t.get("n", t["k"])), "L": L})
+    for it in doc.get("items") or []:
+        if isinstance(it, dict) and it.get("id"):
+            L = zb_lines(it, fld)
+            if L: out.append({"id": f"i:{it['id']}", "n": str(it.get("n", "")), "L": L})
+    for c in out: c["h"] = hashlib.sha1("␞".join([c["n"], *[f"{l}:{x}" for l, x in c["L"]]]).encode("utf-8")).hexdigest()[:16]
+    return out
+def x3_shard(k):   # = shard() بـ js/eli3.js (أي تعديل بوحدة لازم بالثانية)
+    h = 0
+    for ch in str(k): h = (h * 31 + ord(ch)) % 1000003
+    return h % X3N
+def x3_ask(c, notes=None):
+    L = [f"### CARD {c['id']}", f"0. [title] {c['n']}"] + [f"{i}. [{l}] {x}" for i, (l, x) in enumerate(c["L"], 1)]
+    if notes: L.append("FIX THESE PROBLEMS FROM YOUR LAST ANSWER: " + " · ".join(notes[:12]))
+    return "\n".join(L)
+def x3_check(c, d):   # ← (أسطر جاهزة {a, b, c} أو None، الأسباب)
+    if not isinstance(d, dict): return None, ["no answer for this card"]
+    T = [c["n"]] + [x for _, x in c["L"]]; N = len(c["L"]); why, res = [], {}
+    for key in "abc":
+        P, got, rows = d.get(key), set(), []
+        if not isinstance(P, list) or not P: why.append(f"{key}: missing"); continue
+        for p in P:
+            if not (isinstance(p, list) and len(p) == 3 and isinstance(p[1], str) and isinstance(p[2], str)): why.append(f"{key}: bad point shape"); continue
+            n = int(p[0]) if isinstance(p[0], (int, float)) or (isinstance(p[0], str) and p[0].isdigit()) else -1
+            fr, ar = p[1].strip(), re.sub(r"\s+", " ", p[2]).strip()
+            if not 0 <= n <= N: why.append(f"{key}: line {p[0]} does not exist"); continue
+            if not fr or x3_n(fr) not in x3_n(T[n]): why.append(f"{key}: fragment «{fr[:50]}» is not copied exactly from line {n}"); continue
+            if len(x3_n(fr).split()) < min(3, len(x3_n(T[n]).split())): why.append(f"{key}: fragment «{fr[:50]}» for line {n} is too short — copy the key phrase (3+ words) or the whole line"); continue
+            if X3_HAS_LAT.search(ar): why.append(f"{key}: arabic for line {n} has Latin letters — write it with no English"); continue
+            if len(re.findall(r"[\u0600-\u06FF]", ar)) < 8 or len(ar) > 320: why.append(f"{key}: arabic for line {n} too short or too long"); continue
+            bad = [x for x in re.findall(r"\d+(?:\.\d+)?", ar.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))) if x not in re.findall(r"\d+(?:\.\d+)?", T[n].translate(SUBS))]
+            if bad: why.append(f"{key}: number {bad[0]} in arabic is not in line {n}"); continue
+            got.add(n); rows.append(f"{n}\t{fr}\t{ar}")
+        miss = [i for i in range(1, N + 1) if i not in got]
+        if miss: why.append(f"{key}: no point for line(s) {', '.join(map(str, miss[:10]))}")
+        res[key] = "\n".join(rows)
+    return (res if not why else None), why
+def x3_group(db, G, gid, doc, total, t0, v, force, budget, now, log, vers, phase, dry, show=()):
+    pid = gid.split(".")[-1]; refs = [db.document(f"qbank/_eli_{gid}.{i}") for i in range(X3N)]; docs = [r.get().to_dict() or {} for r in refs]
+    ok = gid in show or any(d.get("ok") for d in docs)
+    C = x3_items(doc); H = {c["id"]: c["h"] for c in C}
+    out = {k: x for d in docs for k, x in (d.get("items") or {}).items() if isinstance(x, dict) and x.get("h") == H.get(k) and x.get("g") == X3V}
+    if ok:
+        for i, d in enumerate(docs):
+            if d.get("v") is not None: vers[f"{gid}.{i}"] = d["v"]
+    if phase != "new": return out, False, False
+    need = [c for c in C if force or c["id"] not in out]; ML = [m for m in G.models if not LITE.search(m)] or list(G.models)
+    total["items"] += len(C); total["kept"] += len(C) - len(need); W = total.setdefault("x3", {}); log(f"[{gid}] cards={len(C)} need={len(need)}")
+    changed, stop, dirty = False, False, set()
+    def save(bump):
+        for i, r in enumerate(refs):
+            if i not in dirty and not (bump and ok and not docs[i].get("ok")): continue
+            nv = v; items = {k: x for k, x in out.items() if x3_shard(k) == i}
+            r.set({"v": nv, "at": v, **({"ok": 1} if ok else {}), "items": items}); docs[i]["v"] = nv
+            if ok: vers[f"{gid}.{i}"] = nv
+        dirty.clear()
+    if ok and any(not d.get("ok") for d in docs) and out: dirty.update(range(X3N)); save(True); changed = True
+    B = [need[i:i + 3] for i in range(0, len(need), 3)]
+    for bn, b in enumerate([] if dry else B, 1):
+        if now() - t0 > budget: log("time budget reached — the rest continues next run"); stop = True; break
+        if not [m for m in ML if m not in G.out]: log("  waits for the model quota — next run"); break
+        d, m = G.call([{"text": "\n\n".join(x3_ask(c) for c in b)}], X3_SYS, think=512, models=ML)
+        d = {re.sub(r"^(?:#+\s*)?CARD\s+", "", str(k).strip(), flags=re.I): x for k, x in d.items()} if isinstance(d, dict) else {}
+        if not d: total["fail"] += len(b); log(f"  batch {bn}: no answer"); continue
+        R = {c["id"]: x3_check(c, d.get(c["id"])) for c in b}; bad = [c for c in b if R[c["id"]][0] is None]
+        if bad:   # مرة ثانية ويا الأسباب
+            d2, m2 = G.call([{"text": "\n\n".join(x3_ask(c, R[c["id"]][1]) for c in bad)}], X3_SYS, think=512, models=ML)
+            d2 = {re.sub(r"^(?:#+\s*)?CARD\s+", "", str(k).strip(), flags=re.I): x for k, x in d2.items()} if isinstance(d2, dict) else {}
+            for c in bad:
+                r2 = x3_check(c, d2.get(c["id"]))
+                if r2[0] is not None: R[c["id"]] = r2; W["retry"] = W.get("retry", 0) + 1
+                else: W["fail"] = W.get("fail", 0) + 1
+        for c in b:
+            res = R[c["id"]][0]
+            if res is None: total["fail"] += 1; continue
+            out[c["id"]] = {**res, "h": c["h"], "g": X3V, "m": m}; dirty.add(x3_shard(c["id"])); total["new"] += 1
+        log(f"  batch {bn}: cards={len(b)} resent={len(bad)} ok={sum(R[c['id']][0] is not None for c in b)}")
+        save(True); changed = True
+    W["ready"] = len(out); W["cards"] = len(C)
+    return out, changed, stop
 ZB = {}
 
 # ---------- مجموعة وحدة (محاكي أو حزمة): الناقص أول، وأول بأول، والأضعف يترقّى بالأقوى بس ----------
@@ -699,7 +810,7 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
     vers = {}   # رقم نسخة كل مجموعة ← config/public.eliq: التلفون يعيد قراءة بس المجموعة اللي تغيّرت (مو كلشي كل ليلة)
     # المجموعات: 1) خانات الامتحان العملي (أقرب امتحان) — المحاكيات الفعّالة من «مادة الامتحان» · 2) 📝 كل حزمة ببنك الأسئلة + أوراق الامتحانات السابقة (شرح كل خيار)
     scopes = (db.document("site/examScope").get().to_dict() or {}).get("scopes") or {}
-    sids = sorted({str(x.get("spot")) for x in scopes.values() if isinstance(x, dict) and x.get("spot")} | set(x for x in (only or []) if not x.startswith(("qb.", "px.", "alt.", "tr.", "zb."))))
+    sids = sorted({str(x.get("spot")) for x in scopes.values() if isinstance(x, dict) and x.get("spot")} | set(x for x in (only or []) if not x.startswith(("qb.", "px.", "alt.", "tr.", "zb.", "x3."))))
     if only: sids = [x for x in sids if x in only]
     groups = []
     for sid in sids:
@@ -714,16 +825,17 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
         doc = db.document(f"qbank/_spot_{sid}").get().to_dict() or {}
         if doc: groups.append((sid, items_of(doc, sid), "spot")); STALE.add(sid)
     # 🎓 «وضع الامتحان» (pathx.js): اللي بـ«مادة الامتحان» (scope.px) أول وكامل؛ واللي امتحانه خلص وبعده بالمنصة (data/<id>) يتجدد بس إذا نصه تبدّل
-    pxs = {str(x.get("px")) for x in scopes.values() if isinstance(x, dict) and x.get("px")} | {re.sub(r"^(?:(?:tr|zb)\.)?px\.", "", x) for x in (only or []) if re.match(r"(?:(?:tr|zb)\.)?px\.", x)}
+    pxs = {str(x.get("px")) for x in scopes.values() if isinstance(x, dict) and x.get("px")} | {re.sub(r"^(?:(?:tr|zb|x3)\.)?px\.", "", x) for x in (only or []) if re.match(r"(?:(?:tr|zb|x3)\.)?px\.", x)}
     dirs = {d for d in (os.listdir(dd) if os.path.isdir(dd) else []) if os.path.isdir(os.path.join(dd, d))}
     for pid in sorted(pxs) + sorted(dirs - pxs):
-        if not re.fullmatch(r"[a-z0-9]{2,12}", pid) or (only and not {"px." + pid, "tr.px." + pid, "zb.px." + pid} & set(only)): continue
+        if not re.fullmatch(r"[a-z0-9]{2,12}", pid) or (only and not {"px." + pid, "tr.px." + pid, "zb.px." + pid, "x3.px." + pid} & set(only)): continue
         doc = db.document(f"qbank/_px_{pid}").get().to_dict() or {}
         its = px_items(doc) if doc and (not only or "px." + pid in only) else []
         if its:
             groups.append(("px." + pid, its, "spot"))
             if pid not in pxs: STALE.add("px." + pid)
-        if doc and pid in pxs and pid in ZB_ON and doc.get("kind") == "mcq" and (not only or "zb.px." + pid in only): groups.append(("zb.px." + pid, doc, "zb"))   # 🧈 الزبدة (المادة النظرية — أصغر تجربة)
+        if doc and pid in pxs and pid in ZB_ON and doc.get("kind") == "mcq" and (not only or "zb.px." + pid in only): groups.append(("zb.px." + pid, doc, "zb"))
+        if doc and pid in pxs and pid in X3_ON and (not only or "x3.px." + pid in only): groups.append(("x3.px." + pid, doc, "x3"))   # 🧒×3 ثلاث شروحات جاهزة (أصغر تجربة)   # 🧈 الزبدة (المادة النظرية — أصغر تجربة)
         if doc and pid in pxs and (not only or "tr.px." + pid in only):   # 🌐 ترجمة نفس البطاقات (بعد 🧒 مالها، وقبل البنك)
             try: groups.append(("tr.px." + pid, tr_items(doc), "tr"))
             except Exception as e: log(f"[tr.px.{pid}] {type(e).__name__} — skipped")
@@ -751,6 +863,7 @@ def run(db, G, only=None, force=False, budget=BUDGET, now=time.time, log=print, 
                     if not its: continue
                     if gid in STALE and phase != "new": continue
                     if mode == "zb": out, ch, stop = zb_group(db, G, gid, its, total, t0, v, force, budget, now, log, vers, phase, dry, show or (), fix)
+                    elif mode == "x3": out, ch, stop = x3_group(db, G, gid, its, total, t0, v, force, budget, now, log, vers, phase, dry, show or ())
                     elif mode == "tr": out, ch, stop = tr_group(db, G, gid, its, total, t0, v, force, budget, now, log, vers, phase, dry)
                     else: out, ch, stop = do_group(db, G, gid, its, mode, total, t0, v, force and gid not in STALE, budget, now, log, vers, "stale" if gid in STALE else phase, dry)
                 except Exception as e:   # مجموعة وحدة تعطّلت: تنكتب بالسجل (بدون تفاصيل) والباقي يكمل — تنعاد الليلة الجاية

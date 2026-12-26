@@ -4870,6 +4870,16 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .eli-wait i:nth-child(2){animation-delay:.15s}.eli-wait i:nth-child(3){animation-delay:.3s}.eli-wait span{margin-inline-start:4px}
 @keyframes eliDot{0%,80%,100%{opacity:.25;transform:none}40%{opacity:1;transform:translateY(-3px)}}
 @keyframes eliIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* 🧒×3 ثلاث شروحات جاهزة (js/eli3.js): السطر الإنگليزي لحاله LTR وتحته العربي — بلا تداخل */
+.e3-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.e3-t{border:0;border-radius:999px;padding:7px 12px;min-height:38px;background:#EDE5FF;color:#5B21B6;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
+.e3-t[aria-selected=true]{background:#5B21B6;color:#fff}
+.e3-p{margin:0 0 9px;padding:6px 10px 6px;border-inline-start:3px solid #C4B5FD;border-radius:4px}
+.e3-p:last-child{margin-bottom:2px}
+.e3-en{margin:0;direction:ltr;text-align:left;font-weight:700;color:#3B1F78;line-height:1.55;unicode-bidi:isolate}
+.e3-ar{margin:3px 0 0;line-height:1.85}
+@media (prefers-color-scheme:dark){.e3-t{background:rgba(167,139,250,.18);color:#DDD6FE}.e3-t[aria-selected=true]{background:#7C3AED;color:#fff}.e3-en{color:#DDD6FE}.e3-p{border-inline-start-color:rgba(196,181,253,.4)}}
+.px-dark .e3-t{background:rgba(167,139,250,.18);color:#DDD6FE}.px-dark .e3-t[aria-selected=true]{background:#7C3AED;color:#fff}.px-dark .e3-en{color:#DDD6FE}
 /* 🌐 «ترجملي» — ترجمة سطر سطر والمصطلحات تبقى إنگليزي (js/trl.js، بوضع الامتحان) */
 .trl-go,.trl-card{--tr-b:#DDF2EE;--tr-i:#0B5F58;--tr-c:#F1FAF8;--tr-l:#CFE8E3;--tr-x:#1D2B29;--tr-m:#4A625F;--tr-s:#0B5F58;--tr-si:#fff}
 .trl-go{display:inline-flex;width:auto;max-width:max-content;justify-self:start;align-self:flex-start;align-items:center;gap:6px;margin:10px 0 2px;padding:6px 13px 6px 12px;border:0;border-radius:999px;background:var(--tr-b);color:var(--tr-i);font:inherit;font-size:.8rem;font-weight:800;line-height:1.2;cursor:pointer;direction:rtl;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}

@@ -85,7 +85,7 @@ const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.
 // 📴 بدون نت أو خطأ شبكة: يرمي (ما ينحفظ «فارغ» 7 أيام فوق الشرح اللي ممكن يجي) — «ماكو بعد» بس ينحفظ (يتجدد ويا eliv)
 // رقم نسخة كل مجموعة (aiprep.py ← config/public.eliq، المفتاح qb~حزمة): التلفون يعيد قراءة بس اللي تغيّر — وإذا ماكو رقم، الرقم العام eliv
 const gv = (g) => +(((S.pub && S.pub.eliq) || {})[String(g).replace(/\./g, "~")]) || pv("eliv");
-const preDoc = (g) => vcached("eli." + g, gv(g), 7 * 864e5, async () => { if (isOff()) throw err("off"); return (await S.api.get("qbank/_eli_" + g)) || { items: {} }; })
+export const preDoc = (g) => vcached("eli." + g, gv(g), 7 * 864e5, async () => { if (isOff()) throw err("off"); return (await S.api.get("qbank/_eli_" + g)) || { items: {} }; })
   .catch((e) => { const c = isOff() || /off|network|fetch/i.test(String(e && e.message)) ? vcAny("eli." + g) : undefined; if (c && c.items) return c; throw e; });   // 📴 بدون نت: آخر نسخة نزلت (fillOx يخفي الشرح إذا السؤال تغيّر بعده)
 async function pre(id) {
   const i = String(id || "").indexOf(":"); if (i < 1 || !S.api) return null;
@@ -174,6 +174,11 @@ export async function fill(card, req, { force = false } = {}) {
   const b = card.querySelector(".eli-b"), ft = card.querySelector(".eli-ft"), tok = (card._tok = {});
   card._req = req; ft.hidden = true; b.innerHTML = WAIT; card.classList.remove("err");
   try {
+    if (!force && /^px\./.test(req.id || "")) {   // 🧒×3: ثلاث شروحات جاهزة (js/eli3.js — 📚، أصغر تجربة: الأدوية)
+      const X = await import("./eli3.js").catch(() => null), x = X && (await X.get(req.id).catch(() => null));
+      if (card._tok !== tok) return null;
+      if (x) { X.paint(b, x); ft.hidden = false; card.classList.add("pre", "e3"); card._text = X.text(x); const sm = ft.querySelector("small"); if (sm) sm.textContent = "⚡ ثلاث شروحات جاهزة للدفعة (ذكاء اصطناعي) — إذا يختلف ويا الملزمة، الملزمة أصح"; return card._text; }
+    }
     const r = await explain(req, { force,
       onText: (t) => { if (card._tok === tok && t) b.innerHTML = bodyHTML(t); },
       onWait: ({ ms }) => { if (card._tok === tok) b.innerHTML = `<p class="eli-wait"><i></i><i></i><i></i><span>⏳ ضغط على الذكاء الاصطناعي — دورك بعد ~${Math.max(1, Math.round(ms / 1000))} ثانية…</span></p>`; } });

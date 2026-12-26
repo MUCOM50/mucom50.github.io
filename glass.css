@@ -262,3 +262,6 @@ html[data-skin=glass][data-gl=lite] :is(.tabs,.top,.pa-tabs,.stn-bar,#toast,.hlp
 html[data-skin=glass][data-gl=lite] :is(.tabs,.pa-tabs){background:var(--g3i),color-mix(in srgb,var(--solid) 90%,transparent)}
 html[data-skin=glass][data-gl=lite] #sheet-root .sheet{background:var(--g3i),color-mix(in srgb,var(--solid) 97%,transparent)}
 @media (prefers-reduced-transparency:reduce){html[data-skin=glass]{--card:color-mix(in srgb,var(--solid) 92%,transparent)}html[data-skin=glass] #sheet-root .sheet{background:var(--solid)}}
+/* 🧒×3 (js/eli3.js) */
+html[data-skin=glass] .e3-t{border:0;box-shadow:var(--g3s)}
+html[data-skin=glass] .e3-t:not([aria-selected=true]){background:var(--g3i),color-mix(in srgb,#8B5CF6 20%,var(--card));color:var(--vio-t)}
