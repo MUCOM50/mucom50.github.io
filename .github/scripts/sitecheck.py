@@ -71,6 +71,15 @@ for f in MODULES:
             t = resolve(f, spec)
             if t and not os.path.exists(os.path.join(ROOT, t)): bad(f"{f}: يحمّل ملف مو موجود «{spec}»")
 
+# 1ب) 📱 آيفونات iOS 16.3 وأقدم: regex literal بيه lookbehind ‎(?<= / ?<!)‎ = الملف كله ما ينقرا هناك (عطل 22–26/12: خانة الامتحان ما طلعت لطلاب أبد).
+#     بنص عادي (new RegExp) يجوز بس ويا بديل إذا المتصفح ما يدعمه (مثل LB بـ trcheck.js).
+_LBX = re.compile(r'(?<![\w)\]$])/(?![/*])(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])*\(\?<[=!]')
+for f in sorted(set(MODULES) | set(CLASSIC)):
+    fp = os.path.join(ROOT, f)
+    if not os.path.exists(fp): continue
+    for i, l in enumerate(src(f).split("\n"), 1):
+        if _LBX.search(l): bad(f"{f}:{i}: regex بيه lookbehind — آيفونات iOS 16.3 وأقدم ما تقرا الملف كله؛ بدّله بمجموعة ‎(…)‎ و $1")
+
 # 3) ملفات الصفحات
 for page in ["index.html", "hx/index.html", "write/index.html", "brain/index.html", "move/index.html"]:   # brain/ = مجسم «العقل» · move/ = صفحة النقل (مستقلتين)
     if not os.path.exists(os.path.join(ROOT, page)): continue

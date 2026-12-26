@@ -717,7 +717,7 @@ const tableHTML = (tb) => `<div class="pk-tbo ${tb.c.length >= 4 ? "wide" : ""}"
 function bigIdea(t) {
   if (!t.ov && !(t.fl || []).length && !(t.ki || []).length) return "";
   return `<section class="pk-big" data-eli data-eli-id="${esc(`px.${D.id}:t:${t.k}`)}" ${ET([t.ov, ...(t.fl || []), ...(t.ki || []).map(([a, b]) => `${a}: ${b}`)].filter(Boolean).join("\n"))} data-eli-ctx="${esc(`${CX()} · ${t.n}`)}">
-    <h3>الفكرة الكبيرة</h3>${t.ov ? String(t.ov).split(/(?<=[.;])\s+(?=[A-Z])/).map((x) => { const m = x.match(/^([A-Z][\w\s/&()-]{1,38}):\s(.+)$/s); return `<p dir="ltr">${m ? `<b>${esc(m[1])}:</b> ${chain(m[2])}` : chain(x)}</p>`; }).join("") : ""}
+    <h3>الفكرة الكبيرة</h3>${t.ov ? String(t.ov).replace(/([.;])\s+(?=[A-Z])/g, "$1\u0000").split("\u0000").map((x) => { const m = x.match(/^([A-Z][\w\s/&()-]{1,38}):\s(.+)$/s); return `<p dir="ltr">${m ? `<b>${esc(m[1])}:</b> ${chain(m[2])}` : chain(x)}</p>`; }).join("") : ""}
     ${(t.fl || []).length ? `<ol class="pk-fl" dir="ltr">${t.fl.map((s) => `<li>${rich(s)}</li>`).join("")}</ol>` : ""}
     ${(t.ki || []).length ? `<dl class="pk-ki" dir="ltr">${t.ki.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="px-ans">${rich(b)}</dd></div>`).join("")}</dl>` : ""}</section>`;
 }
