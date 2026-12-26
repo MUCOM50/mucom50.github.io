@@ -137,17 +137,6 @@ const SKY = (id) => `mucom50.pxs.${uid()}.${id}`;
 const Z0 = () => ({ rv: {}, cr: {}, sk: {}, u: {}, sp: {}, fc: {}, pq: {}, m: [], plan: null, info: 0, imp: 0, cmp: 0, wAt: 0, pqAt: 0, zb: 0 });
 function st(id) { try { const v = JSON.parse(localStorage.getItem(SKY(id)) || "{}"); return { ...Z0(), ...(v && typeof v === "object" ? v : {}) }; } catch { return Z0(); } }
 function put(id, f) { const x = st(id); f(x); try { localStorage.setItem(SKY(id), JSON.stringify(x)); } catch {} return x; }
-// 🔁 «راجع قبل ما تكمل» (حسن 17/12، م26 — أصغر تجربة): بعد قراءة كل مختبر مراجعة قصيرة منه ومن اللي قبله،
-//   والمختبر اللي بعده ما ينفتح إلا بعدها — اختيار من 4 يتصحح وحده و70% تفتحه، أو «🎯 أعرفها — اختبرني» (ماكو قفز بلا أسئلة؛ اللي ينفتح بالاختبار يرجع أول بالمراجعة الجاية).
-//   بس للخانات اللي محتواها بيه cr: 1 (الخانات الجديدة؛ خانة الأمراض العملي ما تتغيّر قبل امتحانها). كله بالتلفون: cr{} · sk{}.
-const crOn = () => !!(D && (D.cr || (D.crc && st(D.id).lm === "lock")));   // 🔒 القفل: مفروض بالحزمة (cr)، أو الطالب اختاره (crc + lm — modeView)
-const passed = (x, k) => !!((x.cr || {})[k] || (x.sk || {})[k]);
-function lockOf(k, x = st(D.id)) {
-  if (!crOn() || (TH() && ((x.rv || {})[k] || passed(x, k)))) return "";   // النظري: القسم اللي قريته أو راجعته يبقى مفتوح حتى لو نزل قبله قسم جديد
-  const L = D.topics.map((t) => t.k), i = L.indexOf(k);
-  for (let j = 0; j < i; j++) if (!passed(x, L[j]) && !soon(L[j])) return L[j];   // قسم بعده ما نزل ما يقفل اللي وراه (soon = false بالعملي)
-  return "";
-}
 const tagOf = (D, it) => { const t = topicOf(D, it); return TH(D) ? t.n : `${LT(t)} · ${t.n}`.trim(); };
 function mark(D, q, g) {
   const P = prog(D.id); P[q.id] = { g, at: Date.now() }; setProg(D.id, P);
@@ -212,7 +201,7 @@ function planOf(D, ex, now = Date.now()) {
 // 🗓️ النظري: أيام الخطة من المحتوى (D.plan = [[YYYY-MM-DD, [أقسام]]]) — قسم يومه فات وما انتقن ينضاف لليوم، وقبل بداية الخطة = أقسام أول يوم («ابدي من هسة»)،
 //   والأيام الفاضية لحد الامتحان مراجعة
 // 🗓️ «شلون تريد تدرس؟» (حسن 22/12: «نخلي الطالب هو يحدد… خيار هو يرتب دراسته وخيار على نظام د. محمد وخيار نظام المنصة» — م26 وافق):
-//   D.plans = {<مفتاح>: {n, s, d[[يوم، [أقسام]، علامة؟]]}} + «أرتّب بنفسي» (st.my = {قسم: يوم}) — الاختيار st.pc بالتلفون، والأقسام وقفلها تمشي على ترتيب جدوله (orderTopics)
+//   D.plans = {<مفتاح>: {n, s, d[[يوم، [أقسام]، علامة؟]]}} + «أرتّب بنفسي» (st.my = {قسم: يوم}) — الاختيار st.pc بالتلفون، والأقسام تمشي على ترتيب جدوله (orderTopics)
 const planD = () => {
   if (!D) return [];
   const y = TH() && D.plans ? st(D.id) : {}, pc = y.pc || "";
@@ -366,7 +355,6 @@ export async function open(id = "path1", to = "") {
   to = OLD[to] || to;
   orderTopics();
   if (TH() && D.plans && !st(D.id).pc) return planPick(to);   // 🗓️ أول فتحة: يختار شلون يدرس — ما تنعبر بلا اختيار
-  if (D.crc && !D.cr && !st(D.id).lm) return modeView(to);   // 🔒 أول فتحة بعد الاختيار: النظام الحالي لو القفل — ما تنعبر بلا اختيار
   route(to);
 }
 function route(to) {
@@ -433,11 +421,10 @@ function goTo(g, here = home) {
   switch (k) {
     case "info": put(D.id, (y) => { y.info = Date.now(); }); return infoView(a || "fmt", here);
     case "plan": return planView(here);
-    case "mode": return D.crc && !D.cr ? modeView("", here) : home();
     case "pick": return TH() && D.plans ? planPick("", here) : home();
     case "me": return TH() && D.plans ? planMe("", here) : home();
-    case "lab": return okT(a) ? (lockOf(a) ? lockView(a, "lab", here) : labPage(a, here)) : home();
-    case "learn": return okT(a) ? (lockOf(a) ? lockView(a, "learn", here) : learn(a, here)) : home();
+    case "lab": return okT(a) ? labPage(a, here) : home();
+    case "learn": return okT(a) ? learn(a, here) : home();
     case "spot": return spotRun(spotList(a), a === "imp" ? "Spot · المهم" : a ? `Spot · ${LK(a)}` : "Spot", here, { kind: "sp" });
     case "cards": return spotRun(cardList(a), a ? `بطاقات · ${LK(a)}` : "بطاقات", here, { kind: "fc" });
     case "essay": return drill({ t: okT(a) ? a : "" }, here);
@@ -453,14 +440,14 @@ function goTo(g, here = home) {
     case "zb": return ZB.on(D) ? zbView(okT(a) ? a : "", here) : home();
     case "zi": { const it = byId(D, a); return it ? toItem(it, here) : home(); }
     case "anat": return AN() ? anHome(here) : home();
-    case "anx": return AN() && okT(a) ? (zbLock(a) ? lockView(a, "lab", here) : anSec(a, here)) : home();   // 🔒 القفل نفسه مال «الزبدة»: بأيام الدراسة القسم المقفول يبقى مقفول
-    case "anl": { const l = anL(a); return l ? (zbLock(l.s) ? lockView(l.s, "lab", here) : anLec(a, here)) : home(); }
+    case "anx": return AN() && okT(a) ? anSec(a, here) : home();
+    case "anl": { const l = anL(a); return l ? anLec(a, here) : home(); }
     case "anc": return AN() ? anCand(here) : home();
     case "ikh": return IK() ? ikHome(here) : home();
-    case "ikl": { const l = ikLec(a); return l && IK() ? (zbLock(l.s) ? lockView(l.s, "lab", here) : ikLecView(a, here)) : home(); }
-    case "ikr": { if (!IK()) return home(); if (!a) return ikRun(ikAll(), "🔑 إذا إجاك… شنو تختار", here); const l = ikLec(a); return l && zbLock(l.s) ? lockView(l.s, "lab", here) : ikRun(ikR(a).map((r) => ({ ...r, s: l.s })), `🔑 ${l ? l.a : ""}`, here); }
-    case "anq": { const l = anL(a); return l && zbLock(l.s) ? lockView(l.s, "lab", here) : l ? mcqRun(mqIds(l.mq).slice(0, 25), `✍️ ${l.a}`, here) : home(); }
-    case "ancq": return AN() ? mcqRun(anSort(mqIds(AN().cq).filter((q) => (!a || q.t === a) && !zbLock(q.t))).slice(0, 20), "🎯 أسئلة المرشحات", here) : home();
+    case "ikl": { const l = ikLec(a); return l && IK() ? ikLecView(a, here) : home(); }
+    case "ikr": { if (!IK()) return home(); if (!a) return ikRun(ikAll(), "🔑 إذا إجاك… شنو تختار", here); const l = ikLec(a); return ikRun(ikR(a).map((r) => ({ ...r, s: l.s })), `🔑 ${l ? l.a : ""}`, here); }
+    case "anq": { const l = anL(a); return l ? mcqRun(mqIds(l.mq).slice(0, 25), `✍️ ${l.a}`, here) : home(); }
+    case "ancq": return AN() ? mcqRun(anSort(mqIds(AN().cq).filter((q) => !a || q.t === a)).slice(0, 20), "🎯 أسئلة المرشحات", here) : home();
     case "anr": { const r = AN() && AN().rep[+a]; return r && mqIds(r.ex).length ? mcqRun(mqIds(r.ex), plain(r.t), here) : home(); }
     case "com": put(D.id, (y) => { y.pqAt = Date.now(); }); return comView(okT(a) ? a : "", here);
     case "sq": return okT(a) && SQ(tOf(D, a)).length ? sqView(a, here) : home();
@@ -578,7 +565,7 @@ function todayBlock(td, x, P) {
 function studyTab() {
   const x = st(D.id), P = prog(D.id), r = ready(D, x, P), nC = D.items.filter((i) => i.s).length, nT = D.topics.reduce((a, t) => a + (t.tb || []).length, 0);
   view(`${rootBar("ادرس")}
-    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} ${TH() ? "sections" : "labs"}</p><h1>ادرس</h1><p class="pa-lede">${TH() ? "كل قسم بترتيب ملازمه: الفكرة الكبيرة، كل مفهوم أو دوا ببطاقة، وجداول المقارنة — وبعدها اختبر نفسك." : "كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك."}</p>${TH() && D.plans ? `<button type="button" class="pa-link pa-lm" data-go="pick">🗓️ ${esc(planName() || "اختار جدول")} · بدّل</button>` : ""}${D.crc && !D.cr ? `<button type="button" class="pa-link pa-lm" data-go="mode">${x.lm === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي"} · بدّل</button>` : ""}</header>
+    <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} ${TH() ? "sections" : "labs"}</p><h1>ادرس</h1><p class="pa-lede">${TH() ? "كل قسم بترتيب ملازمه: الفكرة الكبيرة، كل مفهوم أو دوا ببطاقة، وجداول المقارنة — وبعدها اختبر نفسك." : "كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك."}</p>${TH() && D.plans ? `<button type="button" class="pa-link pa-lm" data-go="pick">🗓️ ${esc(planName() || "اختار جدول")} · بدّل</button>` : ""}</header>
     <div class="pa-index" id="pk-labs">${r.L.map((s) => labRow(s)).join("")}</div>
     <h3 class="pa-h"><span>لكل المختبرات</span></h3>
     <div class="pa-list">
@@ -591,11 +578,9 @@ function studyTab() {
   bindGo(R, studyTab);
 }
 function labRow(s) {
-  const t = tOf(D, s.k) || {}, m = Math.round(s.m * 100), nT = (t.tb || []).length, lk = lockOf(s.k);
+  const t = tOf(D, s.k) || {}, m = Math.round(s.m * 100), nT = (t.tb || []).length;
   if (soon(s.k)) return `<button type="button" class="pa-lab pk-c" data-go="lab:${s.k}"${lcv(s.k)} style="opacity:.6"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
     <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>${soonS(s.k)}</small></span><em>🕓</em></button>`;
-  if (lk) return `<button type="button" class="pa-lab pk-c" data-go="lab:${s.k}"${lcv(s.k)} style="opacity:.6"><span class="pa-no" dir="ltr">${two(s.lab)}</span>
-    <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>ينفتح بعد مراجعة ${LK(lk)}</small></span><em>🔒</em></button>`;
   return `<button type="button" class="pa-lab pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${s.k}"${lcv(s.k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span>
     <span class="pa-lt"><b dir="ltr">${esc(t.n || s.k)}</b><small>${IN(s.n)}${s.ns ? ` · ${s.ks}/${s.ns} ${TH() ? "عرفتها" : "صورة"}` : ""}${nT ? ` · ${pl(nT, "جدول")}` : ""}${s.rv ? " · قريته" : ""}</small><i class="pa-bar"><u style="width:${m}%"></u></i></span>
     <em dir="ltr">${s.m >= MASTER ? "✓" : `${m}%`}</em></button>`;
@@ -680,7 +665,7 @@ function labPage(k, back = studyTab) {
     </div>
     <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ ${LK(L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">${LK(L[i + 1])} ←</button>` : ""}</div>`, back);
-  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; soon(kk) ? toast(soonT(kk)) : lockOf(kk) ? lockView(kk, "lab", back) : labPage(kk, back); }));
+  bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; soon(kk) ? toast(soonT(kk)) : labPage(kk, back); }));
   const vn = VN;
   (TH() ? lecsFor(k) : lecFor(k).then((l) => (l ? [l] : []))).then((L) => { const el = $("#pk-ho", R); if (!L.length || !el || vn !== VN) return;   // النظري: القسم بيه أكثر من ملزمة ← صفحة ملازمه
     el.outerHTML = L.length > 1 ? `<button type="button" class="pk-c" data-go="hand:${esc(k)}"${tcv("📄")}>${I.doc}<span>الملازم (${L.length})</span></button>` : `<button type="button" class="pk-c" data-lec="${esc(L[0].id)}"${tcv("📄")}>${I.doc}<span>الملزمة</span></button>`; bindLec(R); bindGo($(".pa-mini", R), here); }).catch(() => {});
@@ -773,18 +758,7 @@ function learn(k, back = () => labPage(k)) {
   $("#pk-hd", R).onchange = (e) => $("#pk-lrn", R).classList.toggle("px-hide", e.target.checked);
   const foot = () => {
     const f = $("#pk-lrnf", R), y = st(D.id), rv = !!(y.rv || {})[k]; if (!f) return;
-    if (t.more && !passed(y, k)) { f.innerHTML = `<p class="pk-more">🕓 ${esc(t.more)}</p>`; return; }   // 📚 قسم نازل نصّه (t.more): المراجعة والتأشير بعد ما يكمل
-    if (crOn()) {   // 🔁 خلصت القراءة ← مراجعة ← ينفتح اللي بعده
-      const ok = passed(y, k) && !(y.sk || {})[k], nq = crList(k).length;
-      f.innerHTML = !rv ? `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة ${LT(t)} — راجعه</button><p class="muted small">🔁 بعد كل مختبر ${pl(nq, "سؤال")} منه ومن اللي قبله، وإذا جاوبت 70% منها ينفتح اللي بعده.</p>`
-        : !ok ? `<p class="px-ok">✓ قريت ${LT(t)}</p><button class="btn primary block" id="pk-cr">🔁 راجع ${LT(t)} (${pl(nq, "سؤال")})</button>`
-        : `<p class="px-ok">✓ قريت ${LT(t)} وراجعته</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">${TH() ? "🎯 شنو هذا؟ — اختبرني" : "اختبرني بصوره"}</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">${LK(nxt)} ←</button>` : ""}</div>`;
-      if (TH()) f.innerHTML = TWX(f.innerHTML);
-      bindGo(f, () => labPage(k));
-      const b = $("#pk-rv", f); if (b) b.onclick = () => { put(D.id, (z) => { z.rv = { ...(z.rv || {}), [k]: Date.now() }; }); review(k, () => learn(k, back)); };
-      const c = $("#pk-cr", f); if (c) c.onclick = () => review(k, () => learn(k, back));
-      return;
-    }
+    if (t.more) { f.innerHTML = `<p class="pk-more">🕓 ${esc(t.more)}</p>`; return; }   // 📚 قسم نازل نصّه (t.more): المراجعة والتأشير بعد ما يكمل
     f.innerHTML = rv ? `<p class="px-ok">✓ قريت ${LT(t)} — هسة اختبر نفسك</p><div class="stn-row"><button class="btn primary" data-go="spot:${k}">${TH() ? "🎯 شنو هذا؟ — اختبرني" : "اختبرني بصوره"}</button>${nxt ? `<button class="btn" data-go="learn:${nxt}">${LK(nxt)} ←</button>` : ""}</div>`
       : `<button class="btn primary block" id="pk-rv">✓ خلصت قراءة ${LT(t)}</button>`;
     if (TH()) f.innerHTML = TWX(f.innerHTML);
@@ -803,21 +777,19 @@ function jumpBar(t, secs) {
 function bindJump(el) { $$("[data-j]", el).forEach((b) => (b.onclick = () => { const a = $("#" + b.dataset.j, el); if (a) a.scrollIntoView({ block: "start", behavior: "smooth" }); })); }
 
 /* ---------- 🧈 «زبدة القسم»: أهم أسطر القسم حرفياً (js/zbda.js) — للمراجعة بعد القراءة وليلة الامتحان ---------- */
-const zbLock = (k) => { const Pl = planOf(D, EX && EX.x); return !!lockOf(k) && !!(Pl && !Pl.over && Pl.n > 1 && Pl.days[0].kind === "learn"); };   // القفل يبقى بأيام الدراسة؛ ليلة الامتحان ويومه وأيام المراجعة الزبدة مفتوحة لكل الأقسام
 async function zbView(k, back = home) {
   const T = D.topics.filter((t) => !soon(t.k)); if (!T.length) return home();
-  if (!k || !T.some((t) => t.k === k)) k = (T.find((t) => !zbLock(t.k)) || T[0]).k;
-  if (zbLock(k)) return lockView(k, "lab", back);
+  if (!k || !T.some((t) => t.k === k)) k = T[0].k;
   put(D.id, (y) => { y.zb = Date.now(); });
   const draw = () => {
     const t = tOf(D, k), L = ZB.top(D, k), i = T.findIndex((q) => q.k === k), nx = T[i + 1], here = () => zbView(k, back), ask = L.filter((r) => r.h).length;
     view(`${bar(`🧈 زبدة ${LT(t)}`)}
       <div class="px-lrnh"><h2>🧈 زبدة <bdi dir="ltr">${esc(LT(t))}</bdi></h2><p class="zb-s">${L.length ? `شنو أحفظ من الأخير — أهم ${pl(L.length, "سطر")}${ask ? "، واللي إجا بأسئلة السنوات أول" : ""}. هاي البداية، والامتحان من الملزمة كلها.` : ""}</p>
         ${L.length ? `<label class="switch"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأسطر — تذكّرها وبعدين اضغط السطر</span></label>` : ""}</div>
-      ${T.length > 1 ? `<nav class="pk-jump zb-tabs" aria-label="الأقسام">${T.map((q) => `<button type="button" data-zk="${esc(q.k)}" class="${q.k === k ? "on" : ""}" ${q.k === k ? `aria-current="page"` : ""} dir="ltr">${zbLock(q.k) ? "🔒 " : ""}${esc(LT(q))}</button>`).join("")}</nav>` : ""}
+      ${T.length > 1 ? `<nav class="pk-jump zb-tabs" aria-label="الأقسام">${T.map((q) => `<button type="button" data-zk="${esc(q.k)}" class="${q.k === k ? "on" : ""}" ${q.k === k ? `aria-current="page"` : ""} dir="ltr">${esc(LT(q))}</button>`).join("")}</nav>` : ""}
       <div id="pk-lrn">${L.length ? ZB.list(L) : `<div class="empty"><p>${isOff() ? "📶 الزبدة تحتاج نت أول مرة، وبعدها تبقى بتلفونك." : "🕓 زبدة هذا القسم بعدها دا تتجهّز."}</p></div>`}</div>
       ${L.length ? `<p class="stn-note">الأسطر من بطاقات القسم حرفياً — اضغط اسم البطاقة تفتحها كاملة. الاختيار: الأسطر اللي جاوبت أسئلة السنوات من ملفاتكم أول، وبعدها اللي عليها أسئلة بنفس نمطها.</p>` : ""}
-      ${nx && !zbLock(nx.k) ? `<div class="pa-pn"><span></span><button type="button" class="pa-link" data-zk="${esc(nx.k)}">زبدة ${esc(LT(nx))} ←</button></div>` : ""}`, back);
+      ${nx ? `<div class="pa-pn"><span></span><button type="button" class="pa-link" data-zk="${esc(nx.k)}">زبدة ${esc(LT(nx))} ←</button></div>` : ""}`, back);
     const h = $("#pk-hd", R); if (h) h.onchange = (e) => $("#pk-lrn", R).classList.toggle("px-hide", e.target.checked);
     $$("[data-zk]", R).forEach((b) => (b.onclick = () => zbView(b.dataset.zk, back)));
     const nv = $(".zb-tabs", R), c = nv && $(".on", nv); if (c) { const a = c.getBoundingClientRect(), b = nv.getBoundingClientRect(); nv.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; }   // القسم المفتوح بنص الشريط (بالعرض بس — الطول يبقى بمكانه حتى الرجوع يرجّع لنفس المكان)
@@ -827,7 +799,6 @@ async function zbView(k, back = home) {
   draw();
 }
 function toItem(it, back) {   // البطاقة بمكانها بصفحة قسمها
-  if (lockOf(it.t)) return lockView(it.t, "learn", back);
   FWD = true; learn(it.t, back); const el = $(`[data-id="${CSS.escape(it.id)}"]`, R); if (!el) return;
   el.scrollIntoView({ block: "start" }); late(R.scrollTop);
 }
@@ -855,7 +826,7 @@ const anHide = () => `<label class="switch an-sw"><input type="checkbox" id="an-
 const anLine = (e, x, more = "") => `<li class="${e[3] === "q" ? "q" : "c"}"><div><button type="button" class="zb-n" data-go="zi:${esc(x.it.id)}" dir="ltr">${esc(x.it.n)}${x.l ? ` · ${esc(x.l)}` : ""}</button><div class="zb-v px-ans" dir="ltr">${rich(x.t)}</div>
   <small class="an-why">${e[3] === "q" ? `🔁 انسأل: ${(e[4] || []).map(AS).join("، ")}` : `🎯 ${[...String(e[4] || "")].map((c) => ANR[c]).filter(Boolean).join(" · ")}`}${more}</small></div></li>`;
 const anLk = (l) => ` · <button type="button" class="an-lk" data-go="anl:${esc(l.k)}">${esc(l.a)}</button>`;
-const anRow = (l) => `<button type="button" class="an-ht${l.e.length >= 4 ? " hot" : !l.q ? " cold" : ""}" data-go="anl:${esc(l.k)}"><span><b>${esc(l.a)}</b><small dir="ltr">${esc(l.t)}</small></span>${anDots(l.e)}<em>${zbLock(l.s) ? "🔒 " : ""}${l.q ? pl(l.q, "سؤال") : "ماكو دليل"}</em></button>`;
+const anRow = (l) => `<button type="button" class="an-ht${l.e.length >= 4 ? " hot" : !l.q ? " cold" : ""}" data-go="anl:${esc(l.k)}"><span><b>${esc(l.a)}</b><small dir="ltr">${esc(l.t)}</small></span>${anDots(l.e)}<em>${l.q ? pl(l.q, "سؤال") : "ماكو دليل"}</em></button>`;
 const anSecB = (t, link = true) => { const A = AN(), s = (A.sec || {})[t.k] || {}, tot = D.topics.reduce((a, q) => a + (+q.w || 0), 0) || 1, L = A.L.filter((l) => l.s === t.k).sort((a, b) => b.e.length - a.e.length || b.q - a.q || b.b - a.b);
   const h = `<b dir="ltr">${esc(t.n)}</b><small>امتحانكم ${pl(+t.w || 0, "سؤال")} (${Math.round(((+t.w || 0) / tot) * 100)}٪) · بالسنين ${s.p || 0}٪</small>`;
   return `<section class="an-sec pk-c"${lcv(t.k)}>${link ? `<button type="button" class="an-sh" data-go="anx:${esc(t.k)}">${h}<em>${I.chev}</em></button>` : `<div class="an-sh">${h}</div>`}${L.map(anRow).join("")}</section>`; };
@@ -932,21 +903,21 @@ function anLec(k, back = anHome) {
 function anCand(back = anHome) {
   const A = AN(); if (!A) return home();
   put(D.id, (y) => { y.anc = Date.now(); });
-  const here = () => anCand(back), L0 = (A.C || []).map((c) => [[c[1], c[2], c[3], "c", c[4]], anL(c[0])]).map(([e, l]) => [e, aLine(e), l]).filter((z) => z[1] && z[2]), L = L0.filter((z) => !zbLock(z[2].s)), cq = mqIds(A.cq).filter((q) => !zbLock(q.t));
+  const here = () => anCand(back), L0 = (A.C || []).map((c) => [[c[1], c[2], c[3], "c", c[4]], anL(c[0])]).map(([e, l]) => [e, aLine(e), l]).filter((z) => z[1] && z[2]), L = L0, cq = mqIds(A.cq);
   view(`${bar("🎯 المرشحات")}
     <p class="pa-lede sm">مرتبة حسب قوة الدليل: محاضرة تنسأل بأغلب الامتحانات، وبطاقة انسألت من زاوية ثانية، وكلمة قوية بالملزمة (أول خيار، ممنوع، ترياق…). <b>مو توقّع</b> — هاي أقوى الأدلة، والامتحان من الملزمة كلها.</p>
-    ${anHide()}<ol class="an-l">${L.map(([e, x, l]) => anLine(e, x, anLk(l))).join("")}</ol>${L0.length > L.length ? `<p class="stn-note">🔒 ${pl(L0.length - L.length, "مرشح")} بأقسام بعدها مقفولة — تنفتح من تقرا القسم اللي قبلها.</p>` : ""}
+    ${anHide()}<ol class="an-l">${L.map(([e, x, l]) => anLine(e, x, anLk(l))).join("")}</ol>
     ${cq.length ? `<div class="stn-row"><button class="btn primary" data-go="ancq">✍️ امتحنّي على المرشحات (${Math.min(20, cq.length)})</button></div>` : ""}`, back);
   anBind(here);
 }
 
 /* ---------- 🔑 «إذا إجاك… شنو تختار» (حسن 26/12: «تراجع الملازم كلها… تطلع لي إذا إجاك شنو تختار… طريقة الحفظ» — م26 أصغر تجربة: الأدوية، مراجعة 31/12)
    D.ik = {v, L: {<محاضرة الرادار k>: [{c دلالة السؤال (إنگليزي مثل ما يجي بالسؤال), p اللي تختاره (جزء حرفي من السطر), l [بطاقة, سطر, بدايته], m شلون تحفظها (عربي بس), h 1 = انسأل}]}}
-   🔒 م16: السطر يطلع من البطاقة حرفياً (aLine — إذا تبدّل ما يطلع)، و«اختار» لازم جزء منه؛ «شلون تحفظها» طريقة تذكّر مكتوب عليها إنها مو من الملزمة. نفس قفل الزبدة والرادار. */
+   🔒 م16: السطر يطلع من البطاقة حرفياً (aLine — إذا تبدّل ما يطلع)، و«اختار» لازم جزء منه؛ «شلون تحفظها» طريقة تذكّر مكتوب عليها إنها مو من الملزمة.  */
 const IK = () => (TH() && D.ik && D.ik.L && Object.keys(D.ik.L).length ? D.ik : null);
 const ikLec = (k) => { const A = AN(); return (A && A.L.find((l) => l.k === k)) || null; };
 const ikR = (k) => ((IK() || {}).L || {})[k] ? IK().L[k].map((r, n) => ({ ...r, n, k, x: aLine(r.l) })).filter((r) => r.x && r.x.t.includes(r.p)) : [];
-const ikAll = () => { const A = AN(); return A ? A.L.flatMap((l) => (zbLock(l.s) ? [] : ikR(l.k).map((r) => ({ ...r, s: l.s })))) : []; };
+const ikAll = () => { const A = AN(); return A ? A.L.flatMap((l) => ikR(l.k).map((r) => ({ ...r, s: l.s }))) : []; };
 const ikN = () => ikAll().length;
 const ikCard = (r) => `<li class="ik-r${r.h ? " q" : ""}"><p class="ik-k">إذا إجاك</p><p class="ik-c" dir="ltr">${esc(r.c)}</p>
   <div class="ik-a px-ans"><p class="ik-k">اختار</p><p class="ik-p" dir="ltr">${esc(r.p)}</p><p class="ik-t" dir="ltr">${rich(r.x.t)}</p><p class="ik-m">🧠 <b>شلون تحفظها:</b> ${esc(r.m)}</p></div>
@@ -963,14 +934,14 @@ const ikRun = (L, title, back) => { const P = ikAll(); return L.length ? mcqRun(
 function ikHome(back = home) {
   const A = AN(); if (!IK() || !A) return home();
   put(D.id, (y) => { y.ikAt = Date.now(); });
-  const here = () => ikHome(back), all = ikAll(), nh = all.filter((r) => r.h).length, nl = A.L.filter((l) => zbLock(l.s)).reduce((a, l) => a + ikR(l.k).length, 0);
+  const here = () => ikHome(back), all = ikAll(), nh = all.filter((r) => r.h).length;
   view(`${bar("🔑 إذا إجاك… شنو تختار")}
     <p class="pa-lede sm">من كل الملازم: <b>شنو الكلمة اللي تدلّك بالسؤال ← شنو تختار ← شلون تحفظها</b>. «اختار» من الملزمة حرفياً، و«شلون تحفظها» طريقة تذكّر (مو من الملزمة). الجواب مغبّش — تذكّره وبعدين اضغطه.</p>
-    <div class="ik-top"><b>${pl(all.length, "قاعدة")}</b><span>🔁 ${nh} منها إجت بأسئلة السنوات</span>${nl ? `<span>🔒 ${pl(nl, "قاعدة")} تنفتح من تقرا قسمها</span>` : ""}</div>
+    <div class="ik-top"><b>${pl(all.length, "قاعدة")}</b><span>🔁 ${nh} منها إجت بأسئلة السنوات</span></div>
     <div class="stn-row"><button class="btn primary" data-go="ikr">🎮 جولة: الدلالة ← اختار (${Math.min(20, all.length)})</button></div>
     ${D.topics.map((t) => { const L = A.L.filter((l) => l.s === t.k && ikR(l.k).length); if (!L.length) return "";
       return `<section class="an-sec pk-c"${lcv(t.k)}><div class="an-sh"><b dir="ltr">${esc(t.n)}</b><small>${pl(L.reduce((a, l) => a + ikR(l.k).length, 0), "قاعدة")}</small></div>
-        ${L.map((l) => { const R0 = ikR(l.k), h = R0.filter((r) => r.h).length; return `<button type="button" class="an-ht" data-go="ikl:${esc(l.k)}"><span><b>${esc(l.a)}</b><small dir="ltr">${esc(l.t)}</small></span><em>${zbLock(l.s) ? "🔒 " : ""}${pl(R0.length, "قاعدة")}${h ? ` · 🔁 ${h}` : ""}</em></button>`; }).join("")}</section>`; }).join("")}`, back);
+        ${L.map((l) => { const R0 = ikR(l.k), h = R0.filter((r) => r.h).length; return `<button type="button" class="an-ht" data-go="ikl:${esc(l.k)}"><span><b>${esc(l.a)}</b><small dir="ltr">${esc(l.t)}</small></span><em>${pl(R0.length, "قاعدة")}${h ? ` · 🔁 ${h}` : ""}</em></button>`; }).join("")}</section>`; }).join("")}`, back);
   bindGo(R, here);
 }
 function ikLecView(k, back = ikHome) {
@@ -1159,88 +1130,6 @@ function spotRun(list, title, back, { kind = "sp", limit = 0, secs = 0, all = nu
   };
   show();
 }
-// 🔁 المراجعة: نصها من المختبر نفسه، ونصها من اللي قبله (اللي انفتح بالاختبار أول، ومختبر بعد مختبر) — 6 بس حتى ما تطول كل ما تتقدم
-const rr = (G, n) => { const o = []; for (let r = 0; o.length < n && G.some((g) => g.length > r); r++) for (const g of G) { if (o.length >= n) break; if (g[r]) o.push(g[r]); } return o; };
-function crList(k) {
-  const x = st(D.id), L = D.topics.map((t) => t.k), i = L.indexOf(k), m = { ...x.fc, ...x.sp };
-  const G = shuffle(L.slice(0, Math.max(0, i))).map((p) => srsSort(itemsOf(D, p).filter(spotable), m)).filter((g) => g.length).sort((a, b) => ((x.sk || {})[b[0].t] ? 1 : 0) - ((x.sk || {})[a[0].t] ? 1 : 0));
-  const prev = rr(G, 3);
-  return shuffle([...srsSort(itemsOf(D, k).filter(spotable), m).slice(0, 6 - prev.length), ...prev]);
-}
-// 🎯 سؤال المراجعة: الصورة (أو وصفها) و4 أسماء — الصح، وشبيهه («هاي لو هاي؟»)، ومن نفس المختبر، وبعدين من الخانة. يتصحح وحده: ما ينعبر بـ «✓ عرفتها»
-function optsOf(it) {
-  const nm = (o) => String(o.n || "").trim().toLowerCase(), had = new Set([nm(it)]), O = [];
-  const add = (o) => { if (O.length < 3 && o && nm(o) && !had.has(nm(o))) { had.add(nm(o)); O.push(o); } };
-  D.topics.forEach((t) => (t.lk || []).forEach((p) => { if (p.includes(it.id)) p.forEach((id) => add(byId(D, id))); }));
-  shuffle(itemsOf(D, it.t)).forEach(add); shuffle(D.items).forEach(add);
-  return O.length === 3 ? shuffle([it, ...O]) : null;
-}
-const need = (n) => Math.ceil((n * 7) / 10);   // 70% (5 من 6) حتى ينفتح اللي بعده
-function gate(list, title, back, done) {
-  const L = list.map((it) => [it, optsOf(it)]).filter((q) => q[1]), miss = [];
-  let i = 0, right = 0;
-  const show = () => {
-    if (i >= L.length) return done({ right, seen: L.length, miss });
-    const [it, O] = L[i];
-    view(`${bar(title, `${i + 1}/${L.length}`)}<div class="stn-line"><i style="width:${(i / L.length) * 100}%"></i></div>
-      <article class="px-li pk-sp pk-c"${lcv(it.t)}>${descBox(it, true, true)}<p class="stn-kind">${esc(tagOf(D, it))}</p><p class="stn-q">شنو هذا؟</p>
-        <div class="pk-opts">${O.map((o) => `<button type="button" class="pk-opt" data-o="${esc(o.id)}" dir="ltr">${esc(o.n)}</button>`).join("")}</div>
-        <div id="pk-a" hidden>${descLater(it)}${ansHTML(it)}</div></article>
-      <div class="stn-act" id="pk-act" hidden><button class="btn primary block" id="pk-nx">${i + 1 < L.length ? "التالي ←" : "النتيجة ←"}</button></div>`, back, false, { focus: true });
-    bindFig(R);
-    $$("[data-o]", R).forEach((b) => (b.onclick = () => {
-      const a = $("#pk-a", R); if (!a.hidden) return;
-      const ok = b.dataset.o === it.id; if (ok) right++; else miss.push(it);
-      $$("[data-o]", R).forEach((y) => { y.disabled = true; y.classList.toggle("ok", y.dataset.o === it.id); y.classList.toggle("no", y === b && !ok); });
-      a.hidden = false; $$("[data-eli-wait]", a).forEach((e) => e.removeAttribute("data-eli-wait"));
-      $("#pk-act", R).hidden = false; gradeItem(D, it, ok, "sp");
-      $("#pk-nx", R).onclick = () => { i++; show(); };
-    }));
-  };
-  if (!L.length) return done({ right: 0, seen: 0, miss });
-  show();
-}
-// النتيجة: 70% تفتح · أقل = الغلط بدفتر أغلاطك + «اقرا» أو «مرة ثانية» (أسئلة جديدة، والغلط أول)
-function gateEnd(title, r, ok, o) {
-  view(`${bar(title)}<div class="stn-end">${r.seen ? `<p class="stn-big">${r.right}/${r.seen}</p>` : ""}
-    ${ok ? `${r.seen ? `<p>${r.right === r.seen ? "ثابتة ✓" : "عبرت ✓ — اللي غلطت بيها نزلت بدفتر أغلاطك وترجعلك"}</p>` : ""}<p class="px-ok">${o.msg}</p>`
-      : `<p>تحتاج ${need(r.seen)} من ${r.seen} حتى ينفتح — يعني المعلومة بعدها ما ثابتة.</p>${r.miss.length ? `<div class="pk-miss"><small>غلطت بهذني (نزلن بدفتر أغلاطك):</small>${r.miss.map((it) => `<span dir="ltr">${esc(it.n)}</span>`).join("")}</div>` : ""}`}
-    <div class="stn-row">${ok ? `${o.go ? `<button class="btn primary" id="pk-gn">📖 ${o.nx} ←</button>` : ""}<button class="btn ghost" id="pk-out">رجوع</button>` : `<button class="btn primary" id="pk-gr">📖 اقرا ${o.rd}</button><button class="btn" id="pk-ga">🔁 مرة ثانية</button>`}</div></div>`, o.back, false, { focus: true });
-  [["#pk-gn", o.go], ["#pk-gr", o.read], ["#pk-ga", o.again], ["#pk-out", () => o.back()]].forEach(([id, f]) => { const b = $(id, R); if (b && f) b.onclick = f; });
-}
-function review(k, after) {
-  const t = tOf(D, k) || {}, title = `🔁 راجع ${LT(t)}`;
-  gate(crList(k), title, after, (r) => {
-    const ok = !r.seen || r.right >= need(r.seen);
-    if (ok) put(D.id, (y) => { y.cr = { ...(y.cr || {}), [k]: Date.now() }; if (y.sk) delete y.sk[k]; });
-    const L = D.topics.map((q) => q.k), nx0 = L[L.indexOf(k) + 1], nx = nx0 && !soon(nx0) ? nx0 : "", op = nx && !lockOf(nx), wk = (r.miss.find((it) => it.t === k) || r.miss[0] || {}).t || k;
-    gateEnd(title, r, ok, {
-      msg: nx ? (op ? `🔓 ${LK(nx)} انفتح` : `✓ راجعت ${LT(t)}`) : nx0 ? `✓ راجعت ${LT(t)} — ${soonT(nx0).slice(3)}` : "✓ راجعت كل المختبرات",
-      nx: op ? LK(nx) : "", go: op ? () => learn(nx, after) : null,
-      rd: LK(wk), read: () => (wk === k ? after() : learn(wk, after)), again: () => review(k, after), back: after,
-    });
-  });
-}
-// 🎯 «أعرفها — اختبرني» (مكان القفز — ماكو فتح بلا أسئلة): 6 أسئلة من المختبرات اللي ما راجعها قبله، و70% تفتحها — تنحسب «انفتحت بالاختبار» وترجعلك أول بالمراجعة الجاية
-function testOut(k, to, back) {
-  const L = D.topics.map((q) => q.k), x = st(D.id), m = { ...x.fc, ...x.sp }, P = L.slice(0, L.indexOf(k)).filter((q) => !passed(x, q)), t = tOf(D, k) || {}, title = `🎯 اختبرني — ${LT(t)}`;
-  const go = () => (to === "learn" ? learn(k, back) : labPage(k, back));
-  gate(shuffle(rr(P.map((p) => srsSort(itemsOf(D, p).filter(spotable), m)).filter((g) => g.length), 6)), title, back, (r) => {
-    const ok = !r.seen || r.right >= need(r.seen);
-    if (ok) put(D.id, (y) => { y.sk = { ...(y.sk || {}) }; P.forEach((q) => { y.sk[q] = Date.now(); }); });
-    gateEnd(title, r, ok, { msg: `🔓 ${LT(t)} انفتح`, nx: LT(t), go, rd: LK(P[0]), read: () => learn(P[0], back), again: () => testOut(k, to, back), back });
-  });
-}
-// 🔒 المختبر مقفول: راجع (أو اقرا) اللي قبله — أو «أعرفها — اختبرني»
-function lockView(k, to, back = studyTab) {
-  const p = lockOf(k), tp = tOf(D, p) || {}, t = tOf(D, k) || {}, rd = !!(st(D.id).rv || {})[p], go = () => (to === "learn" ? learn(k, back) : labPage(k, back));
-  view(`${bar(`${LT(t)}`)}<div class="stn-end"><p class="stn-big">🔒</p>
-    <p>${LT(t)} ينفتح بعد ما ${rd ? "تراجع" : "تقرا وتراجع"} ${LT(tp)}.</p>
-    <p class="muted small">المراجعة أسئلة قصيرة من المختبر ومن اللي قبله، وتعبر إذا جاوبت 70% منها. تعرف اللي قبله؟ «اختبرني» وينفتح هسة.</p>
-    <div class="stn-row"><button class="btn primary" id="pk-crgo">${rd ? `🔁 راجع ${LT(tp)}` : `📖 اقرا ${LT(tp)}`}</button><button class="btn ghost" id="pk-tst">🎯 أعرفها — اختبرني</button></div></div>`, back, false, { focus: true });
-  $("#pk-crgo", R).onclick = () => (rd ? review(p, () => (lockOf(k) ? lockView(k, to, back) : go())) : learn(p, back));
-  $("#pk-tst", R).onclick = () => testOut(k, to, back);
-}
 // ⚡ جولة سريعة: 10 صور (الشائع أكثر) بخمس دقايق
 function quick(back = home) {
   const x = st(D.id), C = D.items.filter((it) => spotable(it) && it.s), O = D.items.filter((it) => spotable(it) && !it.s);
@@ -1302,24 +1191,6 @@ function wrongView(back = home) {
   bindGo(R, here);
   $$("[data-w]", R).forEach((b) => (b.onclick = () => (b.dataset.w === "sp" ? spotRun(shuffle(sp), TH() ? "🔁 «شنو هذا؟» اللي ما عرفتها" : "🔁 الصور اللي ما عرفتها", here, { kind: "sp" }) : b.dataset.w === "fc" ? spotRun(shuffle(fc), "🔁 البطاقات اللي ما عرفتها", here, { kind: "fc" }) : b.dataset.w === "pq" ? pastRun(shuffle(pw), "⭐ أسئلة السنوات اللي ما عرفتها", here) : drill({ weak: true }, here))));
   void P;
-}
-
-/* ---------- 🔒 الاختيار: النظام الحالي لو القفل (حسن 18/12: «يطلعله خيارين… مع شرح مبسط لنظام القفل وميكدر الطالب يتخطى الا يختار») ---------- */
-// حزمة بيها crc: أول فتحة = هالشاشة (بلا تبويبات، والرجوع يسد الخانة) لحد ما يختار؛ الاختيار بالتلفون (lm) ويتبدّل من «ادرس»
-function modeView(to = "", back = null) {
-  const cur = st(D.id).lm;
-  view(`${back ? bar("نظام الدراسة") : rootBar("قبل ما تبدي")}<div class="pa-mode">
-    <h2>شلون تريد تدرس هالخانة؟</h2>
-    <p class="pa-lede">${back ? "تكدر تبدّل وقت ما تريد." : "اختار وحدة حتى تبدي — وتكدر تبدّلها بعدين من «ادرس»."}</p>
-    <button type="button" class="pa-mo${cur === "free" ? " on" : ""}" data-m="free"><b>🔓 أكمل بالنظام الحالي</b><span>كل المختبرات مفتوحة، وتتنقّل بيناتها مثل ما تريد.</span></button>
-    <button type="button" class="pa-mo${cur === "lock" ? " on" : ""}" data-m="lock"><b>🔒 نظام القفل</b><span>المختبرات تنفتح وحدة وحدة، وكل ما تتقدّم ترجع تتذكّر اللي قبلها — فالمعلومة تثبت لحد الامتحان:</span>
-      <ol><li>تقرا المختبر وتدوس «✓ خلصت قراءة».</li><li>تطلعلك 6 أسئلة اختيار: نصها من هالمختبر ونصها من اللي قبله.</li><li>تجيب 5 من 6؟ ينفتح المختبر اللي بعده. ما جبتها؟ أغلاطك تنحفظ بدفترك وتعيد.</li><li>تعرف مختبر من قبل؟ «🎯 أعرفها — اختبرني» تفتحه بنفس الأسئلة.</li></ol></button>
-  </div>`, back || close, false, { focus: !back });
-  $$("[data-m]", R).forEach((b) => (b.onclick = () => {
-    const m = b.dataset.m; put(D.id, (x) => { x.lm = m; });
-    toast(m === "lock" ? "🔒 نظام القفل شغّال" : "🔓 النظام الحالي", "ok");
-    back ? back() : route(to);
-  }));
 }
 
 /* ---------- 🗓️ «شلون تريد تدرس؟» (النظري — D.plans) ---------- */
