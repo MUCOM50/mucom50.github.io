@@ -2405,7 +2405,7 @@ def j_fs(B, ctx):
     p.click("#fs-pill [data-f=out]", "اطلع"); p.wait("!document.querySelector('.rdr[data-fs]') && !document.querySelector('#fs-pill')", 6, "الخروج ما رجّع دفتري")
     if not vis(".rdr .rd-top"): raise TrialError("بعد الخروج شريط دفتري لازم يرجع")
 
-@journey("land", "📐 بالعرض على امتداد الشاشة: وضع الامتحان (العمود يملي العرض · الحالة بصورة = الكلام جنب الصورة · القوائم عمودين · Spot الجواب والأزرار جنب الصورة وكلها بالشاشة) · التلفون بالعرض الخط 18px · بالطول مثل ما چان · وضع الدراسة (فروع الطفيلي عمودين)")
+@journey("land", "📐 بالعرض على امتداد الشاشة: وضع الامتحان (التابلت واللابتوب: التبويبات عمود جانبي · العمود يملي العرض · الحالة بصورة = الكلام جنب الصورة · القوائم عمودين · Spot الجواب والأزرار جنب الصورة وكلها بالشاشة) · التلفون بالعرض الخط 18px · بالطول مثل ما چان · وضع الدراسة (فروع الطفيلي عمودين)")
 def j_land(B, ctx):
     p = Page(B, ctx); login(p, "student"); seed(p, "qbank/_px_tr1", PX_TRIAL); A = "#pxapp"
     def dm(w, h): B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.6)
@@ -2418,6 +2418,8 @@ def j_land(B, ctx):
     if not (f and k and k[2] <= f[0] + 1 and k[1] < f[3]): raise TrialError(f"الحالة بصورة: الكلام لازم جنب الصورة: صورة {f} كلام {k}")
     p.shot("land_learn")
     px("lab:cell"); p.wait(f"document.querySelectorAll('{A} .px-sts > *').length >= 2", 8, "صفحة المختبر ما طلعت")
+    t = rect(f"{A} .pa-tabs")   # التابلت واللابتوب بالعرض: التبويبات عمود جانبي يمين (حسن 26/12)
+    if not t or t[2] - t[0] > 120 or t[3] - t[1] < 600 or t[0] < 1000: raise TrialError(f"بالعرض التبويبات لازم عمود جانبي يمين: {t}")
     if not p.js(f"(() => {{ const a = [...document.querySelectorAll('{A} .px-sts > *')].slice(0, 2).map((e) => e.getBoundingClientRect()); return Math.abs(a[0].top - a[1].top) < 2 && Math.abs(a[0].left - a[1].left) > 100; }})()"): raise TrialError("القوائم بالعرض لازم عمودين")
     px("spot:cell"); p.wait(f"document.querySelector('{A} .pk-sp > .stn-fig') && document.querySelector('{A} .pk-sp #pk-show')", 8, "Spot ما طلع"); p.pump(0.3)
     f, o = rect(f"{A} .pk-sp > .stn-fig"), rect(f"{A} .pk-sp #pk-act")

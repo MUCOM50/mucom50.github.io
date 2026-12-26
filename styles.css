@@ -6516,6 +6516,24 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
   .pxapp .an-l{columns:2;column-gap:36px}.pxapp .an-l>li{break-inside:avoid}.pxapp .an-pq,.pxapp .an-rep{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 }
 @media (orientation:landscape) and (max-height:520px){html:has(#pxapp),html:has(#study){font-size:112.5%}}
+/* 📐 التابلت واللابتوب بالعرض (حسن 26/12: «اضبطلي الوضع العرضي للتابلت واللابتوب»): التبويبات تصير عمود جانبي بدل الشريط اللي تحت
+   (يرجع ارتفاع للمحتوى)، ورئيسية الخانة عمودين: الخطوة الجاية واليوم يمين — الجاهزية والأقسام يسار. */
+@media (orientation:landscape) and (min-width:1000px){
+  .pxapp{--pa-rail:92px;--pa-px:max(32px,env(safe-area-inset-left),calc((100vw - var(--pa-rail) - 1240px) / 2))}
+  .pxapp .pa-tabs{inset-block:0;inset-inline:0 auto;width:var(--pa-rail);grid-template-columns:1fr;grid-auto-rows:min-content;align-content:center;gap:6px;
+    padding:calc(12px + var(--safe-t)) 6px calc(12px + var(--safe-b));padding-inline-start:max(6px,env(safe-area-inset-right));border-top:0;border-inline-end:1px solid var(--line)}
+  .pxapp .pa-tabs button{padding:12px 0;font-size:.7rem}
+  .pxapp .pa-tabs button.on::before{top:50%;inset-inline-start:-6px;width:3px;height:26px;transform:translateY(-50%)}
+  .pxapp.focus .pa-tabs{transform:translateX(110%)}
+  .pxapp #pxk{margin-inline-start:var(--pa-rail);padding-bottom:calc(30px + var(--safe-b));transition:margin .28s cubic-bezier(.2,.75,.2,1)}
+  .pxapp.focus #pxk{margin-inline-start:0}
+  .pxapp #pxk:has(>.pa-mast+.pa-ready){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);column-gap:52px;align-items:start;align-content:start}
+  .pxapp #pxk:has(>.pa-mast+.pa-ready)>*{grid-column:1}
+  .pxapp #pxk:has(>.pa-mast+.pa-ready)>:is(.stn-bar,.pa-foot){grid-column:1/-1}
+  .pxapp #pxk:has(>.pa-mast+.pa-ready)>.pa-ready{grid-column:2;grid-row:2/span 2;margin-top:30px}
+  .pxapp #pxk:has(>.pa-mast+.pa-ready)>.pa-sec:has(.pa-strip){grid-column:2;grid-row:4/span 40;margin-top:10px}
+}
+
 
 
 /* ═══════ 📐 بالعرض = على امتداد الشاشة — كل المنصة (حسن 17/12: «بكل المنصة لما أدوّر الآيباد أو التلفون بالعرض… اريده يملي الشاشة بالعرض») ═══════
