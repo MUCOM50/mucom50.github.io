@@ -2661,13 +2661,13 @@ def e3_shard(k):
     h = 0
     for ch in k: h = (h * 31 + ord(ch)) % 1000003
     return h % 6
-@journey("e3", "🧒×3 ثلاث شروحات جاهزة لكل فقرة: ما انراجعت = الشرح الواحد وولا قراءة ← بعد المراجعة: ١ نقطة نقطة · ٢ بالتشبيه · ٣ بعين الامتحان فوراً بلا ذكاء اصطناعي ← كل نقطة سطر إنگليزي حرفي وتحته عربي بلا حرف إنگليزي ← الاختيار ينحفظ ← «🔄» الواحد بعده ← 360px")
+@journey("e3", "🧒×3 ثلاث شروحات جاهزة لكل فقرة: ما انراجعت = الشرح الواحد وولا قراءة ← بعد المراجعة: ١ نقطة نقطة · ٢ بالتشبيه · ٣ بعين الامتحان فوراً بلا ذكاء اصطناعي ← كل نقطة سطر إنگليزي حرفي لحاله وتحته عراقي والمصطلح إنگليزي معزول ← الاختيار ينحفظ ← «🔄» الواحد بعده ← 360px")
 def j_e3(B, ctx):
     p = Page(B, ctx); login(p, "student"); A = "#pxapp"
     t0 = datetime.now(BG); D0 = th_trial(t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")); D0["id"] = "e37"; D0.pop("plans")
     D0["items"] = [{"t": "ta", "id": "a1", "n": "Trialolol", "moa": "Trialolol blocks trialase", "u": ["Trial attack", "Not given with trialmycin"]}]; D0["topics"][0]["sec"] = [["Trial part", ["a1"]]]
     seed(p, "qbank/_px_e37", D0)
-    X = {"a": "1\tblocks trialase\tيسد هالشي فيوگف شغله\n2\tTrial attack\tينطونه وقت النوبة حتى تهدى\n3\tNot given\tممنوع يجتمع ويا هذا الدوا",
+    X = {"a": "1\tblocks trialase\tيسد هالشي فيوگف شغله\n2\tTrial attack\tينطونه وقت النوبة حتى تهدى\n3\tNot given\tممنوع يجتمع ويا الـ trialmycin",
          "b": "1\tblocks trialase\tمثل قفل على الباب ما يخلي أحد يفوت\n2\tTrial attack\tمثل مطفاية وقت الحريق\n3\tNot given with trialmycin\tمثل دوائين يتعاركون",
          "c": "1\tTrialolol blocks trialase\tإذا السؤال يگول شنو يسد، اختار هذا\n2\tTrial attack\tالفخ: يحطون نوبة ثانية\n3\tNot given with trialmycin\tإذا الخيار يگول يجتمع وياه = غلط", "h": "x", "g": 1, "m": "trial"}
     s = e3_shard("i:a1"); seed(p, f"qbank/_eli_x3.px.e37.{s}", {"v": 5, "ok": 1, "items": {"i:a1": X}})
@@ -2685,7 +2685,8 @@ def j_e3(B, ctx):
     if len(p.ai_calls) != n0: raise TrialError("الشرح الجاهز راح للذكاء الاصطناعي")
     if p.js("__rd.filter((x) => x.includes('_eli_x3')).length") != 1: raise TrialError("لازم قراءة وحدة للجزء")
     R = p.js(f"[...document.querySelectorAll('{C} .e3-p')].map((x) => [x.querySelector('.e3-en').textContent, getComputedStyle(x.querySelector('.e3-en')).direction, x.querySelector('.e3-ar').textContent])")
-    if len(R) != 3 or any(r[1] != "ltr" or re.search(r"[A-Za-z]", r[2]) for r in R) or R[0][0] != "blocks trialase": raise TrialError(f"شكل النقاط غلط: {R}")
+    if len(R) != 3 or any(r[1] != "ltr" for r in R) or R[0][0] != "blocks trialase": raise TrialError(f"شكل النقاط غلط: {R}")
+    if not p.js(f"[...document.querySelectorAll('{C} .e3-ar')].some((x) => [...x.querySelectorAll('bdi[dir=ltr]')].some((b) => b.textContent.includes('trialmycin')))"): raise TrialError("المصطلح الإنگليزي داخل الشرح العراقي مو معزول")
     if "⚡ ثلاث شروحات" not in (p.text(C + " .eli-ft") or ""): raise TrialError("سطر «إذا يختلف ويا الملزمة» ناقص")
     p.click(f"{C} .e3-t[data-k=c]", "٣ بعين الامتحان"); p.wait(f"(document.querySelector('{C} .e3-b') || {{}}).textContent?.includes('الفخ')", 3, "التبويب ٣ ما تبدّل")
     if p.js(f"document.querySelector('{C} .e3-t[data-k=c]').getAttribute('aria-selected')") != "true": raise TrialError("التبويب المختار ما تأشّر")

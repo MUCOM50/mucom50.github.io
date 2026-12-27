@@ -1,6 +1,7 @@
 // 🧒×3 «ثلاث شروحات جاهزة لكل فقرة» (📚 27/12، حسن: «اريدهن تجهزلي ٣ شروحات لكل فقرة… متترك شي او نقطة بدون متشرحها… ما اريد الكلام مخربط او متداخل»
 //   — م26 أصغر تجربة: خانة امتحان الأدوية، مراجعة 31/12). تتجهّز بالليل (.github/scripts/aiprep.py ← x3_group) وتطلع فوراً بزر 🧒 (eli.js ← fill).
-//   ١ نقطة نقطة · ٢ بالتشبيه · ٣ بعين الامتحان — كل نقطة: سطر إنگليزي حرفي من الفقرة (م16) وتحته شرح عراقي بلا ولا حرف إنگليزي (لا تعريب ولا تداخل).
+//   ١ نقطة نقطة · ٢ بالتشبيه · ٣ بعين الامتحان — كل نقطة: سطر إنگليزي حرفي من الفقرة (م16) لحاله، وتحته شرح عراقي والمصطلح إنگليزي (بلا تعريب) معزول حتى الترتيب ما ينقلب.
+//   حسن 27/12: «سويهن هنا الشروحات وارفعهن ميحتاج استخدام الذكاء الاصطناعي» — مكتوبة بالمحادثة وتنرفع بـ qimport (x3).
 //   م10: ولا قراءة لحد ما المحادثة تراجعها (رقمها بـ config/public.eliq) — بعدها قراءة وحدة لكل جزء (6 أجزاء) وتبقى بالتلفون.
 import { S } from "./state.js";
 import { esc } from "./ui.js";
@@ -15,11 +16,12 @@ export async function get(id) {   // id = "px.ph1:i:<بطاقة>" ← {a, b, c} 
   const i = String(id || "").indexOf(":"); if (i < 1) return null;
   const g = "x3." + id.slice(0, i), k = id.slice(i + 1), s = shard(k);
   if (!((S.pub && S.pub.eliq) || {})[`${g}.${s}`.replace(/\./g, "~")]) return null;   // ما انراجعت بعد = ولا قراءة
-  const E = await import("./eli.js"), d = await E.preDoc(`${g}.${s}`).catch(() => null), x = d && d.items && d.items[k];
+  const E = await import("./eli.js"); B = E.bidiHTML; const d = await E.preDoc(`${g}.${s}`).catch(() => null); const x = d && d.items && d.items[k];
   return x && x.a && x.b && x.c ? x : null;
 }
+let B = esc;   // eli.bidiHTML بعد أول get (يعزل كل مصطلح إنگليزي)
 const rows = (t) => String(t || "").split("\n").map((l) => l.split("\t")).filter((r) => r.length === 3 && r[1] && r[2]);
-const body = (x, k) => rows(x[k]).map(([, en, ar]) => `<div class="e3-p"><p class="e3-en" dir="ltr">${esc(en)}</p><p class="e3-ar">${esc(ar)}</p></div>`).join("");
+const body = (x, k) => rows(x[k]).map(([, en, ar]) => `<div class="e3-p"><p class="e3-en" dir="ltr">${esc(en)}</p><p class="e3-ar">${B(ar)}</p></div>`).join("");
 export const text = (x, k = pick()) => rows(x[k]).map(([, en, ar]) => `${en}\n${ar}`).join("\n");
 export function paint(b, x) {
   const k = pick();

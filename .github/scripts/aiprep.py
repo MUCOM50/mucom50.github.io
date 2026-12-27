@@ -580,7 +580,7 @@ def zb_group(db, G, gid, doc, total, t0, v, force, budget, now, log, vers, phase
 #   الفحص (بلا ذكاء اصطناعي): الجزء من السطر نفسه حرفياً (م16) · العربي بلا لاتيني ولا رقم مو بالسطر · كل سطر بالبطاقة إله نقطة بكل شرح (ماكو نقطة تنترك). اللي ما يعبر مرتين = يبقى 🧒 الواحد القديم
 #   الناتج: qbank/_eli_x3.px.<id>.<0-5> (مقسوم على 6 حتى ما يعبر حد الوثيقة) = { v, ok?, items: { <i:id | t:k>: { a, b, c (أسطر "رقم\tالجزء\tالشرح"), h, g, m } } } — js/eli3.js يقراه
 #   🔎 ما يطلع للطلاب إلا بعد مراجعة المحادثة: prep.json ← "show": ["x3.px.<id>"] (نفس الزبدة)
-X3_ON, X3V, X3N = {"ph1"}, 1, 6
+X3_ON, X3V, X3N = set(), 1, 6   # حسن 27/12: «سويهن هنا… ميحتاج استخدام الذكاء الاصطناعي» — الشروحات تنكتب بالمحادثة وتنرفع بـ qimport (x3)؛ التوليد الليلي مطفي
 X3_SYS = """You write THREE ready explanations for one paragraph (a study card) of a medical student's handout, for 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
 Each card comes as «### CARD <id>» then numbered lines «<n>. [<label>] <text>» (line 0 = the title).
 For EACH card write three explanations:

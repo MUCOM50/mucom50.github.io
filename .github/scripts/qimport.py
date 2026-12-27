@@ -301,6 +301,33 @@ if PX:
             db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "px_set", "target": pid,
                                         "detail": f"{'وضع الامتحان النظري' if THX else 'تمرين الأمراض العملي'}: {len(IT)} {'بطاقة' if THX else 'حالة'} · {len(T)} موضوع · {len(PA)} سؤال سنوات", "at": firestore.SERVER_TIMESTAMP})
             print("🔬 تمرين الأمراض العملي:", len(IT), "حالة ·", len(T), "موضوع ·", len(PA), "سؤال سنوات")
+# 🧒×3 «ثلاث شروحات جاهزة» مكتوبة بالمحادثة (حسن 27/12: «سويهن هنا الشروحات وارفعهن ميحتاج استخدام الذكاء الاصطناعي»):
+#   x3 = {px, items: {<i:id | t:k>: {a, b, c}}} — كل وحدة أسطر "رقم السطر\tالسطر الإنگليزي\tالشرح العراقي والمصطلح إنگليزي (بلا تعريب)"
+#   ← qbank/_eli_x3.px.<px>.<0-5> (نفس تقسيم js/eli3.js shard) دمج ويا الموجود، ok = 1، ورقمه بـ config/public.eliq. السجل أرقام بس.
+X3 = P.get("x3")
+if isinstance(X3, dict):
+    import re as _r3
+    _p3 = str(X3.get("px") or ""); _I = X3.get("items") or {}
+    def _sh(k):
+        h = 0
+        for ch in str(k): h = (h * 31 + ord(ch)) % 1000003
+        return h % 6
+    def _ok3(t):
+        R = [l.split("\t") for l in t.split("\n")] if isinstance(t, str) and 0 < len(t) <= 30000 else []
+        return bool(R) and all(len(r) == 3 and r[0].isdigit() and 0 < len(r[1]) <= 1500 and 4 <= len(r[2]) <= 600 and _r3.search(r"[\u0600-\u06FF]", r[2]) for r in R)
+    good = {k: {"a": v["a"], "b": v["b"], "c": v["c"], "g": 1, "m": "chat"} for k, v in _I.items() if _r3.match(r"^[it]:[\w.-]{1,40}$", str(k)) and isinstance(v, dict) and all(_ok3(v.get(z)) for z in "abc")} \
+        if _r3.match(r"^[a-z0-9]{2,12}$", _p3) and isinstance(_I, dict) and db.document(f"qbank/_px_{_p3}").get().exists else {}
+    if good:
+        v3, eq = int(datetime.now(timezone.utc).timestamp() * 1000), {}
+        for sh in sorted({_sh(k) for k in good}):
+            ref = db.document(f"qbank/_eli_x3.px.{_p3}.{sh}"); cur = (ref.get().to_dict() or {}).get("items") or {}
+            cur.update({k: x for k, x in good.items() if _sh(k) == sh}); ref.set({"v": v3, "at": v3, "ok": 1, "items": cur}); eq[f"x3~px~{_p3}~{sh}"] = v3
+        for sh in range(6):   # الأجزاء الفارغة هم إلها رقم (حتى التلفون يعرف إنه ماكو شي بيها بلا ما ينتظر)
+            k = f"x3~px~{_p3}~{sh}"
+            if k not in eq and not db.document(f"qbank/_eli_x3.px.{_p3}.{sh}").get().exists: db.document(f"qbank/_eli_x3.px.{_p3}.{sh}").set({"v": v3, "at": v3, "ok": 1, "items": {}}); eq[k] = v3
+        db.document("config/public").set({"eliq": eq}, merge=True)
+        db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "x3_set", "target": _p3, "detail": f"🧒×3 ثلاث شروحات: {len(good)} فقرة", "at": firestore.SERVER_TIMESTAMP})
+    print(f"🧒×3 ثلاث شروحات: {len(good)} فقرة انكتبت · {len(_I) - len(good)} ما عبرت الفحص")
 # 📚 ملف من الطلاب بخانة امتحان (حسن 18/12، tools/exam/xfile.py): xf = {px, id, t, s, by, k, n, np, v, pg{مختبر: صفحة}}
 #   الـ PDF مشفّر بالمستودع (__/c/xf/<id>.bin بمفتاح k) — المفتاح ينحفظ بالحزمة qbank/_px_<px>.xf (يقراها المقبولين بس). السجل العام أرقام بس.
 #   pxo = {px, crc: 0|1}: 🔒 الطالب يختار بأول فتحة: النظام الحالي لو القفل (js/pathx.js modeView)
