@@ -4,14 +4,15 @@
 //  • المصطلح الأكيد ينحاط بـ *…* بالطلب حتى ينّسخ مثل ما هو (م16).
 //  • check: كل سطر لحاله — ولا كلمة إنگليزية مو بالسطر، ولا مصطلح أكيد ضايع أو متبدّل، ولا رقم زايد أو ناقص،
 //    ولا نفي أو تقييد (usually، only، except…) أو اتجاه (↑/↓، inhibit/stimulate) ضايع. اللي ما يعبر يطلع بنصه الإنگليزي، مو بترجمته.
-export const TV = 3;   // نسخة القواعد (تغيير بالتعليمات أو التقطيع = رقم أعلى) · 3 = رجعنا للمصطلحات الإنگليزية (حسن 27/12: «التعريب مرفوض نهائياً» — نسخة 2 العربية الخالصة انشالت)
+export const TV = 4;   // نسخة القواعد (تغيير بالتعليمات أو التقطيع = رقم أعلى) · 4 = «عربي نظيف» (حسن 27/12 اختار: المصطلح الطبي بس إنگليزي والكلام العادي كله عربي، والعنوان عربي وجنبه الإنگليزي بين قوسين) · 3 = المصطلحات إنگليزية بس الكلام العادي بقى نصه إنگليزي
 
 export const TSYS = `You are «🌐 ترجملي» inside MUCOM 50, the study platform of 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
-The students' handouts and exams are in English. A student opens the translation to understand the English sentence itself. Translate each numbered line into clear Iraqi Arabic and KEEP every medical and scientific term in English. This is a translation, not an explanation: same meaning, same amount of information, nothing added, nothing left out.
+The students' handouts and exams are in English. A student opens the translation to understand the English sentence itself. Translate each numbered line into clean, clear Iraqi Arabic: ONLY real medical and scientific terms stay in English, and every ordinary word becomes Arabic. This is a translation, not an explanation: same meaning, same amount of information, nothing added, nothing left out.
 
 RULES
-1. TERM FIDELITY. Text between *stars* is a term: copy it exactly in English (without the stars), never translate it, never shorten it, never swap it for a synonym or a «similar» word. Terms without stars also stay in English: drug names and classes, diseases, symptoms and signs, organisms, cells, enzymes, receptors, mediators, hormones, tests, stains, mechanisms, abbreviations, units and symbols. Never write an English word that is not in that line or in its card title.
-2. Only the ordinary words become Arabic: verbs, connectors, common adjectives and everyday nouns. Join them to the terms naturally: الـ receptor، بالـ liver، للـ patients.
+1. TERM FIDELITY. Text between *stars* is a term: copy it exactly in English (without the stars), never translate it, never shorten it, never swap it for a synonym or a «similar» word. Never turn a term into an Arabic word (no Arabization): drug names and classes, diseases, symptoms and signs, organisms, cells, enzymes, receptors, mediators, hormones, ions and elements, tests, stains, pharmacology concepts (absorption, clearance, half-life, potency…), abbreviations, units and symbols stay exactly as written. Never write an English word that is not in that line or in its card title.
+2. CLEAN ARABIC. Every word that is NOT such a term must be Arabic — verbs, connectors, adjectives and everyday nouns, including plain body and daily words: blood flow = جريان الدم · intestine = الأمعاء · stomach = المعدة · surface area = المساحة · contact time = وقت التماس · food = الأكل · severe = شديد · much more = أكثر بهواية · greater = أكبر · medium = الوسط. Do not leave ordinary English words inside the Arabic sentence, and do not write الـ before every term — only where Iraqi naturally needs it (فالـ absorption، بالـ platelets).
+   A heading at the start of a line («Blood flow:», «Contact time:») is written in Arabic with the English heading in parentheses: جريان الدم (Blood flow): … — but if the heading is itself a term (a drug, a disease, an abbreviation), keep it in English only: Aspirin: …
 3. Qualifiers keep their exact strength: usually = عادةً · often = غالباً · most = أغلب · some = بعض · sometimes = أحياناً · may/can = ممكن · rarely = نادراً · always = دائماً · only = بس · except = ما عدا · mainly = بشكل رئيسي · not/no = ما/مو/ماكو · never = أبداً ما · without = بدون · at least = على الأقل · more than = أكثر من · less than = أقل من · before = قبل · after = بعد · first = أول.
 4. The direction never flips: increase = يزيد · decrease/reduce = يقلل · inhibit = يثبّط · block = يحجب · prevent = يمنع · stimulate = يحفّز · activate = ينشّط. Arrows (→ ↑ ↓) stay as they are.
 5. Every number, dose, range and percentage stays exactly the same, in digits 0-9.
@@ -29,7 +30,8 @@ Title: Aspirin
 2. [MoA] The effect usually lasts for the lifetime of the *platelet* (7–10 days)
 3. [Side effects] *Tinnitus*; may cause *bronchospasm* in patients with *asthma*
 4. [Notes] Not given to children with viral infections, except in special cases
-{"a": {"1": "يثبّط الـ COX-1 بالـ platelets تثبيط ما يرجع (irreversibly)", "2": "التأثير عادةً يبقى طول عمر الـ platelet (7–10 أيام)", "3": "tinnitus (طنين الأذن)؛ وممكن يسبب bronchospasm عند المرضى اللي عدهم asthma", "4": "ما ينطي للأطفال اللي عدهم viral infections، ما عدا بحالات خاصة"}}`;
+5. [Factors] 2. Blood flow: the intestines receive much more blood flow than the stomach → *absorption* from the intestine is greater
+{"a": {"1": "يثبّط الـ COX-1 بالـ platelets تثبيط ما يرجع (irreversibly)", "2": "التأثير عادةً يبقى طول عمر الـ platelet (7–10 أيام)", "3": "tinnitus (طنين الأذن)؛ وممكن يسبب bronchospasm عند المرضى اللي عدهم asthma", "4": "ما ينطي للأطفال اللي عدهم التهابات فايروسية، ما عدا بحالات خاصة", "5": "2. جريان الدم (Blood flow): الأمعاء يوصلها دم أكثر بهواية من المعدة → فالـ absorption من الأمعاء أكبر"}}`;
 
 // المراجعة (بالليل): المسودة + ملاحظات الفحص ← النسخة النهائية
 export const RSYS = `${TSYS}
@@ -80,7 +82,7 @@ const ATOM = new RegExp(`[${L1}0-9]+`, "g"), HY = "'’\\u2010-\\u2013-", WORD =
 const AR = /[\u0600-\u06FF]/, LETTERS = /[A-Za-z\u00B5\u0370-\u03FF\u0600-\u06FF]/g;
 const nf = (s) => String(s == null ? "" : s).normalize("NFKC").replace(/[\u064B-\u0652\u0640\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "").replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0);
 const sing = (w) => (w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + "y" : w.length > 4 && /(?:sses|shes|ches|xes)$/.test(w) ? w.slice(0, -2) : w.length > 3 && /[^su]s$/.test(w) && !/(?:is|os)$/.test(w) ? w.slice(0, -1) : w);
-const caps = (w) => (/[A-Z].*[A-Z]/.test(w) || (/\d/.test(w) && /[A-Za-z\u0370-\u03FF]/.test(w))) && !STOPCAP.has(w) && !/^\d+(?:st|nd|rd|th)$/i.test(w);
+const caps = (w) => (/[A-Z].*[A-Z]/.test(w) || (/\d/.test(w) && /[A-Za-z\u0370-\u03FF]/.test(w))) && !STOPCAP.has(w) && !/^\d+(?:st|nd|rd|th)$/i.test(w) && !/^\d+(?:[.,]\d+)?[-–]?fold$/i.test(w);   // 1000-fold = «1000 مرة» (الرقم ينفحص لحاله)
 const adj = (x) => (/ly$/.test(x) ? [x.replace(/ibly$/, "ible").replace(/ably$/, "able").replace(/ically$/, "ic").replace(/ly$/, ""), x.replace(/ally$/, "al")] : []);   // irreversibly ← irreversible
 function isTerm(w) {   // كلمة وحدة (ممكن بيها شخطة): beta-blocker، COX-1، hypertension
   if (caps(w)) return true;
@@ -254,8 +256,7 @@ export function line(s, o, title = "") {
   // المصطلح الأكيد موجود كامل ومثل ما هو
   const Oq = seq(out), lost = musts(src).filter((x) => !(x.all ? inSeq(x.q, Oq) : x.q.every((y) => oset.has(y)))).map((x) => x.t);
   if (lost.length) no("keep", `keep in English exactly: ${[...new Set(lost)].slice(0, 6).join(", ")}`);
-  const TS = inT(src), U = [...new Set(words(src).filter((w) => w.length > 4 && !TS.has(w) && !w.split(PARTS).every((x) => x.length < 3 || isOrd(x))))], gone = U.filter((w) => !w.split(PARTS).some((x) => oset.has(sing(x))));
-  if (U.length > 1 && gone.length / U.length > 0.5) no("unk", `these look like terms, keep them in English: ${gone.slice(0, 6).join(", ")}`);
+  // («unk» انشال بـ TV 4: كان يجبر كلمات عادية مثل intestine وstomach تبقى إنگليزي — المصطلح الأكيد ينفحص بـ «keep» فوگ)
   const N0 = nums(src), N1 = nums(out), W = new Set((src.toLowerCase().match(/[a-z]+/g) || []).filter((w) => NUMW[w]).map((w) => String(NUMW[w]))), NA = nums(all);
   const m = [...N0].filter((n) => !N1.has(n)), p = [...N1].filter((n) => !NA.has(n) && !W.has(n));
   if (m.length) no("num-", `missing number(s): ${m.join(", ")} — keep them as digits`);
