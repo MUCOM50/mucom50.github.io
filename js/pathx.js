@@ -560,11 +560,12 @@ function home() {
 }
 // «اليوم» من الخطة: مختبرات اليوم بشغلاتها، أو المراجعة
 function todayBlock(td, x, P) {
-  const lead = td.f === "spare" ? (td.labs.length ? "يوم الاحتياط: كمّل اللي ما خلصته." : "يوم الاحتياط: خلصت كلشي — راجع الجداول وأغلاطك.") : td.pre ? "ابدي من هسة إذا تريد — هذا قسم أول يوم بالخطة." : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس — لا تبدي شي جديد." : td.kind === "review" ? (MOK() ? "اليوم: مراجعة + امتحان تجريبي كامل." : "اليوم: مراجعة — الجداول وأغلاطك.") : td.both ? "مختبرات اليوم، وبعدها امتحان تجريبي." : "";
+  const lead = td.f === "spare" ? (td.labs.length ? "يوم الاحتياط: كمّل اللي ما خلصته." : "يوم الاحتياط: خلصت كلشي — راجع الجداول وأغلاطك.") : td.pre ? "ابدي من هسة إذا تريد — هذا قسم أول يوم بالخطة." : td.kind === "exam" ? "اليوم امتحانك: مراجعة خفيفة بس — لا تبدي شي جديد." : td.kind === "review" ? (NT() ? "اليوم مراجعة: 🌙 ليلة الامتحان محطة محطة، وبعدها الامتحان الأخير." : MOK() ? "اليوم: مراجعة + امتحان تجريبي كامل." : "اليوم: مراجعة — الجداول وأغلاطك.") : td.both ? "مختبرات اليوم، وبعدها امتحان تجريبي." : "";
   const rows = (td.kind === "learn" ? td.labs : []).map((k) => { const s = labStat(D, k, x, P), t = tOf(D, k) || {};
     return `<button type="button" class="pa-tl pk-c ${s.m >= MASTER ? "ok" : ""}" data-go="lab:${k}"${lcv(k)}><span class="pa-no" dir="ltr">${two(s.lab)}</span><span class="pa-lt"><b dir="ltr">${esc(t.n)}</b><small>${soon(k) ? `🕓 ${soonS(k)}` : `${s.rv ? "قريته ✓" : "اقرأه"}${s.ns ? ` · ${SPW()} ${s.ks}/${s.ns}` : ""}${s.ne ? ` · Essay ${s.ke}/${s.ne}` : ""}`}</small></span><em>${I.chev}</em></button>`; }).join("");
   return `<section class="pa-sec"><h3 class="pa-h"><span>اليوم</span><small>${DAYS[new Date().getDay()]} <bdi dir="ltr">${dm(Date.now())}</bdi></small></h3>
     ${lead ? `<p class="pa-lede sm">${lead}</p>` : ""}${rows}
+    ${NT() && (td.kind === "review" || (td.f === "spare" && !td.labs.length)) ? `<button type="button" class="btn primary block" data-go="nt">🌙 ابدي ليلة الامتحان</button>` : ""}
     <button type="button" class="pa-link" data-go="plan">خطتي كاملة لحد الامتحان ${I.chev}</button></section>`;
 }
 

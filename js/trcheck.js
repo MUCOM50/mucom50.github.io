@@ -232,6 +232,8 @@ const spell = (v, low) => v.replace(ATOM, (a) => {
 export function line(s, o, title = "") {
   const why = [], code = [], no = (c, w) => { code.push(c); why.push(w); };
   let v = tidy(o);
+  const en = (String(s.v || "").match(/^\d{1,2}[.)]\s+/) || [""])[0];   // سطر مرقّم بالملزمة («1. pH: …»): tidy يشيل رقم القائمة من الترجمة، فيرجع (حسن 27/12 — كانت تنرفض «num-»)
+  if (en && v && !v.startsWith(en.trim())) v = en + v;
   if (s.l && !new RegExp(`^${RX(s.l)}\\s*:`, "i").test(s.v)) {   // العنوان مكتوب بالبطاقة أصلاً: «Aspirin: …»، «الأعراض الجانبية (Adverse effects): …»
     v = v.replace(new RegExp(`^(?:[\\u0600-\\u06FF ]{2,30}\\(\\s*)?(?:ال\u0640?\\s*)?${RX(s.l)}\\s*\\)?\\s*:\\s*`, "i"), "");
     if (!s.v.includes(":")) v = v.replace(HEAD, "");
