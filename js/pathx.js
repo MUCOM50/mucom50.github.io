@@ -13,7 +13,7 @@
 //   • 📜 «أسئلة السنوات» (حسن 16/12): past[] = أسئلة امتحانات سابقة وملفات الطلاب بنفس نمط الامتحان (صورة + فروع A/B) — السؤال وجواب الملف حرفياً،
 //     واللي ما بيه جواب من الملزمة، ووين يختلف «بملزمتكم» (م16). تمرين وحدة وحدة · اقرأها كلها · الأوراق الكاملة بالقاعة. «🔁 إجت ×N» على الحالة (it._h) وتطلع أكثر بالتجريبي.
 //   • «🤖 صحّحلي» يمر من ai.js (م9) بحد باليوم، وما يوصله غير السؤال والجواب النموذجي وجواب الطالب (م3).
-import { S, vcached, vcAny, pv } from "./state.js";
+import { S, vcached, vcAny, pv, isStaff } from "./state.js";
 import { $, $$, esc, toast } from "./ui.js";
 import { overlay, back as ovBack } from "./overlay.js";
 import { isOff } from "./net.js";
@@ -352,6 +352,9 @@ export async function open(id = "path1", to = "") {
   if (APP) APP.dataset.kind = (D && D.kind) || "";   // trl.js (🌐)
   if (APP && TH()) APP.setAttribute("aria-label", cardOfD(id, D).t);
   if (!D) { R.innerHTML = `${rootBar()}<div class="empty"><p>${isOff() ? "افتحها مرة وحدة ويا نت حتى تنحفظ بتلفونك." : "المحتوى بعده ما نزل."}</p></div>`; return; }
+  const lk = lockOf(id, D);   // 🔒 card.op (حسن 29/12: «خليها مقفولة ومكتوب تفتح بعد امتحان الادوية») — الكادر يدخل حتى يراجع
+  if (lk && !isStaff()) { if (APP) APP.classList.add("focus"); R.innerHTML = `${rootBar()}<div class="empty pa-lock"><p class="pa-lock-i" aria-hidden="true">🔒</p><p><b>${esc(cardOfD(id, D).t)}</b></p><p>${esc(lk)}</p></div>`; return; }
+  if (lk) toast(`🔒 مقفولة للطلاب — ${lk}`);
   to = OLD[to] || to;
   orderTopics();
   if (TH() && D.plans && !st(D.id).pc) return planPick(to);   // 🗓️ أول فتحة: يختار شلون يدرس — ما تنعبر بلا اختيار
@@ -366,6 +369,7 @@ function route(to) {
 function stopT() { if (TM) clearInterval(TM); TM = null; }
 function setTab(k) { TAB = k; if (APP) $$("[data-pt]", APP).forEach((b) => { const on = b.dataset.pt === k; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }); }
 function tabGo(k, tap = false) {
+  if (D && lockOf(D.id, D) && !isStaff()) return;   // 🔒 مقفولة: ولا تبويب
   if (!ROOTS[k]) k = "home";
   if (tap && TAB === k && CUR && CUR.root === k) return R.scrollTo({ top: 0, behavior: "smooth" });   // نفس التبويب: لفوك
   ROOTS[k]();
@@ -1853,7 +1857,9 @@ const peek = (id) => { const k = `${id}|${pv("pxv")}`; return MEM.get(k) || null
 // اسم الخانة ووصفها برّا (الرئيسية، الزون، «مادة الامتحان»): من المحتوى (D.card)، والأصل خانة الأمراض العملي
 const CARD0 = { i: "🔬", b: "🔬 امتحان الأمراض العملي", h: "الأمراض العملي", w: "12 Short essay (8 Histo + 4 Hemato) على الداتا شو · المكان يتحدد لاحقاً", t: "خانة امتحان الأمراض العملي", s: "شرح الملازم السبعة · Spot · Short essay · بطاقات · امتحان تجريبي بقاعة 3D", et: "تمرين الامتحان العملي", es: "الـ Commons · Short essay · امتحان تجريبي 12 سؤال" };
 const GEN0 = { i: "🎓", b: "🎓 خانة الامتحان", h: "", w: "", t: "خانة الامتحان", s: "", et: "خانة الامتحان", es: "" };
-const cardOfD = (px, d) => ({ ...(px === "path1" ? CARD0 : GEN0), ...((d && d.card) || {}) });
+const lockAt = (c) => { const t = Date.parse((c && c.op) || ""); return t && Date.now() < t ? t : 0; };
+const cardOfD = (px, d) => { const c = { ...(px === "path1" ? CARD0 : GEN0), ...((d && d.card) || {}) }; return lockAt(c) ? { ...c, es: `🔒 ${c.ol || "تنفتح قريباً"}`, lock: 1 } : c; };
+export const lockOf = (px, d) => { const c = { ...((d && d.card) || {}) }; return lockAt(c) ? c.ol || "تنفتح قريباً" : ""; };
 export async function cardOf(px) { return cardOfD(px, peek(px) || (await load(px).catch(() => null))); }
 export async function homeCard(el) {
   if (!el || !S.user || S.guest) return;

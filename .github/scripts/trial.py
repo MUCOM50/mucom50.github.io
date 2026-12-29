@@ -2260,6 +2260,15 @@ def j_pxth(B, ctx):
     p.click(f'{A} [data-go="learn:tb"]', "«اقرأ القسم» Trial beta"); p.wait(f"document.querySelector('{A} #pk-lrnf .pk-more')", 8, "ملاحظة القسم النازل نصّه (more) ما طلعت")
     if "Trial more" not in p.text(f"{A} #pk-lrnf") or p.js(f"!!document.querySelector('{A} #pk-rv')"): raise TrialError("قسم نازل نصّه: «✓ خلصت قراءة» طلع قبل ما يكمل")
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
+    # 🔒 card.op (حسن 29/12): قبل وقتها الطالب يشوف القفل ونصّه بس، ونص البطاقة برّا = نص القفل
+    DL = th_trial(d1, d2); DL["card"] = {**DL["card"], "op": (t0 + timedelta(days=2)).isoformat(), "ol": "Trial تنفتح بعد امتحان قبله"}; DL["id"] = "th2"
+    seed(p, "qbank/_px_th2", DL)
+    p.js("(async () => { (await import('/js/pathx.js')).open('th2'); return 1; })()"); p.wait(f"document.querySelector('{A} .pa-lock') || document.querySelector('{A} .pa-mast')", 10, "الخانة ما انفتحت (القفل)")
+    if not p.js(f"!!document.querySelector('{A} .pa-lock') && document.querySelector('{A} .pa-lock').textContent.includes('Trial تنفتح بعد امتحان قبله')"): raise TrialError("الخانة المقفولة (card.op) انفتحت للطالب أو بلا نص القفل")
+    if "Trial تنفتح بعد امتحان قبله" not in (p.js("(async () => (await (await import('/js/pathx.js')).cardOf('th2')).es)()") or ""): raise TrialError("نص البطاقة برّا ما صار نص القفل")
+    p.js(f"(() => {{ const b = document.querySelector('{A} [data-pt=\"study\"]'); if (b) b.click(); return 1; }})()"); p.pump(0.5)
+    if not p.js(f"!!document.querySelector('{A} .pa-lock')"): raise TrialError("تبويب «ادرس» فتح الخانة المقفولة")
+    p.pump(0.8); p.shot("th_lock"); p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()")
     p.errors("المادة النظرية")
 
 @journey("pxmq", "✍️ MCQ بشكل الامتحان (النظري): «اختبر» ← «MCQ بشكل الامتحان» ← 🔁 «الأكثر تكراراً» ← حسب القسم (تدريب: الجواب والشرح بعد كل سؤال، الغلط بدفتر أغلاطي) ← حسب الملف ← «اللي غلطت بيها» ← صفحة القسم: «MCQ القسم» ← «امتحن»: التجريبي (الوقت، بلا أجوبة لحد التسليم، النتيجة بكل قسم والفاتتك) ← «كمّل» بعد الطلعة")
