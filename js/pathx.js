@@ -301,7 +301,7 @@ const whenTxt = (x) => (x ? [`${DAYS[new Date(x.at).getDay()]} <bdi dir="ltr">${
 let D = null, R = null, EX = null, VN = 0, TM = null, APP = null, OV = null, CLOSING = false, TAB = "home", CUR = null, STK = [], FWD = false;
 const SCR = {}, OLD = { drill: "essay", weak: "wrong", labs: "study", past: "com" };   // روابط قديمة (بطاقة الرئيسية القديمة، «شنو الجديد»)
 const TABS = [["home", "الرئيسية"], ["study", "ادرس"], ["test", "اختبر"], ["exam", "امتحن"]];
-const TABOF = { lab: "study", learn: "study", cmp: "study", hand: "study", find: "study", zb: "study", zi: "study", anat: "study", anx: "study", anl: "study", anc: "study", ikh: "study", ikl: "study", nt: "study", nts: "study", nthy: "study", wrong: "test", book: "test", more: "test", plan: "exam", info: "exam" };   // Commons وصفحاتها تنفتح من أكثر من تبويب: التبويب يبقى نفسه
+const TABOF = { lab: "study", learn: "study", cmp: "study", hand: "study", find: "study", zb: "study", zi: "study", anat: "study", anx: "study", anl: "study", anc: "study", ikh: "study", ikl: "study", nt: "study", nts: "study", nthy: "study", hub: "study", tk: "test", wrong: "test", book: "test", more: "test", plan: "exam", info: "exam" };   // Commons وصفحاتها تنفتح من أكثر من تبويب: التبويب يبقى نفسه
 const two = (n) => String(n || 0).padStart(2, "0");
 const EMO = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]️?‍?)+\s*/u;
 const plain = (t) => String(t || "").replace(EMO, "");
@@ -315,9 +315,16 @@ function shell() {
   R = $("#pxk", APP);
   R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } const zg = e.target.closest(".zb-go, .zb-x"); if (zg && D) { const ar = zg.closest("[data-id]"); if (ar) ZB.toggle(zg, D, byId(D, ar.dataset.id)); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
+  moreRows();
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (APP) APP.classList.add("on"); }));
+}
+// ⋯ تحت كل فقرة: 🧒 ظاهر وبس، والباقي (🔊 🌐 🧈 🎯) بزر «⋯» (حسن 30/12: «نبسطها علمود كلشي يكون بمكان واحد»)
+const XTRA = ":scope > :is(.spk-go, .trl-go, .zb-go, .pt-go)";
+function moreRows() {
+  const fix = () => { if (!R) return; $$(".eli-row", R).forEach((row) => { const n = row.querySelectorAll(XTRA).length, m = row.querySelector(":scope > .eli-more"); if (n && !m) { const b = document.createElement("button"); b.type = "button"; b.className = "eli-more"; b.setAttribute("aria-label", "أدوات ثانية"); b.setAttribute("aria-expanded", "false"); b.textContent = "⋯"; b.onclick = () => { const o = row.classList.toggle("open"); b.setAttribute("aria-expanded", String(o)); }; row.appendChild(b); } else if (m && row.lastElementChild !== m) row.appendChild(m); }); };
+  let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; fix(); }); }).observe(R, { childList: true, subtree: true });
 }
 // زر الرجوع (التلفون أو المتصفح): الصورة المكبّرة ← صفحة وحدة لورا ← «الرئيسية» ← يسد الخانة
 function onBack() {
@@ -466,6 +473,8 @@ function goTo(g, here = home) {
     case "mcqw": return mcqRun(mqWrong(), "🔁 اللي غلطت بيها", here);
     case "mcqh": return mcqRun(mqRep(), "🔁 الأكثر تكراراً", here);
     case "more": return moreView(here);
+    case "hub": return HUB() || (a && hubSecHas(a)) ? hubView(okT(a) ? a : "", here) : home();
+    case "tk": return tkView(okT(a) ? a : "", here);
     case "pql": return pastList(okT(a) ? a : "", here);
     case "pqr": { const it = a[0] === "@" ? byId(D, a.slice(1)) : null, k2 = okT(a) ? a : "";
       return pastRun(pqSort(D, it ? PAST(D).filter((q) => (q.it || []).includes(it.id)) : pastOf(D, k2)), it ? "📜 أسئلتها السابقة" : k2 ? `📜 أسئلة السنوات · ${LK(k2)}` : "📜 أسئلة السنوات", here); }
@@ -552,13 +561,9 @@ function home() {
     </section>
     ${over ? `<p class="pa-over">✓ خلص الامتحان — بالتوفيق 🤍 الخانة تنشال وحدها الساعة 2 الظهر.</p>` : `<button type="button" class="pa-next" data-go="${esc(nx.go)}"><span><small>الخطوة الجاية</small><b>${esc(plain(nx.t))}</b></span><i>${I.chev}</i></button>`}
     ${run && run.at && !run.done && nx && nx.go !== "mock" ? ROW("mock", "🏛️", "كمّل امتحانك التجريبي", "بالقاعة — وقته يمشي من بديت", "pa-hot") : ""}
-    ${!over && hasCom() && (!nx || nx.go !== "com") ? ROW("com", "⭐", "Commons", `${PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + ` : ""}الحالات الشائعة — التركيز ممكن يكون أكثر عليها`, "pa-hot") : ""}
-    ${!over && NT() ? ROW("nt", "🌙", "ليلة الامتحان — مراجعة شاملة", `${pl(ntOrd().length, "محطة")} · اللي انسأل + المرشحات + المفاتيح + أسئلة سريعة — ${ntDone()}/${ntOrd().length} خلصت`, "pa-hot") : ""}
-    ${!over && AN() ? ROW("anat", "📡", "رادار الامتحان", `شلون يسألون، ووين تتركز الأسئلة، ومرشحات كل محاضرة — من ${pl(AN().n ? AN().n.all || 0 : 0, "سؤال")} سنوات`, "pa-hot") : ""}
-    ${!over && IK() ? ROW("ikh", "🔑", "إذا إجاك… شنو تختار", `${pl(ikN(), "قاعدة")} من كل الملازم: الكلمة اللي تدلّك بالسؤال ← الجواب ← شلون تحفظه`) : ""}
+    ${!over && HUB() ? ROW("hub", "📌", "المهم للامتحان", hubSub(), "pa-hot") : ""}
     ${td ? todayBlock(td, x, P) : ""}
-    <section class="pa-sec"><h3 class="pa-h"><span>المختبرات</span><button type="button" class="pa-more" data-go="study">كلها ${I.chev}</button></h3>
-      <div class="pa-strip">${r.L.map((s) => { const m = Math.round(s.m * 100); return `<button type="button" data-go="lab:${s.k}" class="pk-c ${s.m >= MASTER ? "ok" : ""}"${lcv(s.k)} aria-label="${LT(s)} · ${m}%"><b dir="ltr">${two(s.lab)}</b><i><u style="height:${Math.max(m, 3)}%"></u></i><small dir="ltr">${soon(s.k) ? "🕓" : s.m >= MASTER ? "✓" : `${m}%`}</small></button>`; }).join("")}</div></section>
+    <button type="button" class="pa-link" data-go="study">${TH() ? "كل الأقسام" : "كل المختبرات"} ${I.chev}</button>
     <p class="pa-foot">${D.foot ? esc(D.foot) : TH() ? "كل المحتوى من ملازم المادة · ℹ️ = مو مكتوب بالملزمة" : "كل المحتوى من الملازم العملية السبعة · ⭐ = شائع (Commons) · ℹ️ = مو مكتوب بالملزمة · ⚠️ = الملازم مختلفة بنقطة"}</p>`, null, false, { root: "home" });
   bindGo(R, home);
 }
@@ -579,13 +584,9 @@ function studyTab() {
   view(`${rootBar("ادرس")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("📖")}>Study · ${D.topics.length} ${TH() ? "sections" : "labs"}</p><h1>ادرس</h1><p class="pa-lede">${TH() ? "كل قسم بترتيب ملازمه: الفكرة الكبيرة، كل مفهوم أو دوا ببطاقة، وجداول المقارنة — وبعدها اختبر نفسك." : "كل مختبر بترتيب ملزمته: الفكرة الكبيرة، كل صورة بتفاصيلها، والجداول — وبعدها اختبر نفسك."}</p>${TH() && D.plans ? `<button type="button" class="pa-link pa-lm" data-go="pick">🗓️ ${esc(planName() || "اختار جدول")} · بدّل</button>` : ""}</header>
     <div class="pa-index" id="pk-labs">${r.L.map((s) => labRow(s)).join("")}</div>
-    <h3 class="pa-h"><span>لكل المختبرات</span></h3>
+    <h3 class="pa-h"><span>${TH() ? "لكل الأقسام" : "لكل المختبرات"}</span></h3>
     <div class="pa-list">
-      ${AN() ? ROW("anat", "📡", "رادار الامتحان", "خلاصة كل محاضرة ومرشحاتها وزوايا أسئلتها — من أسئلة السنوات") : ""}
-      ${NT() ? ROW("nt", "🌙", "ليلة الامتحان — مراجعة شاملة", "محطة لكل محاضرة بترتيب وزنها بالامتحان، وبالأخير امتحان أخير 40 سؤال") : ""}
-      ${NT() && NT().hy ? ROW("nthy", "⚡", "High yield MCQ points", "نقاط الـ MCQ من كل الملازم حرفياً — مقسّمة حسب النوع") : ""}
-      ${IK() ? ROW("ikh", "🔑", "إذا إجاك… شنو تختار", "الكلمة اللي تدلّك بالسؤال ← الجواب حرفياً من الملزمة ← شلون تحفظه") : ""}
-      ${!hasCom() ? "" : ROW("com", "⭐", "Commons", `الحالات الشائعة (${nC + D.items.filter((it) => !it.s && it._h).length})${PAST(D).length ? ` + ${pl(PAST(D).length, "سؤال")} سنوات` : ""}`)}
+      ${HUB() ? ROW("hub", "📌", "المهم للامتحان", hubSub(), "pa-hot") : ""}
       ${ROW("cmp", "⚖️", "قارن وميّز", `${pl(nT, "جدول")} من الملازم + «هاي لو هاي؟»`)}
       ${ROW("hand", "📄", "الملازم", TH() ? "ملازم كل الأقسام بـ«دفتري» — والبحث بالبطاقات" : "السبعة بـ«دفتري» ويّا صورها الأصلية — وبيها البحث")}
     </div>`, null, false, { root: "study" });
@@ -607,12 +608,7 @@ function testTab() {
   const nI = D.items.length, nS = D.items.filter(spotable).length, kS = r.L.reduce((a, s) => a + s.ks, 0), nQ = D.items.reduce((a, it) => a + qsOf(D, it).length, 0), nL = D.topics.reduce((a, t) => a + (t.lk || []).length, 0);
   view(`${rootBar("اختبر")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🔬")}>Test yourself</p><h1>اختبر نفسك</h1><p class="pa-lede">جولات قصيرة على صور الملازم وأسئلة بشكل الامتحان — اللي تغلط بيه يرجعلك لحد ما تتقنه.</p></header>
-    <button type="button" class="pa-feat pk-c" data-go="spot"${tcv("🔬")}><span class="pa-kick" dir="ltr">Spot</span><b>شنو هاي الصورة؟</b><small>${pl(nS, "صورة/حالة")} من الملازم · جولات من 20 · اللي ما عرفتها تجي أول وترجعلك</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
-    <div class="pa-list">
-      ${ROW("com", "⭐", "Commons", PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات بنفس نمط الامتحان + الشائع` : "الحالات الشائعة", "pa-hot")}
-      ${ROW("essay", "✍️", "Short essay", `${pl(nQ, "سؤال")} بأفعال الامتحان`)}
-      ${ROW("more", "⚡", "تمارين سريعة", `بطاقات · جولة 5 دقايق${nL ? " · «هاي لو هاي؟»" : ""}`)}
-    </div>
+    <button type="button" class="pa-feat pk-c" data-go="tk" id="pk-tkgo"${tcv("🎯")}><span class="pa-kick" dir="ltr">Test</span><b>ابدي جولة</b><small>تختار المختبر ونوع الأسئلة: Spot · Short essay${hasCom() ? " · Commons" : ""} · بطاقات${nL ? " · هاي لو هاي؟" : ""}</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
     <h3 class="pa-h"><span>راجع</span></h3>
     <div class="pa-list">
       ${ROW("wrong", "🔁", "راجع أغلاطك", [wrong ? `${pl(wrong, "سؤال")} ما عرفته` : "", mc.due ? `${pl(mc.due, "غلطة")} مستحقة بالدفتر` : ""].filter(Boolean).join(" · ") || "اللي ما عرفته + دفتر أغلاطي", wrong || mc.due ? "pa-hot" : "")}
@@ -626,12 +622,8 @@ function testTh() {
   const nS = D.items.filter(spotable).length, kS = r.L.reduce((a, s) => a + s.ks, 0), nL = D.topics.reduce((a, t) => a + (t.lk || []).length, 0);
   view(`${rootBar("اختبر")}
     <header class="pa-mast sm"><p class="pa-kick pk-c" dir="ltr"${tcv("🔬")}>Test yourself</p><h1>اختبر نفسك</h1><p class="pa-lede">جولات قصيرة: تشوف الوصف وتتذكّر شنو هو — اللي تغلط بيه يرجعلك لحد ما تتقنه.</p></header>
-    <button type="button" class="pa-feat pk-c" data-go="spot"${tcv("🔬")}><span class="pa-kick" dir="ltr">Recall</span><b>شنو هذا؟</b><small>${IN(nS)} · الوصف ← تتذكّر الاسم ← تكشف · جولات من 20</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
-    <div class="pa-list">
-      ${hasCom() ? ROW("com", "⭐", "Commons", PAST(D).length ? `${pl(PAST(D).length, "سؤال")} سنوات + الشائع` : "الشائع", "pa-hot") : ""}
-      ${MQ().length ? ROW("mcq", "✍️", "MCQ بشكل الامتحان", `${pl(MQ().length, "سؤال")} سنوات · عرفت ${mqDone(MQ())}`, "pa-hot") : STEP("disabled", "✍️", "MCQ بشكل الامتحان", "تنزل بعد ما ندرس أسئلة السنوات — بنفس نمطها", "🕓")}
-      ${ROW("more", "⚡", "تمارين سريعة", `بطاقات · جولة 5 دقايق${nL ? " · «هاي لو هاي؟»" : ""}`)}
-    </div>
+    <button type="button" class="pa-feat pk-c" data-go="tk" id="pk-tkgo"${tcv("🎯")}><span class="pa-kick" dir="ltr">Test</span><b>ابدي جولة</b><small>تختار القسم ونوع الأسئلة: شنو هذا؟${MQ().length ? " · MCQ" : ""} · بطاقات${nL ? " · هاي لو هاي؟" : ""}</small><i class="pa-bar"><u style="width:${nS ? Math.round((kS / nS) * 100) : 0}%"></u></i><em dir="ltr">${kS}/${nS}</em></button>
+    ${MQ().length ? "" : `<p class="muted small">✍️ أسئلة MCQ تنزل بعد ما ندرس أسئلة السنوات — بنفس نمطها.</p>`}
     <h3 class="pa-h"><span>راجع</span></h3>
     <div class="pa-list">
       ${ROW("wrong", "🔁", "راجع أغلاطك", [wrong ? `${pl(wrong, "سؤال")} ما عرفته` : "", mc.due ? `${pl(mc.due, "غلطة")} مستحقة بالدفتر` : ""].filter(Boolean).join(" · ") || "اللي ما عرفته + دفتر أغلاطي", wrong || mc.due ? "pa-hot" : "")}
@@ -669,15 +661,10 @@ function labPage(k, back = studyTab) {
     <h3 class="pa-h"><span>ادرسه بهالطرق</span></h3>
     <div class="px-sts pa-list">
       ${STEP(`data-go="learn:${k}"`, "📖", "اقرأ المختبر", `الفكرة الكبيرة + ${IN(s.n)} بترتيب الملزمة${nT ? ` + ${pl(nT, "جدول")}` : ""}`, s.rv ? "✓" : "", s.rv ? "" : "hot")}
-      ${ZB.on(D) ? STEP(`data-go="zb:${k}" id="pk-zb"`, "🧈", "زبدة المختبر", "شنو أحفظ من الأخير — الأول اللي إجا بأسئلة السنوات") : ""}
-      ${AN() && AN().L.some((l) => l.s === k) ? STEP(`data-go="anx:${k}"`, "📡", "رادار المختبر", "محاضراته حسب أسئلة السنوات + خلاصتها ومرشحاتها") : ""}
-      ${s.ns ? STEP(`data-go="spot:${k}"`, "🔬", TH() ? "شنو هذا؟ — اختبرني بالوصف" : "اختبرني بالصور", `عرفت ${s.ks} من ${s.ns} · اللي ما عرفتها تجي أول`, s.ks === s.ns ? "✓" : "") : ""}
-      ${s.ne ? STEP(`data-go="essay:${k}"`, "✍️", "Short essay المختبر", `عرفت ${s.ke} من ${s.ne} حالة`) : ""}
-      ${mqOf(k).length ? STEP(`data-go="mcq:${k}"`, "📝", "MCQ القسم", `${pl(mqOf(k).length, "سؤال")} سنوات · عرفت ${mqDone(mqOf(k))}`) : ""}
-      ${SQ(t).length ? STEP(`data-go="sq:${k}"`, "📄", "حل من المصادر", SQ(t).map((q) => `<bdi dir="ltr">${esc(q.b)}</bdi>${q.n ? ` · ${pl(q.n, "سؤال")}` : ""}`).join(" · ")) : ""}
-      ${nPq || nC2 ? STEP(`data-go="com:${k}"`, "⭐", "Commons المختبر", [nPq ? `${pl(nPq, "سؤال")} سنوات · حليت ${dPq}` : "", nC2 ? `${IN(nC2)} شائعة` : ""].filter(Boolean).join(" · "), nPq && dPq === nPq ? "✓" : "", nPq && !dPq ? "hot" : "") : ""}
+      ${hubSecHas(k) ? STEP(`data-go="hub:${k}" id="pk-hub"`, "📌", "المهم للامتحان", hubSecSub(k)) : ""}
+      ${STEP(`data-go="tk:${k}" id="pk-tk"`, "🎯", "اختبرني", tkSub(k, s), s.ns && s.ks === s.ns ? "✓" : "", nPq && !dPq ? "hot" : "")}
     </div>
-    <div class="pa-mini" aria-label="طرق ثانية"><button type="button" class="pk-c" data-go="cards:${k}"${tcv("🃏")}>${I.cards}<span>بطاقات</span></button>${nT ? `<button type="button" class="pk-c" data-go="cmp:${k}"${tcv("⚖️")}>${I.scale}<span>قارن${nL ? " · هاي لو هاي" : ""}</span></button>` : ""}${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
+    <div class="pa-mini" aria-label="الملازم">${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ ${LK(L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">${LK(L[i + 1])} ←</button>` : ""}</div>`, back);
   bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; soon(kk) ? toast(soonT(kk)) : labPage(kk, back); }));
   const vn = VN;
@@ -1709,6 +1696,49 @@ function comView(k = "", back = home) {
   bindGo(R, here); $$("[data-k]", R).forEach((b) => (b.onclick = () => comView(b.dataset.k, back)));
 }
 // ⚡ تمارين سريعة (بطاقات · جولة 5 دقايق · «هاي لو هاي؟») — صفحة وحدة حتى «اختبر» تبقى خفيفة
+/* ---------- 📌 «المهم للامتحان»: كل أدوات المراجعة بمكان واحد (حسن 30/12: «كلشي يكون بمكان واحد») ---------- */
+const ZBX = () => ZB.on(D);
+const HUB = () => !!(NT() || AN() || IK() || ZBX() || hasCom());
+function hubSub() { return [NT() ? "ليلة الامتحان" : "", AN() ? "الرادار والمرشحات" : "", IK() ? "إذا إجاك" : "", NT() && NT().hy ? "النقاط المهمة" : "", ZBX() ? "الزبدة" : "", hasCom() ? "Commons" : ""].filter(Boolean).join(" · "); }
+const ntOfSec = (k) => (NT() ? ntOrd().filter((c) => { const l = ntL(c); return l && l.s === k; }) : []);
+function hubSecHas(k) { return !!(ZBX() || (AN() && AN().L.some((l) => l.s === k)) || ntOfSec(k).length || (hasCom() && (PAST(D).some((q) => q.t === k) || itemsOf(D, k).some((it) => it.s || it._h)))); }
+function hubSecSub(k) { return [ZBX() ? "الزبدة" : "", AN() && AN().L.some((l) => l.s === k) ? "الرادار" : "", ntOfSec(k).length ? pl(ntOfSec(k).length, "محطة") : "", hasCom() ? "Commons" : ""].filter(Boolean).join(" · "); }
+function hubView(k = "", back = home) {
+  const here = () => hubView(k, back), sec = k ? ntOfSec(k) : [];
+  view(`${bar(k ? `📌 المهم · ${LK(k)}` : "📌 المهم للامتحان")}
+    <p class="pa-lede sm">${k ? "كل اللي يخص هذا القسم للامتحان بمكان واحد." : "كل أدوات المراجعة بمكان واحد — إذا ما تعرف من وين تبدي: ليلة الامتحان."}</p>
+    <div class="pa-list">
+      ${!k && NT() ? ROW("nt", "🌙", "ليلة الامتحان", `محطة محطة بوزن الأقسام · ${ntDone()}/${ntOrd().length} خلصت`, "pa-hot") : ""}
+      ${k && sec.length ? sec.map((c) => ROW(`nts:${c}`, "🌙", `محطة ${esc(LNM(ntL(c)))}`, "اللي انسأل + المرشحات + المفاتيح + أسئلة سريعة")).join("") : ""}
+      ${ZBX() ? ROW(k ? `zb:${k}` : "zb", "🧈", "الزبدة", "شنو أحفظ من الأخير — الأول اللي إجا بأسئلة السنوات") : ""}
+      ${AN() && (!k || AN().L.some((l) => l.s === k)) ? ROW(k ? `anx:${k}` : "anat", "📡", k ? (TH() ? "رادار القسم" : "رادار المختبر") : "رادار الامتحان", k ? "محاضراته حسب أسئلة السنوات + خلاصتها ومرشحاتها" : "شلون يسألون، ووين تتركز الأسئلة") : ""}
+      ${AN() && !k ? ROW("anc", "🎯", "المرشحات", "اللي ما انسأل بعد وممكن يجي بنمطهم") : ""}
+      ${IK() && !k ? ROW("ikh", "🔑", "إذا إجاك… شنو تختار", `${pl(ikN(), "قاعدة")} من كل الملازم: الكلمة اللي تدلّك بالسؤال ← الجواب ← شلون تحفظه`) : ""}
+      ${NT() && NT().hy && !k ? ROW("nthy", "⚡", "النقاط المهمة (High yield)", "نقاط الـ MCQ من كل الملازم حرفياً") : ""}
+      ${hasCom() ? ROW(k ? `com:${k}` : "com", "⭐", "Commons", "أسئلة السنوات + الحالات الشائعة") : ""}
+    </div>`, back);
+  bindGo(R, here);
+}
+/* ---------- 🎯 «اختبرني»: جولة وحدة — تختار القسم ونوع الأسئلة ---------- */
+function tkSub(k, s) { const L = [s.ns ? `${TH() ? "شنو هذا؟" : "Spot"} ${s.ks}/${s.ns}` : "", mqOf(k).length ? "MCQ" : "", s.ne ? "Short essay" : "", "بطاقات"]; return L.filter(Boolean).join(" · "); }
+function tkView(k = "", back = testTab) {
+  const here = () => tkView(k, back), t = k ? tOf(D, k) : null, x = st(D.id), P = prog(D.id), s = k ? labStat(D, k, x, P) : null;
+  const nL = k ? ((t && t.lk) || []).length : D.topics.reduce((a, q) => a + (q.lk || []).length, 0), nE = k ? s.ne : D.items.reduce((a, it) => a + qsOf(D, it).length, 0), nM = k ? mqOf(k).length : MQ().length;
+  const PQ = PAST(D).filter((q) => !k || q.t === k);
+  view(`${bar("🎯 اختبرني")}
+    <nav class="hy-f pk-jump" aria-label="${TH() ? "القسم" : "المختبر"}"><button type="button" class="${!k ? "on" : ""}" data-tk="">الكل</button>${D.topics.map((q) => `<button type="button" class="${k === q.k ? "on" : ""}" data-tk="${esc(q.k)}" dir="ltr">${esc(LK(q.k))}</button>`).join("")}</nav>
+    <div class="pa-list">
+      ${ROW(k ? `spot:${k}` : "spot", "🔬", TH() ? "شنو هذا؟" : "Spot — شنو هاي الصورة؟", TH() ? "الوصف ← تتذكّر الاسم ← تكشف · جولات من 20" : "صور الملازم · جولات من 20", "pa-hot")}
+      ${nM ? ROW(k ? `mcq:${k}` : "mcq", "✍️", "MCQ بشكل الامتحان", `${pl(nM, "سؤال")} سنوات · عرفت ${mqDone(k ? mqOf(k) : MQ())}`, "pa-hot") : ""}
+      ${nE ? ROW(k ? `essay:${k}` : "essay", "✍️", "Short essay", `${pl(nE, "سؤال")} بأفعال الامتحان`) : ""}
+      ${hasCom() ? ROW(k ? `com:${k}` : "com", "⭐", "Commons", PQ.length ? `${pl(PQ.length, "سؤال")} سنوات + الشائع` : "الشائع") : ""}
+      ${k && t && SQ(t).length ? ROW(`sq:${k}`, "📄", "حل من المصادر", SQ(t).map((q) => `<bdi dir="ltr">${esc(q.b)}</bdi>`).join(" · ")) : ""}
+      ${ROW(k ? `cards:${k}` : "cards", "🃏", "بطاقات", "الاسم ← المواصفات")}
+      ${nL ? ROW(k ? `lk:${k}` : "lk", "🎯", "هاي لو هاي؟", `${pl(nL, "زوج")} من الأشياء المتشابهة`) : ""}
+      ${!k ? ROW("quick", "⚡", "جولة 5 دقايق", TH() ? "10 بطاقات «شنو هذا؟»" : "10 صور") : ""}
+    </div>`, back);
+  bindGo(R, here); $$("[data-tk]", R).forEach((b) => (b.onclick = () => tkView(b.dataset.tk, back)));
+}
 function moreView(back = testTab) {
   const nI = D.items.length, nL = D.topics.reduce((a, t) => a + (t.lk || []).length, 0);
   view(`${bar("⚡ تمارين سريعة")}

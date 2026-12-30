@@ -2230,8 +2230,13 @@ def j_pxth(B, ctx):
     p.click(f"{A} #pk-rv", "«✓ خلصت قراءة»"); p.wait(f"document.querySelector('{A} #pk-lrnf .px-ok')", 6, "«خلصت قراءة» ما انحفظت")
     if p.count(f"{A} .pk-opt"): raise TrialError("القفل انشال: ما لازم تطلع مراجعة إجبارية بعد القراءة")
     p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'test'); return 1; })()"); p.wait(f"document.querySelector('{A} .pa-feat')", 8, "«اختبر» ما طلع")
-    if "شنو هذا؟" not in p.text(f"{A} .pa-feat") or "Short essay" in p.text(A) or not p.js(f"!!document.querySelector('{A} .pa-row[disabled]')"): raise TrialError("«اختبر» مو بشكل النظري")
+    if "ابدي جولة" not in p.text(f"{A} .pa-feat") or "Short essay" in p.text(A) or "تنزل بعد" not in p.text(A): raise TrialError("«اختبر» مو بشكل النظري (زر «ابدي جولة» وحده + MCQ بعدها)")
     p.shot("th_test")
+    # 🎯 «اختبرني» (حسن 30/12: تبسيط): جولة وحدة — تختار القسم ونوع الأسئلة
+    p.click(f"{A} #pk-tkgo", "«ابدي جولة»"); p.wait(f"document.querySelector('{A} [data-tk]')", 8, "«اختبرني» ما انفتحت")
+    if p.count(f"{A} [data-tk]") != 4 or not p.js(f"!!document.querySelector('{A} [data-go=\"spot\"]') && !!document.querySelector('{A} [data-go=\"cards\"]')"): raise TrialError("«اختبرني»: لازم الكل + 3 أقسام، وشنو هذا؟ وبطاقات")
+    p.click(f'{A} [data-tk="ta"]', "قسم Trial alpha"); p.wait(f"document.querySelector('{A} [data-go=\"spot:ta\"]')", 6, "«اختبرني» ما تحوّلت للقسم")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'test'); return 1; })()"); p.wait(f"document.querySelector('{A} .pa-feat')", 8, "«اختبر» ما رجع")
     p.click(f'{A} [data-pt="exam"]', "تبويب «امتحن»"); p.wait(f"document.querySelector('{A} .pa-cta')", 8, "«امتحن» ما طلع")
     if not p.js(f"document.querySelector('{A} .pa-cta').disabled"): raise TrialError("التجريبي انفتح قبل أسئلة MCQ")
     p.click(f'{A} [data-go="info:fmt"]', "«تفاصيل الامتحان»"); p.wait(f"document.querySelector('{A} #pk-bp')", 8, "البلو برنت ما طلع")
@@ -2253,10 +2258,11 @@ def j_pxth(B, ctx):
     # 🕓 قسم نازل نصّه (t.more): الملاحظة مكان «✓ خلصت قراءة» — المراجعة بعد ما يكمل
     p.click(f'{A} #pk-labs [data-go="lab:tb"]', "Trial beta"); p.wait(f"document.querySelector('{A} .pa-labh')", 8, "صفحة Trial beta ما انفتحت")
     # 📚 «حل من المصادر» (t.sq): سطر بصفحة القسم ← صفحة الأرقام (حل · عوف · انتبه) — بلا نص كتاب
-    p.click(f'{A} [data-go="sq:tb"]', "«حل من المصادر»"); p.wait(f"document.querySelector('{A} .pk-sq')", 8, "صفحة «حل من المصادر» ما انفتحت")
+    p.click(f'{A} #pk-tk', "«اختبرني» بصفحة القسم"); p.click(f'{A} [data-go="sq:tb"]', "«حل من المصادر»"); p.wait(f"document.querySelector('{A} .pk-sq')", 8, "صفحة «حل من المصادر» ما انفتحت")
     sq = p.text(f"{A} .pk-sq")
     if not all(w in sq for w in ("Trial Book 1st", "Trial ch 1–2", "1.3", "Trial skip", "2.4", "Trial warn")): raise TrialError(f"«حل من المصادر» ناقصة: {sq[:160]}")
-    p.shot("th_sq"); p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"learn:tb\"]')", 8, "الرجوع من «حل من المصادر» ما رجّع لصفحة القسم")
+    p.shot("th_sq"); p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"sq:tb\"]')", 8, "الرجوع من «حل من المصادر» ما رجّع لـ«اختبرني»")
+    p.js(f"document.querySelector('{A} .stn-back').click(); 1"); p.wait(f"document.querySelector('{A} [data-go=\"learn:tb\"]')", 8, "الرجوع من «اختبرني» ما رجّع لصفحة القسم")
     p.click(f'{A} [data-go="learn:tb"]', "«اقرأ القسم» Trial beta"); p.wait(f"document.querySelector('{A} #pk-lrnf .pk-more')", 8, "ملاحظة القسم النازل نصّه (more) ما طلعت")
     if "Trial more" not in p.text(f"{A} #pk-lrnf") or p.js(f"!!document.querySelector('{A} #pk-rv')"): raise TrialError("قسم نازل نصّه: «✓ خلصت قراءة» طلع قبل ما يكمل")
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
@@ -2283,7 +2289,7 @@ def j_pxmq(B, ctx):
     seed(p, "qbank/_px_th1", D0)
     p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
     p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} .pa-mast')", 12, "الخانة ما انفتحت بعد الاختيار")
-    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'test'); return 1; })()")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'tk'); return 1; })()")
     p.wait(f"document.querySelector('{A} [data-go=\"mcq\"]')", 12, "سطر «MCQ بشكل الامتحان» ما طلع بـ«اختبر»")
     p.click(f'{A} [data-go="mcq"]', "«MCQ بشكل الامتحان»"); p.wait(f"document.querySelector('{A} [data-go=\"mcq:ta\"]') && document.querySelector('{A} [data-go=\"mcqs:ty\"]')", 8, "صفحة MCQ ناقصة (حسب القسم/الملف)")
     p.shot("mq_home"); p.click(f'{A} [data-go="mcq:ta"]', "MCQ Trial alpha"); p.wait(f"document.querySelector('{A} .px-mq .qz-o')", 8, "جلسة MCQ ما انفتحت")
@@ -2309,7 +2315,7 @@ def j_pxmq(B, ctx):
     if "Trial file Z" not in p.text(f"{A} .qz-src"): raise TrialError("اسم الملف ما طلع بالسؤال")
     p.js(f"document.querySelector('{A} .qz-o').click(); 1"); p.wait(f"document.querySelector('{A} .qz-x')", 6, "جواب سؤال الملف ما بيّن")
     if not p.js(f"!!document.querySelector('{A} .qz-x[data-ai]')"): raise TrialError("أسئلة الذكاء الاصطناعي (mps.ai) ما عليها «✨ ذكاء اصطناعي»")
-    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'lab:ta'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-go=\"mcq:ta\"]')", 8, "«MCQ القسم» ما طلع بصفحة القسم")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'tk:ta'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-go=\"mcq:ta\"]')", 8, "«MCQ» ما طلع بـ«اختبرني» القسم")
     # 🏛️ التجريبي: بلا أجوبة لحد التسليم، الوقت، النتيجة بكل قسم
     p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'exam'); return 1; })()"); p.wait(f"document.querySelector('{A} .pa-cta[data-go=\"mock\"]')", 8, "زر التجريبي ما انفتح بـ«امتحن»")
     p.click(f'{A} .pa-cta[data-go="mock"]', "«امتحان تجريبي»"); p.wait(f"document.querySelector('{A} .stn-bar .pxm-t') && document.querySelector('{A} .px-mq .qz-o')", 8, "التجريبي ما انفتح بالوقت")
@@ -2349,9 +2355,10 @@ def j_radar(B, ctx):
     seed(p, "qbank/_px_th1", D0); sc = {"scopes": {f"{d5}|Trial Theory Exam": {"secs": [], "note": "", "px": "th1"}}}   # الامتحان الفعّال = الخطة والقفل (مثل pxth)
     seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
     p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
-    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"anat\"]')", 12, "صف «رادار الامتحان» ما طلع بالرئيسية")
+    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"hub\"]')", 12, "صف «📌 المهم للامتحان» ما طلع بالرئيسية")
     go = lambda g: p.js(f"(async () => {{ (await import('/js/pathx.js')).open('th1', '{g}'); return 1; }})()")
-    go("study"); p.wait(f"document.querySelector('{A} #pk-labs') && document.querySelector('{A} .pa-list [data-go=\"anat\"]')", 8, "صف «رادار الامتحان» ما طلع بـ«ادرس»")
+    go("study"); p.wait(f"document.querySelector('{A} #pk-labs') && document.querySelector('{A} .pa-list [data-go=\"hub\"]')", 8, "صف «📌 المهم للامتحان» ما طلع بـ«ادرس»")
+    p.click(f'{A} .pa-list [data-go="hub"]', "«📌 المهم للامتحان»"); p.wait(f"document.querySelector('{A} [data-go=\"anat\"]')", 8, "«رادار الامتحان» مو بـ«المهم للامتحان»")
     p.click(f'{A} .pa-list [data-go="anat"]', "«رادار الامتحان»"); p.wait(f"document.querySelectorAll('{A} .an-r').length === 3", 8, "التقرير ما طلع (3 نتائج)")
     if p.js(f"document.querySelectorAll('{A} .an-r[open]').length") != 2: raise TrialError("أول نتيجتين لازم مفتوحات")
     if p.js(f"document.querySelectorAll('{A} .an-sec').length") != 2 or p.js(f"document.querySelectorAll('{A} .an-ht').length") != 3: raise TrialError("خريطة الحرارة ناقصة (قسمين، 3 محاضرات)")
@@ -2387,7 +2394,7 @@ def j_radar(B, ctx):
     p.click(f'{A} [data-go="ancq"]', "«امتحنّي على المرشحات»"); p.wait(f"document.querySelector('{A} .px-mq .qz-q')", 8, "جولة المرشحات ما انفتحت")
     if not re.search(r"Trial MCQ (a2|b1)", p.text(f"{A} .qz-q") or ""): raise TrialError("جولة المرشحات لازم من أسئلة المرشحات")
     go("anl:l2"); p.wait(f"document.querySelector('{A} .an-lh')", 8, "محاضرة القسم الثاني لازم تنفتح (بلا قفل)")
-    go("lab:ta"); p.wait(f"document.querySelector('{A} [data-go=\"anx:ta\"]')", 8, "«رادار القسم» ما طلع بصفحة القسم")
+    go("hub:ta"); p.wait(f"document.querySelector('{A} [data-go=\"anx:ta\"]')", 8, "«رادار القسم» ما طلع بـ«المهم» القسم")
     if "قسم" not in p.text(f"{A} [data-go=\"anx:ta\"]"): raise TrialError("«رادار القسم» لازم يقول قسم بالنظري")
     p.click(f'{A} [data-go="anx:ta"]', "«رادار القسم»"); p.wait(f"document.querySelector('{A} .an-sec .an-ht')", 8, "رادار القسم ما انفتح")
     if p.js(f"document.querySelectorAll('{A} .an-ht').length") != 1 or "Trial use a2 two" not in p.text(f"{A} .an-l"): raise TrialError("رادار القسم مو بمحاضراته ومرشحاته")
@@ -2419,9 +2426,10 @@ def j_night(B, ctx):
     seed(p, "qbank/_px_th1", D0); sc = {"scopes": {f"{d5}|Trial Theory Exam": {"secs": [], "note": "", "px": "th1"}}}
     seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
     p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
-    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"nt\"]')", 12, "صف «ليلة الامتحان» ما طلع بالرئيسية")
+    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"hub\"]')", 12, "صف «📌 المهم للامتحان» ما طلع بالرئيسية")
     go = lambda g: p.js(f"(async () => {{ (await import('/js/pathx.js')).open('th1', '{g}'); return 1; }})()")
-    go("study"); p.wait(f"document.querySelector('{A} .pa-list [data-go=\"nt\"]')", 8, "صف «ليلة الامتحان» ما طلع بـ«ادرس»")
+    go("study"); p.wait(f"document.querySelector('{A} .pa-list [data-go=\"hub\"]')", 8, "صف «📌 المهم للامتحان» ما طلع بـ«ادرس»")
+    p.click(f'{A} .pa-list [data-go="hub"]', "«📌 المهم للامتحان»"); p.wait(f"document.querySelector('{A} .pa-list [data-go=\"nt\"]')", 8, "«ليلة الامتحان» مو بـ«المهم للامتحان»")
     p.click(f'{A} .pa-list [data-go="nt"]', "«ليلة الامتحان»"); p.wait(f"document.querySelector('{A} .nt-hero')", 8, "صفحة «ليلة الامتحان» ما انفتحت")
     o = p.js(f"[...document.querySelectorAll('{A} [data-go^=\"nts:\"]')].map((b) => b.dataset.go)")
     if o[0] != "nts:l2" or "nts:l1" not in o: raise TrialError(f"المحطات لازم بترتيب وزن القسم (tb 70% أول): {o}")
@@ -2482,10 +2490,12 @@ def j_ikx(B, ctx):
     seed(p, "qbank/_px_th1", D0); sc = {"scopes": {f"{d5}|Trial Theory Exam": {"secs": [], "note": "", "px": "th1"}}}
     seed(p, "site/examScope", sc); p.js(f"(async () => {{ (await import('/js/state.js')).cSet('doc.site_examScope', {json.dumps(sc)}); return 1; }})()")
     p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
-    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"ikh\"]')", 12, "صف «إذا إجاك» ما طلع بالرئيسية")
+    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} [data-go=\"hub\"]')", 12, "صف «📌 المهم للامتحان» ما طلع بالرئيسية")
+    p.click(f'{A} [data-go="hub"]', "«📌 المهم للامتحان»"); p.wait(f"document.querySelector('{A} [data-go=\"ikh\"]')", 8, "صف «إذا إجاك» ما طلع بـ«المهم للامتحان»")
     if not re.search(r"\b3 (قاعدة|قواعد)", p.text(f'{A} [data-go="ikh"]') or ""): raise TrialError(f"عدد القواعد بالرئيسية غلط (المتبدّل ما ينحسب، وبلا قفل): {p.text(f'{A} [data-go=\"ikh\"]')}")
     go = lambda g: p.js(f"(async () => {{ (await import('/js/pathx.js')).open('th1', '{g}'); return 1; }})()")
-    go("study"); p.wait(f"document.querySelector('{A} #pk-labs') && document.querySelector('{A} .pa-list [data-go=\"ikh\"]')", 8, "صف «إذا إجاك» ما طلع بـ«ادرس»")
+    go("study"); p.wait(f"document.querySelector('{A} #pk-labs') && document.querySelector('{A} .pa-list [data-go=\"hub\"]')", 8, "صف «📌 المهم للامتحان» ما طلع بـ«ادرس»")
+    p.click(f'{A} .pa-list [data-go="hub"]', "«📌 المهم للامتحان»"); p.wait(f"document.querySelector('{A} .pa-list [data-go=\"ikh\"]')", 8, "«إذا إجاك» مو بـ«المهم للامتحان»")
     p.click(f'{A} .pa-list [data-go="ikh"]', "«إذا إجاك… شنو تختار»"); p.wait(f"document.querySelector('{A} .ik-top')", 8, "صفحة «إذا إجاك» ما انفتحت")
     if p.js(f"document.querySelectorAll('{A} .an-sec').length") != 2 or "🔒" in p.text(A): raise TrialError("الأقسام ناقصة أو طلع 🔒 (القفل انشال)")
     p.shot("ik_home"); p.click(f'{A} [data-go="ikl:l1"]', "Trial محاضرة 1"); p.wait(f"document.querySelector('{A} .ik-l')", 8, "صفحة المحاضرة ما انفتحت")
@@ -2633,6 +2643,14 @@ def j_speak(B, ctx):
     p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
     G = f"{A} .pk-big .spk-go"
     p.wait(f"document.querySelector('{G}')", 12, "زر 🔊 ما طلع جنب 🧒")
+    # ⋯ (حسن 30/12: تبسيط): 🧒 ظاهر وبس، والباقي بزر «⋯» — دوسة تبيّنهم ودوسة تخفيهم
+    p.wait(f"document.querySelector('{A} .pk-big .eli-more')", 6, "زر «⋯» ما طلع بصف 🧒")
+    if p.js(f"!!document.querySelector('{G}').offsetParent"): raise TrialError("🔊 ظاهر بلا «⋯» (لازم 🧒 وبس)")
+    p.click(f"{A} .pk-big .eli-more", "«⋯»"); p.pump(0.2)
+    if not p.js(f"!!document.querySelector('{G}').offsetParent"): raise TrialError("«⋯» ما بيّن 🔊")
+    p.click(f"{A} .pk-big .eli-more", "«⋯» مرة ثانية"); p.pump(0.2)
+    if p.js(f"!!document.querySelector('{G}').offsetParent"): raise TrialError("«⋯» ما خفّى 🔊")
+    p.js("(() => { const f = () => document.querySelectorAll('#pxapp .eli-row:not(.open)').forEach((r) => r.classList.add('open')); f(); new MutationObserver(f).observe(document.body, { childList: true, subtree: true }); return 1; })()")   # ⋯: الصف مفتوح حتى نفحص أزراره
     bad = p.js(f"""[...document.querySelectorAll('{A} .eli-go')].filter((g) => g.offsetParent).map((g) => {{ const s = g.parentElement.firstElementChild; if (!g.parentElement.classList.contains('eli-row') || !s || !s.classList.contains('spk-go')) return 'ماكو 🔊'; const a = s.getBoundingClientRect(), b = g.getBoundingClientRect(); return Math.abs(a.top - b.top) > 4 ? 'مو بنفس السطر' : ''; }}).filter(Boolean)""")
     if bad: raise TrialError(f"🔊 جنب 🧒: {bad}")
     p.no_scroll("🔊"); p.shot("spk_row")
@@ -2730,10 +2748,11 @@ def j_trl(B, ctx):
     p.js("(async () => { const { S } = await import('/js/state.js'), g = S.api.get.bind(S.api); window.__rd = []; S.api.get = (x) => { __rd.push(x); return g(x); }; (await import('/js/pathx.js')).open('tr7', 'learn:ta'); return 1; })()")
     C = lambda i: f"{A} #pk-lrn [data-id={i}]"
     p.wait(f"document.querySelectorAll('{A} #pk-lrn .pk-it .trl-go').length === 4", 12, "زر 🌐 ما طلع بالبطاقات")
-    for w in (360, 390):   # الصف سطر واحد بترتيبه: 🔊 🌐 🧒
+    p.js("(() => { const f = () => document.querySelectorAll('#pxapp .eli-row:not(.open)').forEach((r) => r.classList.add('open')); f(); new MutationObserver(f).observe(document.body, { childList: true, subtree: true }); return 1; })()")   # ⋯: الصف مفتوح حتى نفحص أزراره
+    for w in (360, 390):   # الصف سطر واحد بترتيبه: 🔊 🌐 🧒 (+ «⋯» بالأخير)
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.3); p.no_scroll(f"صف 🌐 {w}px")
-        bad = p.js(f"""[...document.querySelectorAll('{A} .eli-row')].filter((r) => r.offsetParent).map((r) => {{ const k = [...r.children].map((x) => x.className.split(' ')[0]).join(' '), y = [...r.children].filter((x) => !x.classList.contains('pt-go')).map((x) => Math.round(x.getBoundingClientRect().top));   // 🎯 يجوز ينزل لسطر ثاني بالتلفون الضيق
-            return k !== 'spk-go trl-go eli-go pt-go' ? k : Math.max(...y) - Math.min(...y) > 3 ? 'سطرين ' + y : ''; }}).filter(Boolean)[0] || ''""")
+        bad = p.js(f"""[...document.querySelectorAll('{A} .eli-row')].filter((r) => r.offsetParent).map((r) => {{ const k = [...r.children].map((x) => x.className.split(' ')[0]).join(' '), y = [...r.children].filter((x) => !x.classList.contains('pt-go') && !x.classList.contains('eli-more')).map((x) => Math.round(x.getBoundingClientRect().top));   // 🎯 و«⋯» يجوز ينزلون لسطر ثاني بالتلفون الضيق
+            return k !== 'spk-go trl-go eli-go pt-go eli-more' ? k : Math.max(...y) - Math.min(...y) > 3 ? 'سطرين ' + y : ''; }}).filter(Boolean)[0] || ''""")
         if bad: raise TrialError(f"صف 🔊 🌐 🧒 بعرض {w}: {bad}")
     p.shot("trl_row"); n0 = len(p.ai_calls)
     # جاهزة للدفعة: فوراً، بلا ذكاء اصطناعي، وقراءة وحدة
@@ -2862,14 +2881,14 @@ def j_zbda(B, ctx):
     go(p, "learn:ta"); p.wait(f"document.querySelector('{C('a1')}')", 12, "القسم ما انفتح"); p.pump(0.4)
     if p.js(f"!!document.querySelector('{A} .zb-go')") or rd(): raise TrialError(f"زر الزبدة أو قراءته طلعوا قبل ما تتجهّز المادة ({rd()})")
     go(p, "lab:ta"); p.wait(f"document.querySelector('{A} .pa-labh')", 8, "صفحة القسم"); 
-    if p.js(f"!!document.querySelector('{A} #pk-zb')"): raise TrialError("«زبدة القسم» طلعت قبل ما تتجهّز")
+    if p.js(f"!!document.querySelector('{A} #pk-hub') && document.querySelector('{A} #pk-hub').textContent.includes('الزبدة')"): raise TrialError("«زبدة القسم» طلعت قبل ما تتجهّز")
     pub(p, {"eliq": {"zb~px~tz1": 5}}); n0 = len(p.ai_calls)
     go(p, "learn:ta"); p.wait(f"document.querySelector('{C('a1')} .zb-go')", 8, "زر 🧈 ما طلع بالبطاقة"); p.wait("window.__rd.some((x) => x.includes('_eli_zb.'))", 6, "الجاهز ما انقرا")
     for w in (360, 390):
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.25); p.no_scroll(f"زر 🧈 {w}px")
         if p.js(f"[...document.querySelectorAll('{A} .zb-go')].some((b) => {{ const r = b.getBoundingClientRect(); return r.height > 40 || r.left < 0 || r.right > innerWidth; }})"): raise TrialError(f"زر 🧈 مكسور أو برّا الشاشة بعرض {w}")
     k = p.js(f"[...document.querySelector('{C('a1')} > .eli-row').children].map((x) => x.className.split(' ')[0]).join(' ')")
-    if k != "spk-go trl-go eli-go zb-go pt-go": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
+    if k != "spk-go trl-go eli-go zb-go pt-go eli-more": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
     p.click(C("a1") + " .zb-go", "🧈 الزبدة"); p.wait(f"document.querySelectorAll('{C('a1')} .zb .zb-l > li').length === 2", 4, "بطاقة الزبدة: سطرين (الثالث تبدّل نصه بالمحتوى فما يطلع)")
     t = p.text(C("a1") + " .zb") or ""
     if [x for x in ("من الأخير", "Trial use a1 one", "Trial MoA a1.", "×2", "حرفياً", "غلط؟") if x not in t] or "old line" in t or t.index("Trial use a1 one") > t.index("Trial MoA a1."): raise TrialError(f"بطاقة الزبدة ناقصة أو مو بترتيبها: {t[:220]}")
@@ -2891,7 +2910,7 @@ def j_zbda(B, ctx):
     if p.js(f"[...document.querySelectorAll('{A} #pk-lrn .zb-go, {A} #pk-lrn .zb')].some((b) => b.offsetParent)"): raise TrialError("🧈 بان ويا «خبّي الأجوبة» (لازم يختفي مثل 🧒 و🌐)")
     hide("false")
     # 📄 زبدة القسم
-    go(p, "lab:ta"); p.wait(f"document.querySelector('{A} #pk-zb')", 8, "«زبدة القسم» مو بصفحة القسم"); p.click(f"{A} #pk-zb", "🧈 زبدة القسم"); p.wait(f"document.querySelectorAll('{A} .zb-p > li').length === 4", 8, "زبدة القسم: 4 أسطر (الخامس تبدّل)")
+    go(p, "lab:ta"); p.wait(f"document.querySelector('{A} #pk-hub')", 8, "«📌 المهم للامتحان» مو بصفحة القسم"); p.click(f"{A} #pk-hub", "📌 المهم · القسم"); p.wait(f"document.querySelector('{A} [data-go=\"zb:ta\"]')", 8, "«الزبدة» مو بـ«المهم» القسم"); p.click(f'{A} [data-go="zb:ta"]', "🧈 زبدة القسم"); p.wait(f"document.querySelectorAll('{A} .zb-p > li').length === 4", 8, "زبدة القسم: 4 أسطر (الخامس تبدّل)")
     t = p.text(f"{A} #pxk") or ""
     if [x for x in ("شنو أحفظ من الأخير", "Trial use a2 two", "×3", "الملزمة كلها", "Trial drug a4") if x not in t] or "مختبر" in t or "راح تجي" in t or not (t.index("Trial use a2 two") < t.index("Trial MoA a1.") < t.index("Trial point a4")): raise TrialError(f"صفحة زبدة القسم: {t[:260]}")
     p.no_scroll("زبدة القسم"); p.shot("zb_sec"); hide("true"); p.pump(0.3)
@@ -2949,7 +2968,7 @@ def j_px(B, ctx):
     p.click('[data-zt="today"]', "«اليوم»")
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.wait("document.querySelector('#pxcard .pk-card')", 12, "بطاقة الأمراض بعد الرجعة")
     # 🏠 الخانة: الجاهزية والخطوة الجاية والطرق والمختبرات السبعة
-    p.click('#pk-card', "بطاقة الخانة"); p.wait(HUB + " && document.querySelectorAll('#pxapp .pa-tabs [data-pt]').length === 4 && document.querySelectorAll('#pxk .pa-strip button').length === 7", 10, "الخانة ما انفتحت (الترويسة، التبويبات الأربعة، المختبرات السبعة)")
+    p.click('#pk-card', "بطاقة الخانة"); p.wait(HUB + " && document.querySelectorAll('#pxapp .pa-tabs [data-pt]').length === 4 && document.querySelector('#pxk .pa-link[data-go=\"study\"]') && document.querySelector('#pxk [data-go=\"hub\"]')", 10, "الخانة ما انفتحت (الترويسة، التبويبات الأربعة، «📌 المهم للامتحان»، «كل المختبرات»)")
     if p.count("#sheet-root.open"): raise TrialError("الخانة لازم تملي الشاشة — مو ورقة منبثقة")
     if p.js("(() => { const r = document.querySelector('#pxapp').getBoundingClientRect(); return Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight; })()") is not True: raise TrialError("الخانة ما تملي الشاشة")
     if "0" not in (p.text("#pxk .pa-pct") or ""): raise TrialError("الجاهزية ما طلعت")
@@ -2961,16 +2980,19 @@ def j_px(B, ctx):
     tab("study", "document.querySelectorAll('#pxk .pa-lab').length === 7 && document.querySelectorAll('#pxk .pa-row').length === 3", "تبويب «ادرس» (Commons · قارن · الملازم)"); p.no_scroll("تبويب ادرس"); p.shot("px_study")
     # 🎨 (حسن 16/12: «الخانة صايرة كلها لون واحد»): كل مختبر بلونه وكل طريقة بلونها
     if p.js("(() => new Set([...document.querySelectorAll('#pxk .pa-lab .pa-no')].map((e) => getComputedStyle(e).color)).size)()") != 7: raise TrialError("أرقام المختبرات السبعة لازم كل وحدة بلون مختبرها")
-    tab("test", "document.querySelector('#pxk .pa-feat[data-go=\"spot\"]') && document.querySelectorAll('#pxk .pa-row').length === 4", "تبويب «اختبر» (Spot + Commons · Short essay · تمارين سريعة · راجع أغلاطك)"); p.shot("px_test")
-    if p.js("(() => new Set([...document.querySelectorAll('#pxk .pa-row>i')].map((e) => getComputedStyle(e).color)).size)()") < 4: raise TrialError("أيقونات الطرق بـ«اختبر» لازم كل طريقة بلونها")
+    tab("test", "document.querySelector('#pxk .pa-feat[data-go=\"tk\"]') && document.querySelectorAll('#pxk .pa-row').length === 1", "تبويب «اختبر» («ابدي جولة» + راجع أغلاطك)"); p.shot("px_test")
+    p.click("#pk-tkgo", "«ابدي جولة»"); p.wait("document.querySelectorAll('#pxk [data-tk]').length === 8 && document.querySelector('#pxk [data-go=\"essay\"]') && document.querySelector('#pxk [data-go=\"com\"]')", 6, "«اختبرني» (الكل + 7 مختبرات · Spot · Short essay · Commons…)")
+    if p.js("(() => new Set([...document.querySelectorAll('#pxk .pa-row>i')].map((e) => getComputedStyle(e).color)).size)()") < 4: raise TrialError("أيقونات الطرق بـ«اختبرني» لازم كل طريقة بلونها")
     tab("exam", "document.querySelector('#pxk .pa-cta[data-go=\"mock\"]') && document.querySelector('#pxk [data-go=\"info:fmt\"]')", "تبويب «امتحن»"); p.shot("px_exam")
-    tab("home", "document.querySelector('#pxk .pa-strip')", "تبويب «الرئيسية»")
+    tab("home", "document.querySelector('#pxk .pa-ready')", "تبويب «الرئيسية»")
     # ↩️ زر الرجوع بالتلفون يرجع صفحة وحدة (ما يسد الخانة)، وبتبويب ثاني يرجّع للرئيسية
-    p.click('#pxk .pa-strip [data-go="lab:cell"]', "Lab 1 من شريط المختبرات"); p.wait("document.querySelector('#pxk .pa-labh')", 6, "صفحة Lab 1")
+    p.click('#pxk .pa-link[data-go="study"]', "«كل المختبرات»"); p.wait("document.querySelector('#pxk #pk-labs')", 6, "«كل المختبرات» ما فتحت «ادرس»")
+    p.click('#pxk #pk-labs [data-go="lab:cell"]', "Lab 1"); p.wait("document.querySelector('#pxk .pa-labh')", 6, "صفحة Lab 1")
     if p.count("#pxapp.focus"): raise TrialError("صفحة المختبر لازم بيها التبويبات")
-    p.js("history.back()"); p.wait("document.querySelector('#pxapp.on #pxk .pa-strip')", 6, "زر الرجوع ما رجّع لرئيسية الخانة (أو سدّها)")
+    p.js("history.back()"); p.wait("document.querySelector('#pxapp.on #pxk #pk-labs')", 6, "زر الرجوع ما رجّع لـ«ادرس» (أو سدّ الخانة)")
+    p.js("history.back()"); p.wait("document.querySelector('#pxapp.on #pxk .pa-ready')", 6, "زر الرجوع ما رجّع لرئيسية الخانة (أو سدّها)")
     tab("exam", "document.querySelector('#pxk .pa-cta')", "تبويب «امتحن» (مرة ثانية)")
-    p.js("history.back()"); p.wait("document.querySelector('#pxapp.on #pxk .pa-strip') && document.querySelector('#pxapp .pa-tabs [data-pt=\"home\"].on')", 6, "الرجوع من تبويب «امتحن» ما رجّع للرئيسية")
+    p.js("history.back()"); p.wait("document.querySelector('#pxapp.on #pxk .pa-ready') && document.querySelector('#pxapp .pa-tabs [data-pt=\"home\"].on')", 6, "الرجوع من تبويب «امتحن» ما رجّع للرئيسية")
     H = "(() => document.querySelector('#pxk'))()"
     HS0 = "(async () => (await import('/js/pxhall.js')).state())()"
     LEAK = "[...document.querySelectorAll('#pxk [hidden], .pxhall [hidden]')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className || e.id || e.tagName).join(', ')"
@@ -2981,7 +3003,8 @@ def j_px(B, ctx):
     def go(g, cond, what):
         p.click(f'#pxk [data-go="{g}"]', what); p.wait(cond, 8, what + " ما انفتحت")
     # 🧪 المختبر ← 📖 اقرأ المختبر
-    go("lab:cell", "document.querySelector('#pxk .px-lh') && document.querySelectorAll('#pxk .px-st').length === 4 && document.querySelectorAll('#pxk .pa-mini [data-go]').length === 2", "صفحة Lab 1 (4 طرق + بطاقات وقارن صغار)")
+    tab("study", "document.querySelector('#pxk #pk-labs')", "تبويب «ادرس»")
+    go("lab:cell", "document.querySelector('#pxk .px-lh') && document.querySelectorAll('#pxk .px-st').length === 3", "صفحة Lab 1 (3 طرق: اقرأ · المهم للامتحان · اختبرني)")
     go("learn:cell", "document.querySelector('#pxk .pk-big') && document.querySelectorAll('#pxk .pk-it').length === 2 && document.querySelector('#pxk .pk-tb')", "«اقرأ المختبر»")
     if p.count("#pxk .pk-it[data-eli]") != 2 or not p.count("#pxk .pk-tbo[data-eli]") or not p.count("#pxk .pk-big[data-eli]"): raise TrialError("«اقرأ المختبر»: الحالات/الجداول/الفكرة الكبيرة بدون 🧒")
     # ⚡ 🧒 الجاهز للدفعة (aiprep.py ← qbank/_eli_px.tr1، «AI المنصة» 17/12): الحالة و«الفكرة الكبيرة» مربوطات بيه، ويطلع فوري بلا ذكاء اصطناعي
@@ -3025,7 +3048,7 @@ def j_px(B, ctx):
         if not p.count("#pk-show"): break
     if not seen_pic: raise TrialError("Spot: الحالة اللي بيها صورة ما طلعت")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pk-big') || document.querySelector('#pxk .px-lh')", 6)
-    p.click('#pk-lrnf [data-go="spot:cell"]', "«اختبرني بصوره»") if p.count('#pk-lrnf [data-go="spot:cell"]') else go("spot:cell", "document.querySelector('#pxk .pk-sp')", "Spot")
+    p.click('#pk-lrnf [data-go="spot:cell"]', "«اختبرني بصوره»") if p.count('#pk-lrnf [data-go="spot:cell"]') else (go("tk:cell", "document.querySelector('#pxk [data-go=\"spot:cell\"]')", "«اختبرني» Lab 1"), go("spot:cell", "document.querySelector('#pxk .pk-sp')", "Spot"))
     p.wait("document.querySelector('#pxk .pk-sp') && document.querySelector('#pk-show')", 6, "Spot ما انفتح (مرة ثانية)"); no_leak("Spot قبل «شوف الجواب»")
     if not p.count("#pxapp.focus"): raise TrialError("Spot لازم ياخذ الشاشة كلها (التبويبات تختفي)")
     n0 = int(p.js("document.querySelector('#pxk .stn-bar b').textContent.split('/')[1]"))
@@ -3039,33 +3062,37 @@ def j_px(B, ctx):
         p.click('#pk-show'); p.click('#pxk [data-g="1"]'); p.pump(0.2)
     p.wait("document.querySelector('#pxk .stn-big')", 6, "نهاية Spot ما طلعت")
     if not p.js("(async () => (await import('/js/mistakes.js')).list().some((x) => x.src === 'px' && /Lab 1/.test(x.tag || '')))()"): raise TrialError("غلط Spot ما راح لدفتر الأغلاط (ويا المختبر)")
-    p.click('#pk-out'); p.wait("document.querySelector('#pxk .px-lh')", 6, "الرجوع من Spot ما رجّع للمختبر")
-    # 🃏 البطاقات
+    p.click('#pk-out'); p.wait("document.querySelector('#pxk .px-lh') || document.querySelector('#pxk [data-tk]')", 6, "الرجوع من Spot ما رجّع للمختبر (أو «اختبرني» اللي إجه منه)")
+    # 🃏 البطاقات (من «اختبرني» Lab 1)
     go("cards:cell", "document.querySelector('#pxk .pk-sp .pk-n.big')", "البطاقات"); no_leak("البطاقة قبل ما تنقلب")
     p.click('#pk-show', "«اقلب البطاقة»"); p.wait("!document.querySelector('#pk-a').hidden", 4, "البطاقة ما انقلبت"); p.shot("px_cards")
     p.click('#pxk [data-g="1"]'); p.pump(0.2)
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .px-lh')", 6)
-    # ⚖️ قارن وميّز ← 🎯 هاي لو هاي؟
-    go("cmp:cell", "document.querySelectorAll('#pxk .pk-tb').length >= 1", "«قارن وميّز»")
-    p.no_scroll("قارن وميّز"); p.shot("px_cmp")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-tk]')", 6, "الرجوع من البطاقات ما رجّع لـ«اختبرني»")
+    # 🎯 هاي لو هاي؟
     go("lk:cell", "document.querySelectorAll('#pxk .pk-opt').length === 2", "«هاي لو هاي؟»"); no_leak("«هاي لو هاي؟» قبل الاختيار")
     p.click('#pxk .pk-opt'); p.wait("document.querySelector('#pxk .pk-opt.ok') && !document.querySelector('#pk-a').hidden", 4, "«هاي لو هاي؟» ما بيّن الجواب")
     p.shot("px_lk")
-    # ⭐ المهم بس + ⚡ جولة سريعة + 🗓️ الخطة + 📋 التفاصيل (من الخانة)
-    p.click('#pxk .stn-back'); p.pump(0.2); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .px-lh')", 6)
+    p.click('#pxk .stn-back'); p.pump(0.2); p.wait("document.querySelector('#pxk [data-tk]')", 6, "الرجوع من «هاي لو هاي؟» ما رجّع لـ«اختبرني»")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .px-lh')", 6, "الرجوع من «اختبرني» ما رجّع للمختبر")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index') && document.querySelector('#pxapp .pa-tabs [data-pt=\"study\"].on')", 6, "الرجوع من صفحة المختبر لفهرس «ادرس» ما اشتغل")
-    # ⭐ Commons ← الحالات الشائعة (⭐ الملزمة + 🔁 اللي نزلت قبل)
-    go("com", "document.querySelector('#pxk [data-go=\"imp\"]')", "«⭐ Commons» من «ادرس»")
+    # ⚖️ قارن وميّز (من «ادرس»)
+    go("cmp", "document.querySelectorAll('#pxk .pk-tb').length >= 1", "«قارن وميّز»")
+    p.no_scroll("قارن وميّز"); p.shot("px_cmp")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index')", 6, "الرجوع من «قارن» ما رجّع لـ«ادرس»")
+    # ⭐ Commons ← الحالات الشائعة (⭐ الملزمة + 🔁 اللي نزلت قبل) — من «📌 المهم للامتحان»
+    go("hub", "document.querySelector('#pxk [data-go=\"com\"]')", "«📌 المهم للامتحان» من «ادرس»")
+    go("com", "document.querySelector('#pxk [data-go=\"imp\"]')", "«⭐ Commons» من «المهم للامتحان»")
     go("imp", "document.querySelectorAll('#pxk .pk-it').length === 7", "«الحالات الشائعة» (7 شائعة)")
     if p.count("#pxk .pk-it[data-eli]") != 7: raise TrialError("«الحالات الشائعة» بدون 🧒")
     p.no_scroll("الحالات الشائعة"); p.shot("px_imp")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"imp\"]')", 6, "الرجوع من «الحالات الشائعة» لـ Commons")
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index')", 6, "الرجوع من Commons لتبويب «ادرس»")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"com\"]')", 6, "الرجوع من Commons لـ«المهم للامتحان»")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index')", 6, "الرجوع من «المهم للامتحان» لتبويب «ادرس»")
     tab("test", "document.querySelector('#pxk .pa-feat')", "تبويب «اختبر»")
-    go("more", "document.querySelectorAll('#pxk .pa-row').length === 3", "«⚡ تمارين سريعة»")
+    go("tk", "document.querySelector('#pxk [data-go=\"quick\"]')", "«ابدي جولة» (ويا «جولة سريعة»)")
     go("quick", "document.querySelector('#pxk .pk-tm') && document.querySelector('#pxk .pk-sp')", "«جولة سريعة» (ويا الوقت)")
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"quick\"]')", 6, "الرجوع من «جولة سريعة» لـ«تمارين سريعة»")
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6, "الرجوع من «تمارين سريعة» لتبويب «اختبر»")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-go=\"quick\"]')", 6, "الرجوع من «جولة سريعة» لـ«اختبرني»")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6, "الرجوع من «اختبرني» لتبويب «اختبر»")
     # 📕 دفتر أغلاطي: من «راجع أغلاطك»، يترسم جوّا الخانة (صفحة كاملة) — ولا ورقة منبثقة
     go("wrong", "document.querySelector('#pxk [data-go=\"book\"]')", "«🔁 راجع أغلاطك»")
     go("book", "document.querySelector('#pxk #pa-mbk .mbk-t') && !document.querySelector('#sheet-root.open')", "«📕 دفتر أغلاطي» جوّا الخانة")
@@ -3091,18 +3118,18 @@ def j_px(B, ctx):
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-index')", 6)
     tab("test", "document.querySelector('#pxk .pa-feat')", "تبويب «اختبر»")
     # ✍️ Short essay: اكشف ← ❌ ← دفتر أغلاطي
-    go("essay", "document.querySelector('#pxk .pxd .pxq')", "«Short essay»"); no_leak("Short essay قبل «اكشف الجواب»")
+    go("tk", "document.querySelector('#pxk [data-tk]')", "«ابدي جولة»"); go("essay", "document.querySelector('#pxk .pxd .pxq')", "«Short essay»"); no_leak("Short essay قبل «اكشف الجواب»")
     p.click('#pxk [data-rev]', "«اكشف الجواب»"); p.wait("!document.querySelector('#pxk .pxq-a').hidden && !document.querySelector('#pxk .pxq-a [data-eli-wait]')", 6, "الجواب ما انكشف")
     p.no_scroll("Short essay"); p.shot("px_drill")
     p.click('#pxk [data-g="0"]', "«❌ ما عرفته»"); p.wait("document.querySelector('#pxk .pxd-s').textContent.includes('0 من 1')", 6, "التقييم ما انحسب")
     if not p.js("(async () => (await import('/js/mistakes.js')).list().some((x) => x.src === 'px' && /^px:/.test(x.id) && x.tag))()"): raise TrialError("غلط Short essay ما راح لدفتر الأغلاط")
     # 🔁 اللي ما عرفتها
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6)
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-tk]')", 6, "الرجوع من Short essay لـ«اختبرني»"); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6)
     go("wrong", "document.querySelector('#pxk [data-w=\"es\"]:not([disabled])')", "«اللي ما عرفتها»")
     p.click('#pxk [data-w="es"]'); p.wait("document.querySelector('#pxk .pxd .pxq')", 6, "«اللي ما عرفتها» ما طلّع سؤال Short essay")
     p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk [data-w]')", 6); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat')", 6)
     # ⭐ Commons ← 📜 أسئلة السنوات: تمرين (الجواب مخفي لحد «اكشف»، الغلط يرجع ويروح للدفتر) ← اقرأها كلها ← الحالة وأسئلتها (🔁 ×2) ← ورقة b1 بالقاعة
-    go("com", "document.querySelector('#pxk .pa-feat[data-go=\"pqr\"]') && document.querySelectorAll('#pxk .pk-chips .chip').length === 8 && document.querySelectorAll('#pxk .pq-srcs li').length === 2 && document.querySelector('#pxk [data-go=\"pqp:b1\"]') && document.querySelector('#pxk [data-go=\"imp\"]')", "«⭐ Commons» من «اختبر»")
+    go("tk", "document.querySelector('#pxk [data-tk]')", "«ابدي جولة»"); go("com", "document.querySelector('#pxk .pa-feat[data-go=\"pqr\"]') && document.querySelectorAll('#pxk .pk-chips .chip').length === 8 && document.querySelectorAll('#pxk .pq-srcs li').length === 2 && document.querySelector('#pxk [data-go=\"pqp:b1\"]') && document.querySelector('#pxk [data-go=\"imp\"]')", "«⭐ Commons» من «اختبر»")
     p.no_scroll("Commons"); p.shot("px_past")
     go("pqr", "document.querySelector('#pxk .pq-q') && document.querySelector('#pq-show') && document.querySelector('#pq-a').hidden", "تمرين أسئلة السنوات"); no_leak("أسئلة السنوات قبل «اكشف الجواب»")
     p.click('#pq-show', "«اكشف الجواب»"); p.wait("!document.querySelector('#pq-a').hidden && document.querySelectorAll('#pxk .pq-al dd').length >= 1 && !document.querySelector('#pq-a [data-eli-wait]')", 6, "جواب سؤال السنوات ما انكشف")
@@ -3123,7 +3150,7 @@ def j_px(B, ctx):
     p.click('#pxapp [data-end]', "«سلّم الورقة»"); p.wait("document.querySelectorAll('#pxapp .pxm-s .pxq-a').length === 4 && document.querySelectorAll('#pxapp .pxm-q > .pq-a').length === 2", 8, "أجوبة ورقة السنوات ما طلعت بعد التسليم")
     p.js("(() => { document.querySelectorAll('#pxapp .pxm-s [data-m=\"1\"]').forEach((b) => b.click()); return 1; })()"); p.wait("(document.querySelector('#pxapp .pxm-sc b') || {}).textContent === '4 / 4'", 6, "درجة ورقة السنوات ما انحسبت")
     p.no_scroll("ورقة السنوات"); p.shot("px_past_paper"); p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-feat[data-go=\"pqr\"]')", 6)
-    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-strip')", 6, "الرجوع من «أسئلة السنوات» (بعد الورقة) للرئيسية")
+    p.click('#pxk .stn-back'); p.wait("document.querySelector('#pxk .pa-ready')", 6, "الرجوع من «أسئلة السنوات» (بعد الورقة) للرئيسية")
     # الجاهزية تحركت بعد الشغل
     tab("home", "document.querySelector('#pxk .pa-pct')", "تبويب «الرئيسية»")
     if p.js("parseInt(document.querySelector('#pxk .pa-pct').textContent)") < 1: raise TrialError("الجاهزية ما تحركت بعد القراءة وSpot")
