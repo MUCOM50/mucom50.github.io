@@ -6677,7 +6677,3 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 :is(.qz-oall,.rv-ai,.bm-wmi)>summary,.zx-more,.qz-rc,.eli-x,.trl-x,.pxapp .pa-link{position:relative}
 :is(.qz-oall,.rv-ai,.bm-wmi)>summary::after,.zx-more::after,.qz-rc::after,.eli-x::after,.trl-x::after,.pxapp .pa-link::after{content:"";position:absolute;inset:-8px -6px}
 .pxapp .an-lk{position:relative}.pxapp .an-lk::after{content:"";position:absolute;inset:-12px -4px}
-/* ⋯ صف 🧒 بالخانة: 🧒 ظاهر والباقي بزر «⋯» (pathx.js moreRows) */
-.pxapp .eli-row:not(.open)>:is(.spk-go,.trl-go,.zb-go,.pt-go){display:none}
-.pxapp .eli-more{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:32px;margin:10px 0 2px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:1rem;font-weight:800;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.pxapp .eli-row.open>.eli-more{background:var(--ink);color:var(--paper);border-color:var(--ink)}

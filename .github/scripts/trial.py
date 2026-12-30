@@ -2643,14 +2643,6 @@ def j_speak(B, ctx):
     p.js("(async () => { (await import('/js/pathx.js')).open('tr1', 'learn:cell'); return 1; })()")
     G = f"{A} .pk-big .spk-go"
     p.wait(f"document.querySelector('{G}')", 12, "زر 🔊 ما طلع جنب 🧒")
-    # ⋯ (حسن 30/12: تبسيط): 🧒 ظاهر وبس، والباقي بزر «⋯» — دوسة تبيّنهم ودوسة تخفيهم
-    p.wait(f"document.querySelector('{A} .pk-big .eli-more')", 6, "زر «⋯» ما طلع بصف 🧒")
-    if p.js(f"!!document.querySelector('{G}').offsetParent"): raise TrialError("🔊 ظاهر بلا «⋯» (لازم 🧒 وبس)")
-    p.click(f"{A} .pk-big .eli-more", "«⋯»"); p.pump(0.2)
-    if not p.js(f"!!document.querySelector('{G}').offsetParent"): raise TrialError("«⋯» ما بيّن 🔊")
-    p.click(f"{A} .pk-big .eli-more", "«⋯» مرة ثانية"); p.pump(0.2)
-    if p.js(f"!!document.querySelector('{G}').offsetParent"): raise TrialError("«⋯» ما خفّى 🔊")
-    p.js("(() => { const f = () => document.querySelectorAll('#pxapp .eli-row:not(.open)').forEach((r) => r.classList.add('open')); f(); new MutationObserver(f).observe(document.body, { childList: true, subtree: true }); return 1; })()")   # ⋯: الصف مفتوح حتى نفحص أزراره
     bad = p.js(f"""[...document.querySelectorAll('{A} .eli-go')].filter((g) => g.offsetParent).map((g) => {{ const s = g.parentElement.firstElementChild; if (!g.parentElement.classList.contains('eli-row') || !s || !s.classList.contains('spk-go')) return 'ماكو 🔊'; const a = s.getBoundingClientRect(), b = g.getBoundingClientRect(); return Math.abs(a.top - b.top) > 4 ? 'مو بنفس السطر' : ''; }}).filter(Boolean)""")
     if bad: raise TrialError(f"🔊 جنب 🧒: {bad}")
     p.no_scroll("🔊"); p.shot("spk_row")
@@ -2748,11 +2740,10 @@ def j_trl(B, ctx):
     p.js("(async () => { const { S } = await import('/js/state.js'), g = S.api.get.bind(S.api); window.__rd = []; S.api.get = (x) => { __rd.push(x); return g(x); }; (await import('/js/pathx.js')).open('tr7', 'learn:ta'); return 1; })()")
     C = lambda i: f"{A} #pk-lrn [data-id={i}]"
     p.wait(f"document.querySelectorAll('{A} #pk-lrn .pk-it .trl-go').length === 4", 12, "زر 🌐 ما طلع بالبطاقات")
-    p.js("(() => { const f = () => document.querySelectorAll('#pxapp .eli-row:not(.open)').forEach((r) => r.classList.add('open')); f(); new MutationObserver(f).observe(document.body, { childList: true, subtree: true }); return 1; })()")   # ⋯: الصف مفتوح حتى نفحص أزراره
-    for w in (360, 390):   # الصف سطر واحد بترتيبه: 🔊 🌐 🧒 (+ «⋯» بالأخير)
+    for w in (360, 390):   # الصف سطر واحد بترتيبه: 🔊 🌐 🧒
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.3); p.no_scroll(f"صف 🌐 {w}px")
-        bad = p.js(f"""[...document.querySelectorAll('{A} .eli-row')].filter((r) => r.offsetParent).map((r) => {{ const k = [...r.children].map((x) => x.className.split(' ')[0]).join(' '), y = [...r.children].filter((x) => !x.classList.contains('pt-go') && !x.classList.contains('eli-more')).map((x) => Math.round(x.getBoundingClientRect().top));   // 🎯 و«⋯» يجوز ينزلون لسطر ثاني بالتلفون الضيق
-            return k !== 'spk-go trl-go eli-go pt-go eli-more' ? k : Math.max(...y) - Math.min(...y) > 3 ? 'سطرين ' + y : ''; }}).filter(Boolean)[0] || ''""")
+        bad = p.js(f"""[...document.querySelectorAll('{A} .eli-row')].filter((r) => r.offsetParent).map((r) => {{ const k = [...r.children].map((x) => x.className.split(' ')[0]).join(' '), y = [...r.children].filter((x) => !x.classList.contains('pt-go')).map((x) => Math.round(x.getBoundingClientRect().top));   // 🎯 يجوز ينزل لسطر ثاني بالتلفون الضيق
+            return k !== 'spk-go trl-go eli-go pt-go' ? k : Math.max(...y) - Math.min(...y) > 3 ? 'سطرين ' + y : ''; }}).filter(Boolean)[0] || ''""")
         if bad: raise TrialError(f"صف 🔊 🌐 🧒 بعرض {w}: {bad}")
     p.shot("trl_row"); n0 = len(p.ai_calls)
     # جاهزة للدفعة: فوراً، بلا ذكاء اصطناعي، وقراءة وحدة
@@ -2888,7 +2879,7 @@ def j_zbda(B, ctx):
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.25); p.no_scroll(f"زر 🧈 {w}px")
         if p.js(f"[...document.querySelectorAll('{A} .zb-go')].some((b) => {{ const r = b.getBoundingClientRect(); return r.height > 40 || r.left < 0 || r.right > innerWidth; }})"): raise TrialError(f"زر 🧈 مكسور أو برّا الشاشة بعرض {w}")
     k = p.js(f"[...document.querySelector('{C('a1')} > .eli-row').children].map((x) => x.className.split(' ')[0]).join(' ')")
-    if k != "spk-go trl-go eli-go zb-go pt-go eli-more": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
+    if k != "spk-go trl-go eli-go zb-go pt-go": raise TrialError(f"🧈 مو بصف 🔊 🌐 🧒: {k}")
     p.click(C("a1") + " .zb-go", "🧈 الزبدة"); p.wait(f"document.querySelectorAll('{C('a1')} .zb .zb-l > li').length === 2", 4, "بطاقة الزبدة: سطرين (الثالث تبدّل نصه بالمحتوى فما يطلع)")
     t = p.text(C("a1") + " .zb") or ""
     if [x for x in ("من الأخير", "Trial use a1 one", "Trial MoA a1.", "×2", "حرفياً", "غلط؟") if x not in t] or "old line" in t or t.index("Trial use a1 one") > t.index("Trial MoA a1."): raise TrialError(f"بطاقة الزبدة ناقصة أو مو بترتيبها: {t[:220]}")

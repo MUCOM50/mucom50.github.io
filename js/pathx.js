@@ -315,16 +315,9 @@ function shell() {
   R = $("#pxk", APP);
   R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } const zg = e.target.closest(".zb-go, .zb-x"); if (zg && D) { const ar = zg.closest("[data-id]"); if (ar) ZB.toggle(zg, D, byId(D, ar.dataset.id)); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
-  moreRows();
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (APP) APP.classList.add("on"); }));
-}
-// ⋯ تحت كل فقرة: 🧒 ظاهر وبس، والباقي (🔊 🌐 🧈 🎯) بزر «⋯» (حسن 30/12: «نبسطها علمود كلشي يكون بمكان واحد»)
-const XTRA = ":scope > :is(.spk-go, .trl-go, .zb-go, .pt-go)";
-function moreRows() {
-  const fix = () => { if (!R) return; $$(".eli-row", R).forEach((row) => { const n = row.querySelectorAll(XTRA).length, m = row.querySelector(":scope > .eli-more"); if (n && !m) { const b = document.createElement("button"); b.type = "button"; b.className = "eli-more"; b.setAttribute("aria-label", "أدوات ثانية"); b.setAttribute("aria-expanded", "false"); b.textContent = "⋯"; b.onclick = () => { const o = row.classList.toggle("open"); b.setAttribute("aria-expanded", String(o)); }; row.appendChild(b); } else if (m && row.lastElementChild !== m) row.appendChild(m); }); };
-  let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; fix(); }); }).observe(R, { childList: true, subtree: true });
 }
 // زر الرجوع (التلفون أو المتصفح): الصورة المكبّرة ← صفحة وحدة لورا ← «الرئيسية» ← يسد الخانة
 function onBack() {
