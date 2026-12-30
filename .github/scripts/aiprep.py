@@ -407,7 +407,7 @@ def tr_group(db, G, gid, items, total, t0, v, force, budget, now, log, vers, pha
 #   الناتج: qbank/_eli_zb.px.<id> = { items: { <بطاقة>: { z, k: [[سطر، بدايته، كم مرة إجا]], q: { <سؤال>: سطر } } }, top: { <قسم>: [[بطاقة، سطر، بدايته، كم مرة إجا]] } } — القسم على قد وزنه بالامتحان
 #   🔎 ما يطلع للطلاب إلا بعد المراجعة: الرقم ينكتب بـ config/public.eliq بس إذا المجموعة بـ prep.json ← "show" (وبعدها ok = 1 وتتحدّث وحدها).
 #   تصليحات المراجعة: prep.json ← "fix" (مختوم بمفتاح qimport لأن المستودع عام): { <مجموعة>: { <بطاقة>: { z | nz: 1 (بلا جملة) | k: [أسطر] | q: { <سؤال>: سطر أو null } } } }
-ZB_ON = {"ph1"}   # أصغر تجربة (م26): الأدوية بس — بعد مراجعة 30/12 تتعمّم أو تنشال
+ZB_ON = {"ph1", "pa1"}   # الأدوية (أصغر تجربة م26) + الأمراض النظري (حسن 31/12: «وين الزبدة» — بعد ما انرفعت أسئلة سنواتها)
 ZST = set("the a an of in and or to is are was be with by on for from as at that this which following all except not one it its has have can may most more than used use drug drugs causes cause caused effect effects true false correct incorrect about regarding include includes including would patient patients what who when how does do due".split())
 SUBS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁺", "0123456789+")
 def zb_tok(x): return [re.sub(r"(?<=[a-z]{3})s$", "", w) for w in re.findall(r"[a-z0-9α-ω]+", str(x).lower().translate(SUBS)) if w not in ZST and (len(w) > 2 or re.search(r"\d|[α-ω]", w))]
