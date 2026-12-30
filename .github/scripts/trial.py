@@ -187,7 +187,7 @@ class Browser:
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 # ---------------- الذكاء الاصطناعي الوهمي ----------------
-ELI_TXT = "💡 الفكرة: هذا شرح تجربة بالعراقي عن الـ Trial item حتى نتأكد إن الشرح يوصل ويبين.\n🍎 تخيّل: مثل استكان الچاي.\n🧠 حتى تنطبع: «تجربة»."
+ELI_TXT = "💡 الفكرة: هذا شرح تجربة بالفصحى عن Trial item لنتأكد أن الشرح يصل ويظهر.\n🔎 بالتفصيل: تفصيل التجربة يظهر بزر «اشرح لي أكثر».\n🍎 مثال: مثل كوب الشاي."
 def sse(t): return "data: " + json.dumps({"candidates": [{"content": {"parts": [{"text": t}]}, "finishReason": "STOP"}]}, ensure_ascii=False) + "\r\n\r\n"
 def jres(t): return json.dumps({"candidates": [{"content": {"parts": [{"text": t}]}, "finishReason": "STOP"}]}, ensure_ascii=False)
 def _strs(o):   # كل النصوص داخل JSON (حتى نفحص طلب الذكاء الاصطناعي كنص عادي)
@@ -2295,6 +2295,10 @@ def j_pxmq(B, ctx):
     p.shot("mq_home"); p.click(f'{A} [data-go="mcq:ta"]', "MCQ Trial alpha"); p.wait(f"document.querySelector('{A} .px-mq .qz-o')", 8, "جلسة MCQ ما انفتحت")
     for _ in range(3):
         q = p.text(f"{A} .qz-q"); n = q.strip().rstrip("?").split()[-1]
+        # 🌐 قبل الجواب (حسن 30/12 — DECODE): ترجمة السؤال والخيارات بس — 🧒 و🎯 و🧈 ما يطلعون حتى ما يلمّحون للجواب
+        p.wait(f"document.querySelector('{A} .qz-qs .trl-go')", 6, "🌐 ترجمة السؤال ما طلعت قبل الجواب")
+        if p.js(f"[...document.querySelectorAll('{A} .qz-qs :is(.eli-go,.pt-go,.zb-go)')].some((b) => b.offsetParent)"): raise TrialError("قبل الجواب طلع 🧒 أو 🎯 — يلمّح للجواب")
+        if "Trial right" not in (p.js(f"document.querySelector('{A} .qz-qs').dataset.eliText") or "") or "Correct" in (p.js(f"document.querySelector('{A} .qz-qs').dataset.eliText") or ""): raise TrialError("نص الترجمة قبل الجواب لازم السؤال والخيارات بس")
         p.js(f"[...document.querySelectorAll('{A} .qz-o')].find((b) => b.textContent.includes('Trial wrong')).click(); 1")
         p.wait(f"document.querySelector('{A} .qz-x')", 6, "الجواب ما بيّن بعد الاختيار (تدريب)")
         if "Trial right" not in p.text(f"{A} .qz-x") or not p.js(f"!!document.querySelector('{A} .qz-o.ok') && !!document.querySelector('{A} .qz-o.bad')"): raise TrialError("التدريب ما بيّن الصح والغلط")
@@ -2758,7 +2762,7 @@ def j_trl(B, ctx):
     t = p.text(C("a2") + " .trl-card") or ""
     if "trialosis" in t or "7–12" in t or "trialemia" not in t: raise TrialError(f"مصطلح متبدّل أو رقم غلط عبر الفحص: {t[:200]}")
     if len(p.ai_calls) != n0 + 2: raise TrialError(f"المرفوض ما انعاد مرة وحدة ({len(p.ai_calls) - n0} طلب)")
-    if not all("Trialcillin" in x and "ONLY real medical and scientific terms stay in English" in x for x in p.ai_posts[-2:]) or "Trial clue" in p.ai_posts[-2]: raise TrialError("طلب الترجمة: التعليمات أو النص غلط")
+    if not all("Trialcillin" in x and "real medical and scientific terms stay in English" in x for x in p.ai_posts[-2:]) or "Trial clue" in p.ai_posts[-2]: raise TrialError("طلب الترجمة: التعليمات أو النص غلط")
     p.shot("trl_new"); p.click(C("a2") + " .trl-x", "✕")
     if p.js(f"!!document.querySelector('{C('a2')} .trl-card') || document.querySelector('{C('a2')} .trl-go').classList.contains('on')"): raise TrialError("✕ ما سد الترجمة")
     p.click(C("a2") + " .trl-go", "🌐 مرة ثانية"); p.wait(f"(document.querySelector('{C('a2')} .trl-b') || {{}}).textContent.includes('7–10 أيام')", 4, "المحفوظ ما فتح")
@@ -2784,7 +2788,9 @@ def j_trl(B, ctx):
     p.js("(() => { const c = document.querySelector('#pxapp #pk-hd'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()")
     # MCQ: الجواب ما ينكشف قبل، وبعده السؤال ينترجم
     p.js("(async () => { (await import('/js/pathx.js')).open('tr7', 'mcq:ta'); return 1; })()"); p.wait(f"document.querySelector('{A} .px-mq .qz-o')", 8, "سؤال MCQ ما طلع")
-    if p.js(f"!!document.querySelector('{A} .trl-go')"): raise TrialError("🌐 طلع قبل جواب الـ MCQ")
+    # 🌐 قبل الجواب (حسن 30/12 — DECODE): ترجمة السؤال والخيارات بس (بلا الجواب ولا الشرح)
+    if p.js(f"[...document.querySelectorAll('{A} .trl-go')].some((b) => !b.closest('.qz-qs'))"): raise TrialError("🌐 قبل جواب الـ MCQ لازم على السؤال بس")
+    if "Correct" in (p.js(f"(document.querySelector('{A} .qz-qs') || {{dataset: {{}}}}).dataset.eliText || ''") or ""): raise TrialError("ترجمة ما قبل الجواب بيها الجواب")
     p.js(f"document.querySelector('{A} .qz-o').click(); 1"); p.wait(f"document.querySelector('{A} .qz-x .trl-go')", 6, "🌐 ما طلع بعد الجواب"); p.click(f"{A} .qz-x .trl-go", "🌐 السؤال")
     p.wait(f"(document.querySelector('{A} .qz-x .trl-b') || {{}}).textContent.includes('يا دوا ينطي أول؟')", 12, "ترجمة السؤال ما طلعت"); p.shot("trl_mcq")
     # بدون نت: الجاهز والمحفوظ يفتحون، والجديد يگول ليش
@@ -3004,6 +3010,9 @@ def j_px(B, ctx):
     n0 = len(p.ai_calls); p.click('#pxk .pk-it[data-id="c1"] .eli-go', "🧒 الحالة (الجاهز)")
     p.wait("[...document.querySelectorAll('#pxk .eli-card .eli-b')].some((e) => e.textContent.includes('Trial ready px'))", 8, "🧒 الجاهز للحالة ما طلع")
     if len(p.ai_calls) != n0: raise TrialError("🧒 الجاهز للحالة صرف طلب ذكاء اصطناعي")
+    # 🗣️ (حسن 30/12 — DECODE): 💡 ظاهر، والتفصيل (🔎 🍎 ℹ️) وراء «اشرح لي أكثر»
+    if not p.js("(() => { const c = document.querySelector('#pxk .eli-card'), x = c && c.querySelector('.eli-mx'); return !!(c && c.querySelector('.eli-mo') && x && x.hidden && x.textContent.includes('اشرح لي أكثر')); })()"): raise TrialError("🧒: التفصيل لازم يكون مخفي وراء «اشرح لي أكثر»")
+    p.click('#pxk .eli-card .eli-mo', "«اشرح لي أكثر»"); p.wait("!document.querySelector('#pxk .eli-card .eli-mx').hidden", 4, "«اشرح لي أكثر» ما بيّن التفصيل")
     p.js("(() => { const x = document.querySelector('#pxk .eli-card .eli-x'); if (x) x.click(); return 1; })()"); p.pump(0.3)
     if p.count("#pxk .pk-it .pk-f.tr") != 2: raise TrialError("«الفخ» ما طلع بالحالات")
     if p.js("(() => { const L = [...document.querySelectorAll('#pxk .pk-it[data-id=\"c1\"] .pk-f[data-f]>span')].map((e) => getComputedStyle(e)); return L.length >= 5 && new Set(L.map((c) => c.color)).size >= 5 && L.every((c) => c.backgroundColor !== 'rgba(0, 0, 0, 0)'); })()") is not True: raise TrialError("حقول الحالة (Gross · Microscopic · Cause · ليش؟ · الفخ) لازم كل وحدة بشارة بلونها")

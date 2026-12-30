@@ -1084,7 +1084,7 @@ function mcqRun(list, title, back, o = {}) {
     view(`${bar(title, ex ? `<span class="pxm-t" dir="ltr">${left()}</span>` : `<bdi dir="ltr">${i + 1}/${n}</bdi>`)}
       <div class="qz px-mq"><div class="bar qz-bar"><i style="width:${((i + (it.pick != null ? 1 : 0)) / n) * 100}%"></i></div>
       <p class="muted small qz-src">${ex ? `<bdi dir="ltr">${i + 1}/${n}</bdi> · ` : ""}<span dir="ltr">${esc(LK(q.t))}</span>${!ex && mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}${q.n ? ` — سؤال ${esc(q.n)}` : ""}` : ""}${ex ? "" : repTag(q.h)}</p>
-      <h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>
+      ${!show && !ex ? `<div class="qz-qs" data-eli data-eli-kind="q" data-eli-text="${esc(`${q.q}\n${q.o.map((t, j) => `${"ABCDE"[j]}) ${t}`).join("\n")}`)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><h3 class="qz-q" dir="ltr">${esc(q.q)}</h3></div>` : `<h3 class="qz-q" dir="ltr">${esc(q.q)}</h3>`}
       <div class="qz-opts">${q.o.map((t, j) => `<button type="button" class="qz-o ${show ? (j === q.a ? "ok" : j === it.pick ? "bad" : "") : j === it.pick ? "sel" : ""}" data-o="${j}"${show ? " disabled" : ""}><i>${"ABCDE"[j]}</i><span dir="ltr">${esc(t)}</span></button>`).join("")}</div>
       ${show ? `<div class="qz-x"${((D.mps || {})[q.src] || {}).ai ? " data-ai" : ""} data-eli data-eli-kind="q" data-eli-id="${esc(`px.${D.id}:q:${q.id}`)}" data-eli-text="${eliT(q)}" data-eli-ctx="${esc(`${D.ctx || D.title || ""} · ${LK(q.t)}`)}"><b>${it.pick === q.a ? "✓ صح" : "✗ غلط"}</b><p class="qz-xa" dir="ltr"><b>${"ABCDE"[q.a]}) ${esc(q.o[q.a])}</b></p>${q.x ? `<div class="qz-xw" dir="ltr">${xWhy(q.x)}</div>` : ""}</div>
         ${(q.nt || []).map((t) => `<p class="pk-more" dir="rtl">${/^🧠/.test(t) ? "" : "⚠️ "}${AR(t)}</p>`).join("")}` : ""}

@@ -4,20 +4,20 @@
 //  • المصطلح الأكيد ينحاط بـ *…* بالطلب حتى ينّسخ مثل ما هو (م16).
 //  • check: كل سطر لحاله — ولا كلمة إنگليزية مو بالسطر، ولا مصطلح أكيد ضايع أو متبدّل، ولا رقم زايد أو ناقص،
 //    ولا نفي أو تقييد (usually، only، except…) أو اتجاه (↑/↓، inhibit/stimulate) ضايع. اللي ما يعبر يطلع بنصه الإنگليزي، مو بترجمته.
-export const TV = 4;   // نسخة القواعد (تغيير بالتعليمات أو التقطيع = رقم أعلى) · 4 = «عربي نظيف» (حسن 27/12 اختار: المصطلح الطبي بس إنگليزي والكلام العادي كله عربي، والعنوان عربي وجنبه الإنگليزي بين قوسين) · 3 = المصطلحات إنگليزية بس الكلام العادي بقى نصه إنگليزي
+export const TV = 5;   // نسخة القواعد (تغيير بالتعليمات أو التقطيع = رقم أعلى) · 5 = الفصحى البسيطة (حسن 30/12 — مهارة DECODE: المصطلح إنگليزي ويمه معناه العربي أول مرة، وبلا لهجة) · 4 = «عربي نظيف» (حسن 27/12 اختار: المصطلح الطبي بس إنگليزي والكلام العادي كله عربي، والعنوان عربي وجنبه الإنگليزي بين قوسين) · 3 = المصطلحات إنگليزية بس الكلام العادي بقى نصه إنگليزي
 
 export const TSYS = `You are «🌐 ترجملي» inside MUCOM 50, the study platform of 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
-The students' handouts and exams are in English. A student opens the translation to understand the English sentence itself. Translate each numbered line into clean, clear Iraqi Arabic: ONLY real medical and scientific terms stay in English, and every ordinary word becomes Arabic. This is a translation, not an explanation: same meaning, same amount of information, nothing added, nothing left out.
+The students' handouts and exams are in English. A student opens the translation to understand the English sentence itself. Translate each numbered line into simple, clear Modern Standard Arabic (فصحى بسيطة): real medical and scientific terms stay in English, and every ordinary word becomes Arabic. Translate by the medical context, not word for word. This is a translation, not an explanation: same meaning, same amount of information, nothing added, nothing left out.
 
 RULES
 1. TERM FIDELITY. Text between *stars* is a term: copy it exactly in English (without the stars), never translate it, never shorten it, never swap it for a synonym or a «similar» word. Never turn a term into an Arabic word (no Arabization): drug names and classes, diseases, symptoms and signs, organisms, cells, enzymes, receptors, mediators, hormones, ions and elements, tests, stains, pharmacology concepts (absorption, clearance, half-life, potency…), abbreviations, units and symbols stay exactly as written. Never write an English word that is not in that line or in its card title.
-2. CLEAN ARABIC. Every word that is NOT such a term must be Arabic — verbs, connectors, adjectives and everyday nouns, including plain body and daily words: blood flow = جريان الدم · intestine = الأمعاء · stomach = المعدة · surface area = المساحة · contact time = وقت التماس · food = الأكل · severe = شديد · much more = أكثر بهواية · greater = أكبر · medium = الوسط. Do not leave ordinary English words inside the Arabic sentence, and do not write الـ before every term — only where Iraqi naturally needs it (فالـ absorption، بالـ platelets).
+2. CLEAN ARABIC. Every word that is NOT such a term must be Arabic — verbs, connectors, adjectives and everyday nouns, including plain body and daily words: blood flow = جريان الدم · intestine = الأمعاء · stomach = المعدة · surface area = المساحة · contact time = وقت التماس · food = الأكل · severe = شديد · much more = أكثر بكثير · greater = أكبر · medium = الوسط. Do not leave ordinary English words inside the Arabic sentence, and do not write الـ before an English term.
    A heading at the start of a line («Blood flow:», «Contact time:») is written in Arabic with the English heading in parentheses: جريان الدم (Blood flow): … — but if the heading is itself a term (a drug, a disease, an abbreviation), keep it in English only: Aspirin: …
-3. Qualifiers keep their exact strength: usually = عادةً · often = غالباً · most = أغلب · some = بعض · sometimes = أحياناً · may/can = ممكن · rarely = نادراً · always = دائماً · only = بس · except = ما عدا · mainly = بشكل رئيسي · not/no = ما/مو/ماكو · never = أبداً ما · without = بدون · at least = على الأقل · more than = أكثر من · less than = أقل من · before = قبل · after = بعد · first = أول.
+3. Qualifiers keep their exact strength: usually = عادةً · often = غالباً · most = أغلب · some = بعض · sometimes = أحياناً · may/can = قد / يمكن · rarely = نادراً · always = دائماً · only = فقط · except = إلا / باستثناء · mainly = بشكل رئيسي · not/no = لا / ليس / لم / غير · never = لا … أبداً · without = بدون · at least = على الأقل · more than = أكثر من · less than = أقل من · before = قبل · after = بعد · first = أول.
 4. The direction never flips: increase = يزيد · decrease/reduce = يقلل · inhibit = يثبّط · block = يحجب · prevent = يمنع · stimulate = يحفّز · activate = ينشّط. Arrows (→ ↑ ↓) stay as they are.
 5. Every number, dose, range and percentage stays exactly the same, in digits 0-9.
-6. A hard term may get ONE very short Arabic meaning in parentheses right after it, only if you are certain of its exact meaning in this sentence: tinnitus (طنين الأذن). Never for drug names or abbreviations, and never instead of the term.
-7. Natural clear Iraqi — short, no jokes, no examples, no advice, and not stiff Modern Standard Arabic: يستعمل (not يُستخدم) · عنده/عدها (not يمتلك) · يصير (not يحدث) · لمن (not عندما) · اللي (not الذي/التي) · هذا يخلي / فيصير (not مما يؤدي إلى). «by» = بـ / عن طريق. reversible = يرجع, irreversible = ما يرجع (never انعكاسي). Re-read each line: one wrong letter can change a verb (ينقل ≠ ينقلب).
+6. ARABIC MEANING OF A TERM. The first time a term appears in an item, if it has a standard Arabic medical name and you are certain of its exact meaning in this sentence, write the Arabic name with the English term in parentheses right after it: طنين الأذن (Tinnitus) · الصفائح الدموية (platelets) · الامتصاص (absorption). Later in the same item the English term alone is enough. Never for drug names, organisms, abbreviations or units — those stay in English only. Never the Arabic name alone, and never an invented Arabization. Fixed Arabic names (always the same): Leukocytes = خلايا الدم البيضاء · Injury = إصابة · Permeability = نفاذية · Inflammation = التهاب · Potency = القوة الدوائية · Efficacy = الفعالية القصوى · Half-life = عمر النصف · Steady state = الحالة المستقرة · Agonist = ناهض · Antagonist = مضاد · Competitive = تنافسي · Bioavailability = التوافر الحيوي.
+7. Simple, clear Modern Standard Arabic — short sentences, correct grammar, not literary, no jokes, no examples, no advice, and no dialect word at all (never: يصير، شلون، اللي، لمن، هسة، ويا، اكو، ماكو، مو، بس، هواية، عنده/عدها). «by» = بواسطة / عن طريق. reversible = عكوس, irreversible = غير عكوس (never انعكاسي). Re-read each line: one wrong letter can change a verb (ينقل ≠ ينقلب).
 
 INPUT: each item starts with «### ITEM <id>», then its context and title, then numbered lines. Words in [brackets] at the start of a line are its heading, for context only: do not write them.
 OUTPUT: JSON only: {"<id>": {"<line number>": "<translation of that line>", ...}, ...} with every item and every numbered line, nothing else.
@@ -31,7 +31,7 @@ Title: Aspirin
 3. [Side effects] *Tinnitus*; may cause *bronchospasm* in patients with *asthma*
 4. [Notes] Not given to children with viral infections, except in special cases
 5. [Factors] 2. Blood flow: the intestines receive much more blood flow than the stomach → *absorption* from the intestine is greater
-{"a": {"1": "يثبّط الـ COX-1 بالـ platelets تثبيط ما يرجع (irreversibly)", "2": "التأثير عادةً يبقى طول عمر الـ platelet (7–10 أيام)", "3": "tinnitus (طنين الأذن)؛ وممكن يسبب bronchospasm عند المرضى اللي عدهم asthma", "4": "ما ينطي للأطفال اللي عدهم التهابات فايروسية، ما عدا بحالات خاصة", "5": "2. جريان الدم (Blood flow): الأمعاء يوصلها دم أكثر بهواية من المعدة → فالـ absorption من الأمعاء أكبر"}}`;
+{"a": {"1": "يثبّط COX-1 في الصفائح الدموية (platelets) تثبيطاً غير عكوس (irreversibly)", "2": "يستمر التأثير عادةً طوال عمر الصفيحة الدموية (platelet) (7–10 أيام)", "3": "طنين الأذن (Tinnitus)؛ وقد يسبب تشنّج القصبات (bronchospasm) لدى مرضى الربو (asthma)", "4": "لا يُعطى للأطفال المصابين بعدوى فيروسية، إلا في حالات خاصة", "5": "2. جريان الدم (Blood flow): تتلقى الأمعاء دماً أكثر بكثير من المعدة → لذلك يكون الامتصاص (absorption) من الأمعاء أكبر"}}`;
 
 // المراجعة (بالليل): المسودة + ملاحظات الفحص ← النسخة النهائية
 export const RSYS = `${TSYS}
@@ -39,7 +39,7 @@ export const RSYS = `${TSYS}
 REVIEW MODE: each item now has its numbered source lines, and under each line the DRAFT translation; some lines also have a «CHECK» note from an automatic program (a missing number, a word that is not in the line, a lost term or qualifier). For every line:
 (1) fix what the CHECK note says;
 (2) compare the draft with the source yourself: same facts, same direction (increase/decrease, inhibit/stimulate, before/after), same negation, same qualifiers, the right thing acts on the right thing; nothing added, nothing dropped;
-(3) terms in English exactly as written, everything else in natural clear Iraqi.
+(3) terms in English exactly as written (the first time with their Arabic name before them where rule 6 allows), everything else in simple clear Modern Standard Arabic with no dialect words.
 Return the final translation of EVERY numbered line (unchanged if it is already right), in the same JSON shape.`;
 
 // التدقيق الأخير (aiprep.py): النموذج الأقوى يقرا الأصل والترجمة ويرجّع الأسطر الغلط بس — طلب واحد لعشرات البطاقات
@@ -241,7 +241,6 @@ export function line(s, o, title = "") {
     if (!s.v.includes(":")) v = v.replace(HEAD, "");
     if (/effect/i.test(s.l)) v = v.replace(/^(?:ال)?[أا]عراض (?:ال)?جانبية\s+(?=[A-Za-z])/, "");
   }
-  for (const [a, b] of IQ) v = v.replace(a, b);
   if (/→/.test(s.v) && !/←/.test(s.v)) v = v.replace(/←/g, "→");   // السهم ينحفظ بمعناه، و trl.js يقلبه بالعرض (الكلام من اليمين)
   if (!v) return { v: "", why: ["the translation of this line is missing"], code: ["empty"] };
   const src = nos(s.v), all = [title, s.l, s.h].filter(Boolean).map(nos).join(" , ") + " , " + src, A = atoms(all), low = new Map(A.map((a) => [a.toLowerCase(), a]));
@@ -266,8 +265,8 @@ export function line(s, o, title = "") {
   if (/\b(?:is|are|be|been|was|were)\s(?:\w+\s)?\w+(?:ed|en|wn)\sby\b/i.test(src) && AR.test(out) && !new RegExp(`${W1}[وف]?ب|عن طريق|بواسطة|من |حسب|خلال|ويا|\\bby\\b|(?:ها|ه|هم|هن)${W2}`).test(out)) no("q", "«by» is lost: say بـ / عن طريق (check the verb too: ينقل ≠ ينقلب)");   // «تثبطها الـ…» (مبني للمعلوم) صح
   if (ODDL.test(v)) no("odd", "letters of another language slipped in — only Arabic and the line's English");
   if (slip(v)) no("slip", `«${slip(v)}» is a misspelled or wrong Arabic word — write the correct one`);
-  if (/reversib/i.test(src) && /[إا]نعكاس/.test(out)) no("q", "reversible = يرجع, irreversible = ما يرجع (انعكاسي is a wrong word here)");
-  if (!AR.test(out) && hard(s.v).length >= 3) no("ar", "translate the ordinary words into clear Iraqi Arabic");   // عبارة قصيرة ممكن تكون اسم (Thick ascending limb)
+  if (/reversib/i.test(src) && /[إا]نعكاس/.test(out)) no("q", "reversible = عكوس, irreversible = غير عكوس (انعكاسي is a wrong word here)");
+  if (!AR.test(out) && hard(s.v).length >= 3) no("ar", "translate the ordinary words into simple Modern Standard Arabic");   // عبارة قصيرة ممكن تكون اسم (Thick ascending limb)
   if (out.length > src.length * 2.4 + 60) no("long", "too long: translate only, add nothing");
   return { v, why, code };
 }

@@ -19,7 +19,7 @@ from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BATCH, PACE, BUDGET = 8, 12.0, 46 * 60          # عناصر بالطلب · ثواني بين الطلبات · وقت التشغيل الأقصى
-GV = 2   # 🔒 نسخة قاعدة «أمانة المصطلحات» (حسن 12/16): شرح البنك («ليش؟» + 🧒 + «🔁 سؤال ثاني») اللي انكتب قبلها (بلا g) يتجدد بالتدريج بمرحلة الترقية — بعد كل الجديد، وبدون force (ما ينعاد اللي تجدد)
+GV = 3   # 🗣️ 3 = الفصحى البسيطة (حسن 30/12 — مهارة DECODE: كان بالعراقي) · 2 = 🔒 نسخة قاعدة «أمانة المصطلحات» (حسن 12/16): شرح البنك («ليش؟» + 🧒 + «🔁 سؤال ثاني») اللي انكتب قبلها (بلا g) يتجدد بالتدريج بمرحلة الترقية — بعد كل الجديد، وبدون force (ما ينعاد اللي تجدد)
 FALLBACK = ["gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]   # الترتيب الفعلي: الأقوى أول (تحت)
 # (12/13) gemini-3.6-flash أول: الطلاب يستعملون gemini-flash-latest طول النهار، وحصته اليومية تتصفّر 11 الصبح ببغداد —
 #   تشغيلة الليل تصرف من النموذج القوي اللي الطلاب ما يستعملوه، حتى flash-latest يبقى إلهم الصبح (والاثنين أقوياء).
@@ -36,14 +36,14 @@ SYS = sys_prompt()
 GEN_SYS = SYS + """
 
 BATCH MODE: you will receive several items. Each starts with a line «### ITEM <id>», then its context and text (a station may be followed by its picture).
-Write the explanation for EACH item exactly in the OUTPUT format above (same rules, max 90 words each).
+Write the explanation for EACH item exactly in the OUTPUT format above (same rules, max 140 words each).
 Reply with JSON only: {"<id>": "<the emoji lines joined with \\n>", ...} — include every id, nothing else."""
 REV_SYS = SYS + """
 
 REVIEW MODE: you will receive items, each with its source text and a DRAFT explanation. For each item check strictly:
 (1) every fact matches the source (or is certain basic background) — no invented facts, numbers, exceptions or names;
-(2) natural Baghdadi Iraqi dialect, medical terms in English exactly as in the source;
-(3) the exact emoji-line format, max 90 words; (4) the analogy is scientifically faithful and not misleading.
+(2) simple Modern Standard Arabic with no dialect word at all, medical terms in English exactly as in the source (the first time with their fixed Arabic meaning before them where the rules give one); anything not in the source sits only on the ℹ️ line;
+(3) the exact emoji-line format, max 140 words; (4) the example is scientifically faithful and not misleading.
 (5) every technical term is written exactly as in the source and keeps the same meaning — no swapped, «simplified» or synonym terms, no dropped qualifiers (usually/often/almost); an Arabic hint gives the term's exact meaning in context.
 If the draft is fully correct, return it unchanged. Otherwise return a corrected version that follows all rules.
 Reply with JSON only: {"<id>": "<final explanation>", ...} — include every id, nothing else."""
@@ -205,9 +205,9 @@ BANK_SYS = SYS + """
 
 BANK MODE: you will receive multiple-choice questions from the batch question bank. Each item starts with «### ITEM <id>», then the question, the options (A, B, C…), the MARKED correct option and the bank's explanation (may be empty).
 For EACH item return an object:
-- "opts": exactly one short line per option, in the same order (Iraqi Arabic, medical terms in English, max 25 words each): for the correct option WHY it is right; for each wrong option exactly WHY it is wrong (or what it would be correct for).
+- "opts": exactly one short line per option, in the same order (simple Modern Standard Arabic, no dialect words, medical terms in English, max 25 words each): for the correct option WHY it is right; for each wrong option exactly WHY it is wrong (or what it would be correct for).
 - "trap": the exam trap / common confusion in this question in one line, or "" if none.
-- "eli": the 🧒 explanation of the whole question in the exact OUTPUT format above (💡 🍎 🧠 lines, ⚠️ only if needed).
+- "eli": the 🧒 explanation of the whole question in the exact OUTPUT format above (💡 and 🔎 lines; ⚠️ 🍎 ℹ️ only when needed).
 - "keyOk": true if the MARKED option is truly correct; false ONLY if you are confident it is wrong.
 - "keyNote": only when keyOk is false — which option is correct and why, in one line; otherwise "".
 Never refer to an option by its letter (A, B, C…) anywhere — students see the options shuffled; name it by its text (short).
@@ -260,11 +260,11 @@ For EACH item write ONE NEW question that tests exactly the same fact or concept
 - 4 options (5 if the original had 5), exactly ONE correct, plausible distractors from the same family, short options; never "all/none of the above"; put the correct option at a random position;
 - English exam style, standard textbook knowledge only — never invent, never rely on a picture;
 - keep every technical term exactly as the original writes it and with the same meaning — never swap a term for a «similar» word or synonym (e.g., «basic stain» ≠ «simple stain»), never drop qualifiers (usually/often/almost);
-- "x": why the correct option is right, one or two short lines in natural Iraqi Arabic (medical terms stay in English).
+- "x": why the correct option is right, one or two short lines in simple Modern Standard Arabic, no dialect words (medical terms stay in English).
 If the original is ambiguous, depends on a picture, or its marked answer looks wrong, return {"skip": true} for that item.
 Reply with JSON only: {"<id>": {"q": "...", "o": ["...", "..."], "a": <index of the correct option>, "x": "..."}, ...} — include every id."""
 ALT_REV = """You are a strict medical exam reviewer. Each item has the ORIGINAL bank MCQ and a NEW practice MCQ (q, o, a, x) meant to test the same concept.
-Check the NEW question: exactly one option is correct and "a" is its index; it is unambiguous and medically accurate (standard textbook knowledge); it tests the same concept as the original without copying it; no "all/none of the above"; every technical term keeps the original's exact wording and meaning (no swapped or «simplified» terms); "x" is correct, short, natural Iraqi Arabic with English medical terms.
+Check the NEW question: exactly one option is correct and "a" is its index; it is unambiguous and medically accurate (standard textbook knowledge); it tests the same concept as the original without copying it; no "all/none of the above"; every technical term keeps the original's exact wording and meaning (no swapped or «simplified» terms); "x" is correct, short, simple Modern Standard Arabic (no dialect words) with English medical terms.
 Fix small problems yourself. If you cannot make it correct with confidence, return {"skip": true} for that item.
 Reply with JSON only, same shape: {"<id>": {"q": "...", "o": [...], "a": <index>, "x": "..."} or {"skip": true}, ...} — include every id."""
 def alt_parts(batch, review=None):
@@ -590,7 +590,7 @@ For EACH card write three explanations:
 Each explanation is a list of points [n, "fragment", "arabic"]:
   n = the line number the point is about (1..N; 0 only for the title).
   fragment = words COPIED EXACTLY from that line (the key phrase or the whole line) — never reworded, never translated.
-  arabic = 1 or 2 short sentences in natural Baghdadi Iraqi Arabic (max 35 words) explaining that fragment.
+  arabic = 1 or 2 short sentences in simple Modern Standard Arabic, no dialect words (max 35 words) explaining that fragment.
 STRICT RULES:
   - EVERY line 1..N must have at least one point in EACH of a, b and c — leave no line and no idea unexplained.
   - The arabic text contains NO Latin letters at all and does NOT translate or transliterate any medical term into Arabic (no Arabic names for drugs, diseases, receptors, enzymes or classes). The English term is already in the fragment above it — refer to it as «هذا»، «هالدوا»، «هالشي» or describe what it does in everyday words.
@@ -706,7 +706,7 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
     skipped = lambda it: (cur.get(it["id"]) or {}).get("skip") and cur[it["id"]].get("h") == it["h"]   # «ما يصير إله بديل» لنفس النص
     need = [it for it in items if not (not force and skipped(it)) and (force or not (cur.get(it["id"]) or {}).get("t") or cur[it["id"]].get("h") != it["h"]
             or LITE.search(cur[it["id"]].get("m", "")) or not cur[it["id"]].get("r")
-            or (mode != "spot" and (cur.get(it["id"]) or {}).get("g", 1) < GV))]   # 🔒 شرح البنك القديم (قبل قاعدة المصطلحات) = ترقية
+            or (cur.get(it["id"]) or {}).get("g", 1) < GV)]   # 🔒 الشرح القديم (قبل قاعدة المصطلحات، أو بالعراقي قبل 30/12) = ترقية — المحطات والخانة هم
     need.sort(key=lambda it: (bool((cur.get(it["id"]) or {}).get("t")), it["kind"] != "station"))   # الناقص أول، والمحطات أول
     n_all = len(need)
     isup = lambda it: not force and (cur.get(it["id"]) or {}).get("t") and cur[it["id"]].get("h") == it["h"]   # عنده شرح لنفس النص = ترقية بس
@@ -761,7 +761,7 @@ def do_group(db, G, gid, items, mode, total, t0, v, force, budget, now, log, ver
                 okr = bool(r) and ok_out(r); t = r if okr else draft[it["id"]]
                 if okr and r != draft[it["id"]]: fixed += 1
                 m = m2 if okr else m1
-                out[it["id"]] = {"t": t, "h": it["h"], "m": m, **({"r": 1} if okr else {})}
+                out[it["id"]] = {"t": t, "h": it["h"], "m": m, "g": GV, **({"r": 1} if okr else {})}
             elif mode == "alt":
                 r = (fin or {}).get(it["id"])
                 if fin and isinstance(r, dict) and r.get("skip"): out[it["id"]] = {"skip": 1, "h": it["h"], "m": m2}; total["skip"] = total.get("skip", 0) + 1; rskip += 1; continue

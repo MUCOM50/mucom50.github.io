@@ -4858,6 +4858,13 @@ html.eli-new .eli-go:not(.on)::after{content:"جديد";position:absolute;top:-7
 .eli-m b{color:#0F766E}
 .eli-w{background:#FFF4DF;border-radius:9px;padding:5px 9px;margin-top:8px}.eli-w b{color:#9A5B00}
 .eli-u{color:#6B5E86}
+/* «اشرح لي أكثر» (حسن 30/12 — DECODE: 💡 و⚠️ ظاهرات، والتفصيل 🔎 🍎 ℹ️ وراه) */
+.eli-mo{display:inline-flex;align-items:center;min-height:38px;margin:6px 0 2px;padding:0 14px;border:1px solid #D8CCFA;border-radius:999px;background:#fff;color:#5B21B6;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
+.eli-mo[aria-expanded=true]{background:#EDE5FF}
+.eli-mx[hidden]{display:none}.eli-mx{border-top:1px dashed #E3D9FF;margin-top:6px;padding-top:4px}
+.eli-d b{color:#1D4ED8}.eli-a{font-size:.88rem;background:#FDF6E3;border-radius:9px;padding:5px 9px}.eli-a b{color:#7A5A12}
+/* MCQ قبل الجواب: 🌐 ترجمة السؤال والخيارات بس (بلا 🧒 ولا 🎯 ولا 🧈 — حتى ما يلمّح للجواب) */
+.px-mq .qz-qs>.eli-row>:is(.eli-go,.pt-go,.zb-go){display:none}
 .eli-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #E3D9FF}
 .eli-ft[hidden]{display:none}
 .eli-ft small{color:#6B5F8A;font-size:.7rem;line-height:1.45}
@@ -4981,12 +4988,15 @@ html[data-skin=norvixo] .zb-go>span{filter:grayscale(1)}
   .eli-card{--muted:#A89FC4;--ok-t:#7CC79B;--urgent:#F0A090;background:rgba(139,92,246,.1);border-color:rgba(196,181,253,.22);color:#EDE9FE}
   .eli-hd b,.eli-p b{color:#C4B5FD}.eli-m b{color:#5EEAD4}.eli-u{color:#C9BFE6}
   .eli-w{background:rgba(245,158,11,.14)}.eli-w b{color:#FCD34D}
+  .eli-mo{background:transparent;border-color:rgba(196,181,253,.35);color:#DDD6FE}.eli-mo[aria-expanded=true]{background:rgba(167,139,250,.18)}.eli-mx{border-top-color:rgba(196,181,253,.22)}
+  .eli-d b{color:#93C5FD}.eli-a{background:rgba(245,158,11,.12)}.eli-a b{color:#FCD34D}
   .eli-ft{border-top-color:rgba(196,181,253,.22)}.eli-ft small{color:#A89FC4}
   .eli-re{background:rgba(167,139,250,.18);color:#DDD6FE}.eli-x{color:#C4B5FD}
 }
 .px-dark .eli-go{background:rgba(167,139,250,.16);color:#DDD6FE}
 .px-dark .eli-card{background:rgba(139,92,246,.12);border-color:rgba(196,181,253,.22);color:#EDE9FE}
 .px-dark .eli-hd b,.px-dark .eli-p b{color:#C4B5FD}
+.px-dark .eli-mo{background:transparent;border-color:rgba(196,181,253,.35);color:#DDD6FE}.px-dark .eli-a{background:rgba(245,158,11,.12)}.px-dark .eli-a b,.px-dark .eli-d b{color:#FCD34D}
 /* 🧠 «افحص الكل» بإعدادات الذكاء الاصطناعي (admin.js) */
 .ai-all{margin:10px 0 4px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .ai-all-sum{margin:0 0 8px;font-size:.9rem}

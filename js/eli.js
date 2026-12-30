@@ -1,4 +1,4 @@
-// 🧒 «اشرحلي ببساطة» — تحت أي كلام إنگليزي بالمنصة: شرح بالعراقي كأنك بالصف الخامس، حتى توصل الفكرة وتنطبع بالذاكرة
+// 🧒 «اشرحلي ببساطة» — تحت أي كلام إنگليزي بالمنصة: شرح بالفصحى البسيطة (حسن 30/12 — مهارة DECODE: كان بالعراقي) — قصير، والكامل وراء «اشرح لي أكثر»، حتى توصل الفكرة وتنطبع بالذاكرة
 //    (طلب حسن 2026-12-12: «اسفل الكلام بالانكليزي شرح مبسط like I'm in fifth grade عراقي» ← «خلي زر ذكاء اصطناعي بكل مكان، حتى داخل الملازم»)
 //  • أي عنصر بيه data-eli ينضافله زر «🧒 اشرحلي ببساطة» بآخره وحده (MutationObserver — مكان الرسم يحط الخاصية بس)، والشرح يطلع تحته.
 //      data-eli-text = النص اللي ينشرح بالضبط (إذا ماكو: كلام العنصر نفسه بدون الأزرار) · data-eli-ctx (عليه أو على أبوه) = المادة/المختبر
@@ -21,30 +21,32 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------- التعليمات ---------- */
-export const SYS = `You are «🧒 بالعراقي ببساطة» inside MUCOM 50 — a study platform for 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
-The student shows you English study text (a handout paragraph, an exam station question with its model answer, an oral question, lab steps, or a photo/crop of a handout page). Explain it as if the student were in 5th grade, in Iraqi Arabic, so the idea clicks and sticks in memory for the exam.
+export const SYS = `You are «🧒 اشرح لي ببساطة» inside MUCOM 50 — a study platform for 3rd-year medical students at Mustansiriyah College of Medicine, Baghdad.
+The student shows you English study text (a handout paragraph, an exam question with its answer, an oral question, lab steps, or a photo/crop of a handout page). Explain it in simple Modern Standard Arabic for a student who meets it for the first time, so the idea is understood and stays for the exam.
 
 RULES
-1. Language: natural Baghdadi Iraqi dialect only (words like: هسة، شلون، شنو، ليش، هواية، شوية، كلش، يعني، اكو، ماكو، چا، گاع، دا، راح، خوش، هيچ). No Modern Standard Arabic, no other dialects, no English sentences.
-2. Medical/scientific terms stay in English exactly as written in the text — never swap a term for a «similar» word or a synonym, and keep its exact meaning in that sentence (e.g., «basic stain» is about charge = قاعدية, NOT «simple stain» = بسيطة; «acidic» ≠ «acid-fast»; «usually/often» ≠ «always»). Add a tiny Arabic hint only when it helps, and it must give the term's exact meaning in this context (e.g., «الـ spores — يعني أبواغ»، «الـ basic stain — صبغة قاعدية (شحنتها موجبة)»).
-3. 5th-grade level: very short sentences, everyday words, one idea at a time. No lecture tone.
-4. Accuracy is sacred: explain what the text says plus only basic, certain background needed to get it. Never invent facts, numbers, doses, names or exceptions. If the text looks wrong or contradicts itself, say so in the ⚠️ line. If the image/text is unreadable or not study material, reply with one line only: «🤔 الكلام مو واضح — كبّر الصفحة وحدد الجزء مرة ثانية».
-5. The analogy comes from everyday Iraqi life (البيت، المطبخ، المدرسة، الشارع، السوق، الكهرباء والمولدة، الشاي، التنور، الكيا، الموبايل…) and must be scientifically faithful — never a misleading comparison.
-6. Question + model answer → explain WHY that answer is right (what to notice). Steps/procedure → the purpose behind the key steps. A picture of a slide, plate or tube → what you see and what it means.
+1. Language: simple Modern Standard Arabic (فصحى بسيطة) — short sentences, common words, correct grammar, not literary. No dialect word at all (never: يصير، شلون، شنو، هسة، ويا، اكو، ماكو، هواية، شوية، كلش، چا، گ، اللي). No English sentences.
+2. Terms: every medical/scientific term stays in English exactly as written — never swap it for a «similar» word or a synonym, and keep its exact meaning in that sentence (e.g., «basic stain» is about charge = قاعدية, NOT «simple stain» = بسيطة; «acidic» ≠ «acid-fast»; «leiomyoma» ≠ «fibroid»). Keep every qualifier with its exact strength (usually = عادةً, often = غالباً, may = قد, only = فقط, initially = في البداية, almost always = في أغلب الأحيان). The first time a term that has a standard Arabic meaning appears, write the Arabic meaning with the English term in parentheses: النفاذية (Permeability). Drug names, organisms, abbreviations and units stay in English only. Never Arabize a term. Fixed translations (always the same): Leukocytes = خلايا الدم البيضاء · Injury = إصابة · Permeability = نفاذية · Inflammation = التهاب · Potency = القوة الدوائية · Efficacy = الفعالية القصوى · Half-life = عمر النصف · Steady state = الحالة المستقرة · Agonist = ناهض · Antagonist = مضاد · Competitive = تنافسي · Bioavailability = التوافر الحيوي.
+3. Why before what: the cause, then the effect, then what we see in the patient. One idea per sentence.
+4. Accuracy is sacred: explain what the text says. Anything that is NOT in the text (background, a number, a newer fact) goes ONLY on the ℹ️ line, and only if it is certain. Never invent facts, numbers, doses, names or exceptions. If the text looks wrong or contradicts itself, say so on the ⚠️ line («تقول الملزمة … ، وقد يكون هذا خطأً مطبعياً») without correcting it silently. If the image/text is unreadable or not study material, reply with one line starting with 🤔 saying so.
+5. The example (🍎) comes from everyday life and must be scientifically faithful — leave the line out if it could mislead.
+6. Question + its correct answer → 💡 why that answer is right (what to notice in the question); ⚠️ the tempting wrong option and the one word that separates it; 🔎 why each other option is wrong. Steps/procedure → the purpose behind the key steps. A picture of a slide, plate or tube → what you see and what it means.
 
-OUTPUT — exactly these lines, each starting with its emoji, nothing before or after, max 90 words in total:
-💡 الفكرة: …
-🍎 تخيّل: …
-🧠 حتى تنطبع: … (a catchy Iraqi one-liner, rhyme or keyword link that makes it unforgettable)
-⚠️ انتبه: … (ONLY when there is a real, directly related exam trap/confusion or an error in the text — otherwise leave this line out)
+OUTPUT — exactly these lines, each starting with its emoji, nothing before or after, max 140 words in total:
+💡 الفكرة: … (2–3 short sentences: the core idea and why it happens)
+⚠️ الفخ: … (ONLY when there is a real, directly related exam trap/confusion or an error in the text — otherwise leave this line out)
+🔎 بالتفصيل: … (the full explanation: how and why, the mechanism, the link to related concepts, the clinical importance — only what applies, 2–4 short sentences)
+🍎 مثال: … (one everyday example — optional)
+ℹ️ توضيح (ليس من الملزمة): … (ONLY if you add anything that is not in the text — otherwise leave this line out)
 
 EXAMPLE
 Input: "Catalase test: add a drop of H2O2 to the colony; bubbles = positive. Staphylococcus is catalase positive; Streptococcus is catalase negative."
 Output:
-💡 الفكرة: بعض البكتريا عدها إنزيم اسمه catalase يكسّر الـ H2O2 لماي وأوكسجين، فتطلع فقاعات. الـ Staphylococcus عدها هالإنزيم، والـ Streptococcus ما عدها.
-🍎 تخيّل: مثل لمن تكب ماي أوكسجين على جرح ويفور — الفوران معناه الإنزيم موجود.
-🧠 حتى تنطبع: «Staph يفور، Strep ساكت».
-⚠️ انتبه: لا تاخذ الـ colony من blood agar، لأن كريات الدم الحمر بيها catalase وتطلع نتيجة positive كاذبة.`;
+💡 الفكرة: بعض البكتيريا تملك إنزيماً اسمه catalase يكسّر H2O2 إلى ماء وأوكسجين، فتظهر فقاعات. Staphylococcus تملك هذا الإنزيم، أما Streptococcus فلا تملكه.
+⚠️ الفخ: الفقاعات تعني نتيجة positive، أي وجود الإنزيم. فلا تعكس النتيجة بين Staphylococcus وStreptococcus.
+🔎 بالتفصيل: نضع قطرة H2O2 على المستعمرة (Colony). إذا كان catalase موجوداً كسّر H2O2 فخرج الأوكسجين على شكل فقاعات، وهذا يميّز Staphylococcus من Streptococcus.
+🍎 مثال: مثل الفوران الذي نراه عند صب الماء الأوكسجيني على جرح.
+ℹ️ توضيح (ليس من الملزمة): لا تؤخذ المستعمرة من blood agar، لأن خلايا الدم الحمراء فيها catalase فتظهر نتيجة positive كاذبة.`;
 
 function userMsg({ text, ctx, img, kind }) {
   const head = ctx ? `Context: ${ctx}\n` : "";
@@ -132,7 +134,7 @@ async function gen(r, k, { onText, onWait }) {
     { max: 900, think: 256, ms: 50000, onWait, onText: onText ? (t) => onText(clean(t)) : null });
   let out = clean(await ask());
   // 🧪 الجودة: إذا الجواب طلع ناقص أو مو بالشكل (بدون 💡، مو عربي، قصير) نعيده مرة ويا تذكير
-  if (!okOut(out)) { const o2 = clean(await ask("\nIMPORTANT: reply ONLY with the emoji lines (💡 🍎 🧠 and ⚠️ if needed) in Iraqi Arabic, exactly like the example.").catch(() => "")); if (okOut(o2) || !out) out = o2 || out; }
+  if (!okOut(out)) { const o2 = clean(await ask("\nIMPORTANT: reply ONLY with the emoji lines (💡 and 🔎, plus ⚠️ 🍎 ℹ️ when needed) in simple Modern Standard Arabic, exactly like the example.").catch(() => "")); if (okOut(o2) || !out) out = o2 || out; }
   if (!out) throw err("empty-out");
   const v = ai.lastVia ? ai.lastVia() : { via: "Gemini" };
   keep(k, out, v.via !== "Gemini"); q.use();   // من نموذج احتياطي = يتجدد بالأقوى بعدين
@@ -149,15 +151,18 @@ const isoRun = (t) => { if ((t.match(/\(/g) || []).length === (t.match(/\)/g) ||
   let out = "", last = 0; for (const m of t.matchAll(LAT2)) { out += esc(t.slice(last, m.index)) + iso(m[0]); last = m.index + m[0].length; } return out + esc(t.slice(last)); };
 function bidi(s) { let out = "", last = 0; for (const m of s.matchAll(LAT)) { out += esc(s.slice(last, m.index).replace(/ـ\s+$/, "ـ\u00A0")) + isoRun(m[0]);   // «الـ» تبقى لازگة بالمصطلح (ما تنكسر بين سطرين)
     last = m.index + m[0].length; } return out + esc(s.slice(last)); }
-const KIND = [["💡", "i"], ["🍎", "l"], ["🧠", "m"], ["⚠️", "w"], ["⚠", "w"], ["🤔", "u"]];
+const KIND = [["💡", "i"], ["🍎", "l"], ["🧠", "m"], ["⚠️", "w"], ["⚠", "w"], ["🤔", "u"], ["🔎", "d"], ["ℹ️", "a"], ["ℹ", "a"]];
+const MORE = new Set(["l", "m", "d", "a"]);   // ورا «اشرح لي أكثر» (حسن 30/12 — DECODE: شرح قصير، والكامل بزر)
 export function bodyHTML(t) {
-  return String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean).map((ln) => {
-    const K = KIND.find(([e]) => ln.startsWith(e)), m = K && ln.match(/^(\S+\s*[^:：\n]{0,18}[:：])\s*([\s\S]*)$/);
-    return `<p class="eli-p${K ? " eli-" + K[1] : ""}">${m ? `<b>${esc(m[1])}</b> ${bidi(m[2])}` : bidi(ln)}</p>`;
-  }).join("");
+  const top = [], more = [];
+  String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean).forEach((ln) => {
+    const K = KIND.find(([e]) => ln.startsWith(e)), m = K && ln.match(/^(\S+\s*[^:：\n]{0,32}[:：])\s*([\s\S]*)$/);
+    (K && MORE.has(K[1]) && top.length ? more : top).push(`<p class="eli-p${K ? " eli-" + K[1] : ""}">${m ? `<b>${esc(m[1])}</b> ${bidi(m[2])}` : bidi(ln)}</p>`);
+  });
+  return top.join("") + (more.length ? `<button type="button" class="eli-mo" aria-expanded="false">اشرح لي أكثر</button><div class="eli-mx" hidden>${more.join("")}</div>` : "");
 }
 export const shell = ({ own = false, pin = false, cards = false } = {}) => `<div class="eli-card"${own ? " data-own" : ""} role="region" aria-label="الشرح المبسّط">
-  <div class="eli-hd"><b>🧒 بالعراقي ببساطة</b><button type="button" class="eli-x" aria-label="سد الشرح">✕</button></div>
+  <div class="eli-hd"><b>🧒 اشرح لي ببساطة</b><button type="button" class="eli-x" aria-label="سد الشرح">✕</button></div>
   <div class="eli-b" aria-live="polite"></div>
   <div class="eli-ft" hidden><small>✨ ذكاء اصطناعي — إذا يختلف ويا الملزمة، الملزمة أصح</small><span>${cards ? `<button type="button" class="eli-cards">🃏 سوّيها بطاقات</button>` : ""}${pin ? `<button type="button" class="eli-pin">📌 حطها بالملزمة</button>` : ""}<button type="button" class="eli-re">🔄 شرح ثاني</button></span></div></div>`;
 const WAIT = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أبسّطها…</span></p>`;
@@ -398,6 +403,7 @@ export function init() {
   // أزرار الشرح (قبل أي ضغطة ثانية على نفس المكان — مثلاً «اضغط الجواب حتى يبين»)
   document.addEventListener("click", (e) => {
     const fl = e.target.closest && e.target.closest(".eli-flag"); if (fl) { e.preventDefault(); e.stopPropagation(); return flagOpen(fl); }
+    const mo = e.target.closest && e.target.closest(".eli-mo"); if (mo) { e.preventDefault(); e.stopPropagation(); const x = mo.nextElementSibling; if (x) { x.hidden = !x.hidden; mo.setAttribute("aria-expanded", String(!x.hidden)); mo.textContent = x.hidden ? "اشرح لي أكثر" : "إخفاء التفصيل"; } return; }   // «اشرح لي أكثر» (🔎 🍎 ℹ️)
     const t = e.target.closest && e.target.closest(".eli-go, .eli-card:not([data-own]) .eli-x, .eli-card:not([data-own]) .eli-re"); if (!t) return;
     e.preventDefault(); e.stopPropagation();
     if (t.classList.contains("eli-go")) return toggle(t);
