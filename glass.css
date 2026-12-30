@@ -145,7 +145,7 @@ html[data-skin=glass] #study:is(.th-light){--card:rgba(255,255,255,.5);backgroun
 html[data-skin=glass] .pxapp{--muted:#475063;--pa-acc:var(--accent);--pa-acct:var(--accent)}
 @media (prefers-color-scheme:dark){html[data-skin=glass] .pxapp{--muted:#C2CADA}}
 html[data-skin=glass] .pxapp .stn-bar{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--paper) 90%,transparent) 62%,transparent);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5);-webkit-mask:linear-gradient(#000 82%,transparent);mask:linear-gradient(#000 82%,transparent);padding-bottom:16px}
-html[data-skin=glass] .pxapp :is(.stn-back,.pa-x,.pa-np,.pa-fs,.stn-bar button){border:0;background:var(--g3i),var(--gl);box-shadow:var(--g3s)}
+html[data-skin=glass] .pxapp :is(.stn-back,.pa-x,.pa-np,.pa-fs,.pa-sr,.stn-bar button){border:0;background:var(--g3i),var(--gl);box-shadow:var(--g3s)}
 html[data-skin=glass] .pxapp .pa-tabs{border:0;background:var(--g3i),color-mix(in srgb,var(--solid) 62%,transparent);-webkit-backdrop-filter:blur(9px) saturate(1.8);backdrop-filter:blur(9px) saturate(1.8);box-shadow:var(--g3)}
 @media (max-width:999.9px),(orientation:portrait){html[data-skin=glass] .pxapp .pa-tabs{inset-inline:12px;bottom:calc(10px + var(--safe-b));max-width:520px;margin-inline:auto;padding:5px;border-radius:999px}html[data-skin=glass] .pxapp #pxk{padding-bottom:calc(var(--pa-tabh) + 58px + var(--safe-b))}html[data-skin=glass] .pxapp.focus #pxk{padding-bottom:calc(34px + var(--safe-b))}}
 @media (orientation:landscape) and (min-width:1000px){html[data-skin=glass] .pxapp .pa-tabs button{border-radius:24px;padding:12px 0}}

@@ -6358,8 +6358,9 @@ html[data-skin=babylon] .pxapp{--pa-acc:var(--accent);--pa-acct:var(--accent)}
 /* صفحة المختبر: الطرق الثانوية أزرار صغيرة بسطر (حسن 16/12: «تقلل الازرار علمود الطالب ما يشوف الخانة هوسة») */
 .pxapp .pa-mini{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px}
 /* ⛶ «الشاشة الكاملة» (js/fullscreen.js — أصغر تجربة: الخانة ووضع الدراسة ودفتري): أشرطة المكان تختفي، ويبقى زر صغير للخروج */
-.pxapp .pa-fs{display:grid;place-items:center;width:2.4rem;height:2.4rem;flex:none;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:50%;background:transparent;color:inherit;padding:0;cursor:pointer}
-.pxapp .pa-fs svg{width:1.1rem;height:1.1rem}
+.pxapp :is(.pa-fs,.pa-sr){display:grid;place-items:center;width:2.4rem;height:2.4rem;flex:none;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:50%;background:transparent;color:inherit;padding:0;cursor:pointer}
+.pxapp :is(.pa-fs,.pa-sr) svg{width:1.1rem;height:1.1rem}
+.pxapp.focus .pa-sr{display:none}   /* 🔎 بالجلسات (سؤال، امتحان) يطلّع الطالب منها — ما يطلع */
 #pxapp[data-fs] .stn-bar,#pxapp[data-fs] .pa-tabs,#study[data-fs] .sm-top,.rdr[data-fs] .rd-top{display:none!important}
 #pxapp[data-fs] #pxk{padding-top:calc(60px + env(safe-area-inset-top,0px));padding-bottom:calc(18px + var(--safe-b,0px))}
 #study[data-fs] .sm-stage{padding-top:calc(60px + env(safe-area-inset-top,0px))}
@@ -6402,6 +6403,13 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 .pxapp [data-f=u]{--c:var(--fc-p)}.pxapp [data-f=ae]{--c:var(--fc-g)}.pxapp [data-f=ci]{--c:var(--fc-ci)}.pxapp [data-f=ix]{--c:var(--fc-ix)}
 .pxapp .pk-ul{margin:0;padding-inline-start:1.1em;font-size:.92rem;line-height:1.66;text-align:left;overflow-wrap:anywhere}.pxapp .pk-ul li+li{margin-top:2px}
 .pxapp .pk-pg{margin:6px 0 0;font-size:.74rem;color:var(--muted);text-align:left}.pxapp .pa-cta:disabled{opacity:.6;cursor:default}
+/* 📄 صفحة الملزمة جنب البطاقة + ▶️ يوتيوب (حسن 30/12 — أصغر تجربة: الأمراض النظري) */
+.pxapp .pk-pg{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pxapp .pk-pgb,.pxapp .pk-pg .pk-yt{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:.74rem;font-weight:700;text-decoration:none;cursor:pointer}
+.pxapp .pk-pgb[aria-expanded=true]{background:color-mix(in srgb,var(--pa-acc) 14%,var(--card));border-color:var(--pa-acc)}
+.pxapp .pk-pv{margin:8px 0 2px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--solid,var(--card))}
+.pxapp .pk-pv canvas{display:block;width:100%;height:auto;border-radius:8px;background:#fff;cursor:zoom-in}
+.pxapp .pk-pv figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:.74rem;color:var(--muted)}
 .pxapp .pq-from.pf{--c:var(--tc-com)}.pxapp .pq-from.ph{--c:var(--tc-read)}
 /* الطرق: أيقونة بلونها، وCommons (المهم) معبّاية */
 .pxapp .pa-row.pk-c>i{border-color:color-mix(in srgb,var(--ct) 34%,transparent);background:var(--cs);color:var(--ct)}

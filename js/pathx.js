@@ -313,7 +313,7 @@ function shell() {
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
   document.body.appendChild(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
   R = $("#pxk", APP);
-  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } const zg = e.target.closest(".zb-go, .zb-x"); if (zg && D) { const ar = zg.closest("[data-id]"); if (ar) ZB.toggle(zg, D, byId(D, ar.dataset.id)); } if (e.target.closest(".pa-x")) closeApp(); if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
+  R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } const zg = e.target.closest(".zb-go, .zb-x"); if (zg && D) { const ar = zg.closest("[data-id]"); if (ar) ZB.toggle(zg, D, byId(D, ar.dataset.id)); } if (e.target.closest(".pa-x")) closeApp(); const pvb = e.target.closest(".pk-pgb"); if (pvb && D) pagePv(pvb); const pvo = e.target.closest("[data-pvo]"); if (pvo && pvo._open) pvo._open(); if (e.target.closest(".pk-yt")) toast("▶️ يوتيوب — إذا يختلف ويا الملزمة، الملزمة أصح"); if (e.target.closest(".pa-sr")) { const c = CUR || {}, L = LASTG; findView(c.root ? () => tabGo(c.root) : L ? () => goTo(L[0], L[1]) : home); } if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
   $$("[data-pt]", APP).forEach((b) => (b.onclick = () => tabGo(b.dataset.pt, true)));
   OV = onBack; overlay(OV);
@@ -413,10 +413,63 @@ function late(top) {
 }
 const FSB = `<button type="button" class="pa-fs" aria-label="شاشة كاملة" title="شاشة كاملة">${FS.ICON}</button>`;   // ⛶ بكل شريط بالخانة (js/fullscreen.js)
 const NPB = `<button type="button" class="pa-np" aria-label="ورقة الملاحظات" title="ورقة الملاحظات">${NP.PEN}</button>`;   // ✏️ بكل شريط بالخانة
-const bar = (title, right = "") => `<div class="stn-bar"><button type="button" class="stn-back" aria-label="رجوع">${I.back}</button><span>${plain(title)}</span>${right !== "" ? `<b>${right}</b>` : ""}${FSB}${NPB}</div>`;
-const rootBar = (t = "") => `<div class="stn-bar pa-top"><span class="pa-brand"><b dir="ltr">MUCOM 50</b><small>${t || "خانة الامتحان"}</small></span>${FSB}${NPB}<button type="button" class="pa-x" aria-label="سد الخانة">${I.close}</button></div>`;
+const SRB = () => `<button type="button" class="pa-sr" aria-label="دوّر بمادة الامتحان" title="دوّر بمادة الامتحان">${I.search}</button>`;   // 🔎 بكل شريط بالخانة (حسن 30/12: «خانة البحث داخل خانة الامتحان وتتعلق بس بمادة الامتحان»)
+const bar = (title, right = "") => `<div class="stn-bar"><button type="button" class="stn-back" aria-label="رجوع">${I.back}</button><span>${plain(title)}</span>${right !== "" ? `<b>${right}</b>` : ""}${/^🔎/.test(title) ? "" : SRB()}${FSB}${NPB}</div>`;
+const rootBar = (t = "") => `<div class="stn-bar pa-top"><span class="pa-brand"><b dir="ltr">MUCOM 50</b><small>${t || "خانة الامتحان"}</small></span>${SRB()}${FSB}${NPB}<button type="button" class="pa-x" aria-label="سد الخانة">${I.close}</button></div>`;
+/* ---------- 📄 صفحة الملزمة جنب البطاقة + ▶️ شرح يوتيوب (حسن 30/12، مأخوذة من درسامين — م26 أصغر تجربة: الأمراض النظري، مراجعة 23/1) ----------
+   الصفحة تنرسم بالتلفون من ملف الملزمة نفسه («دفتري»: ينزل مرة وحدة وينحفظ) — ولا صورة بالمستودع، ولا قراءة، ولا ذكاء اصطناعي.
+   أسطر البطاقة تتأشّر بالأصفر (نص الصفحة من pdf.js)؛ الملزمة المصوّرة = الصفحة بلا تأشير. يوتيوب = رابط بحث بالمصطلح نفسه (بلا بيانات طالب). */
+const PVT = new Set(["pa1"]);
+const PV = () => !!(D && (PVT.has(D.id) || D.pv === 1));   // D.pv = رحلة pv بـ trial.py
+const YT = (n, big = false) => `<a class="${big ? "pk-c pk-yt" : "pk-yt"}" href="https://www.youtube.com/results?search_query=${encodeURIComponent(`${n} ${D.subj || D.ctx || ""} lecture`.replace(/\s+/g, " ").trim())}" target="_blank" rel="noopener" data-noeli title="إذا يختلف ويا الملزمة، الملزمة أصح">${big ? `${I.play}<span>شروحات يوتيوب</span>` : "▶️ يوتيوب"}</a>`;
+async function lecOfPg(k, lab) {
+  const L = await lecsFor(k).catch(() => []); if (!L.length) return null;
+  const m = String(lab).trim().match(/^(.*?)\s*(\d+)?$/), word = ((m && m[1]) || lab).trim().split(/\s+/)[0], n = m && m[2] ? +m[2] : 1;
+  const P = L.filter((l) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(`${l.section || ""} ${l.title || ""}`)), C = P.length ? P : L;
+  return C.find((l) => l.number === n) || C[n - 1] || C[0];
+}
+async function pagePv(b) {
+  const card = b.closest("[data-id]"), it = card && byId(D, card.dataset.id), row = b.closest(".pk-pg"); if (!it || !row) return;
+  const ex = row.nextElementSibling; if (ex && ex.classList.contains("pk-pv")) { ex.remove(); b.setAttribute("aria-expanded", "false"); return; }
+  const m = String(it.pg || "").match(/^(.*?)\s*·\s*p\s*(\d+)/); if (!m) return;
+  b.setAttribute("aria-expanded", "true");
+  const box = document.createElement("figure"); box.className = "pk-pv"; box.setAttribute("data-noeli", ""); box.innerHTML = `<p class="muted small">⏳ دا أجيب صفحة الملزمة…</p>`; row.after(box);
+  const say = (t) => { if (box.isConnected) box.innerHTML = `<p class="muted small">${t}</p>`; };
+  try {
+    const l = await lecOfPg(it.t, m[1]); if (!l) return say("ما لگيت ملزمة هالموضوع بالمحاضرات.");
+    const RD = await import("./reader.js"), lk = (l.links || []).find((x) => x && x.url && RD.readable(x.url, x.label || ""));
+    if (!lk) return say("هالملزمة مو ملف PDF — افتحها من «الملازم».");
+    const bytes = await RD.handoutBytes(RD.driveId(lk.url), l.title || "", isStaff()).catch((e) => { throw e && e.notpdf ? "notpdf" : isOff() ? "off" : "dl"; });
+    const PJ = await import("./inkpdf.js"), lib = await PJ.lib(), { doc } = await PJ.open(bytes);
+    const AN = (t) => FOLD(t).replace(/[^a-z0-9]+/g, " ").trim();   // حروف وأرقام بس (النقاط والأسهم ما تفرّق)
+    const need = AN([it.n, it.i, ...Object.keys(it).filter((f) => !/^(id|t|pg|n|i|h|s)$/.test(f)).map((f) => tx(it[f]))].join(" ")), NW = new Set(need.split(" "));
+    const hitsOf = (tc) => tc.items.filter((x) => { const t = AN(x.str || ""); if (t.replace(/ /g, "").length < 10) return false; if (need.includes(t)) return true;
+      const w = t.split(" "); return w.length >= 5 && w.filter((y) => NW.has(y)).length / w.length >= 0.8; });   // 435 من 530 بطاقة بالملازم الحقيقية (فحص 30/12)
+    let n = Math.min(Math.max(+m[2] || 1, 1), doc.numPages), pg = await doc.getPage(n), tc = await pg.getTextContent(), H = hitsOf(tc);
+    if (!H.length) for (let j = 1; j <= doc.numPages; j++) {   // الرقم ما طابق (مثلاً شريحة بدل صفحة): نلگى الصفحة اللي بيها أسطر البطاقة
+      if (j === n) continue; const p2 = await doc.getPage(j), t2 = await p2.getTextContent(), h2 = hitsOf(t2);
+      if (h2.length > H.length) { n = j; pg = p2; tc = t2; H = h2; }
+    }
+    if (!box.isConnected) return;
+    const w = Math.min(box.clientWidth || 360, 900), v1 = pg.getViewport({ scale: 1 }), dpr = Math.min(2, devicePixelRatio || 1), vp = pg.getViewport({ scale: (w / v1.width) * dpr });
+    const cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", `صفحة ${n} من ${l.title || "الملزمة"}`);
+    await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    const g = cv.getContext("2d"); g.save(); g.globalCompositeOperation = "multiply"; g.fillStyle = "rgba(255,214,0,.5)";
+    H.forEach((x) => { const t = lib.Util.transform(vp.transform, x.transform), h = Math.hypot(t[2], t[3]); g.fillRect(t[4] - 2, t[5] - h * 1.05, x.width * vp.scale + 4, h * 1.3); });
+    g.restore(); try { doc.destroy(); } catch {}
+    box.innerHTML = ""; box.append(cv);
+    box.insertAdjacentHTML("beforeend", `<figcaption><span>📄 <bdi dir="ltr">${esc(l.title || "")}</bdi> · صفحة <bdi dir="ltr">${n}</bdi>${H.length ? " — الأصفر = أسطر البطاقة" : ""}</span><button type="button" class="btn sm ghost" data-pvo>افتح الملزمة على هالصفحة</button></figcaption>`);
+    const o = box.querySelector("[data-pvo]"); o._open = () => RD.openHandout(l, lk.url, lk.label || "", { subjName: D.subj || "", staff: isStaff(), page: n });
+    cv.onclick = o._open;
+  } catch (e) {
+    console.warn("pv", e);
+    say(e === "off" ? "📶 الصفحة تحتاج نت أول مرة بس — بعدها تبقى بتلفونك." : e === "notpdf" ? "هالملزمة مو ملف PDF — افتحها من «الملازم»." : "ما گدرت أجيب الصفحة هسة — جرّب بعد شوية.");
+  }
+}
+let LASTG = null;   // آخر شاشة انفتحت بـ goTo — «رجوع» من 🔎 يرجّعها
 function goTo(g, here = home) {
   const [k, a = ""] = String(g || "").split(":");
+  if (k !== "find") LASTG = [g, here];
   const okT = (x) => !!tOf(D, x);
   if (OLD[k]) return goTo(OLD[k] + (a ? `:${a}` : ""), here);
   if (ROOTS[k]) return tabGo(k);
@@ -657,7 +710,7 @@ function labPage(k, back = studyTab) {
       ${hubSecHas(k) ? STEP(`data-go="hub:${k}" id="pk-hub"`, "📌", "المهم للامتحان", hubSecSub(k)) : ""}
       ${STEP(`data-go="tk:${k}" id="pk-tk"`, "🎯", "اختبرني", tkSub(k, s), s.ns && s.ks === s.ns ? "✓" : "", nPq && !dPq ? "hot" : "")}
     </div>
-    <div class="pa-mini" aria-label="الملازم">${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span></div>
+    <div class="pa-mini" aria-label="الملازم">${(D.xf || []).filter((f) => f.pg && f.pg[k]).map((f) => `<button type="button" class="pk-c" data-xf="${esc(f.id)}" data-pg="${f.pg[k]}"${tcv("📄")}>${I.doc}<span>${esc(f.s || f.t)}</span></button>`).join("")}<span id="pk-ho" hidden></span>${PV() ? YT(t.n, true) : ""}</div>
     <div class="pa-pn">${i > 0 ? `<button type="button" class="pa-link" data-go="lab:${L[i - 1]}">→ ${LK(L[i - 1])}</button>` : "<span></span>"}${i < L.length - 1 ? `<button type="button" class="pa-link" data-go="lab:${L[i + 1]}">${LK(L[i + 1])} ←</button>` : ""}</div>`, back);
   bindGo(R, here); $$(".pa-pn [data-go]", R).forEach((b) => (b.onclick = () => { const kk = b.dataset.go.split(":")[1]; soon(kk) ? toast(soonT(kk)) : labPage(kk, back); }));
   const vn = VN;
@@ -691,7 +744,7 @@ function itemCard(it, n, u, noPq = false) {
     ${TH() ? "" : descBox(it)}
     ${FL().filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f], "px-ans")}</div>`).join("")}
     ${(it.q || []).map(([v, q, a, o]) => `<div class="pk-f pk-qa" data-f="${FC[v] || "q"}"><span dir="ltr">${esc(v)}</span><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr" class="px-ans">${esc(a)}</p>${o ? `<small class="pk-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</small>` : ""}</div>`).join("")}
-    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${AR(it.fx)}</p>` : ""}${it.pg ? `<p class="pk-pg" dir="ltr">📄 ${esc(it.pg)}</p>` : ""}
+    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${AR(it.fx)}</p>` : ""}${it.pg ? (PV() ? `<p class="pk-pg" dir="ltr"><button type="button" class="pk-pgb" data-pv aria-expanded="false" data-noeli>📄 ${esc(it.pg)}</button>${YT(it.n)}</p>` : `<p class="pk-pg" dir="ltr">📄 ${esc(it.pg)}</p>`) : ""}
     ${xsBox(it)}
     <div class="pk-ia"><button type="button" class="btn sm pk-u ${u ? "on" : ""}" data-u="${esc(it.id)}">${u ? "✓ فهمتها" : "فهمتها؟"}</button>${qsOf(D, it).length ? `<button type="button" class="btn sm ghost" data-go="item:${esc(it.id)}">تمرّن عليها</button>` : ""}${it._h && !noPq ? `<button type="button" class="btn sm ghost" data-go="pqi:${esc(it.id)}">أسئلتها السابقة (${it._h})</button>` : ""}</div></article>`;
 }
@@ -717,6 +770,9 @@ function findView(back = home) {
     <p class="muted small" id="pk-qn" aria-live="polite"></p><div class="px-lrn" id="pk-qr"></div>`, back);
   const inp = $("#pk-q", R), out = $("#pk-qr", R), nn = $("#pk-qn", R), x = st(D.id);
   const IX = D.items.map((it) => [it, FOLD(it.n), FOLD([it.i, ...FL().map(([f]) => tx(it[f])), ...(it.q || []).map((q) => `${q[1]} ${q[2]}`), topicOf(D, it).n].join(" "))]);
+  // 📋 الجداول (صف لكل نتيجة) و✍️ أسئلة السنوات — بس مادة هالخانة (حسن 30/12)
+  const TX = D.topics.flatMap((t) => (t.tb || []).flatMap((tb) => tb.r.map((r) => [t, tb, r, FOLD(`${tb.t} ${r.join(" ")}`)])));
+  const MX = MQ().map((q) => [q, FOLD(`${q.q} ${q.o.join(" ")}`)]);
   let tm = 0;
   const run = () => {
     const q = FOLD(inp.value.trim()); try { sessionStorage.setItem("mucom50.pxq", inp.value.trim()); } catch {}
@@ -725,7 +781,11 @@ function findView(back = home) {
     const hit = IX.map(([it, n, t]) => { if (!W.every((w) => n.includes(w) || t.includes(w))) return null; return [it, (n.startsWith(q) ? 4 : 0) + (n.includes(q) ? 3 : 0) + W.filter((w) => n.includes(w)).length + (it.s ? 0.5 : 0)]; })
       .filter(Boolean).sort((a, b) => b[1] - a[1] || labNo(D, a[0].t) - labNo(D, b[0].t));
     nn.textContent = hit.length ? `${TH() ? IN(hit.length) : `${hit.length} حالة`}${hit.length > 12 ? " — هذني أقرب 12" : ""}` : `ماكو ${TH() ? "بطاقة" : "حالة"} بهالكلمة — جرّب كلمة ثانية أو الاسم بالإنگليزي`;
-    out.innerHTML = hit.slice(0, 12).map(([it], i) => itemCard(it, `${LK(it.t)}`, !!x.u[it.id])).join("");
+    const th = TX.filter((r) => W.every((w) => r[3].includes(w))).slice(0, 8), mh = MX.filter((r) => W.every((w) => r[1].includes(w))).slice(0, 8);
+    if (!hit.length && (th.length || mh.length)) nn.textContent = "ماكو بطاقة بهالكلمة — بس لگيتها بالجداول أو الأسئلة تحت";
+    out.innerHTML = hit.slice(0, 12).map(([it], i) => itemCard(it, `${LK(it.t)}`, !!x.u[it.id])).join("")
+      + (th.length ? `<h3 class="pa-h"><span>📋 بالجداول</span><small>${th.length}</small></h3>${th.map(([t, tb, r]) => tableHTML({ ...tb, r: [r], t: `${tb.t} · ${t.n}` })).join("")}` : "")
+      + (mh.length ? `<h3 class="pa-h"><span>✍️ بأسئلة السنوات</span><small>${mh.length}</small></h3>${mh.map(([q]) => `<div class="pk-sec" dir="ltr"><p><b>${esc(q.q)}</b></p><p>✓ ${esc(q.o[q.a])}</p><p class="muted small" dir="rtl">${esc(LK(q.t))}${mqSrc(q) ? ` · 📜 ${esc(mqSrc(q))}` : ""}</p></div>`).join("")}` : "");
     bindFig(out); bindU(out); bindGo(out, () => findView(back));
   };
   inp.oninput = () => { clearTimeout(tm); tm = setTimeout(run, 160); };

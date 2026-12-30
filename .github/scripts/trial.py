@@ -2188,6 +2188,35 @@ def th_trial(d1, d2):
             "items": [{"id": f"{k}{n}", "t": t, "n": f"Trial drug {k}{n}", "i": f"Trial clue for {k}{n}.", "d": f"Trial definition {k}{n}.", "moa": f"Trial MoA {k}{n}.",
                        "u": [f"Trial use {k}{n} one", f"Trial use {k}{n} two"], "x": [f"Trial point {k}{n}"], "tr": f"Trial trap {k}{n}.", "pg": f"Trial p{n}"} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 5)]}
 
+@journey("pv", "📄 صفحة الملزمة جنب البطاقة + ▶️ يوتيوب + 🔎 بكل شريط (حسن 30/12، أصغر تجربة: الأمراض النظري): الزر تحت البطاقة ← رابط يوتيوب بحث بالمصطلح ← الصفحة تنفتح وتنسد ← زر يوتيوب للقسم ← 🔎 يدوّر بالبطاقات والجداول وأسئلة السنوات ← «رجوع» لنفس الشاشة")
+def j_pv(B, ctx):
+    t0 = datetime.now(BG); d1, d2 = t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")
+    p = Page(B, ctx); login(p, "student"); A = "#pxapp"
+    doc = th_trial(d1, d2); doc["id"] = "pv1"; doc["pv"] = 1
+    for it in doc["items"]:
+        if it["id"] == "a1": it["pg"] = "Trial alpha 1 · p 1"
+    seed(p, "qbank/_px_pv1", doc)
+    p.js("(async () => { (await import('/js/pathx.js')).open('pv1', 'learn:ta'); return 1; })()")
+    p.wait(f"document.querySelector('{A} .pk-it[data-id=\"a1\"]') || document.querySelector('{A} [data-p]')", 12, "الخانة ما انفتحت")
+    if p.count(f"{A} [data-p]"): p.click(f"{A} [data-p]", "الجدول"); p.pump(0.5); p.js("(async () => { (await import('/js/pathx.js')).open('pv1', 'learn:ta'); return 1; })()")
+    p.wait(f"document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-pgb')", 12, "زر صفحة الملزمة ما طلع تحت البطاقة")
+    h = p.js(f"(() => {{ const a = document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-yt'); return a ? a.href + '|' + a.target : ''; }})()") or ""
+    if "youtube.com/results?search_query=" not in h or not h.endswith("|_blank"): raise TrialError(f"رابط يوتيوب تحت البطاقة غلط: {h[:80]}")
+    p.js(f"document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-pg').scrollIntoView({{block: 'center'}}); 1"); p.pump(0.3); p.shot("pv_card")
+    p.click(f"{A} .pk-it[data-id=\"a1\"] .pk-pgb", "📄 الصفحة"); p.wait(f"document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-pv')", 6, "مكان الصفحة ما انفتح")
+    p.wait(f"!/دا أجيب/.test(document.querySelector('{A} .pk-pv').textContent)", 8, "الصفحة بقت «دا أجيب» (ولا رسالة)")
+    p.click(f"{A} .pk-it[data-id=\"a1\"] .pk-pgb", "📄 مرة ثانية"); p.pump(0.2)
+    if p.count(f"{A} .pk-pv"): raise TrialError("دوسة ثانية ما سدّت الصفحة")
+    # ▶️ للقسم كله بصفحة القسم
+    p.js("(async () => { (await import('/js/pathx.js')).open('pv1', 'lab:ta'); return 1; })()")
+    p.wait(f"document.querySelector('{A} .pa-mini .pk-yt')", 8, "زر «شروحات يوتيوب» ما طلع بصفحة القسم")
+    # 🔎 بكل شريط: يدوّر بالمادة (البطاقات + الجداول) و«رجوع» يرجّع لنفس الصفحة
+    p.click(f"{A} .pa-sr", "🔎"); p.wait("document.querySelector('#pk-q')", 6, "🔎 ما فتح البحث")
+    p.js("(() => { const i = document.querySelector('#pk-q'); i.value = 'Trial row'; i.dispatchEvent(new Event('input')); return 1; })()")
+    p.wait(f"[...document.querySelectorAll('{A} .pa-h')].some((h) => h.textContent.includes('بالجداول'))", 6, "البحث ما لگه الجدول"); p.shot("pv_find")
+    p.click(f"{A} .stn-back", "رجوع"); p.wait(f"document.querySelector('{A} .px-lh')", 6, "«رجوع» من البحث ما رجّع لصفحة القسم")
+    p.errors("صفحة الملزمة")
+
 @journey("pxth", "📚 المادة النظرية بوضع الامتحان (kind mcq): بطاقة الرئيسية باسم الخانة ← 🗓️ «شلون تريد تدرس؟» أول فتحة (جدولين + «أرتّب بنفسي»، ما تنعبر بلا اختيار) ← الخانة بأسماء الأقسام (ولا «Lab N» ولا «مختبر») والجاهزية بوزن البلو برنت ← «اليوم» من خطة المحتوى ← قسم بعده ما نزل = «🕓 ينزل قبل يومه» (ما ينفتح) ← اقرأ القسم: حقول المادة (القائمة نقاط) بلا الوصف ← «راجع» يفتح القسم اللي بعده ← «اختبر» بلا Short essay (MCQ 🕓) ← «امتحن»: التجريبي 🕓 والبلو برنت ← تبديل الجدول و«أرتّب بنفسي» ← قسم نازل نصّه (more) = ملاحظة مكان «خلصت قراءة»")
 def j_pxth(B, ctx):
     t0 = datetime.now(BG); d1, d2, d5 = (t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d"), (t0 + timedelta(days=5)).strftime("%Y-%m-%d"))
