@@ -4739,10 +4739,12 @@ html[data-skin=norvixo] .sn-pick{background:linear-gradient(transparent,var(--nv
 html[data-skin=norvixo] .sn-btn,html[data-skin=norvixo] .sn-send button{background:var(--nv-w);color:var(--nv)}
 
 /* ===================== 🎆 ألعاب نارية جماعية — ليلة رأس السنة (fireworks.js) ===================== */
-#sheet-root .sheet.nf-sheet{padding:0;overflow:hidden;background:#050816;height:100dvh;max-height:100dvh;border-radius:0;max-width:none}
+#sheet-root .sheet.nf-sheet,html[data-skin] #sheet-root .sheet.nf-sheet{padding:0;overflow:hidden;background:#050816;height:100dvh;max-height:100dvh;border-radius:0;max-width:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:759.9px){html[data-skin] #sheet-root .sheet.nf-sheet{inset-inline:0;bottom:0}}
+html.nf-on #app,html.nf-on #nf-pill,html.nf-on body::before,html.nf-on #sheet-root .scrim{visibility:hidden}   /* ⚡ ورا اللعبة ماكو شي ينرسم */
 #sheet-root .sheet.nf-sheet>.sheet-body{padding:0;height:100%}
 #sheet-root .sheet.nf-sheet>.sheet-x{z-index:8;top:calc(12px + var(--safe-t));background:rgba(255,255,255,.12);color:#fff}
-.nf-page{position:relative;width:100%;height:100%;overflow:hidden;background:#050816;color:#F6F1E8;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.nf-page{-webkit-touch-callout:none;position:relative;width:100%;height:100%;overflow:hidden;background:#050816;color:#F6F1E8;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .nf-bg,.nf-fx{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* 🏛️ الكلية بالليل: طبقات عمق (الألعاب ورا البناية وقدامها)، تتحرك بميلان التلفون */
 .nf-scene{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 1.4s ease}
@@ -4751,9 +4753,10 @@ html[data-skin=norvixo] .sn-btn,html[data-skin=norvixo] .sn-send button{backgrou
 .nf-l1>img,.nf-l2>img{position:absolute;inset:0;display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none}
 .nf-lit{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
 .nf-fx2{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:transform;pointer-events:none}
-.nf-side{position:absolute;display:none;background:center/100% 100% no-repeat;filter:blur(16px) brightness(.42) saturate(.8)}
+.nf-side{position:absolute;display:none}
+.nf-lit[hidden],.nf-l1>img[hidden],.nf-l2>img[hidden]{display:none}
+.nf-bk{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
 .nf-scene.wide .nf-side{display:block}
-.nf-scene.wide .nf-l1,.nf-scene.wide .nf-l2{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 .nf-hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding:calc(16px + var(--safe-t)) 16px calc(16px + var(--safe-b));text-align:center}
 .nf-tag{pointer-events:auto;font-size:.8rem;padding:6px 13px;border-radius:99px;background:rgba(255,255,255,.09);color:inherit;border:1px solid rgba(255,255,255,.1);max-width:calc(100% - 110px)}
 .nf-clock{margin-top:10px;display:grid;gap:2px;transition:opacity .4s}
@@ -4767,13 +4770,13 @@ html[data-skin=norvixo] .sn-btn,html[data-skin=norvixo] .sn-send button{backgrou
 .nf-bot{margin-top:auto;display:grid;justify-items:center;gap:8px}
 .nf-hint{font-size:.95rem;opacity:.85;transition:opacity .8s;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .nf-hint.off{opacity:0}
-.nf-cnt{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;padding:9px 16px;border-radius:99px;background:rgba(9,12,36,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);font-size:.92rem}
+.nf-cnt{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;padding:9px 16px;border-radius:99px;background:rgba(9,12,36,.82);border:1px solid rgba(255,255,255,.12);font-size:.92rem}
 .nf-cnt[hidden]{display:none}
 .nf-cnt b{color:#FFD978;font-variant-numeric:tabular-nums}
 .nf-cnt>small{flex-basis:100%;opacity:.7;font-size:.78rem}
 .nf-sep{opacity:.4}
 .nf-snd{position:absolute;z-index:8;top:calc(12px + var(--safe-t));inset-inline-start:14px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);font-size:1rem}
-.nf-intro{position:absolute;z-index:6;left:14px;right:14px;bottom:calc(16px + var(--safe-b));margin:0 auto;max-width:440px;max-height:calc(100% - 120px);overflow:auto;display:grid;gap:10px;justify-items:center;text-align:center;padding:20px 18px;border-radius:26px;background:rgba(10,14,42,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.nf-intro{position:absolute;z-index:6;left:14px;right:14px;bottom:calc(16px + var(--safe-b));margin:0 auto;max-width:440px;max-height:calc(100% - 120px);overflow:auto;display:grid;gap:10px;justify-items:center;text-align:center;padding:20px 18px;border-radius:26px;background:rgba(10,14,42,.93);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 60px rgba(0,0,0,.45)}
 .nf-intro[hidden]{display:none}
 .nf-i-ic{font-size:2.2rem;line-height:1}
 .nf-intro h2{font-size:1.25rem;line-height:1.35}
@@ -4800,6 +4803,43 @@ html[data-skin=norvixo] .sn-btn,html[data-skin=norvixo] .sn-send button{backgrou
 .nf-home small{opacity:.78;font-size:.8rem}
 .nf-home>em{font-style:normal;font-size:.8rem;font-weight:700;padding:6px 12px;border-radius:99px;background:#F3B83B;color:#2A1505;white-space:nowrap}
 .nf-home.live{animation:nfLive 2.4s ease-in-out infinite}
+/* ⏱️ عدّاد ليلة رأس السنة (حسن 31/12: «عداد واضح علمود الكل ينتبه اله») — كارت بالرئيسية + كبسولة بباقي الصفحات */
+#nf-slot{margin:12px 0}#nf-slot:empty{min-height:214px}
+.nf-hero{position:relative;overflow:hidden;display:block;width:100%;min-height:214px;margin:0;padding:13px 14px;border-radius:24px;text-align:center;color:#FFF6E2;background:#060818 url("img/fw/college-night-v2.webp") 50% 26%/cover no-repeat;border:1px solid rgba(255,214,120,.45);box-shadow:0 12px 30px -12px rgba(8,10,40,.6)}
+.nf-hero::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 70% at 18% 16%,rgba(255,110,130,.36),transparent 70%),radial-gradient(55% 60% at 84% 12%,rgba(110,180,255,.34),transparent 70%),linear-gradient(180deg,rgba(5,7,24,.72),rgba(5,7,24,.62) 55%,rgba(5,7,24,.9))}
+.nf-hero>*{position:relative}
+.nf-hero .nh-k{display:block;font-size:.95rem;font-weight:700;color:#FFE3A1}
+.nf-hero .nh-t{display:flex;justify-content:center;gap:8px;margin:8px 0 7px;direction:ltr}
+.nf-hero .nh-t span{flex:0 1 92px;min-width:0;padding:9px 4px 7px;border-radius:16px;background:rgba(6,9,32,.78);border:1px solid rgba(255,227,161,.3)}
+.nf-hero .nh-t b{display:block;font-size:clamp(2.1rem,11.5vw,3.3rem);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:#fff}
+.nf-hero .nh-t small{display:block;font-size:.76rem;color:#FFE3A1;margin-top:2px}
+.nf-hero .nh-b{display:block;font-size:clamp(1.7rem,8vw,2.5rem);font-weight:800;line-height:1.2;margin:8px 0;color:#FFE3A1}
+.nf-hero .nh-s{display:block;font-size:.86rem;line-height:1.55;color:#EFE9DA}
+.nf-hero .nh-c{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:7px;padding:0 24px;border-radius:99px;font-weight:800;font-size:1rem;color:#2A1505;background:linear-gradient(180deg,#FFE08A,#F3B83B)}
+.nf-hero.live{border-color:#FF9A6B}.nf-hero.live .nh-c{color:#fff;background:linear-gradient(180deg,#D93A2B,#B4221A)}
+#nf-pill{position:fixed;z-index:19;bottom:calc(92px + var(--safe-b));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;max-width:calc(100vw - 150px);padding:0 4px 0 6px;border-radius:99px;color:#FFF6E2;background:linear-gradient(135deg,#0B1030,#2B1D73);border:1px solid rgba(255,214,120,.6);box-shadow:0 10px 26px -8px rgba(8,10,40,.7)}
+#nf-pill[hidden],body.tab-study #nf-pill,body.study-on #nf-pill,body.pxapp-on #nf-pill,body.locked #nf-pill{display:none}
+#nf-pill .np-o{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 8px;font-size:.86rem;font-weight:700;color:inherit;white-space:nowrap}
+#nf-pill .np-o b{font-size:1.06rem;font-variant-numeric:tabular-nums;direction:ltr;color:#FFE3A1}
+#nf-pill .np-x{flex:none;width:34px;height:44px;color:#D9D3EE;font-size:.85rem}
+#nf-pill.live{background:linear-gradient(135deg,#A81F18,#7A1450)}
+/* داخل اللعبة: نوع الصاروخ، الشحن، هدف الدفعة */
+.nf-kinds{pointer-events:auto;display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:4px 6px;scrollbar-width:none;border-radius:99px;background:rgba(9,12,36,.7)}
+.nf-kinds::-webkit-scrollbar{display:none}
+.nf-kinds button{flex:none;width:42px;height:42px;border-radius:50%;font-size:1.25rem;line-height:1;color:#fff;background:rgba(255,255,255,.08)}
+.nf-kinds button.on{background:linear-gradient(180deg,#FFE08A,#F3B83B);box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.nf-chg{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;pointer-events:none;border:3px solid #FFE3A1;background:rgba(255,214,120,.22);animation:nfChg 1.4s ease-out both}
+@keyframes nfChg{from{transform:scale(.6);opacity:.5}to{transform:scale(4);opacity:1}}
+.nf-goal{flex-basis:100%;display:grid;gap:4px;min-width:min(250px,64vw)}
+.nf-goal i{display:block;height:7px;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.16);direction:rtl}.nf-goal i::after{content:"";display:block;height:100%;width:var(--p,0%);border-radius:9px;background:linear-gradient(90deg,#F3B83B,#FF7A6B);transition:width .8s}
+.nf-goal small{font-size:.8rem;color:#E9E3F6}
+.nf-cnt{border-radius:22px!important}
+.nf-hit{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:88%;font-size:clamp(1.3rem,6.4vw,2.3rem);font-weight:800;text-align:center;color:#FFE7A8;text-shadow:0 0 26px rgba(255,190,90,.8),0 2px 10px #000;pointer-events:none;animation:nfHit 3.6s ease-out both}
+@keyframes nfHit{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}12%,72%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-66%) scale(1)}}
+.nf-clock.last>b{font-size:clamp(4rem,24vw,8rem);color:#FFE3A1}
+@media (min-width:760px) and (min-height:700px){.nf-tag{font-size:1.05rem;padding:9px 18px}.nf-clock>small{font-size:1.2rem}.nf-clock>b{font-size:5.4rem}.nf-clock.last>b{font-size:9rem}.nf-hint{font-size:1.25rem}.nf-kinds button{width:58px;height:58px;font-size:1.7rem}.nf-cnt{font-size:1.25rem;padding:13px 24px}.nf-cnt>small,.nf-goal small{font-size:1rem}.nf-goal{min-width:360px}.nf-goal i{height:10px}.nf-intro{font-size:1.1rem;max-width:520px}.nf-snd{width:46px;height:46px;font-size:1.3rem}}
+@media (max-height:520px){.nf-clock>b{font-size:2rem}.nf-kinds button{width:38px;height:38px}}
+@media (prefers-reduced-motion:reduce){.nf-chg,.nf-hit{animation-duration:.01s;animation-delay:0s}.nf-hit{animation:none}}
 @keyframes nfLive{50%{box-shadow:0 0 0 4px rgba(255,214,120,.25),0 8px 26px rgba(11,16,48,.3)}}
 .xf-b.xf-fw{background:linear-gradient(135deg,rgba(29,20,80,.9),rgba(243,184,59,.22));border-color:rgba(255,214,120,.45)}
 .xf-b.xf-fw.live{animation:nfLive 2.4s ease-in-out infinite}

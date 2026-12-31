@@ -625,7 +625,11 @@ function moveHook() {
   if (h === "mucom50.github.io" || h === "127.0.0.1" ? !(m && m.on) : !/(^|\.)whitecoatclub\.org$|^localhost$/.test(h)) return;
   import("./move.js").then((M) => M.hook(m)).catch(() => {});
 }
+// 🎆 31/12 لحد 2 الظهر 1/1: عدّاد رأس السنة (بأول الرئيسية ليلتها بس — طلب حسن 31/12 — وكبسولة بباقي الصفحات)
+const nyNight = () => { const d = new Date(); return !S.guest && !!S.user && !ctlOff("fw") && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 14)); };
+function nyCount() { if (nyNight()) import("./fireworks.js").then((m) => { m.countdown(); return m.homeCard($("#view")); }).catch(() => { const s = $("#nf-slot"); if (s) s.remove(); }); }
 function renderTab() {
+  setTimeout(nyCount, 0);
   if (S.tab === "feed") { warm(); setTimeout(moveHook, 0); }
   document.body.className = document.body.className.replace(/\btab-\w+/g, "").trim() + " tab-" + S.tab;
   { const tm = document.getElementById("t-me"); if (tm) tm.classList.toggle("on", S.tab === "me"); }
@@ -779,7 +783,7 @@ function renderFeed() {
   S.arch = false; S.cat = "all"; S.q = ""; // كل مرة ترجع للرئيسية: التبليغات الحالية بس
   $("#view").innerHTML = `<section class="feed">
     ${S.guest ? `<div class="gh-hero sm"><span>👀 وضع الزائر</span><h2>تبليغات الدفعة 50</h2><p>تكدر تقرا التبليغات العامة بس. المحاضرات، بنك الأسئلة، الدرجات، المساعد الذكي وباقي المنصة خاصة بطلبة الدفعة.</p><button class="btn primary" id="gh-login">${icon.google} دخول طلبة الدفعة</button></div>` : `${ctlNote()}${greeting()}
-    ${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="pxcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div><div class="ns-i" id="newcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
+    ${nyNight() ? `<div id="nf-slot"></div>` : ""}${notifBanner()}<div class="now-strip" id="nowstrip" hidden><div class="ns-i" id="prcard"></div><div class="ns-i" id="pxcard"></div><div class="ns-i" id="hubcard"></div><div class="ns-i" id="semcard"></div><div class="ns-i" id="newcard"></div></div><div class="ns-dots" id="nsdots"></div>`}
     <div class="season" id="season"></div>
     <div id="annsec">
     <div class="feed-h"><h2 id="fh-t">📣 التبليغات</h2><span class="fh-r"><button class="fh-back" id="fh-back" type="button" hidden>› رجوع</button><button class="fh-q" id="fh-q" type="button" aria-label="ابحث بكل التبليغات">${icon.search}</button></span></div>
@@ -817,7 +821,6 @@ async function season(view) {
   if (my === SEASON) unhold(box, "season");
   if (my !== SEASON || S.guest || !box.isConnected) return;
   if (!ctlOff("santa")) import("./santa.js").then((m) => m.homeCard(view)).catch(() => {}); // بس وقت الفعالية
-  const d = new Date(); if (!ctlOff("fw") && ((d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1))) import("./fireworks.js").then((m) => m.homeCard(view)).catch(() => {}); // 31/12 لحد 2 الظهر 1/1
 }
 addEventListener("season", () => { const v = $("#view"); if (S.tab === "feed" && v && $(".feed #season", v)) season(v); }); // نص الليل، إعدادات الزينة، باب/كرة/Santa تغيّرت ← نعيد رسمه (صفر قراءات)
 // «مهم هسة»: البطاقات المؤقتة (امتحان، سمنار…) بشريط أفقي مدمج حتى التبليغات تطلع بالشاشة الأولى

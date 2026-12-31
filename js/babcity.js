@@ -107,7 +107,7 @@ function project(VP, p, w, h) {
 /* ---------- 🏙️ الواجهة: المدينة كطبقة فوك المنصة ---------- */
 let C = null;   // الحالة: { root, cv, sc, raf, ... }
 let WANT = false, DEAD = false, MOUNTING = null;   // المدينة مطلوبة هسة؟ انشالت وهي تتركّب؟ التركيب اللي ماشي
-const vis = () => C && C.on && !document.hidden;
+const vis = () => C && C.on && !document.hidden && !document.documentElement.classList.contains("nf-on");   // 🎆 ألعاب رأس السنة فوكاها ← المدينة توگف
 export function isOn() { return !!(C && C.on); }
 /**
  * يطلّع المدينة. ctx = { name, staff, hx, go(k), badge() }.

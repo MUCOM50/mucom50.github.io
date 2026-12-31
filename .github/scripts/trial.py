@@ -38,7 +38,7 @@ COVER = {
     "js/reader.js": "reader", "js/write.js": "write", "js/inklib.js": "write", "js/inkdb.js": "write", "js/inkgeo.js": "load", "js/inkpdf.js": "reader",
     "js/soundhq.js": "load", "js/soundscape.js": "load", "js/ambient.js": "load", "js/games.js": "load", "js/fun.js": "load", "js/react.js": "load",
     "js/rt.js": "load", "js/diag.js": "load", "js/overlay.js": "load", "js/annimg.js": "load", "js/santa.js": "xmas", "js/xmas.js": "xmas",
-    "js/xmas3d.js": "load", "js/xmasfun.js": "xmas", "js/xmasgames.js": "load", "js/fireworks.js": "xmas", "js/fwscene.js": "load",
+    "js/xmas3d.js": "load", "js/xmasfun.js": "xmas", "js/xmasgames.js": "load", "js/fireworks.js": "nye", "js/fwscene.js": "nye",
     "js/frame.js": "tabs", "js/boot-guard.js": "tabs", "hx/gate.js": "hx", "hx/app.js": "load",
     "js/decode.js": "decode",
     "brain/brain.js": "brain",
@@ -3353,12 +3353,55 @@ def j_xmas(B, ctx):
     ctl([]); p.wait("document.querySelector('#xm-card #xm-sn')", 10, "المفاتيح رجعت: الشارة لازم ترجع")
     # 🎆 ليلة 31/12: شارة «الليلة» على الكارت، وزر الألعاب أول بصفحة الأعياد
     p.clock(ms(datetime(Y, 12, 31, 20, 0, tzinfo=BG))); feed()
-    p.wait("(document.querySelector('#xm-card #xm-fw') || {}).innerText && document.querySelector('#xm-fw').innerText.includes('الليلة')", 10, "ليلة رأس السنة: شارة «🎆 الليلة» ما طلعت على كارت الأعياد")
+    p.wait("document.querySelectorAll('#nf-slot #nf-card [data-h]').length === 3 && document.querySelector('#season #xm-card')", 10, "ليلة رأس السنة: العدّاد الجبير ما طلع بأول الرئيسية ويا كارت الأعياد")
     if "باچر السنة الجديدة" not in (p.text("#xm-card .xm-mb") or ""): raise TrialError("سطر الكارت ليلة 31/12 لازم «باچر السنة الجديدة»")
     p.no_scroll("الرئيسية ليلة رأس السنة")
     p.click('#xm-open', "كارت الأعياد"); p.wait(HUB + " && (document.querySelector('#xm-page .xf-row') || {}).firstElementChild && document.querySelector('#xm-page .xf-row').firstElementChild.id === 'xf-fw'", 10, "ليلة رأس السنة: زر الألعاب لازم أول بصفحة الأعياد")
     p.shot("xmas_nye"); p.js("history.back(); 1"); p.wait("!document.querySelector('#xmhub')", 8, "صفحة الأعياد ما انسدت")
     p.errors("الأعياد بالرئيسية")
+
+@journey("nye", "🎆 ليلة رأس السنة (31/12): العدّاد الجبير بأول الرئيسية ← الكبسولة بباقي الصفحات (مو بالزون) ← اللعبة: لوحة خفيفة، نوع الصاروخ، الصاروخ الجبير، هدف الدفعة ← العد لحد 12 و«2027» ← الرئيسية ترجع، وتختفي 2 الظهر (تلفون وآيباد)")
+def j_nye(B, ctx):
+    now = datetime.now(BG); Y = now.year if now.month == 12 else now.year - 1
+    ms = lambda t: int(t.timestamp() * 1000); mid = ms(datetime(Y + 1, 1, 1, 0, 0, tzinfo=BG))
+    p = Page(B, ctx); p.clock(mid - 4 * 3600_000); login(p, "student")
+    p.js(f"(async () => {{ const m = await import('/js/rt.js'); await m.rt.patch('fw/{Y + 1}', {{ cfg: {{ on: true, start: {mid - 1800_000}, end: {mid + 1800_000}, by: 'x', at: 1 }} }}); return 1; }})()")
+    HT = "[...document.querySelectorAll('#nf-card [data-h]')].map((x) => x.textContent).join(':')"
+    def feed(): p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.wait("document.querySelector('#nf-slot #nf-card [data-h], #nf-slot #nf-card .nh-b')", 8, "عدّاد رأس السنة ما طلع بأول الرئيسية")
+    feed(); p.pump(1.2); t1 = p.js(HT)
+    if not t1.startswith("03:29:"): raise TrialError(f"العدّاد لازم 3 ساعات و29 دقيقة لحد 11:30: {t1}")
+    p.pump(1.3)
+    if p.js(HT) == t1: raise TrialError("العدّاد واگف")
+    if p.js("document.querySelector('#nf-card').getBoundingClientRect().bottom > innerHeight - 60"): raise TrialError("العدّاد مو بالشاشة الأولى")
+    p.no_scroll("الرئيسية ليلة رأس السنة"); p.shot("nye_home")
+    p.click('[data-tab="lectures"]'); view_ready(p, "المحاضرات"); p.wait("document.querySelector('#nf-pill') && !document.querySelector('#nf-pill').hidden && /3:2\\d:\\d\\d/.test(document.querySelector('#nf-pill').innerText)", 5, "كبسولة العد ما طلعت بالمحاضرات"); p.no_scroll("المحاضرات ويا الكبسولة")
+    p.click('[data-tab="study"]'); p.pump(1.2)
+    if p.js("!!(document.querySelector('#nf-pill') && document.querySelector('#nf-pill').offsetParent) || !!document.querySelector('#nf-pill')?.getClientRects().length"): raise TrialError("الكبسولة طلعت بالزون (لازم تركيز)")
+    # اللعبة وقتها
+    p.clock(mid - 600_000); feed(); p.wait("document.querySelector('#nf-card.live')", 6, "11:50: الكارت ما صار «بدت»")
+    p.click("#nf-card", "عدّاد رأس السنة"); p.wait("document.querySelector('.nf-scene.on') && document.documentElement.classList.contains('nf-on')", 15, "صفحة الألعاب ما انفتحت")
+    TAP = "((t, x, y) => document.querySelector('#nf-page').dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y })))"
+    p.click('#nf-kinds [data-k="heart"]', "نوع الصاروخ")
+    for i in range(3): p.js(f"{TAP}('pointerdown', {90 + i * 80}, 260); {TAP}('pointerup', {90 + i * 80}, 260); 1"); p.pump(.25)
+    p.js(f"{TAP}('pointerdown', 200, 240); 1"); p.pump(.7)
+    if not p.count(".nf-chg"): raise TrialError("الضغطة المطوّلة ما بيّنت الشحن")
+    p.js(f"{TAP}('pointerup', 200, 240); 1"); p.pump(1.3)
+    c = p.text("#nf-cnt") or ""
+    if "صواريخك: 5" not in c or "باقي" not in c: raise TrialError(f"3 ضغطات + مطوّلة (2) = 5، ويا هدف الدفعة: {c}")
+    p.shot("nye_live")
+    # آيباد: مجموع نقاط اللوحات إله سقف (چان 4.3 مليون لكل طبقة ← يعلّگ)
+    B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": 1024, "height": 1366, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(1.2)
+    px = p.js("[...document.querySelectorAll('.nf-fx, .nf-fx2')].map((c) => c.width * c.height)")
+    if max(px) > 1.3e6: raise TrialError(f"لوحة الآيباد ثقيلة: {px}")
+    if p.js("[...document.querySelectorAll('#nf-page, #nf-page *')].some((e) => /blur/.test(getComputedStyle(e).backdropFilter + getComputedStyle(e).filter)) || document.querySelector('.nf-page').getBoundingClientRect().height < innerHeight - 1"): raise TrialError("ضباب فوك السما المتحركة، أو الصفحة ما تملي الآيباد")
+    p.shot("nye_ipad"); B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": True}, p.sid)
+    p.clock(mid - 6_000); p.wait("/^[1-6]$/.test(document.querySelector('#nf-ten').textContent)", 6, "آخر 10 ثواني ما طلعت"); p.wait(f"document.querySelector('#nf-clock').innerText.includes('{Y + 1}') && document.querySelector('#nf-clock.ny')", 12, "الساعة 12: السنة الجديدة ما طلعت"); p.pump(4.5); p.shot("nye_midnight")
+    close_sheet(p); p.wait("!document.documentElement.classList.contains('nf-on') && getComputedStyle(document.querySelector('#app')).visibility === 'visible'", 5, "الرئيسية بقت مخفية بعد ما انسدت اللعبة")
+    feed()
+    if "سنة سعيدة" not in (p.text("#nf-card") or ""): raise TrialError("بعد 12: الكارت لازم «سنة سعيدة»")
+    p.clock(ms(datetime(Y + 1, 1, 1, 14, 5, tzinfo=BG))); p.click('[data-tab="info"]'); view_ready(p, "دراستي"); p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(1.5)
+    if p.count("#nf-card, #nf-pill, #nf-slot"): raise TrialError("1/1 بعد 2 الظهر: العدّاد لازم يختفي")
+    p.errors("ليلة رأس السنة")
 
 # ---------------- التشغيل ----------------
 def main():
