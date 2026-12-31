@@ -1185,21 +1185,22 @@ def j_whatsnew(B, ctx):
     tryit("eli", "document.querySelector('.rdl')", "«افتح دفتري»")
     p.js("(async () => { (await import('/js/reader.js')).back && 0; history.back(); return 1; })()"); p.pump(0.8)
     tryit("bab", "document.documentElement.dataset.skin === 'babylon' && document.querySelector('.bab-gate')", "«🏛️ ادخل بابل»")
-    p.click(".bab-gate .bg-skip", "«تخطّي»"); p.wait("!document.querySelector('.bab-gate')", 8, "«تخطّي» ما سكّر البوابة")   # (بـ WebGL أو بدونه)
+    if "bab" in live: p.click(".bab-gate .bg-skip", "«تخطّي»"); p.wait("!document.querySelector('.bab-gate')", 8, "«تخطّي» ما سكّر البوابة")   # (بـ WebGL أو بدونه) — وإذا الأداة عتقت ما تطلع البوابة
     tryit("bab2", "document.body.classList.contains('bab-city') && document.querySelectorAll('#bab-city .bc-pl').length >= 5", "«ادخل المدينة»")   # 🏛️ المدينة من «شنو الجديد» (الشكل بابل والبوابة انشافت اليوم)
-    p.click('#bab-city [data-bc="exit"]', "«رجوع للمنصة»"); p.wait("!document.body.classList.contains('bab-city')", 8, "«رجوع للمنصة» ما سدّ المدينة")
+    if "bab2" in live: p.click('#bab-city [data-bc="exit"]', "«رجوع للمنصة»"); p.wait("!document.body.classList.contains('bab-city')", 8, "«رجوع للمنصة» ما سدّ المدينة")
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     tryit("gls", "document.documentElement.dataset.skin === 'glass'", "«🫧 جرّب زجاج»"); p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     tryit("nvx", "document.documentElement.dataset.skin === 'norvixo' && document.querySelector('.nvx-intro')", "«🎞️ جرّب NORVIXO»")
     if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")
-    p.wait("!document.querySelector('.nvx-intro')", 8, "مقدمة NORVIXO ما انسدت")
+    if "nvx" in live: p.wait("!document.querySelector('.nvx-intro')", 8, "مقدمة NORVIXO ما انسدت")
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     tryit("rcl", "localStorage.getItem('mucom50.recall') === '1' && document.querySelector('[data-tab=\"qbank\"].on') && !document.querySelector('#sheet-root.open')", "«🧠 شغّلها وافتح البنك»")
     tryit("evb", "document.querySelector('#sheet-root.open .evb .evb-h')", "«🧵 افتح لوحة الأدلة»"); close_sheet(p)
     tryit("nvx2", "document.documentElement.dataset.skin === 'norvixo' && (document.querySelector('.nvx-intro') || document.querySelector('.nva'))", "«🗄️ ادخل الأرشيف»")
     if p.count(".nvx-intro .ni-skip"): p.click(".nvx-intro .ni-skip", "«تخطّي»")
-    p.wait("!document.querySelector('.nvx-intro') && document.querySelector('.nva.in')", 12, "«ادخل الأرشيف» ما فتح قاعة الأرشيف")
-    p.click('.nva [data-a="exit"]', "«رجوع للمنصة»"); p.wait("!document.querySelector('.nva')", 6, "الأرشيف ما انسد")
+    if "nvx2" in live:
+        p.wait("!document.querySelector('.nvx-intro') && document.querySelector('.nva.in')", 12, "«ادخل الأرشيف» ما فتح قاعة الأرشيف")
+        p.click('.nva [data-a="exit"]', "«رجوع للمنصة»"); p.wait("!document.querySelector('.nva')", 6, "الأرشيف ما انسد")
     p.js("(async () => { (await import('/js/skin.js')).setSkin('gold'); return 1; })()"); p.pump(0.4)
     # انشافت ← البطاقة ما ترجع
     p.click('[data-tab="feed"]'); view_ready(p, "الرئيسية"); p.pump(0.4)
@@ -1218,7 +1219,10 @@ def j_whatsnew(B, ctx):
     if p.count("#newcard .wn-card") or p.js("(async () => (await (await import('/js/whatsnew.js')).current()).length)()"): raise TrialError("«شنو الجديد» بقى بعد 15 يوم")
     p.errors("شنو الجديد (طالب)")
     # الكادر: أدواتهم فوك، و«📋 المراجعة» تنفتح
-    p2 = Page(B, B.new_ctx()); login(p2, "rep"); p2.clock(day)
+    p2 = Page(B, B.new_ctx()); login(p2, "rep")
+    # ساعة الكادر على يوم أحدث أداة للكادر (أدواتهم أقدم — والقائمة تعتق كل ما تنضاف أداة طلاب جديدة)
+    sl = p2.js("(async () => (await import('/js/whatsnew.js')).NEW.filter((x) => x.staff).map((x) => x.at).sort().pop())()") or last
+    y2, m2, d2 = map(int, sl.split("-")); p2.clock(int(datetime(y2, m2, d2, 10, 0, tzinfo=BG).timestamp() * 1000))
     p2.js("(async () => { (await import('/js/whatsnew.js')).open(); return 1; })()"); p2.wait("document.querySelectorAll('#sheet-root .wn-i.st').length >= 2", 8, "أدوات الكادر ما طلعت للممثل")
     p2.click('#sheet-root [data-go="s-rev"]', "«📋 المراجعة»"); p2.wait("document.querySelector('#sheet-root.open #rv')", 10, "«المراجعة» ما انفتحت من «شنو الجديد»")
     close_sheet(p2); p2.pump(0.3)   # 🎛️ المتحكم (حسن بس) ← يفتح الإدارة على «مساعد الإدارة»
