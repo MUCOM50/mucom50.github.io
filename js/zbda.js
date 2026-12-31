@@ -47,6 +47,15 @@ export const addTo = (row, D, it) => { if (it && !row.querySelector(":scope > .z
 const cardHTML = (D, it, x) => `<div class="zb-hd"><b class="zb-t">🧈 من الأخير</b><button type="button" class="zb-x" aria-label="سد الزبدة">✕</button></div>
     ${x.R.length ? `<ol class="zb-l">${x.R.map((r) => `<li><div><div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>${BADGE(r.h, r.n, D, r.qs)}</div></li>`).join("")}</ol>` : ""}
     <div class="zb-f"><span>الأسطر من البطاقة حرفياً. ابدي بيهن، والباقي بالبطاقة.</span>${flagHTML("eli", G(D), it.id, x.R.map((r) => r.t).join(" ‖ "))}</div>`;
+// 🎯 «أسئلة ممكنة من هالبطاقة» (حسن 31/12: «الزبدة يتفسخ لي الصفحة تفسيخ… شكو سؤال ممكن يجي من هاي الصفحة») — مكتوبة بالمحادثة بنمط أسئلة السنوات
+//   (qimport zq ← qbank/_eli_zq.px.<id>.<0-5>، نفس تقسيم eli3 shard)، جوابها سطر من البطاقة. م10: قراءة وحدة لكل جزء وبس إذا رقمه بـ eliq. ولا «راح تجي».
+const zsh = (k) => { let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) % 1000003; return h % 6; };   // = _sh بـ qimport.py
+const zqG = (D, it) => `zq.px.${D.id}.${zsh(it.id)}`;
+export const zqHas = (D, it) => !!(D && it && ver(zqG(D, it)));
+async function zqOf(D, it) { if (!zqHas(D, it)) return null; const d = await group(zqG(D, it)).catch(() => null), x = d && d.items && d.items[it.id];
+  return x && Array.isArray(x.qs) ? x.qs.filter((q) => q && q.q && Array.isArray(q.o) && q.o.length >= 2 && Number.isInteger(q.a) && q.o[q.a] != null) : null; }
+const ZQ = (it, qs) => { const L = linesOf(it);
+  return `<div class="zb-zq"><b class="zb-zt">🎯 أسئلة ممكنة من هالبطاقة</b><small class="zb-zn">من عندنا بنمط أسئلة السنوات، مو أسئلة سنوات — جرّب قبل لا تكشف</small><ol class="zb-qs" data-noeli>${qs.map((q) => `<li><p class="zb-qq" dir="ltr">${esc(q.q)}</p><ol class="zb-qo" dir="ltr" type="a">${q.o.map((o) => `<li>${esc(o)}</li>`).join("")}</ol><details class="zb-za"><summary>اكشف الجواب</summary><p class="zb-qa px-ans" dir="ltr">${"abcde"[q.a]}. ${esc(q.o[q.a])} ✓</p>${(L[(q.ln || 0) - 1] || [])[1] ? `<p class="zb-zl" dir="ltr">📄 ${RICH((L[q.ln - 1] || [])[1])}</p>` : ""}</details></li>`).join("")}</ol></div>`; };
 export async function toggle(b, D, it) {   // دوسة تفتح ودوسة تسد — والبطاقة تحتها تبقى مثل ما هي
   const art = b.closest("article"), h = art && art.querySelector(":scope > .eli-row"); if (!h || !it) return;
   const ex = art.querySelector(":scope > .zb"); if (ex) { ex.remove(); b = h.querySelector(".zb-go") || b; b.classList.remove("on"); b.setAttribute("aria-expanded", "false"); return; }
@@ -55,6 +64,9 @@ export async function toggle(b, D, it) {   // دوسة تفتح ودوسة تس�
   if (!peek(G(D))) { el.innerHTML = `<p class="eli-wait"><i></i><i></i><i></i><span>دا أجيبها…</span></p>`; await load(D); if (!el.isConnected) return; }
   const x = of(D, it);
   el.innerHTML = x ? cardHTML(D, it, x) : `<p class="zb-u">${peek(G(D)) ? "هاي البطاقة قصيرة — كلها زبدة 🙂" : "📶 الزبدة تحتاج نت أول مرة، وبعدها تبقى بتلفونك."}</p>`;
+  if (!x || !zqHas(D, it)) return;
+  const qs = await zqOf(D, it); if (!qs || !qs.length || !el.isConnected) return;
+  const f = el.querySelector(":scope > .zb-f"); (f || el).insertAdjacentHTML(f ? "beforebegin" : "beforeend", ZQ(it, qs));
 }
 // صفحة القسم: السطر ينقرا (أو ينضغط إذا «خبّي الأسطر»)، واسم البطاقة يفتحها
 export const list = (L, D = null) => `<ol class="zb-l zb-p">${L.map((r) => `<li><div><button type="button" class="zb-n" data-go="zi:${esc(r.it.id)}" dir="ltr">${esc(r.it.n)}</button>${r.n ? `<div class="zb-v px-ans" dir="ltr">${RICH(r.t)}</div>` : ""}${BADGE(r.h, r.n, D, r.qs)}</div></li>`).join("")}</ol>`;

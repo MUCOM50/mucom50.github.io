@@ -328,6 +328,29 @@ if isinstance(X3, dict):
         db.document("config/public").set({"eliq": eq}, merge=True)
         db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "x3_set", "target": _p3, "detail": f"🧒×3 ثلاث شروحات: {len(good)} فقرة", "at": firestore.SERVER_TIMESTAMP})
     print(f"🧒×3 ثلاث شروحات: {len(good)} فقرة انكتبت · {len(_I) - len(good)} ما عبرت الفحص")
+# 🎯 «أسئلة ممكنة من هالبطاقة» بالزبدة (📚 31/12، حسن: «الزبدة يتفسخ لي الصفحة… شكو سؤال ممكن يجي من هاي الصفحة») — مكتوبة بالمحادثة:
+#   zq = {px, items: {<بطاقة>: {qs: [{q, o[2–5], a, ln}]}}} ← qbank/_eli_zq.px.<px>.<0-5> (نفس _sh فوگ = zsh بـ js/zbda.js) دمج، ok = 1، ورقمه بـ config/public.eliq. السجل أرقام بس.
+ZQI = P.get("zq")
+if isinstance(ZQI, dict):
+    import re as _rq
+    _pq = str(ZQI.get("px") or ""); _IQ = ZQI.get("items") or {}
+    def _shq(k):
+        h = 0
+        for ch in str(k): h = (h * 31 + ord(ch)) % 1000003
+        return h % 6
+    _okq = lambda q: isinstance(q, dict) and isinstance(q.get("q"), str) and 0 < len(q["q"]) <= 1500 and isinstance(q.get("o"), list) and 2 <= len(q["o"]) <= 5 \
+        and all(isinstance(z, str) and 0 < len(z) <= 400 for z in q["o"]) and isinstance(q.get("a"), int) and 0 <= q["a"] < len(q["o"]) and isinstance(q.get("ln", 0), int) and 0 <= q.get("ln", 0) <= 99
+    goodq = {k: {"qs": [{"q": q["q"], "o": q["o"], "a": q["a"], "ln": q.get("ln", 0)} for q in v["qs"]], "m": "chat"} for k, v in _IQ.items()
+             if _rq.match(r"^[\w.-]{1,40}$", str(k)) and isinstance(v, dict) and isinstance(v.get("qs"), list) and 0 < len(v["qs"]) <= 8 and all(_okq(q) for q in v["qs"])} \
+        if _rq.match(r"^[a-z0-9]{2,12}$", _pq) and isinstance(_IQ, dict) and db.document(f"qbank/_px_{_pq}").get().exists else {}
+    if goodq:
+        vq, eqq = int(datetime.now(timezone.utc).timestamp() * 1000), {}
+        for sh in range(6):
+            ref = db.document(f"qbank/_eli_zq.px.{_pq}.{sh}"); cur = (ref.get().to_dict() or {}).get("items") or {}
+            cur.update({k: x for k, x in goodq.items() if _shq(k) == sh}); ref.set({"v": vq, "at": vq, "ok": 1, "items": cur}); eqq[f"zq~px~{_pq}~{sh}"] = vq
+        db.document("config/public").set({"eliq": eqq}, merge=True)
+        db.collection("audit").add({"actor": "system", "actorName": "📥 استيراد", "action": "zq_set", "target": _pq, "detail": f"🎯 أسئلة ممكنة بالزبدة: {sum(len(x['qs']) for x in goodq.values())} سؤال · {len(goodq)} بطاقة", "at": firestore.SERVER_TIMESTAMP})
+    print(f"🎯 أسئلة ممكنة بالزبدة: {len(goodq)} بطاقة انكتبت · {len(_IQ) - len(goodq)} ما عبرت الفحص")
 # 📚 ملف من الطلاب بخانة امتحان (حسن 18/12، tools/exam/xfile.py): xf = {px, id, t, s, by, k, n, np, v, pg{مختبر: صفحة}}
 #   الـ PDF مشفّر بالمستودع (__/c/xf/<id>.bin بمفتاح k) — المفتاح ينحفظ بالحزمة qbank/_px_<px>.xf (يقراها المقبولين بس). السجل العام أرقام بس.
 #   pxo = {px, crc: 0|1}: 🔒 الطالب يختار بأول فتحة: النظام الحالي لو القفل (js/pathx.js modeView)

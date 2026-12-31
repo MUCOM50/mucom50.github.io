@@ -2892,7 +2892,7 @@ def zb_trial():
         "a2": {"k": [k(4, "Trial use a2 two", 1)]}, "a3": {"z": "الـ Trial point a3 هو الأساس هنا.", "k": [k(0, "Trial drug a3", 3), k(1, "Trial definition a3.")]}, "b1": {"z": "الـ Trial MoA b1 أول شي.", "k": [k(2, "Trial MoA b1.")]}},
         "top": {"ta": [json.dumps(x) for x in (["a2", 4, "Trial use a2 two", 3], ["a1", 2, "Trial MoA a1."], ["a1", 6, "Changed line"], ["a4", 5, "Trial point a4"], ["a3", 0, "Trial drug a3", 2])], "tb": [json.dumps(["b1", 2, "Trial MoA b1."])]}}
     return D0, Z
-@journey("zbda", "🧈 «الزبدة» بوضع الامتحان النظري: مادة ما تجهّزت = لا زر ولا قراءة ← الزر بصف 🔊 🌐 🧒 وبطاقته تحته (360/390) ← جملة + أسطر من البطاقة حرفياً ويا «🔁 إجت بأسئلة السنوات»، والسطر اللي تبدّل ما يطلع ← دوسة ثانية تسد ← «خبّي الأجوبة» ← زبدة القسم: الأول اللي إجا، الإخفاء، اسم البطاقة يفتحها والرجوع لنفس المكان ← كل الأقسام مفتوحة (بلا قفل) وليلة الامتحان ← قراءة وحدة وبدون نت ← العملي ما بيه ← فحص الجملة (gist)")
+@journey("zbda", "🧈 «الزبدة» بوضع الامتحان النظري (+ 🎯 أسئلة ممكنة من البطاقة): مادة ما تجهّزت = لا زر ولا قراءة ← الزر بصف 🔊 🌐 🧒 وبطاقته تحته (360/390) ← جملة + أسطر من البطاقة حرفياً ويا «🔁 إجت بأسئلة السنوات»، والسطر اللي تبدّل ما يطلع ← دوسة ثانية تسد ← «خبّي الأجوبة» ← زبدة القسم: الأول اللي إجا، الإخفاء، اسم البطاقة يفتحها والرجوع لنفس المكان ← كل الأقسام مفتوحة (بلا قفل) وليلة الامتحان ← قراءة وحدة وبدون نت ← العملي ما بيه ← فحص الجملة (gist)")
 def j_zbda(B, ctx):
     A = "#pxapp"; D0, Z = zb_trial(); t0 = datetime.now(BG)
     def page(days):
@@ -2908,7 +2908,9 @@ def j_zbda(B, ctx):
     if p.js(f"!!document.querySelector('{A} .zb-go')") or rd(): raise TrialError(f"زر الزبدة أو قراءته طلعوا قبل ما تتجهّز المادة ({rd()})")
     go(p, "lab:ta"); p.wait(f"document.querySelector('{A} .pa-labh')", 8, "صفحة القسم"); 
     if p.js(f"!!document.querySelector('{A} #pk-hub') && document.querySelector('{A} #pk-hub').textContent.includes('الزبدة')"): raise TrialError("«زبدة القسم» طلعت قبل ما تتجهّز")
-    pub(p, {"eliq": {"zb~px~tz1": 5}}); n0 = len(p.ai_calls)
+    zs = (lambda k: __import__("functools").reduce(lambda h, ch: (h * 31 + ord(ch)) % 1000003, k, 0) % 6)("a1")
+    seed(p, f"qbank/_eli_zq.px.tz1.{zs}", {"v": 7, "ok": 1, "items": {"a1": {"qs": [{"q": "Trial possible question?", "o": ["Trial zq wrong", "Trial zq right", "Trial zq other"], "a": 1, "ln": 1}]}}})
+    pub(p, {"eliq": {"zb~px~tz1": 5, f"zq~px~tz1~{zs}": 7}}); n0 = len(p.ai_calls)
     go(p, "learn:ta"); p.wait(f"document.querySelector('{C('a1')} .zb-go')", 8, "زر 🧈 ما طلع بالبطاقة"); p.wait("window.__rd.some((x) => x.includes('_eli_zb.'))", 6, "الجاهز ما انقرا")
     for w in (360, 390):
         p.B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": H, "deviceScaleFactor": 2, "mobile": True}, p.sid); p.pump(0.25); p.no_scroll(f"زر 🧈 {w}px")
@@ -2923,7 +2925,9 @@ def j_zbda(B, ctx):
     # 🔁 السؤال نفسه تحت «إجت بأسئلة السنوات» (حسن 27/12): مسكّر أول، وينفتح بدوسة، حرفي ويا جوابه ومصدره (والسؤال اللي مو بالمحتوى ما يطلع)
     qd = p.js(f"(() => {{ const d = document.querySelectorAll('{C('a1')} .zb .zb-qd'); if (d.length !== 1 || d[0].open) return null; d[0].querySelector('summary').click(); return [d[0].open, d[0].querySelectorAll('.zb-qs > li').length, d[0].textContent, d[0].querySelectorAll('.zb-qo > li').length, d[0].querySelectorAll('.zb-qo > .zb-qa').length]; }})()")
     if not qd or not qd[0] or qd[1] != 1 or qd[3] < 2 or qd[4] != 1 or not all(w in qd[2] for w in ("Trial past question one?", "Trial right one ✓", "Trial exam Y", "شوف السؤال")): raise TrialError(f"السؤال تحت «إجت بأسئلة السنوات» ما طلع صح: {qd}")
-    p.no_scroll("بطاقة 🧈"); p.shot("zb_card"); p.click(C("a1") + " .zb-go", "🧈 يسد")
+    zq = p.js(f"(() => {{ const z = document.querySelector('{C('a1')} .zb .zb-zq'); if (!z) return null; const d = z.querySelector('.zb-za'); const hid = !d.open; d.querySelector('summary').click(); return [hid, z.querySelectorAll('.zb-qo > li').length, z.textContent, d.open]; }})()")
+    if not zq or not zq[0] or zq[1] != 3 or not zq[3] or not all(w in zq[2] for w in ("Trial possible question?", "b. Trial zq right ✓", "مو أسئلة سنوات")) or "راح تجي" in zq[2]: raise TrialError(f"🎯 «أسئلة ممكنة» بالزبدة ما طلعت صح (الجواب لازم يبقى مخفي لحد «اكشف»): {zq}")
+    p.no_scroll("بطاقة 🧈"); p.shot("zb_card"); p.js(f"document.querySelector('{C('a1')} .zb .zb-zq').scrollIntoView({{block: 'center'}})"); p.shot("zb_zq"); p.click(C("a1") + " .zb-go", "🧈 يسد")
     if p.js(f"!!document.querySelector('{C('a1')} .zb') || document.querySelector('{C('a1')} .zb-go').classList.contains('on')"): raise TrialError("الدوسة الثانية ما سدت الزبدة")
     p.click(C("a1") + " .zb-go", "🧈"); p.wait(f"(document.querySelector('{C('a1')} > .eli-row') || {{}}).nextElementSibling.classList.contains('zb')", 4, "بطاقة 🧈 مو تحت الصف"); p.click(C("a1") + " .zb-x", "✕")
     if p.js(f"!!document.querySelector('{C('a1')} .zb') || document.querySelector('{C('a1')} .zb-go').classList.contains('on')"): raise TrialError("✕ ما سد الزبدة")
