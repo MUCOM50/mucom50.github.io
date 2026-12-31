@@ -241,6 +241,19 @@ if PX:
             if "mcq" in doc and not (isinstance(doc["mcq"], list) and all(_okM(q) for q in doc["mcq"]) and len({q["id"] for q in doc["mcq"]}) == len(doc["mcq"])):
                 print("✍️ أسئلة MCQ مو سليمة — ما انكتبت (باقي الخانة انكتب)"); doc.pop("mcq")
             if "mcq" in doc: print(f"✍️ MCQ: {len(doc['mcq'])} سؤال")
+            # 🩺 الكيسات (📚 الدراسة 31/12، js/pathx.js CS): cs = {p: {قسم: [أرقام MCQ]}, L: [{id, t, s ≤1500, q: [{id, q, o[2–5], a, x?, nt[]?}] 1–5}]} ≤ 250 ألف حرف — اللي مو سليم ما ينكتب
+            CSX = PX.get("cs")
+            if CSX is not None:
+                _TK, _MI = {t["k"] for t in T}, {q["id"] for q in doc.get("mcq", [])}
+                _okQ = lambda q: isinstance(q, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(q.get("id") or "")) and _s(q.get("q"), 600) and q.get("q") and isinstance(q.get("o"), list) and 2 <= len(q["o"]) <= 5 \
+                    and all(_s(z, 300) and z for z in q["o"]) and isinstance(q.get("a"), int) and 0 <= q["a"] < len(q["o"]) and _s(q.get("x", ""), 600) and isinstance(q.get("nt", []), list) and len(q.get("nt", [])) <= 2 and all(_s(z, 500) for z in q.get("nt", []))
+                _ids = [q["id"] for c in (CSX.get("L") or []) if isinstance(c, dict) for q in (c.get("q") or []) if isinstance(q, dict)] if isinstance(CSX, dict) else []
+                ok = isinstance(CSX, dict) and isinstance(CSX.get("p", {}), dict) and all(k in _TK and isinstance(L, list) and all(i in _MI for i in L) for k, L in CSX.get("p", {}).items()) \
+                    and isinstance(CSX.get("L"), list) and 0 < len(CSX["L"]) <= 300 and all(isinstance(c, dict) and _re.match(r"^[a-z0-9]{1,8}$", str(c.get("id") or "")) and c.get("t") in _TK and _s(c.get("s"), 1500) and c.get("s")
+                        and isinstance(c.get("q"), list) and 1 <= len(c["q"]) <= 5 and all(_okQ(q) for q in c["q"]) for c in CSX["L"]) \
+                    and len(set(_ids)) == len(_ids) and not (set(_ids) & _MI) and len({c["id"] for c in CSX["L"]}) == len(CSX["L"]) and len(json.dumps(CSX, ensure_ascii=False)) <= 250000
+                if ok: doc["cs"] = {"p": CSX.get("p", {}), "L": CSX["L"]}; print(f"🩺 الكيسات: {len(CSX['L'])} كيس · {len(_ids)} سؤال · 🔁 {sum(len(x) for x in CSX.get('p', {}).values())} سنوات")
+                else: print("🩺 الكيسات مو سليمة — ما انكتبت (باقي الخانة انكتب)")
             # 📡 «رادار الامتحان» (📚 الدراسة 24/12): an = {v, ord[], src{}, n{}, sec{}, rep[], L[], C[], cq[]} — مراجع لأسطر البطاقات (رقم السطر + بدايته)
             #    وأرقام أسئلة الخانة بس (ولا نص سؤال ولا جواب)، ≤ 200 ألف حرف. اللي مو سليم ما ينكتب (الباقي يبقى)
             AN = PX.get("an")

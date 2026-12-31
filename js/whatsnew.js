@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "cs1", at: "2026-12-31", i: "🩺", t: "🩺 الكيسات — خانة الأمراض النظري",
+    d: "قسم لحاله بـ«اختبر»: كيسات (قصة مريض وأسئلتها) لكل المواضيع الـ11. كيسات السنوات بنصها أول، وبعدها 125 كيس من عندنا بنمط الامتحان — والجواب والشرح وسطر الملزمة بعد كل سؤال.",
+    b: "افتحها", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "pa1"); }, go: async () => { const m = await import("./pathx.js"); m.open("pa1", "cs"); } },
   { id: "gls", at: "2026-12-26", i: "🫧", t: "🫧 «زجاج» — شكل رابع للمنصة",
     d: "كل المنصة تصير زجاج بارز: البطاقات والأزرار والشريط السفلي والزون وخانة الامتحان و«دفتري»، بالنهاري والليلي. تختاره من زر الأشكال بالرئيسية أو بحسابك، وترجع لشكلك القديم بنفس الزر.",
     b: "جرّب «زجاج»", go: async () => (await import("./skin.js")).setSkin("glass") },

@@ -2367,6 +2367,34 @@ def j_pxmq(B, ctx):
     p.js("(async () => { (await import('/js/pathx.js')).close(); return 1; })()"); p.wait("!document.querySelector('#pxapp')", 6, "الخانة ما انسدت")
     p.errors("MCQ النظري")
 
+@journey("cases", "🩺 «الكيسات» (حسن 31/12): «اختبر» ← سطر الكيسات ← صفحتها: حسب القسم ← القسم: 🔁 كيسات السنوات + كيساتنا ← الكيس: القصة فوق السؤال، والجواب والشرح وسطر الملزمة بعد الاختيار، والغلط بدفتر أغلاطي بقصته")
+def j_cases(B, ctx):
+    t0 = datetime.now(BG); d1, d2 = t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")
+    p = Page(B, ctx); login(p, "student"); D0 = th_trial(d1, d2); A = "#pxapp"
+    D0["mcq"] = [{"id": "m1", "t": "ta", "q": "A trial patient has trial signs. Trial diagnosis?", "o": ["Trial past right", "Trial past wrong", "Trial other"], "a": 0, "src": "ty", "n": "1"}]
+    D0["mps"] = {"ty": {"n": "Trial file Y"}}
+    D0["cs"] = {"p": {"ta": ["m1"]}, "L": [{"id": "ta1", "t": "ta", "s": "Trial story: a trial patient with trial findings.", "q": [
+        {"id": "cta1a", "q": "Trial case question one?", "o": ["Trial case right", "Trial case wrong", "Trial case other"], "a": 0, "x": 'Handout: "Trial handout line"', "nt": ["🧠 ليش؟ Trial why"]},
+        {"id": "cta1b", "q": "Trial case question two?", "o": ["Trial two wrong", "Trial two right"], "a": 1}]}]}
+    seed(p, "qbank/_px_th1", D0)
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1'); return 1; })()"); p.wait(f"document.querySelector('{A} [data-p=\"pa\"]')", 12, "«شلون تريد تدرس؟» ما طلعت")
+    p.click(f'{A} [data-p="pa"]', "«Trial plan A»"); p.wait(f"document.querySelector('{A} .pa-mast')", 12, "الخانة ما انفتحت")
+    p.js("(async () => { (await import('/js/pathx.js')).open('th1', 'tk'); return 1; })()")
+    p.wait(f"document.querySelector('{A} [data-go=\"cs\"]')", 12, "سطر «🩺 الكيسات» ما طلع بـ«اختبر»")
+    p.click(f'{A} [data-go="cs"]', "«الكيسات»"); p.wait(f"document.querySelector('{A} [data-cs=\"ta\"]')", 8, "صفحة الكيسات ما بيها الأقسام")
+    if "مو أسئلة سنوات" not in p.text(A) or "راح تجي" in p.text(A): raise TrialError("صفحة الكيسات لازم تكتب «مو أسئلة سنوات» وبلا «راح تجي»")
+    p.shot("cs_home"); p.click(f'{A} .pa-row[data-cs="ta"]', "قسم Trial alpha")
+    p.wait(f"document.querySelector('{A} [data-go=\"csr:ta.p\"]') && document.querySelector('{A} [data-go=\"csr:ta.1\"]')", 8, "القسم ما بيه «كيسات السنوات» و«كيس 1»")
+    p.shot("cs_sec"); p.click(f'{A} [data-go="csr:ta.1"]', "كيس 1"); p.wait(f"document.querySelector('{A} .px-mq .pk-cs')", 8, "القصة ما طلعت فوق السؤال")
+    if "Trial story" not in p.text(f"{A} .pk-cs") or p.js(f"!!document.querySelector('{A} .qz-x')"): raise TrialError("القصة أو الجواب قبل الاختيار غلط")
+    p.js(f"[...document.querySelectorAll('{A} .qz-o')].find((b) => b.textContent.includes('Trial case wrong')).click(); 1")
+    p.wait(f"document.querySelector('{A} .qz-x')", 6, "الجواب ما بيّن بعد الاختيار")
+    if "Trial handout line" not in p.text(f"{A} .qz-x") or "Trial why" not in p.text(f"{A} .px-mq") or "Trial story" not in p.text(f"{A} .pk-cs"): raise TrialError("بعد الجواب: سطر الملزمة أو الشرح أو القصة ناقص")
+    p.shot("cs_q")
+    if not p.js("(async () => { const m = await import('/js/mistakes.js').catch(() => null); if (!m) return true; const L = (m.list ? await m.list() : []) || []; return !L.length || L.some((x) => String(x.q || '').includes('Trial story')); })()"): raise TrialError("الغلط بدفتر أغلاطي بلا قصته")
+    p.click(f"{A} #mq-n", "التالي"); p.wait(f"document.querySelector('{A} .pk-cs') && document.querySelector('{A} .qz-q').textContent.includes('two')", 6, "السؤال الثاني ما بيه القصة")
+
+
 @journey("radar", "📡 «رادار الامتحان» (النظري، أصغر تجربة: الأدوية): صف بالرئيسية و«ادرس» وصفحة القسم ← التقرير (الأولى مفتوحة + «جرّب أمثلتها») ← خريطة الحرارة (نقطة لكل امتحان، «ماكو دليل») ← صفحة المحاضرة: الخلاصة حرفياً من البطاقة (سطر تبدّل ما يطلع) ويا 🔁/🎯 وسببها، «خبّي الأسطر» ← زوايا السؤال (الخلية تفتح أسطر حقلها وأسئلتها و«حلّها») ← شلون انسألت (الجواب مغبّش) ← جولة المحاضرة (السنوات أول) ← المرشحات وجولتها ← رادار القسم ← القسم المقفول 🔒 (مثل الزبدة: مرشحاته وجولته ما تطلع) ← 360px بلا خروج عن الشاشة")
 def j_radar(B, ctx):
     t0 = datetime.now(BG); d1, d2, d5 = (t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d"), (t0 + timedelta(days=5)).strftime("%Y-%m-%d"))
