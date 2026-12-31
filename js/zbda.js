@@ -27,7 +27,7 @@ let MQ = null;
 const qsOf = (D, id, n) => { const x = ((peek(G(D)) || {}).items || {})[id], Q = (x && x.q) || {}; if (!MQ || MQ.D !== D) MQ = { D, m: new Map((D.mcq || []).map((q) => [String(q.id), q])) };
   return Object.keys(Q).filter((k) => Q[k] === n).map((k) => MQ.m.get(k)).filter(Boolean); };
 const srcN = (D, q) => ((D.mps || {})[q.src] || {}).n || "";
-const QS = (D, qs) => (qs && qs.length ? `<ol class="zb-qs" data-noeli>${qs.map((q) => `<li><p class="zb-qq" dir="ltr">${esc(q.q)}</p><p class="zb-qa px-ans" dir="ltr">✓ ${esc((q.o || [])[q.a] ?? "")}</p>${srcN(D, q) ? `<small>${esc(srcN(D, q))}</small>` : ""}</li>`).join("")}</ol>` : "");
+const QS = (D, qs) => (qs && qs.length ? `<ol class="zb-qs" data-noeli>${qs.map((q) => `<li><p class="zb-qq" dir="ltr">${esc(q.q)}</p><ol class="zb-qo" dir="ltr" type="a">${(q.o || []).map((o, i) => `<li${i === q.a ? ' class="zb-qa px-ans"' : ""}>${esc(o)}${i === q.a ? " ✓" : ""}</li>`).join("")}</ol>${srcN(D, q) ? `<small>${esc(srcN(D, q))}</small>` : ""}</li>`).join("")}</ol>` : "");
 export function of(D, it) {   // زبدة البطاقة (من اللي بالذاكرة)، أو null
   const d = peek(G(D)), x = d && d.items && d.items[it.id]; if (!x) return null;
   const R = rows(it, x.k).map((r) => ({ ...r, qs: qsOf(D, it.id, r.n) })); return R.length ? { R } : null;   // الجملة (z) ما تطلع — حسن 24/12: «ما يعجبني تداخل العربي والإنگليزي»
