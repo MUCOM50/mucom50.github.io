@@ -4836,8 +4836,17 @@ html.nf-on #app,html.nf-on #nf-pill,html.nf-on body::before,html.nf-on #sheet-ro
 .nf-cnt{border-radius:22px!important}
 .nf-hit{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:88%;font-size:clamp(1.3rem,6.4vw,2.3rem);font-weight:800;text-align:center;color:#FFE7A8;text-shadow:0 0 26px rgba(255,190,90,.8),0 2px 10px #000;pointer-events:none;animation:nfHit 3.6s ease-out both}
 @keyframes nfHit{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}12%,72%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-66%) scale(1)}}
+.nf-wv{margin-top:8px;padding:5px 13px;border-radius:99px;font-size:.88rem;font-weight:600;font-variant-numeric:tabular-nums;color:#EAF3FF;background:rgba(9,12,36,.72);border:1px solid rgba(140,190,255,.35)}.nf-wv[hidden],.nf-mem[hidden]{display:none}
+.nf-wv.on{color:#1B1030;background:linear-gradient(180deg,#FFE9A8,#F6C04A);border-color:transparent}
+.nf-hit.wv{top:40%}
+.nf-mem{pointer-events:auto;min-height:44px;padding:8px 20px;border-radius:99px;font-weight:700;font-size:1rem;color:#2A1505;background:linear-gradient(180deg,#FFE08A,#F3B83B)}
+.nf-btn.alt{color:#F6F1E8;background:rgba(255,255,255,.12);box-shadow:none}
+.nf-card{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(14px + var(--safe-t)) 18px calc(14px + var(--safe-b));background:#060918}
+.nf-card>img{flex:0 1 auto;min-height:0;max-width:100%;max-height:calc(100% - 130px);border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.nf-card>div{display:grid;gap:8px;width:100%;max-width:380px}
+@media (max-height:520px){.nf-card{flex-direction:row}.nf-card>img{max-height:100%}.nf-wv{margin-top:4px;font-size:.8rem;padding:3px 11px}}
 .nf-clock.last>b{font-size:clamp(4rem,24vw,8rem);color:#FFE3A1}
-@media (min-width:760px) and (min-height:700px){.nf-tag{font-size:1.05rem;padding:9px 18px}.nf-clock>small{font-size:1.2rem}.nf-clock>b{font-size:5.4rem}.nf-clock.last>b{font-size:9rem}.nf-hint{font-size:1.25rem}.nf-kinds button{width:58px;height:58px;font-size:1.7rem}.nf-cnt{font-size:1.25rem;padding:13px 24px}.nf-cnt>small,.nf-goal small{font-size:1rem}.nf-goal{min-width:360px}.nf-goal i{height:10px}.nf-intro{font-size:1.1rem;max-width:520px}.nf-snd{width:46px;height:46px;font-size:1.3rem}}
+@media (min-width:760px) and (min-height:700px){.nf-wv{font-size:1.2rem;padding:8px 20px}.nf-mem{font-size:1.25rem;padding:12px 28px}.nf-tag{font-size:1.05rem;padding:9px 18px}.nf-clock>small{font-size:1.2rem}.nf-clock>b{font-size:5.4rem}.nf-clock.last>b{font-size:9rem}.nf-hint{font-size:1.25rem}.nf-kinds button{width:58px;height:58px;font-size:1.7rem}.nf-cnt{font-size:1.25rem;padding:13px 24px}.nf-cnt>small,.nf-goal small{font-size:1rem}.nf-goal{min-width:360px}.nf-goal i{height:10px}.nf-intro{font-size:1.1rem;max-width:520px}.nf-snd{width:46px;height:46px;font-size:1.3rem}}
 @media (max-height:520px){.nf-clock>b{font-size:2rem}.nf-kinds button{width:38px;height:38px}}
 @media (prefers-reduced-motion:reduce){.nf-chg,.nf-hit{animation-duration:.01s;animation-delay:0s}.nf-hit{animation:none}}
 @keyframes nfLive{50%{box-shadow:0 0 0 4px rgba(255,214,120,.25),0 8px 26px rgba(11,16,48,.3)}}

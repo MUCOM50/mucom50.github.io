@@ -3360,7 +3360,7 @@ def j_xmas(B, ctx):
     p.shot("xmas_nye"); p.js("history.back(); 1"); p.wait("!document.querySelector('#xmhub')", 8, "صفحة الأعياد ما انسدت")
     p.errors("الأعياد بالرئيسية")
 
-@journey("nye", "🎆 ليلة رأس السنة (31/12): العدّاد الجبير بأول الرئيسية ← الكبسولة بباقي الصفحات (مو بالزون) ← اللعبة: لوحة خفيفة، نوع الصاروخ، الصاروخ الجبير، هدف الدفعة ← العد لحد 12 و«2027» ← الرئيسية ترجع، وتختفي 2 الظهر (تلفون وآيباد)")
+@journey("nye", "🎆 ليلة رأس السنة (31/12): العدّاد الجبير بأول الرئيسية ← الكبسولة بباقي الصفحات (مو بالزون) ← اللعبة: لوحة خفيفة، الموجة الجماعية، زحمة الدفعة، نوع الصاروخ، الصاروخ الجبير، هدف الدفعة ← العد لحد 12 و«2027» ← صورة الذكرى ← الرئيسية ترجع، وتختفي 2 الظهر (تلفون وآيباد)")
 def j_nye(B, ctx):
     now = datetime.now(BG); Y = now.year if now.month == 12 else now.year - 1
     ms = lambda t: int(t.timestamp() * 1000); mid = ms(datetime(Y + 1, 1, 1, 0, 0, tzinfo=BG))
@@ -3381,6 +3381,14 @@ def j_nye(B, ctx):
     p.clock(mid - 600_000); feed(); p.wait("document.querySelector('#nf-card.live')", 6, "11:50: الكارت ما صار «بدت»")
     p.click("#nf-card", "عدّاد رأس السنة"); p.wait("document.querySelector('.nf-scene.on') && document.documentElement.classList.contains('nf-on')", 15, "صفحة الألعاب ما انفتحت")
     TAP = "((t, x, y) => document.querySelector('#nf-page').dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y })))"
+    # 🌊 الموجة الجماعية: 11:50 = الحلقات (من الساعة بس)، وبعدها عدّ للموجة الجاية
+    p.wait("/موجة الحلقات .*هسة/.test(document.querySelector('#nf-wv.on')?.textContent || '') && document.querySelector('.nf-hit.wv')", 5, "11:50: موجة الحلقات ما بدت"); p.shot("nye_wave")
+    # 👥 الزحمة: مجموع الدفعة قفز 500 بالقراءة الجاية ← وصاروخ الطالب نفسه يبقى يطلع وينحسب
+    p.js(f"(async () => {{ const m = await import('/js/rt.js'); await m.rt.patch('fw/{Y + 1}', {{ s: {{ n: 480, p: 120 }} }}); return 1; }})()")
+    p.wait("/480/.test(document.querySelector('#nf-cnt').innerText)", 16, "مجموع الدفعة ما وصل")
+    p.js(f"(async () => {{ const m = await import('/js/rt.js'); await m.rt.patch('fw/{Y + 1}', {{ s: {{ n: 1080, p: 210 }} }}); return 1; }})()")
+    p.wait("/صرنا 200 طالب/.test(document.querySelector('.nf-hit')?.textContent || '')", 16, "«صرنا 200 طالب سوية» ما طلعت")
+    p.wait("/موجة الطقطقة .* بعد 4:\\d\\d/.test(document.querySelector('#nf-wv').textContent)", 20, "عدّ الموجة الجاية ما طلع")
     p.click('#nf-kinds [data-k="heart"]', "نوع الصاروخ")
     for i in range(3): p.js(f"{TAP}('pointerdown', {90 + i * 80}, 260); {TAP}('pointerup', {90 + i * 80}, 260); 1"); p.pump(.25)
     p.js(f"{TAP}('pointerdown', 200, 240); 1"); p.pump(.7)
@@ -3396,6 +3404,9 @@ def j_nye(B, ctx):
     if p.js("[...document.querySelectorAll('#nf-page, #nf-page *')].some((e) => /blur/.test(getComputedStyle(e).backdropFilter + getComputedStyle(e).filter)) || document.querySelector('.nf-page').getBoundingClientRect().height < innerHeight - 1"): raise TrialError("ضباب فوك السما المتحركة، أو الصفحة ما تملي الآيباد")
     p.shot("nye_ipad"); B.cdp.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": True}, p.sid)
     p.clock(mid - 6_000); p.wait("/^[1-6]$/.test(document.querySelector('#nf-ten').textContent)", 6, "آخر 10 ثواني ما طلعت"); p.wait(f"document.querySelector('#nf-clock').innerText.includes('{Y + 1}') && document.querySelector('#nf-clock.ny')", 12, "الساعة 12: السنة الجديدة ما طلعت"); p.pump(4.5); p.shot("nye_midnight")
+    # 📸 صورة الذكرى
+    p.clock(mid + 40_000); p.wait("document.querySelector('#nf-mem') && !document.querySelector('#nf-mem').hidden", 8, "زر صورة الذكرى ما طلع بعد 12"); p.click("#nf-mem", "صورة الذكرى")
+    p.wait("document.querySelector('.nf-card img')?.naturalWidth === 1080", 15, "صورة الذكرى ما انرسمت"); p.pump(.5); p.shot("nye_memory"); p.click(".nf-card [data-x]", "رجوع للسما"); p.wait("!document.querySelector('.nf-card')", 4, "صورة الذكرى ما انسدت")
     close_sheet(p); p.wait("!document.documentElement.classList.contains('nf-on') && getComputedStyle(document.querySelector('#app')).visibility === 'visible'", 5, "الرئيسية بقت مخفية بعد ما انسدت اللعبة")
     feed()
     if "سنة سعيدة" not in (p.text("#nf-card") or ""): raise TrialError("بعد 12: الكارت لازم «سنة سعيدة»")
