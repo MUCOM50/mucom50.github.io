@@ -3,6 +3,10 @@
 //    (app.js يكتب window.__mucomBoot أول ما كل ملفاته تنحمل — يعني إذا موجود، التطبيق شغال وما نتدخل)
 (function () {
   var KEY = "mucom50.heal", failed = false;
+  // 🔄 نسخة جديدة نازلة من قبل وتنتظر: تشتغل هسة قبل ما تنرسم الصفحة (كلها بالتلفون، فالتحميل سريع)
+  try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.getRegistration().then(function (r) {
+    if (!r || !r.waiting) return; navigator.serviceWorker.addEventListener("controllerchange", function () { location.reload(); }, { once: true }); r.waiting.postMessage("skip");
+  }).catch(function () {}); } catch (e) {}
   function booted() { return !!window.__mucomBoot; }
   function showBtn() {
     if (booted() || document.getElementById("boot-heal")) return;

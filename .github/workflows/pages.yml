@@ -57,6 +57,9 @@ jobs:
       # 📴 قائمة محتوى «الدراسة بدون نت» (صور العملي + الأصوات) — js/offline.js يقراها
       - run: python3 .github/scripts/offline_manifest.py .
         if: steps.fresh.outputs.ok == '1'
+      # ⚡ بصمات ملفات المنصة (فتح فوري — sw.js) + ملفات البداية تنزل سوا. لازم بعد كل شي يغيّر ملفات الموقع
+      - run: python3 .github/scripts/shell_manifest.py .
+        if: steps.fresh.outputs.ok == '1'
       # 📜 نتيجة فحص الدستور لهالنسخة ← لوحة «📜 الدستور» بالإدارة (__/constitution.json)
       - run: python3 .github/scripts/constitution.py . --report __/constitution.json || true
         if: steps.fresh.outputs.ok == '1'

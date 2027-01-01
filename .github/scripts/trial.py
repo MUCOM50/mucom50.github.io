@@ -11,7 +11,7 @@
 #             python3 .github/scripts/trial.py --only bank,ospe --shots /tmp/trial
 #
 #    ميزة جديدة؟ ضيف رحلتها هنا (J[...]) بنفس الـ commit، وكل ملف JS جديد لازم ينذكر بـ COVER (م21 يفحصها).
-import base64, functools, glob, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
+import base64, functools, glob, hashlib, http.server, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -674,6 +674,8 @@ def j_offline(B, ctx):
     p = Page(B, ctx); login(p, "student")
     p.js("(async () => { await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }); return 1; })()")
     p.wait("navigator.serviceWorker.controller", 40, "الـ service worker ما مسك الصفحة")
+    ok = p.js("(async () => { for (let i = 0; i < 60; i++) { for (const k of await caches.keys()) if (/^mucom50-v/.test(k) && await (await caches.open(k)).match('__man')) return 1; await new Promise((r) => setTimeout(r, 500)); } return 0; })()", 40)
+    if not ok: raise TrialError("النسخة ما انحفظت كاملة ومفحوصة بالتلفون (__man) — الفتح الفوري ما يشتغل")
     for _ in range(80):
         n = p.js("(async () => { const k = (await caches.keys()).find((x) => /^mucom50-v\\d+$/.test(x)); return k ? (await (await caches.open(k)).keys()).length : 0; })()")
         if n and n >= 100: break
@@ -3426,6 +3428,12 @@ def main():
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
         def end_headers(self): self.send_header("Cache-Control", "no-store"); super().end_headers()
+        def do_GET(self):   # ⚡ __/shell.json مثل المنشور (shell_manifest.py) — حتى رحلة offline تجرّب الفتح الفوري نفسه
+            if self.path.split("?")[0] != "/__/shell.json": return super().do_GET()
+            sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read(); L = json.loads("[" + re.search(r"const SHELL = \[(.*?)\];", sw, re.S).group(1).rstrip().rstrip(",") + "]")
+            fx = lambda u: (lambda f: f + "index.html" if not f or f.endswith("/") else f)(u.split("?")[0].removeprefix("./"))
+            b = json.dumps({"v": re.search(r'const CACHE = "([^"]+)"', sw).group(1), "f": {u: hashlib.sha256(open(os.path.join(ROOT, fx(u)), "rb").read()).hexdigest() for u in L}}).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     Hd = functools.partial(Q, directory=ROOT)
     http.server.ThreadingHTTPServer.allow_reuse_address = True
     box = {"srv": None}

@@ -60,7 +60,11 @@ class M:
         p = T.Page(self.B, self.ctx, fonts=False)
         self.B.cdp.call("Emulation.setCPUThrottlingRate", {"rate": self.cpu}, p.sid)
         if login:
-            T.login(p, "student"); p.js(PM); p.js(NET % self.net); p.pump(1.2)
+            for k in range(3):   # صفحة ثانية بنفس «التلفون»: الدور المحفوظ يطلع أول وبعده دور التجربة (ممثل) ← نعيد
+                try: T.login(p, "student"); break
+                except T.TrialError:
+                    if k == 2: raise
+            p.js(PM); p.js(NET % self.net); p.pump(1.2)
             try: p.js("(async () => { const ui = await import('/js/ui.js'); ui.closeSheet(); return 1; })()")
             except T.TrialError: pass
             p.pump(4)   # الطالب يشوف الرئيسية كم ثانية قبل ما يدوس (وقت الفراغ اللي تتجهّز بيه الملفات)

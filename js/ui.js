@@ -1,6 +1,6 @@
 // أدوات الواجهة المشتركة
-export const $ = (s, r = document) => r.querySelector(s);
-export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const $ = (s, r = document) => (r ? r.querySelector(s) : null); // r فارغ = الشاشة انسدت قبل ما يكمل الشغل اللي وراها (أخطاء التلفونات 1/1)
+export const $$ = (s, r = document) => (r ? [...r.querySelectorAll(s)] : []);
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const linkify = (t) => esc(t).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, "<br>");
 

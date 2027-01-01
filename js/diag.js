@@ -20,7 +20,7 @@ function ua() {
 // سطر من الـ stack يخص ملفاتنا بس
 function where(err, file, line, col) {
   const s = (err && err.stack) || "";
-  const m = s.match(/\/(js\/[\w-]+\.js|[\w-]+\.js):(\d+):(\d+)/);
+  const L = [...s.matchAll(/\/(js\/[\w-]+\.js|[\w-]+\.js):(\d+):(\d+)/g)], m = L.find((x) => x[1] !== "js/ui.js") || L[0]; // منو نادى أداة ui.js = مكان الخلل الحقيقي
   if (m) return `${m[1]}:${m[2]}`;
   return file ? `${String(file).split("/").slice(-2).join("/")}:${line || 0}` : "";
 }

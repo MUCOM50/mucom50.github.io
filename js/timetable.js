@@ -10,11 +10,10 @@ const LEC_NAME = { ادوية: "أدوية", امراض: "أمراض", طفيل�
 const DAY = 864e5;
 
 let T = null;
-export async function loadTT() {
-  if (T) return T;
-  try { T = await (await fetch("data/timetable.json", { cache: "no-cache" })).json(); } catch { T = null; }
-  return T;
-}
+// طلب واحد بس حتى لو 13 بطاقة بالرئيسية تريده بنفس اللحظة (1/1/2027: چان كل وحدة تنزّله لحالها)
+const FLY = {};
+const one = (f) => FLY[f] || (FLY[f] = fetch(f, { cache: "no-cache" }).then((r) => r.json()).catch(() => null).finally(() => { delete FLY[f]; }));
+export async function loadTT() { return T || (T = await one("data/timetable.json")); }
 // المجموعة النظرية من الكروب العملي: A1–A3 ← A1 نظري، A4–A6 ← A2 نظري (ونفسها لـ B)
 export const theoryOf = (sub) => (sub ? sub[0] + (+sub.slice(1) <= 3 ? "1" : "2") : "");
 const theoryMembers = (th) => { const n = th[1] === "1" ? [1, 2, 3] : [4, 5, 6]; return n.map((x) => th[0] + x).join("+"); };
@@ -155,7 +154,7 @@ export async function ttContext() {
 // امتحانات الأسبوع الكامل تصير بوقت مختبر الطالب: نحسب يومه وساعته من الجدول
 let X = null, X0 = null, XS = "";
 export async function loadExams() {
-  if (!X0) { try { X0 = await (await fetch("data/exams.json", { cache: "no-cache" })).json(); } catch { X0 = null; } }
+  if (!X0) X0 = await one("data/exams.json");
   if (!X0) return (X = null);
   // 🎛️ تعديلات «المتحكم» (config/public.exo) فوك الجدول الرسمي — صفر قراءات (config/public محمّلة من البداية)
   const exo = (S.pub && Array.isArray(S.pub.exo) && S.pub.exo) || [], sig = JSON.stringify(exo);

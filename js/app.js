@@ -28,11 +28,26 @@ window.__mucomBoot = 1; // 🛟 كل ملفات التطبيق انحملت وا
 // فتح من تطبيق الأندرويد (?src=apk&v=رقم النسخة): نحفظها وننظّف الرابط
 try { const q = new URLSearchParams(location.search); if (q.get("src") === "apk") { localStorage.setItem("mucom50.apk", q.get("v") || "1"); q.delete("src"); q.delete("v"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); } } catch {}
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; });
+// 🔄 النسخة الجديدة تنزل بالخلفية، وتشتغل إذا الطالب بعده ما دوس شي، أو من يطلع من المنصة وماكو شي مفتوح (امتحان، دراسة، دفتر، نافذة) — وإلا بالفتحة الجاية (boot-guard.js)
+let touched = false; for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { touched = true; }, { capture: true, once: true });
+const calm = () => !touched || (document.hidden && S.tab !== "study" && !document.querySelector("#pxapp, #study, #nf-page, .rdl:not([hidden]), #sheet-root.open, .pxh") && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ""));
+function watchUpdate(r) {
+  const go = () => { if (r.waiting && navigator.serviceWorker.controller && calm()) r.waiting.postMessage("skip"); };
+  const on = (w) => w && w.addEventListener("statechange", () => { if (w.state === "installed") go(); });
+  on(r.installing); r.addEventListener("updatefound", () => on(r.installing)); document.addEventListener("visibilitychange", go); go();
+}
+// زر التحديث: ننتظر النسخة الجديدة إذا موجودة (لحد 15 ثانية) ونشغّلها
+async function takeUpdate() {
+  const r = S.swReg || (await navigator.serviceWorker.getRegistration()); if (!r) return; await r.update();
+  const w = r.installing || r.waiting; if (!w) return;
+  if (w.state === "installing") await Promise.race([new Promise((ok) => w.addEventListener("statechange", ok, { once: true })), new Promise((ok) => setTimeout(ok, 15e3))]);
+  if (r.waiting) { r.waiting.postMessage("skip"); await new Promise((ok) => setTimeout(ok, 1500)); }
+}
 function registerSW() {
   if (!("serviceWorker" in navigator) || DEMO) return;
   // نمرر إعدادات Firebase للـ service worker حتى يستقبل الإشعارات والتطبيق مسدود
   const q = new URLSearchParams({ apiKey: CONFIG.apiKey, projectId: CONFIG.projectId, messagingSenderId: CONFIG.messagingSenderId || "", appId: CONFIG.appId });
-  navigator.serviceWorker.register("sw.js?" + q.toString(), { updateViaCache: "none" }).then((r) => { S.swReg = r; r.update().catch(() => {}); }).catch(() => {});
+  navigator.serviceWorker.register("sw.js?" + q.toString(), { updateViaCache: "none" }).then((r) => { S.swReg = r; watchUpdate(r); r.update().catch(() => {}); }).catch(() => {});
   // من تنزل نسخة جديدة: الصفحة تتحدث وحدها مرة وحدة
   const had = !!navigator.serviceWorker.controller; let done = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !done) { done = true; location.reload(); } });
@@ -486,7 +501,7 @@ function bindShell() {
     const b = $("#t-ref"); b.classList.add("spin");
     // نمسح كاش المحتوى ونتأكد من آخر نسخة للمنصة، بعدين نعيد التحميل
     try { Object.keys(localStorage).filter((k) => /^mucom50\.(c|uc|rc|my)\./.test(k)).forEach((k) => localStorage.removeItem(k)); } catch {}
-    try { const r = S.swReg || (await navigator.serviceWorker.getRegistration()); if (r) await r.update(); } catch {}
+    try { await takeUpdate(); } catch {}
     setTimeout(() => location.reload(), 250);
   };
   const fab = $("#fab"); if (fab) fab.onclick = () => openCompose();

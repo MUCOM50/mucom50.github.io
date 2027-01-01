@@ -101,9 +101,15 @@ async function firebaseApi(firebaseConfig, opts = {}) {
   // 🔐 الجلسة بـ localStorage أولاً، وبعدها IndexedDB: لما ذاكرة التلفون تضيق المتصفح يمسح IndexedDB (وتطلع الجلسة وياه)
   // بس localStorage ما ينمسح. Firebase ينقل الجلسة الموجودة وحده من IndexedDB أول مرة — محد يطلع من حسابه.
   let auth = null;
+  // ⚡ الفتح السريع (1/1/2027): الطالب داخل من قبل وماكو رجعة من Google بالنص ← بلا RES بالبداية. وياه المكتبة بالتلفونات تنزّل ملفات Google
+  //    (apis.google.com + __/auth/iframe) وتنتظرها بكل فتحة قبل ما تكول «هذا الطالب داخل». ينعطى بس لمن يدخل أو يطلب إذن.
+  const RES = A.browserPopupRedirectResolver, AK = `${firebaseConfig.apiKey}:[DEFAULT]`;
+  const saved = (() => { try { const x = JSON.parse(localStorage.getItem("firebase:authUser:" + AK) || "null"); return x && x.uid && x.stsTokenManager && x.stsTokenManager.refreshToken ? x : null; } catch { return null; } })();
+  const back = (() => { try { return !!(sessionStorage.getItem("firebase:pendingRedirect:" + AK) || sessionStorage.getItem("firebase:redirectUser:" + AK) || sessionStorage.getItem("mucom50.gwant")); } catch { return true; } })();
+  const quick = !!(saved && !saved._redirectEventId && !back && !linGet());
   const per = [A.browserLocalPersistence, A.indexedDBLocalPersistence, A.browserSessionPersistence];
   if (A.initializeAuth && A.browserPopupRedirectResolver && per.every(Boolean)) {
-    try { auth = A.initializeAuth(app, { persistence: per, popupRedirectResolver: A.browserPopupRedirectResolver }); } catch (e) { console.warn("auth init", e); }
+    try { auth = A.initializeAuth(app, { persistence: per, ...(quick ? {} : { popupRedirectResolver: RES }) }); } catch (e) { console.warn("auth init", e); }
   }
   if (!auth) auth = A.getAuth(app); // الافتراضي (IndexedDB أولاً) — نفس السابق
   // Hx50 يستعمل ذاكرة مؤقتة بس، حتى ما يتزاحم ويا المنصة على قاعدة بيانات المتصفح (IndexedDB) ويعلّگها
@@ -114,7 +120,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
   // إذا الدخول بنفس الصفحة رجع بخطأ: نبيّنه للطالب بدل ما يرجع للصفحة الأولى بصمت
   // 📎 رجعنا من Google بعد إذن إضافي (مثل Drive للملفات): نحفظ التوكن بالجلسة (ساعة) — بدون ما نلمس الدخول نفسه
   const gWant = () => { try { const w = JSON.parse(sessionStorage.getItem("mucom50.gwant") || "null"); sessionStorage.removeItem("mucom50.gwant"); return w; } catch { return null; } };
-  A.getRedirectResult(auth).then((r) => {
+  if (!quick) A.getRedirectResult(auth).then((r) => {
     const w = gWant(); if (!w || !r || r.operationType !== "reauthenticate" || Date.now() - (w.at || 0) > 10 * 6e4) return; // بس رجعة إذن Drive (مو دخول عادي)
     const c = A.GoogleAuthProvider.credentialFromResult(r);
     if (c && c.accessToken) try { sessionStorage.setItem("mucom50.gtok.me", JSON.stringify({ t: c.accessToken, exp: Date.now() + 55 * 6e4, uid: r.user.uid, scope: w.scope })); } catch {}
@@ -162,6 +168,11 @@ async function firebaseApi(firebaseConfig, opts = {}) {
     demo: false,
     onAuth(cb) {
       let first = true;
+      // ⚡ الحساب المحفوظ بالتلفون ينفتح فوراً (إذا ملفه محفوظ هم)، والمكتبة تتأكد منه من السيرفر بالخلفية:
+      //    نفسه ← ما يصير شي · الجلسة ملغية ← صفحة الدخول. القراءات تنتظر التأكيد وحدها (Firestore ينطر أول رمز)
+      let early = null;
+      try { if (quick && localStorage.getItem("mucom50.prof." + saved.uid)) early = saved.uid; } catch {}
+      if (early) queueMicrotask(() => cb({ uid: saved.uid, email: saved.email || null, displayName: saved.displayName || null }));
       return A.onAuthStateChanged(auth, (u) => {
         const l = linGet();
         if (l) {
@@ -171,6 +182,7 @@ async function firebaseApi(firebaseConfig, opts = {}) {
           else if (s > 600) linSet(null);
         }
         first = false;
+        const same = !!(u && early === u.uid); early = null; if (same) return;
         cb(u ? { uid: u.uid, email: u.email, displayName: u.displayName } : null);
       });
     },
@@ -180,28 +192,29 @@ async function firebaseApi(firebaseConfig, opts = {}) {
       // بالتلفون وبالتطبيق المثبّت: الدخول بنفس الصفحة (redirect). النافذة المنبثقة تفتح Google بتبويب ثاني،
       // ولمّا Google يرجّع لـ mucom50.github.io/__/auth/handler أندرويد يفتحه داخل التطبيق المثبّت (نافذة غير النافذة اللي بدت)
       // فتطلع «missing initial state». ملفات الدخول على نفس نطاقنا، فالـ redirect يشتغل بكل المتصفحات (آيفون وأندرويد).
-      if (redirectFirst(firebaseConfig)) return A.signInWithRedirect(auth, provider);
-      try { await A.signInWithPopup(auth, provider); }
+      if (redirectFirst(firebaseConfig)) return A.signInWithRedirect(auth, provider, RES);
+      try { await A.signInWithPopup(auth, provider, RES); }
       catch (e) {
         const c = (e && e.code) || "";
-        if (/popup-blocked|operation-not-supported|web-storage/.test(c)) { linSet({ t: Date.now(), m: "redirect" }); await A.signInWithRedirect(auth, provider); }
+        if (/popup-blocked|operation-not-supported|web-storage/.test(c)) { linSet({ t: Date.now(), m: "redirect" }); await A.signInWithRedirect(auth, provider, RES); }
         else if (!/popup-closed|cancelled-popup/.test(c)) { linSet(null); diagNote(`login:popup ${c || (e && e.message) || "x"}`.slice(0, 120)); throw e; }
         else linSet(null);
       }
     },
     signOut() { sessMark(false); return A.signOut(auth); },
-    idToken() { return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("auth")); },
+    async idToken() { if (!auth.currentUser && auth.authStateReady) await auth.authStateReady(); return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("auth")); },
     // صلاحية إضافية (مثل رفع الملفات على Drive) بنفس حساب الدخول — ترجّع access token لساعة.
     // بالتلفون والتطبيق المثبّت: نفس الصفحة تروح لـ Google وترجع (نفس سبب الدخول)، فترجع null والتوكن يوصل بـ getRedirectResult فوك
     async googleToken(scope) {
+      if (!auth.currentUser && auth.authStateReady) await auth.authStateReady();
       const p = new A.GoogleAuthProvider(); p.addScope(scope);
       p.setCustomParameters({ login_hint: auth.currentUser && auth.currentUser.email || "" });
       if (redirectFirst(firebaseConfig)) {
         try { sessionStorage.setItem("mucom50.gwant", JSON.stringify({ scope, at: Date.now() })); } catch {}
-        await A.reauthenticateWithRedirect(auth.currentUser, p);
+        await A.reauthenticateWithRedirect(auth.currentUser, p, RES);
         return null;
       }
-      const r = await A.reauthenticateWithPopup(auth.currentUser, p);
+      const r = await A.reauthenticateWithPopup(auth.currentUser, p, RES);
       const c = A.GoogleAuthProvider.credentialFromResult(r); return c && c.accessToken;
     },
     // إذا السيرفر ما رد (ضغط/حصة يومية خلصت/نت ضعيف) نرجع آخر نسخة محفوظة بالتلفون بدل ما الصفحة تطيح

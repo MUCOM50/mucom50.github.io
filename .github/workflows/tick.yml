@@ -1,0 +1,31 @@
+# ⏰ ساعة المنصة (1/1/2027): مواعيد GitHub صارت تتأخر 6–9 ساعات (تذكير الامتحانات، نسخة التبليغات، الإشعارات، الجزيرة، الصحة)
+#   هذا يشتغل ~5:40 ساعة ويشغّل كل أتمتة بوقتها إذا آخر تشغيلة إلها صارت أقدم من حدها، وبالأخير يشغّل نفسه من جديد. الـ cron احتياط بس.
+#   بلا أسرار وبلا checkout ولا كود من برّا: صلاحيته «تشغيل workflows» وبس.
+name: tick
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/tick.yml"]
+permissions: {}
+concurrency: { group: tick, cancel-in-progress: false }
+jobs:
+  clock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          age() { t=$(gh api "repos/$R/actions/workflows/$1.yml/runs?per_page=1" -q '.workflow_runs[0].created_at // empty') || return 1; [ -z "$t" ] && { echo 99999; return; }; echo $(( ($(date -u +%s) - $(date -u -d "$t" +%s)) / 60 )); }
+          end=$(( $(date +%s) + 340 * 60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            for x in push:14 anns:28 auto:28 isle:28 health:58 ops-watch:118 fun-sync:178; do
+              w=${x%%:*}; m=${x##*:}; a=$(age "$w") || continue
+              if [ "$a" -ge "$m" ]; then gh api -X POST "repos/$R/actions/workflows/$w.yml/dispatches" -f ref=main && echo "$(date -u +%H:%M) $w (آخر مرة قبل $a د)" || true; fi
+            done
+            sleep 300
+          done
+          gh api -X POST "repos/$R/actions/workflows/tick.yml/dispatches" -f ref=main
