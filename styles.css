@@ -6463,6 +6463,13 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
 .pxapp .pk-pg{margin:6px 0 0;font-size:.74rem;color:var(--muted);text-align:left}.pxapp .pa-cta:disabled{opacity:.6;cursor:default}
 /* 📄 صفحة الملزمة جنب البطاقة + ▶️ يوتيوب (حسن 30/12 — أصغر تجربة: الأمراض النظري) */
 .pxapp .pk-pg{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+/* 🖼️ صور الشرح جنب البطاقة (مقصوصة من صفحة الملزمة بالتلفون — pathx.js figsOf) */
+.pxapp .pk-fg{margin:8px 0 2px}
+.pxapp .pk-fgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;direction:ltr}
+.pxapp .pk-fgi{display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;max-height:280px;min-height:64px;cursor:zoom-in}
+.pxapp .pk-fgi img{width:100%;height:100%;max-height:280px;object-fit:contain;display:block}
+.pxapp .pk-fgs:has(>.pk-fgi:only-child){grid-template-columns:minmax(0,520px);justify-content:center}
+.pxapp .pk-fgc{margin:5px 0 0;font-size:.7rem;color:var(--muted);text-align:center}
 .pxapp .pk-pgb,.pxapp .pk-pg .pk-yt{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:.74rem;font-weight:700;text-decoration:none;cursor:pointer}
 .pxapp .pk-pgb[aria-expanded=true]{background:color-mix(in srgb,var(--pa-acc) 14%,var(--card));border-color:var(--pa-acc)}
 .pxapp .pk-pv{margin:8px 0 2px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--solid,var(--card))}

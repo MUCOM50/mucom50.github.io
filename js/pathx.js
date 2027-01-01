@@ -311,7 +311,7 @@ function shell() {
   APP.setAttribute("role", "dialog"); APP.setAttribute("aria-modal", "true"); APP.setAttribute("aria-label", "خانة امتحان الأمراض العملي");
   APP.innerHTML = `<main class="stn pxk pa-main" id="pxk"></main>
     <nav class="pa-tabs" aria-label="أقسام الخانة">${TABS.map(([k, t]) => `<button type="button" data-pt="${k}">${I[k]}<span>${t}</span></button>`).join("")}</nav>`;
-  document.body.appendChild(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
+  document.body.appendChild(APP); figWatch(APP); document.body.classList.add("pxapp-on", "locked"); document.documentElement.classList.add("locked");
   R = $("#pxk", APP);
   R.addEventListener("click", (e) => { const a = e.target.closest(".px-hide .px-ans"); if (a) a.classList.toggle("px-show"); const xb = e.target.closest("[data-xf]"); if (xb && D) { const f = (D.xf || []).find((x) => x.id === xb.dataset.xf); if (f) openXF(f, +xb.dataset.pg || 0); } const zg = e.target.closest(".zb-go, .zb-x"); if (zg && D) { const ar = zg.closest("[data-id]"); if (ar) ZB.toggle(zg, D, byId(D, ar.dataset.id)); } if (e.target.closest(".pa-x")) closeApp(); const pvb = e.target.closest(".pk-pgb"); if (pvb && D) pagePv(pvb); const pvo = e.target.closest("[data-pvo]"); if (pvo && pvo._open) pvo._open(); if (e.target.closest(".pk-yt")) toast("▶️ يوتيوب — إذا يختلف ويا الملزمة، الملزمة أصح"); if (e.target.closest(".pa-sr")) { const c = CUR || {}, L = LASTG; findView(c.root ? () => tabGo(c.root) : L ? () => goTo(L[0], L[1]) : home); } if (e.target.closest(".pa-np")) pad(); if (e.target.closest(".pa-fs")) FS.toggle(APP, { pen: pad }); });   // «خبّي الأجوبة»: تضغط الجواب يبين
   R.addEventListener("scroll", () => { if (APP) APP.classList.toggle("scrolled", R.scrollTop > 6); }, { passive: true });
@@ -333,7 +333,7 @@ function reg() { OV = onBack; overlay(OV); }
 function closeApp() { if (!APP) return; if (OV) { CLOSING = true; ovBack(OV); } else teardown(); }
 export function close() { closeApp(); }
 function teardown() {
-  CLOSING = false; OV = null; stopT(); VN++; CUR = null; STK = []; SPK.stop(); NP.hide(); PT.stop();
+  CLOSING = false; OV = null; stopT(); VN++; CUR = null; STK = []; SPK.stop(); NP.hide(); PT.stop(); figStop();
   const a = APP; APP = null; R = null;
   document.body.classList.remove("pxapp-on");
   if (!document.querySelector("#sheet-root.open")) { document.body.classList.remove("locked"); if (!document.body.classList.contains("study-on")) document.documentElement.classList.remove("locked"); }
@@ -428,6 +428,13 @@ async function lecOfPg(k, lab) {
   const P = L.filter((l) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(`${l.section || ""} ${l.title || ""}`)), C = P.length ? P : L;
   return C.find((l) => l.number === n) || C[n - 1] || C[0];
 }
+// أسطر البطاقة بنص الصفحة (pdf.js): نصها حرفياً أو 80% من كلماته بالبطاقة — 435 من 530 بطاقة بالملازم الحقيقية (فحص 30/12)
+const ANW = (t) => FOLD(t).replace(/[^a-z0-9]+/g, " ").trim();   // حروف وأرقام بس (النقاط والأسهم ما تفرّق)
+function hitsFor(it) {
+  const need = ANW([it.n, it.i, ...Object.keys(it).filter((f) => !/^(id|t|pg|n|i|h|s)$/.test(f)).map((f) => tx(it[f]))].join(" ")), NW = new Set(need.split(" "));
+  return (tc) => tc.items.filter((x) => { const t = ANW(x.str || ""); if (t.replace(/ /g, "").length < 10) return false; if (need.includes(t)) return true;
+    const w = t.split(" "); return w.length >= 5 && w.filter((y) => NW.has(y)).length / w.length >= 0.8; });
+}
 async function pagePv(b) {
   const card = b.closest("[data-id]"), it = card && byId(D, card.dataset.id), row = b.closest(".pk-pg"); if (!it || !row) return;
   const ex = row.nextElementSibling; if (ex && ex.classList.contains("pk-pv")) { ex.remove(); b.setAttribute("aria-expanded", "false"); return; }
@@ -441,10 +448,7 @@ async function pagePv(b) {
     if (!lk) return say("هالملزمة مو ملف PDF — افتحها من «الملازم».");
     const bytes = await RD.handoutBytes(RD.driveId(lk.url), l.title || "", isStaff()).catch((e) => { throw e && e.notpdf ? "notpdf" : isOff() ? "off" : "dl"; });
     const PJ = await import("./inkpdf.js"), lib = await PJ.lib(), { doc } = await PJ.open(bytes);
-    const AN = (t) => FOLD(t).replace(/[^a-z0-9]+/g, " ").trim();   // حروف وأرقام بس (النقاط والأسهم ما تفرّق)
-    const need = AN([it.n, it.i, ...Object.keys(it).filter((f) => !/^(id|t|pg|n|i|h|s)$/.test(f)).map((f) => tx(it[f]))].join(" ")), NW = new Set(need.split(" "));
-    const hitsOf = (tc) => tc.items.filter((x) => { const t = AN(x.str || ""); if (t.replace(/ /g, "").length < 10) return false; if (need.includes(t)) return true;
-      const w = t.split(" "); return w.length >= 5 && w.filter((y) => NW.has(y)).length / w.length >= 0.8; });   // 435 من 530 بطاقة بالملازم الحقيقية (فحص 30/12)
+    const hitsOf = hitsFor(it);
     let n = Math.min(Math.max(+m[2] || 1, 1), doc.numPages), pg = await doc.getPage(n), tc = await pg.getTextContent(), H = hitsOf(tc);
     if (!H.length) for (let j = 1; j <= doc.numPages; j++) {   // الرقم ما طابق (مثلاً شريحة بدل صفحة): نلگى الصفحة اللي بيها أسطر البطاقة
       if (j === n) continue; const p2 = await doc.getPage(j), t2 = await p2.getTextContent(), h2 = hitsOf(t2);
@@ -466,6 +470,127 @@ async function pagePv(b) {
     say(e === "off" ? "📶 الصفحة تحتاج نت أول مرة بس — بعدها تبقى بتلفونك." : e === "notpdf" ? "هالملزمة مو ملف PDF — افتحها من «الملازم»." : "ما گدرت أجيب الصفحة هسة — جرّب بعد شوية.");
   }
 }
+/* ---------- 🖼️ صور الشرح جنب البطاقة (حسن 1/1: «قص الصور اللي تخص الشرح والصقها قربه لكل المواضيع») — ويا 📄 الصفحة (PV) ----------
+   الصور تنقص بالتلفون من صفحة الملزمة نفسها (pdf.js: مكان كل صورة بالصفحة ← نرسم الصفحة ونقص المستطيل) — ولا صورة بالمستودع، ولا قراءة، ولا ذكاء اصطناعي.
+   الخلفية اللي تغطي الصفحة والأيقونات الصغيرة تنشال. الناتج ينحفظ بالتلفون (IndexedDB mucom50-figs) فالمرة الجاية فوري وبلا نت.
+   تنزل الملزمة وحدها إذا ما نازلة (مرة وحدة، نفس «دفتري») — بس «توفير البيانات» أو بلا نت = ولا تنزيل. */
+const FGV = 1;   // غيّره إذا تغيّر القص (ينعاد وحده)
+let FGDB = null, FGSRC = null;   // FGSRC: رحلة fig بـ trial.py تعطي ملف تجربة بدل الملزمة
+const fgdb = () => FGDB || (FGDB = new Promise((res, rej) => { const r = indexedDB.open("mucom50-figs", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => res(r.result); r.onerror = () => { FGDB = null; rej(r.error); }; }));
+const fgGet = (k) => fgdb().then((d) => new Promise((res) => { const q = d.transaction("f").objectStore("f").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); })).catch(() => undefined);
+const fgPut = (k, v) => fgdb().then((d) => new Promise((res) => { const t = d.transaction("f", "readwrite"); t.objectStore("f").put(v, k); t.oncomplete = t.onerror = () => res(); })).catch(() => {});
+const FGDOC = new Map();   // الملزمة مفتوحة بالجلسة (آخر 2 بس) + نص صفحاتها
+async function fgDoc(fid, bytes) {
+  if (FGDOC.has(fid)) { const v = FGDOC.get(fid); FGDOC.delete(fid); FGDOC.set(fid, v); return v; }
+  const v = (async () => { const PJ = await import("./inkpdf.js"), lib = await PJ.lib(), { doc } = await PJ.open(bytes); return { doc, lib, tc: new Map() }; })();
+  FGDOC.set(fid, v); v.catch(() => FGDOC.delete(fid));
+  while (FGDOC.size > 2) { const [k, o] = FGDOC.entries().next().value; FGDOC.delete(k); o.then((x) => { try { x.doc.destroy(); } catch {} }).catch(() => {}); }
+  return v;
+}
+const fgText = async (F, n) => { if (!F.tc.has(n)) F.tc.set(n, F.doc.getPage(n).then((p) => p.getTextContent())); return F.tc.get(n); };
+// مكان كل صورة بالصفحة (بنقاط الصفحة، الأصل فوگ-يسار) — من أوامر الرسم
+async function fgRaw(pg, lib) {
+  const vp = pg.getViewport({ scale: 1 }), ol = await pg.getOperatorList(), O = lib.OPS, st = [], out = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  const IMG = new Set([O.paintImageXObject, O.paintInlineImageXObject, O.paintImageXObjectRepeat, O.paintImageMaskXObject].filter((x) => x != null));
+  ol.fnArray.forEach((fn, i) => { const a = ol.argsArray[i] || [];
+    if (fn === O.save) st.push(m); else if (fn === O.restore) m = st.pop() || m; else if (fn === O.transform) m = lib.Util.transform(m, a);
+    else if (fn === O.paintFormXObjectBegin) { st.push(m); if (a[0] && a[0].length === 6) m = lib.Util.transform(m, a[0]); } else if (fn === O.paintFormXObjectEnd) m = st.pop() || m;
+    else if (IMG.has(fn)) { const t = lib.Util.transform(vp.transform, m), X = [t[4], t[4] + t[0], t[4] + t[2], t[4] + t[0] + t[2]], Y = [t[5], t[5] + t[1], t[5] + t[3], t[5] + t[1] + t[3]];
+      const b = [Math.max(0, Math.min(...X)), Math.max(0, Math.min(...Y)), Math.min(vp.width, Math.max(...X)), Math.min(vp.height, Math.max(...Y))];
+      b.px = a[1] && a[2] ? `${a[1]}x${a[2]}` : a[0] && a[0].width ? `${a[0].width}x${a[0].height}` : "?";
+      b.sig = `${b.px}|${Math.round((b[2] - b[0]) / 16)}x${Math.round((b[3] - b[1]) / 16)}`; out.push(b); }
+  });
+  return { vp, out };
+}
+// زخرفة الملزمة (شعار، صورة تتكرر بكل الشرايح): نفس الصورة بنفس الحجم بـ 3 صفحات أو أكثر من 16 صفحة موزّعة
+const fgDec = (F) => F.dec || (F.dec = (async () => {
+  const N = F.doc.numPages, S = N <= 16 ? [...Array(N)].map((_, i) => i + 1) : [...Array(16)].map((_, i) => 1 + Math.round((i * (N - 1)) / 15)), c = new Map();
+  for (const n of S) { const { out } = await fgRaw(await F.doc.getPage(n), F.lib); new Set(out.map((b) => b.sig)).forEach((x) => c.set(x, (c.get(x) || 0) + 1)); }
+  return new Set([...c].filter(([, k]) => k >= 3).map(([x]) => x));
+})());
+async function fgBoxes(pg, F, tc) {
+  const { vp, out } = await fgRaw(pg, F.lib), DEC = await fgDec(F), W = vp.width, H = vp.height, A = W * H, ar = (b) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+  const rep = new Map(); out.forEach((b) => rep.set(b.px, (rep.get(b.px) || 0) + 1));
+  const T = ((tc && tc.items) || []).filter((x) => (x.str || "").trim()).map((x) => { const t = F.lib.Util.transform(vp.transform, x.transform), h = Math.hypot(t[2], t[3]); return [t[4], t[5] - h, t[4] + x.width, t[5]]; });
+  const txt = (b) => T.reduce((s, t) => s + ar([Math.max(b[0], t[0]), Math.max(b[1], t[1]), Math.min(b[2], t[2]), Math.min(b[3], t[3])]), 0) / ar(b);
+  let B = out.filter((b) => { const a = ar(b) / A;
+    return a >= 0.015 && a <= 0.62 && b[2] - b[0] >= 48 && b[3] - b[1] >= 36   // بلا خلفية الصفحة ولا أيقونات
+      && !DEC.has(b.sig) && rep.get(b.px) < 3   // بلا زخرفة (تتكرر بالملزمة أو بنفس الصفحة — خلفيات المربعات)
+      && txt(b) < 0.12   // مو مربع كلام (الكلام فوگ الصورة يغطي أكثر من 12%)
+      && !(a < 0.05 && b[3] < 0.3 * H && (b[0] < 0.15 * W || b[2] > 0.85 * W)); });   // شعار بزاوية الشريحة
+  // صورة مقطّعة قطع (أو صورتين فوگ بعض): نلمّها
+  for (let go = true; go; ) { go = false;
+    for (let i = 0; i < B.length && !go; i++) for (let j = i + 1; j < B.length && !go; j++) { const a = B[i], b = B[j], I = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+      if (ar(I) >= 0.5 * Math.min(ar(a), ar(b))) { B[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; B.splice(j, 1); go = true; } } }
+  return { vp, B: B.sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, 4) };
+}
+// الصور من بايتات ملزمة: الصفحة n (وإذا أسطر البطاقة مو بيها نلگى صفحتها) ← [{b: Blob, w, h}]
+async function fgFrom(fid, bytes, n0, hitsOf) {
+  const F = await fgDoc(fid, bytes), N = F.doc.numPages;
+  let n = Math.min(Math.max(+n0 || 1, 1), N);
+  if (hitsOf && !hitsOf(await fgText(F, n)).length) { let best = 0;
+    for (let j = 1; j <= N; j++) { if (j === n) continue; const h = hitsOf(await fgText(F, j)).length; if (h > best) { best = h; n = j; } } }
+  if (n === 1 && N > 3) return { n, f: [] };   // شريحة العنوان: شعارات مو شرح
+  const pg = await F.doc.getPage(n), { B } = await fgBoxes(pg, F, await fgText(F, n));
+  if (!B.length) return { n, f: [] };
+  const k = Math.min(3, Math.max(1.25, 760 / Math.max(...B.map((b) => b[2] - b[0])))), v2 = pg.getViewport({ scale: k });
+  const cv = document.createElement("canvas"); cv.width = Math.round(v2.width); cv.height = Math.round(v2.height);
+  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+  await pg.render({ canvasContext: g, viewport: v2 }).promise;
+  const f = [];
+  for (const b of B) { const w = Math.round((b[2] - b[0]) * k), h = Math.round((b[3] - b[1]) * k), c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(cv, Math.round(b[0] * k), Math.round(b[1] * k), w, h, 0, 0, w, h);
+    const bl = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.84)); if (bl) f.push({ b: bl, w, h }); }
+  cv.width = cv.height = 0;
+  return { n, f };
+}
+let FGQ = Promise.resolve();   // وحدة ورا وحدة (التلفون ما يثقل)
+async function figsOf(it) {
+  const m = String(it.pg || "").match(/^(.*?)\s*·\s*p\s*(\d+)/); if (!m) return null;
+  const ck = `c:${FGV}:${D.id}:${it.id}`, c = await fgGet(ck);
+  if (c && c.fid) { const v = await fgGet(`p:${FGV}:${c.fid}:${c.n}`); if (v) return { ...c, f: v }; }
+  let src;
+  if (FGSRC) src = await FGSRC(it);
+  else {
+    const l = await lecOfPg(it.t, m[1]); if (!l) return null;
+    const RD = await import("./reader.js"), lk = (l.links || []).find((x) => x && x.url && RD.readable(x.url, x.label || "")); if (!lk) return null;
+    const fid = RD.driveId(lk.url), have = await RD.cached("d:" + fid);
+    if (!have && (isOff() || (navigator.connection && navigator.connection.saveData))) return null;
+    src = { fid, l, lk, bytes: have || await RD.handoutBytes(fid, l.title || "", isStaff()) };
+  }
+  const r = await fgFrom(src.fid, src.bytes, +m[2], hitsFor(it));
+  const meta = { fid: src.fid, n: r.n, t: (src.l && src.l.title) || m[1] };
+  await fgPut(`p:${FGV}:${src.fid}:${r.n}`, r.f); await fgPut(ck, meta);
+  return { ...meta, f: r.f, l: src.l, lk: src.lk };
+}
+function figFill(box) {
+  const card = box.closest("[data-id]"), it = card && D && byId(D, card.dataset.id); if (!it) return box.remove();
+  const job = FGQ.then(() => (box.isConnected ? figsOf(it) : null)).catch((e) => { console.warn("fig", e); return null; });
+  FGQ = job.then(() => {}, () => {});
+  job.then((r) => {
+    if (!box.isConnected) return;
+    if (!r || !r.f.length) return box.remove();
+    box.hidden = false;
+    box.innerHTML = `<div class="pk-fgs">${r.f.map((x, i) => `<button type="button" class="pk-fgi" data-fgi="${i}" aria-label="كبّر الصورة ${i + 1}" style="aspect-ratio:${x.w}/${x.h}"><img alt="" decoding="async"></button>`).join("")}</div>
+      <p class="pk-fgc">🖼️ من الملزمة — <bdi dir="ltr">${esc(r.t)}</bdi> · صفحة <bdi dir="ltr">${r.n}</bdi></p>`;
+    const U = r.f.map((x) => URL.createObjectURL(x.b));
+    $$(".pk-fgi", box).forEach((b, i) => { $("img", b).src = U[i];
+      b.onclick = () => { const z = document.createElement("div"); z.className = "img-zoom pk-fgz"; z.innerHTML = `<img src="${U[i]}" alt=""><button class="zx" aria-label="إغلاق">✕</button>`; z.onclick = () => z.remove(); document.body.appendChild(z); }; });
+  });
+}
+let FGIO = null, FGMO = null;
+function figWatch(root) {   // كل بطاقة بيها [data-figs] تتعبّى من توصل قرب الشاشة
+  if (!("IntersectionObserver" in window)) return;
+  // نراقب البطاقة نفسها (مكان الصور مخفي لحد ما تجهز، والمخفي ما ينشاف)
+  FGIO = FGIO || new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; FGIO.unobserve(e.target); const b = $("[data-figs]", e.target); if (b) figFill(b); }), { rootMargin: "400px 0px" });
+  const scan = (el) => $$("[data-figs]:not([data-fgw])", el).forEach((b) => { b.dataset.fgw = "1"; FGIO.observe(b.closest("[data-id]") || b.parentElement); });
+  if (FGMO) FGMO.disconnect();
+  FGMO = new MutationObserver(() => scan(root)); FGMO.observe(root, { childList: true, subtree: true }); scan(root);
+}
+function figStop() { if (FGMO) FGMO.disconnect(); if (FGIO) FGIO.disconnect(); FGMO = FGIO = null; }
+export const __fig = { src: (f) => { FGSRC = f; }, boxes: fgBoxes, from: fgFrom };   // رحلة fig بـ trial.py
+
 let LASTG = null;   // آخر شاشة انفتحت بـ goTo — «رجوع» من 🔎 يرجّعها
 function goTo(g, here = home) {
   const [k, a = ""] = String(g || "").split(":");
@@ -747,7 +872,7 @@ function itemCard(it, n, u, noPq = false) {
     ${TH() ? "" : descBox(it)}
     ${FL().filter(([f]) => it[f]).map(([f, l]) => `<div class="pk-f ${f === "tr" ? "tr" : ""}" data-f="${f}">${lbl(l)}${fB(it[f], "px-ans")}</div>`).join("")}
     ${(it.q || []).map(([v, q, a, o]) => `<div class="pk-f pk-qa" data-f="${FC[v] || "q"}"><span dir="ltr">${esc(v)}</span><p dir="ltr"><b>${esc(q)}</b></p><p dir="ltr" class="px-ans">${esc(a)}</p>${o ? `<small class="pk-o">ℹ️ هذا الجواب مو مكتوب بالملزمة — تأكد منه</small>` : ""}</div>`).join("")}
-    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${AR(it.fx)}</p>` : ""}${it.pg ? (PV() ? `<p class="pk-pg" dir="ltr"><button type="button" class="pk-pgb" data-pv aria-expanded="false" data-noeli>📄 ${esc(it.pg)}</button>${YT(it.n)}</p>` : `<p class="pk-pg" dir="ltr">📄 ${esc(it.pg)}</p>`) : ""}
+    ${it.fx ? `<p class="stn-fix" dir="rtl">⚠️ ${AR(it.fx)}</p>` : ""}${it.pg && PV() ? `<div class="pk-fg" data-figs hidden data-noeli></div>` : ""}${it.pg ? (PV() ? `<p class="pk-pg" dir="ltr"><button type="button" class="pk-pgb" data-pv aria-expanded="false" data-noeli>📄 ${esc(it.pg)}</button>${YT(it.n)}</p>` : `<p class="pk-pg" dir="ltr">📄 ${esc(it.pg)}</p>`) : ""}
     ${xsBox(it)}
     <div class="pk-ia"><button type="button" class="btn sm pk-u ${u ? "on" : ""}" data-u="${esc(it.id)}">${u ? "✓ فهمتها" : "فهمتها؟"}</button>${qsOf(D, it).length ? `<button type="button" class="btn sm ghost" data-go="item:${esc(it.id)}">تمرّن عليها</button>` : ""}${it._h && !noPq ? `<button type="button" class="btn sm ghost" data-go="pqi:${esc(it.id)}">أسئلتها السابقة (${it._h})</button>` : ""}</div></article>`;
 }

@@ -14,6 +14,9 @@ const spot = async () => ((await (await import("./spot.js")).activeSpots().catch
 const review = () => isStaff() || isLeader() || canLectures();
 
 export const NEW = [
+  { id: "fg1", at: "2027-01-01", i: "🖼️", t: "🖼️ صور الشرح جنب البطاقة — خانة الأمراض النظري",
+    d: "صور الملزمة اللي تخص كل بطاقة (الشرايح المجهرية والرسوم) صارت تحت البطاقة نفسها — بدون ما تفتح الصفحة. دوسة على الصورة تكبر. أول مرة تنزل الملزمة وبعدها تبقى بتلفونك.",
+    b: "افتحها", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "pa1"); }, go: async () => { const m = await import("./pathx.js"); m.open("pa1", "study"); } },
   { id: "cs1", at: "2026-12-31", i: "🩺", t: "🩺 الكيسات — خانة الأمراض النظري",
     d: "قسم لحاله بـ«اختبر»: كيسات (قصة مريض وأسئلتها) لكل المواضيع الـ11. كيسات السنوات بنصها أول، وبعدها 125 كيس من عندنا بنمط الامتحان — والجواب والشرح وسطر الملزمة بعد كل سؤال.",
     b: "افتحها", when: async () => { const m = await import("./pathx.js"), a = await m.activeExam(); return !!(a && a.px === "pa1"); }, go: async () => { const m = await import("./pathx.js"); m.open("pa1", "cs"); } },

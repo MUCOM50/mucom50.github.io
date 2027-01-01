@@ -2194,7 +2194,20 @@ def th_trial(d1, d2):
             "items": [{"id": f"{k}{n}", "t": t, "n": f"Trial drug {k}{n}", "i": f"Trial clue for {k}{n}.", "d": f"Trial definition {k}{n}.", "moa": f"Trial MoA {k}{n}.",
                        "u": [f"Trial use {k}{n} one", f"Trial use {k}{n} two"], "x": [f"Trial point {k}{n}"], "tr": f"Trial trap {k}{n}.", "pg": f"Trial p{n}"} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 5)]}
 
-@journey("pv", "📄 صفحة الملزمة جنب البطاقة + 📑 حد فاصل بين المحاضرات + ▶️ يوتيوب + 🔎 بكل شريط (حسن 30/12، أصغر تجربة: الأمراض النظري): الزر تحت البطاقة ← رابط يوتيوب بحث بالمصطلح ← الصفحة تنفتح وتنسد ← زر يوتيوب للقسم ← 🔎 يدوّر بالبطاقات والجداول وأسئلة السنوات ← «رجوع» لنفس الشاشة")
+def fig_pdf():   # 🖼️ ملزمة تجربة: صفحة بيها خلفية تغطيها + صورة شرح + شعار صغير بالزاوية + كلام (القص لازم يطلّع صورة الشرح بس)
+    def img(w, h, rgb): return (f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length {w*h*3} >>\nstream\n").encode() + bytes(rgb) * (w * h) + b"\nendstream"
+    cs = b"q 960 0 0 540 0 0 cm /Bg Do Q q 300 0 0 200 560 160 cm /Im Do Q q 60 0 0 60 10 470 cm /Lg Do Q BT /F1 24 Tf 40 400 Td (Trial alpha text) Tj ET"
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /XObject << /Bg 5 0 R /Im 6 0 R /Lg 7 0 R >> /Font << /F1 8 0 R >> >> /Contents 4 0 R >>",
+            f"<< /Length {len(cs)} >>\nstream\n".encode() + cs + b"\nendstream", img(4, 4, (240, 240, 250)), img(3, 2, (200, 60, 90)), img(2, 2, (20, 90, 200)),
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, off = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objs): off.append(len(out)); out += f"{i + 1} 0 obj\n".encode() + o + b"\nendobj\n"
+    x = len(out); out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{o:010d} 00000 n \n".encode() for o in off)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF".encode()
+    return bytes(out)
+
+@journey("pv", "📄 صفحة الملزمة جنب البطاقة + 🖼️ صور الشرح تحت البطاقة (مقصوصة من الصفحة: بلا الخلفية والشعار) + 📑 حد فاصل بين المحاضرات + ▶️ يوتيوب + 🔎 بكل شريط (حسن 30/12، أصغر تجربة: الأمراض النظري): الزر تحت البطاقة ← رابط يوتيوب بحث بالمصطلح ← الصفحة تنفتح وتنسد ← زر يوتيوب للقسم ← 🔎 يدوّر بالبطاقات والجداول وأسئلة السنوات ← «رجوع» لنفس الشاشة")
 def j_pv(B, ctx):
     t0 = datetime.now(BG); d1, d2 = t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")
     p = Page(B, ctx); login(p, "student"); A = "#pxapp"
@@ -2203,6 +2216,8 @@ def j_pv(B, ctx):
         if it["id"] == "a1": it["pg"] = "Trial alpha 1 · p 1"
         if it["id"] in ("a2", "a3", "a4"): it["pg"] = {"a2": "Trial alpha 2 · p 4", "a3": "Trial alpha 1 · p 2", "a4": "Trial alpha 2 · p 3"}[it["id"]]
     seed(p, "qbank/_px_pv1", doc)
+    fb = base64.b64encode(fig_pdf()).decode()   # 🖼️ صور الشرح: ملزمة التجربة بدل درايف (ولا طلب لبرّا)
+    p.js(f"(async () => {{ const b = Uint8Array.from(atob('{fb}'), (c) => c.charCodeAt(0)); (await import('/js/pathx.js')).__fig.src(async () => ({{ fid: 'trialfig', bytes: b }})); return 1; }})()")
     p.js("(async () => { (await import('/js/pathx.js')).open('pv1', 'learn:ta'); return 1; })()")
     p.wait(f"document.querySelector('{A} .pk-it[data-id=\"a1\"]') || document.querySelector('{A} [data-p]')", 12, "الخانة ما انفتحت")
     if p.count(f"{A} [data-p]"): p.click(f"{A} [data-p]", "الجدول"); p.pump(0.5); p.js("(async () => { (await import('/js/pathx.js')).open('pv1', 'learn:ta'); return 1; })()")
@@ -2212,6 +2227,13 @@ def j_pv(B, ctx):
     if lx != ["Trial alpha 1:a1,a3", "Trial alpha 2:a4,a2"]: raise TrialError(f"الحد الفاصل بين المحاضرات غلط: {lx}")
     h = p.js(f"(() => {{ const a = document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-yt'); return a ? a.href + '|' + a.target : ''; }})()") or ""
     if "youtube.com/results?search_query=" not in h or not h.endswith("|_blank"): raise TrialError(f"رابط يوتيوب تحت البطاقة غلط: {h[:80]}")
+    # 🖼️ صور الشرح تحت البطاقة: الخلفية والشعار ينشالون، وتبقى صورة الشرح بس (مقصوصة بحجمها) ← دوسة = تكبر
+    p.js(f"document.querySelector('{A} .pk-it[data-id=\"a1\"]').scrollIntoView({{block: 'center'}}); 1")
+    p.wait(f"(() => {{ const i = document.querySelectorAll('{A} .pk-it[data-id=\"a1\"] .pk-fg:not([hidden]) .pk-fgi img'); return i.length && [...i].every((x) => x.naturalWidth > 0); }})()", 15, "صور الشرح ما طلعت تحت البطاقة")
+    fg = p.js(f"(() => {{ const i = [...document.querySelectorAll('{A} .pk-it[data-id=\"a1\"] .pk-fgi img')]; return i.map((x) => Math.round(x.naturalWidth / x.naturalHeight * 10)); }})()") or []
+    if fg != [15]: raise TrialError(f"القص غلط — لازم صورة الشرح بس (300×200): {fg}")
+    if "صفحة 1" not in p.text(f"{A} .pk-it[data-id=\"a1\"] .pk-fgc"): raise TrialError("سطر «من الملزمة · صفحة» ما طلع تحت الصور")
+    p.click(f"{A} .pk-it[data-id=\"a1\"] .pk-fgi", "🖼️ كبّر"); p.wait("document.querySelector('.pk-fgz img')", 4, "الصورة ما كبرت"); p.js("document.querySelector('.pk-fgz').click(); 1")
     p.js(f"document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-pg').scrollIntoView({{block: 'center'}}); 1"); p.pump(0.3); p.shot("pv_card")
     p.click(f"{A} .pk-it[data-id=\"a1\"] .pk-pgb", "📄 الصفحة"); p.wait(f"document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-pv')", 6, "مكان الصفحة ما انفتح")
     p.wait(f"!/دا أجيب/.test(document.querySelector('{A} .pk-pv').textContent)", 8, "الصفحة بقت «دا أجيب» (ولا رسالة)")
