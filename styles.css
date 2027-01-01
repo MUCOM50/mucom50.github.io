@@ -5911,6 +5911,8 @@ html[data-skin=norvixo] .evb-foot .btn{background:transparent;color:var(--nv-w);
 .pk-ov{margin:0;padding:10px 12px;border-radius:14px;background:var(--paper);border:1px solid var(--line);font-size:.86rem;line-height:1.6;text-align:left}
 .pk-big{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent-soft) 55%,var(--card))}
 .pk-big h3{margin:0;font-size:1rem}.pk-big>p{margin:0;font-size:.88rem;line-height:1.6;text-align:left}
+/* 🔢 حقول البطاقة مرقّمة بترتيب قرايتها (حسن 1/1) */
+.pk-it{counter-reset:pkf}.pk-it>.pk-f{counter-increment:pkf}.pk-it>.pk-f>span:first-child::before{content:counter(pkf) " · "}
 .pk-fl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0;counter-reset:fl}
 .pk-fl li{position:relative;padding:7px 10px 7px 34px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:.84rem;line-height:1.5;text-align:left;counter-increment:fl}
 .pk-fl li::before{content:counter(fl);position:absolute;left:8px;top:7px;width:19px;height:19px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:.7rem;font-weight:800}
@@ -6630,6 +6632,11 @@ html[data-skin=babylon] .pxapp{--muted:#65533F;
   .pxapp .px-li>.stn-fig img{max-height:calc(100dvh - 172px)}
   .pxapp .pk-it:not(:has(>.stn-fig)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;row-gap:10px}
   .pxapp .pk-it:not(:has(>.stn-fig))>:not(.pk-f){grid-column:1/-1}
+  /* 🔢 الحقول من اليسار لليمين مثل الكلام الإنگليزي (حسن 1/1: «ما اعرف اقرا شنو بالبداية التعريف لو كي بوينت») */
+  .pxapp .pk-it:not(:has(>.stn-fig)){direction:ltr}
+  .pxapp .pk-it:not(:has(>.stn-fig))>:not(.pk-f):not([dir]){direction:rtl}
+  .pxapp .pk-it:not(:has(>.stn-fig))>.pk-f[data-f]>span{align-self:flex-start}
+  .pxapp .pk-it:not(:has(>.stn-fig)):not(:has(>.pk-f~.pk-f))>.pk-f{grid-column:1/-1}
   .pxapp .zb-p{columns:2;column-gap:36px}.pxapp .zb-p>li{break-inside:avoid}
   .pxapp .pa-list,.pxapp .px-sts,.pxapp .pa-index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
   .pxapp .stn-act .btn.block{width:min(100%,560px);margin-inline:auto}
