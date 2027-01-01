@@ -2192,18 +2192,22 @@ def th_trial(d1, d2):
             "items": [{"id": f"{k}{n}", "t": t, "n": f"Trial drug {k}{n}", "i": f"Trial clue for {k}{n}.", "d": f"Trial definition {k}{n}.", "moa": f"Trial MoA {k}{n}.",
                        "u": [f"Trial use {k}{n} one", f"Trial use {k}{n} two"], "x": [f"Trial point {k}{n}"], "tr": f"Trial trap {k}{n}.", "pg": f"Trial p{n}"} for k, t in (("a", "ta"), ("b", "tb")) for n in range(1, 5)]}
 
-@journey("pv", "📄 صفحة الملزمة جنب البطاقة + ▶️ يوتيوب + 🔎 بكل شريط (حسن 30/12، أصغر تجربة: الأمراض النظري): الزر تحت البطاقة ← رابط يوتيوب بحث بالمصطلح ← الصفحة تنفتح وتنسد ← زر يوتيوب للقسم ← 🔎 يدوّر بالبطاقات والجداول وأسئلة السنوات ← «رجوع» لنفس الشاشة")
+@journey("pv", "📄 صفحة الملزمة جنب البطاقة + 📑 حد فاصل بين المحاضرات + ▶️ يوتيوب + 🔎 بكل شريط (حسن 30/12، أصغر تجربة: الأمراض النظري): الزر تحت البطاقة ← رابط يوتيوب بحث بالمصطلح ← الصفحة تنفتح وتنسد ← زر يوتيوب للقسم ← 🔎 يدوّر بالبطاقات والجداول وأسئلة السنوات ← «رجوع» لنفس الشاشة")
 def j_pv(B, ctx):
     t0 = datetime.now(BG); d1, d2 = t0.strftime("%Y-%m-%d"), (t0 + timedelta(days=1)).strftime("%Y-%m-%d")
     p = Page(B, ctx); login(p, "student"); A = "#pxapp"
     doc = th_trial(d1, d2); doc["id"] = "pv1"; doc["pv"] = 1
     for it in doc["items"]:
         if it["id"] == "a1": it["pg"] = "Trial alpha 1 · p 1"
+        if it["id"] in ("a2", "a3", "a4"): it["pg"] = {"a2": "Trial alpha 2 · p 4", "a3": "Trial alpha 1 · p 2", "a4": "Trial alpha 2 · p 3"}[it["id"]]
     seed(p, "qbank/_px_pv1", doc)
     p.js("(async () => { (await import('/js/pathx.js')).open('pv1', 'learn:ta'); return 1; })()")
     p.wait(f"document.querySelector('{A} .pk-it[data-id=\"a1\"]') || document.querySelector('{A} [data-p]')", 12, "الخانة ما انفتحت")
     if p.count(f"{A} [data-p]"): p.click(f"{A} [data-p]", "الجدول"); p.pump(0.5); p.js("(async () => { (await import('/js/pathx.js')).open('pv1', 'learn:ta'); return 1; })()")
     p.wait(f"document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-pgb')", 12, "زر صفحة الملزمة ما طلع تحت البطاقة")
+    # 📑 حد فاصل بين المحاضرات: ملزمتين ← عنوانين، وكل بطاقة بملزمتها بترتيب الصفحة
+    lx = p.js(f"[...document.querySelectorAll('{A} .pk-lec')].map((s) => s.querySelector('.pk-lech b').textContent + ':' + [...s.querySelectorAll('.pk-it')].map((c) => c.dataset.id).join(','))") or []
+    if lx != ["Trial alpha 1:a1,a3", "Trial alpha 2:a4,a2"]: raise TrialError(f"الحد الفاصل بين المحاضرات غلط: {lx}")
     h = p.js(f"(() => {{ const a = document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-yt'); return a ? a.href + '|' + a.target : ''; }})()") or ""
     if "youtube.com/results?search_query=" not in h or not h.endswith("|_blank"): raise TrialError(f"رابط يوتيوب تحت البطاقة غلط: {h[:80]}")
     p.js(f"document.querySelector('{A} .pk-it[data-id=\"a1\"] .pk-pg').scrollIntoView({{block: 'center'}}); 1"); p.pump(0.3); p.shot("pv_card")

@@ -5911,6 +5911,13 @@ html[data-skin=norvixo] .evb-foot .btn{background:transparent;color:var(--nv-w);
 .pk-ov{margin:0;padding:10px 12px;border-radius:14px;background:var(--paper);border:1px solid var(--line);font-size:.86rem;line-height:1.6;text-align:left}
 .pk-big{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent-soft) 55%,var(--card))}
 .pk-big h3{margin:0;font-size:1rem}.pk-big>p{margin:0;font-size:.88rem;line-height:1.6;text-align:left}
+/* 📑 حد فاصل بين المحاضرات بـ«اقرأ» (حسن 1/1) */
+.pk-lech{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:34px 0 14px;padding-top:16px;border-top:3px solid var(--pa-acc,var(--accent))}
+.pk-lec:first-child .pk-lech,.pk-big+.pk-lec .pk-lech{margin-top:10px}
+.pk-lecn{padding:3px 10px;border-radius:999px;background:var(--pa-acc,var(--accent));color:var(--accent-ink,#fff);font-size:.74rem;font-weight:800}
+.pk-lech b{font-size:1.2rem;font-weight:800;color:var(--ink,var(--text))}
+.pk-lech small{color:var(--muted);font-size:.8rem;font-weight:600}
+.pk-sub{margin:20px 0 8px;color:var(--muted);font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;text-align:left}
 /* 🔢 حقول البطاقة مرقّمة بترتيب قرايتها (حسن 1/1) */
 .pk-it{counter-reset:pkf}.pk-it>.pk-f{counter-increment:pkf}.pk-it>.pk-f>span:first-child::before{content:counter(pkf) " · "}
 .pk-fl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0;counter-reset:fl}

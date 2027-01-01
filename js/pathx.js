@@ -796,17 +796,29 @@ function findView(back = home) {
   $$("[data-w]", R).forEach((b) => (b.onclick = () => { inp.value = b.dataset.w; run(); }));
   run();
 }
+const pgOf = (it) => { const m = String((it && it.pg) || "").match(/^(.*?)\s*·\s*p\.?\s*(\d+)/i); return m ? [m[1].trim(), +m[2]] : null; };
 function learn(k, back = () => labPage(k)) {
   const t = tOf(D, k), x = st(D.id), L = D.topics.map((q) => q.k), nx0 = L[L.indexOf(k) + 1], nxt = nx0 && !soon(nx0) ? nx0 : "";
-  const secs = Array.isArray(t.sec) && t.sec.length ? t.sec : [["", itemsOf(D, k).map((i) => i.id)]];
+  const secs0 = Array.isArray(t.sec) && t.sec.length ? t.sec : [["", itemsOf(D, k).map((i) => i.id)]];
+  // 📑 حد فاصل بين المحاضرات (حسن 1/1: «نوضح شنو ينتمي محاضرة اولى وشنو ثانية»): إذا كل بطاقة بيها «<ملزمة> · p N» ومن أكثر من ملزمة
+  //    ← البطاقات تتجمّع حسب الملزمة (بترتيبها ثم رقم الصفحة)، وعنوان الموضوع (sec) يطلع عنوان صغير جوّا المحاضرة. وإلا مثل ما چان.
+  const all = secs0.flatMap(([h, ids]) => ids.map((id) => [byId(D, id), h])).filter(([i]) => i);
+  const LX = all.length && all.every(([i]) => pgOf(i)) ? [...new Set(all.map(([i]) => pgOf(i)[0]))] : [];
+  const lecK = (l) => { const m = l.match(/^(.*?)\s*(\d+)$/) || [, l, 0]; return [LX.findIndex((x) => x.startsWith(m[1])), +m[2]]; };
+  const lecs = LX.length > 1 ? LX.slice().sort((a, b) => { const [p, q] = lecK(a), [r, s2] = lecK(b); return p - r || q - s2; }) : null;
+  const G = lecs ? lecs.map((l) => all.filter(([i]) => pgOf(i)[0] === l).sort((a, b) => pgOf(a[0])[1] - pgOf(b[0])[1])) : null;
+  const secs = G ? lecs.map((l, j) => [l, G[j].map(([i]) => i.id)]) : secs0;
   let n = 0;
+  const lecBlock = (l, j) => { const g = G[j], P = g.map(([i]) => pgOf(i)[1]); let sh = "";
+    return `<section class="pk-lec"><h3 class="pk-lech pk-anc" id="pk-s${j}"><span class="pk-lecn">${TH() ? "المحاضرة" : "الملزمة"} ${j + 1}</span><b dir="ltr">${esc(l)}</b><small>${pl(g.length, TH() ? "بطاقة" : "حالة")} · ص ${Math.min(...P)}${Math.max(...P) > Math.min(...P) ? `–${Math.max(...P)}` : ""}</small></h3>
+      ${g.map(([it, h]) => `${h && h !== sh ? `<h4 class="pk-sub" dir="ltr">${esc((sh = h))}</h4>` : ""}${itemCard(it, ++n, !!x.u[it.id])}`).join("")}</section>`; };
   view(`${bar(`📖 ${LT(t)}`)}
     <div class="px-lrnh"><h2 dir="ltr">${esc(t.n)}</h2>
       <label class="switch"><input type="checkbox" id="pk-hd"><i></i><span>خبّي الأجوبة — اضغط الجواب حتى يبين</span></label></div>
     ${jumpBar(t, secs)}
     <div class="px-lrn" id="pk-lrn">
       ${bigIdea(t)}
-      ${secs.map(([h, ids], j) => { const I = ids.map((id) => byId(D, id)).filter(Boolean); if (!I.length) return "";
+      ${G ? lecs.map(lecBlock).join("") : secs.map(([h, ids], j) => { const I = ids.map((id) => byId(D, id)).filter(Boolean); if (!I.length) return "";
         return `${h ? `<h3 class="px-h pk-anc" id="pk-s${j}">${esc(h)} <small>${I.length}</small></h3>` : ""}${I.map((it) => itemCard(it, ++n, !!x.u[it.id])).join("")}`; }).join("")}
       ${(t.tb || []).length ? `<h3 class="px-h pk-anc" id="pk-stb">جداول المقارنة <small>${t.tb.length}</small></h3>${t.tb.map(tableHTML).join("")}` : ""}
     </div>
